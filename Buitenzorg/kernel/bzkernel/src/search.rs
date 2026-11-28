@@ -56,6 +56,59 @@ const SETTINGS: [(&str, &str, &str); 9] = [
     ("Notifikasi", "pusat notifikasi pemberitahuan action center", "@notifications"),
 ];
 
+/// Other words people type for an app (English names, what it does), so a
+/// search does not need the app's Indonesian label: (launch name, words).
+const KEYWORDS: [(&str, &str); 44] = [
+    ("mcalc", "calculator kalkulator hitung math"),
+    ("mnotes", "notes notepad editor teks text tulis"),
+    ("mfiles", "files file explorer folder dokumen document manager"),
+    ("mweb", "browser web internet http situs website"),
+    ("mstudio", "ide code kode editor program develop"),
+    ("mtasks", "task manager proses process monitor kill"),
+    ("managed", "apps aplikasi all semua"),
+    ("msetting", "settings setting preferences control panel konfigurasi"),
+    ("mwaktu", "date time clock calendar kalender zona"),
+    ("mclock", "clock jam time alarm"),
+    ("hellogui", "clock jam"),
+    ("mkonsol", "terminal console shell cmd command prompt"),
+    ("mjaring", "network wifi wi-fi internet ethernet lan ip"),
+    ("munduh", "downloads download unduh"),
+    ("mmusik", "music musik audio player lagu song mp3"),
+    ("mradio", "radio podcast stream"),
+    ("mvideo", "video movie film player"),
+    ("mimage", "image picture photo foto gambar viewer"),
+    ("mpaint", "paint draw gambar lukis"),
+    ("mpiano", "piano music musik keyboard"),
+    ("mrekam", "recorder record voice rekam mikrofon microphone"),
+    ("mgallery", "gallery controls widgets ui"),
+    ("mbaca", "reader book buku ebook epub komik comic"),
+    ("masisten", "assistant ai chat llm tanya"),
+    ("mobrol", "chat irc obrolan pesan message"),
+    ("mhwlab", "hardware gpio i2c spi device perangkat"),
+    ("mruang", "3d room scene"),
+    ("mbuah", "3d game fruit buah"),
+    ("m2048", "game puzzle angka"),
+    ("mxox", "tic tac toe game xo"),
+    ("mular", "snake game ular"),
+    ("mranjau", "minesweeper mines game"),
+    ("mbata", "breakout bricks game"),
+    ("mbalok", "tetris blocks puzzle game"),
+    ("mkartu", "cards solitaire game kartu"),
+    ("mlabirin", "maze labyrinth game"),
+    ("mlompat", "platformer jump frog game"),
+    ("mchip8", "emulator chip8 retro game"),
+    ("mnes", "nes emulator nintendo retro game"),
+    ("doom", "fps shooter game"),
+    ("@theme", "theme dark light gelap terang warna"),
+    ("@wallpaper", "wallpaper background latar"),
+    ("@tile", "tile arrange windows jendela susun"),
+    ("@notifications", "notifications notifikasi"),
+];
+
+fn keywords(name: &str) -> &'static str {
+    KEYWORDS.iter().find(|(n, _)| *n == name).map(|(_, w)| *w).unwrap_or("")
+}
+
 /// (tick built, paths): the file index.
 static INDEX: Mutex<Option<(u64, Vec<(String, bool)>)>> = Mutex::new(None);
 /// Rebuild the index when it is older than this (ticks): ~10 s.
@@ -137,7 +190,8 @@ pub fn query(query: &str, max: usize) -> Vec<Hit> {
             continue;
         }
         seen.push(name);
-        if let Some(s) = score(label, name, &q) {
+        let extra = format!("{} {}", name, keywords(name));
+        if let Some(s) = score(label, &extra, &q) {
             let kind = if name.starts_with('@') { Kind::Setting } else { Kind::App };
             ranked.push((0, s, Hit { label: String::from(label), detail: String::from(kind.label()), kind, action: String::from(name), icon: String::from(if name.starts_with('@') { "" } else { name }) }));
         }
@@ -184,16 +238,20 @@ pub fn self_test() -> bool {
     let file = query("batang", 10).iter().any(|h| h.kind == Kind::File && h.action == "open:/disk/BATANG.TXT");
     let has_disk = crate::vfs::mounts().iter().any(|m| m == "/disk");
     let none = query("zzqxw", 5).is_empty();
+    // English words find the Indonesian-named apps
+    let alias = query("settings", 5).first().is_some_and(|h| h.action == "msetting")
+        && query("terminal", 5).iter().any(|h| h.action == "mkonsol")
+        && query("music", 5).iter().any(|h| h.action == "mmusik");
     let cmd = command(&["kalku"]).first().is_some_and(|l| l.contains("Kalkulator"));
-    let ok = app && setting && (file || !has_disk) && none && cmd;
+    let ok = app && setting && (file || !has_disk) && none && cmd && alias;
     if ok {
         crate::println!(
-            "[kernel] MILESTONE: SEARCH OK (apps, settings{}, {} indexed path(s))",
+            "[kernel] MILESTONE: SEARCH OK (apps, settings, English aliases{}, {} indexed path(s))",
             if has_disk { ", files on /disk" } else { "" },
             files().len()
         );
     } else {
-        crate::println!("[search] self-test: app {} setting {} file {} (disk {}) none {} cmd {}", app, setting, file, has_disk, none, cmd);
+        crate::println!("[search] self-test: app {} setting {} file {} (disk {}) none {} cmd {} alias {}", app, setting, file, has_disk, none, cmd, alias);
     }
     ok
 }

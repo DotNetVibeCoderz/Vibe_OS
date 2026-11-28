@@ -42,6 +42,9 @@ pub enum Hotkey {
     VolumeUp,
     VolumeDown,
     Mute,
+    /// The Windows / Super key pressed and released on its own: open or
+    /// close the Start menu (Super + another key is a combination, not this).
+    Start,
     /// A gamepad button was pressed: 0..7 = A B X Y L R Select Start,
     /// 16..19 = Up Down Left Right (the desktop's pad launcher; programs get
     /// the raw events too).
@@ -49,6 +52,14 @@ pub enum Hotkey {
 }
 
 static HOTKEYS: Mutex<VecDeque<Hotkey>> = Mutex::new(VecDeque::new());
+
+/// The Super key went down and nothing else was pressed since.
+static SUPER_ALONE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// Left / right Super (Windows) key: E0 5B / E0 5C.
+fn is_super(code: u32) -> bool {
+    code == 0x15B || code == 0x15C
+}
 
 /// The hotkey a set-1 code (`| 0x100` for E0 keys) stands for: Print Screen
 /// (E0 37) and the multimedia keys a laptop's Fn row sends (E0 30 / 2E / 20).
@@ -109,12 +120,20 @@ fn key_change_locked(code: u32, pressed: bool) {
     } else {
         DOWN[w].fetch_and(!bit, Relaxed);
     }
-    if pressed && !was {
-        if let Some(h) = hotkey_of(code) {
-            let mut q = HOTKEYS.lock();
-            if q.len() < 16 {
-                q.push_back(h);
-            }
+    let mut hot = if pressed && !was { hotkey_of(code) } else { None };
+    if is_super(code) {
+        if pressed && !was {
+            SUPER_ALONE.store(true, Relaxed);
+        } else if !pressed && was && SUPER_ALONE.swap(false, Relaxed) {
+            hot = Some(Hotkey::Start);
+        }
+    } else if pressed {
+        SUPER_ALONE.store(false, Relaxed);
+    }
+    if let Some(h) = hot {
+        let mut q = HOTKEYS.lock();
+        if q.len() < 16 {
+            q.push_back(h);
         }
     }
     if was != pressed {
@@ -353,18 +372,20 @@ pub fn self_test() -> bool {
     // media keys and Print Screen become hotkeys (once per press)
     while take_hotkey().is_some() {}
     feed(&[0xE0, 0x30, 0xE0, 0x30, 0xE0, 0xB0, 0xE0, 0x2A, 0xE0, 0x37, 0xE0, 0xB7, 0xE0, 0xAA, 0xE0, 0x20, 0xE0, 0xA0]);
+    // Super alone opens the Start menu; Super + R is a combination
+    feed(&[0xE0, 0x5B, 0xE0, 0x5B, 0xE0, 0xDB, 0xE0, 0x5B, 0x13, 0x93, 0xE0, 0xDB]);
     let mut hot = alloc::vec::Vec::new();
     while let Some(h) = take_hotkey() {
         hot.push(h);
     }
-    let hot_ok = hot == [Hotkey::VolumeUp, Hotkey::Screenshot, Hotkey::Mute];
+    let hot_ok = hot == [Hotkey::VolumeUp, Hotkey::Screenshot, Hotkey::Mute, Hotkey::Start];
     clear_events();
     let ok = a_down && up_down && released && got == want && hot_ok;
     if !hot_ok {
         crate::println!("[keyboard] hotkeys: {:?}", hot);
     }
     if ok {
-        crate::println!("[kernel] MILESTONE: KEY EVENTS OK (press/release + state for A and E0 up-arrow, repeat ignored; volume/mute/Print Screen hotkeys)");
+        crate::println!("[kernel] MILESTONE: KEY EVENTS OK (press/release + state for A and E0 up-arrow, repeat ignored; volume/mute/Print Screen/Super hotkeys)");
     } else {
         crate::println!("[keyboard] self-test failed: down {} {} released {} events {:x?}", a_down, up_down, released, got);
     }

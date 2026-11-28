@@ -414,6 +414,9 @@ pub fn hotkey(h: keyboard::Hotkey) {
             let select = keyboard::is_down(keyboard::PAD_A + 6);
             wm::pad_button(b, app, select);
         }
+        Hotkey::Start => {
+            wm::toggle_start();
+        }
         Hotkey::Screenshot => match crate::screenshot::save_screen() {
             Ok(path) => {
                 println!("[desktop] screenshot saved: {}", path);

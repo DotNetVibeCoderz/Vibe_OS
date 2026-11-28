@@ -800,6 +800,28 @@ pub fn pad_self_test() -> bool {
     ok
 }
 
+/// The Super (Windows) key: open the Start menu with its search box ready
+/// for typing, or close it. Not while a full-screen program has the screen
+/// or the power confirmation is up. Returns true when the menu changed.
+pub fn toggle_start() -> bool {
+    let mut g = WM.lock();
+    let Some(wm) = g.as_mut() else { return false };
+    if wm.confirm.is_some() || wm.fs_window().is_some() {
+        return false;
+    }
+    if wm.start_open {
+        wm.close_start();
+    } else {
+        wm.start_open = true;
+        wm.ctx_menu = None;
+        wm.center_open = false;
+        wm.search.clear();
+        wm.results.clear();
+        wm.sel = 0;
+    }
+    true
+}
+
 /// The Start menu's search query.
 pub fn search_text() -> String {
     WM.lock().as_ref().map(|w| w.search.clone()).unwrap_or_default()
@@ -1454,7 +1476,21 @@ pub fn self_test() -> bool {
         }
     }
     shell_key('\n');
-    let searched = matches!(take_pending_launch().as_deref(), Some("mcalc")) && !start_menu_open();
+    let mut searched = matches!(take_pending_launch().as_deref(), Some("mcalc")) && !start_menu_open();
+    // ... and the same through the Super key, with an English word
+    toggle_start();
+    let super_open = start_menu_open();
+    for c in "settings".chars() {
+        if shell_key(c) {
+            set_results(crate::search::query(&search_text(), MAX_RESULTS));
+        }
+    }
+    shell_key('\n');
+    searched &= super_open && matches!(take_pending_launch().as_deref(), Some("msetting"));
+    toggle_start();
+    searched &= start_menu_open();
+    toggle_start();
+    searched &= !start_menu_open();
     // Double-click on a window's title bar maximizes it, a second one restores.
     let dbl = {
         let id = create_window("Uji judul", 200, 120, 300, 180, &[]);
