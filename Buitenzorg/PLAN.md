@@ -1425,6 +1425,102 @@ memadai, jalur cadangannya adalah boot langsung dari firmware GPU
 sendiri tetapi tidak mengubah sisa kernel. *(Jalur ini kini sudah ada:
 `arch/aarch64/rpi.rs`, dan menjadi bawaan sejak R1.)*
 
+## 🌿 v2.x — "Sulur" · Ragam Perangkat: Ponsel, Tablet, TV, Jam Tangan, HMI/IoT (permintaan 2026-11-29)
+
+Sulur adalah tunas yang merambat ke segala arah. Di versi ini kernel dan runtime
+yang sama menjangkau **smartphone, tablet, TV, smartwatch, dan HMI/perangkat IoT**.
+Shell (UI/UX) dipisahkan dari kernel dan WM, sehingga tiap kelas perangkat bisa
+memakai shell yang berbeda dan bisa dikustomisasi. Prasyarat yang sudah ada:
+port ARM64 + RISC-V (M3/M4), Pi 4 di perangkat nyata, `UI_SCALE`, event pointer
+per jendela, layar penuh, launcher gamepad (navigasi d-pad di menu Mulai),
+virtio-input, USB HID, dan sistem tema/ikon berbasis paket.
+
+### Batas jujur (dicatat sebelum mulai)
+
+- **Kernel ini butuh CPU 64-bit dengan MMU** (x86-64, ARMv8-A, RV64 + Sv39/48).
+  Itu cocok untuk ponsel, tablet, TV, HMI, dan jam tangan kelas Cortex-A (misalnya
+  Cortex-A53/A55). Jam tangan kelas **MCU** (Cortex-M, nRF52 seperti PineTime,
+  tanpa MMU, RAM ratusan KiB) tidak bisa menjalankan kernel ini. Untuk kelas itu
+  disiapkan profil terpisah **"Buitenzorg Mikro"**: shell jam + app C# di build MCU
+  RustCLR (`tests/embedded.sh` di Vibe_Runtime sudah ada), tanpa proses/MMU.
+- **Gaya shell = pola interaksi, bukan tiruan.** Shell terinspirasi pola Windows
+  Phone, Windows Mobile, iOS, Android, Android TV, Apple TV, Windows IoT,
+  HarmonyOS, Tizen, dan BlackBerry OS. Nama, logo, ikon, font, suara, dan aset
+  merek tersebut **tidak** dipakai atau ditiru. Setiap shell punya nama dan aset
+  Buitenzorg sendiri.
+- **Ponsel sungguhan** butuh modem seluler, manajemen baterai, dan suspend yang
+  matang. Ini pekerjaan perangkat keras yang panjang. Target perangkat nyata
+  pertama adalah yang dokumentasinya terbuka (lihat §Perangkat keras nyata).
+- **Cuttlefish** berjalan di host Linux dengan KVM (crosvm/QEMU). Di Windows
+  pengembang, artinya perlu WSL2 dengan nested virtualization atau mesin Linux/CI.
+
+### Lapisan baru (prasyarat semua shell)
+
+| Lapisan | Isi | Sudah ada |
+|---|---|---|
+| **Profil perangkat** | `device.rs`: kelas perangkat (desktop/tablet/phone/tv/watch/hmi), dideteksi dari ukuran layar + DPI + jenis input, bisa dipaksa lewat `/disk/DEVICE.CFG`, `bz.profile=` di bootargs, atau fw_cfg; setting `DEVICE_PROFILE`, `ORIENTATION` | `UI_SCALE` 100/110/125, deteksi resolusi |
+| **Multi-touch** | virtio-input multitouch (`ABS_MT_SLOT/TRACKING_ID/POSITION_X/Y`, QEMU `virtio-multitouch-*`), USB HID digitizer (touchscreen/pen), I2C-HID (tablet/laptop), touchscreen DSI Pi (FT5406 lewat mailbox firmware), goldfish events (emulator Android); hingga 10 kontak | input absolut tablet (1 kontak) |
+| **ABI sentuh** | event pointer baru `TOUCH_DOWN/MOVE/UP/CANCEL` (id kontak, x, y, tekanan) + `GESTURE` (tap, double-tap, long-press, swipe, pinch, rotate, edge-swipe); `WIN_CTL TOUCH` agar app memilih event mentah atau gesture (append-only: kedua mirror + kedua tes + `docs/abi.md`) | event pointer/wheel/resize/relative |
+| **Pengenal gesture** | di WM: tap vs drag (ambang jarak/waktu), long-press, flick dengan kecepatan, pinch/rotate dua jari, gesture tepi layar untuk shell (home, kembali, notifikasi, multitasking); app lama tetap jalan (kontak pertama = pointer utama) | - |
+| **Keyboard layar (OSK)** | komponen shell seperti menu Mulai: muncul saat app memfokuskan teks (`WIN_CTL TEXT_INPUT` on/off + tipe: teks/angka/email/sandi/URL); tata letak QWERTY / angka / simbol; shift/caps; tahan untuk huruf beraksen; tombol besar dengan navigasi d-pad untuk TV; mode satu tangan. Ketikan masuk ke antrean keyboard biasa, jadi app lama tetap jalan. Nanti: prediksi kata dari LLM lokal | - |
+| **Rotasi & area aman** | orientasi potret/lanskap (manual, lalu akselerometer), event RESIZE ke app, `safe area` (notch, layar bundar jam, overscan TV) | event RESIZE |
+| **Daya perangkat mobile** | baterai (fuel gauge / ACPI battery), lampu latar, layar mati + suspend-to-idle, wake lock per app (`IDLE_INHIBIT` diperluas), getar | ACPI S5/reset, sleep ringan, `IDLE_INHIBIT` |
+| **Sensor** | akselerometer/giroskop/cahaya/kompas lewat I2C (`HW_I2C`) dan virtio sensor bila ada; API managed `Buitenzorg.Devices.Sensors` | `HW_I2C` di Pi |
+| **Remote TV** | HDMI-CEC di Pi (tombol remote → tombol navigasi), remote IR/USB, gamepad; navigasi fokus XY di Buitenzorg.UI | launcher gamepad |
+| **App adaptif** | Buitenzorg.UI: breakpoint/AdaptiveTrigger, layout per orientasi, target sentuh ≥ 44 px, `TouchEventArgs`, manipulasi (pan/zoom/inersia), fokus XY untuk TV, `VirtualKeyboard.Show/Hide`; manifest `formFactors=` + `input=` sehingga App Store menyaring app per perangkat | Buitenzorg.UI desktop |
+
+### Shell per kelas perangkat (paket shell, bisa diganti seperti tema)
+
+Shell menjadi **paket** (`/disk/SHELLS/*.SHL`: nama, kelas perangkat, token tata
+letak, perilaku gesture) di atas mesin shell bersama di `wm.rs` (status bar, area
+notifikasi, launcher, multitasking, OSK). Setiap shell bisa disesuaikan pengguna:
+warna lewat tema, ukuran ubin/ikon, urutan, dan gesture.
+
+| Shell (nama Buitenzorg) | Kelas | Pola interaksi yang dirujuk | Inti |
+|---|---|---|---|
+| **Ubin** | phone/tablet | Windows Phone / Windows 10 Mobile | layar mulai berisi ubin hidup 1×1/2×2/4×2 yang menampilkan data app, daftar semua app A–Z, navigasi panorama/pivot, tombol kembali |
+| **Saku** | ponsel kecil / perangkat genggam industri | Windows Mobile / PDA | menu Mulai + taskbar mini, tombol fisik/soft key, stylus, layar "Hari Ini" |
+| **Taman** | phone/tablet | iOS / iPadOS | grid ikon berhalaman + dock, pusat kontrol dan notifikasi dari tepi atas, garis home + swipe untuk multitasking, widget di layar utama, split view di tablet |
+| **Kebun Saku** | phone/tablet | Android | layar utama + laci app, panel notifikasi tarik dengan pengaturan cepat, navigasi 3 tombol atau gesture, widget, daftar app terbaru |
+| **Layar Lebar** | tv | Android TV / Apple TV / Tizen TV | baris kartu konten, fokus d-pad dengan efek membesar, remote/CEC, mode overscan, OSK TV, screensaver foto |
+| **Kartu Layanan** | phone/tablet/watch | HarmonyOS | kartu layanan (widget app yang bisa ditarik ke layar), kontrol perangkat sekitar, alur antar-perangkat (nanti, lewat bz-link) |
+| **Bezel** | watch | Tizen / Wear | layar bundar atau kotak, wajah jam yang bisa diganti, navigasi bezel/crown (roda = rotasi), kartu notifikasi, daftar app melingkar |
+| **Kotak Masuk** | ponsel dengan keyboard fisik | BlackBerry OS 10 | hub kotak masuk terpadu (notifikasi + pesan + email), gesture "intip", pintasan keyboard fisik satu huruf |
+| **Kios** | hmi/iot | Windows IoT (assigned access) | satu app layar penuh tanpa shell, mode headless, watchdog app (restart otomatis), panel servis tersembunyi dengan PIN, mode sentuh industri (sarung tangan, target besar) |
+| **Kebun** (yang ada) | desktop/laptop | gabungan Windows/macOS/GNOME | desktop + taskbar + menu Mulai sekarang, ditambah mode tablet (menu Mulai layar penuh, jendela dimaksimalkan, OSK) |
+
+### Pengujian di emulator
+
+| Target | Untuk | Cara | Catatan |
+|---|---|---|---|
+| **QEMU** (`virt` ARM64/RISC-V, x86 q35) | semua profil, CI | `-device virtio-multitouch-pci` / `virtio-multitouch-device`, virtio-gpu dengan resolusi potret (mis. 720×1600, 1080×2400 lewat `xres/yres`), `bz.profile=phone` di bootargs/fw_cfg; skrip mengirim sentuhan lewat QMP `input-send-event` (`abs` + `btn touch`, multi-slot) | perangkatnya sudah ada di QEMU 10.2 di mesin dev; smoke baru `[phone]`, `[tablet]`, `[tv]`, `[watch]` |
+| **Emulator Android** (Android Studio, "ranchu" berbasis QEMU) | phone/tablet/tv | `emulator -avd <AVD arm64> -kernel <Image ARM64> -no-snapshot -show-kernel -qemu ...`; perangkat: virtio-gpu, virtio-input multitouch, goldfish events/battery/pipe | kernel perlu **header Image arm64 Linux** (`code0/code1`, `text_offset`, `image_size`, magic `ARM\x64`) di depan entri langsung yang sudah dipakai Pi: entri MMU-mati dengan DTB di x0 sama dengan protokol boot arm64 Linux. Driver goldfish battery/events menyusul |
+| **Cuttlefish** (crosvm/QEMU, host Linux + KVM) | phone/tablet/tv, perangkat virtual CI | kernel dikemas sebagai **Android boot image** (`mkbootimg`: kernel + ramdisk + cmdline `bz.profile=phone`) dan dimuat U-Boot Cuttlefish; semua perangkat virtio (gpu, input multitouch, console, vsock, net, blk) | butuh Linux atau WSL2 dengan nested KVM; target arm64 dan x86_64; vsock untuk bz-link tanpa jaringan |
+| **Renode** (Antmicro) | hmi/iot, watch, regresi otomatis | platform RISC-V 64 (SiFive FU540 / HiFive Unleashed) dan platform Cortex-A yang didukung (daftar dicek dulu), ditambah model sensor/I2C/UART/touch; uji Robot Framework di CI | juga profil **Mikro** (Cortex-M, nRF52/STM32) untuk jam tangan MCU; deterministik, cocok untuk uji HMI |
+
+### Perangkat keras nyata (urutan yang realistis)
+
+1. **Pi 4 + layar sentuh DSI 7" resmi** (HMI/kios + tablet kecil): touch FT5406
+   lewat mailbox firmware, lampu latar lewat firmware. Papan Pi 4 sudah ada.
+2. **Pi 4 sebagai TV box**: HDMI-CEC (remote TV), shell Layar Lebar, video layar penuh.
+3. **PinePhone / PinePhone Pro, PineTab2**: dokumentasi terbuka (Allwinner A64,
+   RK3399, RK3566), panel MIPI-DSI + touch Goodix, PMIC + baterai, modem Quectel
+   lewat USB (SMS/panggilan lewat AT command menyusul).
+4. **Jam tangan Cortex-A** (bila ada papan terbuka), atau **PineTime** untuk profil Mikro.
+5. **Panel PC industri x86** dengan touchscreen USB HID: jalur PC + driver USB digitizer.
+
+### Fase
+
+- **S0 — Profil perangkat + header Image arm64**: `device.rs`, setting profil, `bz.profile=`; kernel ARM64 bisa di-boot loader bergaya Linux (`qemu -kernel`, emulator Android, U-Boot Cuttlefish). Smoke `[phone]` di QEMU ARM64 dengan layar potret.
+- **S1 — Multi-touch + gesture**: driver virtio multitouch, USB HID digitizer, ABI sentuh, pengenal gesture, routing ke app; Buitenzorg.UI `TouchEventArgs` + manipulasi. Self-test menyuntikkan urutan sentuh (tap, drag, pinch) → `MILESTONE: TOUCH OK`.
+- **S2 — Keyboard layar**: OSK + `WIN_CTL TEXT_INPUT`; TextBox Buitenzorg.UI memintanya otomatis; tata letak teks/angka/TV → `OSK OK`.
+- **S3 — Mesin shell + paket shell**: shell Kebun dipisah dari `wm.rs` menjadi mesin bersama + paket `.SHL`; mode tablet untuk Kebun; shell pertama **Kebun Saku** dan **Taman** (pola yang paling umum) → `SHELL PACKAGES OK`.
+- **S4 — Ponsel/tablet**: rotasi, area aman, status bar (sinyal/baterai/jam), notifikasi tarik, app terbaru, baterai + lampu latar + suspend-to-idle; shell **Ubin**, **Saku**, **Kotak Masuk**, **Kartu Layanan**; boot di emulator Android + Cuttlefish.
+- **S5 — TV**: shell **Layar Lebar**, fokus XY di Buitenzorg.UI, OSK TV, HDMI-CEC di Pi 4, overscan; uji di emulator Android TV + Pi 4.
+- **S6 — Jam tangan**: shell **Bezel** (bundar/kotak, wajah jam, roda/crown), profil 320×320 / 454×454 di QEMU; profil **Mikro** di Renode (Cortex-M) dengan RustCLR MCU.
+- **S7 — HMI/IoT**: shell **Kios** (assigned access, watchdog app, headless, PIN servis); Pi 4 + layar DSI di papan nyata; skrip Robot Framework di Renode.
+- **S8 — App adaptif & toko**: manifest `formFactors=` / `input=`, App Store menyaring per perangkat, template `bz new phone-csharp | tv-csharp | watch-csharp | kiosk-csharp`, panduan `docs/form-factors.md`; app bawaan (Kalkulator, Catatan, Musik, Peramban, Pengaturan) mendapat layout ponsel/TV.
+
 ## 🔮 Pasca-1.x (jangka panjang)
 SMP/NUMA matang · driver GPU modern + NPU · WiFi/Bluetooth/USB luas ·
 container & sandboxing lanjut · marketplace app/tema/game/model AI ·
@@ -1475,3 +1571,6 @@ Item yang belum tuntas dan dijadwalkan menyusul (lihat anotasi di [Progress.md](
    lain"; versi awal (v0.9) memantau task kernel + app tunggal, disempurnakan
    saat multi-proses matang.
 4. **HAL multi-arch** disiapkan sejak awal; port ARM64/RISC-V setelah stabil x86-64.
+5. **Ragam perangkat (v2.x "Sulur")** berdiri di atas port ARM64/RISC-V dan Pi 4:
+   profil perangkat + multi-touch + keyboard layar dulu (S0–S2), baru mesin shell
+   dan shell per kelas perangkat (S3–S7); jam tangan MCU memakai profil Mikro.
