@@ -1489,6 +1489,88 @@ warna lewat tema, ukuran ubin/ikon, urutan, dan gesture.
 | **Kios** | hmi/iot | Windows IoT (assigned access) | satu app layar penuh tanpa shell, mode headless, watchdog app (restart otomatis), panel servis tersembunyi dengan PIN, mode sentuh industri (sarung tangan, target besar) |
 | **Kebun** (yang ada) | desktop/laptop | gabungan Windows/macOS/GNOME | desktop + taskbar + menu Mulai sekarang, ditambah mode tablet (menu Mulai layar penuh, jendela dimaksimalkan, OSK) |
 
+### Pemilihan shell: otomatis (berparameter) atau manual
+
+Shell aktif ditentukan oleh **mode shell** dengan dua pilihan:
+
+- **Otomatis** (bawaan): sistem memilih shellpack dari kondisi perangkat.
+- **Manual**: pengguna memilih sendiri lewat Pengaturan.
+
+Keduanya memakai data yang sama dan bisa digabung. Contohnya, mode otomatis
+dengan shellpack pilihan sendiri untuk kelas "tablet".
+
+**1. Fakta perangkat (`device.rs`, dihitung saat boot dan diperbarui saat ada perubahan)**
+
+| Fakta | Sumber |
+|---|---|
+| Ukuran layar dalam piksel, rasio, orientasi | framebuffer / virtio-gpu / mailbox |
+| Ukuran fisik (diagonal, DPI) | EDID (HDMI/eDP), DTB `width-mm/height-mm` panel, ACPI; jika tidak ada, ditebak dari resolusi |
+| Bentuk layar (kotak/bundar), notch, overscan | DTB / paket profil / EDID (TV) |
+| Input yang ada | sentuh (jumlah kontak), pena, keyboard fisik, mouse/touchpad, gamepad, remote/CEC, crown/bezel |
+| Fitur lain | baterai, modem, sensor gerak, kamera, jaringan |
+| Layar kedua / dok | hot-plug HDMI/DP, keyboard + mouse USB dipasang |
+
+**2. Aturan (berparameter, bisa diubah)**
+
+- **Kelas perangkat** diturunkan dari fakta lewat tabel aturan di
+  `/disk/SHELLRULES.CFG`, dengan bawaan di kernel. Contoh aturan:
+  - diagonal < 2" atau layar bundar → `watch`
+  - diagonal 4–7" + sentuh + baterai → `phone`
+  - 7–13" + sentuh tanpa keyboard → `tablet`
+  - layar ≥ 32" dari EDID TV, atau remote/CEC tanpa mouse → `tv`
+  - profil `hmi` dipaksa lewat konfigurasi → `hmi`
+  - selain itu → `desktop`
+  Setiap ambang (inci, DPI, jumlah kontak) adalah parameter yang bisa diubah.
+- **Setiap shellpack menyatakan kecocokannya** di manifest `.SHL`. Contohnya
+  `suits=phone,tablet`, `needs=touch`, `prefers=portrait`, `min_width=600`,
+  `max_width=...`, `round=yes|no|any`, `input=dpad|touch|pointer`, dan bobot
+  skor. Mode otomatis memilih shellpack dengan skor tertinggi untuk kelas itu.
+  Jika skornya sama, pilihan terakhir pengguna untuk kelas tersebut yang menang.
+- **Perpindahan saat berjalan** terjadi pada kejadian seperti memasang keyboard
+  + mouse ke tablet, mencolok layar eksternal, atau rotasi:
+  - Ada histeresis: kondisi baru harus stabil ±2 s sebelum dianggap berubah.
+  - Perpindahan tidak memaksa. Muncul notifikasi "Beralih ke mode desktop?"
+    dengan pilihan *Ya / Selalu / Tidak pernah*, yang disimpan per kejadian.
+  - Aplikasi menerima event RESIZE/`DEVICE_CHANGED`, dan jendelanya dipertahankan.
+- **Shell per layar**: dengan monitor eksternal, layar ponsel/tablet bisa tetap
+  memakai shell sentuh, sementara layar eksternal memakai Kebun (desktop).
+
+**3. Manual lewat Pengaturan**
+
+- Lokasinya di **Pengaturan > Tampilan > Shell**, dengan isi:
+  - Mode: Otomatis / Manual.
+  - Shellpack untuk tiap kelas perangkat.
+  - Kustomisasi shell aktif: tata letak, ukuran ubin/ikon, gesture, gaya
+    navigasi 3 tombol atau gesture, posisi dock/taskbar.
+  - Tombol **"Kenapa shell ini?"**, yang menampilkan fakta dan aturan yang
+    menang.
+  - Pratinjau sebelum menerapkan.
+- **Shell terminal**:
+  - `shell` menampilkan status;
+  - `shell auto`;
+  - `shell set NAMA [--class tablet]`;
+  - `shell list`;
+  - `shell why`;
+  - `shell rules reload`;
+  - `shell preview NAMA`.
+- **Override saat boot**: `bz.shell=` / `bz.profile=` di bootargs atau fw_cfg,
+  berguna untuk emulator dan CI. Override boot mengalahkan konfigurasi.
+- **Penyimpanan**: `/disk/SHELL.CFG` (mode, pilihan per kelas, kustomisasi);
+  jawaban "Selalu/Tidak pernah" ikut tersimpan di sini.
+- **ABI**: kunci `SETTING` baru `SHELL_MODE`, `SHELL_PACK`, `DEVICE_PROFILE`
+  (append-only), dan query fakta perangkat untuk app (`DEVICE_INFO`) sehingga
+  app adaptif membaca data yang sama dengan shell.
+
+**4. Pengaman**
+
+- Shellpack yang gagal dimuat, atau tidak cocok dengan layar (misalnya shell jam
+  di layar 4K), dibatalkan dan sistem kembali ke shell bawaan kelasnya. Ada
+  catatan di log dan notifikasi.
+- Kombinasi tombol pemulihan, **Super + Ctrl + Esc** atau tahan tombol daya 5 s
+  di perangkat sentuh, mengembalikan mode ke Otomatis dengan shell bawaan.
+- Shell **Kios** terkunci: keluar dari Kios atau mengganti shell butuh PIN servis.
+  Pemilihan otomatis tidak boleh mengganti Kios.
+
 ### Pengujian di emulator
 
 | Target | Untuk | Cara | Catatan |
@@ -1511,10 +1593,10 @@ warna lewat tema, ukuran ubin/ikon, urutan, dan gesture.
 
 ### Fase
 
-- **S0 — Profil perangkat + header Image arm64**: `device.rs`, setting profil, `bz.profile=`; kernel ARM64 bisa di-boot loader bergaya Linux (`qemu -kernel`, emulator Android, U-Boot Cuttlefish). Smoke `[phone]` di QEMU ARM64 dengan layar potret.
+- **S0 — Profil perangkat + header Image arm64**: `device.rs`, setting profil, `bz.profile=`; kernel ARM64 bisa di-boot loader bergaya Linux (`qemu -kernel`, emulator Android, U-Boot Cuttlefish). Smoke `[phone]` di QEMU ARM64 dengan layar potret. Fakta perangkat + tabel aturan kelas (`SHELLRULES.CFG`) + `shell why`.
 - **S1 — Multi-touch + gesture**: driver virtio multitouch, USB HID digitizer, ABI sentuh, pengenal gesture, routing ke app; Buitenzorg.UI `TouchEventArgs` + manipulasi. Self-test menyuntikkan urutan sentuh (tap, drag, pinch) → `MILESTONE: TOUCH OK`.
 - **S2 — Keyboard layar**: OSK + `WIN_CTL TEXT_INPUT`; TextBox Buitenzorg.UI memintanya otomatis; tata letak teks/angka/TV → `OSK OK`.
-- **S3 — Mesin shell + paket shell**: shell Kebun dipisah dari `wm.rs` menjadi mesin bersama + paket `.SHL`; mode tablet untuk Kebun; shell pertama **Kebun Saku** dan **Taman** (pola yang paling umum) → `SHELL PACKAGES OK`.
+- **S3 — Mesin shell + paket shell**: shell Kebun dipisah dari `wm.rs` menjadi mesin bersama + paket `.SHL`; mode tablet untuk Kebun; shell pertama **Kebun Saku** dan **Taman** (pola yang paling umum); **pemilihan shell otomatis** (skor `suits/needs/prefers`, histeresis, tawaran beralih saat dok/rotasi, shell per layar) **dan manual** (Pengaturan > Tampilan > Shell, perintah `shell`, `bz.shell=`, `SHELL.CFG`, kunci `SETTING` `SHELL_MODE`/`SHELL_PACK`/`DEVICE_PROFILE`, tombol pemulihan) → `SHELL PACKAGES OK`, `SHELL SELECT OK` (self-test: fakta palsu ponsel/tablet/TV/jam/desktop memilih shell yang benar, override manual menang, Kios tidak tergantikan).
 - **S4 — Ponsel/tablet**: rotasi, area aman, status bar (sinyal/baterai/jam), notifikasi tarik, app terbaru, baterai + lampu latar + suspend-to-idle; shell **Ubin**, **Saku**, **Kotak Masuk**, **Kartu Layanan**; boot di emulator Android + Cuttlefish.
 - **S5 — TV**: shell **Layar Lebar**, fokus XY di Buitenzorg.UI, OSK TV, HDMI-CEC di Pi 4, overscan; uji di emulator Android TV + Pi 4.
 - **S6 — Jam tangan**: shell **Bezel** (bundar/kotak, wajah jam, roda/crown), profil 320×320 / 454×454 di QEMU; profil **Mikro** di Renode (Cortex-M) dengan RustCLR MCU.
