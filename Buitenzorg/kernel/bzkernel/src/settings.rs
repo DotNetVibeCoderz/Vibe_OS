@@ -209,6 +209,8 @@ pub fn count(k: u64) -> u64 {
         key::DEVICE_PROFILE => 1 + crate::device::CLASSES.len() as u64,
         key::ORIENTATION => crate::device::ORIENTATIONS.len() as u64,
         key::OSK => OSK_NAMES.len() as u64,
+        key::SHELL_MODE => 2,
+        key::SHELL_PACK => crate::shellpack::count() as u64,
         _ => 0,
     }
 }
@@ -246,6 +248,8 @@ pub fn get(k: u64) -> u64 {
         key::DEVICE_PROFILE => crate::device::profile_setting(),
         key::ORIENTATION => crate::device::orientation_setting(),
         key::OSK => crate::osk::policy() as u64,
+        key::SHELL_MODE => crate::shellpack::mode_setting(),
+        key::SHELL_PACK => crate::shellpack::pack_setting(),
         _ => INVAL,
     }
 }
@@ -306,6 +310,8 @@ pub fn set(k: u64, v: u64) -> u64 {
         key::DEVICE_PROFILE => crate::device::set_profile_setting(v),
         key::ORIENTATION => crate::device::set_orientation_setting(v),
         key::OSK => crate::osk::set_policy(v.min(255) as u8),
+        key::SHELL_MODE => crate::shellpack::set_mode_setting(v),
+        key::SHELL_PACK => crate::shellpack::set_pack_setting(v),
         _ => false,
     };
     if ok {
@@ -337,6 +343,17 @@ pub fn label(k: u64, index: usize, detail: bool) -> Option<&'static str> {
         key::DEVICE_PROFILE => crate::device::CLASSES.get(index - 1).map(|c| if detail { c.label() } else { c.name() }),
         key::ORIENTATION => crate::device::ORIENTATIONS.get(index).map(|o| if detail { "orientasi layar yang diinginkan" } else { *o }),
         key::OSK => OSK_NAMES.get(index).map(|(n, d)| if detail { *d } else { *n }),
+        key::SHELL_MODE => ["otomatis", "manual"].get(index).map(|n| {
+            if detail {
+                if index == 0 { "shell dipilih dari profil perangkat" } else { "shell yang dipilih tetap dipakai" }
+            } else {
+                *n
+            }
+        }),
+        key::SHELL_PACK => {
+            let (name, title) = crate::shellpack::name_of(index)?;
+            Some(leak_label(if detail { title } else { name }))
+        }
         key::ICON_PACK => {
             let packs = crate::icons::packs();
             let name = packs.get(index - 1)?;
@@ -387,3 +404,15 @@ const OSK_NAMES: [(&str, &str); 3] = [
     ("selalu", "muncul untuk setiap kotak teks"),
     ("tidak pernah", "pakai keyboard fisik saja"),
 ];
+
+/// A shell package's name / title as a `'static` label (leaked once each).
+fn leak_label(text: alloc::string::String) -> &'static str {
+    static LABELS: Mutex<alloc::vec::Vec<&'static str>> = Mutex::new(alloc::vec::Vec::new());
+    let mut labels = LABELS.lock();
+    if let Some(s) = labels.iter().find(|l| **l == text) {
+        return s;
+    }
+    let s: &'static str = alloc::boxed::Box::leak(text.into_boxed_str());
+    labels.push(s);
+    s
+}

@@ -101,6 +101,8 @@ pub fn run() -> ! {
     let mut preview_until = 0u64;
     let mut last_notes = crate::notify::generation();
     let mut last_link = crate::net::link_kind();
+    let (mut last_kiosk, mut kiosk_pid) = (0u64, 0u64);
+    let (mut last_clock, mut shown_minute, mut clock_changed) = (0u64, crate::clock::now().4, false);
     let mut settings_restored = false;
     let started = crate::interrupts::ticks();
     let mut last_save = started;
@@ -156,6 +158,27 @@ pub fn run() -> ! {
         // the on-screen keyboard (Sulur S2): follows the focused window, takes remote keys
         if wm::osk_poll(crate::interrupts::ticks()) {
             other = true;
+        }
+        // the shell (Sulur S3): a device change re-decides it (after it held
+        // for a while), the window manager follows; a Kios keeps its program up
+        crate::shellpack::tick(crate::arch::cpu::nanos() / 1_000_000);
+        if wm::shell_poll() {
+            input = true;
+            other = true;
+        }
+        if now.saturating_sub(last_kiosk) >= 55 {
+            last_kiosk = now;
+            kiosk_keepalive(&mut kiosk_pid);
+        }
+        // the clocks on screen (tray, phone status bar) change once a minute
+        if now.saturating_sub(last_clock) >= 18 {
+            last_clock = now;
+            let minute = crate::clock::now().4;
+            if minute != shown_minute {
+                shown_minute = minute;
+                other = true;
+                clock_changed = true;
+            }
         }
 
         // Typing is activity even when the keys are not ours: they stay
@@ -405,7 +428,7 @@ pub fn run() -> ! {
         } else {
             // Redraw on input or while a micro-interaction (ripple) animates.
             let animating = wm::tick_animation(now);
-            if input || animating || term_changed {
+            if input || animating || term_changed || core::mem::take(&mut clock_changed) {
                 wm::render_frame_hint(&mut back, w, h, input && !other && !animating);
             }
         }
@@ -416,6 +439,30 @@ pub fn run() -> ! {
 static MUTED_FROM: spin::Mutex<u32> = spin::Mutex::new(0);
 
 /// Act on a hotkey: change the volume (and show it) or save a screenshot.
+/// A Kios shell keeps its program running: start it when it is not (again
+/// after it ended or crashed), at most every ~3 s.
+fn kiosk_keepalive(pid: &mut u64) {
+    let Some(app) = crate::shellpack::kiosk_app() else {
+        *pid = 0;
+        return;
+    };
+    if *pid != 0 && process::is_alive(*pid) {
+        return;
+    }
+    match crate::app::spawn_named(&app) {
+        Ok(p) => {
+            println!("[shell] kios: {} started (pid {})", app, p);
+            *pid = p;
+        }
+        Err(e) => {
+            if *pid != u64::MAX {
+                println!("[shell] kios: {} not started: {} (retrying quietly)", app, e);
+            }
+            *pid = u64::MAX;
+        }
+    }
+}
+
 pub fn hotkey(h: keyboard::Hotkey) {
     use keyboard::Hotkey;
     match h {
@@ -426,6 +473,12 @@ pub fn hotkey(h: keyboard::Hotkey) {
         }
         Hotkey::Start => {
             wm::toggle_start();
+        }
+        Hotkey::ShellRecovery => {
+            // Kebun for this session; a locked Kios with a PIN asks for it
+            if !crate::shellpack::recovery_key() {
+                wm::open_pin();
+            }
         }
         Hotkey::Screenshot => match crate::screenshot::save_screen() {
             Ok(path) => {

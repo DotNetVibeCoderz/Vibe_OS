@@ -706,6 +706,14 @@ pub mod setting_key {
     /// On-screen keyboard (0 = automatic: on devices that are not a desktop
     /// or have a touch screen, 1 = always, 2 = never).
     pub const OSK: u64 = 17;
+    /// Shell selection (0 = automatic: the best shell package for the device
+    /// profile, 1 = manual: the one chosen with SHELL_PACK). Kept in
+    /// `/disk/SHELL.CFG`; a `bz.shell=` boot override wins until the next start.
+    pub const SHELL_MODE: u64 = 18;
+    /// The active shell package (an index: the built-ins kebun, kebun-tablet,
+    /// kebun-saku, taman, kios, then `/disk/SHELLS/*.SHL`; NAME = its name,
+    /// DESCRIPTION = its title). SET also switches SHELL_MODE to manual.
+    pub const SHELL_PACK: u64 = 19;
 }
 
 /// Queries of the [`sysno::HW_BOARD`] syscall.
@@ -1389,6 +1397,8 @@ mod tests {
         assert_eq!(text_input::NUMBER, 2);
         assert_eq!(text_input::URL, 5);
         assert_eq!(setting_key::OSK, 17);
+        assert_eq!(setting_key::SHELL_MODE, 18);
+        assert_eq!(setting_key::SHELL_PACK, 19);
         assert_eq!(gesture::TAP, 1);
         assert_eq!(gesture::EDGE_SWIPE, 8);
         assert_eq!(gesture::direction::UP, 3);

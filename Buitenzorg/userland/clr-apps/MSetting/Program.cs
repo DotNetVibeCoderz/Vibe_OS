@@ -71,6 +71,11 @@ public static class SettingsApp
         public Func<string, string?> InstallFont = null!;
         public Func<string, string?> RemoveFont = null!;
         public string CatalogPath = FontCatalog.DefaultPath;
+        // Perangkat & shell
+        public ComboBox Profile = null!, Osk = null!;
+        public ToggleSwitch ShellAuto = null!;
+        public ListBox Shells = null!;
+        public TextBlock ShellStatus = null!;
     }
 
     /// <summary>Samples of the chosen fonts, drawn by the kernel's font engine.</summary>
@@ -344,6 +349,57 @@ public static class SettingsApp
             creds, parts.Accounts, buttons, parts.UserStatus);
     }
 
+    /// <summary>Perangkat: the device profile, the on-screen keyboard and the shell
+    /// (automatic from the profile, or one package chosen by hand).</summary>
+    static StackPanel DevicePage(Parts parts)
+    {
+        parts.Profile = new ComboBox(AppSettings.Choices(AppSettings.DeviceProfileKey), AppSettings.DeviceProfile) { Width = 130 };
+        parts.Profile.SelectionChanged += cb => { if (cb.SelectedIndex >= 0 && cb.SelectedIndex != AppSettings.DeviceProfile) { AppSettings.DeviceProfile = cb.SelectedIndex; Sync(parts); } };
+        parts.Osk = new ComboBox(AppSettings.Choices(AppSettings.OskKey), AppSettings.OnScreenKeyboard) { Width = 130 };
+        parts.Osk.SelectionChanged += cb => { if (cb.SelectedIndex >= 0 && cb.SelectedIndex != AppSettings.OnScreenKeyboard) AppSettings.OnScreenKeyboard = cb.SelectedIndex; };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(new TextBlock("Profil") { VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(parts.Profile);
+        row.Children.Add(new TextBlock("Keyboard layar") { VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(parts.Osk);
+
+        var names = AppSettings.Choices(AppSettings.ShellPackKey);
+        var titles = AppSettings.Choices(AppSettings.ShellPackKey, descriptions: true);
+        var labels = new List<string>();
+        for (int i = 0; i < names.Count; i++) labels.Add((i < titles.Count && titles[i].Length > 0 && titles[i] != "(" + names[i] + ")" ? titles[i] : names[i]) + "  -  " + names[i]);
+        parts.ShellAuto = new ToggleSwitch("", AppSettings.ShellMode == 0) { OnContent = "Shell otomatis sesuai perangkat", OffContent = "Shell dipilih manual", Padding = new Thickness(0) };
+        parts.ShellAuto.IsCheckedChanged += t =>
+        {
+            int want = t.IsChecked ? 0 : 1;
+            if (AppSettings.ShellMode != want) AppSettings.ShellMode = want;
+            Sync(parts);
+        };
+        parts.Shells = new ListBox { ItemsSource = labels, Height = 150 };
+        parts.Shells.SelectedIndex = AppSettings.ShellPack;
+        parts.Shells.SelectionChanged += l =>
+        {
+            int i = l.SelectedIndex;
+            if (i >= 0 && i != AppSettings.ShellPack) AppSettings.ShellPack = i;
+            Sync(parts);
+        };
+        parts.ShellStatus = new TextBlock("") { TextWrapping = TextWrapping.Wrap };
+        parts.ShellStatus.Classes.Add("faint");
+        Sync(parts);
+        return Page("Perangkat", "Profil menentukan shell dan keyboard layar. Ctrl+Alt+Backspace selalu kembali ke Kebun.",
+            row, parts.ShellAuto, parts.Shells, parts.ShellStatus);
+    }
+
+    /// <summary>Shows what the kernel decided (a choice may be refused, e.g. a locked Kios).</summary>
+    static void Sync(Parts parts)
+    {
+        int mode = AppSettings.ShellMode, pack = AppSettings.ShellPack;
+        if (parts.ShellAuto.IsChecked != (mode == 0)) parts.ShellAuto.IsChecked = mode == 0;
+        if (pack >= 0 && parts.Shells.SelectedIndex != pack) parts.Shells.SelectedIndex = pack;
+        var names = AppSettings.Choices(AppSettings.ShellPackKey);
+        string name = pack >= 0 && pack < names.Count ? names[pack] : "?";
+        parts.ShellStatus.Text = "Aktif: " + name + (mode == 0 ? " (dipilih otomatis)" : " (pilihan manual, disimpan di /disk/SHELL.CFG)");
+    }
+
     static ListBox Choice(List<string> labels, int current, int key, Func<int, string>? after = null)
     {
         var list = new ListBox { ItemsSource = labels, Height = 300 };
@@ -435,6 +491,7 @@ public static class SettingsApp
         var fonts = FontsPage(parts);
         // Jaringan: the same panel as the Jaringan app (tray network icon)
         parts.Network = new MJaring.NetworkPanel(headless);
+        var device = DevicePage(parts);
         var network = Page("Jaringan", "Status kabel dan Wi-Fi, cari dan sambungkan jaringan nirkabel.", new ScrollViewer { Content = parts.Network.Root, Height = 330 });
         var pages = new List<(string, IconKind, Control)>
         {
@@ -445,6 +502,7 @@ public static class SettingsApp
             ("Suara", IconKind.Play, sound),
             ("Pengguna", IconKind.Home, users),
             ("Jaringan", IconKind.Refresh, network),
+            ("Perangkat", IconKind.Grid, device),
         };
         var host = new Border { Padding = new Thickness(16, 0, 0, 0) };
         var nav = new ListBox { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(6), Width = 168 };
@@ -552,6 +610,13 @@ public static class SettingsApp
             p.AdminPassword.Text = "";
         }
         FontChecks(c, p);
+        // Perangkat: the shells are listed and the page shows the kernel's choice
+        // (nothing is switched: that would change the live desktop's shell)
+        c.That(p.Shells.ItemCount >= 5 && p.Shells.SelectedIndex == AppSettings.ShellPack, "shells listed (" + p.Shells.ItemCount + "), active " + p.Shells.SelectedIndex);
+        c.That(p.ShellAuto.IsChecked == (AppSettings.ShellMode == 0) && p.ShellStatus.Text.StartsWith("Aktif: ", StringComparison.Ordinal), p.ShellStatus.Text);
+        p.Nav.SelectedIndex = 7;
+        w.RenderFrame();
+        c.That(w.LastFrameOps > 20, "Perangkat page drew " + w.LastFrameOps + " ops");
         p.Nav.SelectedIndex = 6;
         w.RenderFrame();
         c.That(p.Network.Link.Text.Length > 0 && w.LastFrameOps > 20, "Jaringan page: " + p.Network.Link.Text);

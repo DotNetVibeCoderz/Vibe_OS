@@ -366,6 +366,14 @@ pub fn decide() -> (Class, Source, String) {
     (c, Source::Rules, why)
 }
 
+/// Self-tests (shellpack): force the class like a boot override; returns the
+/// previous override so it can be put back.
+pub fn force_class_for_test(c: Option<Class>) -> Option<Class> {
+    let old = BOOT_CLASS.swap(c.map_or(0, |c| 1 + index_of(c) as u8), Ordering::Relaxed);
+    GENERATION.fetch_add(1, Ordering::Relaxed);
+    CLASSES.get((old as usize).wrapping_sub(1)).copied()
+}
+
 fn index_of(c: Class) -> usize {
     CLASSES.iter().position(|x| *x == c).unwrap_or(0)
 }

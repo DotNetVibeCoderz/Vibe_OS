@@ -458,6 +458,8 @@ public static class SettingKey
     public const ulong Animations = 4;
     public const ulong LargeCursor = 5;
     public const ulong Osk = 17;
+    public const ulong ShellMode = 18;
+    public const ulong ShellPack = 19;
 }
 
 /// <summary>Queries of <see cref="SyscallNumbers.HwBoard"/>.</summary>

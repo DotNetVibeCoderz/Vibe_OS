@@ -13,6 +13,10 @@ use crate::theme;
 // The Kebun desktop chrome lives in its own file (Sulur S3).
 #[path = "wm_kebun.rs"]
 mod kebun;
+#[path = "wm_mobile.rs"]
+mod mobile;
+pub use mobile::{open_pin, shell_layout_self_test, shell_poll};
+use crate::shellpack::Layout;
 
 const TITLE_H: i32 = 24;
 const BORDER: i32 = 2;
@@ -184,7 +188,7 @@ fn draw_app_icon(canvas: &mut Canvas, name: &str, label: &str, x: i32, y: i32, b
     let sz = crate::icons::size(big);
     let c = fallback_color(name);
     fill_rounded_gradient(canvas, x, y, sz, sz, if big { 10 } else { 4 }, shift(c, 30), c);
-    let initial = &label[..1];
+    let initial = label.get(..1).unwrap_or("?");
     let gw = gfx::glyph_width() as i32;
     canvas.draw_text(x + (sz - gw) / 2, y + (sz - 16) / 2, initial, gfx::rgb(0xFF, 0xFF, 0xFF), x + sz);
 }
@@ -420,6 +424,9 @@ pub struct Window {
     pub touch: bool,
     /// Text input asked for (WIN_CTL TEXT_INPUT): a `bz_abi::text_input` mode, 0 = none.
     pub text_input: u64,
+    /// Fitted to a tablet / phone / kiosk shell; `saved` holds the desktop
+    /// geometry to return to.
+    pub fitted: bool,
 }
 
 /// Pack a pointer event (see `bz_abi::pointer_event`).
@@ -557,6 +564,12 @@ struct Wm {
     /// The window in exclusive full screen, with the geometry and state to
     /// restore.
     fullscreen: Option<(u32, (i32, i32, i32, i32), WinState)>,
+    /// The active shell (Sulur S3: `shellpack.rs` picks it) and the shell
+    /// generation it came from.
+    shell: crate::shellpack::Pack,
+    shell_gen: u32,
+    /// Tablet / phone / kiosk shell state.
+    mob: mobile::Mobile,
 }
 
 /// A window ghost moving from one rectangle to another while it fades:
@@ -633,6 +646,9 @@ pub fn init(width: usize, height: usize) {
         sel: 0,
         pad_card: None,
         fullscreen: None,
+        shell: crate::shellpack::builtins().into_iter().next().expect("kebun"),
+        shell_gen: 0,
+        mob: mobile::Mobile::default(),
     });
 }
 
@@ -652,7 +668,7 @@ pub fn app_catalog() -> Vec<(&'static str, &'static str)> {
 /// Does the shell take the keyboard now (the Start menu's search box, the
 /// power confirmation)? Then the desktop loop sends keys to `shell_key`.
 pub fn takes_keys() -> bool {
-    WM.lock().as_ref().is_some_and(|w| w.start_open || w.confirm.is_some())
+    WM.lock().as_ref().is_some_and(|w| w.start_open || w.confirm.is_some() || w.mob.pin.is_some())
 }
 
 /// A key for the shell (see `takes_keys`). Returns true when the search
@@ -669,6 +685,10 @@ pub fn shell_key(c: char) -> bool {
             '\u{1b}' => wm.confirm = None,
             _ => {}
         }
+        return false;
+    }
+    if wm.mob.pin.is_some() {
+        wm.pin_key_char(c);
         return false;
     }
     if !wm.start_open {
@@ -855,7 +875,7 @@ pub fn pad_self_test() -> bool {
 pub fn toggle_start() -> bool {
     let mut g = WM.lock();
     let Some(wm) = g.as_mut() else { return false };
-    if wm.confirm.is_some() || wm.fs_window().is_some() {
+    if wm.confirm.is_some() || wm.fs_window().is_some() || wm.layout() == Layout::Kiosk {
         return false;
     }
     if wm.start_open {
@@ -1394,6 +1414,8 @@ pub fn place_window(title: &str, x: i32, y: i32, w: i32, h: i32) -> bool {
     (win.x, win.y, win.w, win.h) = (x, y, w, h);
     win.saved = (x, y, w, h);
     win.state = WinState::Normal;
+    let id = win.id;
+    wm.fit_window(id);
     true
 }
 
@@ -1437,6 +1459,10 @@ pub fn right_click(x: i32, y: i32) {
     let mut guard = WM.lock();
     let Some(wm) = guard.as_mut() else { return };
     wm.start_open = false;
+    if !wm.has_taskbar() {
+        wm.ctx_menu = None;
+        return;
+    }
     let on_desktop = y < wm.height - TASKBAR_H && wm.window_at(x, y).is_none();
     wm.ctx_menu = if on_desktop {
         let mx = x.min(wm.width - CTX_W - 4).max(0);
@@ -1456,6 +1482,20 @@ pub fn start_menu_open() -> bool {
 /// the mouse IRQ would. Returns true if clicking the "files" row queued it.
 /// Leaves the shell closed and the launch queue empty.
 pub fn self_test() -> bool {
+    // the desktop shell's own test: on the Kebun layout whatever is active
+    let saved = WM.lock().as_mut().map(|w| {
+        let s = w.shell.clone();
+        w.apply_shell(crate::shellpack::builtins().into_iter().next().expect("kebun"));
+        s
+    });
+    let ok = self_test_desktop();
+    if let (Some(s), Some(w)) = (saved, WM.lock().as_mut()) {
+        w.apply_shell(s);
+    }
+    ok
+}
+
+fn self_test_desktop() -> bool {
     let height = { WM.lock().as_ref().map(|w| w.height).unwrap_or(0) };
     if height == 0 {
         return false;
@@ -1748,8 +1788,10 @@ pub fn create_window(title: &str, x: i32, y: i32, w: i32, h: i32, lines: &[&str]
         close_pending: false,
         touch: false,
         text_input: 0,
+        fitted: false,
     });
     wm.animate(id, (x, y, w, h), true);
+    wm.fit_window(id);
     id
 }
 
@@ -1883,6 +1925,7 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
             close_pending: false,
             touch: false,
             text_input: 0,
+            fitted: false,
         });
         return id;
     }
@@ -1921,8 +1964,10 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
         close_pending: false,
         touch: false,
         text_input: 0,
+        fitted: false,
     });
     wm.animate(id, (x, y, w, h), true);
+    wm.fit_window(id);
     id
 }
 
@@ -2246,7 +2291,7 @@ pub fn window_at_cursor() -> Option<u32> {
     let guard = WM.lock();
     let wm = guard.as_ref()?;
     let (cx, cy) = wm.cursor;
-    if wm.start_open || cy >= wm.height - TASKBAR_H {
+    if wm.on_chrome(cx, cy) {
         return None;
     }
     wm.window_at(cx, cy).map(|i| wm.windows[i].id)
@@ -2260,7 +2305,7 @@ pub fn touch_event(e: &crate::touch::Ev) {
     let Some(wm) = guard.as_mut() else { return };
     if e.kind == crate::touch::Kind::Down && e.count == 1 {
         wm.touch_claimed = false;
-        let over_shell = wm.fs_window().is_none() && (wm.start_open || e.y >= wm.height - TASKBAR_H || wm.in_osk(e.x, e.y));
+        let over_shell = wm.on_chrome(e.x, e.y);
         wm.touch_target = if over_shell {
             None
         } else {
@@ -2294,6 +2339,44 @@ pub fn touch_gesture(gs: &crate::touch::Gesture) -> bool {
     use bz_abi::{gesture as g, pointer_event::{GESTURE, TOUCH_CANCEL}};
     let mut guard = WM.lock();
     let Some(wm) = guard.as_mut() else { return false };
+    if gs.kind == g::EDGE_SWIPE && wm.layout() == Layout::Kiosk {
+        return false; // a kiosk program keeps its edges
+    }
+    if (gs.kind == g::EDGE_SWIPE || wm.touch_target.is_none() && gs.phase == g::END)
+        && !wm.has_taskbar()
+        && wm.fs_window().is_none()
+        && wm.confirm.is_none()
+        && wm.mobile_gesture(gs.kind, gs.param)
+    {
+        if let Some(id) = wm.touch_target.take() {
+            if let Some(w) = wm.windows.iter_mut().find(|w| w.id == id) {
+                w.push_event(pack_event(TOUCH_CANCEL, 0, 0, 0));
+            }
+        }
+        wm.touch_claimed = true;
+        if gs.kind == g::EDGE_SWIPE && EDGE_LOGS.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 5 {
+            let from = match gs.param as u64 & 0xF {
+                g::direction::UP => "from the bottom",
+                g::direction::DOWN => "from the top",
+                _ => "from the side",
+            };
+            let what = if wm.center_open {
+                "notification shade"
+            } else if wm.start_open {
+                "app drawer"
+            } else if wm.mob.recents {
+                "recent apps"
+            } else if wm.home_showing() {
+                "home"
+            } else {
+                "back"
+            };
+            let shell = wm.shell.name.clone();
+            drop(guard);
+            crate::println!("[touch] edge swipe {}: {} ({})", from, what, shell);
+        }
+        return true;
+    }
     if gs.kind == g::EDGE_SWIPE {
         if wm.fs_window().is_some() || wm.confirm.is_some() {
             return false; // a full-screen program keeps its edges
@@ -2430,6 +2513,12 @@ impl Wm {
     /// The window asking for text now: the focused (top) window when it set
     /// `WIN_CTL TEXT_INPUT`, or the terminal (a kernel window with a caret).
     fn osk_request(&self) -> Option<(u32, u64)> {
+        if self.start_open && self.layout() != Layout::Desktop && self.fs_window().is_none() {
+            return Some((0, bz_abi::text_input::TEXT)); // the drawer's / launcher's search
+        }
+        if self.mob.pin.is_some() {
+            return None; // the PIN dialog has its own keypad
+        }
         if self.start_open || self.confirm.is_some() || self.fs_window().is_some() {
             return None;
         }
@@ -2830,7 +2919,7 @@ pub fn handle_mouse(x: i32, y: i32, left: bool) {
     // Hover tracking (micro-interaction highlight on title-bar buttons).
     wm.hover = wm.title_button_at(cx, cy);
     // Start menu: resting on a category in the rail shows its apps.
-    if wm.start_open {
+    if wm.start_open && wm.layout() == Layout::Desktop {
         if let Some(i) = (0..CATEGORIES.len()).find(|&i| hit(cx, cy, rail_rect(wm.height, i))) {
             wm.start_cat = i;
         }
@@ -2850,11 +2939,13 @@ pub fn handle_mouse(x: i32, y: i32, left: bool) {
         wm.ripple = Some((cx, cy, frame)); // click ripple
         if wm.shell_click(cx, cy) {
             // Consumed by the Start button, start menu, or a desktop icon.
+        } else if !wm.has_taskbar() {
+            // phone / kiosk shells: windows have no frame to press
         } else if cy >= wm.height - TASKBAR_H {
             wm.taskbar_click(cx);
         } else if let Some((id, btn)) = wm.title_button_at(cx, cy) {
             wm.press_button(id, btn);
-        } else {
+        } else if wm.layout() == Layout::Desktop {
             wm.begin_drag(cx, cy);
         }
     } else if released {
@@ -2886,7 +2977,7 @@ impl Wm {
             }
             return;
         }
-        let over_shell = self.fs_window().is_none() && (self.start_open || cy >= self.height - TASKBAR_H || self.in_osk(cx, cy));
+        let over_shell = self.on_chrome(cx, cy);
         let target = if over_shell {
             None
         } else {
@@ -2917,8 +3008,8 @@ impl Wm {
     /// Wheel notches to the app window under the pointer (not over the shell).
     fn route_wheel(&mut self, notches: i64) -> bool {
         let (cx, cy) = self.cursor;
-        if self.fs_window().is_none() && (self.start_open || cy >= self.height - TASKBAR_H || self.in_osk(cx, cy)) {
-            return false;
+        if self.on_chrome(cx, cy) {
+            return self.mobile_wheel(notches);
         }
         let Some(i) = self.window_at(cx, cy) else { return false };
         let w = &mut self.windows[i];
@@ -3011,6 +3102,11 @@ impl Wm {
             }
             return true;
         }
+        // The Kios service PIN: its keypad; a click outside closes it.
+        if self.mob.pin.is_some() {
+            self.pin_click(cx, cy);
+            return true;
+        }
         // The on-screen keyboard: a key types, the rest of its panel is inert.
         if self.osk_shown {
             let (w, h) = (self.width, self.height);
@@ -3029,6 +3125,10 @@ impl Wm {
             self.center_open = true;
             crate::notify::mark_all_read();
             return true;
+        }
+        // Tablet, phone and kiosk shells (wm_mobile.rs).
+        if let Some(used) = self.mobile_click(cx, cy) {
+            return used;
         }
         // The network icon in the tray opens Jaringan (status, Wi-Fi).
         if hit(cx, cy, net_rect(self.width, self.height)) {
@@ -3338,6 +3438,7 @@ impl Wm {
             }
             let win = self.windows.remove(idx);
             self.windows.push(win);
+            self.fit_window(id);
         }
     }
 
@@ -3362,7 +3463,7 @@ impl Wm {
             let _z = crate::profile::Guard::new("compose:wallpaper");
             crate::wallpaper::paint(canvas, &th, self.workspace);
         }
-        {
+        if self.has_taskbar() {
             let _z = crate::profile::Guard::new("compose:icons");
             let (mx, my) = self.cursor;
             let hot = (0..DESKTOP.len()).position(|i| {
@@ -3374,6 +3475,7 @@ impl Wm {
             let (_, last_y) = icon_rect(DESKTOP.len() - 1);
             cached_layer(&ICON_LAYER, canvas, 0, 0, ICON_W + 40, last_y + ICON_H + 8, key, |c| self.draw_desktop_icons(c, &th));
         }
+        self.draw_shell_back(canvas, &th);
         let zw = crate::profile::Guard::new("compose:windows");
 
         let visible: Vec<&Window> = self
@@ -3502,13 +3604,19 @@ impl Wm {
 
         self.draw_anims(canvas, &th, radius);
         drop(zw);
-        let zt = crate::profile::Guard::new("compose:taskbar");
-        let key = self.taskbar_key(&th);
-        cached_layer(&TASKBAR_LAYER, canvas, 0, self.height - TASKBAR_H, self.width, TASKBAR_H, key, |c| self.draw_taskbar(c, &th));
-        drop(zt);
-        self.draw_start_menu(canvas, &th);
-        self.draw_ctx_menu(canvas, &th);
-        self.draw_center(canvas, &th);
+        if self.has_taskbar() {
+            let _zt = crate::profile::Guard::new("compose:taskbar");
+            let key = self.taskbar_key(&th);
+            cached_layer(&TASKBAR_LAYER, canvas, 0, self.height - TASKBAR_H, self.width, TASKBAR_H, key, |c| self.draw_taskbar(c, &th));
+        }
+        if self.layout() == Layout::Desktop {
+            self.draw_start_menu(canvas, &th);
+        }
+        if self.has_taskbar() {
+            self.draw_ctx_menu(canvas, &th);
+            self.draw_center(canvas, &th);
+        }
+        self.draw_shell_front(canvas, &th);
         self.draw_toast(canvas, &th);
         self.draw_osk(canvas, &th);
         self.draw_ripple(canvas, &th);
@@ -3800,6 +3908,8 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
             || self.center_open
             || !self.anims.is_empty()
             || self.ws_anim.is_some()
+            || self.mob.recents
+            || self.mob.pin.is_some()
             || toast.is_some();
         global = gfx::mix(global, toast.map_or(0, |n| n.id as u64));
         global = gfx::mix(gfx::mix(global, crate::notify::generation()), self.center_open as u64);
@@ -3810,6 +3920,7 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
         let fs = self.fs_window().map(|w| w.id);
         global = gfx::mix(global, fs.map_or(0, |i| i as u64 + 1));
         global = gfx::mix(global, self.osk_key());
+        global = gfx::mix(global, self.mobile_key());
         if let Some((text, level, _)) = &self.osd {
             global = gfx::mix(gfx::mix_bytes(global, text.as_bytes()), *level as u64 + 1);
         }
@@ -3866,7 +3977,7 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
     /// the cursor's own pixels. None = not eligible (a menu is open, a drag
     /// or a ripple is running: the pointer position matters to the scene).
     fn cursor_key(&self) -> Option<u64> {
-        if self.lock_active().is_some()
+        if self.layout() != Layout::Desktop || self.lock_active().is_some()
             || self.start_open
             || self.ctx_menu.is_some()
             || self.ripple.is_some()

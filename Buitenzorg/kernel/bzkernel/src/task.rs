@@ -1108,6 +1108,11 @@ fn expire_timed_waits() {
         if let Some(sched) = guard.as_mut() {
             sched.wake_expired();
         }
+    } else {
+        // another CPU holds the scheduler: the one-shot deadline timer just
+        // fired and would not be re-armed, so the waiter woke only at the next
+        // periodic tick (~8 ms late with two CPUs). Retry shortly (CPU 0 only).
+        crate::arch::cpu::arm_deadline(crate::arch::cpu::nanos() + 400_000);
     }
 }
 

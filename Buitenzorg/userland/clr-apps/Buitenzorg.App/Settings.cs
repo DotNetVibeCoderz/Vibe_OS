@@ -28,10 +28,11 @@ public static class Settings
 {
     public const int ThemeKey = 0, WallpaperKey = 1, ScreensaverKey = 2, ScreensaverDelayKey = 3, AnimationsKey = 4, LargeCursorKey = 5,
         TimeZoneKey = 6, LanguageKey = 7, Clock24HourKey = 8, ClockKey = 9, UiFontKey = 10, MonoFontKey = 11,
-        ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16, OskKey = 17;
+        ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16, OskKey = 17,
+        ShellModeKey = 18, ShellPackKey = 19;
 
     static bool _sim;
-    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0 };
+    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0 };
     static long _simAdjust;
     static readonly string[][] SimNames =
     {
@@ -49,6 +50,9 @@ public static class Settings
         new[] { "bawaan", "daun" },
         new[] { "otomatis", "desktop", "tablet", "phone", "tv", "watch", "hmi" },
         new[] { "auto", "landscape", "portrait" },
+        new[] { "otomatis", "selalu", "tidak pernah" },
+        new[] { "otomatis", "manual" },
+        new[] { "kebun", "kebun-tablet", "kebun-saku", "taman", "kios" },
     };
     static readonly int[] SimZoneMinutes = { 420, 480, 540, 0, 480, 420, 540, 600, 330, 240, 60, -300 };
 
@@ -128,6 +132,15 @@ public static class Settings
     public static int Orientation { get => Get(OrientationKey); set => Set(OrientationKey, value); }
     /// <summary>On-screen keyboard: 0 automatic (not on a desktop without a touch screen), 1 always, 2 never.</summary>
     public static int OnScreenKeyboard { get => Get(OskKey); set => Set(OskKey, value); }
+    /// <summary>Shell selection: 0 automatic (the best shell package for the device profile), 1 manual.</summary>
+    public static int ShellMode { get => Get(ShellModeKey); set => Set(ShellModeKey, value); }
+    /// <summary>The active shell package: an index into <c>Choices(ShellPackKey)</c> (kebun, kebun-tablet,
+    /// kebun-saku, taman, kios, then /disk/SHELLS/*.SHL). Setting it switches <see cref="ShellMode"/> to manual.</summary>
+    public static int ShellPack
+    {
+        get => Get(ShellPackKey);
+        set { if (Set(ShellPackKey, value) && _sim) SimValues[ShellModeKey] = 1; }
+    }
 }
 
 /// <summary>Date, time and region: the time zone, the interface language, 12/24-hour clock,

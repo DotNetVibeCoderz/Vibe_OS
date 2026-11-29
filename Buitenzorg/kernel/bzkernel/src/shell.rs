@@ -1221,8 +1221,8 @@ fn run_legacy(line: &str) -> (Vec<String>, Effect) {
         "device" | "perangkat" => (crate::device::command(&args), Effect::None),
         "touch" | "sentuh" => (alloc::vec![crate::touch::status()], Effect::None),
         "osk" | "keyboard-layar" => (crate::osk::command(&args), Effect::None),
-        // the shell engine (Sulur S3) extends this; S0 answers `shell why`
-        "shell" => (crate::device::command(&args), Effect::None),
+        // the shell engine (Sulur S3): packages, auto/manual selection, kiosk
+        "shell" => (crate::shellpack::command(&args), Effect::None),
         #[cfg(target_arch = "aarch64")]
         "pi" => (crate::platform::virt::tryboot::command(&args), Effect::None),
         "gpu" => (gpu_cmd(args.first().copied()), Effect::None),

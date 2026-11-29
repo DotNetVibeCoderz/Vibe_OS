@@ -637,6 +637,20 @@ fn main() {
         }
     }
 
+    // sample shell packages (shellpack.rs: /disk/SHELLS/*.SHL)
+    let shells = manifest_dir().join("..").join("..").join("assets").join("shells");
+    println!("cargo:rerun-if-changed={}", shells.display());
+    if let Ok(dir) = std::fs::read_dir(&shells) {
+        for e in dir.flatten() {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            if name.ends_with(".shl") {
+                if let Ok(bytes) = std::fs::read(e.path()) {
+                    add_file(&mut builder, &mut files, format!("shells/{}", name).into(), bytes);
+                }
+            }
+        }
+    }
+
     // v0.11: a generated 24-bit BMP so the kernel can demo loading a user
     // image as the desktop wallpaper.
     add_file(&mut builder, &mut files, "photo.bmp".into(), generate_bmp(320, 200));

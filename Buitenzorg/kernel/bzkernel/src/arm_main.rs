@@ -104,6 +104,7 @@ mod search;
 mod device;
 mod touch;
 mod osk;
+mod shellpack;
 mod vsync;
 mod gfx3d;
 mod bootmode;
@@ -221,6 +222,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
     platform::virt::tryboot::feed();
     clock::load();
     device::init(fdt.as_ref());
+    shellpack::init();
     bzpkg::load();
     firewall::load();
     if st {
@@ -376,6 +378,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         device::self_test();
         touch::self_test();
         osk::self_test();
+        shellpack::self_test();
         vsync::self_test();
         settings::self_test();
         theme::self_test();

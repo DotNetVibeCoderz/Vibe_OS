@@ -1,0 +1,11 @@
+# Sample shell package (Sulur S3): Kebun Saku with gesture navigation.
+# Copied to /disk/SHELLS/SAKUGEST.SHL; pick it in Pengaturan > Perangkat or
+# with `shell set saku-gestur`. Keys: docs/shells.md.
+base=kebun-saku
+name=saku-gestur
+title=Kebun Saku (gestur)
+nav=gestures
+columns=5
+accent=#7CC4A4
+# lower than the built-in Kebun Saku (40): automatic mode keeps the built-in
+weight=10

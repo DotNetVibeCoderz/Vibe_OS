@@ -45,6 +45,9 @@ pub enum Hotkey {
     /// The Windows / Super key pressed and released on its own: open or
     /// close the Start menu (Super + another key is a combination, not this).
     Start,
+    /// Ctrl+Alt+Backspace: the shell recovery key (Kebun for this session,
+    /// or the PIN dialog of a locked Kios).
+    ShellRecovery,
     /// A gamepad button was pressed: 0..7 = A B X Y L R Select Start,
     /// 16..19 = Up Down Left Right (the desktop's pad launcher; programs get
     /// the raw events too).
@@ -121,6 +124,12 @@ fn key_change_locked(code: u32, pressed: bool) {
         DOWN[w].fetch_and(!bit, Relaxed);
     }
     let mut hot = if pressed && !was { hotkey_of(code) } else { None };
+    if pressed && !was && code == 0x0E {
+        let held = |a: u32, b: u32| DOWN[(a / 64) as usize].load(Relaxed) & (1 << (a % 64)) != 0 || DOWN[(b / 64) as usize].load(Relaxed) & (1 << (b % 64)) != 0;
+        if held(0x1D, 0x11D) && held(0x38, 0x138) {
+            hot = Some(Hotkey::ShellRecovery);
+        }
+    }
     if is_super(code) {
         if pressed && !was {
             SUPER_ALONE.store(true, Relaxed);
@@ -384,18 +393,20 @@ pub fn self_test() -> bool {
     feed(&[0xE0, 0x30, 0xE0, 0x30, 0xE0, 0xB0, 0xE0, 0x2A, 0xE0, 0x37, 0xE0, 0xB7, 0xE0, 0xAA, 0xE0, 0x20, 0xE0, 0xA0]);
     // Super alone opens the Start menu; Super + R is a combination
     feed(&[0xE0, 0x5B, 0xE0, 0x5B, 0xE0, 0xDB, 0xE0, 0x5B, 0x13, 0x93, 0xE0, 0xDB]);
+    // Ctrl+Alt+Backspace = the shell recovery key; Backspace alone is not
+    feed(&[0x0E, 0x8E, 0x1D, 0x38, 0x0E, 0x8E, 0xB8, 0x9D]);
     let mut hot = alloc::vec::Vec::new();
     while let Some(h) = take_hotkey() {
         hot.push(h);
     }
-    let hot_ok = hot == [Hotkey::VolumeUp, Hotkey::Screenshot, Hotkey::Mute, Hotkey::Start];
+    let hot_ok = hot == [Hotkey::VolumeUp, Hotkey::Screenshot, Hotkey::Mute, Hotkey::Start, Hotkey::ShellRecovery];
     clear_events();
     let ok = a_down && up_down && released && got == want && hot_ok;
     if !hot_ok {
         crate::println!("[keyboard] hotkeys: {:?}", hot);
     }
     if ok {
-        crate::println!("[kernel] MILESTONE: KEY EVENTS OK (press/release + state for A and E0 up-arrow, repeat ignored; volume/mute/Print Screen/Super hotkeys)");
+        crate::println!("[kernel] MILESTONE: KEY EVENTS OK (press/release + state for A and E0 up-arrow, repeat ignored; volume/mute/Print Screen/Super/Ctrl+Alt+Backspace hotkeys)");
     } else {
         crate::println!("[keyboard] self-test failed: down {} {} released {} events {:x?}", a_down, up_down, released, got);
     }
