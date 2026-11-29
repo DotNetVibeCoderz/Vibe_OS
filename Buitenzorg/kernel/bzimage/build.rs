@@ -591,6 +591,13 @@ fn main() {
         if let Some(bmp) = std::fs::read(&path).ok().and_then(|j| jpeg_to_bmp(&j, 800, 450)) {
             add_file(&mut builder, &mut files, dest.to_lowercase().into(), bmp);
         }
+        // the portrait version (phones, tablets held upright): PT<name>.BMP,
+        // 450x800; wallpaper.rs picks it on a screen taller than wide
+        let portrait = wallpapers.join("portrait").join(format!("{src}.jpg"));
+        println!("cargo:rerun-if-changed={}", portrait.display());
+        if let Some(bmp) = std::fs::read(&portrait).ok().and_then(|j| jpeg_to_bmp(&j, 450, 800)) {
+            add_file(&mut builder, &mut files, format!("pt{}", &dest[2..]).to_lowercase().into(), bmp);
+        }
     }
 
     // Boot splash (`splash.rs`): assets/splash/splash.jpg -> 960x540 BMP; the

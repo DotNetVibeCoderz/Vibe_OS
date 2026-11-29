@@ -40,9 +40,23 @@ pub const OFFICIAL: [(&str, &str, &str); 8] = [
     ("minimal", "/disk/WPMINIMA.BMP", "pegunungan senja minimalis"),
 ];
 
-/// Load official wallpaper `name` from /disk. Returns its (w, h).
+/// The portrait version of an official wallpaper (450x800, for phones and
+/// tablets held upright): `/disk/WPNAME.BMP` -> `/disk/PTNAME.BMP`.
+pub fn portrait_path(path: &str) -> Option<String> {
+    let file = path.strip_prefix("/disk/WP")?;
+    Some(alloc::format!("/disk/PT{}", file))
+}
+
+/// Load official wallpaper `name` from /disk (its portrait version on a
+/// screen taller than wide, when the image has one). Returns its (w, h).
 pub fn set_official(name: &str) -> Result<(i32, i32), &'static str> {
     let (_, path, _) = OFFICIAL.iter().find(|(n, _, _)| *n == name).ok_or("unknown wallpaper")?;
+    let f = crate::device::facts();
+    if f.height > f.width {
+        if let Some(bytes) = portrait_path(path).and_then(|p| crate::vfs::read(&p).ok()) {
+            return load_bmp(&bytes, name);
+        }
+    }
     let bytes = crate::vfs::read(path).map_err(|_| "wallpaper file not on /disk")?;
     load_bmp(&bytes, name)
 }
@@ -149,7 +163,7 @@ pub fn paint(canvas: &mut Canvas, th: &Theme, workspace: u8) {
         Kind::Pattern(p) => paint_pattern(canvas, *p, th, cw, ch),
         Kind::Image { w, h, pixels, scaled } => {
             if !matches!(scaled, Some((sw, sh, _)) if *sw == cw && *sh == ch) {
-                *scaled = Some((cw, ch, resample(pixels, *w, *h, cw, ch)));
+                *scaled = Some((cw, ch, resample_cover(pixels, *w, *h, cw, ch)));
             }
             let (_, _, img) = scaled.as_ref().unwrap();
             // Only the rows this canvas holds (a band, when composing in
@@ -161,6 +175,32 @@ pub fn paint(canvas: &mut Canvas, th: &Theme, workspace: u8) {
             }
         }
     }
+}
+
+/// Scale `src` to fill `dw` x `dh` without distortion: the centre of the
+/// image with the screen's aspect ratio is cut out, then resampled (a 16:9
+/// picture on a portrait phone keeps its proportions instead of being
+/// squeezed).
+pub fn resample_cover(src: &[u32], sw: i32, sh: i32, dw: i32, dh: i32) -> Vec<u32> {
+    if dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0 {
+        return Vec::new();
+    }
+    // crop width cw x ch of the source with cw / ch == dw / dh
+    let (cw, ch) = if sw as i64 * dh as i64 > sh as i64 * dw as i64 {
+        (((sh as i64 * dw as i64) / dh as i64).max(1) as i32, sh)
+    } else {
+        (sw, ((sw as i64 * dh as i64) / dw as i64).max(1) as i32)
+    };
+    if cw == sw && ch == sh {
+        return resample(src, sw, sh, dw, dh);
+    }
+    let (x0, y0) = ((sw - cw) / 2, (sh - ch) / 2);
+    let mut crop = alloc::vec![0u32; (cw * ch) as usize];
+    for y in 0..ch {
+        let from = ((y + y0) * sw + x0) as usize;
+        crop[(y * cw) as usize..((y + 1) * cw) as usize].copy_from_slice(&src[from..from + cw as usize]);
+    }
+    resample(&crop, cw, ch, dw, dh)
 }
 
 /// Bilinear resample of `src` (`sw` x `sh`) to `dw` x `dh`, in 8.8 fixed point

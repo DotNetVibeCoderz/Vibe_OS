@@ -19,3 +19,14 @@ decodes them, downscales to 800×450 and puts them on `/disk` as 24-bit BMPs
 Adding one: drop a **baseline** (not progressive) JPEG here, add it to
 `OFFICIAL_WALLPAPERS` in `kernel/bzimage/build.rs` and to `OFFICIAL` in
 `kernel/bzkernel/src/wallpaper.rs` (8.3 file name on `/disk`).
+
+## Portrait versions (phones, tablets held upright)
+
+`portrait/<name>.jpg` (1024×1536, generated with GPT Image Flare via the Rodin
+MCP server, 2026-11-29) are the same eight themes composed for a tall screen,
+with calm areas at the top (clock) and bottom (dock). `build.rs` turns each into
+a 450×800 `/disk/PT<NAME>.BMP` next to the landscape `WP<NAME>.BMP`;
+`wallpaper::set_official` loads the portrait file when the screen is taller than
+wide. Both are scaled to the screen with *cover* (centre crop to the screen's
+aspect ratio), never stretched.
+
