@@ -170,6 +170,7 @@ pub fn is_down(code: u32) -> bool {
 /// codes. Decoded characters go to the queue once the desktop is up, and are
 /// echoed to the console before that (early boot).
 pub fn feed_scancode(byte: u8) {
+    crate::device::note_input(crate::device::input::KEYBOARD);
     crate::arch::cpu::without_interrupts(|| {
         let mut guard = DECODER.lock();
         let kb = guard.get_or_insert_with(|| {

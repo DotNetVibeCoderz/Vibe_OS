@@ -101,6 +101,7 @@ mod ssh;
 mod wm;
 mod notify;
 mod search;
+mod device;
 mod vsync;
 mod gfx3d;
 mod bootmode;
@@ -217,6 +218,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
     storage_self_test();
     platform::virt::tryboot::feed();
     clock::load();
+    device::init(fdt.as_ref());
     bzpkg::load();
     firewall::load();
     if st {
@@ -340,6 +342,17 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
             if info.framebuffer.is_some() { "on" } else { "absent" }
         );
     }
+    if timer_ok && !uart.is_empty() && info.loader == "image" {
+        println!(
+            "[kernel] MILESTONE: ARM64 IMAGE BOOT OK (Linux arm64 Image protocol -> EL{} kernel at phys {:#x}; {} console, {}, framebuffer {}; device class {})",
+            cpu::current_el(),
+            info.kernel_base.map_or(0, |b| b.0),
+            uart,
+            gic_name,
+            info.framebuffer.as_ref().map_or(alloc::string::String::from("absent"), |f| alloc::format!("{}x{} (ramfb)", f.width, f.height)),
+            device::class().name()
+        );
+    }
     let raspberry_pi = fdt.as_ref().is_some_and(|f| f.root().is_compatible("brcm,bcm2711"));
     if timer_ok && !uart.is_empty() && raspberry_pi {
         println!(
@@ -358,6 +371,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         shell::script_self_test();
         notify::self_test();
         search::self_test();
+        device::self_test();
         vsync::self_test();
         settings::self_test();
         theme::self_test();

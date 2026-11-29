@@ -28,10 +28,10 @@ public static class Settings
 {
     public const int ThemeKey = 0, WallpaperKey = 1, ScreensaverKey = 2, ScreensaverDelayKey = 3, AnimationsKey = 4, LargeCursorKey = 5,
         TimeZoneKey = 6, LanguageKey = 7, Clock24HourKey = 8, ClockKey = 9, UiFontKey = 10, MonoFontKey = 11,
-        ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14;
+        ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16;
 
     static bool _sim;
-    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0 };
+    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0 };
     static long _simAdjust;
     static readonly string[][] SimNames =
     {
@@ -47,6 +47,8 @@ public static class Settings
         new[] { "800x600", "1024x768", "1280x720", "1280x800", "1366x768", "1440x900", "1600x900", "1920x1080" },
         new[] { "100 %", "110 %", "125 %" },
         new[] { "bawaan", "daun" },
+        new[] { "otomatis", "desktop", "tablet", "phone", "tv", "watch", "hmi" },
+        new[] { "auto", "landscape", "portrait" },
     };
     static readonly int[] SimZoneMinutes = { 420, 480, 540, 0, 480, 420, 540, 600, 330, 240, 60, -300 };
 
@@ -118,6 +120,12 @@ public static class Settings
     public static int UiScale { get => Get(UiScaleKey); set => Set(UiScaleKey, value); }
     /// <summary>Icon pack: an index into <c>Choices(IconPackKey)</c>, 0 = the built-in icons, then /disk/ICONS/*.BIN.</summary>
     public static int IconPack { get => Get(IconPackKey); set => Set(IconPackKey, value); }
+    /// <summary>Device profile: 0 = automatic (from the screen size and inputs), then
+    /// desktop, tablet, phone, tv, watch, hmi (<c>Choices(DeviceProfileKey)</c>). A
+    /// <c>bz.profile=</c> boot override still wins until the next start.</summary>
+    public static int DeviceProfile { get => Get(DeviceProfileKey); set => Set(DeviceProfileKey, value); }
+    /// <summary>Screen orientation preference: 0 automatic, 1 landscape, 2 portrait.</summary>
+    public static int Orientation { get => Get(OrientationKey); set => Set(OrientationKey, value); }
 }
 
 /// <summary>Date, time and region: the time zone, the interface language, 12/24-hour clock,

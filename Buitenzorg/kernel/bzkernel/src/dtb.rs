@@ -475,6 +475,50 @@ pub unsafe fn scan_memory(blob: *const u8, found: &mut dyn FnMut(u64, u64)) {
     }
 }
 
+/// Every property of the tree at `blob`, without a heap: `found(depth, node
+/// name, property name, value)` (depth 1 = the root). The direct boot reads
+/// the board's identity, the boot arguments and the fw_cfg device with it
+/// before the heap exists.
+///
+/// # Safety
+/// `blob` must point to a whole flattened tree (the entry code checked the magic).
+#[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
+pub unsafe fn walk(blob: *const u8, found: &mut dyn FnMut(usize, &[u8], &[u8], &[u8])) {
+    let b = unsafe { core::slice::from_raw_parts(blob, total_size(blob)) };
+    let (st, strings) = (be32(b, 8) as usize, be32(b, 12) as usize);
+    let mut p = st;
+    let mut stack: [(usize, usize); 16] = [(0, 0); 16];
+    let mut depth = 0usize;
+    while p + 4 <= b.len() {
+        let token = be32(b, p);
+        p += 4;
+        match token {
+            BEGIN_NODE => {
+                let len = b[p..].iter().position(|&c| c == 0).unwrap_or(0);
+                if depth < stack.len() {
+                    stack[depth] = (p, len);
+                }
+                depth += 1;
+                p = (p + len + 4) & !3;
+            }
+            END_NODE => depth = depth.saturating_sub(1),
+            PROP => {
+                let (len, name) = (be32(b, p) as usize, be32(b, p + 4) as usize);
+                let Some(v) = b.get(p + 8..p + 8 + len) else { return };
+                let rest = b.get(strings + name..).unwrap_or(&[]);
+                let name = &rest[..rest.iter().position(|&c| c == 0).unwrap_or(rest.len())];
+                if (1..=stack.len()).contains(&depth) {
+                    let (at, n) = stack[depth - 1];
+                    found(depth, &b[at..at + n], name, v);
+                }
+                p = (p + 8 + len + 3) & !3;
+            }
+            NOP => {}
+            _ => return,
+        }
+    }
+}
+
 /// Parse both QEMU `virt` trees and check what discovery finds against the
 /// known machine layout; also feed corrupted blobs and require clean errors.
 /// On a boot that received a DTB, parse that one too. → `MILESTONE: DTB OK`.

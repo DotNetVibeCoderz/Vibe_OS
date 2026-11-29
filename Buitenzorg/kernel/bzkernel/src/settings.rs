@@ -206,6 +206,8 @@ pub fn count(k: u64) -> u64 {
         key::RESOLUTION => RESOLUTIONS.len() as u64,
         key::UI_SCALE => crate::font::SCALES.len() as u64,
         key::ICON_PACK => 1 + crate::icons::packs().len() as u64,
+        key::DEVICE_PROFILE => 1 + crate::device::CLASSES.len() as u64,
+        key::ORIENTATION => crate::device::ORIENTATIONS.len() as u64,
         _ => 0,
     }
 }
@@ -240,6 +242,8 @@ pub fn get(k: u64) -> u64 {
             None => 0,
             Some(n) => crate::icons::packs().iter().position(|p| *p == n).map_or(0, |i| i as u64 + 1),
         },
+        key::DEVICE_PROFILE => crate::device::profile_setting(),
+        key::ORIENTATION => crate::device::orientation_setting(),
         _ => INVAL,
     }
 }
@@ -297,6 +301,8 @@ pub fn set(k: u64, v: u64) -> u64 {
         key::UI_SCALE => crate::font::SCALES.get(v as usize).is_some_and(|p| crate::font::set_scale(*p)),
         key::ICON_PACK if v == 0 => crate::icons::set_pack(None).is_ok(),
         key::ICON_PACK => crate::icons::packs().get(v as usize - 1).is_some_and(|p| crate::icons::set_pack(Some(p)).is_ok()),
+        key::DEVICE_PROFILE => crate::device::set_profile_setting(v),
+        key::ORIENTATION => crate::device::set_orientation_setting(v),
         _ => false,
     };
     if ok {
@@ -324,6 +330,9 @@ pub fn label(k: u64, index: usize, detail: bool) -> Option<&'static str> {
         key::RESOLUTION => RESOLUTIONS.get(index).map(|(_, _, n)| if detail { "berlaku setelah komputer dimulai ulang" } else { *n }),
         key::UI_SCALE => SCALE_NAMES.get(index).map(|n| if detail { "ukuran teks desktop dan aplikasi" } else { *n }),
         key::ICON_PACK if index == 0 => Some(if detail { "ikon asli Buitenzorg" } else { "bawaan" }),
+        key::DEVICE_PROFILE if index == 0 => Some(if detail { "dipilih dari ukuran layar dan input" } else { "otomatis" }),
+        key::DEVICE_PROFILE => crate::device::CLASSES.get(index - 1).map(|c| if detail { c.label() } else { c.name() }),
+        key::ORIENTATION => crate::device::ORIENTATIONS.get(index).map(|o| if detail { "orientasi layar yang diinginkan" } else { *o }),
         key::ICON_PACK => {
             let packs = crate::icons::packs();
             let name = packs.get(index - 1)?;

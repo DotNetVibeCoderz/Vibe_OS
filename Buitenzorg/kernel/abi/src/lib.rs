@@ -668,6 +668,12 @@ pub mod setting_key {
     pub const UI_SCALE: u64 = 13;
     /// Icon pack (an index: 0 = the built-in icons, then /disk/ICONS/*.BIN).
     pub const ICON_PACK: u64 = 14;
+    /// Device profile (an index: 0 = automatic from the device's facts, then
+    /// desktop, tablet, phone, tv, watch, hmi). A `bz.profile=` boot override
+    /// still wins until the next start. Kept in `/disk/DEVICE.CFG`.
+    pub const DEVICE_PROFILE: u64 = 15;
+    /// Screen orientation preference (0 = automatic, 1 = landscape, 2 = portrait).
+    pub const ORIENTATION: u64 = 16;
 }
 
 /// Queries of the [`sysno::HW_BOARD`] syscall.

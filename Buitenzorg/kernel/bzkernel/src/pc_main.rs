@@ -97,6 +97,7 @@ mod ssh;
 mod wm;
 mod notify;
 mod search;
+mod device;
 mod vsync;
 mod gfx3d;
 mod bootmode;
@@ -291,6 +292,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     shell::script_self_test();
     notify::self_test();
     search::self_test();
+    device::self_test();
     vsync::self_test();
     settings::self_test();
     theme::self_test();
@@ -345,6 +347,7 @@ fn fast_boot() -> ! {
     }
     boot::phase("mount");
     clock::load();
+    device::init(None);
     // the RESOLUTION setting: switch the display before the desktop exists
     if let Some((w, h)) = settings::boot_resolution() {
         if let Err(e) = framebuffer::set_resolution(&devices, w, h) {
@@ -465,6 +468,7 @@ fn boot_background() {
             usb::init_pci();
             if !vfs::mounts().iter().any(|m| m == "/disk" || m == "disk") && mount_disk_volume() {
                 clock::load();
+                device::init(None);
                 icons::load();
                 font::load_all();
                 theme::load_packages();
@@ -2057,6 +2061,7 @@ fn dahan_demo() {
     // From here the boot runs under the splash (its image lives on /disk):
     // ~88 milestones follow with /disk, ~48 on media without it.
     clock::load();
+    device::init(None);
     rng::init();
     users::load();
     match users::self_test() {

@@ -1593,7 +1593,7 @@ dengan shellpack pilihan sendiri untuk kelas "tablet".
 
 ### Fase
 
-- **S0 — Profil perangkat + header Image arm64**: `device.rs`, setting profil, `bz.profile=`; kernel ARM64 bisa di-boot loader bergaya Linux (`qemu -kernel`, emulator Android, U-Boot Cuttlefish). Smoke `[phone]` di QEMU ARM64 dengan layar potret. Fakta perangkat + tabel aturan kelas (`SHELLRULES.CFG`) + `shell why`.
+- **S0 — Profil perangkat + header Image arm64** ✓ (2026-11-29): `device.rs`, setting profil, `bz.profile=`; kernel ARM64 bisa di-boot loader bergaya Linux (`qemu -kernel`, emulator Android, U-Boot Cuttlefish). Smoke `[phone]` di QEMU ARM64 dengan layar potret. Fakta perangkat + tabel aturan kelas (`SHELLRULES.CFG`) + `shell why`.
 - **S1 — Multi-touch + gesture**: driver virtio multitouch, USB HID digitizer, ABI sentuh, pengenal gesture, routing ke app; Buitenzorg.UI `TouchEventArgs` + manipulasi. Self-test menyuntikkan urutan sentuh (tap, drag, pinch) → `MILESTONE: TOUCH OK`.
 - **S2 — Keyboard layar**: OSK + `WIN_CTL TEXT_INPUT`; TextBox Buitenzorg.UI memintanya otomatis; tata letak teks/angka/TV → `OSK OK`.
 - **S3 — Mesin shell + paket shell**: shell Kebun dipisah dari `wm.rs` menjadi mesin bersama + paket `.SHL`; mode tablet untuk Kebun; shell pertama **Kebun Saku** dan **Taman** (pola yang paling umum); **pemilihan shell otomatis** (skor `suits/needs/prefers`, histeresis, tawaran beralih saat dok/rotasi, shell per layar) **dan manual** (Pengaturan > Tampilan > Shell, perintah `shell`, `bz.shell=`, `SHELL.CFG`, kunci `SETTING` `SHELL_MODE`/`SHELL_PACK`/`DEVICE_PROFILE`, tombol pemulihan) → `SHELL PACKAGES OK`, `SHELL SELECT OK` (self-test: fakta palsu ponsel/tablet/TV/jam/desktop memilih shell yang benar, override manual menang, Kios tidak tergantikan).

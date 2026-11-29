@@ -35,8 +35,9 @@ use core::arch::global_asm;
 
 use crate::boot;
 
-/// Physical address the image runs at (the start of a 2 MiB block).
-pub const KERNEL_PHYS: u64 = 0x20_0000;
+/// Physical address the image runs at (the 2 MiB boundary the head chose:
+/// 0x200000 on a Pi, RAM base + 2 MiB on QEMU virt).
+static KPHYS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0x20_0000);
 const KERNEL_VIRT: u64 = 0xffff_ffff_8000_0000;
 /// The direct map of physical memory (what Limine calls the HHDM).
 const PHYS_OFFSET: u64 = 0xffff_8000_0000_0000;
@@ -80,10 +81,32 @@ global_asm!(
     .section .text.rpi_head, "ax"
     .global bz_rpi_head
 bz_rpi_head:
-    mrs     x9, mpidr_el1
+    // The Linux arm64 Image header (Documentation/arch/arm64/booting.rst):
+    // QEMU `-kernel` on any machine, the Android emulator and crosvm/Cuttlefish
+    // load an Image at a 2 MiB-aligned base + text_offset and enter offset 0
+    // with the MMU off and x0 = the Device Tree -- the same contract as the
+    // Pi firmware, so one head serves both.
+    b       10f                         // code0
+    .word   0                           // code1
+    .quad   0x80000                     // text_offset
+    .quad   __bz_kernel_end - {virt}    // image_size (with .bss)
+    .quad   0xa                         // flags: LE, 4 KiB pages, anywhere in RAM
+    .quad   0, 0, 0
+    .ascii  "ARMd"                  // magic
+    .word   0
+10: mrs     x9, mpidr_el1
     tst     x9, #0xff
     b.ne    9f                          // only core 0 boots here
     mov     x19, x0                     // the Device Tree, in a register that survives
+    // The early UART: the Pi's PL011 when we run in the low 1 GiB (a Pi 4's
+    // RAM starts at 0); elsewhere (QEMU virt, crosvm) stay silent until Rust
+    // has read the console from the Device Tree.
+    adr     x9, bz_rpi_head
+    mov     x27, #0
+    lsr     x10, x9, #30
+    cbnz    x10, 11f
+    ldr     x27, =0xfe201000
+11:
     mov     w0, #'B'
     bl      2f
     ldr     w9, [x19]
@@ -96,8 +119,12 @@ bz_rpi_head:
     b       9f
 
     // Move the image to KERNEL_PHYS, from the top down (the copy may overlap).
+    // Run from the next 2 MiB boundary at or above the load address (the Pi
+    // loads at 0x80000 -> 0x200000; QEMU virt at 0x40080000 -> 0x40200000).
 1:  adr     x1, bz_rpi_head
-    ldr     x20, ={phys}
+    ldr     x20, =0x1fffff
+    add     x20, x1, x20
+    and     x20, x20, #~0x1fffff
     ldr     x3, =(__bz_data_end - {virt})
     add     x3, x3, #7
     bic     x3, x3, #7
@@ -188,6 +215,10 @@ bz_rpi_head:
     mov     x0, x2
     mov     x5, #0x40000000
     str     x0, [x23]
+    cbnz    x27, 83f                    // not a Pi: the first 1 GiB is devices
+    ldr     x6, =(0x409 | (3 << 53))
+    str     x6, [x23]
+83:
     add     x0, x0, x5
     str     x0, [x23, #8]
     add     x0, x0, x5
@@ -238,39 +269,79 @@ bz_rpi_head:
     add     x2, x2, x3
     mov     sp, x2
     mov     x0, x19
-    br      x1
+    mov     x2, x1
+    mov     x1, x20
+    br      x2
 
     // One character on the PL011 the firmware left running; never hangs
     // on a dead UART. x0 = the character; clobbers x9-x11.
-2:  ldr     x9, =0xfe201000
+2:  cbz     x27, 23f
+    mov     x9, x27
     mov     x10, #0x10000
 21: ldr     w11, [x9, #0x18]
     tbz     w11, #5, 22f
     subs    x10, x10, #1
     b.ne    21b
 22: str     w0, [x9]
-    ret
+23: ret
 
 9:  wfe
     b       9b
     .ltorg
     .text
     "#,
-    phys = const KERNEL_PHYS,
     virt = const KERNEL_VIRT,
 );
 
 /// First Rust code of the direct boot, in the higher half with the MMU on:
 /// describe the machine the way a loader would, then the normal `kernel_main`.
+/// `phys` = where the head moved the image (a 2 MiB boundary).
 #[no_mangle]
-extern "C" fn bz_rpi_main(dtb: u64) -> ! {
-    crate::serial::init();
-    let mut info = boot::BootInfo::new("rpi-direct", PHYS_OFFSET);
-    let image_end = core::ptr::addr_of!(__bz_kernel_end) as u64 - KERNEL_VIRT + KERNEL_PHYS;
-    let image_end = (image_end + 0xFFF) & !0xFFF;
+extern "C" fn bz_rpi_main(dtb: u64, phys: u64) -> ! {
+    KPHYS.store(phys, core::sync::atomic::Ordering::Relaxed);
     let blob = (PHYS_OFFSET + dtb) as *const u8;
+    // The firmware's tree tells a Raspberry Pi (VideoCore mailbox, EMMC2) from
+    // every other machine that boots an arm64 Image (QEMU virt, crosvm).
+    let mut pi = false;
+    let mut fw_cfg = 0u64;
+    let mut args = [0u8; 256];
+    let mut args_len = 0usize;
+    unsafe {
+        crate::dtb::walk(blob, &mut |depth, node, prop, value| {
+            let has = |hay: &[u8], needle: &[u8]| hay.windows(needle.len()).any(|w| w == needle);
+            if depth == 1 && prop == b"compatible" && (has(value, b"brcm,bcm2711") || has(value, b"raspberrypi")) {
+                pi = true;
+            }
+            if depth == 2 && node == b"chosen" && prop == b"bootargs" {
+                args_len = value.len().min(args.len());
+                args[..args_len].copy_from_slice(&value[..args_len]);
+            }
+            if depth == 2 && prop == b"compatible" && has(value, b"qemu,fw-cfg-mmio") {
+                if let Some(at) = node.iter().position(|&c| c == b'@') {
+                    fw_cfg = node[at + 1..].iter().fold(0u64, |a, &c| (a << 4) | (c as char).to_digit(16).unwrap_or(0) as u64);
+                }
+            }
+        })
+    };
+    crate::serial::init();
+    let mut info = boot::BootInfo::new(if pi { "rpi-direct" } else { "image" }, PHYS_OFFSET);
+    let image_end = core::ptr::addr_of!(__bz_kernel_end) as u64 - KERNEL_VIRT + phys;
+    let mut image_end = (image_end + 0xFFF) & !0xFFF;
     let total = unsafe { crate::dtb::total_size(blob) } as u64;
     let (dtb_lo, dtb_hi) = (dtb & !0xFFF, (dtb + total + 0xFFF) & !0xFFF);
+
+    // QEMU's ramfb (an Image boot has no firmware framebuffer): a buffer right
+    // after the image, of the size `bz.screen=WxH` asks for.
+    if !pi && fw_cfg != 0 {
+        let (w, h) = screen_arg(&args[..args_len]).unwrap_or((1280, 720));
+        let fb = (image_end + 0x1F_FFFF) & !0x1F_FFFF;
+        let len = w as u64 * h as u64 * 4;
+        let clear_of_dtb = fb + len <= dtb_lo || fb >= dtb_hi;
+        if clear_of_dtb && ramfb_setup(fw_cfg, fb, w, h) {
+            info.framebuffer = map_framebuffer(fb, len, w, h, w * 4, 0);
+            image_end = (fb + len + 0xFFF) & !0xFFF;
+        }
+    }
 
     // RAM from the Device Tree, minus the firmware's low memory + the image,
     // minus the tree itself. Regions go in ascending order, as add_region merges.
@@ -299,10 +370,80 @@ extern "C" fn bz_rpi_main(dtb: u64) -> ! {
         }
     }
     info.firmware.dtb = Some(dtb);
-    info.kernel_base = Some((KERNEL_PHYS, KERNEL_VIRT));
-    info.framebuffer = videocore_framebuffer(1280, 720);
-    EMMC2_CLOCK_HZ.store(videocore_clock_rate(12) as u64, core::sync::atomic::Ordering::SeqCst);
+    info.kernel_base = Some((phys, KERNEL_VIRT));
+    if pi {
+        info.framebuffer = videocore_framebuffer(1280, 720);
+        EMMC2_CLOCK_HZ.store(videocore_clock_rate(12) as u64, core::sync::atomic::Ordering::SeqCst);
+    }
     crate::kernel_main(boot::install(info))
+}
+
+/// `bz.screen=WxH` among the boot arguments (bounded to sane sizes).
+fn screen_arg(args: &[u8]) -> Option<(u32, u32)> {
+    let s = core::str::from_utf8(args).ok()?;
+    let v = s.trim_end_matches('\0').split_whitespace().find_map(|a| a.strip_prefix("bz.screen="))?;
+    let (w, h) = v.split_once('x')?;
+    let (w, h) = (w.parse::<u32>().ok()?, h.parse::<u32>().ok()?);
+    ((160..=3840).contains(&w) && (160..=3840).contains(&h)).then_some((w & !7, h))
+}
+
+/// The fw_cfg DMA request block followed by the ramfb configuration (big-endian).
+#[repr(C, align(64))]
+struct FwCfgDma([u8; 16 + 28]);
+static mut FW_DMA: FwCfgDma = FwCfgDma([0; 44]);
+
+/// Program QEMU's ramfb (`-device ramfb`) to scan out `fb`: find the fw_cfg
+/// file `etc/ramfb`, then write its 28-byte configuration by fw_cfg DMA (the
+/// only way to write fw_cfg). The registers sit in the first 1 GiB, which the
+/// head maps as device memory on machines that are not a Pi.
+fn ramfb_setup(base_phys: u64, fb: u64, w: u32, h: u32) -> bool {
+    let base = PHYS_OFFSET + base_phys;
+    let select = |key: u16| unsafe { ((base + 8) as *mut u16).write_volatile(key.to_be()) };
+    let byte = || unsafe { (base as *const u8).read_volatile() };
+    let be32 = || u32::from_be_bytes([byte(), byte(), byte(), byte()]);
+    select(0);
+    if [byte(), byte(), byte(), byte()] != *b"QEMU" {
+        return false;
+    }
+    select(0x19);
+    let count = be32().min(1024);
+    let mut key = None;
+    for _ in 0..count {
+        let _size = be32();
+        let k = u16::from_be_bytes([byte(), byte()]);
+        let _ = [byte(), byte()];
+        let mut name = [0u8; 56];
+        for b in name.iter_mut() {
+            *b = byte();
+        }
+        if name.starts_with(b"etc/ramfb\0") {
+            key = Some(k);
+        }
+    }
+    let Some(key) = key else { return false };
+    let block = unsafe { &mut *core::ptr::addr_of_mut!(FW_DMA.0) };
+    let req = kernel_phys(block.as_ptr() as u64);
+    block[0..4].copy_from_slice(&(((key as u32) << 16) | 0x08 | 0x10).to_be_bytes()); // select + write
+    block[4..8].copy_from_slice(&28u32.to_be_bytes());
+    block[8..16].copy_from_slice(&(req + 16).to_be_bytes());
+    block[16..24].copy_from_slice(&fb.to_be_bytes());
+    block[24..28].copy_from_slice(&0x3432_5258u32.to_be_bytes()); // XR24 = XRGB8888
+    block[28..32].copy_from_slice(&0u32.to_be_bytes());
+    block[32..36].copy_from_slice(&w.to_be_bytes());
+    block[36..40].copy_from_slice(&h.to_be_bytes());
+    block[40..44].copy_from_slice(&(w * 4).to_be_bytes());
+    flush(block.as_ptr() as u64, 44);
+    unsafe { ((base + 16) as *mut u64).write_volatile(req.to_be()) };
+    for _ in 0..1_000_000 {
+        flush(block.as_ptr() as u64, 4);
+        let control = unsafe { core::ptr::read_volatile(block.as_ptr() as *const [u8; 4]) };
+        let control = u32::from_be_bytes(control);
+        if control & !1 == 0 {
+            return control & 1 == 0;
+        }
+        core::hint::spin_loop();
+    }
+    false
 }
 
 /// The EMMC2 (SD card) base clock the firmware set up, in Hz (0 = unknown).
@@ -401,7 +542,7 @@ struct Message([u32; 48]);
 static mut MAILBOX_MSG: Message = Message([0; 48]);
 
 fn kernel_phys(va: u64) -> u64 {
-    va - KERNEL_VIRT + KERNEL_PHYS
+    va - KERNEL_VIRT + KPHYS.load(core::sync::atomic::Ordering::Relaxed)
 }
 
 /// Clean + invalidate `[va, va+len)` to the point of coherency (the VideoCore
@@ -474,8 +615,13 @@ fn videocore_framebuffer(width: u32, height: u32) -> Option<boot::Framebuffer> {
     let phys = (bus & 0x3FFF_FFFF) as u64;
     let len = (pitch as u64) * h as u64;
     FB_PHYS.store(phys, core::sync::atomic::Ordering::Relaxed);
+    map_framebuffer(phys, len, w, h, pitch, order)
+}
 
-    // Map it in its own window: Normal non-cacheable (MAIR index 1), 2 MiB blocks.
+/// Map a framebuffer in its own window: Normal non-cacheable (MAIR index 1),
+/// 2 MiB blocks, so the scan-out engine sees every write without cache
+/// maintenance. `order` 1 = RGB in memory, else BGR (0x00RRGGBB words).
+fn map_framebuffer(phys: u64, len: u64, w: u32, h: u32, pitch: u32, order: u32) -> Option<boot::Framebuffer> {
     let tables = unsafe { core::ptr::addr_of_mut!(bz_rpi_tables.0) };
     let (l0, l1, l2) = unsafe { (&mut (*tables)[0], &mut (*tables)[6], &mut (*tables)[7]) };
     let base = phys & !0x1F_FFFF;

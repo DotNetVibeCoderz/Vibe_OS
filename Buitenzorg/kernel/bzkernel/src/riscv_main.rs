@@ -99,6 +99,7 @@ mod ssh;
 mod wm;
 mod notify;
 mod search;
+mod device;
 mod vsync;
 mod gfx3d;
 mod bootmode;
@@ -231,6 +232,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
     }
     storage_self_test();
     clock::load();
+    device::init(fdt.as_ref());
     bzpkg::load();
     firewall::load();
     if st {
@@ -330,6 +332,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         shell::script_self_test();
         notify::self_test();
         search::self_test();
+        device::self_test();
         vsync::self_test();
         settings::self_test();
         theme::self_test();
