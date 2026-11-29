@@ -6,7 +6,11 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root/userland/clrhost"
-for target in x86_64-unknown-none aarch64-unknown-none riscv64imac-unknown-none-elf; do
+# x86-64 uses its own target (x86_64-bz-user.json: SSE2 instead of soft
+# float) with core/alloc rebuilt for it.
+echo "==> clrhost (x86_64-bz-user)"
+cargo build --release --target x86_64-bz-user.json -Zbuild-std=core,alloc -Zbuild-std-features=compiler-builtins-mem -Zjson-target-spec
+for target in aarch64-unknown-none riscv64imac-unknown-none-elf; do
     echo "==> clrhost ($target)"
     cargo build --release --target "$target"
 done

@@ -869,7 +869,7 @@ fn main() {
     // The managed C# path (RustCLR): CLRHOST.ELF for this image's
     // architecture (scripts/build-clrhost.*) and the managed apps -- .NET
     // assemblies, identical on every architecture (userland/clr-apps/dist).
-    if let Some(bytes) = clrhost_elf("x86_64-unknown-none") {
+    if let Some(bytes) = clrhost_elf("x86_64-bz-user") {
         add_file(&mut builder, &mut files, "clrhost.elf".into(), bytes);
     }
     let clr_apps = clr_assemblies();

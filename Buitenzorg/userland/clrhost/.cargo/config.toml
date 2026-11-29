@@ -5,6 +5,13 @@
 [target.x86_64-unknown-none]
 rustflags = ["-C", "relocation-model=static", "--cfg", "aes_force_soft", "--cfg", "polyval_force_soft", "--cfg", "chacha20_force_soft", "--cfg", "poly1305_force_soft", "--cfg", 'curve25519_dalek_backend="serial"']
 
+# x86-64 with SSE2 (x86_64-bz-user.json, built with -Zbuild-std): the
+# default target is soft-float, which made every f32/f64 operation -- the
+# audio decoders, the LLM, every double in a managed program -- an emulated
+# call. core/alloc are rebuilt for it, so the small code model is fine.
+[target.x86_64-bz-user]
+rustflags = ["-C", "relocation-model=static", "--cfg", "aes_force_soft", "--cfg", "polyval_force_soft", "--cfg", "chacha20_force_soft", "--cfg", "poly1305_force_soft", "--cfg", 'curve25519_dalek_backend="serial"']
+
 [target.aarch64-unknown-none]
 rustflags = ["-C", "relocation-model=static", "--cfg", "aes_force_soft", "--cfg", "polyval_force_soft", "--cfg", "chacha20_force_soft", "--cfg", "poly1305_force_soft", "--cfg", 'curve25519_dalek_backend="serial"']
 
