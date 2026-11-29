@@ -440,6 +440,24 @@ public partial class Control : UIObject
         ArrangeOverride(Bounds);
     }
 
+    /// <summary>Moves this subtree by (dx, dy) without arranging it again: when
+    /// only a scroll offset changed, every rectangle below moves by the same
+    /// amount, and re-running Arrange over a long list (alignment, margins,
+    /// property reads per control) cost a scroll frame hundreds of
+    /// milliseconds in the interpreter. Only valid while the subtree's own
+    /// arrangement is (ArrangedAt).</summary>
+    internal void Translate(int dx, int dy)
+    {
+        var b = Bounds;
+        Bounds = new Rect(b.X + dx, b.Y + dy, b.Width, b.Height);
+        _lastRect = new Rect(_lastRect.X + dx, _lastRect.Y + dy, _lastRect.Width, _lastRect.Height);
+        var kids = _children;
+        for (int i = 0; i < kids.Count; i++) kids[i].Translate(dx, dy);
+    }
+
+    /// <summary>The rectangle of the last Arrange while it is still valid, else null.</summary>
+    internal Rect? ArrangedAt => _arrangeValid ? _lastRect : (Rect?)null;
+
     /// <summary>The content box: bounds minus border and padding.</summary>
     protected Rect ContentRect(Rect bounds) => bounds.Deflate(new Thickness(BorderThickness)).Deflate(Padding);
 

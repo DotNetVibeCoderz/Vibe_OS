@@ -108,6 +108,11 @@ static TIMER_HZ: AtomicU64 = AtomicU64::new(0);
 static TSC_HZ: AtomicU64 = AtomicU64::new(0);
 
 /// The TSC rate (0 until `smp::init` calibrated it).
+/// The calibrated LAPIC timer rate (counts per second, divide by 16).
+pub fn timer_hz() -> u64 {
+    TIMER_HZ.load(Ordering::Relaxed)
+}
+
 pub fn tsc_hz() -> u64 {
     TSC_HZ.load(Ordering::Relaxed)
 }

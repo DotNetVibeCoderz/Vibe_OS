@@ -136,7 +136,13 @@ extern "C" fn clr_main() -> ! {
         sys::print("usage: clrhost <assembly.dll> [args...]\n");
         sys::exit(2);
     };
-    let prog_args: Vec<String> = words.map(String::from).collect();
+    let mut prog_args: Vec<String> = words.map(String::from).collect();
+    // `--clrprof[=N]` (anywhere in the arguments, taken out before the
+    // program sees them): RustCLR's sampling profiler, report on exit
+    let prof_top = prog_args.iter().position(|a| a == "--clrprof" || a.starts_with("--clrprof=")).map(|i| {
+        let a = prog_args.remove(i);
+        a.strip_prefix("--clrprof=").and_then(|n| n.parse::<usize>().ok()).unwrap_or(25)
+    });
     // A GGUF language model: the local LLM (llm.rs).
     if llm::is_model(&path) {
         threads::install();
@@ -197,7 +203,13 @@ extern "C" fn clr_main() -> ! {
         interp.native_count()
     ));
 
+    if prof_top.is_some() {
+        interp.profiler = Some(rustclr_core::profile::Profiler::new(&interp.loader.registry, rustclr_core::profile::DEFAULT_PERIOD_NANOS));
+    }
     let outcome = interp.run_entry_point(id);
+    if let Some(top) = prof_top {
+        print_profile(&mut interp, &name, top);
+    }
     let code = match &outcome {
         Ok(c) => *c as u64 as u32 as u64,
         Err(e) => {
@@ -323,3 +335,40 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     sys::print(&format!("[clr] PANIC: {}\n", info));
     sys::exit(0xBAD)
 }
+
+/// `--clrprof`: where the time went (self and inclusive, by method) and what
+/// was allocated. A long native call (a decoder, a draw op, a syscall) is
+/// charged to the native itself. Only the main thread is sampled.
+fn print_profile(interp: &mut Interpreter, name: &str, top: usize) {
+    let now = interp.host.monotonic_nanos();
+    let Some(p) = interp.profiler.as_mut() else { return };
+    p.finish(now);
+    let report = interp.profiler.as_ref().map(|p| p.report(&interp.loader.registry));
+    let Some(report) = report else { return };
+    let ms = |n: u64| n / 1_000_000;
+    let pct = |n: u64| if report.wall_nanos == 0 { 0 } else { n * 1000 / report.wall_nanos };
+    sys::print(&format!("[clrprof] {}: {} ms sampled, {} samples; self time:
+", name, ms(report.wall_nanos), report.samples));
+    for row in report.methods.iter().take(top) {
+        let t = pct(row.profile.self_nanos);
+        sys::print(&format!("[clrprof]   {:>6} ms {:>3}.{}%  {:>9} calls  {}
+", ms(row.profile.self_nanos), t / 10, t % 10, row.profile.calls, row.name));
+    }
+    let mut incl: Vec<_> = report.methods.iter().collect();
+    incl.sort_by(|a, b| b.profile.inclusive_nanos.cmp(&a.profile.inclusive_nanos));
+    sys::print("[clrprof] inclusive time:
+");
+    for row in incl.iter().take(top) {
+        let t = pct(row.profile.inclusive_nanos);
+        sys::print(&format!("[clrprof]   {:>6} ms {:>3}.{}%  {}
+", ms(row.profile.inclusive_nanos), t / 10, t % 10, row.name));
+    }
+    let (count, bytes) = report.total_allocations();
+    sys::print(&format!("[clrprof] allocations: {} objects, {} KiB; top types:
+", count, bytes / 1024));
+    for row in report.types.iter().take(top.min(12)) {
+        sys::print(&format!("[clrprof]   {:>8} KiB {:>9} objects  {}
+", row.profile.bytes / 1024, row.profile.count, row.name));
+    }
+}
+

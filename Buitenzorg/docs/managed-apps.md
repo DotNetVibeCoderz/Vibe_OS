@@ -137,6 +137,32 @@ Tests: `bz build-server --selftest` (CI) and `bz build-server --check` (smoke
 `[bzlink]`: a project built on the PC runs on the device, a broken one comes
 back with its line).
 
+## Where the time goes (`--clrprof`)
+
+Any managed program can run under RustCLR's sampling profiler: add
+`--clrprof` (or `--clrprof=N` for the top N rows) anywhere in its arguments.
+
+```
+run mmusik --selftest --clrprof=12
+```
+
+On exit it prints `[clrprof]` lines to the log (serial, `dmesg clrprof`):
+self time by method, inclusive time, and the types that allocated most.
+Time spent inside a native call (a decoder, a draw op, a syscall) is charged
+to that native, e.g. `Buitenzorg.Media.Compressed::AudioDecodeInfo`, so you
+can tell interpreter time from host time. Only the main thread is sampled.
+
+Two things it found (x86 under QEMU TCG):
+
+- **Musik and Video** spend most of their self-test in the host's decoders
+  (whole-file Ogg / Opus / MIDI / MP3 decoding when a file is opened), not in
+  C#.
+- **Scrolling** re-arranged a list's whole content on every frame of a flick.
+  `ScrollViewer` now moves its content when only the offset changed
+  (`Control.Translate`), which made the toolkit's window test 3.5x faster.
+  If your control keeps absolute coordinates outside `Bounds`, recompute them
+  in `Render`, not in `ArrangeOverride`.
+
 ## Limits (honest)
 
 - **Speed.** The managed code is interpreted. Under QEMU's software emulation a

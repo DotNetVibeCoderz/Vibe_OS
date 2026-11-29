@@ -1899,7 +1899,9 @@ fn deadline_timer_test() {
             println!("[kernel] MILESTONE: DEADLINE TIMER OK ({} x 7 ms waits on CPU 0: {} us late on average, worst {} us; {} one-shot LAPIC interrupts{})", ROUNDS, avg / 1000, worst / 1000, irqs, if attempt > 1 { "; second attempt" } else { "" });
             return;
         }
-        println!("[kernel] deadline timer (attempt {}): average {} us late, worst {} us, {} interrupts", attempt, avg / 1000, worst / 1000, irqs);
+        // the rates the shots are computed from: a wrong calibration makes the
+        // first shot land after the deadline (one interrupt per wait)
+        println!("[kernel] deadline timer (attempt {}): average {} us late, worst {} us, {} interrupts; LAPIC timer {} kHz, TSC {} MHz", attempt, avg / 1000, worst / 1000, irqs, smp::timer_hz() / 1000, smp::tsc_hz() / 1_000_000);
     }
 }
 

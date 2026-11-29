@@ -593,7 +593,12 @@ public sealed class ScrollViewer : ContentControl
         int max = Math.Max(0, _extent - _viewport);
         if (VerticalOffset > max) SetValue(VerticalOffsetProperty, max);
         int w = HorizontalScroll ? Math.Max(p.DesiredSize.Width, b.Width - Bar - 2) : b.Width - Bar - 2;
-        p.Arrange(new Rect(b.X - HorizontalOffset, b.Y - VerticalOffset, w, Math.Max(_extent, b.Height)));
+        var r = new Rect(b.X - HorizontalOffset, b.Y - VerticalOffset, w, Math.Max(_extent, b.Height));
+        // only the offset changed (a scroll, a flick coasting): move the
+        // content instead of arranging it all again
+        var was = p.ArrangedAt;
+        if (was is Rect a && a.Width == r.Width && a.Height == r.Height) p.Translate(r.X - a.X, r.Y - a.Y);
+        else p.Arrange(r);
     }
 
     Rect Thumb()

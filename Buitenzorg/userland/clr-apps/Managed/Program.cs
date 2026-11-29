@@ -227,7 +227,7 @@ public static class Folder
     }
 
     /// <summary>The boot check: a real window drawn with the new draw ops, then every app's self-test.</summary>
-    public static int SelfTest(bool all)
+    public static int SelfTest(bool all, bool uiOnly = false)
     {
         int failed = 0;
         // each line says how long that app's self-test took (the time since the
@@ -262,6 +262,7 @@ public static class Folder
         SelfTestTouch(ui);
         Report(ui);
         if (ui.Ok) Console.WriteLine("MILESTONE: MANAGED UI OK");
+        if (uiOnly) return failed; // `--selftest ui`: the real window only (profiling)
 
         // 2. the apps, headless, in this process. At boot only the ones that reach
         //    the device (VFS, process list) -- an interpreter under emulation
@@ -317,7 +318,7 @@ public static class Program
     public static int Main(string[] args)
     {
         var app = new Application();
-        if (Array.IndexOf(args, "--selftest") >= 0) return Folder.SelfTest(Array.IndexOf(args, "all") >= 0);
+        if (Array.IndexOf(args, "--selftest") >= 0) return Folder.SelfTest(Array.IndexOf(args, "all") >= 0, Array.IndexOf(args, "ui") >= 0);
         var (w, _, _, _) = Folder.Build();
         app.Run(w);
         return 0;
