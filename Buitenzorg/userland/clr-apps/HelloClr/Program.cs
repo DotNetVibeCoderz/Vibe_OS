@@ -113,6 +113,17 @@ static class Program
         // Arguments from the host.
         Check("arguments", args.Length == 0 || args[0].Length > 0);
 
+        // Plain System.IO.File: the device's VFS through the host (/ram on
+        // a PC, /disk where there is no /ram), the temp folder elsewhere.
+        string dir = System.IO.Directory.Exists("/ram") ? "/ram" : System.IO.Directory.Exists("/disk") ? "/disk" : System.IO.Path.GetTempPath();
+        string file = System.IO.Path.Combine(dir, "HELLOCLR.TXT");
+        System.IO.File.WriteAllText(file, "satu\n");
+        System.IO.File.AppendAllText(file, "dua\n");
+        string[] lines = System.IO.File.ReadAllLines(file);
+        bool listed = Array.Exists(System.IO.Directory.GetFiles(dir), f => System.IO.Path.GetFileName(f).ToUpperInvariant() == "HELLOCLR.TXT");
+        System.IO.File.Delete(file);
+        Check("System.IO.File write / append / read / list / delete", lines.Length == 2 && lines[1] == "dua" && listed && !System.IO.File.Exists(file));
+
         Console.WriteLine($"HelloClr: {checks - failures}/{checks} checks passed ({Log.Count} logged)");
         return failures == 0 ? 0 : 1;
     }

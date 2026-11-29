@@ -49,6 +49,7 @@ mod vp8_tables;
 mod movie;
 mod movieapi;
 mod fontapi;
+mod fshost;
 mod aiapi;
 mod llm;
 /// The kernel's JS/TS/Python interpreter (same source), for UI scripts.
@@ -127,6 +128,25 @@ impl Host for BzHost {
     fn args(&self) -> &[String] {
         &self.args
     }
+    // System.IO.File / Directory over the VFS (fshost.rs).
+    fn file_read(&mut self, path: &str) -> Option<Vec<u8>> {
+        fshost::read(path)
+    }
+    fn file_write(&mut self, path: &str, data: &[u8], append: bool) -> bool {
+        fshost::write(path, data, append)
+    }
+    fn path_kind(&mut self, path: &str) -> rustclr_core::PathKind {
+        fshost::kind(path)
+    }
+    fn path_delete(&mut self, path: &str) -> bool {
+        fshost::delete(path)
+    }
+    fn dir_create(&mut self, path: &str) -> bool {
+        fshost::mkdir_all(path)
+    }
+    fn dir_list(&mut self, path: &str) -> Option<Vec<(String, bool)>> {
+        fshost::list(path)
+    }
 }
 
 extern "C" fn clr_main() -> ! {
@@ -177,6 +197,12 @@ extern "C" fn clr_main() -> ! {
     for member in ["Load(string)", "Load/1", "LoadFrom(string)"] {
         interp.register_native(format!("System.Reflection.Assembly::{}", member), assembly_load);
     }
+    // RustBCL's no-std answer is "/tmp/", which no Buitenzorg mount is:
+    // the RAM disk, else /disk (RISC-V has no /ram).
+    interp.register_native("System.IO.Path::GetTempPath()", |i, _a| {
+        let dir = if fshost::kind("/ram") == rustclr_core::PathKind::Directory { "/ram/" } else { "/disk/" };
+        Ok(Some(Value::Obj(i.alloc_string(dir))))
+    });
     // The OS API for managed apps (Buitenzorg.App's [DllImport("buitenzorg")]).
     bzapi::install(&mut interp);
     g3d::install(&mut interp);

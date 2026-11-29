@@ -1902,7 +1902,49 @@ fn deadline_timer_test() {
         // the rates the shots are computed from: a wrong calibration makes the
         // first shot land after the deadline (one interrupt per wait)
         println!("[kernel] deadline timer (attempt {}): average {} us late, worst {} us, {} interrupts; LAPIC timer {} kHz, TSC {} MHz", attempt, avg / 1000, worst / 1000, irqs, smp::timer_hz() / 1000, smp::tsc_hz() / 1_000_000);
+        // QEMU on a Windows host: while every vCPU halts, its main loop sleeps
+        // at the OS timer's resolution (15.6 ms by default, depending on what
+        // else runs on the host), so each shot arrives that late whatever it
+        // asked for -- seen as one interrupt per wait, taken at idle_body's
+        // `hlt`. A probe tells that apart from a kernel bug: 1 ms shots,
+        // waited for by spinning (where a shot lands within the host's tick
+        // varies, so the worst of five). If one is >= 4 ms late, the host sets
+        // the floor; the kernel part still has to hold -- every wait ended at one
+        // of its interrupts, no later than the host's floor allows.
+        if attempt == 2 {
+            let probe = host_timer_floor_ns();
+            println!("[kernel] deadline timer: 1 ms shots to a spinning CPU came up to {:?} us late", probe.map(|f| f / 1000));
+            if let Some(floor) = probe {
+                if floor >= 4_000_000 && irqs >= ROUNDS && avg <= floor + 2_000_000 {
+                    println!("[kernel] MILESTONE: DEADLINE TIMER OK (host-limited: this host delivers timer interrupts {} us after a 1 ms shot, so {} x 7 ms waits woke {} us late on average at their {} one-shot LAPIC interrupts)", floor / 1000, ROUNDS, avg / 1000, irqs);
+                }
+            }
+        }
     }
+}
+
+/// How late the host delivers 1 ms deadline shots to a CPU that spins
+/// (interrupts on, no `hlt`): the worst of five; None if one never came
+/// within 100 ms.
+fn host_timer_floor_ns() -> Option<u64> {
+    use core::sync::atomic::Ordering;
+    arch::cpu::enable_interrupts();
+    let mut worst = 0;
+    for _ in 0..5 {
+        let irq0 = smp::DEADLINE_IRQS.load(Ordering::Relaxed);
+        let t0 = arch::cpu::nanos();
+        if !smp::arm_deadline(t0 + 1_000_000) {
+            return None;
+        }
+        while smp::DEADLINE_IRQS.load(Ordering::Relaxed) == irq0 {
+            if arch::cpu::nanos() - t0 > 100_000_000 {
+                return None;
+            }
+            core::hint::spin_loop();
+        }
+        worst = worst.max((arch::cpu::nanos() - t0).saturating_sub(1_000_000));
+    }
+    Some(worst)
 }
 
 fn audio_stream_test() {
