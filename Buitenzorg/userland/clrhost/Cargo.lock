@@ -736,8 +736,8 @@ dependencies = [
 
 [[package]]
 name = "rustclr-bcl"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 dependencies = [
  "libm",
  "rustclr-core",
@@ -751,8 +751,8 @@ dependencies = [
 
 [[package]]
 name = "rustclr-core"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 dependencies = [
  "rustclr-gc",
  "rustclr-gfx",
@@ -764,55 +764,55 @@ dependencies = [
 
 [[package]]
 name = "rustclr-crypto"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 
 [[package]]
 name = "rustclr-flashfs"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 dependencies = [
  "rustclr-hal",
 ]
 
 [[package]]
 name = "rustclr-gc"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 dependencies = [
  "rustclr-thread",
 ]
 
 [[package]]
 name = "rustclr-gfx"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 dependencies = [
  "rustclr-hal",
 ]
 
 [[package]]
 name = "rustclr-hal"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 
 [[package]]
 name = "rustclr-metadata"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 
 [[package]]
 name = "rustclr-sched"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 dependencies = [
  "rustclr-thread",
 ]
 
 [[package]]
 name = "rustclr-thread"
-version = "0.1.1"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8500b9660a290a4f122d220a45c169da9d21dd2e#8500b9660a290a4f122d220a45c169da9d21dd2e"
+version = "0.1.2"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=f81e8c262da4389f0965f7679aacaa5501467729#f81e8c262da4389f0965f7679aacaa5501467729"
 
 [[package]]
 name = "rustls"
