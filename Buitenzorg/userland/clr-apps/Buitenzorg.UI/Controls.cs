@@ -637,6 +637,9 @@ public class TextBox : Control
     public bool AcceptsReturn { get; set; }
     public bool IsReadOnly { get; set; }
     public char PasswordChar { get; set; }
+    /// <summary>The on-screen keyboard layout (Text unless set; a PasswordChar makes it Password).</summary>
+    public InputScope InputScope { get; set; } = InputScope.Text;
+    public override InputScope TextInputScope => IsReadOnly ? InputScope.None : PasswordChar != '\0' && InputScope == InputScope.Text ? InputScope.Password : InputScope;
     public int MaxLength { get; set; }
     public int CaretIndex { get; set; }
     public event Action<TextBox>? TextChanged;

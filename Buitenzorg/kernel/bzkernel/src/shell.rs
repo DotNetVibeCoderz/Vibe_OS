@@ -139,7 +139,7 @@ const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts",
     "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
-    "settings", "device", "shell", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "shutdown", "restart", "sleep", "bz",
+    "settings", "device", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "shutdown", "restart", "sleep", "bz",
 ];
 
 // ---- command lines: quoting, variables, globs, pipes, redirection ----------
@@ -1219,6 +1219,8 @@ fn run_legacy(line: &str) -> (Vec<String>, Effect) {
         "notify" | "notif" => (crate::notify::command(&args), Effect::None),
         "cari" | "search" => (crate::search::command(&args), Effect::None),
         "device" | "perangkat" => (crate::device::command(&args), Effect::None),
+        "touch" | "sentuh" => (alloc::vec![crate::touch::status()], Effect::None),
+        "osk" | "keyboard-layar" => (crate::osk::command(&args), Effect::None),
         // the shell engine (Sulur S3) extends this; S0 answers `shell why`
         "shell" => (crate::device::command(&args), Effect::None),
         #[cfg(target_arch = "aarch64")]

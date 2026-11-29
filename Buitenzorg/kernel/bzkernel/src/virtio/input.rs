@@ -32,6 +32,22 @@ const ABS_Y: u16 = 1;
 const BTN_LEFT: u16 = 0x110;
 const BTN_RIGHT: u16 = 0x111;
 const BTN_MIDDLE: u16 = 0x112;
+// multi-touch protocol B (QEMU virtio-multitouch-*): one slot per contact
+const ABS_MT_SLOT: u16 = 0x2f;
+const ABS_MT_POSITION_X: u16 = 0x35;
+const ABS_MT_POSITION_Y: u16 = 0x36;
+const ABS_MT_TRACKING_ID: u16 = 0x39;
+
+/// Multi-touch state: the slot being reported, and per slot its tracking id
+/// (-1 = no contact) and position.
+struct Mt {
+    max: (i64, i64),
+    slots: usize,
+    slot: usize,
+    ids: [i32; crate::touch::MAX],
+    pos: [(i64, i64); crate::touch::MAX],
+    dirty: bool,
+}
 
 const EVENTS: usize = 64;
 
@@ -50,6 +66,7 @@ struct InputDev {
     abs_dirty: bool,
     rel_dirty: bool,
     buttons: u8,
+    mt: Option<Mt>,
 }
 
 unsafe impl Send for InputDev {}
@@ -85,6 +102,14 @@ impl InputDev {
         let has = |t: &dyn Transport, ev: u16| cfg_select(t, EV_BITS, ev as u8) > 0;
         let (keys, rel, abs) = (has(t.as_ref(), EV_KEY), has(t.as_ref(), EV_REL), has(t.as_ref(), EV_ABS));
         let abs_max = (abs_axis(t.as_ref(), ABS_X as u8), abs_axis(t.as_ref(), ABS_Y as u8));
+        let mt_max = (abs_axis(t.as_ref(), ABS_MT_POSITION_X as u8), abs_axis(t.as_ref(), ABS_MT_POSITION_Y as u8));
+        let mt = (abs && mt_max.0 > 0 && mt_max.1 > 0).then(|| {
+            let slots = ((abs_axis(t.as_ref(), ABS_MT_SLOT as u8) + 1) as usize).clamp(1, crate::touch::MAX);
+            Mt { max: mt_max, slots, slot: 0, ids: [-1; crate::touch::MAX], pos: [(0, 0); crate::touch::MAX], dirty: false }
+        });
+        if let Some(m) = &mt {
+            crate::device::note_touch(m.slots as u8);
+        }
         let (dma_phys, dma) = crate::memory::alloc_dma_frame().ok_or("virtio-input: out of memory")?;
         crate::println!(
             "[virtio] input at {}: \"{}\" ({}{}{}{})",
@@ -93,7 +118,11 @@ impl InputDev {
             if keys { "keys " } else { "" },
             if rel { "relative " } else { "" },
             if abs { "absolute " } else { "" },
-            if abs { alloc::format!("{}x{}", abs_max.0, abs_max.1) } else { String::new() },
+            match &mt {
+                Some(m) => alloc::format!("multi-touch {} contacts {}x{}", m.slots, m.max.0, m.max.1),
+                None if abs => alloc::format!("{}x{}", abs_max.0, abs_max.1),
+                None => String::new(),
+            },
         );
         let mut d = InputDev {
             t,
@@ -109,6 +138,7 @@ impl InputDev {
             abs_dirty: false,
             rel_dirty: false,
             buttons: 0,
+            mt,
         };
         for i in 0..EVENTS.min(d.q.size() as usize) {
             d.post(i)?;
@@ -161,6 +191,17 @@ impl InputDev {
                 }
                 self.rel_dirty = true;
             }
+            EV_ABS if self.mt.is_some() => {
+                let m = self.mt.as_mut().unwrap();
+                match code {
+                    ABS_MT_SLOT => m.slot = (value as usize).min(m.slots - 1),
+                    ABS_MT_TRACKING_ID => m.ids[m.slot] = value as i32,
+                    ABS_MT_POSITION_X => m.pos[m.slot].0 = value as i32 as i64,
+                    ABS_MT_POSITION_Y => m.pos[m.slot].1 = value as i32 as i64,
+                    _ => return, // the single-touch ABS_X / ABS_Y copy
+                }
+                m.dirty = true;
+            }
             EV_ABS => {
                 match code {
                     ABS_X => self.abs.0 = value as i32 as i64,
@@ -168,6 +209,22 @@ impl InputDev {
                     _ => {}
                 }
                 self.abs_dirty = true;
+            }
+            EV_SYN if self.mt.as_ref().is_some_and(|m| m.dirty) => {
+                let m = self.mt.as_mut().unwrap();
+                m.dirty = false;
+                let mut contacts = [(0u8, 0u32, 0u32); crate::touch::MAX];
+                let mut n = 0;
+                for i in 0..m.slots {
+                    if m.ids[i] >= 0 {
+                        let nx = (m.pos[i].0.clamp(0, m.max.0) * 65535 / m.max.0) as u32;
+                        let ny = (m.pos[i].1.clamp(0, m.max.1) * 65535 / m.max.1) as u32;
+                        contacts[n] = (i as u8, nx, ny);
+                        n += 1;
+                    }
+                }
+                crate::touch::frame(&contacts[..n]);
+                POINTER.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
             }
             EV_SYN => {
                 if self.abs_dirty {

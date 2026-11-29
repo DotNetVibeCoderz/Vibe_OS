@@ -277,6 +277,9 @@ public static class WinCtl
     public const ulong Resizable = 6;
     public const ulong PointerLock = 7;
     public const ulong CloseEvents = 8;
+    /// <summary>Touch contacts as TOUCH_* events and recognised gestures as GESTURE.</summary>
+    public const ulong Touch = 9;
+    public const ulong TextInput = 10;
 }
 
 /// <summary>Kinds of packed pointer events from <c>WIN_EVENT</c> (mirrors <c>bz_abi::pointer_event</c>).</summary>
@@ -290,6 +293,33 @@ public static class PointerEvent
     public const ulong Resize = 6;
     public const ulong Relative = 7;
     public const ulong Close = 8;
+    public const ulong TouchDown = 9;
+    public const ulong TouchMove = 10;
+    public const ulong TouchUp = 11;
+    public const ulong TouchCancel = 12;
+    public const ulong Gesture = 13;
+    /// <summary>Buttons bit of DOWN/MOVE/UP: the first contact of a touch screen.</summary>
+    public const ulong FromTouch = 0x80;
+}
+
+/// <summary>Gesture kinds and phases of <see cref="PointerEvent.Gesture"/> (mirrors <c>bz_abi::gesture</c>).</summary>
+public static class GestureKind
+{
+    public const ulong Tap = 1;
+    public const ulong DoubleTap = 2;
+    public const ulong LongPress = 3;
+    public const ulong Swipe = 4;
+    public const ulong Pinch = 5;
+    public const ulong Rotate = 6;
+    public const ulong Pan = 7;
+    public const ulong EdgeSwipe = 8;
+    public const ulong DirRight = 0;
+    public const ulong DirLeft = 1;
+    public const ulong DirDown = 2;
+    public const ulong DirUp = 3;
+    public const ulong Begin = 0;
+    public const ulong Update = 1;
+    public const ulong End = 2;
 }
 
 /// <summary>Kinds of <see cref="SyscallNumbers.FaultHandler"/> (mirrors <c>bz_abi::fault_kind</c>).</summary>
@@ -408,6 +438,17 @@ public static class SettingOp
 }
 
 /// <summary>Keys of <see cref="SyscallNumbers.Setting"/>.</summary>
+/// <summary>Modes of <see cref="WinCtl.TextInput"/> (on-screen keyboard layouts).</summary>
+public static class TextInputMode
+{
+    public const ulong None = 0;
+    public const ulong Text = 1;
+    public const ulong Number = 2;
+    public const ulong Email = 3;
+    public const ulong Password = 4;
+    public const ulong Url = 5;
+}
+
 public static class SettingKey
 {
     public const ulong Theme = 0;
@@ -416,6 +457,7 @@ public static class SettingKey
     public const ulong ScreensaverDelay = 3;
     public const ulong Animations = 4;
     public const ulong LargeCursor = 5;
+    public const ulong Osk = 17;
 }
 
 /// <summary>Queries of <see cref="SyscallNumbers.HwBoard"/>.</summary>

@@ -69,6 +69,9 @@ public sealed class Tab
 
 public sealed class KonsolView : Control
 {
+    /// <summary>Typed text: the on-screen keyboard shows while this has the focus.</summary>
+    public override InputScope TextInputScope => InputScope.Text;
+
     public const int Background = 0x161B18, Foreground = 0xD8E2DA, PromptColor = 0x7CC4A4, ErrorColor = 0xE5735F, StripColor = 0x222A25;
     /// <summary>ANSI SGR 30..37 and 90..97 (the kernel Terminal's palette).</summary>
     public static readonly int[] Ansi =

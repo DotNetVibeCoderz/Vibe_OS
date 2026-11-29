@@ -25,7 +25,7 @@ public sealed class Popup
     internal void RaiseClosed() => Closed?.Invoke();
 }
 
-public sealed class Window : Control
+public sealed partial class Window : Control
 {
     public static readonly StyledProperty<string> TitleProperty = UIProperties.Register("Title", "");
 
@@ -73,6 +73,8 @@ public sealed class Window : Control
         // the close button (and a shutdown) send a CLOSE event instead of
         // ending the program: Closing handlers get to save first
         if (_id != 0) { try { Native.WinCtl(8 | ((long)_id << 8), 1); } catch (Exception) { } }
+        // touch contacts + gestures as their own events (Touch.cs)
+        if (_id != 0) { try { Native.WinCtl(9 | ((long)_id << 8), 1); } catch (Exception) { } }
         Attach(this);
         Classes.Add("window");
     }
@@ -352,10 +354,12 @@ public sealed class Window : Control
     }
 
     /// <summary>Handle a packed pointer event (bz-abi pointer_event).</summary>
-    public void DispatchPointer(int kind, int x, int y, bool left)
+    public void DispatchPointer(int kind, int x, int y, bool left) => DispatchPointer(kind, x, y, left, false);
+
+    void DispatchPointer(int kind, int x, int y, bool left, bool touch)
     {
         _pointer = new Point(x, y);
-        var e = new PointerEventArgs { X = x, Y = y, LeftButton = left };
+        var e = new PointerEventArgs { X = x, Y = y, LeftButton = left, IsTouch = touch };
         switch (kind)
         {
             case 1: // move
@@ -492,6 +496,7 @@ public sealed class Window : Control
             if (keyboard) c.SetPseudo(":focus-visible", true);
         }
         _renderDirty = true;
+        SyncTextInput();
     }
 
     /// <summary>Tab navigation: the next focusable control in tree order (popups first when open).</summary>
@@ -555,6 +560,8 @@ public sealed class Window : Control
             for (var c = _captured; c != null && !e.Handled; c = c.Parent) c.OnHold(e);
             if (!e.Handled) _holdFired = false;
         }
+        TickTouch(now);
+        SyncTextInput(); // a focused control detached or disabled
     }
 
     // ---- simulated input (self-tests drive the real routing with these)
@@ -603,7 +610,15 @@ public sealed class Window : Control
                 else if (kind == 6) Resize(x, y);
                 else if (kind == 7) DispatchRelative(x, y);
                 else if (kind == 8) RequestClose();
-                else DispatchPointer(kind, x, y, left);
+                else if (kind >= 9 && kind <= 12)
+                    DispatchTouch((TouchAction)(kind - 9), (int)((ev >> 32) & 0xFF), x, y, (int)((ev >> 40) & 0xFF));
+                else if (kind == 13)
+                    DispatchGesture((GestureKind)((ev >> 32) & 15), (GesturePhase)((ev >> 36) & 3), (short)((ev >> 40) & 0xFFFF), x, y);
+                else
+                {
+                    bool touch = ((ev >> 39) & 1) != 0;
+                    if (!DropTouchPointer(touch)) DispatchPointer(kind, x, y, left, touch);
+                }
             }
             if (RawKeys)
             {

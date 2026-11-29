@@ -367,6 +367,35 @@ pub mod win_ctl {
     /// shutdown / restart waits (a few seconds) for the program to save and
     /// exit. Returns 0.
     pub const CLOSE_EVENTS: u64 = 8;
+    /// Touch events on (`a1` = 1) or off (0): contacts on a touch screen
+    /// arrive as [`crate::pointer_event::TOUCH_DOWN`] / `TOUCH_MOVE` /
+    /// `TOUCH_UP` / `TOUCH_CANCEL`, and recognised gestures as
+    /// [`crate::pointer_event::GESTURE`]. The first contact still arrives as
+    /// DOWN / MOVE / UP too (with [`crate::pointer_event::FROM_TOUCH`] in the
+    /// buttons), so a program that ignores touch keeps working. Returns 0.
+    pub const TOUCH: u64 = 9;
+    /// The window wants text typed (`a1` = a [`crate::text_input`] mode,
+    /// 0 = no longer): while it has the focus the on-screen keyboard shows
+    /// (on devices whose policy wants one), with the layout of the mode.
+    /// What it types arrives through KEY_READ like a hardware keyboard.
+    /// Returns 1 when the keyboard is showing now, else 0.
+    pub const TEXT_INPUT: u64 = 10;
+}
+
+/// Modes of [`win_ctl::TEXT_INPUT`]: which on-screen keyboard layout.
+pub mod text_input {
+    /// No text input (hide the keyboard for this window).
+    pub const NONE: u64 = 0;
+    /// Letters, with the symbol layers.
+    pub const TEXT: u64 = 1;
+    /// The number pad.
+    pub const NUMBER: u64 = 2;
+    /// Letters with an `@` key.
+    pub const EMAIL: u64 = 3;
+    /// Letters; the keyboard shows no preview of the typed key.
+    pub const PASSWORD: u64 = 4;
+    /// Letters with a `/` key.
+    pub const URL: u64 = 5;
 }
 
 /// Kinds of [`sysno::FAULT_HANDLER`].
@@ -674,6 +703,9 @@ pub mod setting_key {
     pub const DEVICE_PROFILE: u64 = 15;
     /// Screen orientation preference (0 = automatic, 1 = landscape, 2 = portrait).
     pub const ORIENTATION: u64 = 16;
+    /// On-screen keyboard (0 = automatic: on devices that are not a desktop
+    /// or have a touch screen, 1 = always, 2 = never).
+    pub const OSK: u64 = 17;
 }
 
 /// Queries of the [`sysno::HW_BOARD`] syscall.
@@ -896,6 +928,65 @@ pub mod pointer_event {
     /// window or exit. A program that does not answer within a few seconds of
     /// a shutdown is ended anyway.
     pub const CLOSE: u64 = 8;
+    /// A finger touched the client area (window in [`crate::win_ctl::TOUCH`]
+    /// mode): x, y = where; bits 32-39 = the contact id (0-9, stable until
+    /// its TOUCH_UP); bits 40-47 = contacts now down.
+    pub const TOUCH_DOWN: u64 = 9;
+    /// A contact moved (consecutive moves of one contact are coalesced).
+    pub const TOUCH_MOVE: u64 = 10;
+    /// A contact was lifted.
+    pub const TOUCH_UP: u64 = 11;
+    /// Every contact of the window was taken away (the shell claimed the
+    /// touch, e.g. an edge swipe): forget them all. x = y = 0.
+    pub const TOUCH_CANCEL: u64 = 12;
+    /// A recognised gesture: bits 32-35 = [`crate::gesture`] kind, bits 36-37
+    /// = phase (0 begin, 1 update, 2 end; taps / swipes are a single end),
+    /// bits 40-55 = signed parameter (see each kind), x, y = its centre.
+    pub const GESTURE: u64 = 13;
+    /// Bit in the buttons byte of DOWN / MOVE / UP: the event comes from the
+    /// first contact of a touch screen, not a mouse.
+    pub const FROM_TOUCH: u64 = 0x80;
+}
+
+/// Kinds of [`pointer_event::GESTURE`] (bits 32-35) and their parameter.
+pub mod gesture {
+    /// One short touch without movement. Parameter 0.
+    pub const TAP: u64 = 1;
+    /// Two taps close together in time and place. Parameter 0.
+    pub const DOUBLE_TAP: u64 = 2;
+    /// A touch held still for ~600 ms. Parameter = milliseconds held.
+    pub const LONG_PRESS: u64 = 3;
+    /// A quick one-finger stroke: parameter = [`direction`] | speed in
+    /// px per 10 ms << 4.
+    pub const SWIPE: u64 = 4;
+    /// Two fingers moving apart / together: parameter = distance relative
+    /// to the start in per mille (1000 = unchanged, 2000 = twice as far).
+    pub const PINCH: u64 = 5;
+    /// Two fingers turning: parameter = degrees since the start
+    /// (positive = clockwise on screen).
+    pub const ROTATE: u64 = 6;
+    /// Two fingers moving together: parameter 0, x / y = the centre.
+    pub const PAN: u64 = 7;
+    /// A stroke that started at a screen edge: parameter = [`direction`]
+    /// of the edge it came from. Normally claimed by the shell.
+    pub const EDGE_SWIPE: u64 = 8;
+    /// Directions for [`SWIPE`] and [`EDGE_SWIPE`].
+    pub mod direction {
+        /// Towards the right (from the left edge).
+        pub const RIGHT: u64 = 0;
+        /// Towards the left (from the right edge).
+        pub const LEFT: u64 = 1;
+        /// Downwards (from the top edge).
+        pub const DOWN: u64 = 2;
+        /// Upwards (from the bottom edge).
+        pub const UP: u64 = 3;
+    }
+    /// Gesture phases (bits 36-37): the gesture started.
+    pub const BEGIN: u64 = 0;
+    /// The gesture goes on.
+    pub const UPDATE: u64 = 1;
+    /// The gesture ended (or happened at once).
+    pub const END: u64 = 2;
 }
 
 /// Operations for [`DrawCmd::op`].
@@ -1289,6 +1380,18 @@ mod tests {
         assert_eq!(notify_flags::URGENT, 1);
         assert_eq!(win_ctl::CLOSE_EVENTS, 8);
         assert_eq!(pointer_event::CLOSE, 8);
+        assert_eq!(win_ctl::TOUCH, 9);
+        assert_eq!(pointer_event::TOUCH_DOWN, 9);
+        assert_eq!(pointer_event::TOUCH_CANCEL, 12);
+        assert_eq!(pointer_event::GESTURE, 13);
+        assert_eq!(pointer_event::FROM_TOUCH, 0x80);
+        assert_eq!(win_ctl::TEXT_INPUT, 10);
+        assert_eq!(text_input::NUMBER, 2);
+        assert_eq!(text_input::URL, 5);
+        assert_eq!(setting_key::OSK, 17);
+        assert_eq!(gesture::TAP, 1);
+        assert_eq!(gesture::EDGE_SWIPE, 8);
+        assert_eq!(gesture::direction::UP, 3);
         assert_eq!(sysno::COUNT, 79);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);

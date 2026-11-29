@@ -95,6 +95,32 @@ function Send-VirtioInput {
     } catch { Write-Host "smoke [virtio]: monitor not reachable ($_)" }
 }
 
+function Send-TouchSwipeUp {
+    param([int]$Port)
+    # one finger from the bottom edge upwards, through QMP (virtio-multitouch)
+    try {
+        $c = New-Object System.Net.Sockets.TcpClient("127.0.0.1", $Port)
+        $st = $c.GetStream()
+        $r = New-Object System.IO.StreamReader($st)
+        $w = New-Object System.IO.StreamWriter($st)
+        $w.AutoFlush = $true
+        [void]$r.ReadLine()
+        $w.WriteLine('{"execute":"qmp_capabilities"}'); [void]$r.ReadLine()
+        function Mtt($kind, $tid, $axis, $value) { '{"type":"mtt","data":{"type":"' + $kind + '","slot":0,"tracking-id":' + $tid + ',"axis":"' + $axis + '","value":' + $value + '}}' }
+        $steps = @(
+            (((Mtt begin 1 x 16000), (Mtt data 1 x 16000), (Mtt data 1 y 32700)) -join ','),
+            (((Mtt data 1 x 16000), (Mtt data 1 y 31000)) -join ','),
+            (((Mtt data 1 x 16000), (Mtt data 1 y 29000)) -join ','),
+            (((Mtt data 1 x 16000), (Mtt data 1 y 27000)) -join ','),
+            (Mtt end -1 x 0))
+        foreach ($e in $steps) {
+            $w.WriteLine('{"execute":"input-send-event","arguments":{"events":[' + $e + ']}}'); [void]$r.ReadLine()
+            Start-Sleep -Milliseconds 50
+        }
+        $c.Close()
+    } catch { Write-Host "smoke [phone]: QMP not reachable ($_)" }
+}
+
 function Assert-Markers {
     param([string]$Log, [string[]]$Markers)
     $content = Get-Content $Log -Raw
@@ -122,7 +148,7 @@ $basic = @("MILESTONE: HELLO KERNEL OK", "MILESTONE: SCHEDULER OK",
            "MILESTONE: DRAWING2 OK", "MILESTONE: UI TOOLKIT OK",
            "MILESTONE: AUDIO OK", "MILESTONE: AUDIO STREAM OK", "MILESTONE: AUDIO CAPTURE OK", "MILESTONE: AUDIO PANEL OK",
            "MILESTONE: SUITE OK", "MILESTONE: DESKTOP SHELL OK",
-           "MILESTONE: SECURITY OK", "MILESTONE: GFX3D OK", "MILESTONE: PROFILER OK", "MILESTONE: IOAPIC OK", "MILESTONE: DEADLINE TIMER OK", "MILESTONE: DTB OK", "MILESTONE: FONTS OK", "MILESTONE: NOTIFY OK", "MILESTONE: SEARCH OK", "MILESTONE: DEVICE PROFILE OK", "MILESTONE: VSYNC OK", "MILESTONE: SETTINGS SAVED OK", "MILESTONE: THEME PACKAGES OK", "MILESTONE: ICON PACKS OK",
+           "MILESTONE: SECURITY OK", "MILESTONE: GFX3D OK", "MILESTONE: PROFILER OK", "MILESTONE: IOAPIC OK", "MILESTONE: DEADLINE TIMER OK", "MILESTONE: DTB OK", "MILESTONE: FONTS OK", "MILESTONE: NOTIFY OK", "MILESTONE: SEARCH OK", "MILESTONE: DEVICE PROFILE OK", "MILESTONE: TOUCH OK", "MILESTONE: OSK OK", "MILESTONE: VSYNC OK", "MILESTONE: SETTINGS SAVED OK", "MILESTONE: THEME PACKAGES OK", "MILESTONE: ICON PACKS OK",
            "BUITENZORG READY")
 
 if (Test-Arch "x86_64") {
@@ -570,7 +596,7 @@ if ((Test-Path $qemuArm) -and (Test-Path $armFw) -and (Test-Path $armImage)) {
         "MILESTONE: DTB OK", "MILESTONE: ARM64 MEMORY OK", "MILESTONE: MEMORY OK", "MILESTONE: ARM64 ASPACE OK", "MILESTONE: ARM64 CONTEXT OK", "MILESTONE: ARM64 EL0 OK", "Hello from EL0",
         "MILESTONE: ARM64 RTC OK", "MILESTONE: VIRTIO BLK OK (virtio-mmio", "MILESTONE: ARM64 DISK OK", "MILESTONE: VIRTIO GPU OK", "MILESTONE: DHCP OK",
         "MILESTONE: SECURITY OK", "MILESTONE: GFX3D OK", "MILESTONE: FONTS OK", "MILESTONE: ARM64 PSCI OK", "MILESTONE: NETWORK OK", "MILESTONE: VIRTIO NET OK", "MILESTONE: IPV6 NET OK",
-        "MILESTONE: USERS OK", "MILESTONE: TCP OK", "MILESTONE: TCP6 OK", "MILESTONE: DNS OK", "MILESTONE: IPV6 OK", "MILESTONE: FOLDERS OK", "MILESTONE: JOURNAL OK", "MILESTONE: BZPKG OK", "MILESTONE: PERMISSIONS OK", "MILESTONE: FIREWALL OK", "MILESTONE: REPO OK", "MILESTONE: KEY EVENTS OK", "MILESTONE: MIXER OK", "MILESTONE: BOOT SPLASH OK (", "[desktop] tidied", "MILESTONE: VIRTIO INPUT OK", "MILESTONE: VIRTIO SND OK", "MILESTONE: VIRTIO SND STREAM OK", "MILESTONE: VIRTIO SND CAPTURE OK", "MILESTONE: WIFI KEY OK", "MILESTONE: WPA2 OK", "MILESTONE: ARM64 SMP OK (2 CPUs", "MILESTONE: ARM64 TIMER OK", "MILESTONE: ARM64 BOOT OK", "BUITENZORG ARM64 READY", "MILESTONE: CLR OK", "MILESTONE: LLM OK", "MILESTONE: ASK OK", "MILESTONE: COMPUTE OK (reference", "MILESTONE: CLR GUI OK", "MILESTONE: MANAGED UI OK", "MILESTONE: MANAGED APPS OK", "Studio: 36 checks, 0 failed", "MILESTONE: TERMINAL TABS OK", "MILESTONE: SHELL SCRIPT OK", "MILESTONE: MEDIA KEYS OK", "MILESTONE: CLOSE EVENTS OK", "MILESTONE: GAMEPAD OK", "MILESTONE: PAD LAUNCHER OK", "MILESTONE: NOTIFY OK", "MILESTONE: SEARCH OK", "MILESTONE: DEVICE PROFILE OK", "MILESTONE: VSYNC OK", "MILESTONE: SETTINGS SAVED OK", "MILESTONE: THEME PACKAGES OK", "MILESTONE: ICON PACKS OK", "MILESTONE: DESKTOP SHELL OK", "HelloGui: live clock ticked", "Hello from managed C# on Buitenzorg (RustCLR)!", "checks=575 failures=", "checks=35 failures=0")
+        "MILESTONE: USERS OK", "MILESTONE: TCP OK", "MILESTONE: TCP6 OK", "MILESTONE: DNS OK", "MILESTONE: IPV6 OK", "MILESTONE: FOLDERS OK", "MILESTONE: JOURNAL OK", "MILESTONE: BZPKG OK", "MILESTONE: PERMISSIONS OK", "MILESTONE: FIREWALL OK", "MILESTONE: REPO OK", "MILESTONE: KEY EVENTS OK", "MILESTONE: MIXER OK", "MILESTONE: BOOT SPLASH OK (", "[desktop] tidied", "MILESTONE: VIRTIO INPUT OK", "MILESTONE: VIRTIO SND OK", "MILESTONE: VIRTIO SND STREAM OK", "MILESTONE: VIRTIO SND CAPTURE OK", "MILESTONE: WIFI KEY OK", "MILESTONE: WPA2 OK", "MILESTONE: ARM64 SMP OK (2 CPUs", "MILESTONE: ARM64 TIMER OK", "MILESTONE: ARM64 BOOT OK", "BUITENZORG ARM64 READY", "MILESTONE: CLR OK", "MILESTONE: LLM OK", "MILESTONE: ASK OK", "MILESTONE: COMPUTE OK (reference", "MILESTONE: CLR GUI OK", "MILESTONE: MANAGED UI OK", "MILESTONE: MANAGED APPS OK", "Studio: 36 checks, 0 failed", "MILESTONE: TERMINAL TABS OK", "MILESTONE: SHELL SCRIPT OK", "MILESTONE: MEDIA KEYS OK", "MILESTONE: CLOSE EVENTS OK", "MILESTONE: GAMEPAD OK", "MILESTONE: PAD LAUNCHER OK", "MILESTONE: NOTIFY OK", "MILESTONE: SEARCH OK", "MILESTONE: DEVICE PROFILE OK", "MILESTONE: TOUCH OK", "MILESTONE: OSK OK", "MILESTONE: VSYNC OK", "MILESTONE: SETTINGS SAVED OK", "MILESTONE: THEME PACKAGES OK", "MILESTONE: ICON PACKS OK", "MILESTONE: DESKTOP SHELL OK", "HelloGui: live clock ticked", "Hello from managed C# on Buitenzorg (RustCLR)!", "checks=575 failures=", "checks=35 failures=0")
     if (Select-String -Path $log -Pattern "program 'hello'" -Quiet) {
         Assert-Markers -Log $log -Markers @("Hello from C#!", "MILESTONE: ARM64 CSHARP OK", "MILESTONE: MATANG OK",
             "MILESTONE: HEAP OK", "MILESTONE: STATICS OK", "MILESTONE: CRASH REPORT OK", "MILESTONE: UNHANDLED REPORT OK", "MILESTONE: DEBUGGER OK", "MILESTONE: APP PROFILER OK", "MILESTONE: BCL3 OK", "MILESTONE: BCL4 OK", "MILESTONE: ASYNC OK", "MILESTONE: EXCEPTIONS OK", "MILESTONE: GC OK", "MILESTONE: GCMEM OK", "MILESTONE: ARM64 MULTIPROC OK", "MILESTONE: THREAD OK", "MILESTONE: SYNC OK", "frames leaked: 0", "from /disk",
@@ -616,7 +642,7 @@ if ((Test-Path $qemuArm) -and (Test-Path $kernel8)) {
     Assert-Markers -Log $log -Markers @("BREM", "framebuffer 1280x720", "ARM64 SMP OK (4 CPUs: spin tables", "window system: 1280x720", "MILESTONE: HELLO KERNEL OK", "loader=rpi-direct", "MILESTONE: DTB OK", "MILESTONE: ARM64 MEMORY OK", "MILESTONE: ARM64 ASPACE OK", "MILESTONE: ARM64 CONTEXT OK", "GICv2 at 0xff841000/0xff842000", "MILESTONE: ARM64 TIMER OK", "MILESTONE: ARM64 EL0 OK", "MILESTONE: SECURITY OK", "MILESTONE: GFX3D OK", "MILESTONE: FONTS OK", "MILESTONE: RPI4 BOOT OK", "BUITENZORG ARM64 READY")
     if ($haveSd) { Assert-Markers -Log $log -Markers @("MILESTONE: SD CARD OK", "MILESTONE: ARM64 DISK OK (SD card", "wallpaper 'nature' loaded: true", "MILESTONE: MANAGED APPS OK", "Studio: 36 checks, 0 failed", "MILESTONE: TERMINAL TABS OK", "Lab Perangkat: 10 checks, 0 failed") }
     # Board I/O for applications, and the native sample when the C# programs were built.
-    Assert-Markers -Log $log -Markers @("MILESTONE: RPI4 IO OK", "MILESTONE: NOTIFY OK", "MILESTONE: SEARCH OK", "MILESTONE: DEVICE PROFILE OK", "MILESTONE: VSYNC OK", "MILESTONE: SETTINGS SAVED OK", "MILESTONE: THEME PACKAGES OK", "MILESTONE: ICON PACKS OK")
+    Assert-Markers -Log $log -Markers @("MILESTONE: RPI4 IO OK", "MILESTONE: NOTIFY OK", "MILESTONE: SEARCH OK", "MILESTONE: DEVICE PROFILE OK", "MILESTONE: TOUCH OK", "MILESTONE: OSK OK", "MILESTONE: VSYNC OK", "MILESTONE: SETTINGS SAVED OK", "MILESTONE: THEME PACKAGES OK", "MILESTONE: ICON PACKS OK")
     if (Select-String -Path $log -Pattern "Hello from C#" -SimpleMatch -Quiet) { Assert-Markers -Log $log -Markers @("MILESTONE: HWDEMO OK") }
     Write-Host "smoke [rpi4]: kernel8.img on QEMU raspi4b: direct entry, GICv2, PL011, Device Tree ranges, EL0 programs, mailbox framebuffer + desktop, 4 cores via spin tables, /disk on the SD card"
 } else {
@@ -634,16 +660,22 @@ if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $armDisk)) {
     $qargs = @('-M', 'virt,gic-version=3', '-cpu', 'cortex-a72', '-smp', '2', '-m', '1G', '-kernel', "`"$kernel8`"",
                '-append', '"bz.profile=phone bz.screen=720x1280"', '-device', 'ramfb', '-global', 'virtio-mmio.force-legacy=false',
                '-drive', "`"id=d0,format=raw,file=$phoneDisk,if=none`"", '-device', 'virtio-blk-device,drive=d0',
-               '-device', 'virtio-keyboard-device', '-device', 'virtio-tablet-device', '-display', 'none', '-serial', "`"file:$log`"", '-no-reboot')
+               '-device', 'virtio-keyboard-device', '-device', 'virtio-multitouch-device', '-qmp', 'tcp:127.0.0.1:4486,server=on,wait=off', '-display', 'none', '-serial', "`"file:$log`"", '-no-reboot')
     $p = Start-Process -FilePath $qemuArm -ArgumentList $qargs -PassThru -RedirectStandardError (Join-Path $root "dist\boot-phone.err")
     foreach ($i in 1..180) {
         Start-Sleep -Seconds 1
         if ((Test-Path $log) -and (Select-String -Path $log -Pattern "background start-up done" -SimpleMatch -Quiet)) { break }
     }
+    # Sulur S1: a finger swiped up from the bottom edge opens the Start menu
+    foreach ($i in 1..3) {
+        Send-TouchSwipeUp -Port 4486
+        Start-Sleep -Seconds 2
+        if (Select-String -Path $log -Pattern "edge swipe from the bottom" -SimpleMatch -Quiet) { break }
+    }
     Stop-Process -Id $p.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
     Assert-Markers -Log $log -Markers @("[boot] mode: normal", "loader=image", "framebuffer 720x1280", "window system: 720x1280", "[device] class phone (override boot",
-        "MILESTONE: ARM64 IMAGE BOOT OK", "device class phone", "BUITENZORG ARM64 READY", "first desktop frame on screen", "background start-up done")
-    Write-Host "smoke [phone]: kernel8.img as a Linux arm64 Image on QEMU virt -kernel: ramfb 720x1280 portrait, bz.profile=phone, desktop up"
+        "MILESTONE: ARM64 IMAGE BOOT OK", "device class phone", "BUITENZORG ARM64 READY", "first desktop frame on screen", "background start-up done", "multi-touch 10 contacts", "[touch] edge swipe from the bottom: Start menu")
+    Write-Host "smoke [phone]: kernel8.img as a Linux arm64 Image on QEMU virt -kernel: ramfb 720x1280 portrait, bz.profile=phone, desktop up, multi-touch edge swipe opened the Start menu"
 } else {
     Skip-Step "smoke [phone]: skipped (needs qemu-system-aarch64, dist\kernel8.img and dist\buitenzorg-arm64.img)"
 }
@@ -680,7 +712,7 @@ if ((Test-Path $qemuRv) -and (Test-Path $rvFw) -and (Test-Path $rvVarsSrc) -and 
     Start-Sleep -Seconds 3
     Send-VirtioInput -Log $log -Port 4484
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
-    Assert-Markers -Log $log -Markers @("MILESTONE: HELLO KERNEL OK", "loader=limine", "loader DTB: parsed", "MILESTONE: DTB OK", "MILESTONE: RISCV MEMORY OK", "MILESTONE: MEMORY OK", "MILESTONE: RISCV ASPACE OK", "MILESTONE: RISCV CONTEXT OK", "MILESTONE: RISCV TIMER OK", "Hello from U-mode", "MILESTONE: RISCV UMODE OK", "Hello from Rust on RISC-V", "MILESTONE: RISCV ELF OK", "MILESTONE: RISCV USERMEM OK", "MILESTONE: RISCV MULTIPROC OK", "MILESTONE: RISCV THREAD OK", "MILESTONE: RISCV SYNC OK", "MILESTONE: RISCV PROCESSES OK", "MILESTONE: CRASH REPORT OK", "MILESTONE: DEBUGGER OK", "MILESTONE: APP PROFILER OK", "MILESTONE: CLR OK", "MILESTONE: LLM OK", "MILESTONE: ASK OK", "MILESTONE: COMPUTE OK (reference", "MILESTONE: CLR GUI OK", "MILESTONE: MANAGED UI OK", "MILESTONE: MANAGED APPS OK", "Studio: 36 checks, 0 failed", "MILESTONE: TERMINAL TABS OK", "MILESTONE: SHELL SCRIPT OK", "MILESTONE: MEDIA KEYS OK", "MILESTONE: CLOSE EVENTS OK", "MILESTONE: GAMEPAD OK", "MILESTONE: PAD LAUNCHER OK", "MILESTONE: NOTIFY OK", "MILESTONE: SEARCH OK", "MILESTONE: DEVICE PROFILE OK", "MILESTONE: VSYNC OK", "MILESTONE: SETTINGS SAVED OK", "MILESTONE: THEME PACKAGES OK", "MILESTONE: ICON PACKS OK", "MILESTONE: DESKTOP SHELL OK", "HelloGui: live clock ticked", "Hello from managed C# on Buitenzorg (RustCLR)!", "checks=575 failures=", "checks=35 failures=0", "MILESTONE: RISCV SMP OK (2 harts", "MILESTONE: RISCV SMP SCHED OK", "MILESTONE: RISCV RTC OK", "MILESTONE: VIRTIO BLK OK (virtio-mmio", "MILESTONE: RISCV DISK OK", "MILESTONE: RISCV PLIC OK", "user programs from /disk", "MILESTONE: VIRTIO GPU OK", "MILESTONE: SECURITY OK", "MILESTONE: GFX3D OK", "MILESTONE: FONTS OK", "MILESTONE: RISCV POWER OK", "MILESTONE: NETWORK OK", "MILESTONE: VIRTIO NET OK", "MILESTONE: RISCV POLYGLOT OK", "MILESTONE: RISCV PROCCTL OK", "MILESTONE: RISCV GUI OK", "MILESTONE: SURFACE OK", "MILESTONE: RISCV DESKTOP FRAME OK", "MILESTONE: USERS OK", "MILESTONE: TCP OK", "MILESTONE: TCP6 OK", "MILESTONE: DNS OK", "MILESTONE: IPV6 OK", "MILESTONE: FOLDERS OK", "MILESTONE: JOURNAL OK", "MILESTONE: BZPKG OK", "MILESTONE: PERMISSIONS OK", "MILESTONE: FIREWALL OK", "MILESTONE: REPO OK", "MILESTONE: KEY EVENTS OK", "MILESTONE: MIXER OK", "MILESTONE: BOOT SPLASH OK (", "[desktop] tidied", "MILESTONE: VIRTIO INPUT OK", "MILESTONE: VIRTIO SND OK", "MILESTONE: VIRTIO SND STREAM OK", "MILESTONE: VIRTIO SND CAPTURE OK", "MILESTONE: RISCV BOOT OK", "BUITENZORG RISCV READY")
+    Assert-Markers -Log $log -Markers @("MILESTONE: HELLO KERNEL OK", "loader=limine", "loader DTB: parsed", "MILESTONE: DTB OK", "MILESTONE: RISCV MEMORY OK", "MILESTONE: MEMORY OK", "MILESTONE: RISCV ASPACE OK", "MILESTONE: RISCV CONTEXT OK", "MILESTONE: RISCV TIMER OK", "Hello from U-mode", "MILESTONE: RISCV UMODE OK", "Hello from Rust on RISC-V", "MILESTONE: RISCV ELF OK", "MILESTONE: RISCV USERMEM OK", "MILESTONE: RISCV MULTIPROC OK", "MILESTONE: RISCV THREAD OK", "MILESTONE: RISCV SYNC OK", "MILESTONE: RISCV PROCESSES OK", "MILESTONE: CRASH REPORT OK", "MILESTONE: DEBUGGER OK", "MILESTONE: APP PROFILER OK", "MILESTONE: CLR OK", "MILESTONE: LLM OK", "MILESTONE: ASK OK", "MILESTONE: COMPUTE OK (reference", "MILESTONE: CLR GUI OK", "MILESTONE: MANAGED UI OK", "MILESTONE: MANAGED APPS OK", "Studio: 36 checks, 0 failed", "MILESTONE: TERMINAL TABS OK", "MILESTONE: SHELL SCRIPT OK", "MILESTONE: MEDIA KEYS OK", "MILESTONE: CLOSE EVENTS OK", "MILESTONE: GAMEPAD OK", "MILESTONE: PAD LAUNCHER OK", "MILESTONE: NOTIFY OK", "MILESTONE: SEARCH OK", "MILESTONE: DEVICE PROFILE OK", "MILESTONE: TOUCH OK", "MILESTONE: OSK OK", "MILESTONE: VSYNC OK", "MILESTONE: SETTINGS SAVED OK", "MILESTONE: THEME PACKAGES OK", "MILESTONE: ICON PACKS OK", "MILESTONE: DESKTOP SHELL OK", "HelloGui: live clock ticked", "Hello from managed C# on Buitenzorg (RustCLR)!", "checks=575 failures=", "checks=35 failures=0", "MILESTONE: RISCV SMP OK (2 harts", "MILESTONE: RISCV SMP SCHED OK", "MILESTONE: RISCV RTC OK", "MILESTONE: VIRTIO BLK OK (virtio-mmio", "MILESTONE: RISCV DISK OK", "MILESTONE: RISCV PLIC OK", "user programs from /disk", "MILESTONE: VIRTIO GPU OK", "MILESTONE: SECURITY OK", "MILESTONE: GFX3D OK", "MILESTONE: FONTS OK", "MILESTONE: RISCV POWER OK", "MILESTONE: NETWORK OK", "MILESTONE: VIRTIO NET OK", "MILESTONE: RISCV POLYGLOT OK", "MILESTONE: RISCV PROCCTL OK", "MILESTONE: RISCV GUI OK", "MILESTONE: SURFACE OK", "MILESTONE: RISCV DESKTOP FRAME OK", "MILESTONE: USERS OK", "MILESTONE: TCP OK", "MILESTONE: TCP6 OK", "MILESTONE: DNS OK", "MILESTONE: IPV6 OK", "MILESTONE: FOLDERS OK", "MILESTONE: JOURNAL OK", "MILESTONE: BZPKG OK", "MILESTONE: PERMISSIONS OK", "MILESTONE: FIREWALL OK", "MILESTONE: REPO OK", "MILESTONE: KEY EVENTS OK", "MILESTONE: MIXER OK", "MILESTONE: BOOT SPLASH OK (", "[desktop] tidied", "MILESTONE: VIRTIO INPUT OK", "MILESTONE: VIRTIO SND OK", "MILESTONE: VIRTIO SND STREAM OK", "MILESTONE: VIRTIO SND CAPTURE OK", "MILESTONE: RISCV BOOT OK", "BUITENZORG RISCV READY")
     Write-Host "smoke [riscv64]: RISC-V kernel via Limine: S-mode under OpenSBI, live DTB, NS16550, Sv48 paging + heap + address spaces, SBI timer, context switch, U-mode programs + ECALL, ELF programs as preemptive processes + threads + futexes, PLIC, Goldfish RTC, virtio-mmio /disk + GPU + input + net, shared syscalls + window system, JS/TS/Python, interactive desktop, 2 harts (SBI HSM)"
     if (Test-Path (Join-Path $root "kernel\target\c\riscv64\POSIX.ELF")) {
         Assert-Markers -Log $log -Markers @("MILESTONE: POSIX OK")

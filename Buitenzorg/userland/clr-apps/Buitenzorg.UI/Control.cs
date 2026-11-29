@@ -14,6 +14,8 @@ public class PointerEventArgs
     public int WheelDelta { get; internal set; }
     public bool Handled { get; set; }
     public Control? Source { get; internal set; }
+    /// <summary>The pointer is the first finger of a touch (the kernel emulates a mouse from it).</summary>
+    public bool IsTouch { get; internal set; }
 }
 
 public class KeyEventArgs
@@ -23,7 +25,7 @@ public class KeyEventArgs
     public Control? Source { get; internal set; }
 }
 
-public class Control : UIObject
+public partial class Control : UIObject
 {
     // ---- layout
     public static readonly StyledProperty<Thickness> MarginProperty = UIProperties.Register("Margin", new Thickness(0), affectsMeasure: true);

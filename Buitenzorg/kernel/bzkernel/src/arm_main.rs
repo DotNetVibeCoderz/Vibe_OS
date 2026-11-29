@@ -102,6 +102,8 @@ mod wm;
 mod notify;
 mod search;
 mod device;
+mod touch;
+mod osk;
 mod vsync;
 mod gfx3d;
 mod bootmode;
@@ -372,6 +374,8 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         notify::self_test();
         search::self_test();
         device::self_test();
+        touch::self_test();
+        osk::self_test();
         vsync::self_test();
         settings::self_test();
         theme::self_test();

@@ -11,6 +11,9 @@ namespace MStudio;
 
 public sealed class CodeEditor : Control
 {
+    /// <summary>Typed text: the on-screen keyboard shows while this has the focus.</summary>
+    public override InputScope TextInputScope => InputScope.Text;
+
     readonly List<string> _lines = new List<string> { "" };
     int _line, _col;      // caret
     int _top, _left;      // first visible line / column

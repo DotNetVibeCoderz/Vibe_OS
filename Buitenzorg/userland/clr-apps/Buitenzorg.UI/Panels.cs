@@ -536,9 +536,34 @@ public sealed class ScrollViewer : ContentControl
     int _extent, _viewport, _dragStartY = -1, _dragStartOffset;
     const int Bar = 8;
 
+    double _fracX, _fracY;
+
     public ScrollViewer()
     {
         ClipToBounds = true;
+        // a finger drags the content (and a flick coasts); the press inside loses its click
+        IsManipulationEnabled = true;
+    }
+
+    protected internal override void OnManipulationDelta(ManipulationDeltaEventArgs e)
+    {
+        base.OnManipulationDelta(e);
+        _fracY -= e.DeltaY;
+        int dy = (int)_fracY;
+        _fracY -= dy;
+        int before = VerticalOffset;
+        if (dy != 0) VerticalOffset = before + dy;
+        bool moved = VerticalOffset != before;
+        if (HorizontalScroll && Presenter != null)
+        {
+            _fracX -= e.DeltaX;
+            int dx = (int)_fracX;
+            _fracX -= dx;
+            int max = Math.Max(0, Presenter.DesiredSize.Width - (Bounds.Width - Bar - 2));
+            int h = Math.Max(0, Math.Min(max, HorizontalOffset + dx));
+            if (h != HorizontalOffset) { HorizontalOffset = h; moved = true; InvalidateMeasure(); }
+        }
+        if (moved) InvalidateVisual();
     }
 
     public int VerticalOffset

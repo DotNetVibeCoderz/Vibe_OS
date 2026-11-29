@@ -10,6 +10,10 @@ use spin::Mutex;
 use crate::gfx::{self, Canvas, Color};
 use crate::theme;
 
+// The Kebun desktop chrome lives in its own file (Sulur S3).
+#[path = "wm_kebun.rs"]
+mod kebun;
+
 const TITLE_H: i32 = 24;
 const BORDER: i32 = 2;
 const RESIZE_GRIP: i32 = 14;
@@ -412,6 +416,10 @@ pub struct Window {
     /// A CLOSE event was sent and the window is still open: a second click
     /// on the close button destroys it anyway (a program that hangs).
     pub close_pending: bool,
+    /// Touch contacts arrive as TOUCH_* / GESTURE events (WIN_CTL TOUCH).
+    pub touch: bool,
+    /// Text input asked for (WIN_CTL TEXT_INPUT): a `bz_abi::text_input` mode, 0 = none.
+    pub text_input: u64,
 }
 
 /// Pack a pointer event (see `bz_abi::pointer_event`).
@@ -426,6 +434,16 @@ impl Window {
         if kind == bz_abi::pointer_event::MOVE {
             if let Some(last) = self.events.back_mut() {
                 if *last >> 56 == bz_abi::pointer_event::MOVE {
+                    *last = ev;
+                    return;
+                }
+            }
+        }
+        if kind == bz_abi::pointer_event::TOUCH_MOVE || kind == bz_abi::pointer_event::GESTURE && (ev >> 36) & 3 == bz_abi::gesture::UPDATE {
+            // the latest position of one contact / value of one gesture is enough
+            let mask = if kind == bz_abi::pointer_event::GESTURE { 0x3F } else { 0xFF };
+            if let Some(last) = self.events.back_mut() {
+                if *last >> 56 == kind && (*last >> 32) & mask == (ev >> 32) & mask {
                     *last = ev;
                     return;
                 }
@@ -477,6 +495,20 @@ struct Wm {
     /// buttons it was last told about
     pointer_lock: Option<u32>,
     lock_buttons: u8,
+    /// Window (WIN_CTL TOUCH) that gets the current touch's contacts: the
+    /// one under the first finger.
+    touch_target: Option<u32>,
+    /// The shell took the current touch (an edge swipe).
+    touch_claimed: bool,
+    /// The on-screen keyboard's state (kept while hidden: its layer / shift).
+    osk: Option<crate::osk::Osk>,
+    osk_shown: bool,
+    /// The request (window, mode) whose keyboard the user hid.
+    osk_hidden: Option<(u32, u64)>,
+    /// A window moved up above the keyboard, and its own y.
+    osk_lift: Option<(u32, i32)>,
+    /// The keyboard changed outside input handling: redraw.
+    osk_dirty: bool,
     /// App window the pointer was last over (for LEAVE).
     pointer_in: Option<u32>,
     /// Active click ripple: (x, y, start_frame).
@@ -570,6 +602,13 @@ pub fn init(width: usize, height: usize) {
         capture: None,
         pointer_lock: None,
         lock_buttons: 0,
+        touch_target: None,
+        touch_claimed: false,
+        osk: None,
+        osk_shown: false,
+        osk_hidden: None,
+        osk_lift: None,
+        osk_dirty: false,
         pointer_in: None,
         ripple: None,
         frame: 0,
@@ -680,6 +719,16 @@ pub fn pad_button(b: u8, app_focused: bool, select_held: bool) -> bool {
         match b {
             0 => wm.pending_power = wm.confirm.take().unwrap_or(0),
             1 => wm.confirm = None,
+            _ => return false,
+        }
+        return true;
+    }
+    if wm.osk_shown && wm.osk.as_ref().is_some_and(|k| k.tv) {
+        // a TV keyboard: the d-pad moves its focus, A types, B hides it
+        match b {
+            16..=19 => wm.osk_remote(b - 16),
+            0 => wm.osk_remote(4),
+            1 => wm.osk_remote(5),
             _ => return false,
         }
         return true;
@@ -872,6 +921,28 @@ pub fn win_ctl(a0: u64, a1: u64) -> u64 {
         } else if wm.pointer_lock == Some(id) {
             wm.pointer_lock = None;
         }
+        return 0;
+    }
+    if opn == op::TEXT_INPUT {
+        if a1 > bz_abi::text_input::URL {
+            return syserr::INVAL;
+        }
+        let mut g = WM.lock();
+        let Some(wm) = g.as_mut() else { return syserr::INVAL };
+        let Some(w) = wm.windows.iter_mut().find(|w| w.id == id && (caller == 0 || w.owner == caller)) else {
+            return syserr::INVAL;
+        };
+        w.text_input = a1;
+        wm.osk_sync();
+        return (wm.osk_shown && wm.osk_request().is_some_and(|r| r.0 == id)) as u64;
+    }
+    if opn == op::TOUCH {
+        let mut g = WM.lock();
+        let Some(wm) = g.as_mut() else { return syserr::INVAL };
+        let Some(w) = wm.windows.iter_mut().find(|w| w.id == id && (caller == 0 || w.owner == caller)) else {
+            return syserr::INVAL;
+        };
+        w.touch = a1 != 0;
         return 0;
     }
     if opn == op::CLOSE_EVENTS {
@@ -1675,6 +1746,8 @@ pub fn create_window(title: &str, x: i32, y: i32, w: i32, h: i32, lines: &[&str]
         resizable: false,
         close_events: false,
         close_pending: false,
+        touch: false,
+        text_input: 0,
     });
     wm.animate(id, (x, y, w, h), true);
     id
@@ -1808,6 +1881,8 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
             resizable: false,
             close_events: false,
             close_pending: false,
+            touch: false,
+            text_input: 0,
         });
         return id;
     }
@@ -1844,6 +1919,8 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
         resizable: false,
         close_events: false,
         close_pending: false,
+        touch: false,
+        text_input: 0,
     });
     wm.animate(id, (x, y, w, h), true);
     id
@@ -2175,6 +2252,567 @@ pub fn window_at_cursor() -> Option<u32> {
     wm.window_at(cx, cy).map(|i| wm.windows[i].id)
 }
 
+/// A touch contact event (`touch::pump`): to the window that asked for touch
+/// (WIN_CTL TOUCH) under the touch's first finger, in client coordinates.
+pub fn touch_event(e: &crate::touch::Ev) {
+    use bz_abi::pointer_event::{TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP};
+    let mut guard = WM.lock();
+    let Some(wm) = guard.as_mut() else { return };
+    if e.kind == crate::touch::Kind::Down && e.count == 1 {
+        wm.touch_claimed = false;
+        let over_shell = wm.fs_window().is_none() && (wm.start_open || e.y >= wm.height - TASKBAR_H || wm.in_osk(e.x, e.y));
+        wm.touch_target = if over_shell {
+            None
+        } else {
+            wm.window_at(e.x, e.y).and_then(|i| {
+                let w = &wm.windows[i];
+                (w.owner != 0 && w.touch && w.client_point(e.x, e.y).is_some()).then_some(w.id)
+            })
+        };
+    }
+    if let (Some(id), false) = (wm.touch_target, wm.touch_claimed) {
+        if let Some(w) = wm.windows.iter_mut().find(|w| w.id == id) {
+            let (ox, oy) = w.client_origin();
+            let kind = match e.kind {
+                crate::touch::Kind::Down => TOUCH_DOWN,
+                crate::touch::Kind::Move => TOUCH_MOVE,
+                crate::touch::Kind::Up => TOUCH_UP,
+            };
+            w.push_event(pack_event(kind, e.x - ox, e.y - oy, e.id as u64) | (e.count as u64) << 40);
+        }
+    }
+    if e.kind == crate::touch::Kind::Up && e.count == 0 {
+        wm.touch_target = None;
+    }
+}
+
+/// A recognised gesture: an edge swipe belongs to the shell (bottom edge =
+/// Start menu, top edge = action center; the window under the finger gets
+/// TOUCH_CANCEL), every other gesture goes to the touch's window. Returns
+/// true when the shell took the touch.
+pub fn touch_gesture(gs: &crate::touch::Gesture) -> bool {
+    use bz_abi::{gesture as g, pointer_event::{GESTURE, TOUCH_CANCEL}};
+    let mut guard = WM.lock();
+    let Some(wm) = guard.as_mut() else { return false };
+    if gs.kind == g::EDGE_SWIPE {
+        if wm.fs_window().is_some() || wm.confirm.is_some() {
+            return false; // a full-screen program keeps its edges
+        }
+        match gs.param as u64 {
+            g::direction::UP => {
+                if !wm.start_open {
+                    wm.start_open = true;
+                    wm.ctx_menu = None;
+                    wm.center_open = false;
+                    wm.search.clear();
+                    wm.results.clear();
+                    wm.sel = 0;
+                }
+            }
+            g::direction::DOWN => {
+                wm.center_open = true;
+                wm.start_open = false;
+                crate::notify::mark_all_read();
+            }
+            _ => {}
+        }
+        if let Some(id) = wm.touch_target.take() {
+            if let Some(w) = wm.windows.iter_mut().find(|w| w.id == id) {
+                w.push_event(pack_event(TOUCH_CANCEL, 0, 0, 0));
+            }
+        }
+        wm.touch_claimed = true;
+        drop(guard);
+        if EDGE_LOGS.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 5 {
+            let what = match gs.param as u64 {
+                g::direction::UP => "from the bottom: Start menu",
+                g::direction::DOWN => "from the top: action center",
+                _ => "from the side",
+            };
+            crate::println!("[touch] edge swipe {}", what);
+        }
+        return true;
+    }
+    let Some(id) = wm.touch_target else { return false };
+    if let Some(w) = wm.windows.iter_mut().find(|w| w.id == id) {
+        let (ox, oy) = w.client_origin();
+        let param = gs.param.clamp(-32768, 32767) as i16 as u16 as u64;
+        w.push_event(pack_event(GESTURE, gs.x - ox, gs.y - oy, gs.kind | gs.phase << 4) | param << 40);
+    }
+    false
+}
+
+static EDGE_LOGS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+
+/// `touch::self_test`'s window part: a client window asks for touch, gets
+/// TOUCH_* events with client coordinates + ids, a gesture, and a cancel
+/// when an edge swipe takes the touch; a window that did not ask gets none.
+pub fn touch_self_test() -> Result<(), &'static str> {
+    use crate::touch::{Ev, Gesture, Kind};
+    use bz_abi::pointer_event as pe;
+    const OWNER: u64 = 0x7E57_70C4;
+    let id = create_app_window("Uji sentuh", 300, 240);
+    if id == 0 {
+        return Err("no window system");
+    }
+    set_window_owner(id, OWNER);
+    let (x, y, _, _) = window_rect(id).ok_or("window rect")?;
+    let (ox, oy) = (x + BORDER, y + BORDER + TITLE_H);
+    let feed = |kind, cid: u8, dx: i32, dy: i32, count: u8| touch_event(&Ev { kind, id: cid, x: ox + dx, y: oy + dy, count, ms: 0 });
+    let drain = || {
+        let mut v = Vec::new();
+        while let Some(e) = take_event(id, OWNER).filter(|&e| e != 0) {
+            v.push(e);
+        }
+        v
+    };
+    let start_was = WM.lock().as_ref().map(|w| w.start_open).unwrap_or(false);
+    let result = (|| {
+        // not asked for touch: nothing
+        feed(Kind::Down, 0, 20, 30, 1);
+        feed(Kind::Up, 0, 20, 30, 0);
+        if drain().iter().any(|e| (e >> 56) >= pe::TOUCH_DOWN) {
+            return Err("touch events without WIN_CTL TOUCH");
+        }
+        if win_ctl(bz_abi::win_ctl::TOUCH | (id as u64) << 8, 1) != 0 {
+            return Err("WIN_CTL TOUCH");
+        }
+        feed(Kind::Down, 0, 20, 30, 1);
+        feed(Kind::Down, 3, 120, 60, 2);
+        feed(Kind::Move, 3, 125, 61, 2);
+        feed(Kind::Move, 3, 130, 62, 2); // coalesced with the previous move
+        touch_gesture(&Gesture { kind: bz_abi::gesture::PINCH, phase: bz_abi::gesture::UPDATE, param: 1500, x: ox + 75, y: oy + 46 });
+        feed(Kind::Up, 3, 130, 62, 1);
+        feed(Kind::Up, 0, 20, 30, 0);
+        let v = drain();
+        let kinds: Vec<u64> = v.iter().map(|e| e >> 56).collect();
+        if kinds != [pe::TOUCH_DOWN, pe::TOUCH_DOWN, pe::TOUCH_MOVE, pe::GESTURE, pe::TOUCH_UP, pe::TOUCH_UP] {
+            return Err("event order");
+        }
+        let at = |e: u64| ((e & 0xFFFF) as i16 as i32, ((e >> 16) & 0xFFFF) as i16 as i32, (e >> 32) & 0xFF, (e >> 40) & 0xFF);
+        if at(v[0]) != (20, 30, 0, 1) || at(v[1]) != (120, 60, 3, 2) || at(v[2]) != (130, 62, 3, 2) || at(v[5]) != (20, 30, 0, 0) {
+            return Err("coordinates / ids / counts");
+        }
+        if (v[3] >> 32) & 15 != bz_abi::gesture::PINCH || (v[3] >> 40) as u16 as i16 != 1500 || at(v[3]).0 != 75 {
+            return Err("gesture packing");
+        }
+        // an edge swipe takes the touch away: TOUCH_CANCEL, then nothing more
+        feed(Kind::Down, 0, 50, 50, 1);
+        touch_gesture(&Gesture { kind: bz_abi::gesture::EDGE_SWIPE, phase: bz_abi::gesture::END, param: bz_abi::gesture::direction::UP as i32, x: ox, y: oy });
+        let opened = WM.lock().as_ref().map(|w| w.start_open).unwrap_or(false);
+        feed(Kind::Move, 0, 50, 10, 1);
+        feed(Kind::Up, 0, 50, 10, 0);
+        let v = drain();
+        if v.iter().map(|e| e >> 56).collect::<Vec<_>>() != [pe::TOUCH_DOWN, pe::TOUCH_CANCEL] {
+            return Err("cancel after an edge swipe");
+        }
+        if !opened {
+            return Err("edge swipe up did not open the Start menu");
+        }
+        Ok(())
+    })();
+    if !start_was {
+        if let Some(w) = WM.lock().as_mut() {
+            w.close_start();
+        }
+    }
+    close(id);
+    result
+}
+
+// ---- on-screen keyboard (Sulur S2): the model is `osk.rs`, the WM shows it,
+//      routes the pointer / remote to it and lifts the window it types into
+
+/// Ticks a pressed key's pop-up preview stays (~0.2 s).
+const OSK_PREVIEW_TICKS: u64 = 4;
+
+impl Wm {
+    /// The window asking for text now: the focused (top) window when it set
+    /// `WIN_CTL TEXT_INPUT`, or the terminal (a kernel window with a caret).
+    fn osk_request(&self) -> Option<(u32, u64)> {
+        if self.start_open || self.confirm.is_some() || self.fs_window().is_some() {
+            return None;
+        }
+        let w = self.windows.iter().rev().find(|w| w.workspace == self.workspace && w.state != WinState::Minimized)?;
+        if w.text_input != 0 {
+            Some((w.id, w.text_input))
+        } else if w.owner == 0 && w.caret.is_some() {
+            Some((w.id, bz_abi::text_input::TEXT))
+        } else {
+            None
+        }
+    }
+
+    fn in_osk(&self, x: i32, y: i32) -> bool {
+        self.osk_shown && hit(x, y, crate::osk::Osk::panel(self.width, self.height))
+    }
+
+    /// Show / hide the keyboard for the focused window's request and lift that
+    /// window above it (restored when it goes). Marks `osk_dirty` on a change.
+    fn osk_sync(&mut self) {
+        let req = self.osk_request();
+        if self.osk_hidden.is_some() && self.osk_hidden != req {
+            self.osk_hidden = None; // another window / mode: the dismissal is over
+        }
+        let show = req.is_some() && crate::osk::wanted() && self.osk_hidden.is_none();
+        let before = (self.osk_shown, self.osk.as_ref().map(|k| (k.mode, k.tv)));
+        let target = if show { req.map(|r| r.0) } else { None };
+        if let Some((id, y)) = self.osk_lift {
+            if Some(id) != target {
+                if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
+                    w.y = y;
+                }
+                self.osk_lift = None;
+                self.osk_dirty = true;
+            }
+        }
+        if let (true, Some((id, mode))) = (show, req) {
+            let tv = crate::osk::tv_mode();
+            let k = self.osk.get_or_insert_with(|| crate::osk::Osk::new(mode, tv));
+            k.set_mode(mode);
+            k.tv = tv;
+            let (_, top, _, _) = crate::osk::Osk::panel(self.width, self.height);
+            if self.osk_lift.is_none() {
+                if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
+                    // a window that fits above the keyboard moves up; a taller one stays
+                    if w.y + w.h > top && w.h <= top {
+                        self.osk_lift = Some((id, w.y));
+                        w.y = top - w.h;
+                        self.osk_dirty = true;
+                    }
+                }
+            }
+        }
+        self.osk_shown = show;
+        crate::osk::set_capture(show && self.osk.as_ref().is_some_and(|k| k.tv));
+        if before != (self.osk_shown, self.osk.as_ref().map(|k| (k.mode, k.tv))) {
+            self.osk_dirty = true;
+        }
+    }
+
+    /// A key of the keyboard was pressed (pointer, touch or the remote).
+    fn osk_press(&mut self, key: (usize, usize)) {
+        let now = crate::interrupts::ticks();
+        let Some(k) = self.osk.as_mut() else { return };
+        let out = k.press(key, now);
+        self.osk_dirty = true;
+        match out {
+            Some(crate::osk::Out::Type(c)) => crate::keyboard::push_typed(c),
+            Some(crate::osk::Out::Hide) => {
+                self.osk_hidden = self.osk_request();
+                self.osk_sync();
+            }
+            None => {}
+        }
+    }
+
+    /// A remote / d-pad key while a TV keyboard shows: 0 up, 1 down, 2 left,
+    /// 3 right, 4 OK, 5 back.
+    fn osk_remote(&mut self, k: u8) {
+        let (w, h) = (self.width, self.height);
+        match k {
+            0..=3 => {
+                if let Some(o) = self.osk.as_mut() {
+                    o.nav(k, w, h);
+                    self.osk_dirty = true;
+                }
+            }
+            4 => {
+                if let Some(sel) = self.osk.as_ref().map(|o| o.sel) {
+                    self.osk_press(sel);
+                }
+            }
+            _ => {
+                self.osk_hidden = self.osk_request();
+                self.osk_sync();
+            }
+        }
+    }
+
+    fn osk_key(&self) -> u64 {
+        let Some(k) = self.osk.as_ref().filter(|_| self.osk_shown) else { return 0 };
+        let p = k.pressed.map_or(0, |((r, c), _)| 1 + r as u64 * 16 + c as u64);
+        gfx::mix(gfx::mix(k.mode | (k.layer as u64) << 8 | (k.shift as u64) << 16 | (k.tv as u64) << 24, (k.sel.0 as u64) << 8 | k.sel.1 as u64), p)
+    }
+
+    /// The keyboard: a glass panel over the bottom of the screen, rounded
+    /// keys, the leaf accent on Enter / active Shift, a pop-up of the pressed
+    /// key (not for passwords) and, in TV mode, a focus ring.
+    fn draw_osk(&self, canvas: &mut Canvas, th: &theme::Theme) {
+        let Some(k) = self.osk.as_ref().filter(|_| self.osk_shown) else { return };
+        use crate::osk::Act;
+        let (px, py, pw, ph) = crate::osk::Osk::panel(self.width, self.height);
+        blend_rounded(canvas, px, py - 4, pw, ph + 4, 18, th.shadow, 90);
+        panel(canvas, th, px, py, pw, ph + 18, 18);
+        // the grab handle, and the mode on the left of it
+        fill_rounded(canvas, px + pw / 2 - 22, py + 4, 44, 4, 2, shift(th.taskbar_bg, 60));
+        let mode = crate::osk::mode_name(k.mode);
+        if k.mode != bz_abi::text_input::TEXT {
+            canvas.draw_text_styled(px + 16, py + 2, mode, shift(th.taskbar_bg, 90), px + 200, gfx::TextStyle::Body);
+        }
+        let ink_on_accent = if th.dark { gfx::rgb(0x0E, 0x22, 0x18) } else { gfx::rgb(0xFF, 0xFF, 0xFF) };
+        let key_bg = shift(th.taskbar_bg, 30);
+        let mod_bg = shift(th.taskbar_bg, 14);
+        let keys = k.keys(self.width, self.height);
+        let mut preview = None;
+        for &((x, y, w, h), (r, c)) in &keys {
+            let key = k.rows()[r][c];
+            let (bg, ink) = match key.act {
+                Act::Enter => (th.accent, ink_on_accent),
+                Act::Shift if k.shift == 2 => (th.accent, ink_on_accent),
+                Act::Char(_) | Act::Space => (key_bg, th.text),
+                _ => (mod_bg, th.text),
+            };
+            let down = k.pressed.is_some_and(|(p, _)| p == (r, c));
+            let focus = k.tv && k.sel == (r, c);
+            let bg = if down { shift(bg, 40) } else if focus { shift(bg, 24) } else { bg };
+            blend_rounded(canvas, x, y + 2, w, h, 8, th.shadow, 70);
+            fill_rounded(canvas, x, y, w, h, 8, bg);
+            if focus {
+                outline_rounded(canvas, x - 2, y - 2, w + 4, h + 4, 10, 2, th.accent);
+            }
+            if key.act == Act::Shift && k.shift == 1 {
+                outline_rounded(canvas, x, y, w, h, 8, 2, th.accent);
+            }
+            let (cx, cy) = (x + w / 2, y + h / 2);
+            match key.act {
+                Act::Char(ch) => {
+                    let t = k.char_of(ch);
+                    let mut buf = [0u8; 4];
+                    let s = t.encode_utf8(&mut buf);
+                    let style = if h >= 44 { gfx::TextStyle::Heading } else { gfx::TextStyle::Strong };
+                    let tw = gfx::text_width(s, style);
+                    canvas.draw_text_styled(cx - tw / 2, cy - gfx::line_height(style) / 2, s, ink, x + w, style);
+                    if down && k.mode != bz_abi::text_input::PASSWORD {
+                        preview = Some((x, y, w, h, t));
+                    }
+                }
+                Act::Space => {
+                    let s = "spasi";
+                    let tw = gfx::text_width(s, gfx::TextStyle::Body);
+                    canvas.draw_text_styled(cx - tw / 2, cy - gfx::line_height(gfx::TextStyle::Body) / 2, s, shift(th.taskbar_bg, 90), x + w, gfx::TextStyle::Body);
+                }
+                Act::Layer(l) => {
+                    let s = match l {
+                        0 => "ABC",
+                        1 => "?123",
+                        _ => "=\\<",
+                    };
+                    let tw = gfx::text_width(s, gfx::TextStyle::Strong);
+                    canvas.draw_text_styled(cx - tw / 2, cy - gfx::line_height(gfx::TextStyle::Strong) / 2, s, ink, x + w, gfx::TextStyle::Strong);
+                }
+                Act::Shift => osk_glyph(canvas, cx, cy, 0, ink),
+                Act::Back => osk_glyph(canvas, cx, cy, 1, ink),
+                Act::Enter => osk_glyph(canvas, cx, cy, 2, ink),
+                Act::Hide => osk_glyph(canvas, cx, cy, 3, ink),
+            }
+        }
+        // the pressed key pops up above itself, larger
+        if let Some((x, y, w, h, t)) = preview {
+            let (bw, bh) = (w * 3 / 2, h * 3 / 2);
+            let bx = (x + w / 2 - bw / 2).clamp(px, px + pw - bw);
+            let by = y - bh + h / 3;
+            blend_rounded(canvas, bx + 2, by + 4, bw, bh, 12, th.shadow, 120);
+            fill_rounded(canvas, bx, by, bw, bh, 12, shift(key_bg, 20));
+            outline_rounded(canvas, bx, by, bw, bh, 12, 2, th.accent);
+            let mut buf = [0u8; 4];
+            let s = t.encode_utf8(&mut buf);
+            let tw = gfx::text_width(s, gfx::TextStyle::Heading);
+            canvas.draw_text_styled(bx + bw / 2 - tw / 2, by + bh / 2 - gfx::line_height(gfx::TextStyle::Heading) / 2, s, th.text, bx + bw, gfx::TextStyle::Heading);
+        }
+    }
+}
+
+/// The keyboard's symbols from rectangles: 0 shift (an up arrow), 1 backspace
+/// (a left arrow), 2 enter (a bent arrow), 3 hide (a chevron down).
+fn osk_glyph(canvas: &mut Canvas, cx: i32, cy: i32, kind: u8, color: Color) {
+    match kind {
+        0 => {
+            for i in 0..7 {
+                canvas.fill_rect(cx - i, cy - 7 + i, 2 * i + 1, 1, color);
+            }
+            canvas.fill_rect(cx - 3, cy, 7, 7, color);
+        }
+        1 => {
+            for i in 0..7 {
+                canvas.fill_rect(cx - 9 + i, cy - i, 1, 2 * i + 1, color);
+            }
+            canvas.fill_rect(cx - 2, cy - 2, 12, 5, color);
+        }
+        2 => {
+            canvas.fill_rect(cx + 6, cy - 8, 3, 11, color);
+            canvas.fill_rect(cx - 4, cy, 12, 3, color);
+            for i in 0..6 {
+                canvas.fill_rect(cx - 10 + i, cy + 1 - i, 1, 2 * i + 1, color);
+            }
+        }
+        _ => {
+            for i in 0..7 {
+                canvas.fill_rect(cx - 8 + i, cy - 3 + i, 3, 2, color);
+                canvas.fill_rect(cx + 6 - i, cy - 3 + i, 3, 2, color);
+            }
+        }
+    }
+}
+
+/// Desktop loop: keep the keyboard in step with the focused window, feed it
+/// the remote keys it took, end a key's pop-up. True = redraw.
+pub fn osk_poll(now: u64) -> bool {
+    let mut g = WM.lock();
+    let Some(wm) = g.as_mut() else { return false };
+    wm.osk_sync();
+    while let Some(c) = crate::osk::take_nav() {
+        let k = match c {
+            '\u{F700}'..='\u{F703}' => c as u32 - 0xF700,
+            '\n' => 4,
+            _ => 5,
+        };
+        wm.osk_remote(k as u8);
+    }
+    if let Some(k) = wm.osk.as_mut() {
+        if k.pressed.is_some_and(|(_, t)| now >= t + OSK_PREVIEW_TICKS) {
+            k.pressed = None;
+            wm.osk_dirty = true;
+        }
+    }
+    core::mem::take(&mut wm.osk_dirty)
+}
+
+/// Is the keyboard showing (and in which mode)? For the shell and tests.
+pub fn osk_state() -> Option<(u64, bool)> {
+    let g = WM.lock();
+    let wm = g.as_ref()?;
+    wm.osk.as_ref().filter(|_| wm.osk_shown).map(|k| (k.mode, k.tv))
+}
+
+/// Boot self-test: a window asks for text, keys are pressed through the
+/// ordinary pointer path, and what reaches the keyboard queue is checked
+/// (letters, one-shot shift, symbol layer, Back / Enter / space, e-mail and
+/// number layouts, the pointer kept from the window, lifting, hiding, the
+/// remote keys of TV mode, the "never" policy). Returns a summary.
+pub fn osk_self_test() -> Result<String, &'static str> {
+    use crate::osk::Act;
+    use bz_abi::text_input as ti;
+    const OWNER: u64 = 0x7E57_70C5;
+    let id = create_app_window("Uji keyboard layar", 280, 160);
+    if id == 0 {
+        return Err("no window system");
+    }
+    set_window_owner(id, OWNER);
+    let policy = crate::osk::policy();
+    crate::osk::set_policy(1);
+    while crate::keyboard::pop().is_some() {}
+    let ctl = |mode: u64| win_ctl(bz_abi::win_ctl::TEXT_INPUT | (id as u64) << 8, mode);
+    let tap = |act: Act| -> Result<(), &'static str> {
+        let (x, y) = {
+            let g = WM.lock();
+            let wm = g.as_ref().ok_or("wm")?;
+            let k = wm.osk.as_ref().ok_or("no keyboard")?;
+            let p = k.find(act).ok_or("key not on this layer")?;
+            let ((x, y, w, h), _) = *k.keys(wm.width, wm.height).iter().find(|(_, q)| *q == p).ok_or("key rect")?;
+            (x + w / 2, y + h / 2)
+        };
+        handle_mouse(x, y, true);
+        handle_mouse(x, y, false);
+        Ok(())
+    };
+    let typed = || {
+        let mut s = String::new();
+        while let Some(c) = crate::keyboard::pop() {
+            s.push(c);
+        }
+        s
+    };
+    let mut checks = 0;
+    let result = (|| {
+        if ctl(ti::TEXT) != 1 || osk_state() != Some((ti::TEXT, false)) {
+            return Err("WIN_CTL TEXT_INPUT did not show the keyboard");
+        }
+        checks += 1;
+        tap(Act::Char('h'))?;
+        tap(Act::Shift)?;
+        tap(Act::Char('h'))?;
+        tap(Act::Char('i'))?;
+        tap(Act::Layer(1))?;
+        tap(Act::Char('1'))?;
+        tap(Act::Layer(0))?;
+        tap(Act::Space)?;
+        tap(Act::Back)?;
+        tap(Act::Enter)?;
+        if typed() != "hHi1 \u{8}\n" {
+            return Err("letters / one-shot shift / symbols / space / back / enter");
+        }
+        checks += 5;
+        if take_event(id, OWNER).is_some_and(|e| e != 0) {
+            return Err("a key press reached the window under the keyboard");
+        }
+        checks += 1;
+        ctl(ti::EMAIL);
+        tap(Act::Char(','))?;
+        if typed() != "@" {
+            return Err("e-mail layout has no @");
+        }
+        ctl(ti::NUMBER);
+        let numpad = WM.lock().as_ref().and_then(|w| w.osk.as_ref().map(|k| k.find(Act::Char('q')).is_none() && k.layer == crate::osk::NUMPAD_LAYER));
+        tap(Act::Char('7'))?;
+        if numpad != Some(true) || typed() != "7" {
+            return Err("number pad");
+        }
+        checks += 2;
+        // a window under the keyboard's top edge moves up, and back after Hide
+        let (top, low_y) = {
+            let mut g = WM.lock();
+            let wm = g.as_mut().ok_or("wm")?;
+            let (_, top, _, _) = crate::osk::Osk::panel(wm.width, wm.height);
+            let low = wm.height - 120;
+            if let Some(w) = wm.windows.iter_mut().find(|w| w.id == id) {
+                w.y = low;
+            }
+            wm.osk_lift = None;
+            wm.osk_sync();
+            (top, low)
+        };
+        let lifted = window_rect(id).is_some_and(|(_, y, _, h)| y + h <= top);
+        tap(Act::Hide)?;
+        let restored = window_rect(id).is_some_and(|(_, y, _, _)| y == low_y);
+        if !lifted || !restored || osk_state().is_some() {
+            return Err("lift above the keyboard / hide");
+        }
+        checks += 2;
+        // a new request shows it again; TV mode: the remote moves a focus
+        crate::osk::force_tv(true);
+        ctl(ti::TEXT);
+        osk_poll(0);
+        if osk_state() != Some((ti::TEXT, true)) {
+            return Err("TV layout");
+        }
+        crate::keyboard::push('\u{F701}'); // down: q -> a (the nearest key below)
+        crate::keyboard::push('\u{F703}'); // right: a -> s
+        crate::keyboard::push('\n'); // OK
+        let leaked = crate::keyboard::pop();
+        osk_poll(0);
+        if leaked.is_some() || typed() != "s" {
+            return Err("remote keys in TV mode");
+        }
+        checks += 1;
+        crate::osk::force_tv(false);
+        crate::osk::set_policy(2);
+        osk_poll(0);
+        if osk_state().is_some() {
+            return Err("policy 'never' still shows the keyboard");
+        }
+        checks += 1;
+        Ok(())
+    })();
+    crate::osk::force_tv(false);
+    crate::osk::set_policy(policy);
+    ctl(ti::NONE);
+    close(id);
+    osk_poll(0);
+    while crate::keyboard::pop().is_some() {}
+    result.map(|()| alloc::format!("{} checks", checks))
+}
+
 pub fn wheel(notches: i64) -> bool {
     let mut guard = WM.lock();
     let Some(wm) = guard.as_mut() else { return false };
@@ -2231,8 +2869,8 @@ impl Wm {
     /// over a client area go to the top-most window there, a press captures
     /// the pointer until the release, and leaving a client area is reported.
     fn route_pointer(&mut self, cx: i32, cy: i32, left: bool, pressed: bool, released: bool, moved: bool) {
-        use bz_abi::pointer_event::{DOWN, LEAVE, MOVE, UP};
-        let buttons = left as u64;
+        use bz_abi::pointer_event::{DOWN, FROM_TOUCH, LEAVE, MOVE, UP};
+        let buttons = left as u64 | if crate::touch::from_touch() { FROM_TOUCH } else { 0 };
         if let Some(id) = self.capture {
             if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
                 let (ox, oy) = w.client_origin();
@@ -2248,7 +2886,7 @@ impl Wm {
             }
             return;
         }
-        let over_shell = self.fs_window().is_none() && (self.start_open || cy >= self.height - TASKBAR_H);
+        let over_shell = self.fs_window().is_none() && (self.start_open || cy >= self.height - TASKBAR_H || self.in_osk(cx, cy));
         let target = if over_shell {
             None
         } else {
@@ -2279,7 +2917,7 @@ impl Wm {
     /// Wheel notches to the app window under the pointer (not over the shell).
     fn route_wheel(&mut self, notches: i64) -> bool {
         let (cx, cy) = self.cursor;
-        if self.fs_window().is_none() && (self.start_open || cy >= self.height - TASKBAR_H) {
+        if self.fs_window().is_none() && (self.start_open || cy >= self.height - TASKBAR_H || self.in_osk(cx, cy)) {
             return false;
         }
         let Some(i) = self.window_at(cx, cy) else { return false };
@@ -2372,6 +3010,17 @@ impl Wm {
                 self.pending_power = code;
             }
             return true;
+        }
+        // The on-screen keyboard: a key types, the rest of its panel is inert.
+        if self.osk_shown {
+            let (w, h) = (self.width, self.height);
+            if let Some(key) = self.osk.as_ref().and_then(|k| k.hit(w, h, cx, cy)) {
+                self.osk_press(key);
+                return true;
+            }
+            if self.in_osk(cx, cy) {
+                return true;
+            }
         }
         // The toast: a click opens the action center.
         let now = crate::interrupts::ticks();
@@ -2567,22 +3216,6 @@ impl Wm {
         (top.id == id).then_some(id)
     }
 
-    /// Where window `id`'s taskbar button is (mirrors `draw_taskbar`).
-    fn task_button_rect(&self, id: u32) -> (i32, i32, i32, i32) {
-        let y = self.height - TASKBAR_H + 5;
-        let mut bx = 6 + START_W + 8;
-        for w in self.windows.iter().filter(|w| w.workspace == self.workspace) {
-            if bx + 116 > self.width - 160 {
-                break;
-            }
-            if w.id == id {
-                return (bx, y, 110, TASKBAR_H - 10);
-            }
-            bx += 116;
-        }
-        (self.width / 2 - 55, y, 110, TASKBAR_H - 10)
-    }
-
     /// Which title button (if any) is under (x, y), on the top-most window there.
     fn title_button_at(&self, x: i32, y: i32) -> Option<(u32, TitleButton)> {
         let idx = self.window_at(x, y)?;
@@ -2705,51 +3338,6 @@ impl Wm {
             }
             let win = self.windows.remove(idx);
             self.windows.push(win);
-        }
-    }
-
-    /// Handle a click on the taskbar: desktop buttons 1-4, the clock (opens
-    /// "Tanggal & Waktu"), or a window button (restore/focus).
-    fn taskbar_click(&mut self, x: i32) {
-        let y = self.height - TASKBAR_H + TASKBAR_H / 2;
-        for ws in 0..WORKSPACES {
-            if hit(x, y, ws_button_rect(self.width, self.height, ws)) {
-                self.set_workspace(ws);
-                return;
-            }
-        }
-        let (cx0, cw) = clock_area(self.width);
-        if x >= cx0 && x < cx0 + cw {
-            self.pending = Some(String::from("mwaktu"));
-            return;
-        }
-        // Mirror the running-window button strip in draw_taskbar (after the
-        // Start button). Restores/focuses the clicked window.
-        let mut bx = 6 + START_W + 8;
-        let ids: Vec<u32> = self
-            .windows
-            .iter()
-            .filter(|w| w.workspace == self.workspace)
-            .map(|w| w.id)
-            .collect();
-        for id in ids {
-            if x >= bx && x < bx + 110 {
-                // Un-minimize on taskbar click, then focus.
-                let from = (bx, self.height - TASKBAR_H + 5, 110, TASKBAR_H - 10);
-                let mut restored = None;
-                if let Some(win) = self.windows.iter_mut().find(|w| w.id == id) {
-                    if win.state == WinState::Minimized {
-                        win.state = WinState::Normal;
-                        restored = Some((win.x, win.y, win.w, win.h));
-                    }
-                }
-                self.focus(id);
-                if let Some(r) = restored {
-                    self.animate_move(id, from, r, (60, 210), true);
-                }
-                return;
-            }
-            bx += 116;
         }
     }
 
@@ -2922,6 +3510,7 @@ impl Wm {
         self.draw_ctx_menu(canvas, &th);
         self.draw_center(canvas, &th);
         self.draw_toast(canvas, &th);
+        self.draw_osk(canvas, &th);
         self.draw_ripple(canvas, &th);
         self.draw_osd(canvas, &th);
         self.draw_confirm(canvas, &th);
@@ -3220,6 +3809,7 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
         global = gfx::mix(global, self.pad_card.map_or(0, |c| c as u64 + 1) | (self.start_cat as u64) << 8 | (self.start_open as u64) << 16);
         let fs = self.fs_window().map(|w| w.id);
         global = gfx::mix(global, fs.map_or(0, |i| i as u64 + 1));
+        global = gfx::mix(global, self.osk_key());
         if let Some((text, level, _)) = &self.osd {
             global = gfx::mix(gfx::mix_bytes(global, text.as_bytes()), *level as u64 + 1);
         }
@@ -3354,379 +3944,6 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
                 let r = 4 + age * 4;
                 canvas.ellipse(rx - r, ry - r, 2 * r, 2 * r, th.accent, false);
             }
-        }
-    }
-
-    /// Everything `draw_taskbar` reads besides the pixels under the bar (the
-    /// layer cache hashes those itself). Keep in sync with `draw_taskbar`.
-    fn taskbar_key(&self, th: &theme::Theme) -> u64 {
-        let mut k = gfx::mix(theme_key(th), self.start_open as u64);
-        k = gfx::mix(k, self.workspace as u64);
-        k = gfx::mix(gfx::mix(k, crate::notify::unread() as u64), self.center_open as u64);
-        k = gfx::mix(k, hit(self.cursor.0, self.cursor.1, bell_rect(self.width, self.height)) as u64);
-        k = gfx::mix(gfx::mix(k, crate::net::link_kind() as u64), hit(self.cursor.0, self.cursor.1, net_rect(self.width, self.height)) as u64);
-        let (cx, cy) = self.cursor;
-        let ws_hover = (0..WORKSPACES).position(|ws| hit(cx, cy, ws_button_rect(self.width, self.height, ws)));
-        k = gfx::mix(k, ws_hover.map_or(u64::MAX, |i| i as u64));
-        let (cx0, cw) = clock_area(self.width);
-        k = gfx::mix(k, hit(cx, cy, (cx0, self.height - TASKBAR_H + 5, cw, TASKBAR_H - 10)) as u64);
-        let (t, tn) = tray_time();
-        k = gfx::mix_bytes(k, &t[..tn]);
-        let (day, d, mon) = today();
-        k = gfx::mix_bytes(gfx::mix_bytes(gfx::mix(k, d as u64), day.as_bytes()), mon.as_bytes());
-        let top_id = self
-            .windows
-            .iter()
-            .filter(|w| w.workspace == self.workspace && w.state != WinState::Minimized)
-            .next_back()
-            .map(|w| w.id);
-        k = gfx::mix(k, top_id.map_or(u64::MAX, |i| i as u64));
-        let playing = playing_pids();
-        for w in self.windows.iter().filter(|w| w.workspace == self.workspace) {
-            k = gfx::mix(k, playing.contains(&w.owner) as u64);
-            let st = match w.state {
-                WinState::Normal => 0,
-                WinState::Minimized => 1,
-                WinState::Maximized => 2,
-            };
-            k = gfx::mix_bytes(gfx::mix(gfx::mix(k, w.id as u64), st), w.title.as_bytes());
-        }
-        k
-    }
-
-    fn draw_taskbar(&self, canvas: &mut Canvas, th: &theme::Theme) {
-        let y = self.height - TASKBAR_H;
-        let glass = th.glass > 0;
-        // The bar: canopy glass over the wallpaper with a moss hairline on top
-        // (classic themes keep their solid gradient + accent rule).
-        if glass {
-            blend_rounded(canvas, 0, y, self.width, TASKBAR_H, 0, th.taskbar_bg, th.glass);
-            canvas.fill_rect(0, y, self.width, 1, th.win_border);
-        } else {
-            gradient_v(canvas, 0, y, self.width, TASKBAR_H, shift(th.taskbar_bg, 14), th.taskbar_bg);
-            canvas.fill_rect(0, y, self.width, 1, th.accent);
-        }
-
-        // --- Start button: a leaf mark + "Mulai" ---------------------------
-        if glass {
-            let bg = if self.start_open { shift(th.taskbar_bg, 34) } else { shift(th.taskbar_bg, 16) };
-            fill_rounded(canvas, 6, y + 5, START_W, TASKBAR_H - 10, 7, bg);
-            if self.start_open {
-                canvas.fill_rect(14, y + TASKBAR_H - 7, START_W - 16, 2, th.accent);
-            }
-        } else {
-            let base = if self.start_open { shift(th.win_title_active, 30) } else { th.win_title_active };
-            fill_rounded_gradient(canvas, 6, y + 4, START_W, TASKBAR_H - 8, 8, shift(base, 40), base);
-        }
-        let leaf = if glass { th.accent } else { th.title_text };
-        canvas.ellipse(14, y + 9, 9, 15, leaf, true); // the leaf
-        canvas.draw_line(18, y + 11, 18, y + 23, if glass { th.taskbar_bg } else { th.win_title_active }); // midrib
-        let label_c = if glass { th.text } else { th.title_text };
-        canvas.draw_text_styled(28, y + 9, "Mulai", label_c, 6 + START_W - 2, gfx::TextStyle::Strong);
-
-        // --- tray (right): date + time (opens Tanggal & Waktu), desktops 1-4 --
-        for ws in 0..WORKSPACES {
-            let (bx, by, bw, bh) = ws_button_rect(self.width, self.height, ws);
-            let sel = ws == self.workspace;
-            let hover = hit(self.cursor.0, self.cursor.1, (bx, by, bw, bh));
-            let bg = if sel { th.accent } else if hover { shift(th.taskbar_bg, 40) } else { shift(th.taskbar_bg, 18) };
-            fill_rounded(canvas, bx, by, bw, bh, 5, bg);
-            let label = [b'1' + ws];
-            let ls = core::str::from_utf8(&label).unwrap();
-            let fg = if sel { th.taskbar_bg } else { th.text };
-            let lx = bx + (bw - gfx::text_width(ls, gfx::TextStyle::Strong)) / 2;
-            canvas.draw_text_styled(lx, by + (bh - 16) / 2, ls, fg, bx + bw, gfx::TextStyle::Strong);
-        }
-        let (cx0, cw) = clock_area(self.width);
-        if hit(self.cursor.0, self.cursor.1, (cx0, y + 5, cw, TASKBAR_H - 10)) {
-            fill_rounded(canvas, cx0, y + 5, cw, TASKBAR_H - 10, 6, shift(th.taskbar_bg, 18));
-        }
-        // notification bell, with the unread count on a badge
-        let (bx, by, bw, bh) = bell_rect(self.width, self.height);
-        if self.center_open || hit(self.cursor.0, self.cursor.1, (bx, by, bw, bh)) {
-            fill_rounded(canvas, bx, by, bw, bh, 6, shift(th.taskbar_bg, if self.center_open { 34 } else { 18 }));
-        }
-        let bc = if glass { crate::theme::LICHEN } else { th.text };
-        let (mx0, my0) = (bx + bw / 2, by + 5);
-        canvas.ellipse(mx0 - 6, my0, 12, 12, bc, true);
-        canvas.fill_rect(mx0 - 6, my0 + 6, 12, 6, bc);
-        canvas.fill_rect(mx0 - 8, my0 + 12, 16, 2, bc);
-        canvas.fill_rect(mx0 - 2, my0 + 15, 4, 3, bc);
-        draw_net_icon(canvas, th, net_rect(self.width, self.height), hit(self.cursor.0, self.cursor.1, net_rect(self.width, self.height)), glass);
-        let unread = crate::notify::unread();
-        if unread > 0 {
-            let label = if unread > 9 { String::from("9+") } else { alloc::format!("{}", unread) };
-            let lw = grid_width(&label);
-            let dw = (lw + 8).max(16);
-            fill_rounded(canvas, bx + bw - dw + 4, by - 1, dw, 16, 8, gfx::rgb(0xE0, 0x48, 0x3B));
-            canvas.draw_text(bx + bw - dw + 4 + (dw - lw) / 2, by - 1, &label, gfx::rgb(0xFF, 0xFF, 0xFF), bx + bw + 8);
-        }
-        let mut rx = cx0 + cw - 6;
-        let (t, tn) = tray_time();
-        let ts = core::str::from_utf8(&t[..tn]).unwrap();
-        let tw = gfx::text_width(ts, gfx::TextStyle::Strong);
-        rx -= tw;
-        let time_c = if glass { crate::theme::POLLEN } else { th.accent };
-        canvas.draw_text_styled(rx, y + 9, ts, time_c, rx + tw + 1, gfx::TextStyle::Strong);
-        let (day, d, mon) = today();
-        let mut dbuf = [b' '; 2];
-        two_digits(&mut dbuf, d);
-        let dd = if dbuf[0] == b'0' { core::str::from_utf8(&dbuf[1..]).unwrap() } else { core::str::from_utf8(&dbuf).unwrap() };
-        let date_c = if glass { crate::theme::LICHEN } else { th.text };
-        // "Sab 1 Nov" — the short day keeps the tray compact.
-        let short = &day[..3];
-        let date_w = gfx::text_width(short, gfx::TextStyle::Body)
-            + gfx::text_width(dd, gfx::TextStyle::Body)
-            + gfx::text_width(mon, gfx::TextStyle::Body)
-            + 2 * gfx::glyph_width() as i32;
-        rx -= date_w + 12;
-        let mut dx = canvas.draw_text_styled(rx, y + 9, short, date_c, rx + date_w, gfx::TextStyle::Body);
-        dx = canvas.draw_text_styled(dx + gfx::glyph_width() as i32, y + 9, dd, date_c, rx + date_w + 2, gfx::TextStyle::Body);
-        canvas.draw_text_styled(dx + gfx::glyph_width() as i32, y + 9, mon, date_c, rx + date_w + 4, gfx::TextStyle::Body);
-
-        // --- running windows: quiet labels, the focused one underlined -------
-        let top_id = self
-            .windows
-            .iter()
-            .filter(|w| w.workspace == self.workspace && w.state != WinState::Minimized)
-            .next_back()
-            .map(|w| w.id);
-        let start_x = 6 + START_W + 8; // keep in sync with taskbar_click
-        let mut bx = start_x;
-        let playing = playing_pids();
-        let strip_end = rx.min(net_rect(self.width, self.height).0);
-        for win in self.windows.iter().filter(|w| w.workspace == self.workspace) {
-            if bx + 116 > strip_end - 4 {
-                break; // no room before the tray
-            }
-            let active = Some(win.id) == top_id;
-            // now playing: a note before the label (the window's sound is in the mixer)
-            let sounding = win.owner != 0 && playing.contains(&win.owner);
-            let pad = if sounding { 14 } else { 0 };
-
-            if glass {
-                if active {
-                    fill_rounded(canvas, bx, y + 5, 110, TASKBAR_H - 10, 6, shift(th.taskbar_bg, 20));
-                    canvas.fill_rect(bx + 10, y + TASKBAR_H - 7, 90, 2, th.accent);
-                }
-                let tc = if active {
-                    th.text
-                } else if win.state == WinState::Minimized {
-                    darken(crate::theme::LICHEN, 50)
-                } else {
-                    crate::theme::LICHEN
-                };
-                canvas.draw_text(bx + 10 + pad, y + 9, &win.title, tc, bx + 104);
-            } else {
-                if active {
-                    fill_rounded_gradient(canvas, bx, y + 5, 110, TASKBAR_H - 10, 5, shift(th.win_title_active, 26), th.win_title_active);
-                } else if win.state == WinState::Minimized {
-                    fill_rounded(canvas, bx, y + 5, 110, TASKBAR_H - 10, 5, shift(th.taskbar_bg, 22));
-                } else {
-                    fill_rounded(canvas, bx, y + 5, 110, TASKBAR_H - 10, 5, th.win_title_inactive);
-                }
-                let tc = if active { th.title_text } else { th.text };
-                canvas.draw_text(bx + 8 + pad, y + 9, &win.title, tc, bx + 108);
-            }
-            if sounding {
-                draw_note(canvas, bx + 7, y + 9, if glass { crate::theme::POLLEN } else { th.title_text });
-            }
-            bx += 116;
-        }
-    }
-
-    /// The start menu — a herbarium drawer: header (name + today), category
-    /// rail with each category's leaf color, the chosen category's apps as
-    /// icon cards, and power actions in the footer.
-    /// The desktop's right-click menu: a panel of rows, the one under the
-    /// pointer highlighted.
-    fn draw_ctx_menu(&self, canvas: &mut Canvas, th: &theme::Theme) {
-        let Some((x, y)) = self.ctx_menu else { return };
-        let h = ctx_height();
-        blend_rounded(canvas, x + 3, y + 4, CTX_W, h, 10, th.shadow, 100);
-        panel(canvas, th, x, y, CTX_W, h, 10);
-        if th.glass > 0 {
-            blend_rounded(canvas, x, y, CTX_W, h, 10, th.taskbar_bg, 120);
-        }
-        outline_rounded(canvas, x, y, CTX_W, h, 10, 1, th.win_border);
-        let (cx, cy) = self.cursor;
-        for (i, (name, label)) in CTX_ITEMS.iter().enumerate() {
-            let (rx, ry, rw, rh) = ctx_item_rect(x, y, i);
-            if hit(cx, cy, (rx, ry, rw, rh)) {
-                fill_rounded(canvas, rx, ry, rw, rh, 6, shift(th.taskbar_bg, 40));
-            }
-            if !name.starts_with('@') {
-                draw_app_icon(canvas, name, label, rx + 6, ry + (rh - crate::icons::size(false)) / 2, false);
-            }
-            canvas.draw_text(rx + 34, ry + (rh - 16) / 2, label, th.text, rx + rw);
-            if i == 0 || i == 3 {
-                canvas.fill_rect(rx + 4, ry + rh - 1, rw - 8, 1, th.win_border);
-            }
-        }
-    }
-
-    fn draw_start_menu(&self, canvas: &mut Canvas, th: &theme::Theme) {
-        if !self.start_open {
-            return;
-        }
-        let (x, y) = menu_origin(self.height);
-        let (mx, my) = self.cursor;
-        let glass = th.glass > 0;
-        let text = th.text;
-        let muted = if glass { crate::theme::LICHEN } else { darken(th.text, 40) };
-        let line = th.win_border;
-
-        // Panel with a soft shadow, then hairline frame.
-        blend_rounded(canvas, x + 4, y + 6, SM_W, SM_H, 12, th.shadow, 110);
-        panel(canvas, th, x, y, SM_W, SM_H, 12);
-        if glass {
-            // A second pass makes the menu denser than the taskbar, so app
-            // labels stay legible over any wallpaper.
-            blend_rounded(canvas, x, y, SM_W, SM_H, 12, th.taskbar_bg, 120);
-        }
-        outline_rounded(canvas, x, y, SM_W, SM_H, 12, 1, line);
-
-        // Header: OS name (strong), the search box, today's date (muted).
-        canvas.draw_text_styled(x + 18, y + 15, "Buitenzorg OS", text, x + 146, gfx::TextStyle::Strong);
-        {
-            let (sx, sy, sw, sh) = search_box_rect(self.height);
-            fill_rounded(canvas, sx, sy, sw, sh, 8, shift(th.taskbar_bg, 22));
-            outline_rounded(canvas, sx, sy, sw, sh, 8, 1, if self.search.is_empty() { line } else { th.accent });
-            // magnifier
-            canvas.ellipse(sx + 9, sy + 7, 11, 11, muted, false);
-            canvas.draw_line(sx + 18, sy + 17, sx + 22, sy + 21, muted);
-            if self.search.is_empty() {
-                canvas.draw_text(sx + 30, sy + 6, "Ketik untuk mencari...", muted, sx + sw - 6);
-            } else {
-                let end = canvas.draw_text_styled(sx + 30, sy + 6, &self.search, text, sx + sw - 8, gfx::TextStyle::Body);
-                canvas.fill_rect(end.min(sx + sw - 8) + 1, sy + 6, 2, 16, th.accent);
-            }
-        }
-        let (day, d, mon) = today();
-        let mut db = [0u8; 2];
-        two_digits(&mut db, d);
-        let dd = if db[0] == b'0' { core::str::from_utf8(&db[1..]).unwrap() } else { core::str::from_utf8(&db).unwrap() };
-        let date_w = gfx::text_width(day, gfx::TextStyle::Body) + gfx::text_width(dd, gfx::TextStyle::Body)
-            + gfx::text_width(mon, gfx::TextStyle::Body) + 2 * gfx::glyph_width() as i32 + 8;
-        let mut tx = x + SM_W - 18 - date_w;
-        tx = canvas.draw_text_styled(tx, y + 15, day, muted, x + SM_W, gfx::TextStyle::Body);
-        tx = canvas.draw_text_styled(tx, y + 15, ",", muted, x + SM_W, gfx::TextStyle::Body);
-        tx = canvas.draw_text_styled(tx + 8, y + 15, dd, muted, x + SM_W, gfx::TextStyle::Body);
-        canvas.draw_text_styled(tx + 8, y + 15, mon, muted, x + SM_W, gfx::TextStyle::Body);
-        canvas.fill_rect(x + 1, y + SM_HDR, SM_W - 2, 1, line);
-
-        // Category rail.
-        for (i, cat) in CATEGORIES.iter().enumerate() {
-            let (rx, ry, rw, rh) = rail_rect(self.height, i);
-            let sel = i == self.start_cat;
-            if sel {
-                fill_rounded(canvas, rx, ry, rw, rh, 7, shift(th.taskbar_bg, 26));
-                fill_rounded(canvas, rx, ry + 7, 4, rh - 14, 2, cat.leaf);
-            } else {
-                canvas.ellipse(rx + 2, ry + rh / 2 - 3, 6, 6, cat.leaf, true);
-            }
-            let style = if sel { gfx::TextStyle::Strong } else { gfx::TextStyle::Body };
-            canvas.draw_text_styled(rx + 16, ry + (rh - 16) / 2, cat.name, if sel { text } else { muted }, rx + rw - 22, style);
-            // How many apps the category holds.
-            let n = [b'0' + cat.apps.len() as u8];
-            let ns = core::str::from_utf8(&n).unwrap();
-            canvas.draw_text_styled(rx + rw - 14, ry + (rh - 16) / 2, ns, muted, rx + rw, gfx::TextStyle::Body);
-        }
-        canvas.fill_rect(x + SM_RAIL_W, y + SM_HDR + 10, 1, SM_H - SM_HDR - SM_FTR - 20, line);
-
-        if !self.search.is_empty() {
-            self.draw_results(canvas, th, muted);
-        } else {
-        // Content pane: the category name as a heading, ruled in its leaf color.
-        let cat = &CATEGORIES[self.start_cat];
-        let px = x + SM_RAIL_W + 20;
-        canvas.draw_text_styled(px, y + SM_HDR + 18, cat.name, text, x + SM_W - 16, gfx::TextStyle::Heading);
-        canvas.fill_rect(px + 1, y + SM_HDR + 50, 36, 3, cat.leaf);
-
-        for (j, (name, label)) in cat.apps.iter().enumerate() {
-            let (cx, cy, cw, ch) = card_rect(self.height, j);
-            let pad = self.pad_card == Some(j);
-            let hot = hit(mx, my, (cx, cy, cw, ch)) || pad;
-            if hot {
-                fill_rounded(canvas, cx, cy, cw, ch, 10, shift(th.taskbar_bg, 24));
-            }
-            if pad {
-                outline_rounded(canvas, cx, cy, cw, ch, 10, 2, cat.leaf);
-            } else if hot {
-                outline_rounded(canvas, cx, cy, cw, ch, 10, 1, shift(line, 20));
-            }
-            let isz = crate::icons::size(true);
-            draw_app_icon(canvas, name, label, cx + (cw - isz) / 2, cy + 10, true);
-            let lw = grid_width(label).min(cw - 6);
-            canvas.draw_text(cx + (cw - lw) / 2, cy + 10 + isz + 10, label, if hot { text } else { muted }, cx + cw - 3);
-        }
-        }
-
-        // Footer: credit on the left, power actions on the right.
-        let fy = y + SM_H - SM_FTR;
-        canvas.fill_rect(x + 1, fy, SM_W - 2, 1, line);
-        canvas.draw_text_styled(x + 18, fy + 15, "Gravicode Studios", muted, x + SM_W / 2, gfx::TextStyle::Body);
-        for (bx, bw, code, label) in power_buttons(self.height) {
-            let by = fy + 10;
-            let hot = hit(mx, my, (bx, by, bw, 26));
-            if hot {
-                let c = if code == 1 { gfx::rgb(0xC0, 0x39, 0x2B) } else { shift(th.taskbar_bg, 30) };
-                fill_rounded(canvas, bx, by, bw, 26, 7, c);
-            } else {
-                outline_rounded(canvas, bx, by, bw, 26, 7, 1, line);
-            }
-            let c = if hot && code == 1 { gfx::rgb(0xFF, 0xFF, 0xFF) } else if hot { text } else { muted };
-            canvas.draw_text(bx + 10, by + 5, label, c, bx + bw - 4);
-        }
-    }
-
-    /// Search results in the Start menu's content pane.
-    fn draw_results(&self, canvas: &mut Canvas, th: &theme::Theme, muted: Color) {
-        let (mx, my) = self.cursor;
-        if self.results.is_empty() {
-            let (x, y, w, _) = result_rect(self.height, 0);
-            canvas.draw_text_styled(x + 8, y + 8, "Tidak ada hasil", th.text, x + w, gfx::TextStyle::Strong);
-            let q = alloc::format!("untuk \"{}\"", self.search);
-            canvas.draw_text_styled(x + 8, y + 30, &q, muted, x + w, gfx::TextStyle::Body);
-            return;
-        }
-        for (i, h) in self.results.iter().take(MAX_RESULTS).enumerate() {
-            let (x, y, w, rh) = result_rect(self.height, i);
-            let hot = hit(mx, my, (x, y, w, rh)) || i == self.sel;
-            if hot {
-                fill_rounded(canvas, x, y, w, rh, 8, shift(th.taskbar_bg, if i == self.sel { 30 } else { 20 }));
-            }
-            if !h.icon.is_empty() {
-                draw_app_icon(canvas, &h.icon, &h.label, x + 6, y + (rh - crate::icons::size(false)) / 2, false);
-            } else {
-                canvas.ellipse(x + 10, y + rh / 2 - 5, 10, 10, th.accent, true);
-            }
-            canvas.draw_text_styled(x + 34, y + 3, &h.label, th.text, x + w - 90, gfx::TextStyle::Strong);
-            canvas.draw_text(x + 34, y + 21, &h.detail, muted, x + w - 90);
-            let kw = grid_width(h.kind.label());
-            canvas.draw_text(x + w - 8 - kw, y + 12, h.kind.label(), muted, x + w);
-        }
-    }
-
-    /// Desktop launcher icons down the top-left, each label on a small glass
-    /// pill so it reads over bright or busy wallpapers.
-    fn draw_desktop_icons(&self, canvas: &mut Canvas, th: &theme::Theme) {
-        let (mx, my) = self.cursor;
-        for (i, (name, label)) in DESKTOP.iter().enumerate() {
-            let (ix, iy) = icon_rect(i);
-            let hot = mx >= ix && mx < ix + ICON_W && my >= iy && my < iy + ICON_H;
-            if hot {
-                blend_rounded(canvas, ix, iy, ICON_W, ICON_H, 8, th.taskbar_bg, 110);
-            }
-            let isz = crate::icons::size(true);
-            let tx = ix + (ICON_W - isz) / 2;
-            blend_rounded(canvas, tx + 1, iy + 6, isz, isz, 10, th.shadow, 120);
-            draw_app_icon(canvas, name, label, tx, iy + 3, true);
-            let lw = grid_width(label);
-            let lx = ix + (ICON_W - lw) / 2;
-            let ly = iy + 3 + isz + 4;
-            blend_rounded(canvas, lx - 5, ly - 1, lw + 10, 18, 8, th.taskbar_bg, if th.glass > 0 { 150 } else { 0 });
-            canvas.draw_text(lx, ly, label, if th.glass > 0 { th.text } else { th.title_text }, ix + ICON_W + 8);
         }
     }
 

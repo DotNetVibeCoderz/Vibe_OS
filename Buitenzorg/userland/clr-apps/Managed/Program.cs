@@ -150,6 +150,82 @@ public static class Folder
         return c;
     }
 
+    /// <summary>Touch (Sulur S1), on headless windows: a tap is a click, a drag scrolls
+    /// without clicking and coasts after the lift, two fingers zoom, gestures route.</summary>
+    static void SelfTestTouch(Checks c)
+    {
+        var (w, _, _, launched) = Build(headless: true);
+        Control? tile = null;
+        ScrollViewer? sv = null;
+        foreach (var d in w.Descendants())
+        {
+            if (tile == null && d is Button b && b.Classes.Contains("tile")) tile = b;
+            if (sv == null && d is ScrollViewer s) sv = s;
+        }
+        if (tile == null || sv == null) { c.That(false, "touch: folder has tiles in a scroll viewer"); return; }
+        var p = tile.Bounds.Center;
+        w.SimulateTouchDown(0, p.X, p.Y);
+        w.SimulateTouchUp(0, p.X, p.Y);
+        c.That(launched.Count == 1, "touch: a tap on a tile launches it");
+
+        // drag upwards: the list scrolls, the tile under the finger is not clicked
+        // (a move every 16 ms by the test's own clock: 20 px / 16 ms is a flick)
+        w.SimulateTouchDown(3, p.X, p.Y + 100, 1000);
+        for (int i = 1; i <= 6; i++) w.SimulateTouchMove(3, p.X, p.Y + 100 - i * 20, 1000 + i * 16);
+        int dragged = sv.VerticalOffset;
+        w.SimulateTouchUp(3, p.X, p.Y - 20, 1000 + 7 * 16);
+        c.That(dragged >= 100 && launched.Count == 1, "touch: a drag scrolls (" + dragged + " px) without a click");
+        bool coasting = w.InInertia;
+        for (int i = 0; i < 5 && w.InInertia; i++) w.StepInertia(16);
+        c.That(coasting && sv.VerticalOffset > dragged, "touch: a flick coasts (" + dragged + " -> " + sv.VerticalOffset + ")");
+        for (int i = 0; i < 400 && w.InInertia; i++) w.StepInertia(16);
+        c.That(!w.InInertia, "touch: the inertia stops");
+
+        // two fingers on a manipulable surface: the spread doubles -> scale 2
+        var t = new Window("Sentuh", 320, 240, true);
+        var surface = new Border { IsManipulationEnabled = true, Background = Theme.Surface };
+        double scale = 1, rot = 0;
+        int touches = 0;
+        GestureKind gesture = GestureKind.None;
+        surface.ManipulationDelta += (_, e) => { scale = e.TotalScale; rot = e.TotalRotation; };
+        surface.Touched += (_, e) => touches++;
+        surface.GestureRecognized += (_, e) => gesture = e.Kind;
+        t.Content = surface;
+        t.UpdateLayout();
+        t.SimulateTouchDown(0, 100, 120);
+        t.SimulateTouchDown(1, 150, 120);
+        t.SimulateTouchMove(1, 200, 120);
+        c.That(Math.Abs(scale - 2) < 0.01 && Math.Abs(rot) < 0.5, "touch: a pinch reports scale " + scale.ToString("0.00"));
+        t.SimulateTouchMove(1, 100, 220); // the second finger swings a quarter turn around the first
+        c.That(Math.Abs(rot - 90) < 1, "touch: a rotation reports " + rot.ToString("0") + " degrees");
+        t.SimulateTouchUp(1, 100, 220);
+        t.SimulateTouchUp(0, 100, 120);
+        c.That(touches == 6, "touch: every contact reaches the control (" + touches + " of 6)");
+        t.DispatchGesture(GestureKind.DoubleTap, GesturePhase.End, 0, 160, 120);
+        c.That(gesture == GestureKind.DoubleTap, "touch: a kernel gesture routes to the control");
+
+        // the on-screen keyboard follows the focus (Sulur S2)
+        var k = new Window("Ketik", 320, 240, true);
+        var name = new TextBox();
+        var pin = new TextBox { InputScope = InputScope.Number };
+        var secret = new TextBox { PasswordChar = '*' };
+        var ok = new Button("OK");
+        var stack = new StackPanel();
+        foreach (var x in new Control[] { name, pin, secret, ok }) stack.Children.Add(x);
+        k.Content = stack;
+        k.UpdateLayout();
+        bool asked = k.TextInputRequested == InputScope.None;
+        name.Focus();
+        asked &= k.TextInputRequested == InputScope.Text;
+        pin.Focus();
+        asked &= k.TextInputRequested == InputScope.Number;
+        secret.Focus();
+        asked &= k.TextInputRequested == InputScope.Password;
+        ok.Focus();
+        asked &= k.TextInputRequested == InputScope.None;
+        c.That(asked, "osk: text boxes ask for their keyboard layout, a button hides it");
+    }
+
     /// <summary>The boot check: a real window drawn with the new draw ops, then every app's self-test.</summary>
     public static int SelfTest(bool all)
     {
@@ -183,6 +259,7 @@ public static class Folder
         w.RenderFrame();
         ui.That(w.Popups.Count == 1, "modal dialog drawn over the window");
         ui.That(DrawingContext.Refused == 0, "kernel accepted every draw op (" + DrawingContext.Refused + " refused)");
+        SelfTestTouch(ui);
         Report(ui);
         if (ui.Ok) Console.WriteLine("MILESTONE: MANAGED UI OK");
 

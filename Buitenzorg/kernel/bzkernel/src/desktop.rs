@@ -87,6 +87,7 @@ pub fn run() -> ! {
         wm::focus_title("Terminal");
     }
     mouse::set_bounds(w, h);
+    crate::touch::set_screen(w, h);
     crate::boot::phase("layout");
     let mut back: alloc::vec::Vec<u32> = alloc::vec![0u32; w * h];
     let mut last_packets = u64::MAX;
@@ -147,6 +148,15 @@ pub fn run() -> ! {
         // Input other than pointer movement: anything that may change the
         // scene, so the next frame cannot be a cursor-only one.
         let mut other = false;
+        // touch screens (Sulur S1): contacts to windows, gestures, the mouse
+        if crate::touch::pump() {
+            input = true;
+            other = true;
+        }
+        // the on-screen keyboard (Sulur S2): follows the focused window, takes remote keys
+        if wm::osk_poll(crate::interrupts::ticks()) {
+            other = true;
+        }
 
         // Typing is activity even when the keys are not ours: they stay
         // queued for the focused program's KEY_READ, and used to leave the

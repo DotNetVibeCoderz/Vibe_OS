@@ -110,6 +110,18 @@ public class AbiContractTests
         Assert.Equal(1ul, NotifyFlags.Urgent);
         Assert.Equal(8ul, WinCtl.CloseEvents);
         Assert.Equal(8ul, PointerEvent.Close);
+        Assert.Equal(9ul, WinCtl.Touch);
+        Assert.Equal(10ul, WinCtl.TextInput);
+        Assert.Equal(2ul, TextInputMode.Number);
+        Assert.Equal(5ul, TextInputMode.Url);
+        Assert.Equal(17ul, SettingKey.Osk);
+        Assert.Equal(9ul, PointerEvent.TouchDown);
+        Assert.Equal(12ul, PointerEvent.TouchCancel);
+        Assert.Equal(13ul, PointerEvent.Gesture);
+        Assert.Equal(0x80ul, PointerEvent.FromTouch);
+        Assert.Equal(1ul, GestureKind.Tap);
+        Assert.Equal(8ul, GestureKind.EdgeSwipe);
+        Assert.Equal(3ul, GestureKind.DirUp);
         Assert.Equal(79ul, SyscallNumbers.Count);
         Assert.Equal(2ul, ClipboardOp.Seq);
         Assert.Equal(65536ul, ClipboardOp.MaxBytes);

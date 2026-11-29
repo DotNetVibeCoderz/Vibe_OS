@@ -28,7 +28,7 @@ public static class Settings
 {
     public const int ThemeKey = 0, WallpaperKey = 1, ScreensaverKey = 2, ScreensaverDelayKey = 3, AnimationsKey = 4, LargeCursorKey = 5,
         TimeZoneKey = 6, LanguageKey = 7, Clock24HourKey = 8, ClockKey = 9, UiFontKey = 10, MonoFontKey = 11,
-        ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16;
+        ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16, OskKey = 17;
 
     static bool _sim;
     static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0 };
@@ -126,6 +126,8 @@ public static class Settings
     public static int DeviceProfile { get => Get(DeviceProfileKey); set => Set(DeviceProfileKey, value); }
     /// <summary>Screen orientation preference: 0 automatic, 1 landscape, 2 portrait.</summary>
     public static int Orientation { get => Get(OrientationKey); set => Set(OrientationKey, value); }
+    /// <summary>On-screen keyboard: 0 automatic (not on a desktop without a touch screen), 1 always, 2 never.</summary>
+    public static int OnScreenKeyboard { get => Get(OskKey); set => Set(OskKey, value); }
 }
 
 /// <summary>Date, time and region: the time zone, the interface language, 12/24-hour clock,

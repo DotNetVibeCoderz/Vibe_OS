@@ -208,6 +208,7 @@ pub fn count(k: u64) -> u64 {
         key::ICON_PACK => 1 + crate::icons::packs().len() as u64,
         key::DEVICE_PROFILE => 1 + crate::device::CLASSES.len() as u64,
         key::ORIENTATION => crate::device::ORIENTATIONS.len() as u64,
+        key::OSK => OSK_NAMES.len() as u64,
         _ => 0,
     }
 }
@@ -244,6 +245,7 @@ pub fn get(k: u64) -> u64 {
         },
         key::DEVICE_PROFILE => crate::device::profile_setting(),
         key::ORIENTATION => crate::device::orientation_setting(),
+        key::OSK => crate::osk::policy() as u64,
         _ => INVAL,
     }
 }
@@ -303,6 +305,7 @@ pub fn set(k: u64, v: u64) -> u64 {
         key::ICON_PACK => crate::icons::packs().get(v as usize - 1).is_some_and(|p| crate::icons::set_pack(Some(p)).is_ok()),
         key::DEVICE_PROFILE => crate::device::set_profile_setting(v),
         key::ORIENTATION => crate::device::set_orientation_setting(v),
+        key::OSK => crate::osk::set_policy(v.min(255) as u8),
         _ => false,
     };
     if ok {
@@ -333,6 +336,7 @@ pub fn label(k: u64, index: usize, detail: bool) -> Option<&'static str> {
         key::DEVICE_PROFILE if index == 0 => Some(if detail { "dipilih dari ukuran layar dan input" } else { "otomatis" }),
         key::DEVICE_PROFILE => crate::device::CLASSES.get(index - 1).map(|c| if detail { c.label() } else { c.name() }),
         key::ORIENTATION => crate::device::ORIENTATIONS.get(index).map(|o| if detail { "orientasi layar yang diinginkan" } else { *o }),
+        key::OSK => OSK_NAMES.get(index).map(|(n, d)| if detail { *d } else { *n }),
         key::ICON_PACK => {
             let packs = crate::icons::packs();
             let name = packs.get(index - 1)?;
@@ -376,3 +380,10 @@ fn font_index(family: Option<&str>, mono: bool) -> u64 {
         Some(f) => crate::font::families(mono).iter().position(|x| *x == f).map_or(0, |i| i as u64 + 1),
     }
 }
+
+/// Choices of the OSK setting (keyboard on screen).
+const OSK_NAMES: [(&str, &str); 3] = [
+    ("otomatis", "muncul di ponsel, tablet, TV, dan layar sentuh"),
+    ("selalu", "muncul untuk setiap kotak teks"),
+    ("tidak pernah", "pakai keyboard fisik saja"),
+];

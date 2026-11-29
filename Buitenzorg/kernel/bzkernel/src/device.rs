@@ -268,20 +268,26 @@ pub const ORIENTATIONS: [&str; 3] = ["auto", "landscape", "portrait"];
 
 /// Record an input kind (a driver attached one, or its first event arrived).
 pub fn note_input(kind: u8) {
+    if kind == input::POINTER && crate::touch::injecting() {
+        return; // a finger driving the mouse is not a mouse
+    }
     let old = INPUTS.fetch_or(kind, Ordering::Relaxed);
     if old & kind != kind {
         GENERATION.fetch_add(1, Ordering::Relaxed);
     }
 }
 
+/// A touch screen was found (any contacts).
+pub fn has_touch() -> bool {
+    TOUCH_CONTACTS.load(Ordering::Relaxed) > 0
+}
+
 /// A touch device reports up to `contacts` simultaneous contacts.
-#[allow(dead_code)] // the touch drivers (Sulur S1)
 pub fn note_touch(contacts: u8) {
     TOUCH_CONTACTS.fetch_max(contacts, Ordering::Relaxed);
     note_input(input::TOUCH);
 }
 
-#[allow(dead_code)] // the shell engine (Sulur S3) polls it
 pub fn generation() -> u32 {
     GENERATION.load(Ordering::Relaxed)
 }

@@ -335,8 +335,17 @@ pub fn feed_serial(byte: u8) {
     }
 }
 
-/// Called from the keyboard IRQ handler with a decoded character.
+/// Called from the keyboard IRQ handler with a decoded character. While a
+/// TV-mode on-screen keyboard shows it takes the arrows, OK and Back.
 pub fn push(c: char) {
+    if crate::osk::capture(c) {
+        return;
+    }
+    push_typed(c);
+}
+
+/// Queue a character for the focused program (what the on-screen keyboard types).
+pub fn push_typed(c: char) {
     let mut q = QUEUE.lock();
     if q.len() < 256 {
         q.push_back(c);
