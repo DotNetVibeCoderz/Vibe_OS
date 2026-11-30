@@ -223,7 +223,7 @@ fn residual(b: &mut Bits, n: usize, order: usize, out: &mut [i64]) -> Option<()>
 }
 
 /// Decode one frame at `p`: appends 16-bit PCM to `pcm`; returns the next frame's offset.
-fn frame(d: &[u8], p: usize, si: &Info, pcm: &mut Vec<u8>, bufs: &mut [Vec<i64>; 8]) -> Option<usize> {
+pub(crate) fn frame(d: &[u8], p: usize, si: &Info, pcm: &mut Vec<u8>, bufs: &mut [Vec<i64>; 8]) -> Option<usize> {
     let mut b = Bits::new(d, p);
     if b.read(15)? != 0x7FFC {
         return None;

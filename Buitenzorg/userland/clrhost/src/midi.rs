@@ -307,38 +307,155 @@ fn sample(v: &mut Voice, sine: &[i32]) -> i32 {
     out
 }
 
-/// Render a Standard MIDI File: 16-bit mono PCM at [`RATE`] Hz.
+/// Render a Standard MIDI File: 16-bit mono PCM at [`RATE`] Hz, trailing
+/// silence trimmed.
 pub fn render(d: &[u8]) -> Option<Vec<u8>> {
-    let (division, events) = parse(d)?;
-    let sine = sine_table();
-    // phase step of C4..B4: f * 2^32 / RATE, f = 261.63 * 2^(k/12)
-    const C4_MILLIHZ: [u64; 12] = [261_626, 277_183, 293_665, 311_127, 329_628, 349_228, 369_994, 391_995, 415_305, 440_000, 466_164, 493_883];
-    let mut semitone = [0u32; 12];
-    for (k, f) in C4_MILLIHZ.iter().enumerate() {
-        semitone[k] = ((f << 32) / (RATE as u64 * 1000)) as u32;
-    }
-    let mut voices = [Voice { on: false, ch: 0, note: 0, timbre: Timbre::Fm(0), phase: 0, step: 0, mphase: 0, mstep: 0, last_mod: 0, amp: 0, age: 0, rel: 0, noise: 1 }; VOICES];
-    let mut program = [0u8; 16];
-    let mut volume = [100u32; 16];
-    let mut tempo: u64 = 500_000; // microseconds per quarter note
+    let mut synth = Synth::new(d)?;
     let mut out: Vec<u8> = Vec::new();
-    let mut tick = 0u64;
-    let max_samples = MAX_SECONDS * RATE as u64;
-    let mut written = 0u64;
-    let mut frac = 0u64; // sub-sample remainder, in microseconds * RATE
-    let render_until = |samples: u64, voices: &mut [Voice; VOICES], out: &mut Vec<u8>, written: &mut u64| {
+    while synth.fill(&mut out, 1 << 16) {}
+    // trim trailing silence
+    while out.len() >= 2 && out[out.len() - 2] == 0 && out[out.len() - 1] == 0 {
+        out.truncate(out.len() - 2);
+    }
+    if out.is_empty() {
+        return None;
+    }
+    Some(out)
+}
+
+enum Stage {
+    Events,
+    Tail,
+    Done,
+}
+
+/// The synthesizer as a state machine, so a player can take a piece a
+/// little at a time (`audiostream.rs`); `render` runs it to the end. Trailing
+/// silence is the caller's to trim.
+pub struct Synth {
+    division: u32,
+    events: Vec<Event>,
+    next: usize,
+    sine: Vec<i32>,
+    semitone: [u32; 12],
+    voices: [Voice; VOICES],
+    program: [u8; 16],
+    volume: [u32; 16],
+    tempo: u64, // microseconds per quarter note
+    tick: u64,
+    written: u64,
+    frac: u64,    // sub-sample remainder, in microseconds * RATE
+    pending: u64, // samples to render before the next event / the end of the tail
+    stage: Stage,
+}
+
+impl Synth {
+    pub fn new(d: &[u8]) -> Option<Synth> {
+        let (division, events) = parse(d)?;
+        // phase step of C4..B4: f * 2^32 / RATE, f = 261.63 * 2^(k/12)
+        const C4_MILLIHZ: [u64; 12] = [261_626, 277_183, 293_665, 311_127, 329_628, 349_228, 369_994, 391_995, 415_305, 440_000, 466_164, 493_883];
+        let mut semitone = [0u32; 12];
+        for (k, f) in C4_MILLIHZ.iter().enumerate() {
+            semitone[k] = ((f << 32) / (RATE as u64 * 1000)) as u32;
+        }
+        let voice = Voice { on: false, ch: 0, note: 0, timbre: Timbre::Fm(0), phase: 0, step: 0, mphase: 0, mstep: 0, last_mod: 0, amp: 0, age: 0, rel: 0, noise: 1 };
+        Some(Synth {
+            division,
+            events,
+            next: 0,
+            sine: sine_table(),
+            semitone,
+            voices: [voice; VOICES],
+            program: [0; 16],
+            volume: [100; 16],
+            tempo: 500_000,
+            tick: 0,
+            written: 0,
+            frac: 0,
+            pending: 0,
+            stage: Stage::Events,
+        })
+    }
+
+    /// The length if the last notes rang out the whole tail: an upper bound
+    /// (the trimmed piece ends earlier), in samples.
+    pub fn max_samples(&self) -> u64 {
+        let (mut tick, mut tempo, mut frac, mut n) = (0u64, 500_000u64, 0u64, 0u64);
+        let den = self.division as u64 * 1_000_000;
+        for e in &self.events {
+            if e.tick > tick {
+                let num = (e.tick - tick) * tempo * RATE as u64 + frac;
+                n += num / den;
+                frac = num % den;
+                tick = e.tick;
+            }
+            if e.kind == 0xFF {
+                tempo = (e.a as u64).max(1);
+            }
+        }
+        (n + 3 * RATE as u64).min(MAX_SECONDS * RATE as u64)
+    }
+
+    /// Append up to `budget` samples (16-bit LE) to `out`; false once the
+    /// piece is over (nothing more will come).
+    pub fn fill(&mut self, out: &mut Vec<u8>, mut budget: u64) -> bool {
+        let max_samples = MAX_SECONDS * RATE as u64;
+        while budget > 0 {
+            if self.pending > 0 {
+                let n = self.pending.min(budget);
+                self.render(n, out);
+                self.pending -= n;
+                budget -= n;
+                continue;
+            }
+            match self.stage {
+                Stage::Done => return false,
+                Stage::Tail => {
+                    self.stage = Stage::Done;
+                    return false;
+                }
+                Stage::Events => {}
+            }
+            if self.written >= max_samples || self.next >= self.events.len() {
+                // let the last notes ring out (at most 3 s)
+                for v in self.voices.iter_mut().filter(|v| v.on && v.rel == 0) {
+                    v.rel = 1;
+                }
+                self.pending = if self.written >= max_samples { 0 } else { (3 * RATE) as u64 };
+                self.stage = Stage::Tail;
+                continue;
+            }
+            let e = self.events[self.next];
+            if e.tick > self.tick {
+                // ticks -> samples at the current tempo (carry the remainder)
+                let us = (e.tick - self.tick) * self.tempo;
+                let num = us * RATE as u64 + self.frac;
+                let den = self.division as u64 * 1_000_000;
+                self.pending = num / den;
+                self.frac = num % den;
+                self.tick = e.tick;
+                continue;
+            }
+            self.next += 1;
+            self.apply(&e);
+        }
+        !matches!(self.stage, Stage::Done)
+    }
+
+    fn render(&mut self, samples: u64, out: &mut Vec<u8>) {
+        let max_samples = MAX_SECONDS * RATE as u64;
         for _ in 0..samples {
-            if *written >= max_samples {
+            if self.written >= max_samples {
                 return;
             }
             let mut mix: i32 = 0;
-            for v in voices.iter_mut().filter(|v| v.on) {
+            for v in self.voices.iter_mut().filter(|v| v.on) {
                 let l = level(v);
                 if v.rel > 0 && l == 0 || v.age > RATE * 20 && v.rel == 0 && matches!(v.timbre, Timbre::Drum(_)) {
                     v.on = false;
                     continue;
                 }
-                let s = sample(v, &sine);
+                let s = sample(v, &self.sine);
                 mix += (s * l >> 8) * v.amp >> 15;
                 v.age += 1;
                 if v.rel > 0 {
@@ -347,40 +464,30 @@ pub fn render(d: &[u8]) -> Option<Vec<u8>> {
             }
             let s = (mix / 3).clamp(-32767, 32767) as i16;
             out.extend_from_slice(&s.to_le_bytes());
-            *written += 1;
+            self.written += 1;
         }
-    };
-    for e in &events {
-        if e.tick > tick {
-            // ticks -> samples at the current tempo (carry the remainder)
-            let us = (e.tick - tick) * tempo;
-            let num = us * RATE as u64 + frac;
-            let den = division as u64 * 1_000_000;
-            let n = num / den;
-            frac = num % den;
-            render_until(n, &mut voices, &mut out, &mut written);
-            tick = e.tick;
-            if written >= max_samples {
-                break;
-            }
-        }
+    }
+
+    fn apply(&mut self, e: &Event) {
         let ch = e.ch as usize;
         match e.kind {
-            0xFF => tempo = (e.a as u64).max(1),
-            0xC0 => program[ch] = e.a as u8,
-            0xB0 if e.a == 7 => volume[ch] = e.b as u32,
+            0xFF => self.tempo = (e.a as u64).max(1),
+            0xC0 => self.program[ch] = e.a as u8,
+            0xB0 if e.a == 7 => self.volume[ch] = e.b as u32,
             0x90 => {
+                let semitone = &self.semitone;
+                let voices = &mut self.voices;
                 let drum = ch == 9;
-                let t = if drum { Timbre::Drum(e.a as u8) } else { timbre(program[ch]) };
+                let t = if drum { Timbre::Drum(e.a as u8) } else { timbre(self.program[ch]) };
                 let note = e.a as u8;
                 let step = if drum {
                     match e.a {
-                        35 | 36 => step_for(31, &semitone), // ~49 Hz falling
-                        38 | 40 => step_for(55, &semitone),
-                        n => step_for((n as u8).saturating_add(10).min(90), &semitone),
+                        35 | 36 => step_for(31, semitone), // ~49 Hz falling
+                        38 | 40 => step_for(55, semitone),
+                        n => step_for((n as u8).saturating_add(10).min(90), semitone),
                     }
                 } else {
-                    step_for(note, &semitone)
+                    step_for(note, semitone)
                 };
                 // a free voice, else the oldest released one, else the oldest
                 let slot = voices
@@ -388,7 +495,7 @@ pub fn render(d: &[u8]) -> Option<Vec<u8>> {
                     .position(|v| !v.on)
                     .or_else(|| (0..VOICES).filter(|&i| voices[i].rel > 0).max_by_key(|&i| voices[i].rel))
                     .unwrap_or_else(|| (0..VOICES).max_by_key(|&i| voices[i].age).unwrap_or(0));
-                let amp = (e.b as i32 * 258) * volume[ch] as i32 / 127;
+                let amp = (e.b as i32 * 258) * self.volume[ch] as i32 / 127;
                 let (step, mstep) = match t {
                     Timbre::Fm(p) => {
                         let pt = &PATCHES[p as usize];
@@ -399,7 +506,7 @@ pub fn render(d: &[u8]) -> Option<Vec<u8>> {
                 voices[slot] = Voice { on: true, ch: e.ch, note, timbre: t, phase: 0, step, mphase: 0, mstep, last_mod: 0, amp, age: 0, rel: 0, noise: 0x1234_5678 ^ e.tick as u32 };
             }
             0x80 => {
-                for v in voices.iter_mut() {
+                for v in self.voices.iter_mut() {
                     if v.on && v.rel == 0 && v.ch == e.ch && v.note == e.a as u8 && !matches!(v.timbre, Timbre::Drum(_)) {
                         v.rel = 1;
                     }
@@ -408,18 +515,4 @@ pub fn render(d: &[u8]) -> Option<Vec<u8>> {
             _ => {}
         }
     }
-    // let the last notes ring out (at most 3 s)
-    for v in voices.iter_mut().filter(|v| v.on && v.rel == 0) {
-        v.rel = 1;
-    }
-    let tail = (3 * RATE) as u64;
-    render_until(tail, &mut voices, &mut out, &mut written);
-    // trim trailing silence
-    while out.len() >= 2 && out[out.len() - 2] == 0 && out[out.len() - 1] == 0 {
-        out.truncate(out.len() - 2);
-    }
-    if out.is_empty() {
-        return None;
-    }
-    Some(out)
 }

@@ -576,6 +576,7 @@ pub fn register(interp: &mut Interpreter) {
     crate::zipapi::register(interp);
     crate::raycast::register(interp);
     crate::audiodec::register(interp);
+    crate::audiostream::register(interp);
     crate::pix::register(interp);
     crate::movieapi::register(interp);
     crate::fontapi::register(interp);

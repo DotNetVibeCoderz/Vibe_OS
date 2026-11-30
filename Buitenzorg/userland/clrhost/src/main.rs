@@ -41,6 +41,7 @@ mod nes;
 mod nesapi;
 mod flac;
 mod audiodec;
+mod audiostream;
 mod midi;
 mod ogg;
 mod pix;

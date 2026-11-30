@@ -122,6 +122,36 @@ public static class Compressed
 {
     [System.Runtime.InteropServices.DllImport("buitenzorg")] static extern long AudioDecodeInfo(byte[] file);
     [System.Runtime.InteropServices.DllImport("buitenzorg")] static extern int AudioDecodeInto(byte[] file, byte[] pcm);
+    [System.Runtime.InteropServices.DllImport("buitenzorg")] static extern int AudioStreamOpen(byte[] file);
+    [System.Runtime.InteropServices.DllImport("buitenzorg")] static extern long AudioStreamInfo(int stream);
+    [System.Runtime.InteropServices.DllImport("buitenzorg")] static extern int AudioStreamRead(int stream, long offset, byte[] pcm, int count);
+    [System.Runtime.InteropServices.DllImport("buitenzorg")] static extern void AudioStreamFree(int stream);
+
+    /// <summary>Open a compressed file for decoding as it plays: a handle
+    /// (0 = not available here) and its WavInfo, whose DataLength is what the
+    /// file states (the stream may end a little earlier: Read then returns 0).
+    /// The first sound comes after one frame instead of after the whole file.</summary>
+    public static int OpenStream(byte[] file, out WavInfo? info)
+    {
+        info = null;
+        if (!IsCompressed(file)) return 0;
+        int h;
+        try { h = AudioStreamOpen(file); }
+        catch (Exception e) when (e is DllNotFoundException || e is EntryPointNotFoundException) { return 0; }
+        if (h <= 0) return 0;
+        long word = AudioStreamInfo(h);
+        int rate = (int)(word & 0xFFFFF), channels = (int)((word >> 20) & 0xF);
+        long bytes = (word >> 32) * channels * 2;
+        if (rate <= 0 || channels <= 0 || bytes <= 0 || bytes > int.MaxValue) { AudioStreamFree(h); return 0; }
+        info = new WavInfo { Rate = rate, Channels = channels, Bits = 16, DataOffset = 0, DataLength = (int)bytes, Title = IsFlac(file) ? FlacTitle(file) : IsMidi(file) ? MidiTitle(file) : IsOgg(file) ? OggTitle(file) : Id3Title(file) };
+        return h;
+    }
+
+    /// <summary>Up to `count` bytes of PCM from byte `offset` of an open stream
+    /// into `pcm` (from index 0); 0 at the end.</summary>
+    public static int ReadStream(int stream, long offset, byte[] pcm, int count) => AudioStreamRead(stream, offset, pcm, count);
+
+    public static void CloseStream(int stream) { if (stream > 0) AudioStreamFree(stream); }
 
     public static bool IsFlac(byte[] b) => b.Length > 4 && b[0] == (byte)'f' && b[1] == (byte)'L' && b[2] == (byte)'a' && b[3] == (byte)'C';
 
@@ -276,6 +306,7 @@ public sealed class MediaPlayer
     long _startMs;          // off the device: the clock when play started (position source)
     double _base;           // seconds played before the last (re)start
     bool _sim;
+    int _stream;            // a compressed file decoded as it plays (0 = _data holds the PCM)
 
     public PlayState State { get; private set; }
     public string Title { get; private set; } = "";
@@ -302,15 +333,23 @@ public sealed class MediaPlayer
     public bool Load(byte[] bytes, string fallbackTitle)
     {
         var info = Wav.Parse(bytes);
+        int stream = 0;
         if (info == null && Compressed.IsCompressed(bytes))
         {
-            info = Compressed.Decode(bytes, out var pcm);
-            if (info == null) return false;
-            bytes = pcm;
+            stream = Compressed.OpenStream(bytes, out info);
+            if (stream > 0) bytes = Array.Empty<byte>();
+            else
+            {
+                info = Compressed.Decode(bytes, out var pcm);
+                if (info == null) return false;
+                bytes = pcm;
+            }
         }
         if (info == null) return false;
         Stop();
-        _data = bytes;
+        Compressed.CloseStream(_stream);
+        _stream = stream;
+        _data = stream > 0 ? new byte[info.Rate / 4 * info.FrameBytes] : bytes;
         _info = info;
         Title = info.Title.Length > 0 ? info.Title : fallbackTitle;
         return true;
@@ -377,10 +416,19 @@ public sealed class MediaPlayer
         while (_written < _info.DataLength && (_sim ? _written < SimTarget() : Audio.QueuedMs < 600) && guard++ < 8)
         {
             int n = Math.Min(chunk, _info.DataLength - _written);
+            int at = _info.DataOffset + _written;
+            if (_stream > 0)
+            {
+                // decode the next piece (the host keeps what it decoded, so a
+                // part the mixer refused is read again next time)
+                n = Compressed.ReadStream(_stream, _written, _data, Math.Min(n, _data.Length));
+                if (n <= 0) { EndsAt(_written); break; }
+                at = 0;
+            }
             // no streaming card (ARM64 / RISC-V, a PC without sound): the clock plays it
-            int took = _sim ? n : Audio.Write(_data, _info.DataOffset + _written, n, _info.Format);
+            int took = _sim ? n : Audio.Write(_data, at, n, _info.Format);
             if (took <= 0) break;
-            Level = Loudness(_info.DataOffset + _written, took);
+            Level = Loudness(at, took);
             _written += took;
         }
         if (_written >= _info.DataLength && (_sim ? Position >= Duration : Audio.QueuedMs == 0))
@@ -391,6 +439,14 @@ public sealed class MediaPlayer
             Level = 0;
             Ended?.Invoke();
         }
+    }
+
+    /// <summary>A stream ended before the length its file stated.</summary>
+    void EndsAt(int bytes)
+    {
+        if (_info == null || bytes >= _info.DataLength) return;
+        var i = _info;
+        _info = new WavInfo { Rate = i.Rate, Channels = i.Channels, Bits = i.Bits, DataOffset = i.DataOffset, DataLength = bytes, Title = i.Title };
     }
 
     int SimTarget() => (int)Math.Min(_info!.DataLength, (Position + 0.6) * _info.Rate * _info.FrameBytes);

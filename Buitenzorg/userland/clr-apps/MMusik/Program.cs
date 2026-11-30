@@ -295,8 +295,11 @@ public sealed class MusikApp
         {
             var mm = new MediaPlayer();
             bool ok = mm.Load(app.Tracks[mid].Path);
-            c.That(ok && mm.Title == "Kupu-kupu di Taman" && mm.Duration > 37 && mm.Duration < 41 && mm.Info!.Rate == 22050,
-                "MIDI synthesized: '" + mm.Title + "', " + (int)mm.Duration + " s");
+            // synthesized as it plays: the length stated at first includes the
+            // whole release tail; read to the end, the trimmed piece is ~38.8 s
+            double whole = Program.StreamSeconds(app.Tracks[mid].Path);
+            c.That(ok && mm.Title == "Kupu-kupu di Taman" && mm.Duration > 37 && mm.Duration < 45 && whole > 37 && whole < 41 && mm.Info!.Rate == 22050,
+                "MIDI synthesized: '" + mm.Title + "', " + (int)whole + " s (stated " + (int)mm.Duration + " s before the end)");
         }
         int mp3 = -1;
         for (int i = 0; i < app.Tracks.Count; i++) if (app.Tracks[i].Path.ToUpperInvariant().EndsWith("LAGU4.MP3")) mp3 = i;
@@ -317,9 +320,16 @@ public sealed class MusikApp
             for (int i = 0; i < app.Tracks.Count; i++) if (app.Tracks[i].Path.ToUpperInvariant().EndsWith(oggFiles[f])) slot = i;
             if (slot < 0) continue;
             var og = new MediaPlayer();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             bool ok = og.Load(app.Tracks[slot].Path);
-            c.That(ok && og.Title == oggTitles[f] && Math.Abs(og.Duration - oggSecs[f]) < 0.3 && og.Info!.Rate == oggRates[f],
-                oggFiles[f] + " decoded: '" + og.Title + "', " + (int)og.Duration + " s at " + (og.Info == null ? 0 : og.Info.Rate) + " Hz");
+            // decoded as it plays: the first chunk is there long before the
+            // whole song could have been decoded
+            og.Play();
+            long firstMs = sw.ElapsedMilliseconds;
+            bool sounded = og.State == PlayState.Playing; // (the songs fade in: the first chunk can be silent)
+            og.Stop();
+            c.That(ok && sounded && og.Title == oggTitles[f] && Math.Abs(og.Duration - oggSecs[f]) < 0.3 && og.Info!.Rate == oggRates[f],
+                oggFiles[f] + " decoded: '" + og.Title + "', " + (int)og.Duration + " s at " + (og.Info == null ? 0 : og.Info.Rate) + " Hz, first sound after " + firstMs + " ms");
         }
         return c;
     }
@@ -327,6 +337,21 @@ public sealed class MusikApp
 
 public static class Program
 {
+    /// <summary>The seconds of PCM a compressed file's stream really holds (read to its end).</summary>
+    internal static double StreamSeconds(string path)
+    {
+        var file = Files.ReadAllBytes(path);
+        if (file == null) return 0;
+        int h = Compressed.OpenStream(file, out var info);
+        if (h <= 0 || info == null) return 0;
+        var buf = new byte[65536];
+        long total = 0;
+        int n;
+        while ((n = Compressed.ReadStream(h, total, buf, buf.Length)) > 0) total += n;
+        Compressed.CloseStream(h);
+        return (double)total / info.FrameBytes / info.Rate;
+    }
+
     public static int Main(string[] args)
     {
         var app = new Application();
