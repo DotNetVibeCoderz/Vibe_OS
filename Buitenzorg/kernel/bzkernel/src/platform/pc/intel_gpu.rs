@@ -16,6 +16,26 @@ static INFO: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// The display registers once mapped (0 = none): the vsync counter reads them.
 static PIPE_REGS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
+/// The laptop panel's backlight (Sulur S4, untested on hardware): the PCH's
+/// PWM, as Linux `lpt_set_backlight` -- BLC_PWM_PCH_CTL2 (0xC8254) holds the
+/// period in bits 31:16 and the duty cycle in 15:0. False when the display
+/// registers are not mapped or the firmware left no period.
+pub fn set_backlight(pct: u32) -> bool {
+    let regs = PIPE_REGS.load(core::sync::atomic::Ordering::Relaxed);
+    if regs == 0 {
+        return false;
+    }
+    let reg = (regs + 0xC8254) as *mut u32;
+    let ctl2 = unsafe { read_volatile(reg) };
+    let max = ctl2 >> 16;
+    if max == 0 {
+        return false;
+    }
+    let duty = (max * pct.min(100) / 100).max(if pct == 0 { 0 } else { 1 });
+    unsafe { core::ptr::write_volatile(reg, (ctl2 & 0xFFFF_0000) | duty) };
+    true
+}
+
 /// Pipe A's frame counter (untested on hardware: the Latitude 7290 run
 /// predates it; QEMU has no Intel display model).
 fn pipe_a_frame_counter() -> Option<u32> {

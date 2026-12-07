@@ -98,6 +98,8 @@ mod wm;
 mod notify;
 mod search;
 mod device;
+mod display;
+mod handheld;
 mod touch;
 mod osk;
 mod shellpack;
@@ -299,6 +301,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     touch::self_test();
     osk::self_test();
     shellpack::self_test();
+    display::boot_check();
     vsync::self_test();
     settings::self_test();
     theme::self_test();
@@ -354,6 +357,7 @@ fn fast_boot() -> ! {
     boot::phase("mount");
     clock::load();
     device::init(None);
+    handheld::init(None);
     shellpack::init();
     // the RESOLUTION setting: switch the display before the desktop exists
     if let Some((w, h)) = settings::boot_resolution() {
@@ -476,6 +480,7 @@ fn boot_background() {
             if !vfs::mounts().iter().any(|m| m == "/disk" || m == "disk") && mount_disk_volume() {
                 clock::load();
                 device::init(None);
+                handheld::init(None);
                 shellpack::init();
                 icons::load();
                 font::load_all();
@@ -2118,6 +2123,7 @@ fn dahan_demo() {
     // ~88 milestones follow with /disk, ~48 on media without it.
     clock::load();
     device::init(None);
+    handheld::init(None);
     shellpack::init();
     rng::init();
     users::load();

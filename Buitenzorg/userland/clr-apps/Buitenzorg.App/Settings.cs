@@ -29,10 +29,11 @@ public static class Settings
     public const int ThemeKey = 0, WallpaperKey = 1, ScreensaverKey = 2, ScreensaverDelayKey = 3, AnimationsKey = 4, LargeCursorKey = 5,
         TimeZoneKey = 6, LanguageKey = 7, Clock24HourKey = 8, ClockKey = 9, UiFontKey = 10, MonoFontKey = 11,
         ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16, OskKey = 17,
-        ShellModeKey = 18, ShellPackKey = 19, DeviceClassKey = 20;
+        ShellModeKey = 18, ShellPackKey = 19, DeviceClassKey = 20, BrightnessKey = 21, ScreenTimeoutKey = 22,
+        OverscanKey = 23, WatchFaceKey = 24, TouchModeKey = 25;
 
     static bool _sim;
-    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0 };
+    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0 };
     static long _simAdjust;
     static readonly string[][] SimNames =
     {
@@ -54,6 +55,9 @@ public static class Settings
         new[] { "otomatis", "manual" },
         new[] { "kebun", "kebun-tablet", "kebun-saku", "taman", "kios" },
         new[] { "desktop", "tablet", "phone", "tv", "watch", "hmi" },
+        Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(),
+        new[] { "analog", "digital", "kebun", "minimal" },
+        new[] { "normal", "besar" },
     };
     static readonly int[] SimZoneMinutes = { 420, 480, 540, 0, 480, 420, 540, 600, 330, 240, 60, -300 };
 
@@ -151,6 +155,17 @@ public static class Settings
     public static int DeviceClass { get { int v = Get(DeviceClassKey); return v < 0 || v > Hmi ? Desktop : v; } }
     /// <summary>A phone or a tablet: touch first, no keyboard to count on.</summary>
     public static bool IsHandheld { get { int c = DeviceClass; return c == Phone || c == Tablet; } }
+
+    /// <summary>Screen brightness 5..100 % (a backlight when there is one, else the picture is dimmed).</summary>
+    public static int Brightness { get => Get(BrightnessKey); set => Set(BrightnessKey, Math.Clamp(value, 5, 100)); }
+    /// <summary>Seconds of no input before the screen turns off (0 = never).</summary>
+    public static int ScreenTimeout { get => Get(ScreenTimeoutKey); set => Set(ScreenTimeoutKey, Math.Max(0, value)); }
+    /// <summary>TV overscan in percent of each edge (0..10).</summary>
+    public static int Overscan { get => Get(OverscanKey); set => Set(OverscanKey, Math.Clamp(value, 0, 10)); }
+    /// <summary>The watch face (0 analog, 1 digital, 2 kebun, 3 minimal).</summary>
+    public static int WatchFace { get => Get(WatchFaceKey); set => Set(WatchFaceKey, value); }
+    /// <summary>Large touch targets (gloves, industrial panels).</summary>
+    public static bool LargeTouchTargets { get => Get(TouchModeKey) == 1; set => Set(TouchModeKey, value ? 1 : 0); }
     /// <summary>Off the device: pretend to be another class (tests of adaptive layouts).</summary>
     public static void SimulateDeviceClass(int c) { _ = Get(ThemeKey); if (_sim) SimValues[DeviceClassKey] = c; }
 }

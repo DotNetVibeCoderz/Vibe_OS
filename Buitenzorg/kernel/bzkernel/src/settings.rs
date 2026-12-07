@@ -67,6 +67,22 @@ fn snapshot() -> String {
     if let Some(p) = crate::icons::pack_name() {
         s.push_str(&format!("icons={}\r\n", p));
     }
+    // hand-held and TV settings (Sulur): only what differs from the defaults
+    if crate::handheld::brightness() != 100 {
+        s.push_str(&format!("brightness={}\r\n", crate::handheld::brightness()));
+    }
+    if crate::handheld::timeout_is_set() {
+        s.push_str(&format!("screenoff={}\r\n", crate::handheld::timeout_seconds()));
+    }
+    if crate::display::overscan() != 0 {
+        s.push_str(&format!("overscan={}\r\n", crate::display::overscan()));
+    }
+    if crate::handheld::watch_face() != 0 {
+        s.push_str(&format!("face={}\r\n", crate::handheld::watch_face()));
+    }
+    if crate::handheld::touch_mode() != 0 {
+        s.push_str(&format!("touch={}\r\n", crate::handheld::touch_mode()));
+    }
     let r = WANTED_RES.load(Ordering::Relaxed);
     if let Some((_, _, n)) = RESOLUTIONS.get(r) {
         s.push_str(&format!("resolution={}\r\n", n));
@@ -118,6 +134,15 @@ pub fn restore() -> usize {
                 true
             }
             "scale" => num.is_some_and(|p| crate::font::set_scale(p as u32)),
+            "brightness" => num.is_some_and(|p| crate::handheld::set_brightness(p as u32)),
+            "screenoff" => num.is_some_and(|p| crate::handheld::set_timeout_seconds(p as u32)),
+            "overscan" => num.is_some_and(|p| p <= 10) && {
+                crate::display::set_overscan(num.unwrap_or(0) as u32);
+                crate::wm::resize_screen_same();
+                true
+            },
+            "face" => num.is_some_and(|p| crate::handheld::set_watch_face(p as u32)),
+            "touch" => num.is_some_and(|p| crate::handheld::set_touch_mode(p as u32)),
             "icons" => crate::icons::set_pack(Some(&v)).is_ok(),
             _ => false,
         };
@@ -212,6 +237,8 @@ pub fn count(k: u64) -> u64 {
         key::SHELL_MODE => 2,
         key::SHELL_PACK => crate::shellpack::count() as u64,
         key::DEVICE_CLASS => crate::device::CLASSES.len() as u64,
+        key::WATCH_FACE => crate::handheld::WATCH_FACES.len() as u64,
+        key::TOUCH_MODE => 2,
         _ => 0,
     }
 }
@@ -255,6 +282,11 @@ pub fn get(k: u64) -> u64 {
             let c = crate::device::class();
             crate::device::CLASSES.iter().position(|k| *k == c).unwrap_or(0) as u64
         }
+        key::BRIGHTNESS => crate::handheld::brightness() as u64,
+        key::SCREEN_TIMEOUT => crate::handheld::timeout_seconds() as u64,
+        key::OVERSCAN => crate::display::overscan() as u64,
+        key::WATCH_FACE => crate::handheld::watch_face() as u64,
+        key::TOUCH_MODE => crate::handheld::touch_mode() as u64,
         _ => INVAL,
     }
 }
@@ -317,6 +349,15 @@ pub fn set(k: u64, v: u64) -> u64 {
         key::OSK => crate::osk::set_policy(v.min(255) as u8),
         key::SHELL_MODE => crate::shellpack::set_mode_setting(v),
         key::SHELL_PACK => crate::shellpack::set_pack_setting(v),
+        key::BRIGHTNESS if v <= 100 => crate::handheld::set_brightness(v as u32),
+        key::SCREEN_TIMEOUT => crate::handheld::set_timeout_seconds(v.min(u32::MAX as u64) as u32),
+        key::OVERSCAN if v <= 10 => {
+            crate::display::set_overscan(v as u32);
+            crate::wm::resize_screen_same();
+            true
+        }
+        key::WATCH_FACE => crate::handheld::set_watch_face(v.min(255) as u32),
+        key::TOUCH_MODE => crate::handheld::set_touch_mode(v.min(255) as u32),
         _ => false,
     };
     if ok {
@@ -349,6 +390,8 @@ pub fn label(k: u64, index: usize, detail: bool) -> Option<&'static str> {
         key::DEVICE_CLASS => crate::device::CLASSES.get(index).map(|c| if detail { c.label() } else { c.name() }),
         key::ORIENTATION => crate::device::ORIENTATIONS.get(index).map(|o| if detail { "orientasi layar yang diinginkan" } else { *o }),
         key::OSK => OSK_NAMES.get(index).map(|(n, d)| if detail { *d } else { *n }),
+        key::WATCH_FACE => crate::handheld::WATCH_FACES.get(index).map(|(n, d)| if detail { *d } else { *n }),
+        key::TOUCH_MODE => [("normal", "ukuran sentuh biasa"), ("besar", "target sentuh besar: sarung tangan, panel industri")].get(index).map(|(n, d)| if detail { *d } else { *n }),
         key::SHELL_MODE => ["otomatis", "manual"].get(index).map(|n| {
             if detail {
                 if index == 0 { "shell dipilih dari profil perangkat" } else { "shell yang dipilih tetap dipakai" }

@@ -121,6 +121,8 @@ pub fn frame(contacts: &[(u8, u32, u32)]) {
     let mut raw = RAW.lock();
     let mut now: [Option<(i32, i32)>; MAX] = [None; MAX];
     for &(id, nx, ny) in contacts {
+        let (nx, ny, _, _) = crate::display::map_abs(nx.min(65535) as i64, ny.min(65535) as i64, 65535, 65535);
+        let (nx, ny) = (nx as u32, ny as u32);
         if (id as usize) < MAX {
             let x = ((nx.min(65535) as i64 * (w - 1) as i64) / 65535) as i32;
             let y = ((ny.min(65535) as i64 * (h - 1) as i64) / 65535) as i32;

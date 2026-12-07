@@ -57,7 +57,13 @@ pub fn run() -> ! {
     let tidied = wm::close_orphan_windows();
     crate::boot::phase("tidy");
     println!("[desktop] tidied {} window(s) left by boot demos", tidied);
-    let (w, h) = framebuffer::dimensions().unwrap_or((0, 0));
+    crate::display::init_from_boot();
+    let orient = crate::device::orientation_setting();
+    if orient != 0 {
+        crate::display::request_rotation(crate::display::rotation_for_setting(orient));
+    }
+    crate::display::poll();
+    let (mut w, mut h) = framebuffer::dimensions().unwrap_or((0, 0));
     // Lay the session out: the terminal on the left, the welcome card and the
     // notes stacked on the right, nothing overlapping; the terminal has focus.
     if w != 0 {
@@ -161,6 +167,13 @@ pub fn run() -> ! {
         }
         // the shell (Sulur S3): a device change re-decides it (after it held
         // for a while), the window manager follows; a Kios keeps its program up
+        // a rotation (ORIENTATION setting, `display rotate`): new logical size
+        if crate::display::poll() {
+            (w, h) = framebuffer::dimensions().unwrap_or((w, h));
+            back = alloc::vec![0u32; w * h];
+            input = true;
+            other = true;
+        }
         crate::shellpack::tick(crate::arch::cpu::nanos() / 1_000_000);
         if wm::shell_poll() {
             input = true;
@@ -176,6 +189,11 @@ pub fn run() -> ! {
             let minute = crate::clock::now().4;
             if minute != shown_minute {
                 shown_minute = minute;
+                other = true;
+                clock_changed = true;
+            }
+            // a watch face with a second hand: once a second
+            if wm::ticks_every_second() {
                 other = true;
                 clock_changed = true;
             }
@@ -202,6 +220,10 @@ pub fn run() -> ! {
 
         // media keys and Print Screen, whoever has the focus
         while let Some(h) = keyboard::take_hotkey() {
+            if h == keyboard::Hotkey::Power && !crate::handheld::screen_off() {
+                hotkey(h);
+                continue; // turns the screen off below: not input
+            }
             if !saver_active {
                 hotkey(h);
             }
@@ -410,10 +432,25 @@ pub fn run() -> ! {
             if saver_active && now >= preview_until {
                 saver_active = false; // dismiss screensaver on any input
                 screensaver::set_showing(false);
+                if crate::handheld::screen_off() {
+                    crate::handheld::wake();
+                    wm::screen_overwritten();
+                    wm::render_frame(&mut back, w, h);
+                }
             }
         }
+        let idle_ms = now.saturating_sub(last_input) * 1000 / 18;
 
-        if saver_active {
+        if crate::handheld::screen_off() {
+            // suspend to idle: nothing composed until input wakes the screen
+        } else if !saver_active && crate::handheld::should_turn_off(idle_ms) {
+            saver_active = true;
+            preview_until = 0;
+            screensaver::set_showing(true);
+            crate::handheld::turn_off();
+            back.iter_mut().for_each(|p| *p = 0);
+            framebuffer::present(&back);
+        } else if saver_active {
             // Animate the screensaver every tick.
             let mut canvas = gfx::Canvas::new(&mut back, w, h);
             screensaver::render(&mut canvas, now);
@@ -474,6 +511,7 @@ pub fn hotkey(h: keyboard::Hotkey) {
         Hotkey::Start => {
             wm::toggle_start();
         }
+        Hotkey::Power => crate::handheld::power_key(),
         Hotkey::ShellRecovery => {
             // Kebun for this session; a locked Kios with a PIN asks for it
             if !crate::shellpack::recovery_key() {

@@ -239,8 +239,11 @@ public static class SyscallNumbers
     /// <summary>One timed run of a profiler zone: a0 = NUL-terminated zone name (&lt;= 31 bytes), a1 = duration in nanoseconds. Returns 0.</summary>
     public const ulong ProfZone = 78;
 
+    /// <summary>The device the program runs on: a0 = pointer to a <see cref="DeviceInfo"/> the kernel fills in. Returns 0.</summary>
+    public const ulong DeviceInfo = 79;
+
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 79;
+    public const ulong Count = 80;
 }
 
 /// <summary>Flags of <see cref="SyscallNumbers.Notify"/> (mirrors <c>bz_abi::notify_flags</c>).</summary>
@@ -462,6 +465,45 @@ public static class SettingKey
     public const ulong ShellPack = 19;
     /// <summary>The device class in force (read only): desktop, tablet, phone, tv, watch, hmi.</summary>
     public const ulong DeviceClass = 20;
+    /// <summary>Screen brightness, percent (5..100).</summary>
+    public const ulong Brightness = 21;
+    /// <summary>Seconds without input before a hand-held turns its screen off (0 = never).</summary>
+    public const ulong ScreenTimeout = 22;
+    /// <summary>TV overscan, percent of each side (0..10).</summary>
+    public const ulong Overscan = 23;
+    /// <summary>Watch face of the Bezel shell (an index; NAME = its name).</summary>
+    public const ulong WatchFace = 24;
+    /// <summary>Touch targets: 0 normal, 1 large (gloves, industrial panels).</summary>
+    public const ulong TouchMode = 25;
+}
+
+/// <summary>Shell layouts reported in <see cref="DeviceInfo.Layout"/> (mirrors <c>bz_abi::shell_layout</c>).</summary>
+public static class ShellLayout
+{
+    public const uint Desktop = 0;
+    public const uint Tablet = 1;
+    public const uint Saku = 2;
+    public const uint Taman = 3;
+    public const uint Kiosk = 4;
+    public const uint Ubin = 5;
+    public const uint Pda = 6;
+    public const uint Hub = 7;
+    public const uint Cards = 8;
+    public const uint Tv = 9;
+    public const uint Watch = 10;
+}
+
+/// <summary>Bits of <see cref="DeviceInfo.Flags"/> (mirrors <c>bz_abi::device_flags</c>).</summary>
+public static class DeviceFlags
+{
+    public const uint Round = 1;
+    public const uint Battery = 2;
+    public const uint Charging = 4;
+    public const uint BatterySimulated = 8;
+    public const uint Portrait = 16;
+    public const uint Handheld = 32;
+    public const uint ScreenOff = 64;
+    public const uint LargeTargets = 128;
 }
 
 /// <summary>Queries of <see cref="SyscallNumbers.HwBoard"/>.</summary>

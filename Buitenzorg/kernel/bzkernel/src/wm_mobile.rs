@@ -29,7 +29,7 @@ pub(super) const INDICATOR_H: i32 = 22;
 
 /// Saku's home screen: the favourites grid and the dock.
 const FAVORITES: [&str; 8] = ["mfiles", "mcalc", "mstudio", "mkonsol", "mclock", "mimage", "masisten", "mtasks"];
-const DOCK: [&str; 4] = ["mweb", "mnotes", "mmusik", "msetting"];
+pub(super) const DOCK: [&str; 4] = ["mweb", "mnotes", "mmusik", "msetting"];
 
 const DRAWER_ROW: i32 = 56;
 const DRAWER_HEAD: i32 = 30;
@@ -48,9 +48,20 @@ pub(super) struct Mobile {
     /// The Kios service PIN being typed (None = no dialog).
     pub pin: Option<String>,
     pub pin_wrong: bool,
+    /// Saku (PDA): the Start menu is open.
+    pub pda_menu: bool,
+    /// Kotak Masuk: the hub panel is open.
+    pub hub_open: bool,
+    /// Kartu Layanan: the service card shown (launch name).
+    pub card: Option<&'static str>,
+    /// Layar Lebar: the focused card (row, column).
+    pub tv: (usize, usize),
+    /// Bezel: the app ring is up (else the watch face), and its selection.
+    pub ring: bool,
+    pub ring_sel: usize,
 }
 
-fn label_of(name: &str) -> &'static str {
+pub(super) fn label_of(name: &str) -> &'static str {
     for c in CATEGORIES.iter() {
         if let Some(a) = c.apps.iter().find(|a| a.0 == name) {
             return a.1;
@@ -60,7 +71,7 @@ fn label_of(name: &str) -> &'static str {
 }
 
 /// Every launchable app in Start-menu order (no system @actions, no duplicates).
-fn launcher_apps() -> Vec<(&'static str, &'static str)> {
+pub(super) fn launcher_apps() -> Vec<(&'static str, &'static str)> {
     let mut v: Vec<(&'static str, &'static str)> = Vec::new();
     for c in CATEGORIES.iter() {
         for a in c.apps.iter() {
@@ -97,7 +108,12 @@ impl Wm {
 
     /// Saku or Taman: a phone shell with a status bar and a home screen.
     pub(super) fn is_phone(&self) -> bool {
-        matches!(self.shell.layout, Layout::Saku | Layout::Taman)
+        !matches!(self.shell.layout, Layout::Desktop | Layout::Tablet | Layout::Kiosk)
+    }
+
+    /// A phone shell with the back / home / third button bar.
+    pub(super) fn has_nav_buttons(&self) -> bool {
+        self.shell.nav == Nav::Buttons && matches!(self.shell.layout, Layout::Saku | Layout::Ubin)
     }
 
     /// The Kebun taskbar is shown (desktop and tablet).
@@ -105,17 +121,31 @@ impl Wm {
         matches!(self.shell.layout, Layout::Desktop | Layout::Tablet)
     }
 
-    /// Screen rows the shell keeps for itself: (top, bottom).
+    /// Screen rows the shell keeps for itself: (top, bottom), the safe area included.
     pub(super) fn insets(&self) -> (i32, i32) {
-        match self.shell.layout {
+        let (st, _, sb, _) = self.safe_i32();
+        let (t, b) = match self.shell.layout {
             Layout::Desktop | Layout::Tablet => (0, TASKBAR_H),
-            Layout::Saku => (STATUS_H, if self.shell.nav == Nav::Buttons { NAV_H } else { INDICATOR_H }),
-            Layout::Taman => (STATUS_H, INDICATOR_H),
+            Layout::Saku | Layout::Ubin => (STATUS_H, if self.shell.nav == Nav::Buttons { NAV_H } else { INDICATOR_H }),
+            Layout::Pda => (super::shells::PDA_TOP, super::shells::SOFTKEY_H),
+            Layout::Taman | Layout::Hub | Layout::Cards => (STATUS_H, INDICATOR_H),
             Layout::Kiosk => (0, 0),
+            Layout::Tv | Layout::Watch => self.big_insets(),
+        };
+        if self.has_taskbar() {
+            (t, b)
+        } else {
+            (t + st, b + sb)
         }
     }
 
-    fn shell_accent(&self, th: &theme::Theme) -> Color {
+    /// The safe area (top, right, bottom, left) as i32.
+    pub(super) fn safe_i32(&self) -> (i32, i32, i32, i32) {
+        let (t, r, b, l) = self.safe;
+        (t as i32, r as i32, b as i32, l as i32)
+    }
+
+    pub(super) fn shell_accent(&self, th: &theme::Theme) -> Color {
         if self.shell.accent != 0 {
             self.shell.accent
         } else {
@@ -123,7 +153,7 @@ impl Wm {
         }
     }
 
-    fn shown_windows(&self) -> impl Iterator<Item = &Window> {
+    pub(super) fn shown_windows(&self) -> impl Iterator<Item = &Window> {
         self.windows.iter().filter(move |w| w.workspace == self.workspace && w.state != WinState::Minimized && !w.title.starts_with("widget:"))
     }
 
@@ -143,9 +173,9 @@ impl Wm {
         match self.shell.layout {
             Layout::Desktop | Layout::Tablet => y >= self.height - TASKBAR_H,
             Layout::Kiosk => false,
-            Layout::Saku | Layout::Taman => {
+            _ => {
                 let (t, b) = self.insets();
-                self.mob.recents || self.center_open || self.home_showing() || y < t || y >= self.height - b
+                self.mob.recents || self.center_open || self.home_showing() || self.mob.hub_open || self.mob.card.is_some() || self.mob.pda_menu || y < t || y >= self.height - b
             }
         }
     }
@@ -156,7 +186,10 @@ impl Wm {
         match self.shell.layout {
             Layout::Desktop | Layout::Tablet => (0, 0, self.width, self.height - TASKBAR_H),
             // frameless: the borders off screen, the title bar under the status bar
-            _ => (-BORDER, t - TITLE_H - BORDER, self.width + 2 * BORDER, self.height - t - b + TITLE_H + 2 * BORDER),
+            _ => {
+                let (_, r, _, l) = self.safe_i32();
+                (l - BORDER, t - TITLE_H - BORDER, self.width - l - r + 2 * BORDER, self.height - t - b + TITLE_H + 2 * BORDER)
+            }
         }
     }
 
@@ -204,6 +237,10 @@ impl Wm {
                     (w.x, w.y, w.w, w.h) = w.saved;
                     w.state = WinState::Normal;
                     self.sync_client(id);
+                } else if w.state == WinState::Minimized {
+                    // gone home on the phone: it comes back where it was on the desktop
+                    (w.x, w.y, w.w, w.h) = w.saved;
+                    self.sync_client(id);
                 }
             }
         }
@@ -214,6 +251,9 @@ impl Wm {
         self.close_start();
         self.center_open = false;
         self.mob.recents = false;
+        self.mob.pda_menu = false;
+        self.mob.hub_open = false;
+        self.mob.card = None;
         let ws = self.workspace;
         for w in self.windows.iter_mut().filter(|w| w.workspace == ws && !w.title.starts_with("widget:")) {
             w.state = WinState::Minimized;
@@ -221,9 +261,15 @@ impl Wm {
     }
 
     /// Back: close the topmost overlay, else hand Esc to the app on screen.
-    fn back(&mut self) {
+    pub(super) fn back(&mut self) {
         if self.mob.pin.is_some() {
             self.mob.pin = None;
+        } else if self.mob.card.is_some() {
+            self.mob.card = None;
+        } else if self.mob.pda_menu {
+            self.mob.pda_menu = false;
+        } else if self.mob.hub_open {
+            self.mob.hub_open = false;
         } else if self.start_open {
             self.close_start();
         } else if self.center_open {
@@ -235,7 +281,16 @@ impl Wm {
         }
     }
 
-    fn open_drawer(&mut self) {
+    pub(super) fn open_shade(&mut self) {
+        self.center_open = true;
+        self.close_start();
+        self.mob.recents = false;
+        self.mob.pda_menu = false;
+        crate::notify::mark_all_read();
+    }
+
+    pub(super) fn open_drawer(&mut self) {
+        self.mob.pda_menu = false;
         self.close_start();
         self.start_open = true;
         self.center_open = false;
@@ -243,7 +298,9 @@ impl Wm {
         self.mob.scroll = 0;
     }
 
-    fn launch(&mut self, name: &str) {
+    pub(super) fn launch(&mut self, name: &str) {
+        self.mob.pda_menu = false;
+        self.mob.card = None;
         self.pending = Some(String::from(name));
         self.close_start();
         self.center_open = false;
@@ -252,13 +309,13 @@ impl Wm {
 
     // ---- geometry shared by drawing and hit-testing ----
 
-    fn nav_buttons(&self) -> [(i32, i32, i32, i32); 3] {
+    pub(super) fn nav_buttons(&self) -> [(i32, i32, i32, i32); 3] {
         let y = self.height - NAV_H;
         let w = self.width;
         [(w / 4 - 36, y, 72, NAV_H), (w / 2 - 36, y, 72, NAV_H), (3 * w / 4 - 36, y, 72, NAV_H)]
     }
 
-    fn columns(&self) -> i32 {
+    pub(super) fn columns(&self) -> i32 {
         if self.shell.columns > 0 {
             self.shell.columns as i32
         } else if self.width > self.height {
@@ -268,12 +325,12 @@ impl Wm {
         }
     }
 
-    fn dock_rect(&self) -> (i32, i32, i32, i32) {
+    pub(super) fn dock_rect(&self) -> (i32, i32, i32, i32) {
         let (_, b) = self.insets();
         (12, self.height - b - 96, self.width - 24, 84)
     }
 
-    fn dock_icon(&self, i: usize) -> (i32, i32, i32, i32) {
+    pub(super) fn dock_icon(&self, i: usize) -> (i32, i32, i32, i32) {
         let (x, y, w, h) = self.dock_rect();
         let n = DOCK.len() as i32;
         let cell = w / n;
@@ -404,7 +461,7 @@ impl Wm {
         (x + w - 12 - 110, y + STATUS_H + 146, 110, 26)
     }
 
-    fn recent_windows(&self) -> Vec<(u32, String)> {
+    pub(super) fn recent_windows(&self) -> Vec<(u32, String)> {
         let ws = self.workspace;
         self.windows.iter().rev().filter(|w| w.workspace == ws && !w.title.starts_with("widget:")).map(|w| (w.id, w.title.clone())).collect()
     }
@@ -464,7 +521,7 @@ impl Wm {
                 }
                 Some(self.launcher_click(cx, cy))
             }
-            Layout::Saku | Layout::Taman => Some(self.phone_click(cx, cy)),
+            _ => Some(self.phone_click(cx, cy)),
         }
     }
 
@@ -513,14 +570,25 @@ impl Wm {
 
     fn phone_click(&mut self, cx: i32, cy: i32) -> bool {
         let (t, b) = self.insets();
+        if let Some(r) = self.big_click(cx, cy) {
+            return r; // TV / watch
+        }
+        if self.shell.layout == Layout::Pda && !self.center_open && !self.mob.recents && self.pda_click(cx, cy) {
+            return true; // Saku's top bar, soft keys and Start menu
+        }
+        if self.mob.card.is_some() {
+            return self.cards_click(cx, cy);
+        }
         // the bars first: they stay reachable over everything
         if cy >= self.height - b {
-            if self.shell.layout == Layout::Saku && self.shell.nav == Nav::Buttons {
+            if self.has_nav_buttons() {
                 let [back, home, recents] = self.nav_buttons();
                 if hit(cx, cy, back) {
                     self.back();
                 } else if hit(cx, cy, home) {
                     self.go_home();
+                } else if hit(cx, cy, recents) && self.shell.layout == Layout::Ubin {
+                    self.ubin_search();
                 } else if hit(cx, cy, recents) {
                     let open = !self.mob.recents;
                     self.close_start();
@@ -535,11 +603,11 @@ impl Wm {
             return true;
         }
         if cy < t && !self.center_open {
-            self.center_open = true;
-            self.close_start();
-            self.mob.recents = false;
-            crate::notify::mark_all_read();
+            self.open_shade();
             return true;
+        }
+        if self.mob.hub_open {
+            return self.hub_click(cx, cy);
         }
         if self.center_open {
             self.shade_click(cx, cy);
@@ -554,6 +622,9 @@ impl Wm {
         }
         if !self.home_showing() {
             return false; // the app's own area
+        }
+        if let Some(r) = self.s4_home_click(cx, cy) {
+            return r;
         }
         match self.shell.layout {
             Layout::Saku => {
@@ -687,7 +758,13 @@ impl Wm {
         match self.shell.layout {
             Layout::Kiosk => kind == g::EDGE_SWIPE, // swallowed: a kiosk has no edges
             Layout::Desktop | Layout::Tablet => false,
-            Layout::Saku | Layout::Taman => {
+            _ => {
+                if let Some(used) = self.s4_gesture(kind, dir) {
+                    return used;
+                }
+                if let Some(used) = self.big_gesture(kind, dir) {
+                    return used;
+                }
                 if kind == g::EDGE_SWIPE {
                     match dir {
                         d::UP => {
@@ -701,12 +778,7 @@ impl Wm {
                                 self.go_home();
                             }
                         }
-                        d::DOWN => {
-                            self.center_open = true;
-                            self.close_start();
-                            self.mob.recents = false;
-                            crate::notify::mark_all_read();
-                        }
+                        d::DOWN => self.open_shade(),
                         _ => self.back(), // a side edge = back, as on phones
                     }
                     return true;
@@ -754,6 +826,13 @@ impl Wm {
             self.mob.scroll = (self.mob.scroll - notches as i32 * DRAWER_ROW).clamp(0, max.max(0));
             return true;
         }
+        if self.shell.layout == Layout::Ubin && self.home_showing() {
+            self.mob.scroll = (self.mob.scroll - notches as i32 * 60).clamp(0, self.ubin_max_scroll());
+            return true;
+        }
+        if let Some(used) = self.big_wheel(notches) {
+            return used;
+        }
         if self.shell.layout == Layout::Taman && self.home_showing() {
             let n = self.taman_pages();
             self.mob.page = if notches < 0 { (self.mob.page + 1).min(n - 1) } else { self.mob.page.saturating_sub(1) };
@@ -768,7 +847,12 @@ impl Wm {
         k = gfx::mix(k, (self.mob.recents as u64) | (self.mob.pin_wrong as u64) << 1 | (self.home_showing() as u64) << 2);
         k = gfx::mix(k, self.mob.page as u64 | (self.mob.scroll as u32 as u64) << 16);
         k = gfx::mix(k, self.mob.pin.as_ref().map_or(0, |p| p.len() as u64 + 1));
+        k = gfx::mix(k, (self.mob.pda_menu as u64) | (self.mob.hub_open as u64) << 1 | self.mob.card.map_or(0, |c| c.len() as u64 + 1) << 2);
+        k = gfx::mix(k, self.big_key());
         if self.is_phone() {
+            let (p, c, _) = crate::handheld::battery();
+            k = gfx::mix(k, (p as u32 as u64) << 1 | c as u64);
+            k = gfx::mix(k, crate::handheld::brightness() as u64);
             let (t, n) = tray_time();
             k = gfx::mix_bytes(k, &t[..n]);
             k = gfx::mix(gfx::mix(k, crate::notify::unread() as u64), crate::net::link_kind() as u64);
@@ -782,6 +866,9 @@ impl Wm {
     /// Under the windows: the phone home screen.
     pub(super) fn draw_shell_back(&self, canvas: &mut Canvas, th: &theme::Theme) {
         if !self.home_showing() {
+            return;
+        }
+        if self.draw_s4_home(canvas, th) || self.draw_big_home(canvas, th) {
             return;
         }
         // a scrim so labels read on any wallpaper
@@ -843,7 +930,7 @@ impl Wm {
         self.draw_dock(canvas, th, false);
     }
 
-    fn draw_dock(&self, canvas: &mut Canvas, th: &theme::Theme, labels: bool) {
+    pub(super) fn draw_dock(&self, canvas: &mut Canvas, th: &theme::Theme, labels: bool) {
         let (x, y, w, h) = self.dock_rect();
         let glass = if self.shell.layout == Layout::Taman { gfx::rgb(0xFF, 0xFF, 0xFF) } else { th.taskbar_bg };
         blend_rounded(canvas, x, y, w, h, 24, glass, if self.shell.layout == Layout::Taman { 52 } else { 170 });
@@ -855,7 +942,7 @@ impl Wm {
     }
 
     /// An app icon centred in `r`, with its label under it (empty = none).
-    fn draw_launcher_icon(&self, canvas: &mut Canvas, name: &str, label: &str, r: (i32, i32, i32, i32), color: Color, hover: bool) {
+    pub(super) fn draw_launcher_icon(&self, canvas: &mut Canvas, name: &str, label: &str, r: (i32, i32, i32, i32), color: Color, hover: bool) {
         let sz = crate::icons::size(true);
         let ix = r.0 + (r.2 - sz) / 2;
         let iy = r.1 + if label.is_empty() { (r.3 - sz) / 2 } else { 8 };
@@ -879,15 +966,18 @@ impl Wm {
                     self.draw_tablet_launcher(canvas, th);
                 }
             }
-            Layout::Saku | Layout::Taman => {
+            _ => {
                 if self.start_open {
                     self.draw_drawer(canvas, th);
                 }
                 if self.mob.recents {
                     self.draw_recents(canvas, th);
                 }
-                self.draw_status(canvas, th);
-                self.draw_bottom(canvas, th);
+                self.draw_s4_front(canvas, th);
+                if !self.draw_s4_bars(canvas, th) && !self.draw_big_bars(canvas, th) {
+                    self.draw_status(canvas, th);
+                    self.draw_bottom(canvas, th);
+                }
                 if self.center_open {
                     self.draw_shade(canvas, th);
                 }
@@ -926,6 +1016,16 @@ impl Wm {
             canvas.ellipse(rx, 8, 12, 12, fg, false);
             canvas.fill_rect(rx + 3, 13, 7, 2, fg);
         }
+        // battery: percentage + glyph (only when there is one)
+        let (pct, charging, _) = crate::handheld::battery();
+        if pct >= 0 {
+            rx -= 30;
+            super::shells::draw_battery(canvas, rx, 9, pct, charging, fg, gfx::rgb(0xE0, 0x6B, 0x5C));
+            let s = format!("{}%", pct);
+            let tw = gfx::text_width(&s, gfx::TextStyle::Body);
+            rx -= tw + 4;
+            canvas.draw_text_styled(rx, 6, &s, fg, rx + tw + 2, gfx::TextStyle::Body);
+        }
         rx -= 32;
         let mut quiet = *th;
         quiet.text = fg;
@@ -937,8 +1037,8 @@ impl Wm {
         let y = self.height - b;
         let fg = gfx::rgb(0xF4, 0xFA, 0xEE);
         let over_home = self.home_showing() && !self.start_open && !self.mob.recents;
-        if self.shell.layout == Layout::Saku && self.shell.nav == Nav::Buttons {
-            if !over_home {
+        if self.has_nav_buttons() {
+            if !over_home || self.shell.layout == Layout::Ubin {
                 canvas.fill_rect(0, y, self.width, b, darken(th.taskbar_bg, 30));
             }
             let [back, home, recents] = self.nav_buttons();
@@ -951,8 +1051,11 @@ impl Wm {
             canvas.ellipse(home.0 + home.2 / 2 - 8, home.1 + home.3 / 2 - 8, 16, 16, fg, false);
             canvas.ellipse(home.0 + home.2 / 2 - 7, home.1 + home.3 / 2 - 7, 14, 14, fg, false);
             // recents: a rounded square, filled with the accent while open
+            // (Ubin: the third button searches -- a magnifying glass)
             let (qx, qy) = (recents.0 + recents.2 / 2 - 7, recents.1 + recents.3 / 2 - 7);
-            if self.mob.recents {
+            if self.shell.layout == Layout::Ubin {
+                draw_search_glass(canvas, qx + 7, qy + 7, fg);
+            } else if self.mob.recents {
                 fill_rounded(canvas, qx, qy, 14, 14, 3, self.shell_accent(th));
             } else {
                 outline_rounded(canvas, qx, qy, 14, 14, 3, 2, fg);
@@ -1177,9 +1280,10 @@ struct MobileView {
 impl MobileView {
     fn drawer_rows(&self) -> Vec<(i32, Row)> {
         let (t, b) = match self.shell.layout {
-            Layout::Saku => (STATUS_H, if self.shell.nav == Nav::Buttons { NAV_H } else { INDICATOR_H }),
-            Layout::Taman => (STATUS_H, INDICATOR_H),
-            Layout::Kiosk => (0, 0),
+            Layout::Saku | Layout::Ubin => (STATUS_H, if self.shell.nav == Nav::Buttons { NAV_H } else { INDICATOR_H }),
+            Layout::Pda => (super::shells::PDA_TOP, super::shells::SOFTKEY_H),
+            Layout::Taman | Layout::Hub | Layout::Cards => (STATUS_H, INDICATOR_H),
+            Layout::Kiosk | Layout::Tv | Layout::Watch => (0, 0),
             _ => (0, TASKBAR_H),
         };
         let _ = (self.width, self.height, b);
@@ -1240,6 +1344,70 @@ pub fn shell_poll() -> bool {
     }
     wm.apply_shell(pack);
     true
+}
+
+/// The logical screen changed size (a rotation, a new safe area): every
+/// window is re-fitted or kept on screen, shell overlays close. Fitted and
+/// maximized windows get RESIZE.
+pub fn resize_screen(w: usize, h: usize) {
+    {
+        let mut g = WM.lock();
+        let Some(wm) = g.as_mut() else { return };
+        wm.resize(w as i32, h as i32);
+    }
+    screen_overwritten();
+}
+
+/// The window manager's screen (width, height).
+pub fn screen_size() -> Option<(i32, i32)> {
+    WM.lock().as_ref().map(|w| (w.width, w.height))
+}
+
+/// The same size again: the safe area or the round flag changed.
+pub fn resize_screen_same() {
+    if let Some((w, h)) = crate::framebuffer::dimensions() {
+        resize_screen(w, h);
+    }
+}
+
+impl Wm {
+    pub(super) fn resize(&mut self, w: i32, h: i32) {
+        self.width = w;
+        self.height = h;
+        self.cursor = (self.cursor.0.clamp(0, w - 1), self.cursor.1.clamp(0, h - 1));
+        self.close_start();
+        self.ctx_menu = None;
+        self.drag = Drag::None;
+        self.mob.scroll = 0;
+        self.mob.page = 0;
+        self.safe = crate::display::safe_area();
+        let ids: Vec<u32> = self.windows.iter().map(|w| w.id).collect();
+        for id in ids {
+            let Some(win) = self.windows.iter_mut().find(|x| x.id == id) else { continue };
+            if win.fitted {
+                win.state = WinState::Normal;
+                let saved = win.saved;
+                self.fit_window(id);
+                if let Some(win) = self.windows.iter_mut().find(|x| x.id == id) {
+                    win.saved = saved;
+                }
+                continue;
+            }
+            if win.state == WinState::Maximized {
+                (win.x, win.y, win.w, win.h) = (0, 0, w, h - TASKBAR_H);
+                self.sync_client(id);
+                continue;
+            }
+            // keep a free window reachable: its title bar on screen
+            win.w = win.w.min(w);
+            win.h = win.h.min(h - TASKBAR_H);
+            win.x = win.x.clamp(0, (w - win.w).max(0));
+            win.y = win.y.clamp(0, (h - TASKBAR_H - TITLE_H).max(0));
+            let s = &mut win.saved;
+            s.0 = s.0.clamp(0, (w - s.2.min(w)).max(0));
+            s.1 = s.1.clamp(0, (h - TASKBAR_H - TITLE_H).max(0));
+        }
+    }
 }
 
 /// The recovery key in a locked Kios with a PIN: ask for it.
@@ -1398,7 +1566,10 @@ pub fn shell_layout_self_test() -> Result<usize, &'static str> {
             return Err("Kios: PIN dialog");
         }
         checks += 1;
+        checks += super::shells::s4_self_test(wm, id, &get)?;
+        checks += super::big::big_self_test(wm, id, &get)?;
         // back to the desktop: the window where it was
+        wm.focus(id);
         wm.apply_shell(get("kebun")?);
         if rect(wm).map(|r| (r.0, r.1, r.2, r.3, r.4)) != Some((orig.0, orig.1, orig.2, orig.3, WinState::Normal)) {
             return Err("desktop: window not put back");
@@ -1439,4 +1610,15 @@ fn fade(canvas: &mut Canvas, y: i32, h: i32, w: i32, from: i32, to: i32) {
         }
         row += step;
     }
+}
+
+/// Shell `beranda` / `home`: every app off screen (the phone shells' home
+/// button, also handy over serial / bz-link).
+pub fn go_home_now() -> bool {
+    let mut g = WM.lock();
+    let Some(wm) = g.as_mut() else { return false };
+    wm.go_home();
+    drop(g);
+    screen_overwritten();
+    true
 }

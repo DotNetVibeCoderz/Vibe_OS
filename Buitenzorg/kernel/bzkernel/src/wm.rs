@@ -15,7 +15,12 @@ use crate::theme;
 mod kebun;
 #[path = "wm_mobile.rs"]
 mod mobile;
-pub use mobile::{open_pin, shell_layout_self_test, shell_poll};
+#[path = "wm_shells.rs"]
+mod shells;
+#[path = "wm_big.rs"]
+mod big;
+pub use big::ticks_every_second;
+pub use mobile::{go_home_now, open_pin, resize_screen, resize_screen_same, screen_size, shell_layout_self_test, shell_poll};
 use crate::shellpack::Layout;
 
 const TITLE_H: i32 = 24;
@@ -570,6 +575,8 @@ struct Wm {
     shell_gen: u32,
     /// Tablet / phone / kiosk shell state.
     mob: mobile::Mobile,
+    /// The safe area (top, right, bottom, left) of the logical screen (`display::safe_area`).
+    safe: (u32, u32, u32, u32),
 }
 
 /// A window ghost moving from one rectangle to another while it fades:
@@ -649,6 +656,7 @@ pub fn init(width: usize, height: usize) {
         shell: crate::shellpack::builtins().into_iter().next().expect("kebun"),
         shell_gen: 0,
         mob: mobile::Mobile::default(),
+        safe: crate::display::safe_area(),
     });
 }
 
@@ -668,7 +676,7 @@ pub fn app_catalog() -> Vec<(&'static str, &'static str)> {
 /// Does the shell take the keyboard now (the Start menu's search box, the
 /// power confirmation)? Then the desktop loop sends keys to `shell_key`.
 pub fn takes_keys() -> bool {
-    WM.lock().as_ref().is_some_and(|w| w.start_open || w.confirm.is_some() || w.mob.pin.is_some())
+    WM.lock().as_ref().is_some_and(|w| w.start_open || w.confirm.is_some() || w.mob.pin.is_some() || w.home_takes_keys())
 }
 
 /// A key for the shell (see `takes_keys`). Returns true when the search
@@ -690,6 +698,9 @@ pub fn shell_key(c: char) -> bool {
     if wm.mob.pin.is_some() {
         wm.pin_key_char(c);
         return false;
+    }
+    if let Some(changed) = wm.home_key(c) {
+        return changed;
     }
     if !wm.start_open {
         return false;
@@ -752,6 +763,9 @@ pub fn pad_button(b: u8, app_focused: bool, select_held: bool) -> bool {
             _ => return false,
         }
         return true;
+    }
+    if let Some(changed) = wm.big_pad(b) {
+        return changed;
     }
     if !wm.start_open {
         if b == 7 && (!app_focused || select_held) {
@@ -3457,6 +3471,7 @@ impl Wm {
             }
             self.draw_osd(canvas, &th);
             self.draw_confirm(canvas, &th);
+            self.draw_dim(canvas);
             return;
         }
         {
@@ -3622,6 +3637,15 @@ impl Wm {
         self.draw_ripple(canvas, &th);
         self.draw_osd(canvas, &th);
         self.draw_confirm(canvas, &th);
+        self.draw_dim(canvas);
+    }
+
+    /// Brightness below 100 % without a backlight: the whole picture darker.
+    fn draw_dim(&self, canvas: &mut Canvas) {
+        let a = crate::handheld::dim_alpha();
+        if a > 0 {
+            blend_rounded(canvas, 0, 0, self.width, self.height, 0, gfx::rgb(0, 0, 0), a);
+        }
     }
 
     /// Blit an app window's canvas (or its shared-memory surface) into the
@@ -3898,6 +3922,7 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
         global = gfx::mix(global, (self.rounded as u64) << 2 | (self.animations as u64) << 1);
         global = gfx::mix(global, crate::icons::cache_key());
         global = gfx::mix(global, self.cursor_scale as u64);
+        global = gfx::mix(global, crate::handheld::dim_alpha() as u64 | (crate::display::generation() as u64) << 8);
         // Menus and the click ripple follow the pointer over large areas:
         // while one is up (or was, see `damage`) every frame is a full one.
         let toast = crate::notify::toast(crate::interrupts::ticks());
@@ -4174,6 +4199,11 @@ fn sync_hw_cursors(th: &theme::Theme, cursor: (i32, i32), scale: i32) -> (bool, 
     if !HW_CURSOR_ENABLED.load(core::sync::atomic::Ordering::Relaxed) {
         return (false, false);
     }
+    // the hardware planes are in panel coordinates: a turned screen draws its own pointer
+    if crate::display::rotation() != 0 {
+        hide_hw_cursors();
+        return (false, false);
+    }
     let Some(mut h) = HW_CURSOR.try_lock() else { return (false, false) };
     let key = gfx::mix(gfx::mix(gfx::mix(1, th.cursor as u64), th.win_border as u64), scale as u64);
     if key != h.key {
@@ -4306,10 +4336,7 @@ fn present_scene(back: &mut [u32], width: usize, height: usize, scene: SceneDesc
         }
         None => SINCE_FULL.store(0, Relaxed),
     }
-    let to_gpu = |back: &[u32]| match &bands {
-        Some(b) => crate::virtio::gpu::present_bands(back, b),
-        None => crate::virtio::gpu::present(back),
-    };
+    let to_gpu = |back: &[u32]| crate::framebuffer::gpu_present(back, bands.as_deref());
     // 1. a GPU that draws the pointer itself gets the frame without it
     if gpu_on && gpu_hw {
         to_gpu(back);
@@ -4875,7 +4902,7 @@ pub fn render_frame_hint(back: &mut Vec<u32>, width: usize, height: usize, point
                         crate::framebuffer::present_console(back, Some(&[(y0, y1)]));
                     }
                     if !gpu_hw {
-                        crate::virtio::gpu::present_bands(back, &[(y0, y1)]);
+                        crate::framebuffer::gpu_present(back, Some(&[(y0, y1)]));
                     }
                 }
                 drop(on_screen);

@@ -326,8 +326,13 @@ pub mod sysno {
     /// nanoseconds. The kernel keeps calls / total / maximum per (program,
     /// zone); shell `prof zones [PID]` shows them. Returns 0.
     pub const PROF_ZONE: u64 = 78;
+    /// The device the program runs on (Sulur S4): `a0` = pointer to a
+    /// [`DeviceInfo`] the kernel fills in -- class, shell layout, logical
+    /// screen size, physical size, safe area, rotation, inputs, battery,
+    /// brightness. `generation` changes whenever any of it does. Returns 0.
+    pub const DEVICE_INFO: u64 = 79;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 79;
+    pub const COUNT: u64 = 80;
 }
 
 /// Operations of [`sysno::WIN_CTL`] (the low 8 bits of `a0`).
@@ -718,6 +723,64 @@ pub mod setting_key {
     /// tv, watch, hmi -- NAME = the class): what DEVICE_PROFILE, a boot
     /// override or the automatic rules decided. SET is refused.
     pub const DEVICE_CLASS: u64 = 20;
+    /// Screen brightness, percent (5..=100): the panel's backlight where the
+    /// kernel drives one, else the compositor dims the picture.
+    pub const BRIGHTNESS: u64 = 21;
+    /// Seconds without input before a hand-held turns its screen off
+    /// (0 = never). Wake locks (IDLE_INHIBIT) keep it on.
+    pub const SCREEN_TIMEOUT: u64 = 22;
+    /// TV overscan, percent of each screen side kept clear (0..=10).
+    pub const OVERSCAN: u64 = 23;
+    /// Watch face of the Bezel shell (an index; NAME = its name).
+    pub const WATCH_FACE: u64 = 24;
+    /// Touch targets (0 = normal, 1 = large: gloves, industrial panels).
+    pub const TOUCH_MODE: u64 = 25;
+}
+
+/// Shell layouts (`DeviceInfo::layout`): what the window manager draws.
+pub mod shell_layout {
+    /// Kebun: desktop, taskbar, Start menu.
+    pub const DESKTOP: u32 = 0;
+    /// Kebun tablet mode.
+    pub const TABLET: u32 = 1;
+    /// Kebun Saku: status bar, home with a dock, drawer, navigation bar.
+    pub const SAKU: u32 = 2;
+    /// Taman: paged icon grid, glass dock, home indicator.
+    pub const TAMAN: u32 = 3;
+    /// Kios: one program full screen.
+    pub const KIOSK: u32 = 4;
+    /// Ubin: live tiles, an A-Z list.
+    pub const UBIN: u32 = 5;
+    /// Saku (PDA): Start menu, Today screen, soft keys.
+    pub const PDA: u32 = 6;
+    /// Kotak Masuk: one hub for every message, keyboard shortcuts.
+    pub const HUB: u32 = 7;
+    /// Kartu Layanan: service cards on the home screen.
+    pub const CARDS: u32 = 8;
+    /// Layar Lebar: rows of cards for a TV, driven by a remote.
+    pub const TV: u32 = 9;
+    /// Bezel: a watch face, a ring of apps, crown / bezel turns.
+    pub const WATCH: u32 = 10;
+}
+
+/// Bits of `DeviceInfo::flags`.
+pub mod device_flags {
+    /// The screen is round (a watch face).
+    pub const ROUND: u32 = 1;
+    /// A battery reports its charge (`DeviceInfo::battery`).
+    pub const BATTERY: u32 = 2;
+    /// Charging (or on mains power).
+    pub const CHARGING: u32 = 4;
+    /// The battery is a simulation (an emulator setting), not a measurement.
+    pub const BATTERY_SIMULATED: u32 = 8;
+    /// The logical screen is taller than wide.
+    pub const PORTRAIT: u32 = 16;
+    /// A phone or tablet (held in the hand).
+    pub const HANDHELD: u32 = 32;
+    /// The screen is off (the device idles).
+    pub const SCREEN_OFF: u32 = 64;
+    /// Large touch targets are asked for (SETTING TOUCH_MODE).
+    pub const LARGE_TARGETS: u32 = 128;
 }
 
 /// Queries of the [`sysno::HW_BOARD`] syscall.
@@ -1200,6 +1263,52 @@ pub struct HwTransfer {
     pub rx_len: u64,
 }
 
+/// What [`sysno::DEVICE_INFO`] reports (80 bytes).
+///
+/// C# mirror: `Buitenzorg.Runtime.Sys.DeviceInfo` (Sequential, Pack = 8).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DeviceInfo {
+    /// Changes whenever anything below changes.
+    pub generation: u64,
+    /// Device class index: desktop, tablet, phone, tv, watch, hmi.
+    pub class: u32,
+    /// A [`shell_layout`] value.
+    pub layout: u32,
+    /// Logical screen width in pixels (after rotation).
+    pub width: u32,
+    /// Logical screen height in pixels.
+    pub height: u32,
+    /// Physical width in millimetres (0 = unknown).
+    pub width_mm: u32,
+    /// Physical height in millimetres (0 = unknown).
+    pub height_mm: u32,
+    /// Safe area: inset from the top in pixels (notch, round face, TV overscan).
+    pub safe_top: u32,
+    /// Safe area: inset from the right.
+    pub safe_right: u32,
+    /// Safe area: inset from the bottom.
+    pub safe_bottom: u32,
+    /// Safe area: inset from the left.
+    pub safe_left: u32,
+    /// Clockwise rotation from the panel, degrees (0, 90, 180, 270).
+    pub rotation: u32,
+    /// Inputs seen: keyboard 1, pointer 2, touch 4, remote 8, gamepad 16, pen 32.
+    pub inputs: u32,
+    /// [`device_flags`] bits.
+    pub flags: u32,
+    /// Battery charge in percent, -1 = no battery.
+    pub battery: i32,
+    /// Screen brightness in percent.
+    pub brightness: u32,
+    /// Pixels per inch (0 = unknown).
+    pub dpi: u32,
+    /// Screen diagonal in tenths of an inch (measured or guessed).
+    pub diag_tenths: u32,
+    /// Zero.
+    pub _reserved: u32,
+}
+
 /// One [`sysno::GFX3D`] request.
 ///
 /// C# mirror: `Buitenzorg.Runtime.Sys.Gfx3dCmd` (Sequential, Pack = 8).
@@ -1404,10 +1513,15 @@ mod tests {
         assert_eq!(setting_key::SHELL_MODE, 18);
         assert_eq!(setting_key::SHELL_PACK, 19);
         assert_eq!(setting_key::DEVICE_CLASS, 20);
+        assert_eq!(sysno::DEVICE_INFO, 79);
+        assert_eq!(setting_key::BRIGHTNESS, 21);
+        assert_eq!(setting_key::TOUCH_MODE, 25);
+        assert_eq!(shell_layout::WATCH, 10);
+        assert_eq!(device_flags::LARGE_TARGETS, 128);
         assert_eq!(gesture::TAP, 1);
         assert_eq!(gesture::EDGE_SWIPE, 8);
         assert_eq!(gesture::direction::UP, 3);
-        assert_eq!(sysno::COUNT, 79);
+        assert_eq!(sysno::COUNT, 80);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1428,7 +1542,9 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 79, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 80, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
+        assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 
         // Sizes are what the C# mirrors and the raw syscall decoders hard-code.
         assert_eq!(core::mem::size_of::<FramebufferInfo>(), 56);

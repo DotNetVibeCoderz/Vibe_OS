@@ -422,23 +422,42 @@ fn load_rules() {
     GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
+/// DEVICE.CFG lines this module does not own (kept as they are when saving).
+static OTHER_LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 fn load_config() {
     let Some(text) = crate::vfs::read(CONFIG_FILE).ok().and_then(|b| String::from_utf8(b).ok()) else { return };
+    let mut other = Vec::new();
     for line in text.lines() {
         match line.split_once('=').map(|(k, v)| (k.trim(), v.trim())) {
             Some(("profile", v)) => USER_CLASS.store(Class::parse(v).map_or(0, |c| 1 + index_of(c) as u8), Ordering::Relaxed),
             Some(("orientation", v)) => {
                 ORIENTATION.store(ORIENTATIONS.iter().position(|o| *o == v).unwrap_or(0) as u8, Ordering::Relaxed);
             }
-            _ => {}
+            // the panel's safe area and shape (Sulur S4 / S6)
+            Some(("safe", v)) => {
+                crate::display::set_panel_safe(v);
+                other.push(String::from(line));
+            }
+            Some(("round", v)) => {
+                crate::display::set_round(matches!(v, "yes" | "ya" | "on" | "1" | "true"));
+                other.push(String::from(line));
+            }
+            _ if line.trim_start().starts_with('#') || line.trim().is_empty() => {}
+            _ => other.push(String::from(line)),
         }
     }
+    *OTHER_LINES.lock() = other;
 }
 
 fn save_config() {
     let u = USER_CLASS.load(Ordering::Relaxed);
     let profile = if u == 0 { "auto" } else { CLASSES[u as usize - 1].name() };
-    let text = format!("# Buitenzorg device profile (Pengaturan > Tampilan, `device set`)\nprofile={}\norientation={}\n", profile, ORIENTATIONS[ORIENTATION.load(Ordering::Relaxed) as usize]);
+    let mut text = format!("# Buitenzorg device profile (Pengaturan > Tampilan, `device set`)\nprofile={}\norientation={}\n", profile, ORIENTATIONS[ORIENTATION.load(Ordering::Relaxed) as usize]);
+    for l in OTHER_LINES.lock().iter() {
+        text.push_str(l);
+        text.push('\n');
+    }
     if let Err(e) = crate::vfs::write(CONFIG_FILE, text.as_bytes()) {
         crate::println!("[device] {} not saved: {}", CONFIG_FILE, e);
     }
@@ -459,8 +478,8 @@ pub fn set_profile_setting(v: u64) -> bool {
     true
 }
 
-/// SETTING `ORIENTATION`: 0 automatic, 1 landscape, 2 portrait (kept for the
-/// shells; the compositor does not rotate yet).
+/// SETTING `ORIENTATION`: 0 automatic, 1 landscape, 2 portrait (the
+/// compositor turns the picture: `display::rotation_for_setting`).
 pub fn orientation_setting() -> u64 {
     ORIENTATION.load(Ordering::Relaxed) as u64
 }
@@ -471,8 +490,21 @@ pub fn set_orientation_setting(v: u64) -> bool {
     }
     ORIENTATION.store(v as u8, Ordering::Relaxed);
     GENERATION.fetch_add(1, Ordering::Relaxed);
+    crate::display::request_rotation(crate::display::rotation_for_setting(v));
     save_config();
     true
+}
+
+/// The logical screen turned (`display::apply`): the facts follow (sizes swap).
+pub fn screen_changed(w: u32, h: u32) {
+    if let Some(f) = FACTS.lock().as_mut() {
+        if (f.width > f.height) != (w > h) && f.width != f.height {
+            core::mem::swap(&mut f.width_mm, &mut f.height_mm);
+        }
+        f.width = w;
+        f.height = h;
+    }
+    GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
 /// `device [why|set CLASS|auto|rules [reload]]`, also `shell why`.

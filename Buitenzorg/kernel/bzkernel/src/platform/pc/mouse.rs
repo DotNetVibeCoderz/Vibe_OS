@@ -177,8 +177,10 @@ pub fn handle_byte(byte: u8) {
             if z != 0 {
                 WHEEL.fetch_add(-z, Ordering::Relaxed);
             }
+            let (dx, dy) = crate::display::map_rel(dx, -dy); // screen y grows downward
+            let dy = -dy;
             move_axis(&X, dx, &MAX_X);
-            move_axis(&Y, -dy, &MAX_Y); // screen y grows downward
+            move_axis(&Y, -dy, &MAX_Y);
             note_raw(dx, -dy);
             set_buttons(flags);
             PACKETS.fetch_add(1, Ordering::Relaxed);
@@ -190,6 +192,7 @@ pub fn handle_byte(byte: u8) {
 /// button state (bit 0 left, 1 right, 2 middle), counted as one packet.
 pub fn inject_relative(dx: i64, dy: i64, buttons: u8) {
     crate::device::note_input(crate::device::input::POINTER);
+    let (dx, dy) = crate::display::map_rel(dx, dy);
     note_raw(dx, dy);
     move_axis(&X, dx, &MAX_X);
     move_axis(&Y, dy, &MAX_Y);
@@ -201,6 +204,7 @@ pub fn inject_relative(dx: i64, dy: i64, buttons: u8) {
 /// `0..=max`, scaled to the screen.
 pub fn inject_absolute(x: i64, y: i64, max_x: i64, max_y: i64, buttons: u8) {
     crate::device::note_input(crate::device::input::POINTER);
+    let (x, y, max_x, max_y) = crate::display::map_abs(x, y, max_x, max_y);
     let sx = MAX_X.load(Ordering::Relaxed);
     let sy = MAX_Y.load(Ordering::Relaxed);
     if max_x > 0 && sx > 0 {

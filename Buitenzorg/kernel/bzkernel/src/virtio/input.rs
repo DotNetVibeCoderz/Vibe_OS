@@ -277,6 +277,7 @@ fn scancode(code: u16) -> Option<(bool, u8)> {
         113 => Some((true, 0x20)), // mute
         114 => Some((true, 0x2E)), // volume down
         115 => Some((true, 0x30)), // volume up
+        116 => Some((true, 0x5E)), // power
         97 => Some((true, 0x1D)),  // right ctrl
         98 => Some((true, 0x35)),  // keypad /
         100 => Some((true, 0x38)), // right alt

@@ -360,6 +360,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
             }
         }
         sysno::SYS_STAT => sys_stat(a0),
+        sysno::DEVICE_INFO => sys_device_info(a0),
         sysno::MMAP => crate::memory::user_mmap(a0, a1),
         sysno::MPROTECT => crate::memory::user_mprotect(a0, a1, a2),
         sysno::MUNMAP => crate::memory::user_munmap(a0, a1),
@@ -1676,6 +1677,15 @@ fn sys_proc_list(buf_ptr: u64, max: u64) -> u64 {
         unsafe { core::ptr::write_volatile(dst.add(i), tmp[i]) };
     }
     n as u64
+}
+
+fn sys_device_info(out_ptr: u64) -> u64 {
+    if !user_write(out_ptr, core::mem::size_of::<bz_abi::DeviceInfo>() as u64) {
+        return syserr::INVAL;
+    }
+    let info = crate::handheld::device_info();
+    unsafe { core::ptr::write_volatile(out_ptr as *mut bz_abi::DeviceInfo, info) };
+    0
 }
 
 fn sys_stat(out_ptr: u64) -> u64 {

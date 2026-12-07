@@ -102,6 +102,8 @@ mod wm;
 mod notify;
 mod search;
 mod device;
+mod display;
+mod handheld;
 mod touch;
 mod osk;
 mod shellpack;
@@ -222,6 +224,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
     platform::virt::tryboot::feed();
     clock::load();
     device::init(fdt.as_ref());
+    handheld::init(fdt.as_ref());
     shellpack::init();
     bzpkg::load();
     firewall::load();
@@ -379,6 +382,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         touch::self_test();
         osk::self_test();
         shellpack::self_test();
+        display::boot_check();
         vsync::self_test();
         settings::self_test();
         theme::self_test();

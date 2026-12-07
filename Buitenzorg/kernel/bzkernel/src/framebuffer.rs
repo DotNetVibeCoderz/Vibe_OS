@@ -621,9 +621,46 @@ pub fn set_resolution(devices: &[crate::pci::PciDevice], w: usize, h: usize) -> 
     }
 }
 
-/// Framebuffer dimensions in pixels, if a framebuffer exists.
+/// Screen dimensions in pixels, if a framebuffer exists: the *logical*
+/// screen, i.e. the panel turned by `display::rotation()`.
 pub fn dimensions() -> Option<(usize, usize)> {
+    panel_dimensions().map(|(w, h)| crate::display::logical(w, h))
+}
+
+/// The panel as the hardware scans it out (no rotation).
+pub fn panel_dimensions() -> Option<(usize, usize)> {
     CONSOLE.get().map(|c| c.lock().dimensions())
+}
+
+/// The panel frame a rotated present turns the logical frame into.
+static ROT_BUF: Mutex<alloc::vec::Vec<u32>> = Mutex::new(alloc::vec::Vec::new());
+
+/// With a rotation, turn `bands` (None = all rows) of the logical frame
+/// `back` onto the panel buffer and hand it to `f` (which then presents the
+/// whole panel; its tile hashes skip what did not change).
+fn rotated<R>(back: &[u32], bands: Option<&[(usize, usize)]>, f: impl FnOnce(&[u32]) -> R) -> Option<R> {
+    if crate::display::rotation() == 0 {
+        return None;
+    }
+    let (pw, ph) = panel_dimensions()?;
+    let (lw, lh) = crate::display::logical(pw, ph);
+    let mut buf = ROT_BUF.lock();
+    let all = [(0usize, lh)];
+    // a fresh buffer must be filled whole, whatever the bands say
+    let bands = if buf.len() != pw * ph { &all[..] } else { bands.unwrap_or(&all[..]) };
+    crate::display::rotate_bands(back, lw, lh, bands, &mut buf);
+    Some(f(&buf))
+}
+
+/// Present to a virtio GPU (the compositor's GPU path), rotated as the console.
+pub fn gpu_present(back: &[u32], bands: Option<&[(usize, usize)]>) {
+    if rotated(back, bands, crate::virtio::gpu::present).is_some() {
+        return;
+    }
+    match bands {
+        Some(b) => crate::virtio::gpu::present_bands(back, b),
+        None => crate::virtio::gpu::present(back),
+    }
 }
 
 /// Present a `0x00RRGGBB` back buffer (width*height) to the screen. Held
@@ -652,6 +689,13 @@ pub fn present_console(back: &[u32], bands: Option<&[(usize, usize)]>) {
     if crate::splash::active() {
         return;
     }
+    if rotated(back, bands, |p| present_console_raw(p, None)).is_some() {
+        return;
+    }
+    present_console_raw(back, bands);
+}
+
+fn present_console_raw(back: &[u32], bands: Option<&[(usize, usize)]>) {
     if let Some(console) = CONSOLE.get() {
         crate::arch::cpu::without_interrupts(|| {
             let mut c = console.lock();
@@ -693,6 +737,13 @@ pub fn present_stats() -> (u64, u64) {
 
 /// Present unconditionally (the boot splash's own frames).
 pub fn present_splash(back: &[u32]) {
+    if rotated(back, None, present_splash_raw).is_some() {
+        return;
+    }
+    present_splash_raw(back);
+}
+
+fn present_splash_raw(back: &[u32]) {
     if let Some(console) = CONSOLE.get() {
         crate::arch::cpu::without_interrupts(|| {
             console.lock().present(back);

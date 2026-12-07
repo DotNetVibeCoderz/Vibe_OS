@@ -230,3 +230,37 @@ public unsafe struct NetInfo
     /// <summary>ARP replies sent.</summary>
     public ulong ArpReplies;
 }
+
+/// <summary>
+/// Mirror of the Rust <c>bz_abi::DeviceInfo</c> (<c>#[repr(C)]</c>, 80 bytes):
+/// what the DEVICE_INFO syscall reports about the device.
+/// </summary>
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public struct DeviceInfo
+{
+    /// <summary>Changes whenever anything below changes.</summary>
+    public ulong Generation;
+    /// <summary>Device class index: desktop, tablet, phone, tv, watch, hmi.</summary>
+    public uint Class;
+    /// <summary>A <see cref="ShellLayout"/> value.</summary>
+    public uint Layout;
+    public uint Width;
+    public uint Height;
+    public uint WidthMm;
+    public uint HeightMm;
+    public uint SafeTop;
+    public uint SafeRight;
+    public uint SafeBottom;
+    public uint SafeLeft;
+    /// <summary>Clockwise rotation from the panel in degrees.</summary>
+    public uint Rotation;
+    public uint Inputs;
+    /// <summary><see cref="DeviceFlags"/> bits.</summary>
+    public uint Flags;
+    /// <summary>Battery percent, -1 = none.</summary>
+    public int Battery;
+    public uint Brightness;
+    public uint Dpi;
+    public uint DiagTenths;
+    public uint Reserved;
+}

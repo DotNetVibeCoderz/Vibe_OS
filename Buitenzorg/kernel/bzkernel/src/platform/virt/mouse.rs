@@ -35,6 +35,7 @@ fn move_axis(axis: &AtomicI64, d: i64, max: &AtomicI64) {
 
 pub fn inject_relative(dx: i64, dy: i64, buttons: u8) {
     crate::device::note_input(crate::device::input::POINTER);
+    let (dx, dy) = crate::display::map_rel(dx, dy);
     note_raw(dx, dy);
     move_axis(&X, dx, &MAX_X);
     move_axis(&Y, dy, &MAX_Y);
@@ -44,6 +45,7 @@ pub fn inject_relative(dx: i64, dy: i64, buttons: u8) {
 
 pub fn inject_absolute(x: i64, y: i64, max_x: i64, max_y: i64, buttons: u8) {
     crate::device::note_input(crate::device::input::POINTER);
+    let (x, y, max_x, max_y) = crate::display::map_abs(x, y, max_x, max_y);
     let sx = MAX_X.load(Ordering::Relaxed);
     let sy = MAX_Y.load(Ordering::Relaxed);
     if max_x > 0 && sx > 0 {

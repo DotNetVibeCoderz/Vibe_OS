@@ -53,6 +53,22 @@ pub enum Layout {
     Taman,
     /// Kios: one program full screen, no shell; a PIN brings the service menu.
     Kiosk,
+    /// Ubin (the tiled-phone pattern): live tiles on a scrolling start
+    /// screen, an A-Z list beside it, back / start / search buttons.
+    Ubin,
+    /// Saku (the PDA pattern): a top bar with the Start menu and the clock,
+    /// a Today screen, two soft keys at the bottom.
+    Pda,
+    /// Kotak Masuk (the keyboard-phone pattern): one hub for every message,
+    /// active frames of the running apps, type-to-search shortcuts.
+    Hub,
+    /// Kartu Layanan (the service-card pattern): cards with live data on the
+    /// home screen, a card per app, a control centre.
+    Cards,
+    /// Layar Lebar (the TV pattern): rows of cards moved through with a remote.
+    Tv,
+    /// Bezel (the watch pattern): a watch face, a ring of apps, crown turns.
+    Watch,
 }
 
 impl Layout {
@@ -63,10 +79,34 @@ impl Layout {
             Layout::Saku => "saku",
             Layout::Taman => "taman",
             Layout::Kiosk => "kios",
+            Layout::Ubin => "ubin",
+            Layout::Pda => "pda",
+            Layout::Hub => "hub",
+            Layout::Cards => "kartu",
+            Layout::Tv => "tv",
+            Layout::Watch => "jam",
         }
     }
+    pub const ALL: [Layout; 11] = [Layout::Desktop, Layout::Tablet, Layout::Saku, Layout::Taman, Layout::Kiosk, Layout::Ubin, Layout::Pda, Layout::Hub, Layout::Cards, Layout::Tv, Layout::Watch];
     fn parse(s: &str) -> Option<Layout> {
-        [Layout::Desktop, Layout::Tablet, Layout::Saku, Layout::Taman, Layout::Kiosk].into_iter().find(|l| l.name() == s)
+        Self::ALL.into_iter().find(|l| l.name() == s)
+    }
+    /// The `bz_abi::shell_layout` value.
+    pub fn id(self) -> u32 {
+        use bz_abi::shell_layout as l;
+        match self {
+            Layout::Desktop => l::DESKTOP,
+            Layout::Tablet => l::TABLET,
+            Layout::Saku => l::SAKU,
+            Layout::Taman => l::TAMAN,
+            Layout::Kiosk => l::KIOSK,
+            Layout::Ubin => l::UBIN,
+            Layout::Pda => l::PDA,
+            Layout::Hub => l::HUB,
+            Layout::Cards => l::CARDS,
+            Layout::Tv => l::TV,
+            Layout::Watch => l::WATCH,
+        }
     }
     /// Windows fill the space between the bars (no free-floating windows).
     pub fn maximizes(self) -> bool {
@@ -127,8 +167,8 @@ fn builtin(name: &str, title: &str, layout: Layout, suits: &[Class], needs: u8, 
         round: 0,
         weight,
         columns: 0,
-        dock: layout != Layout::Desktop && layout != Layout::Kiosk,
-        nav: if layout == Layout::Taman { Nav::Gestures } else { Nav::Buttons },
+        dock: matches!(layout, Layout::Tablet | Layout::Saku | Layout::Taman | Layout::Cards),
+        nav: if matches!(layout, Layout::Taman | Layout::Hub | Layout::Cards) { Nav::Gestures } else { Nav::Buttons },
         accent: 0,
         locked: layout == Layout::Kiosk,
         file: None,
@@ -144,6 +184,12 @@ pub fn builtins() -> Vec<Pack> {
         builtin("kebun-saku", "Kebun Saku", Layout::Saku, &[Phone, Tablet, Watch], input::TOUCH, 2, 40),
         builtin("taman", "Taman", Layout::Taman, &[Phone, Tablet], input::TOUCH, 2, 30),
         builtin("kios", "Kios", Layout::Kiosk, &[Hmi], 0, 0, 100),
+        builtin("ubin", "Ubin", Layout::Ubin, &[Phone, Tablet], input::TOUCH, 2, 25),
+        builtin("saku", "Saku", Layout::Pda, &[Phone], 0, 2, 15),
+        builtin("kotak-masuk", "Kotak Masuk", Layout::Hub, &[Phone], input::KEYBOARD, 2, 45),
+        builtin("kartu", "Kartu Layanan", Layout::Cards, &[Phone, Tablet], input::TOUCH, 2, 20),
+        builtin("layar-lebar", "Layar Lebar", Layout::Tv, &[Tv], 0, 1, 60),
+        builtin("bezel", "Bezel", Layout::Watch, &[Watch], 0, 0, 60),
     ]
 }
 
@@ -491,6 +537,11 @@ fn apply(st: &mut State, pick: (usize, Source, String)) -> bool {
 /// The active shell.
 pub fn active() -> Pack {
     with(|st| st.packs[st.active].clone())
+}
+
+/// The active shell's layout as a `bz_abi::shell_layout` value (DEVICE_INFO).
+pub fn active_layout_id() -> u32 {
+    with(|st| st.packs[st.active].layout.id())
 }
 
 /// Every known shell (built-ins, then packages).
@@ -941,15 +992,16 @@ pub fn select_self_test() -> bool {
         (packs[i].name.clone(), src)
     };
     let phone = fact(720, 1280, TOUCH, false);
-    let cases: [(&str, Class, Facts, &str); 8] = [
+    let cases: [(&str, Class, Facts, &str); 9] = [
         ("ponsel", Class::Phone, phone.clone(), "kebun-saku"),
         ("tablet lanskap", Class::Tablet, fact(2360, 1640, TOUCH, false), "kebun-tablet"),
         ("tablet potret", Class::Tablet, fact(1640, 2360, TOUCH, false), "kebun-tablet"),
-        ("TV (remote)", Class::Tv, fact(1920, 1080, REMOTE, false), "kebun"),
-        ("jam bundar", Class::Watch, fact(454, 454, TOUCH, true), "kebun-saku"),
+        ("TV (remote)", Class::Tv, fact(1920, 1080, REMOTE, false), "layar-lebar"),
+        ("jam bundar", Class::Watch, fact(454, 454, TOUCH, true), "bezel"),
         ("desktop", Class::Desktop, fact(1920, 1080, KEYBOARD | POINTER, false), "kebun"),
-        ("ponsel tanpa sentuh", Class::Phone, fact(720, 1280, KEYBOARD | POINTER, false), "kebun-saku"),
+        ("ponsel berkeyboard", Class::Phone, fact(720, 1280, KEYBOARD | TOUCH, false), "kotak-masuk"),
         ("panel HMI", Class::Hmi, fact(1024, 600, TOUCH, false), "kios"),
+        ("ponsel stilus", Class::Phone, fact(480, 640, PEN | POINTER, false), "saku"),
     ];
     let mut cases_ok = true;
     for (name, c, f, want) in cases.iter() {
@@ -1009,6 +1061,8 @@ fn settle_self_test() -> bool {
     });
     QUIET.store(true, Ordering::Relaxed);
     let restore_class = device::force_class_for_test(Some(Class::Phone));
+    // the phone shell this device's facts lead to (a keyboard-only phone gets Kotak Masuk)
+    let want = with(|st| st.packs[auto_pick(&st.packs, Class::Phone, &device::facts(), None).0].name.clone());
     let t0 = 1_000_000;
     let first = tick(t0); // starts waiting
     let early = tick(t0 + SETTLE_MS / 2); // still waiting
@@ -1019,7 +1073,7 @@ fn settle_self_test() -> bool {
     QUIET.store(false, Ordering::Relaxed);
     *STATE.lock() = saved;
     GENERATION.store(gen0, Ordering::Relaxed);
-    !first && !early && waiting.as_deref() == Some("kebun-saku") && late && now == "kebun-saku"
+    !first && !early && waiting.as_deref() == Some(want.as_str()) && late && now == want && want != "kebun"
 }
 
 /// Every shell self-test (self-test boot, after the device profile and the
@@ -1030,7 +1084,7 @@ pub fn self_test() {
     select_self_test();
     match crate::wm::shell_layout_self_test() {
         Ok(n) => crate::println!(
-            "[kernel] MILESTONE: SHELL LAYOUTS OK (Saku: fitted between the bars, home, favourite, drawer, shade, recent apps, edge swipe; Taman: indicator home + switcher, pages; tablet launcher; Kios PIN dialog; desktop geometry restored; {} checks)",
+            "[kernel] MILESTONE: SHELL LAYOUTS OK (Kebun Saku: fitted between the bars, home, favourite, drawer, shade, recent apps, edge swipe; Taman: indicator home + switcher, pages; tablet launcher; Kios PIN dialog; Ubin tiles + search + A-Z; Saku Start menu + soft keys; Kotak Masuk frames + hub + type-to-search; Kartu Layanan cell + long-press card; Layar Lebar d-pad focus + OK + Start; Bezel face, ring, crown; desktop geometry restored; {} checks)",
             n
         ),
         Err("no window system") => crate::println!("[shell] layouts: no window system, skipped"),

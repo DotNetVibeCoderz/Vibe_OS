@@ -50,6 +50,7 @@ const IDLE_INHIBIT: u64 = 66;
 const CLIPBOARD: u64 = 67;
 const NOTIFY: u64 = 73;
 const PROF_ZONE: u64 = 78;
+const DEVICE_INFO: u64 = 79;
 const WIN_CTL: u64 = 74;
 const AUDIO_APP_VOLUME: u64 = 63;
 const USER_OP: u64 = 55;
@@ -233,6 +234,34 @@ fn hw_uart(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
         store_bytes(i, a, 3, &rx[..(r as usize).min(rx.len())]);
     }
     ret_i32(if sys::is_err(r) { -1 } else { r as i64 })
+}
+
+/// `DeviceInfo(int[] out)` -> 0, or -1 without the syscall (an older
+/// kernel). `out` gets the 20 u32/i32 fields of `bz_abi::DeviceInfo` after
+/// its 8-byte generation, which goes to out[0] (low 32 bits).
+fn device_info(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let mut raw = [0u32; 20];
+    let r = sys::syscall(DEVICE_INFO, raw.as_mut_ptr() as u64, 0, 0);
+    if sys::is_err(r) {
+        return ret_i32(-1);
+    }
+    let Some(Value::Obj(h)) = a.first() else { return ret_i32(-1) };
+    // raw[0..2] = generation; then class .. reserved (18 words)
+    let vals: [i32; 19] = core::array::from_fn(|k| if k == 0 { raw[0] as i32 } else { raw[k + 1] as i32 });
+    let ok = i
+        .heap
+        .with_mut::<ClrArray, _>(*h, |arr| {
+            if let ArrayStorage::I32(v) = &mut arr.storage {
+                for (d, s) in v.iter_mut().zip(vals.iter()) {
+                    *d = *s;
+                }
+                true
+            } else {
+                false
+            }
+        })
+        .unwrap_or(false);
+    ret_i32(if ok { 0 } else { -1 })
 }
 
 /// `SettingGet(int key)` -> value, -1 when unknown.
@@ -903,7 +932,7 @@ fn win_ctl(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
 
 /// Register the bindings.
 pub fn install(interp: &mut Interpreter) {
-    let natives: [(&str, rustclr_core::interp::NativeFn); 59] = [
+    let natives: [(&str, rustclr_core::interp::NativeFn); 60] = [
         ("Notify", notify),
         ("ProfZone", prof_zone),
         ("WinCtl", win_ctl),
@@ -948,6 +977,7 @@ pub fn install(interp: &mut Interpreter) {
         ("HwSpi", hw_spi),
         ("HwUart", hw_uart),
         ("SettingGet", setting_get),
+        ("DeviceInfo", device_info),
         ("SettingSet", setting_set),
         ("SettingCount", setting_count),
         ("SettingName", setting_name),
