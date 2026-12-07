@@ -12,11 +12,11 @@ publish = false
 # the clock and the file access through Buitenzorg syscalls -- and, through
 # RustCLR's `threads` feature + `rustclr-thread`'s hooks, real threads.
 [dependencies]
-rustclr-metadata = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "dacb9f61d5c27a78fc0c51b73a654287d40ac5db", default-features = false }
-rustclr-gc = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "dacb9f61d5c27a78fc0c51b73a654287d40ac5db", default-features = false, features = ["threads"] }
-rustclr-core = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "dacb9f61d5c27a78fc0c51b73a654287d40ac5db", default-features = false, features = ["threads"] }
-rustclr-bcl = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "dacb9f61d5c27a78fc0c51b73a654287d40ac5db", default-features = false, features = ["libm-math", "threads", "managed"] }
-rustclr-thread = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "dacb9f61d5c27a78fc0c51b73a654287d40ac5db", default-features = false }
+rustclr-metadata = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "df16e0fca9805d246a45d4094a7c0ba36e0315b2", default-features = false }
+rustclr-gc = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "df16e0fca9805d246a45d4094a7c0ba36e0315b2", default-features = false, features = ["threads"] }
+rustclr-core = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "df16e0fca9805d246a45d4094a7c0ba36e0315b2", default-features = false, features = ["threads"] }
+rustclr-bcl = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "df16e0fca9805d246a45d4094a7c0ba36e0315b2", default-features = false, features = ["libm-math", "threads", "managed"] }
+rustclr-thread = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "df16e0fca9805d246a45d4094a7c0ba36e0315b2", default-features = false }
 linked_list_allocator = { version = "0.10", default-features = false }
 # images for managed apps (imgdecode.rs): PNG + JPEG decoders without std
 zune-png = { version = "0.4", default-features = false }
