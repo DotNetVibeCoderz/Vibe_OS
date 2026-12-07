@@ -341,6 +341,7 @@ public static class KartuApp
     {
         var best = new HighScores("KARTU", load: !headless);
         var view = new KartuView(seed == 0 ? (ulong)Clock.Now | 1 : seed, best);
+        view.Pad = new TouchPad { DPad = false, PauseButton = false }.Button("Baru", RawKey.N).Button("Batal", RawKey.U);
         var status = new TextBlock() { Margin = new Thickness(4, 0, 4, 8) };
         void Refresh() => status.Text = "Langkah " + view.Table.Moves + "    Di fondasi " + Enumerable.Range(0, 4).Sum(f => view.Table.Piles[Table.Found0 + f].Count) + "/52    (klik pilih, klik tujuan; N baru, U batal)";
         view.Changed += Refresh;

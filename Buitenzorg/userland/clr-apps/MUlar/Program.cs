@@ -153,6 +153,9 @@ public static class UlarApp
         var game = new Snake(seed == 0 ? (ulong)Clock.Now | 1 : seed);
         var best = new HighScores("ULAR", load: !headless);
         var view = new UlarView(game, best);
+        // a phone: a d-pad + OK below the lawn, and swipes on the lawn turn the snake
+        view.Pad = TouchPad.Arrows().Button("OK", RawKey.Enter);
+        view.SwipeArrows = true;
         var status = new TextBlock("Skor 0") { Margin = new Thickness(4, 0, 4, 8) };
         void Refresh() => status.Text = "Skor " + game.Score + "    Panjang " + game.Body.Count + "    Terbaik " + Math.Max(best.Best, game.Score) + "    (panah/WASD, P jeda)";
         view.Changed += Refresh;
@@ -204,6 +207,46 @@ public static class UlarApp
         w.SimulateKeyEvents("p");
         w.RenderFrame();
         c.That(w.LastFrameOps > 200, "the lawn, the snake and the fruit drew " + w.LastFrameOps + " ops");
+        // a phone held upright: the d-pad below the lawn steers, a swipe on the lawn too
+        c.That(!view.PadVisible, "a desktop window keeps the keyboard (no on-screen controls)");
+        // automatic: on a phone (simulated off the device) an upright view shows the controls
+        if (Buitenzorg.App.Settings.IsSimulated)
+        {
+            var (aw, av) = Build(headless: true, seed: 8);
+            aw.Resize(360, 640);
+            aw.UpdateLayout();
+            bool desk = av.PadVisible;
+            Buitenzorg.App.Settings.SimulateDeviceClass(Buitenzorg.App.Settings.Phone);
+            GameView.RefreshDeviceClass();
+            aw.UpdateLayout();
+            bool phone = av.PadVisible;
+            Buitenzorg.App.Settings.SimulateDeviceClass(Buitenzorg.App.Settings.Desktop);
+            GameView.RefreshDeviceClass();
+            c.That(!desk && phone, "automatic: an upright window shows the controls on a phone only (desktop " + desk + ", phone " + phone + ")");
+        }
+        var (pw, pv) = Build(headless: true, seed: 6);
+        pv.PadMode = PadMode.Always;
+        pw.Resize(360, 640);
+        pw.UpdateLayout();
+        var pf = pv.FieldRect;
+        var up = pv.PadPointOf(RawKey.Up);
+        c.That(pv.PadVisible && up != null && pf.Y + pf.Height <= pv.PadRect.Y && pf.Width > 300,
+            "upright: the lawn on top (" + pf.Width + "x" + pf.Height + "), the controls below it");
+        var pg = pv.Game;
+        pg.Food = (0, 0);
+        pw.SimulateTouchDown(0, up!.Value.X, up.Value.Y);
+        pv.Step(12);
+        pw.SimulateTouchUp(0, up.Value.X, up.Value.Y);
+        pv.Step();
+        c.That(pg.Dir == (0, -1) && !pv.Input.IsDown(RawKey.Up), "the d-pad's Up turned the snake and let go of the key");
+        pw.DispatchGesture(GestureKind.Swipe, GesturePhase.End, (int)SwipeDirection.Left | 8 << 4, pf.X + pf.Width / 2, pf.Y + pf.Height / 2);
+        pv.Step(12);
+        c.That(pg.Dir == (-1, 0) && !pv.Input.IsDown(RawKey.Left), "a swipe left on the lawn turned it left (one key tap)");
+        var pause = pv.PadPointOf(0)!.Value;
+        pw.SimulateTouchDown(1, pause.X, pause.Y); pw.SimulateTouchUp(1, pause.X, pause.Y);
+        c.That(pv.Paused, "the pause button pauses");
+        pw.SimulateTouchDown(1, pause.X, pause.Y); pw.SimulateTouchUp(1, pause.X, pause.Y);
+        c.That(!pv.Paused, "and tapped again, resumes");
         var hs = new HighScores("ULARTEST", load: false);
         hs.Add(30, save: false); hs.Add(90, save: false); hs.Add(60, save: false);
         c.That(hs.Best == 90 && hs.Scores[1] == 60, "high scores keep the best first");

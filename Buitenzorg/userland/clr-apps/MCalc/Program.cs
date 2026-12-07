@@ -202,7 +202,7 @@ public static class CalcApp
             .Bind(TextBlock.TextProperty, vm, () => vm.Expression, nameof(vm.Expression));
         var value = new TextBlock { TextAlignment = TextAlignment.Right, FontSize = 24, TextTrimming = TextTrimming.CharacterEllipsis }
             .Bind(TextBlock.TextProperty, vm, () => vm.Display, nameof(vm.Display));
-        var displayStack = new StackPanel { Spacing = 8 };
+        var displayStack = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Bottom };
         displayStack.Children.Add(expr);
         displayStack.Children.Add(value);
         var display = new Border { Child = displayStack, Padding = new Thickness(14, 12), Margin = new Thickness(0, 0, 0, 12) }.WithClass("inset");
@@ -226,8 +226,7 @@ public static class CalcApp
 
         var root = new DockPanel { Margin = new Thickness(16) };
         root.Children.Add(Kit.Header("Alat", "Kalkulator", IconKind.Grid, 0xE9B44C, historyButton).DockTo(Dock.Top));
-        root.Children.Add(display.DockTo(Dock.Top));
-        root.Children.Add(keys);
+        root.Children.Add(new CalcBody(display, keys));
         w.Content = root;
         w.UnhandledKey += e => { if (vm.Key(e.Key)) e.Handled = true; };
 
@@ -296,6 +295,16 @@ public static class CalcApp
         w.UpdateLayout();
         c.That(w1 > w0 * 2 && h1 > h0 && eq.Bounds.Width == w0 && eq.Bounds.Height == h0,
             "keys follow the window size (" + w0 + "x" + h0 + " -> " + w1 + "x" + h1 + " -> " + eq.Bounds.Width + "x" + eq.Bounds.Height + ")");
+        // a phone held upright: square-ish keys at the bottom, the display takes the rest
+        w.Resize(720, 1240);
+        w.UpdateLayout();
+        Control disp = eq;
+        foreach (var d in w.Descendants()) if (d is CalcBody cb) disp = cb.Display;
+        int kw = eq.Bounds.Width, kh = eq.Bounds.Height;
+        c.That(kh <= kw + 2 && disp.Bounds.Height > 200 && eq.Bounds.Bottom > 1100,
+            "upright: keys " + kw + "x" + kh + " at the bottom, display " + disp.Bounds.Height + " px tall");
+        w.Resize(340, 470);
+        w.UpdateLayout();
         return c;
     }
 
@@ -303,6 +312,49 @@ public static class CalcApp
     {
         foreach (var d in w.Descendants()) if (d is TextBlock t && t.FontSize == 24 && t.TextAlignment == TextAlignment.Right) return t;
         throw new InvalidOperationException("no display");
+    }
+}
+
+/// <summary>
+/// The display above the keys. The keys get at most square cells, so on a tall
+/// screen (a phone held upright) they do not stretch into slabs: the room left
+/// goes to the display, whose numbers sit at its bottom, next to the keys.
+/// </summary>
+public sealed class CalcBody : Panel
+{
+    const int Rows = 5, Cols = 4, Gap = 8;
+    readonly Control _display, _keys;
+    public Control Display => _display;
+
+    public CalcBody(Control display, Control keys)
+    {
+        _display = display;
+        _keys = keys;
+        Children.Add(display);
+        Children.Add(keys);
+    }
+
+    int KeysHeight(int w, int h, int displayMin)
+    {
+        int cell = (w - (Cols - 1) * Gap) / Cols;
+        int square = Rows * cell + (Rows - 1) * Gap;
+        return Math.Max(0, Math.Min(square, h - displayMin));
+    }
+
+    protected override Size MeasureOverride(Size a)
+    {
+        _display.Measure(a);
+        int dh = _display.DesiredSize.Height;
+        int kh = KeysHeight(a.Width, a.Height, dh);
+        _keys.Measure(new Size(a.Width, kh));
+        return new Size(Math.Max(_display.DesiredSize.Width, _keys.DesiredSize.Width), dh + _keys.DesiredSize.Height);
+    }
+
+    protected override void ArrangeOverride(Rect b)
+    {
+        int kh = KeysHeight(b.Width, b.Height, _display.DesiredSize.Height);
+        _display.Arrange(new Rect(b.X, b.Y, b.Width, b.Height - kh));
+        _keys.Arrange(new Rect(b.X, b.Bottom - kh, b.Width, kh));
     }
 }
 

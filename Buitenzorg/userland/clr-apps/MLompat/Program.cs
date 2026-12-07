@@ -299,6 +299,7 @@ public static class LompatApp
     public static (Window, LompatGame) Build(bool headless = false)
     {
         var g = new LompatGame();
+        g.Pad = TouchPad.LeftRight().Button("Lompat", RawKey.Space);
         g.Go(new TitleScene());
         var w = GameHost.Build("Lompat Kodok", g, 680, 400, null, headless);
         return (w, g);

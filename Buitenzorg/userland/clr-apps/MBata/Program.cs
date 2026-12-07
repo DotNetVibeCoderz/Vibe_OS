@@ -169,6 +169,7 @@ public static class BataApp
     {
         var best = new HighScores("BATA", load: !headless);
         var view = new BataView(best);
+        view.Pad = TouchPad.LeftRight().Button("Luncur", RawKey.Space);
         var status = new TextBlock() { Margin = new Thickness(4, 0, 4, 8) };
         void Refresh() => status.Text = "Skor " + view.Wall.Score + "    Nyawa " + view.Wall.Lives + "    Level " + view.Wall.Level + "    Terbaik " + Math.Max(best.Best, view.Wall.Score);
         view.Changed += Refresh;

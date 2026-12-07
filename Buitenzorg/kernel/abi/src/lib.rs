@@ -714,6 +714,10 @@ pub mod setting_key {
     /// kebun-saku, taman, kios, then `/disk/SHELLS/*.SHL`; NAME = its name,
     /// DESCRIPTION = its title). SET also switches SHELL_MODE to manual.
     pub const SHELL_PACK: u64 = 19;
+    /// The device class in force, read only (an index: desktop, tablet, phone,
+    /// tv, watch, hmi -- NAME = the class): what DEVICE_PROFILE, a boot
+    /// override or the automatic rules decided. SET is refused.
+    pub const DEVICE_CLASS: u64 = 20;
 }
 
 /// Queries of the [`sysno::HW_BOARD`] syscall.
@@ -1399,6 +1403,7 @@ mod tests {
         assert_eq!(setting_key::OSK, 17);
         assert_eq!(setting_key::SHELL_MODE, 18);
         assert_eq!(setting_key::SHELL_PACK, 19);
+        assert_eq!(setting_key::DEVICE_CLASS, 20);
         assert_eq!(gesture::TAP, 1);
         assert_eq!(gesture::EDGE_SWIPE, 8);
         assert_eq!(gesture::direction::UP, 3);

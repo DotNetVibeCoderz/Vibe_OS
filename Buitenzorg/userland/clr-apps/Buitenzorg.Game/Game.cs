@@ -211,6 +211,43 @@ public sealed class HighScores
     }
 }
 
+/// <summary>When a game shows its on-screen controls.</summary>
+public enum PadMode
+{
+    /// <summary>On a phone or tablet (or once the view was touched), when the view
+    /// is taller than wide: the playfield goes to the top and the controls fill
+    /// the room below it. A desktop window keeps the keyboard and its layout.</summary>
+    Auto,
+    Always,
+    Never,
+}
+
+/// <summary>
+/// On-screen controls for a touch screen: a d-pad on the left and up to four
+/// action buttons on the right, each pressing a key in the game's
+/// <see cref="Input"/> exactly as the keyboard would -- so a game reads them
+/// with the code it already has. Fingers are tracked per contact: one thumb
+/// can hold Right while the other taps Jump.
+/// </summary>
+public sealed class TouchPad
+{
+    /// <summary>The d-pad's keys; 0 leaves that direction out (Up = Down = 0 is a left/right pad).</summary>
+    public int Up = RawKey.Up, Down = RawKey.Down, Left = RawKey.Left, Right = RawKey.Right;
+    public bool DPad = true;
+    /// <summary>Action buttons, right to left: label and key.</summary>
+    public readonly List<(string Label, int Key)> Buttons = new List<(string, int)>();
+    /// <summary>A small pause button (toggles <see cref="GameView.Paused"/>).</summary>
+    public bool PauseButton = true;
+
+    public TouchPad Button(string label, int key) { Buttons.Add((label, key)); return this; }
+    /// <summary>A d-pad with the arrow keys.</summary>
+    public static TouchPad Arrows() => new TouchPad();
+    /// <summary>Only left and right (a paddle, a runner).</summary>
+    public static TouchPad LeftRight() => new TouchPad { Up = 0, Down = 0 };
+    /// <summary>Buttons only (games played by tapping the field).</summary>
+    public static TouchPad ButtonsOnly() => new TouchPad { DPad = false };
+}
+
 /// <summary>
 /// A game: a control with a fixed-timestep loop. Subclasses implement
 /// <see cref="Update"/> (game logic, <see cref="Dt"/> seconds per call) and
@@ -232,6 +269,37 @@ public abstract class GameView : Control
     /// <summary>Frames drawn, and the measured draws per second on the device.</summary>
     public long Draws { get; private set; }
     public int Fps { get; private set; }
+
+    /// <summary>On-screen controls (null: none). Shown according to <see cref="PadMode"/>.</summary>
+    public TouchPad? Pad { get; set; }
+    public PadMode PadMode { get; set; } = PadMode.Auto;
+    /// <summary>A swipe on the playfield taps the matching arrow key (snake, falling blocks).</summary>
+    public bool SwipeArrows { get; set; }
+    // contact -> the key its finger holds (0 = the pause button)
+    readonly Dictionary<int, int> _padTouch = new Dictionary<int, int>();
+    readonly List<int> _tapped = new List<int>();
+    bool _touched;
+    static bool _handheld, _handheldRead;
+    static long _handheldAt;
+
+    /// <summary>A phone or tablet (Settings.DeviceClass, read at most every 2 s).</summary>
+    static bool Handheld
+    {
+        get
+        {
+            long now = Clock.Now;
+            if (!_handheldRead || now - _handheldAt > 2000)
+            {
+                _handheldRead = true;
+                _handheldAt = now;
+                try { _handheld = Buitenzorg.App.Settings.IsHandheld; } catch (Exception) { _handheld = false; }
+            }
+            return _handheld;
+        }
+    }
+
+    /// <summary>Tests: forget the cached device class.</summary>
+    public static void RefreshDeviceClass() => _handheldRead = false;
 
     DispatcherTimer? _timer;
     long _last, _fpsStart;
@@ -279,7 +347,17 @@ public abstract class GameView : Control
     void Tick()
     {
         if (!Paused) { Update(); Frames++; }
+        // a swipe is one press: released after the update that saw it
+        foreach (var k in _tapped) if (!_padTouch.ContainsValue(k)) Input.Release(k);
+        _tapped.Clear();
         Input.EndFrame();
+    }
+
+    /// <summary>Press a key for one update (a swipe, a test).</summary>
+    public void TapKey(int key)
+    {
+        Input.Press(key);
+        _tapped.Add(key);
     }
 
     protected override void OnKeyEvent(RawKeyEventArgs e)
@@ -305,9 +383,245 @@ public abstract class GameView : Control
         get
         {
             var b = Bounds;
-            int w = b.Width, h = b.Height;
+            int padH = PadHeight;
+            int w = b.Width, h = b.Height - padH;
             if (w * FieldHeight > h * FieldWidth) w = h * FieldWidth / FieldHeight; else h = w * FieldHeight / FieldWidth;
-            return new Rect(b.X + (b.Width - w) / 2, b.Y + (b.Height - h) / 2, w, h);
+            // with controls below, the field sits on top of them; else centered
+            int top = padH > 0 ? b.Y + (b.Height - padH - h) / 2 : b.Y + (b.Height - h) / 2;
+            return new Rect(b.X + (b.Width - w) / 2, top, w, h);
+        }
+    }
+
+    /// <summary>Whether the on-screen controls are showing now.</summary>
+    public bool PadVisible => PadHeight > 0;
+
+    /// <summary>Pixels at the bottom of the view given to the controls (0 = hidden).</summary>
+    int PadHeight
+    {
+        get
+        {
+            if (Pad == null || PadMode == PadMode.Never) return 0;
+            var b = Bounds;
+            if (PadMode == PadMode.Auto && (b.Height <= b.Width || !(_touched || Handheld))) return 0;
+            int need = Pad.DPad ? 200 : 110;
+            // the field at full width, and what is left under it
+            int spare = b.Height - b.Width * FieldHeight / Math.Max(1, FieldWidth);
+            int h = Math.Min(Math.Max(spare, need), Pad.DPad ? 380 : 200);
+            return h >= b.Height / 2 ? b.Height / 2 : h;
+        }
+    }
+
+    /// <summary>The controls' area (empty when hidden).</summary>
+    public Rect PadRect { get { var b = Bounds; int h = PadHeight; return new Rect(b.X, b.Y + b.Height - h, b.Width, h); } }
+
+    // d-pad geometry: centre and arm size
+    (int Cx, int Cy, int C) DPadGeometry()
+    {
+        var r = PadRect;
+        int c = Math.Min(r.Height - 24, r.Width * 46 / 100) / 3;
+        return (r.X + 16 + c * 3 / 2, r.Y + r.Height / 2, c);
+    }
+
+    // the action buttons' circles, right to left
+    Rect ButtonRect(int i)
+    {
+        var r = PadRect;
+        int n = Pad!.Buttons.Count;
+        int d = Math.Min(Math.Min(r.Height * 40 / 100, r.Width * 22 / 100), 150);
+        int right = r.X + r.Width - 16, cy = r.Y + r.Height / 2;
+        if (!Pad.DPad)
+        {
+            // buttons only: a row across the middle
+            int gap = 18, total = n * d + (n - 1) * gap;
+            int x0 = r.X + (r.Width - total) / 2;
+            return new Rect(x0 + (n - 1 - i) * (d + gap), cy - d / 2, d, d);
+        }
+        if (n == 1) return new Rect(right - d - d / 4, cy - d / 2, d, d);
+        // two per column, staggered like a controller's A / B
+        int col = i / 2, row = i % 2;
+        int x = right - d - col * (d + 14) - (row == 0 ? 0 : d / 2);
+        int y = row == 0 ? cy - d + 4 : cy + 4;
+        if (n == 2) y = row == 0 ? cy - d * 3 / 4 : cy - d / 4;
+        if (n == 2) x = row == 0 ? right - d : right - d * 2 - 14;
+        return new Rect(x, y, d, d);
+    }
+
+    Rect PauseRect { get { var r = PadRect; return new Rect(r.X + r.Width / 2 - 26, r.Y + 8, 52, 34); } }
+
+    /// <summary>The key under a point of the controls: -1 none, 0 the pause button.</summary>
+    int PadKeyAt(int x, int y)
+    {
+        if (!PadVisible) return -1;
+        var r = PadRect;
+        if (x < r.X || y < r.Y || x >= r.X + r.Width || y >= r.Y + r.Height) return -1;
+        if (Pad!.PauseButton && Inside(PauseRect, x, y, 6)) return 0;
+        for (int i = 0; i < Pad.Buttons.Count; i++)
+        {
+            var b = ButtonRect(i);
+            int cx = b.X + b.Width / 2, cy = b.Y + b.Height / 2, rr = b.Width / 2 + 10;
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rr * rr) return Pad.Buttons[i].Key;
+        }
+        if (Pad.DPad)
+        {
+            var (px, py, c) = DPadGeometry();
+            int dx = x - px, dy = y - py;
+            // the whole disc around the cross counts; the dominant axis wins
+            if (dx * dx + dy * dy > c * c * 4) return -1;
+            if (Math.Abs(dx) < c / 4 && Math.Abs(dy) < c / 4) return -1;
+            bool vertical = Pad.Up != 0 && (Pad.Left == 0 || Math.Abs(dy) > Math.Abs(dx));
+            int k = vertical ? (dy < 0 ? Pad.Up : Pad.Down) : (dx < 0 ? Pad.Left : Pad.Right);
+            return k == 0 ? -1 : k;
+        }
+        return -1;
+    }
+
+    /// <summary>Where a finger presses `key` on the controls (0 = the pause button);
+    /// null when the controls are hidden or have no such key. Tests touch there.</summary>
+    public (int X, int Y)? PadPointOf(int key)
+    {
+        if (!PadVisible) return null;
+        if (key == 0) { if (!Pad!.PauseButton) return null; var p = PauseRect; return (p.X + p.Width / 2, p.Y + p.Height / 2); }
+        for (int i = 0; i < Pad!.Buttons.Count; i++)
+            if (Pad.Buttons[i].Key == key) { var b = ButtonRect(i); return (b.X + b.Width / 2, b.Y + b.Height / 2); }
+        if (!Pad.DPad || key == 0) return null;
+        var (cx, cy, c) = DPadGeometry();
+        if (key == Pad.Up) return (cx, cy - c);
+        if (key == Pad.Down) return (cx, cy + c);
+        if (key == Pad.Left) return (cx - c, cy);
+        if (key == Pad.Right) return (cx + c, cy);
+        return null;
+    }
+
+    static bool Inside(Rect r, int x, int y, int slop) => x >= r.X - slop && y >= r.Y - slop && x < r.X + r.Width + slop && y < r.Y + r.Height + slop;
+
+    void PadPress(int id, int key)
+    {
+        _padTouch.TryGetValue(id, out int old);
+        bool had = _padTouch.ContainsKey(id);
+        if (had && old == key) return;
+        if (had) PadRelease(id);
+        _padTouch[id] = key;
+        if (key == 0) { Paused = !Paused; Input.Clear(); }
+        else Input.Press(key);
+        InvalidateVisual();
+    }
+
+    void PadRelease(int id)
+    {
+        if (!_padTouch.TryGetValue(id, out int key)) return;
+        _padTouch.Remove(id);
+        // another finger may still hold the same key
+        if (key != 0 && !_padTouch.ContainsValue(key)) Input.Release(key);
+        InvalidateVisual();
+    }
+
+    protected override void OnTouch(TouchEventArgs e)
+    {
+        if (!_touched) { _touched = true; InvalidateMeasure(); }
+        switch (e.Action)
+        {
+            case TouchAction.Down:
+            {
+                int k = PadKeyAt(e.X, e.Y);
+                if (k < 0) break; // the field: the touch stays a pointer
+                Focus();
+                PadPress(e.Id, k);
+                e.Handled = true;
+                return;
+            }
+            case TouchAction.Move:
+                if (!_padTouch.TryGetValue(e.Id, out int held)) break;
+                // a thumb sliding over the d-pad changes direction; the pause button stays put
+                if (held != 0)
+                {
+                    int k = PadKeyAt(e.X, e.Y);
+                    if (k > 0) PadPress(e.Id, k); else if (k < 0) PadRelease(e.Id);
+                }
+                e.Handled = true;
+                return;
+            case TouchAction.Up:
+            case TouchAction.Cancel:
+                if (_padTouch.ContainsKey(e.Id)) { PadRelease(e.Id); e.Handled = true; return; }
+                break;
+        }
+        base.OnTouch(e);
+    }
+
+    protected override void OnGesture(GestureEventArgs e)
+    {
+        if (SwipeArrows && e.Kind == GestureKind.Swipe && Inside(FieldRect, e.X, e.Y, 0))
+        {
+            TapKey(e.Direction switch
+            {
+                SwipeDirection.Up => RawKey.Up,
+                SwipeDirection.Down => RawKey.Down,
+                SwipeDirection.Left => RawKey.Left,
+                _ => RawKey.Right,
+            });
+            e.Handled = true;
+            return;
+        }
+        base.OnGesture(e);
+    }
+
+    void DrawPad(DrawingContext dc)
+    {
+        var r = PadRect;
+        const int Fill = 0x183326, Down = 0x7CC4A4, Edge = 0x3E7A5C, Ink = 0xEAF6EE, InkDown = 0x0E1A14;
+        bool Held(int k) => _padTouch.ContainsValue(k);
+        if (Pad!.DPad)
+        {
+            var (cx, cy, c) = DPadGeometry();
+            dc.BlendRoundRect(new Rect(cx - c * 3 / 2 - 8, cy - c * 3 / 2 - 8, c * 3 + 16, c * 3 + 16), c * 3 / 2 + 8, 0x0E1A14, 120);
+            void Arm(int key, int x, int y, int dirX, int dirY)
+            {
+                if (key == 0) return;
+                var a = new Rect(x, y, c, c);
+                bool on = Held(key);
+                dc.FillRoundRect(a, c / 4, on ? Down : Fill);
+                dc.StrokeRoundRect(a, c / 4, Edge, 2);
+                // an arrow head: rows of a triangle pointing outwards
+                int mx = x + c / 2, my = y + c / 2, s = c / 5;
+                for (int i = 0; i <= s; i++)
+                {
+                    int half = i; // the tip first: row 0 is the point
+                    if (dirX == 0) dc.FillRect(new Rect(mx - half, my + (dirY < 0 ? i - s / 2 : s / 2 - i), half * 2 + 1, 1), on ? InkDown : Ink);
+                    else dc.FillRect(new Rect(mx + (dirX < 0 ? i - s / 2 : s / 2 - i), my - half, 1, half * 2 + 1), on ? InkDown : Ink);
+                }
+            }
+            Arm(Pad.Up, cx - c / 2, cy - c * 3 / 2, 0, -1);
+            Arm(Pad.Down, cx - c / 2, cy + c / 2, 0, 1);
+            Arm(Pad.Left, cx - c * 3 / 2, cy - c / 2, -1, 0);
+            Arm(Pad.Right, cx + c / 2, cy - c / 2, 1, 0);
+        }
+        for (int i = 0; i < Pad.Buttons.Count; i++)
+        {
+            var b = ButtonRect(i);
+            bool on = Held(Pad.Buttons[i].Key);
+            dc.Ellipse(b, on ? Down : Fill, true);
+            dc.Ellipse(b, Edge, false);
+            string label = Pad.Buttons[i].Label;
+            int tw = Fonts.Measure(label, 0);
+            dc.Text(b.X + (b.Width - tw) / 2, b.Y + b.Height / 2 - 8, label, on ? InkDown : Ink, 0);
+        }
+        if (Pad.PauseButton)
+        {
+            var p = PauseRect;
+            bool on = Paused;
+            dc.FillRoundRect(p, 10, on ? Down : Fill);
+            dc.StrokeRoundRect(p, 10, Edge, 1);
+            int ink = on ? InkDown : Ink;
+            if (on)
+            {
+                // a play triangle
+                int s = 8;
+                for (int i = 0; i <= s; i++) dc.FillRect(new Rect(p.X + 21 + i, p.Y + 17 - (s - i), 1, (s - i) * 2 + 1), ink);
+            }
+            else
+            {
+                dc.FillRect(new Rect(p.X + 19, p.Y + 9, 4, 16), ink);
+                dc.FillRect(new Rect(p.X + 29, p.Y + 9, 4, 16), ink);
+            }
         }
     }
 
@@ -322,8 +636,9 @@ public abstract class GameView : Control
         var f = FieldRect;
         dc.PushClip(f);
         Draw(dc, f);
-        if (Paused) Banner(dc, f, "Jeda", "P untuk lanjut");
+        if (Paused) Banner(dc, f, "Jeda", PadVisible && Pad!.PauseButton ? "Ketuk tombol jeda untuk lanjut" : "P untuk lanjut");
         dc.PopClip();
+        if (PadVisible) DrawPad(dc);
         Draws++;
         _fpsCount++;
         long now = Clock.Now;

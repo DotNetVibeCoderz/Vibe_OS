@@ -219,6 +219,8 @@ public static class RanjauApp
     {
         var best = new HighScores("RANJAU", load: !headless);
         var view = new RanjauView(seed == 0 ? (ulong)Clock.Now | 1 : seed, best);
+        // tap opens, a long press flags (OnHold); the pad only adds a new game
+        view.Pad = new TouchPad { DPad = false, PauseButton = false }.Button("Baru", RawKey.N);
         var status = new TextBlock() { Margin = new Thickness(4, 0, 4, 8) };
         void Refresh() => status.Text = "Ranjau " + view.Field.MineCount + "    Bendera " + view.Field.Flags + "    Waktu " + (int)view.Seconds + " dtk    (klik buka, tahan/F bendera, N baru)";
         view.Changed += Refresh;

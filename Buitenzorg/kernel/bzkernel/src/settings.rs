@@ -211,6 +211,7 @@ pub fn count(k: u64) -> u64 {
         key::OSK => OSK_NAMES.len() as u64,
         key::SHELL_MODE => 2,
         key::SHELL_PACK => crate::shellpack::count() as u64,
+        key::DEVICE_CLASS => crate::device::CLASSES.len() as u64,
         _ => 0,
     }
 }
@@ -250,6 +251,10 @@ pub fn get(k: u64) -> u64 {
         key::OSK => crate::osk::policy() as u64,
         key::SHELL_MODE => crate::shellpack::mode_setting(),
         key::SHELL_PACK => crate::shellpack::pack_setting(),
+        key::DEVICE_CLASS => {
+            let c = crate::device::class();
+            crate::device::CLASSES.iter().position(|k| *k == c).unwrap_or(0) as u64
+        }
         _ => INVAL,
     }
 }
@@ -341,6 +346,7 @@ pub fn label(k: u64, index: usize, detail: bool) -> Option<&'static str> {
         key::ICON_PACK if index == 0 => Some(if detail { "ikon asli Buitenzorg" } else { "bawaan" }),
         key::DEVICE_PROFILE if index == 0 => Some(if detail { "dipilih dari ukuran layar dan input" } else { "otomatis" }),
         key::DEVICE_PROFILE => crate::device::CLASSES.get(index - 1).map(|c| if detail { c.label() } else { c.name() }),
+        key::DEVICE_CLASS => crate::device::CLASSES.get(index).map(|c| if detail { c.label() } else { c.name() }),
         key::ORIENTATION => crate::device::ORIENTATIONS.get(index).map(|o| if detail { "orientasi layar yang diinginkan" } else { *o }),
         key::OSK => OSK_NAMES.get(index).map(|(n, d)| if detail { *d } else { *n }),
         key::SHELL_MODE => ["otomatis", "manual"].get(index).map(|n| {

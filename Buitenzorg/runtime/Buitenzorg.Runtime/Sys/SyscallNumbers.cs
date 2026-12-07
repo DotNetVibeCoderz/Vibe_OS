@@ -460,6 +460,8 @@ public static class SettingKey
     public const ulong Osk = 17;
     public const ulong ShellMode = 18;
     public const ulong ShellPack = 19;
+    /// <summary>The device class in force (read only): desktop, tablet, phone, tv, watch, hmi.</summary>
+    public const ulong DeviceClass = 20;
 }
 
 /// <summary>Queries of <see cref="SyscallNumbers.HwBoard"/>.</summary>

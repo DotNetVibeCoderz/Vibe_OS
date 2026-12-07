@@ -224,6 +224,7 @@ public static class LabirinApp
     {
         var maze = new Maze(seed == 0 ? (ulong)Clock.Now | 1 : seed);
         var view = new LabirinView(maze);
+        view.Pad = TouchPad.Arrows().Button("OK", RawKey.Enter);
         var best = new HighScores("LABIRIN", load: !headless);
         var status = new TextBlock("") { Margin = new Thickness(4, 0, 4, 8) };
         void Refresh() => status.Text = "Bunga " + view.Game.Taken + "/" + Maze.Flowers + (view.Game.GateOpen ? "   - gerbang terbuka di dinding timur!" : "") + "    Waktu " + (int)view.Game.Time + " dtk    (panah/WASD, A/D geser, P jeda)";

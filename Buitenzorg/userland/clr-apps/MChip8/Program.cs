@@ -253,6 +253,8 @@ public sealed class Chip8App
     public Chip8App(bool headless)
     {
         View = new Chip8View(new Chip8((ulong)Clock.Now | 1));
+        // CHIP-8 programs steer with 2 / 4 / 6 / 8 and act with 5
+        View.Pad = new TouchPad { Up = RawKey.D2, Down = RawKey.S, Left = RawKey.Q, Right = RawKey.E }.Button("5", RawKey.W).Button("0", RawKey.X);
         Scan();
         _list = new ListBox { ItemsSource = Names, Width = 150 };
         _list.SelectionChanged += l => { if (l.SelectedIndex >= 0) Open(l.SelectedIndex); };

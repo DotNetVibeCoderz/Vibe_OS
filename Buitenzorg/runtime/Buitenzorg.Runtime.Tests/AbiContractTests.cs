@@ -117,6 +117,7 @@ public class AbiContractTests
         Assert.Equal(17ul, SettingKey.Osk);
         Assert.Equal(18ul, SettingKey.ShellMode);
         Assert.Equal(19ul, SettingKey.ShellPack);
+        Assert.Equal(20ul, SettingKey.DeviceClass);
         Assert.Equal(9ul, PointerEvent.TouchDown);
         Assert.Equal(12ul, PointerEvent.TouchCancel);
         Assert.Equal(13ul, PointerEvent.Gesture);

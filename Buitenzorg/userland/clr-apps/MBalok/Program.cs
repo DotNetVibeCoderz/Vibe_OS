@@ -230,6 +230,8 @@ public static class BalokApp
     {
         var best = new HighScores("BALOK", load: !headless);
         var view = new BalokView(seed == 0 ? (ulong)Clock.Now | 1 : seed, best);
+        view.Pad = TouchPad.Arrows().Button("Jatuh", RawKey.Space).Button("Putar", RawKey.X);
+        view.SwipeArrows = true;
         var status = new TextBlock("Panah: geser, Atas/X: putar, Bawah: cepat, Spasi: jatuhkan, P: jeda") { Margin = new Thickness(4, 0, 4, 8) };
         var w = GameHost.Build("Balok", view, 400, 520, status, headless);
         if (!headless) view.Start();

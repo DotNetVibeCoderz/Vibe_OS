@@ -29,10 +29,10 @@ public static class Settings
     public const int ThemeKey = 0, WallpaperKey = 1, ScreensaverKey = 2, ScreensaverDelayKey = 3, AnimationsKey = 4, LargeCursorKey = 5,
         TimeZoneKey = 6, LanguageKey = 7, Clock24HourKey = 8, ClockKey = 9, UiFontKey = 10, MonoFontKey = 11,
         ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16, OskKey = 17,
-        ShellModeKey = 18, ShellPackKey = 19;
+        ShellModeKey = 18, ShellPackKey = 19, DeviceClassKey = 20;
 
     static bool _sim;
-    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0 };
+    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0 };
     static long _simAdjust;
     static readonly string[][] SimNames =
     {
@@ -53,6 +53,7 @@ public static class Settings
         new[] { "otomatis", "selalu", "tidak pernah" },
         new[] { "otomatis", "manual" },
         new[] { "kebun", "kebun-tablet", "kebun-saku", "taman", "kios" },
+        new[] { "desktop", "tablet", "phone", "tv", "watch", "hmi" },
     };
     static readonly int[] SimZoneMinutes = { 420, 480, 540, 0, 480, 420, 540, 600, 330, 240, 60, -300 };
 
@@ -72,6 +73,7 @@ public static class Settings
 
     public static bool Set(int key, int value)
     {
+        if (key == DeviceClassKey) return false; // read only
         if (_sim)
         {
             if (key < 0 || key >= SimValues.Length) return false;
@@ -141,6 +143,16 @@ public static class Settings
         get => Get(ShellPackKey);
         set { if (Set(ShellPackKey, value) && _sim) SimValues[ShellModeKey] = 1; }
     }
+
+    public const int Desktop = 0, Tablet = 1, Phone = 2, Tv = 3, Watch = 4, Hmi = 5;
+    /// <summary>The device class in force (read only): <see cref="Desktop"/>, <see cref="Tablet"/>,
+    /// <see cref="Phone"/> ... -- what <see cref="DeviceProfile"/>, a boot override or the automatic
+    /// rules decided. A kernel without the setting reads as a desktop.</summary>
+    public static int DeviceClass { get { int v = Get(DeviceClassKey); return v < 0 || v > Hmi ? Desktop : v; } }
+    /// <summary>A phone or a tablet: touch first, no keyboard to count on.</summary>
+    public static bool IsHandheld { get { int c = DeviceClass; return c == Phone || c == Tablet; } }
+    /// <summary>Off the device: pretend to be another class (tests of adaptive layouts).</summary>
+    public static void SimulateDeviceClass(int c) { _ = Get(ThemeKey); if (_sim) SimValues[DeviceClassKey] = c; }
 }
 
 /// <summary>Date, time and region: the time zone, the interface language, 12/24-hour clock,

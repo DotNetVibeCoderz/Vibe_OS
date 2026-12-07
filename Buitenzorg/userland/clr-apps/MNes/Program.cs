@@ -171,7 +171,7 @@ public sealed class NesView : GameView
 public sealed class NesApp
 {
     public Window W { get; }
-    public readonly NesView View = new NesView();
+    public readonly NesView View = new NesView { Pad = TouchPad.Arrows().Button("A", RawKey.X).Button("B", RawKey.Z).Button("Start", RawKey.Enter).Button("Select", RawKey.Space) };
     public readonly List<string> Paths = new List<string>();
     public readonly List<string> Names = new List<string>();
     readonly ListBox _list;

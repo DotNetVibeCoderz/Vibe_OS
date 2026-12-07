@@ -275,7 +275,7 @@ public static class RuangApp
         var w = new Window("Ruang 3D", 720, 540, headless);
         var garden = new Garden();
         var view = new Viewport3D(garden);
-        var status = new TextBlock("") { Margin = new Thickness(0, 8, 0, 0) }.WithClass("faint");
+        var status = new TextBlock("") { Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap }.WithClass("faint");
         var play = new ToggleButton("Jeda") { IsChecked = true };
         var wire = new ToggleButton("Rangka");
         var fog = new ToggleButton("Kabut") { IsChecked = true };
@@ -344,8 +344,15 @@ public static class RuangApp
     public static Checks SelfTest()
     {
         var c = new Checks("Ruang 3D");
-        var (w, view, _, wire) = Build(headless: true);
+        var (w, view, status, wire) = Build(headless: true);
         var g = view.Garden;
+        // a narrow, upright screen: the long help line wraps instead of running off the edge
+        status.Text = "7 objek, 615 segitiga  ·  klik: pilih objek, seret / panah: putar kamera, W/S: dekat-jauh, Spasi: jeda, R: rangka, K: kabut";
+        w.Resize(360, 640);
+        w.UpdateLayout();
+        c.That(status.Bounds.Right <= 360 && status.Bounds.Height > 24, "upright: the help line wraps (" + status.Bounds.Width + "x" + status.Bounds.Height + ")");
+        w.Resize(720, 540);
+        w.UpdateLayout();
         var st = view.RenderScene();
         var r = view.Renderer!;
         bool sim = r.Device.IsSimulated;
