@@ -236,6 +236,18 @@ public static class NotesApp
             }
         };
 
+        // compact (a phone upright): the note list slides over the editor and
+        // closes again once a note is picked
+        bool compact = false;
+        w.Adaptive(sc =>
+        {
+            compact = sc == Window.Compact;
+            split.DisplayMode = compact ? SplitViewDisplayMode.Overlay : SplitViewDisplayMode.CompactInline;
+            split.IsPaneOpen = !compact;
+        });
+        list.SelectionChanged += _ => { if (compact && !syncing) split.IsPaneOpen = false; };
+        Split = split;
+
         vm.Load();
         ShowCurrent();
         Application.Current?.Apply(w);
@@ -243,6 +255,9 @@ public static class NotesApp
         editor.Focus();
         return (w, vm, editor, list);
     }
+
+    /// <summary>The list / editor split (tests: the phone layout).</summary>
+    public static SplitView? Split;
 
     static void ToggleTheme()
     {
@@ -302,6 +317,15 @@ public static class NotesApp
         c.That(editor.CaretIndex == 0 && editor.FirstVisibleLine == 15, "wheel scrolled the editor to line " + editor.FirstVisibleLine);
         w.RenderFrame();
         c.That(w.LastFrameOps > 20, "frame drew " + w.LastFrameOps + " ops");
+        // a phone held upright: the list slides over the editor, picking a note closes it
+        int cw = w.ClientWidth, ch = w.ClientHeight;
+        w.Resize(400, 780);
+        bool closed = Split != null && !Split.IsPaneOpen && Split.DisplayMode == SplitViewDisplayMode.Overlay;
+        Split!.IsPaneOpen = true;
+        list.SelectedIndex = list.SelectedIndex == 0 ? 1 : 0;
+        bool picked = !Split.IsPaneOpen;
+        w.Resize(cw, ch);
+        c.That(closed && picked && Split.IsPaneOpen && Split.DisplayMode == SplitViewDisplayMode.CompactInline, "phone layout: list over the editor, closes on pick; desktop layout back");
         // the close button / a shutdown (CLOSE event): the unsaved edit is written
         editor.Text = "simpan saat ditutup";
         string closePath = vm.Current!.Path;

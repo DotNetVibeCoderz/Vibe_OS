@@ -29,6 +29,15 @@ public sealed class AppManifest
     [JsonPropertyName("permissions")]
     public List<string> Permissions { get; set; } = [];
 
+    /// <summary>Devices the app is made for (desktop, tablet, phone, tv, watch, hmi); empty = every device.
+    /// The App Store on the device leaves out apps that do not fit it.</summary>
+    [JsonPropertyName("formFactors")]
+    public List<string> FormFactors { get; set; } = [];
+
+    /// <summary>Inputs the app works with (keyboard, pointer, touch, remote, gamepad, pen); empty = any.</summary>
+    [JsonPropertyName("input")]
+    public List<string> Input { get; set; } = [];
+
     /// <summary>system | dark | light | a theme id</summary>
     [JsonPropertyName("theme")]
     public string Theme { get; set; } = "system";
@@ -44,6 +53,12 @@ public sealed class AppManifest
         "camera", "microphone", "gallery",
         "audio", "devices", "system",
     ];
+
+    /// <summary>Known form factors (kernel pkg::form).</summary>
+    public static readonly string[] KnownFormFactors = ["desktop", "tablet", "phone", "tv", "watch", "hmi"];
+
+    /// <summary>Known inputs (kernel device::input).</summary>
+    public static readonly string[] KnownInputs = ["keyboard", "pointer", "touch", "remote", "gamepad", "pen"];
 
     public static AppManifest Load(string path)
         => Parse(File.ReadAllText(path));
@@ -71,6 +86,10 @@ public sealed class AppManifest
             problems.Add($"version: '{Version}' is not a valid version number");
         foreach (var p in Permissions.Where(p => !KnownPermissions.Contains(p)))
             problems.Add($"permissions: unknown permission '{p}'");
+        foreach (var f in FormFactors.Where(f => !KnownFormFactors.Contains(f)))
+            problems.Add($"formFactors: unknown device '{f}' (one of: {string.Join(", ", KnownFormFactors)})");
+        foreach (var i in Input.Where(i => !KnownInputs.Contains(i)))
+            problems.Add($"input: unknown input '{i}' (one of: {string.Join(", ", KnownInputs)})");
         return problems;
     }
 }

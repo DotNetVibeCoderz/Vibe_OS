@@ -92,6 +92,28 @@ public sealed partial class Window : Control
         InvalidateLayout();
         foreach (var p in _popups) PlacePopup(p);
         Resized?.Invoke();
+        int sc = SizeClass;
+        foreach (var a in _adaptive)
+            if (a.Last != sc) { a.Last = sc; a.Apply(sc); }
+    }
+
+    // ---- adaptive layouts (Sulur S8)
+
+    /// <summary>Width classes: Compact (a phone upright, a watch: &lt; 600 px), Medium
+    /// (&lt; 1000), Expanded (a desktop window, a tablet or TV landscape).</summary>
+    public const int Compact = 0, Medium = 1, Expanded = 2;
+    public int SizeClass => ClientWidth < 600 ? Compact : ClientWidth < 1000 ? Medium : Expanded;
+
+    sealed class AdaptiveRule { public Action<int> Apply = null!; public int Last; }
+    readonly List<AdaptiveRule> _adaptive = new();
+
+    /// <summary>Run <paramref name="apply"/> with the window's size class now and again
+    /// whenever a resize (maximize, rotation, a phone shell fitting the window) changes it.</summary>
+    public void Adaptive(Action<int> apply)
+    {
+        var r = new AdaptiveRule { Apply = apply, Last = SizeClass };
+        _adaptive.Add(r);
+        apply(r.Last);
     }
 
     public Control? Content
@@ -482,6 +504,8 @@ public sealed partial class Window : Control
         if (key == Keys.Tab) { MoveFocus(); return; }
         if (key == Keys.Escape && _popups.Count > 0) { ClosePopup(_popups[_popups.Count - 1]); return; }
         UnhandledKey?.Invoke(e);
+        // XY focus last: an app that wants the arrows keeps them
+        if (!e.Handled && XYFocus && (key == Keys.Up || key == Keys.Down || key == Keys.Left || key == Keys.Right)) MoveFocus(key);
     }
 
     internal void SetFocus(Control? c, bool keyboard)
@@ -511,6 +535,49 @@ public sealed partial class Window : Control
         int i = _focused == null ? -1 : order.IndexOf(_focused);
         SetFocus(order[(i + 1) % order.Count], true);
     }
+
+    /// <summary>XY focus (TV remotes, game pads, keyboards): an arrow key the focused
+    /// control did not use moves the focus to the nearest focusable control in that
+    /// direction. On by default; a game turns it off.</summary>
+    public bool XYFocus { get; set; } = true;
+
+    /// <summary>Move the focus in a direction (Keys.Up/Down/Left/Right). False when
+    /// nothing lies that way (the focus stays).</summary>
+    public bool MoveFocus(char direction)
+    {
+        Control root = _popups.Count > 0 ? _popups[_popups.Count - 1].Child : (Control?)_content ?? this;
+        var all = new List<Control>();
+        foreach (var d in root.Descendants())
+            if (d.Focusable && d.IsVisible && d.IsEffectivelyEnabled && !d.Bounds.IsEmpty && IsShown(d)) all.Add(d);
+        if (all.Count == 0) return false;
+        if (_focused == null || !all.Contains(_focused)) { SetFocus(all[0], true); return true; }
+        var f = _focused.Bounds;
+        Control? best = null;
+        long bestScore = long.MaxValue;
+        foreach (var c in all)
+        {
+            if (c == _focused) continue;
+            var b = c.Bounds;
+            int primary, perp;
+            bool overlap;
+            switch (direction)
+            {
+                case Keys.Right: primary = b.X - f.Right; overlap = b.Y < f.Bottom && b.Bottom > f.Y; perp = Gap(b.Y, b.Bottom, f.Y, f.Bottom); if (b.X + b.Width / 2 <= f.X + f.Width / 2) continue; break;
+                case Keys.Left: primary = f.X - b.Right; overlap = b.Y < f.Bottom && b.Bottom > f.Y; perp = Gap(b.Y, b.Bottom, f.Y, f.Bottom); if (b.X + b.Width / 2 >= f.X + f.Width / 2) continue; break;
+                case Keys.Down: primary = b.Y - f.Bottom; overlap = b.X < f.Right && b.Right > f.X; perp = Gap(b.X, b.Right, f.X, f.Right); if (b.Y + b.Height / 2 <= f.Y + f.Height / 2) continue; break;
+                default: primary = f.Y - b.Bottom; overlap = b.X < f.Right && b.Right > f.X; perp = Gap(b.X, b.Right, f.X, f.Right); if (b.Y + b.Height / 2 >= f.Y + f.Height / 2) continue; break;
+            }
+            // in line first, then near: a control straight ahead beats a closer one off to the side
+            long score = (overlap ? 0 : 1_000_000L) + Math.Max(0, primary) * 4L + perp * 3L;
+            if (score < bestScore) { bestScore = score; best = c; }
+        }
+        if (best == null) return false;
+        SetFocus(best, true);
+        best.BringIntoView();
+        return true;
+    }
+
+    static int Gap(int a0, int a1, int b0, int b1) => a1 <= b0 ? b0 - a1 : b1 <= a0 ? a0 - b1 : 0;
 
     static bool IsShown(Control c)
     {

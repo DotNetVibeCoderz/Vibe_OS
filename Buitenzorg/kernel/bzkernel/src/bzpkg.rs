@@ -54,6 +54,9 @@ pub struct Installed {
     pub perms: u32,
     /// What the manifest asked for.
     pub requested: u32,
+    /// `formFactors=` / `input=` (pkg::form bits, 0 = any).
+    pub forms: u8,
+    pub inputs: u8,
 }
 
 pub struct Archive {
@@ -67,6 +70,9 @@ pub struct Archive {
     pub files: Vec<(String, Vec<u8>)>,
     /// `permissions=` of the manifest.
     pub permissions: u32,
+    /// `formFactors=` / `input=` of the manifest (0 = any).
+    pub forms: u8,
+    pub inputs: u8,
 }
 
 static STATE: Mutex<Option<Vec<Installed>>> = Mutex::new(None);
@@ -354,6 +360,8 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
         entry: String::new(),
         files: Vec::new(),
         permissions: 0,
+        forms: 0,
+        inputs: 0,
     };
     for line in manifest.lines() {
         let Some((k, v)) = line.split_once('=') else { continue };
@@ -367,6 +375,8 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
             "description" => a.description = v,
             "entry" => a.entry = v.to_uppercase(),
             "permissions" => a.permissions = crate::perm::parse(&v).map_err(|_| "izin tidak dikenal di manifest (permissions=)")?,
+            "formFactors" | "formfactors" | "form_factors" => a.forms = crate::pkg::parse_forms(&v).map_err(|_| "perangkat tidak dikenal di manifest (formFactors=: desktop tablet phone tv watch hmi)")?,
+            "input" | "inputs" => a.inputs = crate::pkg::parse_inputs(&v).map_err(|_| "masukan tidak dikenal di manifest (input=: keyboard pointer touch remote gamepad pen)")?,
             _ => {}
         }
     }
@@ -428,6 +438,9 @@ fn with_state<R>(f: impl FnOnce(&mut Vec<Installed>) -> R) -> R {
                         // granted / requested permission bits (none for records from before them)
                         perms: rest.get(1).and_then(|v| u32::from_str_radix(v, 16).ok()).unwrap_or(0),
                         requested: rest.get(2).and_then(|v| u32::from_str_radix(v, 16).ok()).unwrap_or(0),
+                        // form factors / inputs (any, for records from before them)
+                        forms: rest.get(3).and_then(|v| u8::from_str_radix(v, 16).ok()).unwrap_or(0),
+                        inputs: rest.get(4).and_then(|v| u8::from_str_radix(v, 16).ok()).unwrap_or(0),
                     }),
                     _ => {}
                 }
@@ -446,7 +459,7 @@ fn save(state: &[Installed]) -> Result<(), &'static str> {
     }
     for p in state {
         text.push_str(&format!(
-            "pkg\t{}\t{}\t{}\t{}\t{}\t{}\t{:x}\t{:x}\n",
+            "pkg\t{}\t{}\t{}\t{}\t{}\t{}\t{:x}\t{:x}\t{:x}\t{:x}\n",
             p.name,
             p.version,
             p.title,
@@ -454,7 +467,9 @@ fn save(state: &[Installed]) -> Result<(), &'static str> {
             p.files.join(","),
             p.category,
             p.perms,
-            p.requested
+            p.requested,
+            p.forms,
+            p.inputs
         ));
     }
     crate::vfs::write(STATE_FILE, text.as_bytes())
@@ -650,6 +665,8 @@ fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), Strin
             // bz info; `bz perm` takes it back)
             perms: a.permissions,
             requested: a.permissions,
+            forms: a.forms,
+            inputs: a.inputs,
         };
         let upgraded = match previous {
             Some(i) => Some(core::mem::replace(&mut state[i], rec).version),
@@ -694,6 +711,12 @@ pub fn info_file(path: &str) -> Result<Vec<String>, String> {
     if !a.description.is_empty() {
         out.push(format!("  {}", a.description));
     }
+    out.push(format!(
+        "  perangkat: {}; masukan: {}{}",
+        crate::pkg::label(a.forms, &crate::pkg::form::NAMES),
+        crate::pkg::label(a.inputs, &crate::pkg::form::INPUTS),
+        if crate::pkg::fits(a.forms, a.inputs) { "" } else { " -- tidak cocok untuk perangkat ini" }
+    ));
     for (f, d) in &a.files {
         out.push(format!("  {:<12} {:>8} B", f, d.len()));
     }
@@ -757,6 +780,26 @@ pub fn self_test(dir: &str) -> Result<String, String> {
     let n = remove("bztest")?;
     if n != 1 || crate::vfs::stat("/disk/BZTEST.SH").is_ok() || find("bztest").is_some() {
         return Err(String::from("remove"));
+    }
+    // form factors: the manifest's formFactors= / input= are kept (state file
+    // round trip) and an unknown device name is refused
+    crate::pkg::forms_self_test().map_err(String::from)?;
+    let fv = build("name=bztform
+version=1
+formFactors=phone, tv
+input=touch,remote
+", &[("BZTFORM.TXT", b"x")]);
+    crate::vfs::write(file, &fv).map_err(|e| format!("write: {}", e))?;
+    install_file(file)?;
+    *STATE.lock() = None; // re-read PKGS.CFG
+    let kept = find("bztform").is_some_and(|p| p.forms == crate::pkg::form::PHONE | crate::pkg::form::TV && p.inputs == 4 | 8);
+    let _ = remove("bztform");
+    let bad_form = parse(&build("name=bztf2
+version=1
+formFactors=kulkas
+", &[("X.TXT", b"x")])).is_err();
+    if !kept || !bad_form {
+        return Err(format!("form factors: kept {} unknown refused {}", kept, bad_form));
     }
     // permissions: the manifest's become the grant; `bz perm` changes it;
     // an unknown id is refused; a launch target maps to its package

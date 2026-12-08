@@ -165,6 +165,8 @@ public sealed class PageView : Control
 public sealed class BrowserApp
 {
     public Window W { get; }
+    /// <summary>Toolbar buttons hidden on a phone (tests).</summary>
+    public Button[] NavExtras;
     public readonly PageView View = new PageView();
     readonly TextBox _address = new TextBox { Watermark = "Ketik alamat, mis. https://example.com" };
     readonly TextBlock _status = new TextBlock("");
@@ -226,6 +228,7 @@ public sealed class BrowserApp
     {
         _headless = headless;
         W = new Window("Peramban", 860, 600, headless);
+        NavExtras = Array.Empty<Button>();
         View.Pal = new Palette { Text = 0x1F2A24, Link = 0x1565C0, Heading = 0x1B4D2E, Muted = 0x6B7A71, Rule = 0xD5DDD8, Back = 0xFBFCF8 };
         View.LinkClicked += OnLink;
         _jsTimer.Tick += TickScripts;
@@ -241,10 +244,15 @@ public sealed class BrowserApp
         var nav = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 8, 0) };
         nav.Children.Add(new Button("<", _ => Back()).WithClass("subtle"));
         nav.Children.Add(new Button(">", _ => Forward()).WithClass("subtle"));
-        nav.Children.Add(new Button("Muat ulang", _ => Reload()).WithClass("subtle"));
-        nav.Children.Add(new Button("Beranda", _ => Navigate("about:home")).WithClass("subtle"));
-        nav.Children.Add(new Button("+ Tanda", _ => AddBookmark()).WithClass("subtle"));
-        nav.Children.Add(new Button("Tanda", _ => Navigate("about:bookmarks")).WithClass("subtle"));
+        var extras = new[]
+        {
+            new Button("Muat ulang", _ => Reload()).WithClass("subtle"),
+            new Button("Beranda", _ => Navigate("about:home")).WithClass("subtle"),
+            new Button("+ Tanda", _ => AddBookmark()).WithClass("subtle"),
+            new Button("Tanda", _ => Navigate("about:bookmarks")).WithClass("subtle"),
+        };
+        foreach (var b in extras) nav.Children.Add(b);
+        NavExtras = extras;
         bar.Children.Add(nav.DockTo(Dock.Left));
         bar.Children.Add(new Button("Buka", _ => Navigate(Normalize(_address.Text))).WithClass("accent").DockTo(Dock.Right));
         _address.Margin = new Thickness(0, 0, 8, 0);
@@ -264,6 +272,9 @@ public sealed class BrowserApp
         View.Margin = new Thickness(0, 0, 0, 6);
         root.Children.Add(View);
         W.Content = root;
+        // compact (a phone upright): back / forward and the address only; the
+        // rest is on the home page (about:home) and the bookmarks page
+        W.Adaptive(sc => { foreach (var b in extras) b.IsVisible = sc != Window.Compact; });
         W.UnhandledKey += e =>
         {
             if (e.Key == Keys.F5) { Reload(); e.Handled = true; }
@@ -1155,6 +1166,15 @@ public sealed class BrowserApp
             && u.Resolve("//other.org/x")?.ToString() == "https://other.org/x", "relative links resolve");
         c.That(Encoding.ASCII.GetString(HttpClient.Dechunk(Encoding.ASCII.GetBytes("3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"))) == "abcde", "chunked decoding");
 
+        // a phone held upright: only back / forward + the address in the toolbar; and back
+        {
+            var ph = new BrowserApp(headless: true);
+            int cw = ph.W.ClientWidth, ch = ph.W.ClientHeight;
+            ph.W.Resize(400, 800);
+            bool hidden = Array.TrueForAll(ph.NavExtras, b => !b.IsVisible);
+            ph.W.Resize(cw, ch);
+            c.That(ph.NavExtras.Length == 4 && hidden && Array.TrueForAll(ph.NavExtras, b => b.IsVisible), "phone layout: compact toolbar, desktop toolbar back");
+        }
         // JavaScript: the host engine runs the page's scripts (off the device pages run none)
         {
             var app = new BrowserApp(headless: true) { Synchronous = true };

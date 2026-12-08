@@ -1,0 +1,11 @@
+{
+  "id": "com.example.watch",
+  "name": "Watch App",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "0.1.0",
+  "entry": "__NAME83__.DLL",
+  "formFactors": ["watch"],
+  "input": ["touch"],
+  "theme": "system"
+}

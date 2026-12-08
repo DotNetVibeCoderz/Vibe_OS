@@ -16,7 +16,7 @@ return args switch
     [] or ["help"] or ["--help"] or ["-h"] => Help(),
     ["version"] or ["--version"] => Version(),
     ["new", var template, var name] => NewProject(template, name),
-    ["new", ..] => Fail("usage: bz new <template> <name>   (templates: console-csharp, desktop-csharp, ai-csharp, game-csharp, widget-csharp, js-app, ts-app, python-app, ai-js, game-js, web-app, notes-web, minesweeper-csharp, utilities-csharp)"),
+    ["new", ..] => Fail("usage: bz new <template> <name>   (templates: console-csharp, desktop-csharp, ai-csharp, game-csharp, widget-csharp, js-app, ts-app, python-app, ai-js, game-js, web-app, notes-web, minesweeper-csharp, utilities-csharp, phone-csharp, tv-csharp, watch-csharp, kiosk-csharp)"),
     ["manifest", "validate", var path] => ValidateManifest(path),
     ["manifest", ..] => Fail("usage: bz manifest validate <path-to-app.manifest>"),
     ["pack", .. var rest] when rest.Length >= 1 => Pack(rest),
@@ -207,6 +207,8 @@ static int Pack(string[] args)
     string category = m.Type switch { "game" => "GAME", "widget" => "UTILITAS", "web" => "INTERNET", _ => "LAINNYA" };
     string manifest = $"name={name}\nversion={m.Version}\ntitle={m.Name}\nkind={m.Type}\ncategory={category}\nentry={entry ?? ""}\n"
         + (m.Permissions.Count == 0 ? "" : $"permissions={string.Join(",", m.Permissions)}\n")
+        + (m.FormFactors.Count == 0 ? "" : $"formFactors={string.Join(",", m.FormFactors)}\n")
+        + (m.Input.Count == 0 ? "" : $"input={string.Join(",", m.Input)}\n")
         + (string.IsNullOrWhiteSpace(depends) ? "" : $"depends={depends.Replace(" ", "")}\n");
     using var ms = new MemoryStream();
     using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))

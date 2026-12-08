@@ -23,8 +23,8 @@ public sealed class DeviceInfo
     // shell layouts
     public const int LayoutDesktop = 0, LayoutTablet = 1, LayoutSaku = 2, LayoutTaman = 3, LayoutKiosk = 4, LayoutUbin = 5,
         LayoutPda = 6, LayoutHub = 7, LayoutCards = 8, LayoutTv = 9, LayoutWatch = 10;
-    // input bits
-    public const int InputKeyboard = 1, InputPointer = 2, InputTouch = 4, InputPen = 8, InputGamepad = 16, InputRemote = 32, InputCrown = 64;
+    // input bits (bz_abi DeviceInfo::inputs)
+    public const int InputKeyboard = 1, InputPointer = 2, InputTouch = 4, InputRemote = 8, InputGamepad = 16, InputPen = 32;
 
     public int Generation, Class, Layout, Width, Height, WidthMm, HeightMm;
     public int SafeTop, SafeRight, SafeBottom, SafeLeft, Rotation, Inputs, Flags;

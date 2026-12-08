@@ -2670,7 +2670,9 @@ fn pkg_list(filter: Option<&str>) -> Vec<String> {
             }
         }
         let mark = if pkg::is_installed(p.name) { "[x]" } else { "[ ]" };
-        out.push(format!("{} {:<10} {:<7} {} ({})", mark, p.name, p.version, p.description, p.kind));
+        let (forms, inputs) = pkg::builtin_forms(p.name);
+        let fit = if pkg::fits(forms, inputs) { String::new() } else { format!(" -- tidak untuk {} ({})", crate::device::class().name(), pkg::label(forms, &pkg::form::NAMES)) };
+        out.push(format!("{} {:<10} {:<7} {} ({}){}", mark, p.name, p.version, p.description, p.kind, fit));
     }
     let files = crate::bzpkg::installed();
     if !files.is_empty() {

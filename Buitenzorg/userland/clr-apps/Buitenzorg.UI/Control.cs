@@ -69,6 +69,13 @@ public partial class Control : UIObject
     public bool Focusable { get; set; }
     /// <summary>Tab reaches this control's OnKeyDown (a code editor indents) instead of moving the focus.</summary>
     public bool AcceptsTab { get; set; }
+
+    /// <summary>Scroll every ScrollViewer around this control so it shows (XY focus).</summary>
+    public void BringIntoView()
+    {
+        for (var p = Parent; p != null; p = p.Parent)
+            if (p is ScrollViewer sv) sv.ScrollIntoView(this);
+    }
     public bool IsHitTestVisible { get; set; } = true;
     public bool ClipToBounds { get; set; }
     public Styles? Styles { get; set; }

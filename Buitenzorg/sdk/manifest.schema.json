@@ -31,6 +31,20 @@
       "uniqueItems": true,
       "default": []
     },
+    "formFactors": {
+      "type": "array",
+      "items": { "enum": ["desktop", "tablet", "phone", "tv", "watch", "hmi"] },
+      "uniqueItems": true,
+      "default": [],
+      "description": "Devices the app is made for; empty = every device. The App Store filters by it."
+    },
+    "input": {
+      "type": "array",
+      "items": { "enum": ["keyboard", "pointer", "touch", "remote", "gamepad", "pen"] },
+      "uniqueItems": true,
+      "default": [],
+      "description": "Inputs the app works with; empty = any."
+    },
     "theme": { "type": "string", "default": "system" }
   },
   "additionalProperties": false

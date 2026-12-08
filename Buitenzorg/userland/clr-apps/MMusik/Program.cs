@@ -105,6 +105,8 @@ public sealed class MusikApp
         root.Children.Add(_list);
         W.Content = root;
         W.UnhandledKey += e => { if (e.Key == ' ') { Toggle(); e.Handled = true; } };
+        // a tall window (a phone upright, maximized): the song list takes the extra height
+        W.Resized += () => _list.Height = Math.Max(190, W.ClientHeight - 330);
 
         Player.Ended += () => Step(1);
         _timer.Tick += Tick;
@@ -331,6 +333,12 @@ public sealed class MusikApp
             c.That(ok && sounded && og.Title == oggTitles[f] && Math.Abs(og.Duration - oggSecs[f]) < 0.3 && og.Info!.Rate == oggRates[f],
                 oggFiles[f] + " decoded: '" + og.Title + "', " + (int)og.Duration + " s at " + (og.Info == null ? 0 : og.Info.Rate) + " Hz, first sound after " + firstMs + " ms");
         }
+        // a phone held upright: the song list grows into the height; and back
+        int cw = app.W.ClientWidth, ch = app.W.ClientHeight, h0 = app._list.Height;
+        app.W.Resize(400, 800);
+        int tall = app._list.Height;
+        app.W.Resize(cw, ch);
+        c.That(tall == 470 && app._list.Height == Math.Max(190, ch - 330), "phone layout: song list " + h0 + " -> " + tall + " px tall");
         return c;
     }
 }

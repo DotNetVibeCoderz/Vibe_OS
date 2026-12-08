@@ -210,11 +210,15 @@ public static class CalcApp
 
         var keys = new Grid { ColumnDefinitions = "*,*,*,*", RowDefinitions = "*,*,*,*,*", ColumnSpacing = 8, RowSpacing = 8 };
         string[] layout = { "C", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "-", "1", "2", "3", "+", "0", ".", "<", "=" };
+        // a TV (or a watch) has no pointer: the keys take the focus and the
+        // remote's arrows move it (Buitenzorg.UI XY focus), OK presses
+        var dev = Buitenzorg.App.DeviceInfo.Current;
+        bool remote = dev.IsTv || dev.IsWatch;
         for (int i = 0; i < layout.Length; i++)
         {
             string k = layout[i];
             object face = k == "<" ? new Icon(IconKind.ChevronLeft, 14) : (object)k;
-            var b = new Button(face) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Focusable = false, Tag = k };
+            var b = new Button(face) { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, Focusable = remote, Tag = k };
             if (k == "=") b.Classes.Add("sun");
             else if (k == "÷" || k == "×" || k == "-" || k == "+") b.Classes.Add("op");
             else if (k == "C") b.Classes.Add("danger");
@@ -305,6 +309,23 @@ public static class CalcApp
             "upright: keys " + kw + "x" + kh + " at the bottom, display " + disp.Bounds.Height + " px tall");
         w.Resize(340, 470);
         w.UpdateLayout();
+        // on a TV the remote's arrows walk the keys (XY focus) and OK presses one
+        Buitenzorg.App.DeviceInfo.Simulate(Buitenzorg.App.DeviceInfo.Tv, 1920, 1080);
+        try
+        {
+            var (tw, tvm) = Build(headless: true);
+            tw.Resize(900, 700);
+            tw.UpdateLayout();
+            var five = Key(tw, "5");
+            five.Focus();
+            tw.SimulateKeys(Keys.Right.ToString());
+            bool right = tw.FocusedControl == Key(tw, "6");
+            tw.SimulateKeys(Keys.Down.ToString());
+            bool down = tw.FocusedControl == Key(tw, "3");
+            tw.SimulateKeys(Keys.Enter.ToString() + Keys.Up.ToString() + Keys.Up.ToString() + Keys.Left.ToString() + Keys.Enter);
+            c.That(right && down && tvm.Display == "38", "TV: arrows move the focus over the keys, OK presses (" + tvm.Display + ")");
+        }
+        finally { Buitenzorg.App.DeviceInfo.ResetSimulation(); }
         return c;
     }
 

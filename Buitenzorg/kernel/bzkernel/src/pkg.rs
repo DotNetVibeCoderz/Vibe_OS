@@ -74,6 +74,11 @@ pub fn list(out: &mut [bz_abi::PkgInfo]) -> usize {
         if n >= out.len() {
             break;
         }
+        // the App Store shows what fits this device (and whatever is installed)
+        let (forms, inputs) = builtin_forms(pkg.name);
+        if !is_installed(pkg.name) && !fits(forms, inputs) {
+            continue;
+        }
         let mut e = bz_abi::PkgInfo { name: [0; 24], category: [0; 16], installed: 0 };
         put(&mut e.name, pkg.name);
         put(&mut e.category, pkg.category);
@@ -158,5 +163,140 @@ pub fn remove(name: &str) -> Result<(), &'static str> {
         Ok(())
     } else {
         Err("not installed")
+    }
+}
+
+// ---------------------------------------------------------------- form factors (Sulur S8)
+
+/// Which devices a package is made for (manifest `formFactors=`) and which
+/// inputs it works with (`input=`): the App Store (PKG_LIST) and `bz list`
+/// leave out what does not fit this device, unless it is installed.
+pub mod form {
+    pub const DESKTOP: u8 = 1;
+    pub const TABLET: u8 = 2;
+    pub const PHONE: u8 = 4;
+    pub const TV: u8 = 8;
+    pub const WATCH: u8 = 16;
+    pub const HMI: u8 = 32;
+    pub const ALL: u8 = 63;
+    pub const NAMES: [(&str, u8); 6] = [("desktop", DESKTOP), ("tablet", TABLET), ("phone", PHONE), ("tv", TV), ("watch", WATCH), ("hmi", HMI)];
+    /// Input names (bits of `device::input`).
+    pub const INPUTS: [(&str, u8); 6] = [("keyboard", 1), ("pointer", 2), ("touch", 4), ("remote", 8), ("gamepad", 16), ("pen", 32)];
+}
+
+fn parse_bits(s: &str, names: &[(&str, u8)], all: u8) -> Result<u8, &'static str> {
+    let mut bits = 0u8;
+    for w in s.split(|c: char| c == ',' || c == ' ' || c == ';').map(str::trim).filter(|w| !w.is_empty()) {
+        let w = w.to_ascii_lowercase();
+        if w == "all" || w == "semua" || w == "*" {
+            bits |= all;
+            continue;
+        }
+        // "handheld" = phone + tablet, "mouse" = pointer, "dpad" = remote
+        let alias = match w.as_str() {
+            "handheld" => Some(form::PHONE | form::TABLET),
+            "mobile" => Some(form::PHONE),
+            "mouse" if names.len() == 6 && names[1].0 == "pointer" => Some(2),
+            "dpad" if names[3].0 == "remote" => Some(8),
+            _ => None,
+        };
+        match alias.or_else(|| names.iter().find(|(n, _)| *n == w).map(|(_, b)| *b)) {
+            Some(b) => bits |= b,
+            None => return Err("nama tidak dikenal"),
+        }
+    }
+    Ok(bits)
+}
+
+/// `formFactors=desktop, phone, tv` -> bits (0 = every device).
+pub fn parse_forms(s: &str) -> Result<u8, &'static str> {
+    parse_bits(s, &form::NAMES, form::ALL)
+}
+
+/// `input=touch, keyboard` -> bits (0 = any input).
+pub fn parse_inputs(s: &str) -> Result<u8, &'static str> {
+    parse_bits(s, &form::INPUTS, 63)
+}
+
+pub fn label(bits: u8, names: &[(&str, u8)]) -> String {
+    if bits == 0 {
+        return String::from("semua");
+    }
+    let v: Vec<&str> = names.iter().filter(|(_, b)| bits & b != 0).map(|(n, _)| *n).collect();
+    v.join(",")
+}
+
+/// The device class as a form bit.
+pub fn class_form(c: crate::device::Class) -> u8 {
+    use crate::device::Class::*;
+    match c {
+        Desktop => form::DESKTOP,
+        Tablet => form::TABLET,
+        Phone => form::PHONE,
+        Tv => form::TV,
+        Watch => form::WATCH,
+        Hmi => form::HMI,
+    }
+}
+
+/// Inputs a class has even before any was used (a phone has a touch screen
+/// before the first touch; a TV a remote).
+fn class_inputs(c: crate::device::Class) -> u8 {
+    use crate::device::{input::*, Class::*};
+    match c {
+        Desktop => KEYBOARD | POINTER,
+        Tablet | Phone | Watch | Hmi => TOUCH,
+        Tv => REMOTE | GAMEPAD,
+    }
+}
+
+/// Does a package with these form factors / inputs fit a device of class
+/// `c` that has seen `seen` inputs?
+pub fn fits_with(forms: u8, inputs: u8, c: crate::device::Class, seen: u8) -> bool {
+    let have = seen | class_inputs(c);
+    (forms == 0 || forms & class_form(c) != 0) && (inputs == 0 || inputs & have != 0)
+}
+
+/// ... this device.
+pub fn fits(forms: u8, inputs: u8) -> bool {
+    fits_with(forms, inputs, crate::device::class(), crate::device::facts().inputs)
+}
+
+/// Form factors / inputs of a built-in registry package: everything but a
+/// watch, unless the app is small enough for a wrist or needs more than a
+/// remote gives.
+pub fn builtin_forms(name: &str) -> (u8, u8) {
+    use form::*;
+    match name {
+        "clock" | "mmusik" | "mradio" => (ALL, 0),
+        "paint" | "mpaint" => (DESKTOP | TABLET | PHONE, 1 | 2 | 4 | 32),
+        "taskmgr" | "widget" | "webview" => (DESKTOP | TABLET, 0),
+        "mobrol" => (DESKTOP | TABLET | PHONE, 1 | 4),
+        "doom" => (DESKTOP | TABLET | PHONE | TV, 0),
+        _ => (ALL & !WATCH, 0),
+    }
+}
+
+/// Self-test of the form-factor rules (part of `BZPKG OK`).
+pub fn forms_self_test() -> Result<(), &'static str> {
+    use crate::device::{input, Class};
+    let ok = parse_forms("desktop, Phone;tv") == Ok(form::DESKTOP | form::PHONE | form::TV)
+        && parse_forms("") == Ok(0)
+        && parse_forms("handheld") == Ok(form::PHONE | form::TABLET)
+        && parse_forms("toaster").is_err()
+        && parse_inputs("touch,keyboard") == Ok(4 | 1)
+        && parse_inputs("all") == Ok(63)
+        && fits_with(0, 0, Class::Watch, 0)
+        && fits_with(form::PHONE, input::TOUCH, Class::Phone, 0)
+        && !fits_with(form::DESKTOP, 0, Class::Phone, input::TOUCH)
+        && !fits_with(0, input::KEYBOARD, Class::Tv, 0)
+        && fits_with(0, input::KEYBOARD, Class::Tv, input::KEYBOARD)
+        && !fits_with(builtin_forms("mruang").0, 0, Class::Watch, 0)
+        && fits_with(builtin_forms("clock").0, 0, Class::Watch, 0)
+        && label(form::PHONE | form::TV, &form::NAMES) == "phone,tv";
+    if ok {
+        Ok(())
+    } else {
+        Err("form factors / inputs")
     }
 }

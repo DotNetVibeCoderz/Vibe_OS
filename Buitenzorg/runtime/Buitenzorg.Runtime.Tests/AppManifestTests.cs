@@ -45,4 +45,20 @@ public class AppManifestTests
         Assert.Equal(m.Id, again.Id);
         Assert.Equal(m.Permissions, again.Permissions);
     }
+
+    [Fact]
+    public void FormFactorsAndInputs()
+    {
+        var m = AppManifest.Parse(SpecExample);
+        Assert.Empty(m.FormFactors);
+        m.FormFactors.AddRange(["phone", "tv"]);
+        m.Input.Add("remote");
+        Assert.Empty(m.Validate());
+        var again = AppManifest.Parse(m.ToJson());
+        Assert.Equal(m.FormFactors, again.FormFactors);
+        Assert.Equal(m.Input, again.Input);
+        m.FormFactors.Add("toaster");
+        m.Input.Add("mind");
+        Assert.Equal(2, m.Validate().Count);
+    }
 }

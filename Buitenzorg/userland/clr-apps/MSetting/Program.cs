@@ -75,6 +75,7 @@ public static class SettingsApp
         public ComboBox Profile = null!, Osk = null!;
         public ToggleSwitch ShellAuto = null!;
         public ListBox Shells = null!;
+        public Button Back = null!;
         public TextBlock ShellStatus = null!;
     }
 
@@ -517,15 +518,50 @@ public static class SettingsApp
             r.Children.Add(new TextBlock((string)o));
             return r;
         };
-        nav.SelectionChanged += l => { if (l.SelectedIndex >= 0) host.Child = pages[l.SelectedIndex].Item3; };
+        // compact (a phone upright): the page list fills the window; a page opens
+        // over it with a back button -- the list / detail pattern of phones
+        bool compact = false, showingPage = false;
+        var back = new Button(new TextBlock("< Semua pengaturan")) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 8), IsVisible = false }.WithClass("subtle");
+        var body = new DockPanel();
+        void Arrange()
+        {
+            body.Children.Clear();
+            back.IsVisible = compact && showingPage;
+            if (!compact)
+            {
+                nav.Width = 168;
+                body.Children.Add(nav.DockTo(Dock.Left));
+                host.Padding = new Thickness(16, 0, 0, 0);
+                body.Children.Add(host);
+            }
+            else if (showingPage)
+            {
+                host.Padding = new Thickness(0);
+                body.Children.Add(back.DockTo(Dock.Top));
+                body.Children.Add(host);
+            }
+            else
+            {
+                nav.Width = -1; // the whole width
+                body.Children.Add(nav);
+            }
+        }
+        nav.SelectionChanged += l =>
+        {
+            if (l.SelectedIndex < 0) return;
+            host.Child = pages[l.SelectedIndex].Item3;
+            if (compact && !showingPage) { showingPage = true; Arrange(); }
+        };
         nav.SelectedIndex = 0;
+        back.Click += _ => { showingPage = false; Arrange(); };
         parts.Nav = nav;
+        parts.Back = back;
 
         var root = new DockPanel { Margin = new Thickness(16) };
         root.Children.Add(Kit.Header("Sistem", "Pengaturan", IconKind.Gear, 0xD9B38C).DockTo(Dock.Top));
-        root.Children.Add(nav.DockTo(Dock.Left));
-        root.Children.Add(host);
+        root.Children.Add(body);
         w.Content = root;
+        w.Adaptive(sc => { compact = sc == Window.Compact; showingPage = false; Arrange(); });
         Application.Current?.Apply(w);
         w.UpdateLayout();
         return (w, parts);
@@ -623,6 +659,22 @@ public static class SettingsApp
         p.Nav.SelectedIndex = 5;
         w.RenderFrame();
         c.That(w.LastFrameOps > 30, "frame drew " + w.LastFrameOps + " ops");
+        // a phone held upright: the page list fills the window, a page opens over it with a back button
+        int cw = w.ClientWidth, ch = w.ClientHeight;
+        w.Resize(420, 800);
+        w.UpdateLayout();
+        bool listFull = p.Nav.Bounds.Width > 300 && !p.Back.IsVisible;
+        p.Nav.SelectedIndex = 1;
+        w.UpdateLayout();
+        bool page = p.Back.IsVisible && p.Nav.Parent == null;
+        w.SimulateClick(p.Back);
+        w.UpdateLayout();
+        bool backToList = !p.Back.IsVisible && p.Nav.Parent != null;
+        w.Resize(cw, ch);
+        w.UpdateLayout();
+        c.That(listFull && page && backToList && p.Nav.Bounds.Width == 168, "phone layout: list, page + back, list again; desktop layout restored");
+        var dev = Buitenzorg.App.DeviceInfo.Current;
+        c.That(dev.Width > 0 && dev.Height > 0 && dev.Brightness >= 5, "device: " + dev.ClassName + " " + dev.Width + "x" + dev.Height + (dev.HasBattery ? ", battery " + dev.Battery + " %" : ", mains power"));
         return c;
     }
 
