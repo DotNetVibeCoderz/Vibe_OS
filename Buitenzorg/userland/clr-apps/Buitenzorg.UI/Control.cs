@@ -398,6 +398,15 @@ public partial class Control : UIObject
     public void InvalidateVisual() => _root?.InvalidateVisual();
 
     // ---- layout
+    /// <summary>Large touch targets (setting TOUCH_MODE, Pengaturan > Perangkat): the
+    /// least height of a control a finger presses -- 0 = off. Set by each Window.</summary>
+    public static int TouchTarget;
+
+    /// <summary>Is this a control a finger presses (buttons, check boxes, combo boxes, list rows)?</summary>
+    protected virtual bool IsTouchTarget => false;
+
+    int MinH => IsTouchTarget && Height < 0 ? Math.Max(MinHeight, TouchTarget) : MinHeight;
+
     public void Measure(Size available)
     {
         if (_measureValid && _measureEpoch == FontEpoch && available.Width == _lastAvailable.Width && available.Height == _lastAvailable.Height) return;
@@ -411,12 +420,12 @@ public partial class Control : UIObject
         int aw = w >= 0 ? w : available.Width - m.Horizontal;
         int ah = h >= 0 ? h : available.Height - m.Vertical;
         aw = Math.Max(0, Math.Min(Math.Max(aw, MinWidth), MaxWidth));
-        ah = Math.Max(0, Math.Min(Math.Max(ah, MinHeight), MaxHeight));
+        ah = Math.Max(0, Math.Min(Math.Max(ah, MinH), MaxHeight));
         var s = MeasureOverride(new Size(aw, ah));
         int dw = w >= 0 ? w : s.Width;
         int dh = h >= 0 ? h : s.Height;
         dw = Math.Min(Math.Max(dw, MinWidth), MaxWidth);
-        dh = Math.Min(Math.Max(dh, MinHeight), MaxHeight);
+        dh = Math.Min(Math.Max(dh, MinH), MaxHeight);
         DesiredSize = new Size(dw + m.Horizontal, dh + m.Vertical);
     }
 
@@ -435,7 +444,7 @@ public partial class Control : UIObject
         int w = Width >= 0 ? Width : ha == HorizontalAlignment.Stretch ? inner.Width : Math.Min(dw, inner.Width);
         int h = Height >= 0 ? Height : va == VerticalAlignment.Stretch ? inner.Height : Math.Min(dh, inner.Height);
         w = Math.Min(Math.Max(w, MinWidth), MaxWidth);
-        h = Math.Min(Math.Max(h, MinHeight), MaxHeight);
+        h = Math.Min(Math.Max(h, MinH), MaxHeight);
         int x = inner.X, y = inner.Y;
         if (ha == HorizontalAlignment.Center) x += (inner.Width - w) / 2;
         else if (ha == HorizontalAlignment.Right) x += inner.Width - w;

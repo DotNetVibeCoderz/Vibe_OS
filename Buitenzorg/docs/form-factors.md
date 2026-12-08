@@ -100,9 +100,25 @@ crown/wheel scrolls; a swipe from the left edge goes back.
 ## 6. Kiosk / HMI
 
 The Kios shell runs one program and restarts it if it ends (`shell kiosk APP
-PIN`, Ctrl+Alt+Backspace + PIN to leave). Design for strangers: big buttons
-(88 px, more with `LargeTouchTargets`), no text entry where a choice will do,
-and go back to the start screen after a minute without a touch.
+PIN`, Ctrl+Alt+Backspace + PIN to leave). In `/disk/SHELL.CFG`:
+
+* `kiosk.allow=mfiles,mweb` -- **assigned access**: while the Kios is locked
+  only its program and these may start (PROC_SPAWN, the shell, deep links);
+  anything else is refused and logged.
+* `kiosk.watchdog=20` -- the **watchdog**: a program whose window leaves its
+  input unread this many seconds (it reads WIN_EVENT, then stops) is ended
+  and started again; 0 = off.
+
+**Headless** (`bz.headless=1`, or no display at all): no compositor; the Kios
+program and the services keep running and a line shell answers on the serial
+console (`bz> `).
+
+Design for strangers: big buttons (88 px; the "large touch targets" setting
+makes every Buitenzorg.UI button, combo box and list row at least 48 px), no
+text entry where a choice will do, and go back to the start screen after a
+minute without a touch. The Pi's official 7" display touch screen (FT5406,
+read through the firmware) feeds the same touch layer -- untested on a board
+so far.
 
 ## 7. Templates
 
@@ -126,4 +142,5 @@ qemu-system-aarch64 -M virt -cpu cortex-a72 -m 1G -kernel dist/kernel8.img \
 ```
 
 `bz.profile=tv bz.screen=1920x1080`, `bz.profile=watch bz.screen=454x454
-bz.round=1`. On a running system: `device`, `shell set NAME`, `shell why`.
+bz.round=1` (QEMU's ramfb wants rows of whole 16 bytes, so the width is
+rounded down to a multiple of 4: 452), `bz.profile=hmi bz.headless=1`. On a running system: `device`, `shell set NAME`, `shell why`.

@@ -348,4 +348,16 @@ pub fn boot_check() {
         Ok(s) => crate::println!("[kernel] MILESTONE: HANDHELD OK ({})", s),
         Err(e) => crate::println!("[kernel] hand-held self-test FAILED: {}", e),
     }
+    // Kios: the watchdog's measure + assigned access (open while not locked)
+    let kiosk = crate::wm::watchdog_self_test().and_then(|_| {
+        if crate::shellpack::launch_allowed("mcalc") && crate::shellpack::launch_name("/disk/MNOTES.DLL") == "mnotes" {
+            Ok(())
+        } else {
+            Err("assigned access refused a launch outside a Kios")
+        }
+    });
+    match kiosk {
+        Ok(()) => crate::println!("[kernel] MILESTONE: KIOSK OK (watchdog sees 25 s of unread input, reading resets it; assigned access open outside a locked Kios)"),
+        Err(e) => crate::println!("[kernel] Kios self-test FAILED: {}", e),
+    }
 }

@@ -422,6 +422,10 @@ pub struct Window {
     /// The close button queues a CLOSE event instead of destroying the
     /// window (WIN_CTL CLOSE_EVENTS): the program saves, then closes.
     pub close_events: bool,
+    /// The owner reads pointer events (WIN_EVENT) -- watched by the Kios watchdog.
+    pub reads_events: bool,
+    /// When (ms) the oldest unread event arrived; 0 = none waiting.
+    pub waiting_since: u64,
     /// A CLOSE event was sent and the window is still open: a second click
     /// on the close button destroys it anyway (a program that hangs).
     pub close_pending: bool,
@@ -442,6 +446,10 @@ fn pack_event(kind: u64, x: i32, y: i32, buttons: u64) -> u64 {
 impl Window {
     /// Queue a pointer event (64 at most; a move replaces a queued move).
     fn push_event(&mut self, ev: u64) {
+        if self.events.is_empty() {
+            // the Kios watchdog measures how long events wait unread
+            self.waiting_since = crate::arch::cpu::nanos() / 1_000_000;
+        }
         let kind = ev >> 56;
         if kind == bz_abi::pointer_event::MOVE {
             if let Some(last) = self.events.back_mut() {
@@ -1457,6 +1465,56 @@ pub fn focus_title(title: &str) {
 }
 
 /// True if process `owner` still has at least one window.
+/// The longest time (ms) a window of `owner` that reads its events (WIN_EVENT)
+/// has left them unread -- a hung program (the Kios watchdog). 0 = answering.
+pub fn unanswered_ms(owner: u64) -> u64 {
+    let now = crate::arch::cpu::nanos() / 1_000_000;
+    let guard = WM.lock();
+    let Some(wm) = guard.as_ref() else { return 0 };
+    wm.windows
+        .iter()
+        .filter(|w| w.owner == owner && w.reads_events && w.waiting_since != 0 && !w.events.is_empty())
+        .map(|w| now.saturating_sub(w.waiting_since))
+        .max()
+        .unwrap_or(0)
+}
+
+/// Self-test of the Kios watchdog's measure: a window whose program reads
+/// its events counts as unanswered once events wait; reading resets it.
+pub fn watchdog_self_test() -> Result<(), &'static str> {
+    const FAKE: u64 = 0xFFFF_0001;
+    let id = create_app_window("watchdog", 120, 80);
+    if id == 0 {
+        return Err("no window system");
+    }
+    let now = crate::arch::cpu::nanos() / 1_000_000;
+    {
+        let mut g = WM.lock();
+        let w = g.as_mut().and_then(|wm| wm.windows.iter_mut().find(|w| w.id == id)).ok_or("window")?;
+        w.owner = FAKE;
+        w.push_event(bz_abi::pointer_event::MOVE << 56);
+    }
+    // not yet a reader: never counted (a program that does not use WIN_EVENT)
+    let quiet = unanswered_ms(FAKE) == 0;
+    let _ = take_event(id, FAKE);
+    {
+        let mut g = WM.lock();
+        let w = g.as_mut().and_then(|wm| wm.windows.iter_mut().find(|w| w.id == id)).ok_or("window")?;
+        w.push_event(bz_abi::pointer_event::MOVE << 56);
+        w.waiting_since = now.saturating_sub(25_000);
+    }
+    let hung = unanswered_ms(FAKE) >= 20_000;
+    let _ = take_event(id, FAKE);
+    let answered = unanswered_ms(FAKE) == 0;
+    close(id);
+    match (quiet, hung, answered) {
+        (true, true, true) => Ok(()),
+        (false, _, _) => Err("a window whose program never read events counted"),
+        (_, false, _) => Err("25 s of unread events not seen"),
+        _ => Err("reading did not reset the wait"),
+    }
+}
+
 pub fn has_windows(owner: u64) -> bool {
     WM.lock().as_ref().map(|wm| wm.windows.iter().any(|w| w.owner == owner)).unwrap_or(false)
 }
@@ -1799,6 +1857,8 @@ pub fn create_window(title: &str, x: i32, y: i32, w: i32, h: i32, lines: &[&str]
         caret: None,
         resizable: false,
         close_events: false,
+        reads_events: false,
+        waiting_since: 0,
         close_pending: false,
         touch: false,
         text_input: 0,
@@ -1936,6 +1996,8 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
             caret: None,
             resizable: false,
             close_events: false,
+        reads_events: false,
+        waiting_since: 0,
             close_pending: false,
             touch: false,
             text_input: 0,
@@ -1975,6 +2037,8 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
         caret: None,
         resizable: false,
         close_events: false,
+        reads_events: false,
+        waiting_since: 0,
         close_pending: false,
         touch: false,
         text_input: 0,
@@ -4936,7 +5000,11 @@ pub fn take_event(id: u32, owner: u64) -> Option<u64> {
     let mut guard = WM.lock();
     let wm = guard.as_mut()?;
     let w = wm.windows.iter_mut().find(|w| w.id == id && w.owner == owner)?;
-    Some(w.events.pop_front().unwrap_or(0))
+    w.reads_events = true;
+    let ev = w.events.pop_front().unwrap_or(0);
+    // the program is reading: what still waits, waits from now
+    w.waiting_since = if w.events.is_empty() { 0 } else { crate::arch::cpu::nanos() / 1_000_000 };
+    Some(ev)
 }
 
 /// The (outer width, outer height) of a window whose client area is

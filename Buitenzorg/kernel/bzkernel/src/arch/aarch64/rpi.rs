@@ -384,7 +384,7 @@ fn screen_arg(args: &[u8]) -> Option<(u32, u32)> {
     let v = s.trim_end_matches('\0').split_whitespace().find_map(|a| a.strip_prefix("bz.screen="))?;
     let (w, h) = v.split_once('x')?;
     let (w, h) = (w.parse::<u32>().ok()?, h.parse::<u32>().ok()?);
-    ((160..=3840).contains(&w) && (160..=3840).contains(&h)).then_some((w & !7, h))
+    ((160..=3840).contains(&w) && (160..=3840).contains(&h)).then_some((w & !3, h)) // ramfb rows must be 16-byte multiples (QEMU): 454 -> 452
 }
 
 /// The fw_cfg DMA request block followed by the ramfb configuration (big-endian).

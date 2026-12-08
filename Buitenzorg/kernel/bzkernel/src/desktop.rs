@@ -64,6 +64,11 @@ pub fn run() -> ! {
     }
     crate::display::poll();
     let (mut w, mut h) = framebuffer::dimensions().unwrap_or((0, 0));
+    // headless (an HMI box with no screen, or `bz.headless`): no compositor,
+    // a shell on the serial console, the Kios program kept running
+    if w == 0 || headless_requested() {
+        run_headless(w == 0);
+    }
     // Lay the session out: the terminal on the left, the welcome card and the
     // notes stacked on the right, nothing overlapping; the terminal has focus.
     if w != 0 {
@@ -94,6 +99,12 @@ pub fn run() -> ! {
     }
     mouse::set_bounds(w, h);
     crate::touch::set_screen(w, h);
+    // a phone / watch / TV shell starts on its home screen, not on the
+    // session's terminal (which stays one tap away in recent apps)
+    if !matches!(crate::shellpack::active().layout, crate::shellpack::Layout::Desktop | crate::shellpack::Layout::Tablet | crate::shellpack::Layout::Kiosk) {
+        wm::shell_poll();
+        wm::go_home_now();
+    }
     crate::boot::phase("layout");
     let mut back: alloc::vec::Vec<u32> = alloc::vec![0u32; w * h];
     let mut last_packets = u64::MAX;
@@ -141,6 +152,9 @@ pub fn run() -> ! {
         virtio::input::poll();
         // USB HID keyboards / mice (roadmap R4).
         crate::usb::poll();
+        // the Pi's official touch display (polled; nothing when absent)
+        #[cfg(target_arch = "aarch64")]
+        crate::platform::virt::ft5406::poll();
         // a trial boot of a new Pi kernel stays alive while this loop runs
         #[cfg(target_arch = "aarch64")]
         crate::platform::virt::tryboot::feed();
@@ -472,6 +486,78 @@ pub fn run() -> ! {
     }
 }
 
+/// `bz.headless=1` (boot argument / fw_cfg `opt/buitenzorg/headless`): run without the desktop even when
+/// a display exists (a box whose screen is someone else's, a server).
+pub fn headless_requested() -> bool {
+    crate::bootmode::arg("headless").is_some_and(|v| v != "0" && v != "off")
+}
+
+/// The headless loop: the services the desktop loop keeps alive (USB, audio,
+/// bz-link, SSH, crash reports, the Kios program and its watchdog) plus a
+/// line shell on the serial console. Nothing is composed.
+fn run_headless(no_display: bool) -> ! {
+    println!(
+        "[desktop] headless mode ({}): shell on the serial console, Kios program kept running",
+        if no_display { "no display" } else { "bz.headless" }
+    );
+    println!("[kernel] MILESTONE: HEADLESS OK");
+    let mut line = alloc::string::String::new();
+    let mut kiosk_pid = 0u64;
+    let mut last_kiosk = 0u64;
+    serial_out("bz> ");
+    loop {
+        if task::user_work_pending() {
+            task::yield_now();
+        } else {
+            task::idle_halt();
+        }
+        crate::usb::poll();
+        #[cfg(target_arch = "x86_64")]
+        crate::audio::poll();
+        #[cfg(not(target_arch = "x86_64"))]
+        crate::audio::stream_pump();
+        crate::deploy::poll();
+        crate::crash::flush();
+        crate::ssh::poll();
+        let now = interrupts::ticks();
+        if now.saturating_sub(last_kiosk) >= 55 {
+            last_kiosk = now;
+            kiosk_keepalive(&mut kiosk_pid);
+        }
+        for _ in 0..64 {
+            let Some(b) = crate::serial::read_byte() else { break };
+            match b {
+                b'\r' | b'\n' => {
+                    serial_out("\r\n");
+                    let cmd = core::mem::take(&mut line);
+                    if !cmd.trim().is_empty() {
+                        for l in crate::shell::run(cmd.trim()).0 {
+                            serial_out(&l);
+                            serial_out("\r\n");
+                        }
+                    }
+                    serial_out("bz> ");
+                }
+                0x08 | 0x7F => {
+                    if line.pop().is_some() {
+                        serial_out("\x08 \x08");
+                    }
+                }
+                0x20..=0x7E if line.len() < 512 => {
+                    line.push(b as char);
+                    let buf = [b];
+                    serial_out(core::str::from_utf8(&buf).unwrap_or(""));
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+fn serial_out(t: &str) {
+    crate::serial::_print(format_args!("{}", t));
+}
+
 /// The volume before Mute silenced it (0 = not muted).
 static MUTED_FROM: spin::Mutex<u32> = spin::Mutex::new(0);
 
@@ -483,7 +569,16 @@ fn kiosk_keepalive(pid: &mut u64) {
         *pid = 0;
         return;
     };
-    if *pid != 0 && process::is_alive(*pid) {
+    if *pid != 0 && *pid != u64::MAX && process::is_alive(*pid) {
+        // the watchdog: a program that left its window's input unread this
+        // long hangs -- end it; the next round starts it again
+        let limit = crate::shellpack::kiosk_watchdog_ms();
+        let waited = wm::unanswered_ms(*pid);
+        if limit != 0 && waited >= limit {
+            println!("[shell] kios: {} not responding for {} s: restarted (watchdog)", app, waited / 1000);
+            crate::app::kill(*pid);
+            crate::notify::post("kios", "Kios", "Program tidak merespons dan dimulai ulang");
+        }
         return;
     }
     match crate::app::spawn_named(&app) {

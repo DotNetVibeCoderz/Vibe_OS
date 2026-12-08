@@ -128,6 +128,7 @@ public sealed class Label : ContentControl
 
 public class Button : ContentControl
 {
+    protected override bool IsTouchTarget => true;
     public static readonly StyledProperty<ICommand?> CommandProperty = UIProperties.Register<ICommand?>("Command", null);
 
     public event Action<Button>? Click;

@@ -312,6 +312,11 @@ pub fn llm_self_test() {
 }
 
 pub fn spawn_with_args(target: &str, args: &str) -> Result<u64, &'static str> {
+    // a locked Kios runs its program (and what it allows) only: assigned access
+    if !crate::shellpack::launch_allowed(target) {
+        crate::println!("[shell] kios: '{}' refused (assigned access; kiosk.allow= in /disk/SHELL.CFG)", target);
+        return Err("Kios: program ini tidak diizinkan");
+    }
     // What the program may do: a package's program gets the package's grant
     // (`perm.rs`), narrowed to what the caller itself may do.
     let pkg = crate::bzpkg::package_of(target);

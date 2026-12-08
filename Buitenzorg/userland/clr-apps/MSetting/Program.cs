@@ -673,6 +673,17 @@ public static class SettingsApp
         w.Resize(cw, ch);
         w.UpdateLayout();
         c.That(listFull && page && backToList && p.Nav.Bounds.Width == 168, "phone layout: list, page + back, list again; desktop layout restored");
+        // large touch targets: a plain button grows to 48 px; restored after
+        bool largeWas = AppSettings.LargeTouchTargets;
+        AppSettings.LargeTouchTargets = true;
+        var tw = new Window("touch", 300, 200, headless: true);
+        var tb = new Button("OK") { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
+        tw.Content = tb;
+        tw.UpdateLayout();
+        int big = tb.Bounds.Height;
+        AppSettings.LargeTouchTargets = largeWas;
+        Control.TouchTarget = largeWas ? 48 : 0;
+        c.That(big >= 48, "large touch targets: a button is " + big + " px tall");
         var dev = Buitenzorg.App.DeviceInfo.Current;
         c.That(dev.Width > 0 && dev.Height > 0 && dev.Brightness >= 5, "device: " + dev.ClassName + " " + dev.Width + "x" + dev.Height + (dev.HasBattery ? ", battery " + dev.Battery + " %" : ", mains power"));
         return c;

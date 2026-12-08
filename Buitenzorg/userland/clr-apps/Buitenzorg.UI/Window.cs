@@ -64,6 +64,8 @@ public sealed partial class Window : Control
     {
         ClientWidth = width;
         ClientHeight = height;
+        // the user's "large touch targets" (a kiosk, a shaky hand): buttons and rows >= 48 px
+        try { Control.TouchTarget = Buitenzorg.App.Settings.LargeTouchTargets ? 48 : 0; } catch { }
         SetValue(TitleProperty, title);
         _id = headless ? 0 : Native.WinCreateEx(title, width, height, 1);
         if (!headless && _id == 0) throw new InvalidOperationException("Buitenzorg.UI: no desktop to open a window on");

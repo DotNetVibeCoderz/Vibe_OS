@@ -96,6 +96,7 @@ public class ItemsControl : Control
 
 public class ListBoxItem : ContentControl
 {
+    protected override bool IsTouchTarget => true;
     public bool IsSelected { get => PseudoClasses.Contains(":selected"); internal set => SetPseudo(":selected", value); }
 
     public override void Render(DrawingContext dc)
@@ -215,6 +216,7 @@ public sealed class ComboBoxDropDown : Border { }
 /// <summary>A closed button showing the selection; opens a list in a popup (Avalonia ComboBox).</summary>
 public sealed class ComboBox : Control
 {
+    protected override bool IsTouchTarget => true;
     public static readonly StyledProperty<int> SelectedIndexProperty = UIProperties.Register("SelectedIndex", -1);
     readonly List<object> _items = new List<object>();
     Popup? _popup;

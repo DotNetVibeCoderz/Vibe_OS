@@ -434,6 +434,19 @@ impl Wm {
         (x0 + 124 * (i as i32 % cols), y0 + 112 * (i as i32 / cols), 124, 112)
     }
 
+/// Quick settings in the shade: quiet, theme, rotation, brightness, Settings.
+pub(super) const SHADE_TILES: usize = 5;
+
+/// The brightness tile's steps: 100 -> 70 -> 40 -> 20 -> 100.
+pub(super) fn next_brightness(now: u32) -> u32 {
+    match now {
+        n if n > 70 => 70,
+        n if n > 40 => 40,
+        n if n > 20 => 20,
+        _ => 100,
+    }
+}
+
     fn shade_rect(&self) -> (i32, i32, i32, i32) {
         let w = self.width.min(560);
         let h = (self.height * 7 / 10).max(260);
@@ -442,8 +455,8 @@ impl Wm {
 
     fn shade_tile(&self, i: usize) -> (i32, i32, i32, i32) {
         let (x, y, w, _) = self.shade_rect();
-        let tw = (w - 24 - 2 * 10) / 3;
-        (x + 12 + i as i32 * (tw + 10), y + STATUS_H + 72, tw, 64)
+        let tw = (w - 24 - (Self::SHADE_TILES as i32 - 1) * 8) / Self::SHADE_TILES as i32;
+        (x + 12 + i as i32 * (tw + 8), y + STATUS_H + 72, tw, 64)
     }
 
     fn shade_card(&self, i: usize) -> (i32, i32, i32, i32) {
@@ -671,6 +684,12 @@ impl Wm {
         } else if hit(cx, cy, self.shade_tile(1)) {
             self.pending = Some(String::from("@theme"));
         } else if hit(cx, cy, self.shade_tile(2)) {
+            // turn the screen: portrait <-> landscape (setting ORIENTATION)
+            let portrait = self.height > self.width;
+            crate::device::set_orientation_setting(if portrait { 2 } else { 1 });
+        } else if hit(cx, cy, self.shade_tile(3)) {
+            crate::handheld::set_brightness(Self::next_brightness(crate::handheld::brightness()));
+        } else if hit(cx, cy, self.shade_tile(4)) {
             self.launch("msetting");
         } else if hit(cx, cy, self.shade_clear()) {
             crate::notify::clear();
@@ -1198,7 +1217,14 @@ impl Wm {
         let (day, d, month) = today();
         let date = format!("{}, {} {}", day, d, month);
         canvas.draw_text_styled(x + 20, y + STATUS_H + 36, &date, crate::theme::LICHEN, x + w - 20, gfx::TextStyle::Body);
-        let tiles: [(&str, bool); 3] = [("Jangan ganggu", crate::notify::dnd()), (if th.dark { "Tema terang" } else { "Tema gelap" }, false), ("Pengaturan", false)];
+        let bright = format!("Terang {}%", crate::handheld::brightness());
+        let tiles: [(&str, bool); Self::SHADE_TILES] = [
+            ("Senyap", crate::notify::dnd()),
+            (if th.dark { "Terang" } else { "Gelap" }, false),
+            (if self.height > self.width { "Mendatar" } else { "Tegak" }, false),
+            (bright.as_str(), crate::handheld::brightness() < 100),
+            ("Setelan", false),
+        ];
         for (i, (label, on)) in tiles.iter().enumerate() {
             let (tx, ty, tw, tht) = self.shade_tile(i);
             if *on {
@@ -1491,9 +1517,18 @@ pub fn shell_layout_self_test() -> Result<usize, &'static str> {
         // the shade from the status bar, closed by a tap below it
         wm.shell_click(w / 2, 6);
         let opened = wm.center_open;
+        // quick settings: the brightness tile steps the backlight (put back after)
+        let was = crate::handheld::brightness();
+        let bt = wm.shade_tile(3);
+        wm.shell_click(bt.0 + bt.2 / 2, bt.1 + bt.3 / 2);
+        let stepped = crate::handheld::brightness() == Wm::next_brightness(was);
+        crate::handheld::set_brightness(was);
         wm.shell_click(w / 2, h - NAV_H - 6);
         if !opened || wm.center_open {
             return Err("Saku: the shade");
+        }
+        if !stepped || Wm::next_brightness(100) != 70 || Wm::next_brightness(20) != 100 {
+            return Err("Saku: the shade's brightness tile");
         }
         checks += 1;
         // recent apps: our window is listed; a tap on it brings it back fitted

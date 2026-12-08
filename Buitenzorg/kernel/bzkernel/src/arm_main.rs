@@ -1273,7 +1273,7 @@ fn shared_kernel_setup(info: &boot::BootInfo, fdt: Option<&dtb::Fdt>) {
 fn boot_background() {
     crate::boot::wait_first_frame();
     let t0 = interrupts::ticks();
-    let steps: [fn(); 6] = [
+    let steps: [fn(); 7] = [
         || {
             if wallpaper::set_official("nature").is_ok() {
                 wm::present_now();
@@ -1298,6 +1298,18 @@ fn boot_background() {
         ethernet_init,
         // Pi 4 Wi-Fi: joins the network saved by `wifi connect` when no cable is in
         platform::virt::cyw43::autostart,
+        // the official 7" display's touch screen (FT5406 through the firmware)
+        || {
+            if platform::virt::ft5406::init() {
+                device::note_input(device::input::TOUCH);
+            }
+            if bootmode::selftest() {
+                match platform::virt::ft5406::self_test() {
+                    Ok(()) => println!("[touch] ft5406 buffer decoder: ok"),
+                    Err(e) => println!("[touch] ft5406 buffer decoder FAILED: {}", e),
+                }
+            }
+        },
         || {
             rng::init();
             users::load();

@@ -365,6 +365,12 @@ pub struct Config {
     pub kiosk_app: String,
     /// "salt:sha256" hex, empty = no PIN.
     pub kiosk_pin: String,
+    /// Assigned access: other programs the Kios program may start
+    /// (`kiosk.allow=a,b`); everything else is refused while it is locked.
+    pub kiosk_allow: Vec<String>,
+    /// Watchdog: seconds an unanswered window may wait before the Kios
+    /// program is restarted (`kiosk.watchdog=`; None = 20, 0 = off).
+    pub kiosk_watchdog: Option<u32>,
 }
 
 impl Config {
@@ -379,6 +385,8 @@ impl Config {
                 "pack" => c.pack = v.into(),
                 "kiosk.app" => c.kiosk_app = v.into(),
                 "kiosk.pin" => c.kiosk_pin = v.into(),
+                "kiosk.allow" => c.kiosk_allow = v.split(',').map(|a| a.trim().to_ascii_lowercase()).filter(|a| !a.is_empty()).collect(),
+                "kiosk.watchdog" => c.kiosk_watchdog = v.parse().ok(),
                 _ => {
                     if let Some(cls) = k.strip_prefix("class.") {
                         c.per_class.push((cls.into(), v.into()));
@@ -402,6 +410,12 @@ impl Config {
         }
         if !self.kiosk_pin.is_empty() {
             s += &format!("kiosk.pin={}\n", self.kiosk_pin);
+        }
+        if !self.kiosk_allow.is_empty() {
+            s += &format!("kiosk.allow={}\n", self.kiosk_allow.join(","));
+        }
+        if let Some(w) = self.kiosk_watchdog {
+            s += &format!("kiosk.watchdog={}\n", w);
         }
         s
     }
@@ -725,6 +739,30 @@ pub fn kiosk_app() -> Option<String> {
     with(|st| (st.packs[st.active].layout == Layout::Kiosk && !st.config.kiosk_app.is_empty()).then(|| st.config.kiosk_app.clone()))
 }
 
+/// Kios watchdog: how long (ms) a window of the Kios program may leave its
+/// pointer events unread before the program counts as hung (0 = off).
+pub fn kiosk_watchdog_ms() -> u64 {
+    with(|st| st.config.kiosk_watchdog.unwrap_or(20) as u64 * 1000)
+}
+
+/// Assigned access: may `target` start now? While a locked Kios runs, only
+/// its program and the ones `kiosk.allow=` names (a program the Kios program
+/// starts, a helper); everything else is refused -- a Start menu does not
+/// exist there, but PROC_SPAWN, deep links and the shell do.
+pub fn launch_allowed(target: &str) -> bool {
+    if !locked_now() {
+        return true;
+    }
+    let name = launch_name(target);
+    with(|st| name == launch_name(&st.config.kiosk_app) || st.config.kiosk_allow.iter().any(|a| *a == name))
+}
+
+/// `/disk/MCALC.DLL`, `mcalc`, `MCALC.DLL` -> "mcalc".
+pub fn launch_name(target: &str) -> String {
+    let file = target.rsplit('/').next().unwrap_or(target);
+    file.split('.').next().unwrap_or(file).to_ascii_lowercase()
+}
+
 /// SETTING `SHELL_MODE`: 0 automatic, 1 manual.
 pub fn mode_setting() -> u64 {
     with(|st| st.config.manual as u64)
@@ -1031,8 +1069,12 @@ pub fn select_self_test() -> bool {
     let stored = format!("{}:{}", hex(&salt), pin_hash(&salt, "2468"));
     let pin_ok_ = pin_ok(&stored, "2468") && !pin_ok(&stored, "2469") && !pin_ok("zz", "2468") && !stored.contains("2468");
     // config round trip
-    let full = Config { manual: true, pack: "taman".into(), per_class: alloc::vec![("tablet".into(), "kebun-saku".into())], kiosk_app: "mcalc".into(), kiosk_pin: stored.clone() };
-    let cfg_ok = Config::parse(&full.text()) == full;
+    let full = Config { manual: true, pack: "taman".into(), per_class: alloc::vec![("tablet".into(), "kebun-saku".into())], kiosk_app: "mcalc".into(), kiosk_pin: stored.clone(), kiosk_allow: alloc::vec!["mfiles".into()], kiosk_watchdog: Some(30) };
+    let cfg_ok = Config::parse(&full.text()) == full
+        && Config::parse("kiosk.allow= MFiles , mweb").kiosk_allow == alloc::vec![String::from("mfiles"), String::from("mweb")]
+        && Config::parse("").kiosk_watchdog.is_none()
+        && launch_name("/disk/MCALC.DLL") == "mcalc"
+        && launch_name("mcalc") == "mcalc";
     // settling: the live state machine with a fake automatic change
     let settle_ok = settle_self_test();
     let all = cases_ok && manual_ok && class_ok && boot_ok && rec_ok && kiosk_ok && no_fallback && pin_ok_ && cfg_ok && settle_ok;
