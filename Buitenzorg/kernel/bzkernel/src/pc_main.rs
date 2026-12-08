@@ -579,7 +579,10 @@ fn profiler_demo() -> bool {
     let ok = outer_calls == ROUNDS
         && cheap_calls == ROUNDS
         && cheap > 0
-        && expensive > cheap                       // 20x the work → more cycles
+        // 20x the work -> more cycles; each zone's slowest call is left out, so
+        // one call stalled by the host (CI: 15M cycles in a 2k-spin zone)
+        // cannot turn the comparison around
+        && expensive - profile::zone_max("demo-expensive") > cheap - profile::zone_max("demo-cheap")
         && outer >= cheap + expensive              // outer scope encloses both
         && profile::zone_count() == 3              // exactly the three enabled zones
         && !disabled_seen;                         // disabled work not recorded

@@ -167,6 +167,23 @@ pub fn zone_total(name: &str) -> u64 {
     })
 }
 
+/// The slowest single call of a named zone (0 if never recorded). For tests:
+/// a host that stalls the guest for one call (seen on CI runners) puts that
+/// whole stall into one zone's total.
+pub fn zone_max(name: &str) -> u64 {
+    without_interrupts(|| {
+        let reg = REGISTRY.lock();
+        for i in 0..reg.len {
+            if let Some(z) = reg.zones[i].as_ref() {
+                if z.name == name {
+                    return z.max;
+                }
+            }
+        }
+        0
+    })
+}
+
 /// Call count for a named zone (0 if never recorded). For tests.
 pub fn zone_calls(name: &str) -> u64 {
     without_interrupts(|| {
