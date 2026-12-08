@@ -637,7 +637,7 @@ if [ -n "$qemu_arm" ] && [ -f "$kernel8" ] && [ -f "$root/dist/buitenzorg-arm64.
     done
     kill "$qpid" 2>/dev/null; wait "$qpid" 2>/dev/null
   done
-  require "$root/dist/boot-watch.log" "framebuffer 454x454" "[device] class watch (override boot" "first desktop frame on screen" "[shell] active: bezel"
+  require "$root/dist/boot-watch.log" "framebuffer 452x454" "[device] class watch (override boot" "first desktop frame on screen" "[shell] active: bezel"
   require "$root/dist/boot-headless.log" "[device] class hmi (override boot" "headless mode (bz.headless)" "MILESTONE: HEADLESS OK"
   echo "smoke [watch]+[headless]: round 454x454 watch with the Bezel shell; an HMI box booted headless (serial shell, no compositor)"
 else

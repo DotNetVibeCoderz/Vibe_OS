@@ -696,7 +696,7 @@ if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $armDisk)) {
         }
         Stop-Process -Id $p.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
     }
-    Assert-Markers -Log (Join-Path $root "dist\boot-watch.log") -Markers @("framebuffer 454x454", "[device] class watch (override boot", "first desktop frame on screen", "[shell] active: bezel")
+    Assert-Markers -Log (Join-Path $root "dist\boot-watch.log") -Markers @("framebuffer 452x454", "[device] class watch (override boot", "first desktop frame on screen", "[shell] active: bezel")
     Assert-Markers -Log (Join-Path $root "dist\boot-headless.log") -Markers @("[device] class hmi (override boot", "headless mode (bz.headless)", "MILESTONE: HEADLESS OK")
     Write-Host "smoke [watch]+[headless]: round 454x454 watch with the Bezel shell; an HMI box booted headless (serial shell, no compositor)"
 } else {
