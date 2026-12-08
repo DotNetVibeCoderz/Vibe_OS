@@ -702,6 +702,19 @@ if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $armDisk)) {
 } else {
     Skip-Step "smoke [watch]: skipped (needs qemu-system-aarch64, dist\kernel8.img and dist\buitenzorg-arm64.img)"
 }
+# Sulur S6 Mikro: RustCLR runs a .NET watch app on a Cortex-M4 (QEMU
+# mps2-an386), no OS. Only when scriptsuild-mikro.ps1 ran.
+$mikro = Join-Path $root "userland\mikro\target\thumbv7em-none-eabihf\release\bzmikro"
+$qemuM = Join-Path (Split-Path -Parent $qemu) "qemu-system-arm.exe"
+if ((Test-Path $qemuM) -and (Test-Path $mikro)) {
+    $log = Join-Path $root "dist\boot-mikro.log"
+    $p = Start-Process -FilePath $qemuM -ArgumentList @('-M', 'mps2-an386', '-nographic', '-semihosting', '-kernel', "`"$mikro`"") -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError (Join-Path $root "dist\boot-mikro.err")
+    if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force -Confirm:$false -ErrorAction SilentlyContinue }
+    Assert-Markers -Log $log -Markers @("Buitenzorg Mikro -- jam", "Mikro: 7 checks, 0 failed", "MILESTONE: MIKRO OK")
+    Write-Host "smoke [mikro]: a .NET watch app run by RustCLR on a Cortex-M4 (mps2-an386), no OS"
+} else {
+    Write-Host "smoke [mikro]: not built (scriptsuild-mikro.ps1) -- not run"
+}
 } # aarch64
 
 if (Test-Arch "riscv64") {

@@ -48,3 +48,4 @@ testkey.txt
 # Generation log written by the Rodin MCP image tools
 *_History.json
 sdk/templates/*/il/
+userland/mikro/target/

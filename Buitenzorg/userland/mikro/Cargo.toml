@@ -1,0 +1,30 @@
+[package]
+name = "bzmikro"
+version = "0.1.0"
+edition = "2021"
+description = "Buitenzorg Mikro: the MCU profile -- RustCLR runs a .NET watch app on a Cortex-M with no MMU (QEMU mps2-an386)"
+publish = false
+
+# Its own workspace, like clrhost: a different target and a linker script.
+[workspace]
+
+[dependencies]
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7"
+cortex-m-semihosting = "0.5"
+embedded-alloc = "0.6"
+# RustCLR without std or threads (an MCU), pinned like clrhost's.
+rustclr-metadata = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "5edfcb2ff91a7a0bbb38ffe089c6f1d53fa20219", default-features = false }
+rustclr-gc = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "5edfcb2ff91a7a0bbb38ffe089c6f1d53fa20219", default-features = false }
+rustclr-core = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "5edfcb2ff91a7a0bbb38ffe089c6f1d53fa20219", default-features = false }
+rustclr-bcl = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "5edfcb2ff91a7a0bbb38ffe089c6f1d53fa20219", default-features = false, features = ["libm-math"] }
+
+[profile.release]
+codegen-units = 1
+debug = false
+lto = true
+opt-level = "s"
+panic = "abort"
+
+[profile.dev]
+panic = "abort"

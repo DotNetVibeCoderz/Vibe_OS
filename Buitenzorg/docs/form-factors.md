@@ -97,6 +97,21 @@ TV shell has an on-screen keyboard driven by the d-pad.
 One task per screen, touch targets >= 64 px, a few words. The Bezel shell's
 crown/wheel scrolls; a swipe from the left edge goes back.
 
+A watch built on a microcontroller (no MMU, a few MB of RAM) cannot run
+Buitenzorg. It runs the **Mikro** profile instead: `userland/mikro` is a
+Cortex-M firmware that runs a plain .NET assembly with RustCLR and no OS.
+`userland/mikro/app` is the sample watch app. Build it with
+`scripts/build-mikro.sh` (or `.ps1`), then run it:
+
+```
+qemu-system-arm -M mps2-an386 -nographic -semihosting -kernel userland/mikro/target/thumbv7em-none-eabihf/release/bzmikro
+```
+
+Such an app uses only the .NET BCL. `Console` goes to the UART and
+`Environment.TickCount64` is the SysTick clock. The Buitenzorg libraries
+(`BZAPP.DLL`, `BZUI.DLL`) need the full OS. Mikro has only been tested on
+the QEMU board so far, not on real hardware.
+
 ## 6. Kiosk / HMI
 
 The Kios shell runs one program and restarts it if it ends (`shell kiosk APP

@@ -643,6 +643,20 @@ if [ -n "$qemu_arm" ] && [ -f "$kernel8" ] && [ -f "$root/dist/buitenzorg-arm64.
 else
   skip "smoke [watch]: skipped (needs qemu-system-aarch64, dist/kernel8.img and dist/buitenzorg-arm64.img)"
 fi
+
+# Sulur S6 Mikro: the MCU watch profile -- RustCLR runs a .NET watch app on a
+# Cortex-M4 (QEMU mps2-an386), no OS. Only when scripts/build-mikro.sh ran
+# (needs the thumbv7em target + the .NET SDK; CI does not build it).
+mikro="$root/userland/mikro/target/thumbv7em-none-eabihf/release/bzmikro"
+qemu_m="$(command -v qemu-system-arm || true)"
+if [ -n "$qemu_m" ] && [ -f "$mikro" ]; then
+  log="$root/dist/boot-mikro.log"
+  timeout --foreground 120 "$qemu_m" -M mps2-an386 -nographic -semihosting -kernel "$mikro" > "$log" 2>&1 || true
+  require "$log" "Buitenzorg Mikro -- jam" "Mikro: 7 checks, 0 failed" "MILESTONE: MIKRO OK"
+  echo "smoke [mikro]: a .NET watch app run by RustCLR on a Cortex-M4 (mps2-an386), no OS"
+else
+  echo "smoke [mikro]: not built (scripts/build-mikro.sh) -- not run"
+fi
 fi # aarch64
 
 if want riscv64; then
