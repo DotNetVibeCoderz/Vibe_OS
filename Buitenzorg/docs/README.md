@@ -19,6 +19,7 @@ The complete documentation index for **Buitenzorg OS**. Docs are written in
 | Doc | What it covers |
 |---|---|
 | [Run in a VM](run-in-vm.md) | Convert the image and run it in VMware Player, VirtualBox, or Hyper-V. |
+| [Form factors](form-factors.md) | Apps for phone, tablet, TV, watch and kiosk: `formFactors=` / `input=`, size classes, XY focus, kiosk mode, headless, the Mikro MCU profile, with screenshots in `img/formfactors/`. |
 | [Raspberry Pi 4](install-raspberry-pi.md) | The desktop on a Pi 4's HDMI screen, on all four cores: verified on a real 8 GB board and on QEMU. |
 | [New kernels on a Pi without the SD card](raspberry-pi-ci.md) | `bz pi update`: a kernel over the network, booted once under a watchdog, kept only if it passes; CI on a self-hosted runner. |
 | [Hardware test checklist](hardware-test-checklist.md) | What to run and photograph on the laptop and the Pi 4 for the changes QEMU cannot prove. |

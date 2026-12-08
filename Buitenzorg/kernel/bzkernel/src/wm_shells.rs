@@ -922,6 +922,7 @@ impl Wm {
     /// The Ubin navigation bar's third button: search.
     pub(super) fn ubin_search(&mut self) {
         self.open_drawer();
+        self.search_armed = true; // the search button: type at once
     }
 
     #[allow(dead_code)]

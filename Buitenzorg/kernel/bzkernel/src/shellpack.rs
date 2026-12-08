@@ -796,8 +796,12 @@ pub fn set_pack_setting(v: u64) -> bool {
 }
 
 /// A Kios is active and not unlocked (a boot override is the boot's business).
+/// A locked Kios holds the device only once it has a program to show: a
+/// fresh HMI box with no Kios app yet must let its installer run
+/// `shell kiosk APP PIN` (before, it refused with "unlock first" -- with no
+/// PIN ever set).
 fn locked_now() -> bool {
-    with(|st| st.started && st.packs[st.active].locked && !st.recovery && st.source != Source::Boot)
+    with(|st| st.started && st.packs[st.active].locked && !st.config.kiosk_app.is_empty() && !st.recovery && st.source != Source::Boot)
 }
 
 fn set_manual(name: &str) -> Result<(), String> {

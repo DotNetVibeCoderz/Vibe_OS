@@ -540,6 +540,7 @@ pub(super) fn next_brightness(now: u32) -> u32 {
 
     fn launcher_click(&mut self, cx: i32, cy: i32) -> bool {
         if hit(cx, cy, self.launcher_search()) {
+            self.search_armed = true; // the keyboard comes up for it
             return true; // typing goes to the search box
         }
         if !self.search.is_empty() {
@@ -643,6 +644,7 @@ pub(super) fn next_brightness(now: u32) -> u32 {
             Layout::Saku => {
                 if hit(cx, cy, self.saku_search()) {
                     self.open_drawer();
+                    self.search_armed = true; // the pill is a search box: type at once
                     return true;
                 }
                 if let Some(i) = (0..FAVORITES.len()).find(|&i| hit(cx, cy, self.saku_fav(i))) {

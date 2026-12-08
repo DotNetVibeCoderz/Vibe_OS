@@ -1,6 +1,6 @@
 # Buitenzorg OS — marketing images
 
-Ten visuals for posts, slides and the project page (1536×1024 PNG; 04 and 05 updated 2026-11-20, 09 and 10 added 2026-11-21). They
+Eleven visuals for posts, slides and the project page (1536×1024 PNG; 04 and 05 updated 2026-11-20, 09 and 10 added 2026-11-21, 11 added 2026-12-08). They
 were generated with GPT Image (Rodin MCP) from prompts that list only
 features that are finished and verified. **They are illustrations, not
 screenshots:** the window contents are artistic. For real screenshots of the
@@ -18,6 +18,7 @@ OS, use the images in [`docs/img`](../img).
 | ![](08-real-hardware.png) `08-real-hardware.png` | **Runs on real hardware** | A physical laptop (Intel UHD 620 3D, HD Audio, I219 Ethernet) and a Raspberry Pi 4 (HDMI, USB, Ethernet) |
 | ![](09-local-ai.png) `09-local-ai.png` | **AI on your machine** | A local GGUF language model (stories260K on every image) behind the COMPUTE_OP API, with a GPU backend for the Raspberry Pi 4 (V3D, not yet verified on the board) and an exact CPU reference; vision (Sobel edges, histogram); the Asisten AI app; Buitenzorg.AI for C# and `ai*` functions for JS/Python/C# script UI scripts; templates in Studio, MagicAppGen and `bz new`. The tokens/s figure in the window is artistic |
 | ![](10-crafted.png) `10-crafted.png` | **Crafted down to the pixel** | TrueType/OpenType fonts with kerning and subpixel placement; 3D on the GPU of the Intel laptop and the Raspberry Pi 4 (V3D); native C# with a reclaiming GC and exceptions; app icons for every app |
+| ![](11-every-screen.png) `11-every-screen.png` | **One OS. Every screen.** | Sulur (v2.x): one kernel picks its shell per device -- phone (Kebun Saku, Taman, Ubin, Kartu, Kotak Masuk, Saku), tablet, TV (Layar Lebar, remote focus), watch (Bezel, round screens) and kiosk (assigned access, watchdog); multi-touch, an on-screen keyboard, rotation and safe areas; apps declare `formFactors=`. Booted in QEMU, not yet on a physical phone or watch; real screenshots in [`docs/img/formfactors`](../img/formfactors) |
 
 Suggested one-liners:
 
@@ -25,6 +26,7 @@ Suggested one-liners:
 - *From a PC laptop to a Raspberry Pi 4 and RISC-V: one OS, one app model.*
 - *Write it on your PC, save, and watch it reload on the device.*
 - *An AI assistant that never leaves your machine.*
+- *Phone, tablet, TV, watch or kiosk: the same OS finds the right shell for the screen it wakes up on.*
 
 ---
 

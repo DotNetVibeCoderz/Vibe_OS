@@ -52,6 +52,9 @@ responsibilities:
   services (not add-on apps), with a Hugging Face-style Model Manager.
 - **Polyglot apps** — one app model, four variants (console, desktop, web,
   widget), writable in C#, JavaScript, TypeScript, or Python.
+- **Every screen** — the same OS picks a shell for the device it boots on:
+  desktop, tablet, phone, TV, watch or a locked kiosk. A watch built on a
+  microcontroller runs the same .NET apps through the Mikro profile.
 
 Unlike Cosmos (a C# kernel via IL2CPU), Buitenzorg keeps the kernel in Rust and
 gives C# the full .NET runtime in user-space. The make-or-break seam is the
@@ -72,6 +75,7 @@ USB)** via `MILESTONE: … OK` markers that the smoke test greps for.
 | v0.13–0.14 | Lapis → Babel | **Virtualization** (software VMM runs a guest OS + snapshots) · **polyglot runtime** (JS / TS / Python) |
 | v0.15 | Matang | **Managed C# runtime** — working heap + `Buitenzorg.Bcl` (collections, LINQ, System.IO/Text/Regex/Net/Tasks, …) |
 | v0.16 | Panen | **AC'97 audio** · `Buitenzorg.UI` toolkit · **8 preloaded apps** · desktop shell (start menu + tray clock) · JPEG decoder |
+| v2.x (in progress) | Sulur | **Every screen**: device profiles, multi-touch + gestures, on-screen keyboard, 12 shells (phone, tablet, TV, watch, kiosk), rotation + safe area, kiosk with assigned access + watchdog, headless mode, apps that declare their form factors, Mikro (.NET on a Cortex-M) |
 | **v1.0** | Buitenzorg | *Release candidate* — security hardening, ABI freeze, GDB debugger + profiler, CI benchmark, USB/VM images, native AHCI/NVMe/USB storage + e1000, MIT license. Not yet booted on a physical PC ([how to test](docs/install-hardware.md)) |
 
 <details>
@@ -118,6 +122,28 @@ USB)** via `MILESTONE: … OK` markers that the smoke test greps for.
 | [![Clock](docs/img/desktop-clock.png)](docs/img/desktop-clock.png) | [![2048](docs/img/desktop-2048.png)](docs/img/desktop-2048.png) |
 | **AI subsystem** — local LLM + model gallery (v0.12 "Nalar") | **Screensaver** — Mystify, Win 3.1/98 style |
 | [![AI subsystem](docs/img/desktop-nalar.png)](docs/img/desktop-nalar.png) | [![Screensaver](docs/img/screensaver-mystify.png)](docs/img/screensaver-mystify.png) |
+
+### Every screen
+
+One kernel image, booted with a different device profile: Buitenzorg chooses
+the shell that suits the screen and its input. These are real screenshots
+(QEMU `virt` with `kernel8.img`, `bz.profile=...`).
+
+| | | |
+|---|---|---|
+| **Phone** — Kebun Saku: clock, apps, dock, gesture bar | **Quick settings** — quiet, theme, rotation, brightness | **Taman** — paged grid with a glass dock |
+| [![Phone](docs/img/formfactors/phone-kebun-saku.png)](docs/img/formfactors/phone-kebun-saku.png) | [![Quick settings](docs/img/formfactors/phone-shade.png)](docs/img/formfactors/phone-shade.png) | [![Taman](docs/img/formfactors/phone-taman.png)](docs/img/formfactors/phone-taman.png) |
+| **Ubin** — live tiles | **Kartu Layanan** — status cards | **Kotak Masuk** — open windows as cards |
+| [![Ubin](docs/img/formfactors/phone-ubin.png)](docs/img/formfactors/phone-ubin.png) | [![Kartu Layanan](docs/img/formfactors/phone-kartu.png)](docs/img/formfactors/phone-kartu.png) | [![Kotak Masuk](docs/img/formfactors/phone-kotak-masuk.png)](docs/img/formfactors/phone-kotak-masuk.png) |
+
+| | |
+|---|---|
+| **Tablet** — full-screen launcher | **TV** — Layar Lebar, driven by a remote's arrows and OK |
+| [![Tablet](docs/img/formfactors/tablet.png)](docs/img/formfactors/tablet.png) | [![TV](docs/img/formfactors/tv.png)](docs/img/formfactors/tv.png) |
+| **Kiosk** — one locked program, restarted if it hangs | **Watch** — Bezel on a round 452×454 screen · **PDA** — Saku |
+| [![Kiosk](docs/img/formfactors/kiosk.png)](docs/img/formfactors/kiosk.png) | [![Watch](docs/img/formfactors/watch-round.png)](docs/img/formfactors/watch-round.png) [![PDA](docs/img/formfactors/phone-saku-pda.png)](docs/img/formfactors/phone-saku-pda.png) |
+
+The guide for app authors: [Form factors](docs/form-factors.md).
 
 ### Managed Apps
 
@@ -238,6 +264,7 @@ Highlights:
 | [Run in a VM](docs/run-in-vm.md) | VMware, VirtualBox, Hyper-V |
 | [Install on Hardware](docs/install-hardware.md) | Flash to USB and boot a physical machine |
 | [Raspberry Pi 4](docs/install-raspberry-pi.md) | The desktop on a Pi 4's HDMI, on four cores (verified on a real board) |
+| [Form factors](docs/form-factors.md) | Phone, tablet, TV, watch and kiosk apps; shells, kiosk mode, headless, Mikro |
 | [Debugging & Profiling](docs/debugging.md) | GDB attach + the TSC zone profiler |
 | [Managed Apps + Buitenzorg.UI](docs/managed-apps.md) | The managed app folder and the Avalonia-style UI toolkit |
 | [Syscall ABI](docs/abi.md) | The v1 ABI table and evolution rules |

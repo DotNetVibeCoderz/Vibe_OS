@@ -13,6 +13,50 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Sulur: every screen -- phone, tablet, TV, watch, kiosk (2026-12-08)
+
+#### Added
+
+- **Device profiles and shells.** One kernel classifies the device it boots on
+  (desktop / tablet / phone / TV / watch / HMI) and picks a shell. There are
+  12 shells: Kebun, Kebun tablet mode, Kebun Saku, Taman, Ubin, Saku (PDA),
+  Kotak Masuk, Kartu Layanan, Layar Lebar (TV), Bezel (watch) and Kios, plus
+  `.SHL` packages. A phone gets a status bar, a notification shade with quick
+  settings and an app switcher. A TV is driven by a remote's arrows and OK,
+  and a watch has round screens and a crown. The device can rotate, and apps
+  get a safe area and a hand-held layer (battery, backlight, screen off when
+  idle). Screenshots are in `docs/img/formfactors/`.
+- **Kiosk / HMI.** Assigned access (`kiosk.allow=`) and a watchdog that
+  restarts a program that stopped reading its input. The service PIN unlocks
+  the kiosk. Headless mode (`bz.headless=1`) gives a shell on the serial
+  console. Large touch targets in `Buitenzorg.UI`. A driver for the Pi's
+  official DSI touch screen (FT5406; untested on a board).
+- **Apps for every screen.** The manifest keys `formFactors=` and `input=`
+  let an app say what it suits, and the App Store and `bz list` hide what does
+  not fit. `Buitenzorg.UI` adds size classes, XY focus for remotes and
+  `BringIntoView`. Phone and TV layouts in Kalkulator, Catatan, Musik,
+  Peramban and Pengaturan. New templates: `bz new phone-csharp | tv-csharp |
+  watch-csharp | kiosk-csharp`. Guide: `docs/form-factors.md`.
+- **Mikro.** A .NET watch app run by RustCLR on a Cortex-M4 with no OS (QEMU
+  `mps2-an386`; `scripts/build-mikro.*`, smoke `[mikro]`).
+
+#### Fixed
+
+- A fresh HMI device with no kiosk app was already "locked", so
+  `shell kiosk APP PIN` was refused with no PIN ever set.
+- Opening the launcher on a touch device raised the on-screen keyboard over
+  the apps; it now comes up when the search box is tapped.
+- `bz.screen=` widths are rounded to a multiple of 4 (QEMU ramfb needs whole
+  16-byte rows; a 454-wide watch was sheared).
+- RustBCL: `Array.GetLowerBound` / `GetUpperBound` (a `foreach` over a 2-D
+  array), fixed in RustCLR `5edfcb2`.
+
+#### Not done
+
+- Android emulator and Cuttlefish boots, Renode / Robot Framework, Mikro on a
+  real MCU, HDMI-CEC, and real suspend. No physical phone, watch or DSI panel
+  has been tried yet.
+
 ### Network, native C# threading, kernel timing + I/O, Task Manager tabs (2026-11-24)
 
 #### Added

@@ -52,6 +52,9 @@ pembagian tanggung jawab yang tegas:
   tingkat-OS (bukan aplikasi tambahan), dengan Model Manager gaya Hugging Face.
 - **Aplikasi polyglot** — satu model aplikasi, empat varian (console, desktop,
   web, widget), bisa ditulis dalam C#, JavaScript, TypeScript, atau Python.
+- **Setiap layar** — OS yang sama memilih shell sesuai perangkat tempat ia
+  boot: desktop, tablet, ponsel, TV, jam tangan, atau kios terkunci. Jam tangan
+  berbasis mikrokontroler menjalankan app .NET yang sama lewat profil Mikro.
 
 Berbeda dari Cosmos (kernel C# lewat IL2CPU), Buitenzorg menjaga kernel tetap di
 Rust dan memberi C# runtime .NET penuh di user-space. Sambungan paling krusial
@@ -72,6 +75,7 @@ NVMe / USB)** lewat marker `MILESTONE: … OK` yang dicek smoke test.
 | v0.13–0.14 | Lapis → Babel | **Virtualisasi** (VMM software menjalankan guest OS + snapshot) · **runtime polyglot** (JS / TS / Python) |
 | v0.15 | Matang | **Managed runtime C#** — heap berfungsi + `Buitenzorg.Bcl` (koleksi, LINQ, System.IO/Text/Regex/Net/Tasks, …) |
 | v0.16 | Panen | **Audio AC'97** · toolkit `Buitenzorg.UI` · **8 app bawaan** · desktop shell (start menu + jam tray) · decoder JPEG |
+| v2.x (berjalan) | Sulur | **Setiap layar**: profil perangkat, multi-sentuh + gestur, keyboard layar, 12 shell (ponsel, tablet, TV, jam, kios), rotasi + safe area, kios dengan assigned access + watchdog, mode headless, app yang menyatakan form factor-nya, Mikro (.NET di Cortex-M) |
 | **v1.0** | Buitenzorg | *Kandidat rilis* — security hardening, pembekuan ABI, debugger GDB + profiler, benchmark CI, image USB/VM, penyimpanan native AHCI/NVMe/USB + e1000, lisensi MIT. Belum di-boot di PC fisik ([cara uji](docs/install-hardware.id.md)) |
 
 <details>
@@ -118,6 +122,28 @@ NVMe / USB)** lewat marker `MILESTONE: … OK` yang dicek smoke test.
 | [![Jam](docs/img/desktop-clock.png)](docs/img/desktop-clock.png) | [![2048](docs/img/desktop-2048.png)](docs/img/desktop-2048.png) |
 | **Subsistem AI** — LLM lokal + galeri model (v0.12 "Nalar") | **Screensaver** — Mystify, gaya Win 3.1/98 |
 | [![Subsistem AI](docs/img/desktop-nalar.png)](docs/img/desktop-nalar.png) | [![Screensaver](docs/img/screensaver-mystify.png)](docs/img/screensaver-mystify.png) |
+
+### Setiap layar
+
+Satu image kernel, di-boot dengan profil perangkat yang berbeda: Buitenzorg
+memilih shell yang cocok dengan layar dan inputnya. Ini tangkapan layar asli
+(QEMU `virt` dengan `kernel8.img`, `bz.profile=...`).
+
+| | | |
+|---|---|---|
+| **Ponsel** — Kebun Saku: jam, app, dock, bilah gestur | **Setelan cepat** — senyap, tema, rotasi, kecerahan | **Taman** — kisi berhalaman dengan dock kaca |
+| [![Ponsel](docs/img/formfactors/phone-kebun-saku.png)](docs/img/formfactors/phone-kebun-saku.png) | [![Setelan cepat](docs/img/formfactors/phone-shade.png)](docs/img/formfactors/phone-shade.png) | [![Taman](docs/img/formfactors/phone-taman.png)](docs/img/formfactors/phone-taman.png) |
+| **Ubin** — ubin hidup | **Kartu Layanan** — kartu status | **Kotak Masuk** — jendela terbuka sebagai kartu |
+| [![Ubin](docs/img/formfactors/phone-ubin.png)](docs/img/formfactors/phone-ubin.png) | [![Kartu Layanan](docs/img/formfactors/phone-kartu.png)](docs/img/formfactors/phone-kartu.png) | [![Kotak Masuk](docs/img/formfactors/phone-kotak-masuk.png)](docs/img/formfactors/phone-kotak-masuk.png) |
+
+| | |
+|---|---|
+| **Tablet** — peluncur layar penuh | **TV** — Layar Lebar, dikendalikan panah dan OK remote |
+| [![Tablet](docs/img/formfactors/tablet.png)](docs/img/formfactors/tablet.png) | [![TV](docs/img/formfactors/tv.png)](docs/img/formfactors/tv.png) |
+| **Kios** — satu program terkunci, dijalankan ulang bila macet | **Jam tangan** — Bezel di layar bundar 452×454 · **PDA** — Saku |
+| [![Kios](docs/img/formfactors/kiosk.png)](docs/img/formfactors/kiosk.png) | [![Jam tangan](docs/img/formfactors/watch-round.png)](docs/img/formfactors/watch-round.png) [![PDA](docs/img/formfactors/phone-saku-pda.png)](docs/img/formfactors/phone-saku-pda.png) |
+
+Panduan untuk pembuat app: [Form factor](docs/form-factors.md) (bahasa Inggris).
 
 ### Studio & aplikasi skrip
 
@@ -222,6 +248,7 @@ Sorotan:
 | [App Pertama](docs/first-app.id.md) | Bikin app + katalog library bawaan |
 | [Jalankan di VM](docs/run-in-vm.id.md) | VMware, VirtualBox, Hyper-V |
 | [Pasang di Hardware](docs/install-hardware.id.md) | Tulis ke USB & boot mesin fisik |
+| [Form factor](docs/form-factors.md) | App ponsel, tablet, TV, jam, dan kios; shell, mode kios, headless, Mikro (bahasa Inggris) |
 | [Debugging & Profiling](docs/debugging.id.md) | Attach GDB + profiler zona TSC |
 | [Syscall ABI](docs/abi.id.md) | Tabel ABI v1 & aturan evolusinya |
 | [CHANGELOG](CHANGELOG.md) *(EN)* · [CONTRIBUTING](CONTRIBUTING.md) *(EN)* | Riwayat rilis · cara berkontribusi |

@@ -525,6 +525,10 @@ struct Wm {
     osk_shown: bool,
     /// The request (window, mode) whose keyboard the user hid.
     osk_hidden: Option<(u32, u64)>,
+    /// The launcher's / drawer's search box was tapped: only then does a
+    /// touch shell raise the on-screen keyboard for it (opening the launcher
+    /// alone shows the apps, not a keyboard over half of them).
+    search_armed: bool,
     /// A window moved up above the keyboard, and its own y.
     osk_lift: Option<(u32, i32)>,
     /// The keyboard changed outside input handling: redraw.
@@ -635,6 +639,7 @@ pub fn init(width: usize, height: usize) {
         osk: None,
         osk_shown: false,
         osk_hidden: None,
+        search_armed: false,
         osk_lift: None,
         osk_dirty: false,
         pointer_in: None,
@@ -2592,7 +2597,8 @@ impl Wm {
     /// `WIN_CTL TEXT_INPUT`, or the terminal (a kernel window with a caret).
     fn osk_request(&self) -> Option<(u32, u64)> {
         if self.start_open && self.layout() != Layout::Desktop && self.fs_window().is_none() {
-            return Some((0, bz_abi::text_input::TEXT)); // the drawer's / launcher's search
+            // the drawer's / launcher's search, once it was tapped
+            return self.search_armed.then_some((0, bz_abi::text_input::TEXT));
         }
         if self.mob.pin.is_some() {
             return None; // the PIN dialog has its own keypad
@@ -3327,6 +3333,7 @@ impl Wm {
     /// Close the Start menu and forget its search.
     fn close_start(&mut self) {
         self.start_open = false;
+        self.search_armed = false;
         self.search.clear();
         self.results.clear();
         self.sel = 0;
