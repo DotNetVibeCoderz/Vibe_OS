@@ -624,11 +624,16 @@ fi
 # Sulur S6/S7: a round 454x454 watch (Bezel shell) and a headless HMI box
 # (no compositor, a shell on the serial console). Normal boots.
 if [ -n "$qemu_arm" ] && [ -f "$kernel8" ] && [ -f "$root/dist/buitenzorg-arm64.img" ]; then
-  for form in watch headless; do
+  for form in watch headless tablet tv; do
     log="$root/dist/boot-$form.log"
     rm -f "$log"
     cp "$root/dist/buitenzorg-arm64.img" "$root/dist/$form-test.img"
-    if [ "$form" = watch ]; then append="bz.profile=watch bz.screen=454x454 bz.round=1"; want_marker="background start-up done"; else append="bz.profile=hmi bz.headless=1"; want_marker="MILESTONE: HEADLESS OK"; fi
+    case "$form" in
+      watch) append="bz.profile=watch bz.screen=454x454 bz.round=1"; want_marker="background start-up done" ;;
+      tablet) append="bz.profile=tablet bz.screen=1280x800"; want_marker="background start-up done" ;;
+      tv) append="bz.profile=tv bz.screen=1280x720"; want_marker="background start-up done" ;;
+      *) append="bz.profile=hmi bz.headless=1"; want_marker="MILESTONE: HEADLESS OK" ;;
+    esac
     timeout --foreground 200 "$qemu_arm" -M virt,gic-version=3 -cpu cortex-a72 -smp 2 -m 1G -kernel "$kernel8" -append "$append" -device ramfb -global virtio-mmio.force-legacy=false -drive "id=d0,format=raw,file=$root/dist/$form-test.img,if=none" -device virtio-blk-device,drive=d0 -display none -serial "file:$log" -no-reboot 2>/dev/null &
     qpid=$!
     for _ in $(seq 180); do
@@ -639,7 +644,9 @@ if [ -n "$qemu_arm" ] && [ -f "$kernel8" ] && [ -f "$root/dist/buitenzorg-arm64.
   done
   require "$root/dist/boot-watch.log" "framebuffer 452x454" "[device] class watch (override boot" "first desktop frame on screen" "[shell] active: bezel"
   require "$root/dist/boot-headless.log" "[device] class hmi (override boot" "headless mode (bz.headless)" "MILESTONE: HEADLESS OK"
-  echo "smoke [watch]+[headless]: round 454x454 watch with the Bezel shell; an HMI box booted headless (serial shell, no compositor)"
+  require "$root/dist/boot-tablet.log" "framebuffer 1280x800" "[device] class tablet (override boot" "first desktop frame on screen" "[shell] active: kebun-tablet"
+  require "$root/dist/boot-tv.log" "framebuffer 1280x720" "[device] class tv (override boot" "first desktop frame on screen" "[shell] active: layar-lebar"
+  echo "smoke [watch]+[headless]+[tablet]+[tv]: round 454x454 watch with the Bezel shell; an HMI box booted headless (serial shell, no compositor); a 1280x800 tablet (Kebun Tablet); a 1280x720 TV (Layar Lebar)"
 else
   skip "smoke [watch]: skipped (needs qemu-system-aarch64, dist/kernel8.img and dist/buitenzorg-arm64.img)"
 fi

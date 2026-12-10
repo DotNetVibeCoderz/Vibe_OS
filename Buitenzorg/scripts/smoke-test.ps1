@@ -681,12 +681,17 @@ if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $armDisk)) {
 }
 # Sulur S6/S7: a round 454x454 watch (Bezel shell) and a headless HMI box.
 if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $armDisk)) {
-    foreach ($form in @("watch", "headless")) {
+    foreach ($form in @("watch", "headless", "tablet", "tv")) {
         $log = Join-Path $root "dist\boot-$form.log"
         if (Test-Path $log) { Remove-Item $log -Force -Confirm:$false }
         $formDisk = Join-Path $root "dist\$form-test.img"
         Copy-Item $armDisk $formDisk -Force
-        if ($form -eq "watch") { $append = '"bz.profile=watch bz.screen=454x454 bz.round=1"'; $want = "background start-up done" } else { $append = '"bz.profile=hmi bz.headless=1"'; $want = "MILESTONE: HEADLESS OK" }
+        switch ($form) {
+            "watch" { $append = '"bz.profile=watch bz.screen=454x454 bz.round=1"'; $want = "background start-up done" }
+            "tablet" { $append = '"bz.profile=tablet bz.screen=1280x800"'; $want = "background start-up done" }
+            "tv" { $append = '"bz.profile=tv bz.screen=1280x720"'; $want = "background start-up done" }
+            default { $append = '"bz.profile=hmi bz.headless=1"'; $want = "MILESTONE: HEADLESS OK" }
+        }
         $qargs = @('-M', 'virt,gic-version=3', '-cpu', 'cortex-a72', '-smp', '2', '-m', '1G', '-kernel', "`"$kernel8`"", '-append', $append, '-device', 'ramfb', '-global', 'virtio-mmio.force-legacy=false',
                    '-drive', "`"id=d0,format=raw,file=$formDisk,if=none`"", '-device', 'virtio-blk-device,drive=d0', '-display', 'none', '-serial', "`"file:$log`"", '-no-reboot')
         $p = Start-Process -FilePath $qemuArm -ArgumentList $qargs -PassThru -RedirectStandardError (Join-Path $root "dist\boot-$form.err")
@@ -698,7 +703,9 @@ if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $armDisk)) {
     }
     Assert-Markers -Log (Join-Path $root "dist\boot-watch.log") -Markers @("framebuffer 452x454", "[device] class watch (override boot", "first desktop frame on screen", "[shell] active: bezel")
     Assert-Markers -Log (Join-Path $root "dist\boot-headless.log") -Markers @("[device] class hmi (override boot", "headless mode (bz.headless)", "MILESTONE: HEADLESS OK")
-    Write-Host "smoke [watch]+[headless]: round 454x454 watch with the Bezel shell; an HMI box booted headless (serial shell, no compositor)"
+    Assert-Markers -Log (Join-Path $root "dist\boot-tablet.log") -Markers @("framebuffer 1280x800", "[device] class tablet (override boot", "first desktop frame on screen", "[shell] active: kebun-tablet")
+    Assert-Markers -Log (Join-Path $root "dist\boot-tv.log") -Markers @("framebuffer 1280x720", "[device] class tv (override boot", "first desktop frame on screen", "[shell] active: layar-lebar")
+    Write-Host "smoke [watch]+[headless]+[tablet]+[tv]: round 454x454 watch with the Bezel shell; an HMI box booted headless (serial shell, no compositor); a 1280x800 tablet (Kebun Tablet); a 1280x720 TV (Layar Lebar)"
 } else {
     Skip-Step "smoke [watch]: skipped (needs qemu-system-aarch64, dist\kernel8.img and dist\buitenzorg-arm64.img)"
 }

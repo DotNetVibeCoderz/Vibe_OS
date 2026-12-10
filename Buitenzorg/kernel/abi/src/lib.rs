@@ -735,6 +735,9 @@ pub mod setting_key {
     pub const WATCH_FACE: u64 = 24;
     /// Touch targets (0 = normal, 1 = large: gloves, industrial panels).
     pub const TOUCH_MODE: u64 = 25;
+    /// One-handed on-screen keyboard: 0 off, 1 against the left edge, 2 the
+    /// right (screens under 960 px wide).
+    pub const OSK_HAND: u64 = 26;
 }
 
 /// Shell layouts (`DeviceInfo::layout`): what the window manager draws.
@@ -1516,6 +1519,7 @@ mod tests {
         assert_eq!(sysno::DEVICE_INFO, 79);
         assert_eq!(setting_key::BRIGHTNESS, 21);
         assert_eq!(setting_key::TOUCH_MODE, 25);
+        assert_eq!(setting_key::OSK_HAND, 26);
         assert_eq!(shell_layout::WATCH, 10);
         assert_eq!(device_flags::LARGE_TARGETS, 128);
         assert_eq!(gesture::TAP, 1);

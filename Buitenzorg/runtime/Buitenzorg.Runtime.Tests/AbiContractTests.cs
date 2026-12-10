@@ -121,6 +121,7 @@ public class AbiContractTests
         Assert.Equal(79ul, SyscallNumbers.DeviceInfo);
         Assert.Equal(21ul, SettingKey.Brightness);
         Assert.Equal(25ul, SettingKey.TouchMode);
+        Assert.Equal(26ul, SettingKey.OskHand);
         Assert.Equal(10u, ShellLayout.Watch);
         Assert.Equal(128u, DeviceFlags.LargeTargets);
         Assert.Equal(9ul, PointerEvent.TouchDown);

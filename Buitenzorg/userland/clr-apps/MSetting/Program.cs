@@ -72,7 +72,7 @@ public static class SettingsApp
         public Func<string, string?> RemoveFont = null!;
         public string CatalogPath = FontCatalog.DefaultPath;
         // Perangkat & shell
-        public ComboBox Profile = null!, Osk = null!;
+        public ComboBox Profile = null!, Osk = null!, OskHand = null!;
         public ToggleSwitch ShellAuto = null!;
         public ListBox Shells = null!;
         public Button Back = null!;
@@ -363,6 +363,12 @@ public static class SettingsApp
         row.Children.Add(parts.Profile);
         row.Children.Add(new TextBlock("Keyboard layar") { VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(parts.Osk);
+        // one-handed keyboard (phones and other screens under 960 px wide)
+        parts.OskHand = new ComboBox(AppSettings.Choices(AppSettings.OskHandKey), AppSettings.OskHand) { Width = 110 };
+        parts.OskHand.SelectionChanged += cb => { if (cb.SelectedIndex >= 0 && cb.SelectedIndex != AppSettings.OskHand) AppSettings.OskHand = cb.SelectedIndex; };
+        var row2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row2.Children.Add(new TextBlock("Keyboard satu tangan") { VerticalAlignment = VerticalAlignment.Center });
+        row2.Children.Add(parts.OskHand);
 
         var names = AppSettings.Choices(AppSettings.ShellPackKey);
         var titles = AppSettings.Choices(AppSettings.ShellPackKey, descriptions: true);
@@ -387,7 +393,7 @@ public static class SettingsApp
         parts.ShellStatus.Classes.Add("faint");
         Sync(parts);
         return Page("Perangkat", "Profil menentukan shell dan keyboard layar. Ctrl+Alt+Backspace selalu kembali ke Kebun.",
-            row, parts.ShellAuto, parts.Shells, parts.ShellStatus);
+            row, row2, parts.ShellAuto, parts.Shells, parts.ShellStatus);
     }
 
     /// <summary>Shows what the kernel decided (a choice may be refused, e.g. a locked Kios).</summary>
@@ -650,6 +656,12 @@ public static class SettingsApp
         // (nothing is switched: that would change the live desktop's shell)
         c.That(p.Shells.ItemCount >= 5 && p.Shells.SelectedIndex == AppSettings.ShellPack, "shells listed (" + p.Shells.ItemCount + "), active " + p.Shells.SelectedIndex);
         c.That(p.ShellAuto.IsChecked == (AppSettings.ShellMode == 0) && p.ShellStatus.Text.StartsWith("Aktif: ", StringComparison.Ordinal), p.ShellStatus.Text);
+        // the one-handed keyboard: the combo writes the setting (restored after)
+        int handWas = AppSettings.OskHand;
+        p.OskHand.SelectedIndex = 2;
+        int handNow = AppSettings.OskHand;
+        p.OskHand.SelectedIndex = handWas;
+        c.That(p.OskHand.Items.Count == 3 && handNow == 2 && AppSettings.OskHand == handWas, "one-handed keyboard: " + p.OskHand.Items.Count + " choices, set " + handNow);
         p.Nav.SelectedIndex = 7;
         w.RenderFrame();
         c.That(w.LastFrameOps > 20, "Perangkat page drew " + w.LastFrameOps + " ops");

@@ -30,10 +30,10 @@ public static class Settings
         TimeZoneKey = 6, LanguageKey = 7, Clock24HourKey = 8, ClockKey = 9, UiFontKey = 10, MonoFontKey = 11,
         ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16, OskKey = 17,
         ShellModeKey = 18, ShellPackKey = 19, DeviceClassKey = 20, BrightnessKey = 21, ScreenTimeoutKey = 22,
-        OverscanKey = 23, WatchFaceKey = 24, TouchModeKey = 25;
+        OverscanKey = 23, WatchFaceKey = 24, TouchModeKey = 25, OskHandKey = 26;
 
     static bool _sim;
-    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0 };
+    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0 };
     static long _simAdjust;
     static readonly string[][] SimNames =
     {
@@ -58,6 +58,7 @@ public static class Settings
         Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(),
         new[] { "analog", "digital", "kebun", "minimal" },
         new[] { "normal", "besar" },
+        new[] { "mati", "kiri", "kanan" },
     };
     static readonly int[] SimZoneMinutes = { 420, 480, 540, 0, 480, 420, 540, 600, 330, 240, 60, -300 };
 
@@ -166,6 +167,8 @@ public static class Settings
     public static int WatchFace { get => Get(WatchFaceKey); set => Set(WatchFaceKey, value); }
     /// <summary>Large touch targets (gloves, industrial panels).</summary>
     public static bool LargeTouchTargets { get => Get(TouchModeKey) == 1; set => Set(TouchModeKey, value ? 1 : 0); }
+    /// <summary>One-handed on-screen keyboard: 0 off, 1 left, 2 right (screens under 960 px wide).</summary>
+    public static int OskHand { get => Get(OskHandKey); set => Set(OskHandKey, value); }
     /// <summary>Off the device: pretend to be another class (tests of adaptive layouts).</summary>
     public static void SimulateDeviceClass(int c) { _ = Get(ThemeKey); if (_sim) SimValues[DeviceClassKey] = c; }
 }

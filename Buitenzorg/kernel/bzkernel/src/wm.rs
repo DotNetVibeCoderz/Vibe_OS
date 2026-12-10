@@ -529,8 +529,9 @@ struct Wm {
     /// touch shell raise the on-screen keyboard for it (opening the launcher
     /// alone shows the apps, not a keyboard over half of them).
     search_armed: bool,
-    /// A window moved up above the keyboard, and its own y.
-    osk_lift: Option<(u32, i32)>,
+    /// A window moved up above the keyboard (or, too tall to move and
+    /// resizable, made shorter): its id and its own y and height.
+    osk_lift: Option<(u32, i32, i32)>,
     /// The keyboard changed outside input handling: redraw.
     osk_dirty: bool,
     /// App window the pointer was last over (for LEAVE).
@@ -570,6 +571,12 @@ struct Wm {
     anims: Vec<Anim>,
     /// a workspace switch sliding in: (start tick, direction +1 / -1)
     ws_anim: Option<(u64, i32)>,
+    /// A new shell fading in (start tick).
+    shell_anim: Option<u64>,
+    /// A better shell offered after a device change: (name, title, why).
+    offer: Option<(String, String, String)>,
+    /// `shellpack::offers()` last seen.
+    offer_seen: u32,
     /// The action center (notifications) is open.
     center_open: bool,
     /// Start-menu search: the query, its results, the highlighted one.
@@ -611,6 +618,25 @@ struct Anim {
 const ANIM_TICKS: u64 = 4;
 /// Length of a workspace slide: ~0.27 s.
 const WS_TICKS: u64 = 5;
+/// A shell switch fades in over this many ticks (~0.4 s).
+const SHELL_TICKS: u64 = 7;
+
+/// The user's reply to a shell offer, for `shell_poll` (0 = none, else reply + 1):
+/// taken outside the WM lock, since answering writes SHELL.CFG.
+static OFFER_REPLY: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
+/// The shell offer dialog: (panel, [Ya, Selalu, Tidak pernah, Nanti]).
+fn offer_rects(width: i32, height: i32, osk_top: Option<i32>) -> ((i32, i32, i32, i32), [(i32, i32, i32, i32); 4]) {
+    let w = (width - 24).min(440);
+    let h = 196;
+    // centred, or above the on-screen keyboard when that is up
+    let y = osk_top.map_or((height - h) / 2, |t| ((height - h) / 2).min(t - h - 12).max(8));
+    let x = (width - w) / 2;
+    let bw = (w - 40 - 3 * 8) / 4;
+    let by = y + h - 52;
+    let b = |i: i32| (x + 20 + i * (bw + 8), by, bw, 36);
+    ((x, y, w, h), [b(0), b(1), b(2), b(3)])
+}
 
 fn scaled_rect(r: (i32, i32, i32, i32), pct: i32) -> (i32, i32, i32, i32) {
     let (w, h) = (r.2 * pct / 100, r.3 * pct / 100);
@@ -660,6 +686,9 @@ pub fn init(width: usize, height: usize) {
         confirm: None,
         anims: Vec::new(),
         ws_anim: None,
+        shell_anim: None,
+        offer: None,
+        offer_seen: 0,
         center_open: false,
         search: String::new(),
         results: Vec::new(),
@@ -689,7 +718,7 @@ pub fn app_catalog() -> Vec<(&'static str, &'static str)> {
 /// Does the shell take the keyboard now (the Start menu's search box, the
 /// power confirmation)? Then the desktop loop sends keys to `shell_key`.
 pub fn takes_keys() -> bool {
-    WM.lock().as_ref().is_some_and(|w| w.start_open || w.confirm.is_some() || w.mob.pin.is_some() || w.home_takes_keys())
+    WM.lock().as_ref().is_some_and(|w| w.start_open || w.confirm.is_some() || w.offer.is_some() || w.mob.pin.is_some() || w.home_takes_keys())
 }
 
 /// A key for the shell (see `takes_keys`). Returns true when the search
@@ -704,6 +733,15 @@ pub fn shell_key(c: char) -> bool {
                 wm.confirm = None;
             }
             '\u{1b}' => wm.confirm = None,
+            _ => {}
+        }
+        return false;
+    }
+    if wm.offer.is_some() {
+        // Enter = yes, Esc = not now
+        match c {
+            '\n' | '\r' => wm.answer_offer(1),
+            '\u{1b}' => wm.answer_offer(0),
             _ => {}
         }
         return false;
@@ -763,6 +801,14 @@ pub fn pad_button(b: u8, app_focused: bool, select_held: bool) -> bool {
         match b {
             0 => wm.pending_power = wm.confirm.take().unwrap_or(0),
             1 => wm.confirm = None,
+            _ => return false,
+        }
+        return true;
+    }
+    if wm.offer.is_some() {
+        match b {
+            0 => wm.answer_offer(1),
+            1 => wm.answer_offer(0),
             _ => return false,
         }
         return true;
@@ -1818,6 +1864,12 @@ pub fn tick_animation(frame: u64) -> bool {
         }
         anim = true;
     }
+    if let Some(start) = wm.shell_anim {
+        if frame.saturating_sub(start) > SHELL_TICKS {
+            wm.shell_anim = None;
+        }
+        anim = true;
+    }
     if let Some((_, _, start)) = wm.ripple {
         if frame.saturating_sub(start) > 8 {
             wm.ripple = None;
@@ -2630,10 +2682,16 @@ impl Wm {
         let show = req.is_some() && crate::osk::wanted() && self.osk_hidden.is_none();
         let before = (self.osk_shown, self.osk.as_ref().map(|k| (k.mode, k.tv)));
         let target = if show { req.map(|r| r.0) } else { None };
-        if let Some((id, y)) = self.osk_lift {
+        if let Some((id, y, h)) = self.osk_lift {
             if Some(id) != target {
+                let mut resized = false;
                 if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
                     w.y = y;
+                    resized = w.h != h;
+                    w.h = h;
+                }
+                if resized {
+                    self.sync_client(id);
                 }
                 self.osk_lift = None;
                 self.osk_dirty = true;
@@ -2646,13 +2704,24 @@ impl Wm {
             k.tv = tv;
             let (_, top, _, _) = crate::osk::Osk::panel(self.width, self.height);
             if self.osk_lift.is_none() {
+                let mut resized = false;
                 if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
-                    // a window that fits above the keyboard moves up; a taller one stays
+                    // a window that fits above the keyboard moves up; a taller
+                    // one that can be resized (a phone's full-screen app) ends at
+                    // the keyboard's top edge instead; any other one stays
                     if w.y + w.h > top && w.h <= top {
-                        self.osk_lift = Some((id, w.y));
+                        self.osk_lift = Some((id, w.y, w.h));
                         w.y = top - w.h;
                         self.osk_dirty = true;
+                    } else if w.y + w.h > top && w.resizable && top - w.y >= TITLE_H + 2 * BORDER + 48 {
+                        self.osk_lift = Some((id, w.y, w.h));
+                        w.h = top - w.y;
+                        resized = true;
+                        self.osk_dirty = true;
                     }
+                }
+                if resized {
+                    self.sync_client(id);
                 }
             }
         }
@@ -2705,7 +2774,9 @@ impl Wm {
     fn osk_key(&self) -> u64 {
         let Some(k) = self.osk.as_ref().filter(|_| self.osk_shown) else { return 0 };
         let p = k.pressed.map_or(0, |((r, c), _)| 1 + r as u64 * 16 + c as u64);
-        gfx::mix(gfx::mix(k.mode | (k.layer as u64) << 8 | (k.shift as u64) << 16 | (k.tv as u64) << 24, (k.sel.0 as u64) << 8 | k.sel.1 as u64), p)
+        let a = k.accent.map_or(0, |((r, c), up)| 1 + r as u64 * 16 + c as u64 + (up as u64) * 256);
+        let base = gfx::mix(k.mode | (k.layer as u64) << 8 | (k.shift as u64) << 16 | (k.tv as u64) << 24, (k.sel.0 as u64) << 8 | k.sel.1 as u64);
+        gfx::mix(gfx::mix(base, p), a << 8 | crate::osk::hand() as u64)
     }
 
     /// The keyboard: a glass panel over the bottom of the screen, rounded
@@ -2793,6 +2864,32 @@ impl Wm {
             let tw = gfx::text_width(s, gfx::TextStyle::Heading);
             canvas.draw_text_styled(bx + bw / 2 - tw / 2, by + bh / 2 - gfx::line_height(gfx::TextStyle::Heading) / 2, s, th.text, bx + bw, gfx::TextStyle::Heading);
         }
+        // one-handed: the strip beside the keyboard -- "move to the other
+        // side" (a chevron pointing there) over "full width" (two chevrons)
+        if let Some((sx, sy, sw, sh)) = crate::osk::Osk::side(self.width, self.height) {
+            panel(canvas, th, sx, sy, sw, sh + 18, 0);
+            let (cx, half) = (sx + sw / 2, sh / 2);
+            let ink = shift(th.taskbar_bg, 110);
+            let to_right = crate::osk::hand() == 1;
+            for (cy, kind) in [(sy + half / 2, if to_right { 4 } else { 5 }), (sy + half + half / 2, 6)] {
+                fill_rounded(canvas, cx - 22, cy - 22, 44, 44, 22, shift(th.taskbar_bg, 24));
+                osk_glyph(canvas, cx, cy, kind, ink);
+            }
+        }
+        // the accent bar of a held letter
+        let accents = k.accent_keys(self.width, self.height);
+        if let Some(&((x0, y0, _, h0), _)) = accents.first() {
+            let total: i32 = accents.iter().map(|((_, _, w, _), _)| *w).sum();
+            blend_rounded(canvas, x0 - 4, y0 + 2, total + 8, h0 + 8, 12, th.shadow, 120);
+            fill_rounded(canvas, x0 - 4, y0 - 4, total + 8, h0 + 8, 12, shift(key_bg, 16));
+            outline_rounded(canvas, x0 - 4, y0 - 4, total + 8, h0 + 8, 12, 2, th.accent);
+            for &((x, y, w, h), c) in &accents {
+                let mut buf = [0u8; 4];
+                let s = c.encode_utf8(&mut buf);
+                let tw = gfx::text_width(s, gfx::TextStyle::Heading);
+                canvas.draw_text_styled(x + w / 2 - tw / 2, y + h / 2 - gfx::line_height(gfx::TextStyle::Heading) / 2, s, th.text, x + w, gfx::TextStyle::Heading);
+            }
+        }
     }
 }
 
@@ -2819,6 +2916,21 @@ fn osk_glyph(canvas: &mut Canvas, cx: i32, cy: i32, kind: u8, color: Color) {
                 canvas.fill_rect(cx - 10 + i, cy + 1 - i, 1, 2 * i + 1, color);
             }
         }
+        // 4 / 5: a triangle pointing right / left (one-handed: move there)
+        4 | 5 => {
+            let d = if kind == 4 { 1 } else { -1 };
+            for i in 0..8 {
+                canvas.fill_rect(cx - 4 * d + i * d, cy - 7 + i, 1, 2 * (7 - i) + 1, color);
+            }
+        }
+        // 6: a double arrow (one-handed: back to full width)
+        6 => {
+            canvas.fill_rect(cx - 6, cy - 1, 12, 3, color);
+            for i in 0..6 {
+                canvas.fill_rect(cx - 12 + i, cy - i, 1, 2 * i + 1, color);
+                canvas.fill_rect(cx + 12 - i, cy - i, 1, 2 * i + 1, color);
+            }
+        }
         _ => {
             for i in 0..7 {
                 canvas.fill_rect(cx - 8 + i, cy - 3 + i, 3, 2, color);
@@ -2842,10 +2954,18 @@ pub fn osk_poll(now: u64) -> bool {
         };
         wm.osk_remote(k as u8);
     }
+    let (w, h, (cx, cy), down) = (wm.width, wm.height, wm.cursor, wm.prev_left);
     if let Some(k) = wm.osk.as_mut() {
         if k.pressed.is_some_and(|(_, t)| now >= t + OSK_PREVIEW_TICKS) {
             k.pressed = None;
             wm.osk_dirty = true;
+        }
+        // a letter held down: its accents after ~0.5 s
+        if let Some((pos, _)) = k.hold {
+            let on = down && k.hit(w, h, cx, cy) == Some(pos);
+            if k.hold_check(now, on) {
+                wm.osk_dirty = true;
+            }
         }
     }
     core::mem::take(&mut wm.osk_dirty)
@@ -2932,6 +3052,45 @@ pub fn osk_self_test() -> Result<String, &'static str> {
             return Err("number pad");
         }
         checks += 2;
+        // a letter held ~0.5 s offers its accents; picking one replaces it
+        ctl(ti::TEXT);
+        let (ex, ey) = {
+            let g = WM.lock();
+            let wm = g.as_ref().ok_or("wm")?;
+            let k = wm.osk.as_ref().ok_or("no keyboard")?;
+            let p = k.find(Act::Char('e')).ok_or("no e key")?;
+            let ((x, y, w, h), _) = *k.keys(wm.width, wm.height).iter().find(|(_, q)| *q == p).ok_or("key rect")?;
+            (x + w / 2, y + h / 2)
+        };
+        handle_mouse(ex, ey, true);
+        osk_poll(crate::interrupts::ticks() + crate::osk::HOLD_TICKS + 1);
+        handle_mouse(ex, ey, false);
+        let cell = {
+            let g = WM.lock();
+            let wm = g.as_ref().ok_or("wm")?;
+            let k = wm.osk.as_ref().ok_or("no keyboard")?;
+            k.accent_keys(wm.width, wm.height).into_iter().find(|(_, c)| *c == '\u{e9}').map(|((x, y, w, h), _)| (x + w / 2, y + h / 2))
+        };
+        let Some((ax, ay)) = cell else { return Err("holding 'e' did not offer its accents") };
+        handle_mouse(ax, ay, true);
+        handle_mouse(ax, ay, false);
+        if typed() != "e\u{8}\u{e9}" {
+            return Err("an accent did not replace the held letter");
+        }
+        checks += 1;
+        // one-handed: 3/4 of a phone's width against the chosen side, the strip beside it
+        let hand = crate::osk::hand();
+        crate::osk::set_hand(1);
+        let left = crate::osk::Osk::panel(720, 1280);
+        let left_side = crate::osk::Osk::side(720, 1280);
+        crate::osk::set_hand(2);
+        let right = crate::osk::Osk::panel(720, 1280);
+        let wide = crate::osk::Osk::panel(1280, 720);
+        crate::osk::set_hand(hand);
+        if left.0 != 0 || left.2 != 540 || left_side.map(|s| (s.0, s.2)) != Some((540, 180)) || right.0 != 180 || wide.2 != 960 {
+            return Err("one-handed keyboard geometry");
+        }
+        checks += 1;
         // a window under the keyboard's top edge moves up, and back after Hide
         let (top, low_y) = {
             let mut g = WM.lock();
@@ -2952,6 +3111,29 @@ pub fn osk_self_test() -> Result<String, &'static str> {
             return Err("lift above the keyboard / hide");
         }
         checks += 2;
+        // a resizable window too tall to move up (a phone's full-screen app)
+        // ends at the keyboard's top edge instead, and gets its height back
+        let tall_h = {
+            let mut g = WM.lock();
+            let wm = g.as_mut().ok_or("wm")?;
+            let h = wm.height - 40;
+            if let Some(w) = wm.windows.iter_mut().find(|w| w.id == id) {
+                w.resizable = true;
+                (w.y, w.h) = (20, h);
+            }
+            h
+        };
+        ctl(ti::URL);
+        osk_poll(0);
+        let shortened = window_rect(id).is_some_and(|(_, y, _, h)| y == 20 && y + h <= top && h < tall_h);
+        let resized = core::iter::from_fn(|| take_event(id, OWNER)).take(64).any(|e| e >> 56 == bz_abi::pointer_event::RESIZE);
+        ctl(ti::NONE);
+        osk_poll(0);
+        let back = window_rect(id).is_some_and(|(_, _, _, h)| h == tall_h);
+        if !shortened || !resized || !back {
+            return Err("a tall resizable window was not fitted above the keyboard and back");
+        }
+        checks += 1;
         // a new request shows it again; TV mode: the remote moves a focus
         crate::osk::force_tv(true);
         ctl(ti::TEXT);
@@ -3186,6 +3368,15 @@ impl Wm {
             }
             return true;
         }
+        // The shell offer: one of its four buttons; a click elsewhere is ignored.
+        if self.offer.is_some() {
+            let (_, buttons) = offer_rects(self.width, self.height, self.osk_shown.then(|| crate::osk::Osk::panel(self.width, self.height).1));
+            const REPLY: [u8; 4] = [1, 2, 3, 0];
+            if let Some(i) = buttons.iter().position(|&b| hit(cx, cy, b)) {
+                self.answer_offer(REPLY[i]);
+            }
+            return true;
+        }
         // The Kios service PIN: its keypad; a click outside closes it.
         if self.mob.pin.is_some() {
             self.pin_click(cx, cy);
@@ -3194,6 +3385,29 @@ impl Wm {
         // The on-screen keyboard: a key types, the rest of its panel is inert.
         if self.osk_shown {
             let (w, h) = (self.width, self.height);
+            // an open accent bar: a cell replaces the letter just typed; any
+            // other press closes the bar (and goes on as usual)
+            if let Some(k) = self.osk.as_mut() {
+                if k.accent.is_some() {
+                    let pick = k.accent_keys(w, h).into_iter().find(|(r, _)| hit(cx, cy, *r)).map(|(_, c)| c);
+                    k.accent = None;
+                    self.osk_dirty = true;
+                    if let Some(c) = pick {
+                        crate::keyboard::push_typed('\u{8}');
+                        crate::keyboard::push_typed(c);
+                        return true;
+                    }
+                }
+            }
+            // one-handed: the strip beside it -- upper half = other side,
+            // lower half = full width
+            if let Some((sx, sy, sw, sh)) = crate::osk::Osk::side(w, h) {
+                if hit(cx, cy, (sx, sy, sw, sh)) {
+                    crate::osk::set_hand(if cy >= sy + sh / 2 { 0 } else if crate::osk::hand() == 1 { 2 } else { 1 });
+                    self.osk_dirty = true;
+                    return true;
+                }
+            }
             if let Some(key) = self.osk.as_ref().and_then(|k| k.hit(w, h, cx, cy)) {
                 self.osk_press(key);
                 return true;
@@ -3542,6 +3756,8 @@ impl Wm {
             }
             self.draw_osd(canvas, &th);
             self.draw_confirm(canvas, &th);
+            self.draw_offer(canvas, &th);
+            self.draw_shell_fade(canvas);
             self.draw_dim(canvas);
             return;
         }
@@ -3708,10 +3924,64 @@ impl Wm {
         self.draw_ripple(canvas, &th);
         self.draw_osd(canvas, &th);
         self.draw_confirm(canvas, &th);
+        self.draw_offer(canvas, &th);
+        self.draw_shell_fade(canvas);
         self.draw_dim(canvas);
     }
 
     /// Brightness below 100 % without a backlight: the whole picture darker.
+    /// Close the shell offer with a reply (0 not now, 1 yes, 2 always, 3
+    /// never); `shell_poll` passes it on outside the lock.
+    fn answer_offer(&mut self, reply: u8) {
+        if self.offer.take().is_some() {
+            OFFER_REPLY.store(reply + 1, core::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// A new shell fades in from dark (eased out).
+    fn draw_shell_fade(&self, canvas: &mut Canvas) {
+        let Some(start) = self.shell_anim else { return };
+        let age = self.frame.max(crate::interrupts::ticks()).saturating_sub(start).min(SHELL_TICKS) as i32;
+        let left = SHELL_TICKS as i32 - age;
+        let a = 230 * left * left / (SHELL_TICKS as i32 * SHELL_TICKS as i32);
+        if a > 0 {
+            blend_rounded(canvas, 0, 0, self.width, self.height, 0, gfx::rgb(0, 0, 0), a as u8);
+        }
+    }
+
+    /// The shell offer: "Ganti ke <shell>?", why, and four replies.
+    fn draw_offer(&self, canvas: &mut Canvas, th: &theme::Theme) {
+        let Some((_, title, why)) = &self.offer else { return };
+        blend_rounded(canvas, 0, 0, self.width, self.height, 0, gfx::rgb(0, 0, 0), 110);
+        let ((x, y, w, h), buttons) = offer_rects(self.width, self.height, self.osk_shown.then(|| crate::osk::Osk::panel(self.width, self.height).1));
+        blend_rounded(canvas, x + 4, y + 6, w, h, 14, th.shadow, 120);
+        panel(canvas, th, x, y, w, h, 14);
+        outline_rounded(canvas, x, y, w, h, 14, 1, th.win_border);
+        let head = alloc::format!("Ganti ke {}?", title);
+        let head = gfx::ellipsize(&head, gfx::TextStyle::Heading, w - 44);
+        canvas.draw_text_styled(x + 22, y + 20, &head, th.text, x + w - 20, gfx::TextStyle::Heading);
+        let why = gfx::ellipsize(why, gfx::TextStyle::Body, w - 44);
+        canvas.draw_text_styled(x + 22, y + 56, &why, darken(th.text, 30), x + w - 20, gfx::TextStyle::Body);
+        let note = gfx::ellipsize("Perangkat berubah. Ubah pilihan di Pengaturan > Perangkat.", gfx::TextStyle::Body, w - 44);
+        canvas.draw_text_styled(x + 22, y + 82, &note, darken(th.text, 50), x + w - 20, gfx::TextStyle::Body);
+        let (cx, cy) = self.cursor;
+        for (i, (label, b)) in ["Ya", "Selalu", "Tidak pernah", "Nanti"].iter().zip(buttons).enumerate() {
+            let (bx, by, bw, bh) = b;
+            if i == 0 {
+                fill_rounded(canvas, bx, by, bw, bh, 8, if hit(cx, cy, b) { shift(th.accent, 24) } else { th.accent });
+            } else if hit(cx, cy, b) {
+                fill_rounded(canvas, bx, by, bw, bh, 8, shift(th.taskbar_bg, 34));
+            } else {
+                outline_rounded(canvas, bx, by, bw, bh, 8, 1, th.win_border);
+            }
+            let style = if i == 0 { gfx::TextStyle::Strong } else { gfx::TextStyle::Body };
+            let label = gfx::ellipsize(label, style, bw - 8);
+            let lw = gfx::text_width(&label, style);
+            let fg = if i == 0 { gfx::rgb(0xFF, 0xFF, 0xFF) } else { th.text };
+            canvas.draw_text_styled(bx + (bw - lw) / 2, by + 10, &label, fg, bx + bw, style);
+        }
+    }
+
     fn draw_dim(&self, canvas: &mut Canvas) {
         let a = crate::handheld::dim_alpha();
         if a > 0 {
@@ -3797,9 +4067,11 @@ impl Wm {
     fn draw_note_text(&self, canvas: &mut Canvas, th: &theme::Theme, n: &crate::notify::Note, x: i32, y: i32, max_x: i32) {
         let muted = if th.glass > 0 { crate::theme::LICHEN } else { darken(th.text, 40) };
         let head = alloc::format!("{}  {:02}:{:02}", n.app, n.time.0, n.time.1);
-        canvas.draw_text_styled(x, y, &head, muted, max_x, gfx::TextStyle::Body);
-        canvas.draw_text_styled(x, y + 19, &n.title, th.text, max_x, gfx::TextStyle::Strong);
-        canvas.draw_text_styled(x, y + 38, &n.body, th.text, max_x, gfx::TextStyle::Body);
+        // a line that does not fit ends in "..." instead of being clipped mid-word
+        let fit = |t: &str, st: gfx::TextStyle| gfx::ellipsize(t, st, max_x - x).into_owned();
+        canvas.draw_text_styled(x, y, &fit(&head, gfx::TextStyle::Body), muted, max_x, gfx::TextStyle::Body);
+        canvas.draw_text_styled(x, y + 19, &fit(&n.title, gfx::TextStyle::Strong), th.text, max_x, gfx::TextStyle::Strong);
+        canvas.draw_text_styled(x, y + 38, &fit(&n.body, gfx::TextStyle::Body), th.text, max_x, gfx::TextStyle::Body);
     }
 
     /// The action center: every notification, newest first, "Hapus semua".
@@ -4004,6 +4276,8 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
             || self.center_open
             || !self.anims.is_empty()
             || self.ws_anim.is_some()
+            || self.shell_anim.is_some()
+            || self.offer.is_some()
             || self.mob.recents
             || self.mob.pin.is_some()
             || toast.is_some();
@@ -4082,6 +4356,8 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
             || self.center_open
             || !self.anims.is_empty()
             || self.ws_anim.is_some()
+            || self.shell_anim.is_some()
+            || self.offer.is_some()
             || crate::notify::toast(crate::interrupts::ticks()).is_some()
             || !matches!(self.drag, Drag::None)
         {

@@ -279,6 +279,30 @@ impl TextStyle {
 }
 
 /// Pixel width of `text` in `style` (UI font when one is chosen).
+/// `text` cut to fit `max_w` pixels in `style`, ending in "..." when it was
+/// cut (ASCII dots: every font, the bitmap one too, has them). A text that
+/// fits comes back as it is.
+pub fn ellipsize(text: &str, style: TextStyle, max_w: i32) -> alloc::borrow::Cow<'_, str> {
+    if max_w <= 0 || text_width(text, style) <= max_w {
+        return alloc::borrow::Cow::Borrowed(text);
+    }
+    let room = max_w - text_width("...", style);
+    // the longest prefix (whole chars) that fits, by bisection over the
+    // byte offsets where each char ends
+    let ends: Vec<usize> = text.char_indices().map(|(i, c)| i + c.len_utf8()).collect();
+    let prefix = |k: usize| if k == 0 { "" } else { &text[..ends[k - 1]] };
+    let (mut lo, mut hi) = (0usize, ends.len());
+    while lo < hi {
+        let mid = (lo + hi + 1) / 2;
+        if text_width(prefix(mid), style) <= room {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    alloc::borrow::Cow::Owned(alloc::format!("{}...", prefix(lo).trim_end()))
+}
+
 pub fn text_width(text: &str, style: TextStyle) -> i32 {
     if let Some((id, px)) = style.ttf() {
         return crate::font::measure(id, px, text);

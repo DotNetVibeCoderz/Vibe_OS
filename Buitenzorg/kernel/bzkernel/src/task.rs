@@ -389,6 +389,7 @@ impl Scheduler {
         let cur = self.current[c];
         let busy = self.busy_spaces(c);
         let aps_allowed = AP_ENABLED.load(Ordering::Relaxed);
+        let frozen = USER_FROZEN.load(Ordering::Relaxed);
         let n = self.tasks.len();
         let start = if cur == NO_TASK { 0 } else { cur };
         for off in 1..=n {
@@ -402,6 +403,7 @@ impl Scheduler {
                 && !t.idle
                 && allowed
                 && (!t.running || idx == cur)
+                && !(frozen && t.space.id != 0)
                 && !busy.contains(t.space.id)
             {
                 return idx;
@@ -420,6 +422,19 @@ const KERNEL_KEY: u64 = u64::MAX;
 /// Tasks blocked with a deadline (lets `wake_expired` skip the scan).
 static TIMED_WAITERS: AtomicU64 = AtomicU64::new(0);
 static STARTED: AtomicBool = AtomicBool::new(false);
+/// Suspend to idle (`handheld`): user processes are not scheduled; kernel
+/// tasks (the desktop loop, drivers) still run so input can wake the device.
+static USER_FROZEN: AtomicBool = AtomicBool::new(false);
+
+/// Freeze / thaw every user process (suspend to idle). A thread running on
+/// another CPU stops at its next timer preemption.
+pub fn freeze_user(on: bool) {
+    USER_FROZEN.store(on, Ordering::SeqCst);
+}
+
+pub fn user_frozen() -> bool {
+    USER_FROZEN.load(Ordering::Relaxed)
+}
 /// Timer-driven preemption of *kernel* code. Only the v0.2 scheduler demo
 /// turns it on.
 static PREEMPT_ENABLED: AtomicBool = AtomicBool::new(false);
@@ -777,7 +792,8 @@ pub fn user_work_pending() -> bool {
     interrupts::without_interrupts(|| {
         let guard = SCHEDULER.lock();
         let Some(s) = guard.as_ref() else { return false };
-        s.tasks.iter().any(|t| t.state == State::Runnable && !t.running && !t.idle)
+        let frozen = USER_FROZEN.load(Ordering::Relaxed);
+        s.tasks.iter().any(|t| t.state == State::Runnable && !t.running && !t.idle && !(frozen && t.space.id != 0))
     })
 }
 

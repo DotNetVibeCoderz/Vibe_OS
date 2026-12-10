@@ -215,6 +215,9 @@ impl Wm {
     /// Switch to another shell: close every shell overlay, fit or unfit the windows.
     pub(super) fn apply_shell(&mut self, pack: Pack) {
         let was = self.shell.layout;
+        if self.shell.name != pack.name && self.animations_live() {
+            self.shell_anim = Some(crate::interrupts::ticks());
+        }
         self.shell = pack;
         self.close_start();
         self.center_open = false;
@@ -1359,9 +1362,26 @@ fn draw_bell(canvas: &mut Canvas, x: i32, y: i32, color: Color) {
 /// The active shell changed (`shellpack::generation`): apply it. Call from
 /// the desktop loop; returns true when the screen needs a redraw.
 pub fn shell_poll() -> bool {
+    // a reply to the shell offer (given under the WM lock, acted on here)
+    let reply = OFFER_REPLY.swap(0, core::sync::atomic::Ordering::Relaxed);
+    if reply != 0 {
+        crate::shellpack::answer(reply - 1);
+    }
+    let mut offered = false;
+    let offers = crate::shellpack::offers();
+    if WM.lock().as_ref().is_some_and(|w| w.offer_seen != offers) {
+        let offer = crate::shellpack::offer(); // shellpack lock before WM
+        if let Some(wm) = WM.lock().as_mut() {
+            wm.offer_seen = offers;
+            if wm.offer != offer {
+                wm.offer = offer;
+                offered = true;
+            }
+        }
+    }
     let gen = crate::shellpack::generation();
     if WM.lock().as_ref().is_none_or(|w| w.shell_gen == gen) {
-        return false;
+        return offered;
     }
     let pack = crate::shellpack::active(); // takes the shellpack lock: before WM
     let mut g = WM.lock();

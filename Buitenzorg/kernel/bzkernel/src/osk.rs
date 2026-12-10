@@ -93,11 +93,35 @@ pub struct Osk {
     pub sel: (usize, usize),
     /// The key just pressed and when (frame), for the pop-up preview.
     pub pressed: Option<((usize, usize), u64)>,
+    /// A letter key held down since (tick): after `HOLD_TICKS` its accents show.
+    pub hold: Option<((usize, usize), u64)>,
+    /// The accent bar of this key is open (upper case when the letter typed was).
+    pub accent: Option<((usize, usize), bool)>,
+}
+
+/// How long a letter is held before its accents show (PIT ticks, ~0.5 s).
+pub const HOLD_TICKS: u64 = 9;
+
+/// The accented letters a held key offers (Indonesian loan words and the
+/// common European ones). Empty = the key has none.
+pub fn accents(base: char) -> &'static [char] {
+    match base {
+        'a' => &['\u{e0}', '\u{e1}', '\u{e2}', '\u{e4}', '\u{e3}', '\u{e5}', '\u{e6}'],
+        'e' => &['\u{e8}', '\u{e9}', '\u{ea}', '\u{eb}'],
+        'i' => &['\u{ec}', '\u{ed}', '\u{ee}', '\u{ef}'],
+        'o' => &['\u{f2}', '\u{f3}', '\u{f4}', '\u{f6}', '\u{f5}', '\u{f8}', '\u{153}'],
+        'u' => &['\u{f9}', '\u{fa}', '\u{fb}', '\u{fc}'],
+        'c' => &['\u{e7}'],
+        'n' => &['\u{f1}'],
+        's' => &['\u{df}'],
+        'y' => &['\u{fd}', '\u{ff}'],
+        _ => &[],
+    }
 }
 
 impl Osk {
     pub fn new(mode: u64, tv: bool) -> Osk {
-        let mut o = Osk { mode: ti::NONE, layer: 0, shift: 0, tv, sel: (0, 0), pressed: None };
+        let mut o = Osk { mode: ti::NONE, layer: 0, shift: 0, tv, sel: (0, 0), pressed: None, hold: None, accent: None };
         o.set_mode(mode);
         o
     }
@@ -144,9 +168,14 @@ impl Osk {
         if self.tv {
             self.sel = (row, col);
         }
+        self.accent = None;
+        self.hold = None;
         Some(match key.act {
             Act::Char(ch) => {
                 let t = self.char_of(ch);
+                if !accents(ch).is_empty() && !self.tv && self.mode != ti::PASSWORD {
+                    self.hold = Some(((row, col), frame));
+                }
                 if self.shift == 1 && ch.is_ascii_alphabetic() {
                     self.shift = 0;
                 }
@@ -201,12 +230,69 @@ impl Osk {
     }
 
     /// The panel on a screen of `sw` x `sh`: full width up to 960 px, at the
-    /// bottom; key height ~9 % of the screen height (36..64 px).
+    /// bottom; key height ~9 % of the screen height (36..64 px). One-handed
+    /// (`hand()` 1 left / 2 right, screens under 960 px wide): 3/4 of the
+    /// width against that side, the rest is the `side` strip.
     pub fn panel(sw: i32, sh: i32) -> Rect {
-        let w = sw.min(960);
         let key_h = (sh * 9 / 100).clamp(36, 64);
         let h = 4 * key_h + 5 * GAP + TOP;
-        ((sw - w) / 2, sh - h, w, h)
+        match hand() {
+            1 if sw < 960 => (0, sh - h, sw * 3 / 4, h),
+            2 if sw < 960 => (sw - sw * 3 / 4, sh - h, sw * 3 / 4, h),
+            _ => {
+                let w = sw.min(960);
+                ((sw - w) / 2, sh - h, w, h)
+            }
+        }
+    }
+
+    /// One-handed: the strip beside the keyboard (its upper half moves the
+    /// keyboard to the other side, the lower half makes it full width).
+    pub fn side(sw: i32, sh: i32) -> Option<Rect> {
+        let (px, py, pw, ph) = Self::panel(sw, sh);
+        match hand() {
+            1 if sw < 960 => Some((px + pw, py, sw - pw, ph)),
+            2 if sw < 960 => Some((0, py, px, ph)),
+            _ => None,
+        }
+    }
+
+    /// The open accent bar: one cell per accent in a row above the held key,
+    /// kept on screen. Each with the character it types.
+    pub fn accent_keys(&self, sw: i32, sh: i32) -> Vec<(Rect, char)> {
+        let Some((pos, upper)) = self.accent else { return Vec::new() };
+        let Some(&((kx, ky, kw, kh), _)) = self.keys(sw, sh).iter().find(|(_, p)| *p == pos) else { return Vec::new() };
+        let Act::Char(base) = self.rows()[pos.0][pos.1].act else { return Vec::new() };
+        let list = accents(base);
+        let cw = kw.max(36);
+        let total = list.len() as i32 * cw;
+        let x0 = (kx + kw / 2 - total / 2).clamp(0, (sw - total).max(0));
+        let y = (ky - kh - GAP).max(0);
+        list.iter()
+            .enumerate()
+            .map(|(i, &c)| {
+                let c = if upper { c.to_uppercase().next().unwrap_or(c) } else { c };
+                ((x0 + i as i32 * cw, y, cw, kh), c)
+            })
+            .collect()
+    }
+
+    /// The held key turned into its accent bar (the desktop loop calls this
+    /// while the pointer is still down on it). True = it opened.
+    pub fn hold_check(&mut self, now: u64, still_on: bool) -> bool {
+        let Some((pos, t)) = self.hold else { return false };
+        if !still_on {
+            self.hold = None;
+            return false;
+        }
+        if now < t + HOLD_TICKS {
+            return false;
+        }
+        self.hold = None;
+        let Act::Char(base) = self.rows()[pos.0][pos.1].act else { return false };
+        let upper = self.char_of(base).is_uppercase() || self.shift == 2;
+        self.accent = Some((pos, upper));
+        true
     }
 
     /// Every key's rectangle with its (row, column).
@@ -251,6 +337,21 @@ pub const TOP: i32 = 20;
 
 static POLICY: AtomicU8 = AtomicU8::new(0);
 
+/// One-handed keyboard: 0 off, 1 left, 2 right (setting OSK_HAND).
+static HAND: AtomicU8 = AtomicU8::new(0);
+
+pub fn hand() -> u8 {
+    HAND.load(Ordering::Relaxed)
+}
+
+pub fn set_hand(h: u8) -> bool {
+    if h > 2 {
+        return false;
+    }
+    HAND.store(h, Ordering::Relaxed);
+    true
+}
+
 pub fn policy() -> u8 {
     POLICY.load(Ordering::Relaxed)
 }
@@ -289,7 +390,7 @@ pub fn force_tv(on: bool) {
 /// Boot self-test (wm::osk_self_test) -> `MILESTONE: OSK OK`.
 pub fn self_test() {
     match crate::wm::osk_self_test() {
-        Ok(s) => crate::println!("[kernel] MILESTONE: OSK OK (on-screen keyboard: letters, shift, symbols, e-mail and number layouts, the window lifted above it, hide, TV remote; {})", s),
+        Ok(s) => crate::println!("[kernel] MILESTONE: OSK OK (on-screen keyboard: letters, shift, symbols, e-mail and number layouts, held-letter accents, one-handed, the window lifted above it or shortened, hide, TV remote; {})", s),
         Err(e) => crate::println!("[osk] self-test FAILED: {}", e),
     }
 }
@@ -343,12 +444,24 @@ pub fn mode_name(m: u64) -> &'static str {
 pub fn command(args: &[&str]) -> Vec<alloc::string::String> {
     use alloc::format;
     let names = ["otomatis", "selalu", "tidak pernah"];
+    let hands = ["mati", "kiri", "kanan"];
+    if args.first() == Some(&"hand") || args.first() == Some(&"tangan") {
+        let h = match args.get(1).copied() {
+            Some("left" | "kiri") => 1,
+            Some("right" | "kanan") => 2,
+            Some("off" | "mati") => 0,
+            _ => return alloc::vec![format!("osk: satu tangan {} (pakai osk hand left|right|off)", hands[hand() as usize])],
+        };
+        set_hand(h);
+        crate::wm::present_now();
+        return alloc::vec![format!("osk: satu tangan {}", hands[h as usize])];
+    }
     if let Some(a) = args.first() {
         let p = match *a {
             "auto" | "otomatis" => 0,
             "on" | "selalu" => 1,
             "off" | "tidak" => 2,
-            _ => return alloc::vec![format!("osk: pakai osk [auto|on|off]")],
+            _ => return alloc::vec![format!("osk: pakai osk [auto|on|off] | osk hand left|right|off")],
         };
         set_policy(p);
     }

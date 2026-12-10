@@ -456,7 +456,9 @@ pub fn run() -> ! {
         let idle_ms = now.saturating_sub(last_input) * 1000 / 18;
 
         if crate::handheld::screen_off() {
-            // suspend to idle: nothing composed until input wakes the screen
+            // nothing composed until input wakes the screen; after a while
+            // (no wake lock) user programs are frozen too: suspend to idle
+            crate::handheld::suspend_check(crate::arch::cpu::nanos() / 1_000_000);
         } else if !saver_active && crate::handheld::should_turn_off(idle_ms) {
             saver_active = true;
             preview_until = 0;

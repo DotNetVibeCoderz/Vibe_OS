@@ -13,6 +13,39 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Sulur: the half-finished parts (2026-12-11)
+
+#### Added
+
+- **On-screen keyboard.** Hold a letter for about half a second to get its
+  accents (a e i o u c n s y). There is a one-handed mode on screens under
+  960 px wide (setting `OSK_HAND` 26, Pengaturan > Perangkat,
+  `osk hand left|right|off`), with a strip to swap sides or go back to full
+  width. The keyboard policy and the hand are saved in `DESKTOP.CFG`. A
+  resizable window too tall to be moved above the keyboard is shortened to
+  end at it, and gets its height back afterwards.
+- **Shell offers.** After the device changes at run time (rotation, a touch
+  screen or keyboard appearing), the better shell is offered: Ya, Selalu,
+  Tidak pernah or Nanti (`shell switch ask|always|never`, `switch=` in
+  `SHELL.CFG`). A new shell fades in.
+- **Suspend to idle.** 30 s after the screen went off, user programs are
+  frozen (not scheduled) until input wakes the device. A wake lock
+  (`IDLE_INHIBIT`, `Session.KeepAwake`, used by games and players) or a
+  locked Kios holds it off. `baterai tidur DETIK` sets the delay.
+- Smoke steps `[tablet]` (1280x800, Kebun Tablet) and `[tv]` (1280x720,
+  Layar Lebar).
+
+#### Fixed
+
+- Notification text that does not fit ends in "..." instead of being cut.
+- `scripts/build-clrhost.ps1` parses under Windows PowerShell 5.1.
+
+#### Not done
+
+- Shells per display, HDMI-CEC, Android emulator / Cuttlefish / Renode, USB
+  and I2C touch digitizers, and real boards for the phone/watch profiles:
+  none can be tested on this machine.
+
 ### Sulur: every screen -- phone, tablet, TV, watch, kiosk (2026-12-08)
 
 #### Added
@@ -54,7 +87,7 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 #### Not done
 
 - Android emulator and Cuttlefish boots, Renode / Robot Framework, Mikro on a
-  real MCU, HDMI-CEC, and real suspend. No physical phone, watch or DSI panel
+  real MCU, HDMI-CEC, and real suspend (done since, see above). No physical phone, watch or DSI panel
   has been tried yet.
 
 ### Network, native C# threading, kernel timing + I/O, Task Manager tabs (2026-11-24)

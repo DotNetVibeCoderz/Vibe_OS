@@ -475,6 +475,8 @@ public static class SettingKey
     public const ulong WatchFace = 24;
     /// <summary>Touch targets: 0 normal, 1 large (gloves, industrial panels).</summary>
     public const ulong TouchMode = 25;
+    /// <summary>One-handed on-screen keyboard: 0 off, 1 left, 2 right (screens under 960 px wide).</summary>
+    public const ulong OskHand = 26;
 }
 
 /// <summary>Shell layouts reported in <see cref="DeviceInfo.Layout"/> (mirrors <c>bz_abi::shell_layout</c>).</summary>

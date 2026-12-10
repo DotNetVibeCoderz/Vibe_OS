@@ -9,7 +9,7 @@ try {
     # x86-64 uses its own target (x86_64-bz-user.json: SSE2 instead of soft
     # float) with core/alloc rebuilt for it.
     Write-Host "==> clrhost (x86_64-bz-user)"
-    cargo build --release --target x86_64-bz-user.json -Zbuild-std=core,alloc -Zbuild-std-features=compiler-builtins-mem -Zjson-target-spec
+    cargo build --release --target x86_64-bz-user.json "-Zbuild-std=core,alloc" "-Zbuild-std-features=compiler-builtins-mem" -Zjson-target-spec
     if ($LASTEXITCODE -ne 0) { throw "clrhost build failed for x86_64-bz-user" }
     foreach ($target in @("aarch64-unknown-none", "riscv64imac-unknown-none-elf")) {
         Write-Host "==> clrhost ($target)"

@@ -371,6 +371,10 @@ pub struct Config {
     /// Watchdog: seconds an unanswered window may wait before the Kios
     /// program is restarted (`kiosk.watchdog=`; None = 20, 0 = off).
     pub kiosk_watchdog: Option<u32>,
+    /// A better shell after a run-time change (rotation, a keyboard or touch
+    /// screen plugged in): 0 ask (a dialog offers it), 1 switch at once,
+    /// 2 never (`switch=ask|always|never`).
+    pub switch: u8,
 }
 
 impl Config {
@@ -387,6 +391,13 @@ impl Config {
                 "kiosk.pin" => c.kiosk_pin = v.into(),
                 "kiosk.allow" => c.kiosk_allow = v.split(',').map(|a| a.trim().to_ascii_lowercase()).filter(|a| !a.is_empty()).collect(),
                 "kiosk.watchdog" => c.kiosk_watchdog = v.parse().ok(),
+                "switch" => {
+                    c.switch = match v {
+                        "always" => 1,
+                        "never" => 2,
+                        _ => 0,
+                    }
+                }
                 _ => {
                     if let Some(cls) = k.strip_prefix("class.") {
                         c.per_class.push((cls.into(), v.into()));
@@ -416,6 +427,9 @@ impl Config {
         }
         if let Some(w) = self.kiosk_watchdog {
             s += &format!("kiosk.watchdog={}\n", w);
+        }
+        if self.switch != 0 {
+            s += &format!("switch={}\n", if self.switch == 1 { "always" } else { "never" });
         }
         s
     }
@@ -499,6 +513,11 @@ struct State {
     /// device::generation() / config changes seen by `tick`.
     seen_gen: u32,
     started: bool,
+    /// A better shell offered to the user (switch = ask): (index, why).
+    offer: Option<(usize, String)>,
+    /// An offer the user turned down, for the device state it was made in:
+    /// (index, device generation) -- not offered again until something changes.
+    declined: Option<(usize, u32)>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -524,6 +543,8 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
         pending: None,
         seen_gen: u32::MAX,
         started: false,
+        offer: None,
+        declined: None,
     });
     f(st)
 }
@@ -642,11 +663,17 @@ pub fn tick(now_ms: u64) -> bool {
         let pick = decide_state(st);
         if pick.0 == st.active {
             st.pending = None;
+            if st.offer.take().is_some() {
+                OFFERS.fetch_add(1, Ordering::Relaxed); // the device went back
+            }
             st.source = pick.1;
             st.why = pick.2;
             return false;
         }
         if pick.1 != Source::Auto {
+            if st.offer.take().is_some() {
+                OFFERS.fetch_add(1, Ordering::Relaxed);
+            }
             apply(st, pick)
         } else {
             match st.pending {
@@ -654,7 +681,23 @@ pub fn tick(now_ms: u64) -> bool {
                     if now_ms.saturating_sub(since) < SETTLE_MS {
                         return false;
                     }
-                    apply(st, pick)
+                    match st.config.switch {
+                        1 => apply(st, pick),
+                        2 => {
+                            st.pending = None;
+                            return false;
+                        }
+                        _ => {
+                            // ask: offer it once per device state; the WM shows
+                            // the dialog, `answer` acts on the reply
+                            st.pending = None;
+                            if st.declined != Some((pick.0, gen)) && st.offer.as_ref().map(|o| o.0) != Some(pick.0) {
+                                st.offer = Some((pick.0, pick.2));
+                                OFFERS.fetch_add(1, Ordering::Relaxed);
+                            }
+                            return false;
+                        }
+                    }
                 }
                 _ => {
                     st.pending = Some((pick.0, now_ms));
@@ -672,9 +715,59 @@ pub fn tick(now_ms: u64) -> bool {
     changed
 }
 
+/// Bumped whenever an offer appears or goes (the WM polls it).
+static OFFERS: AtomicU32 = AtomicU32::new(0);
+
+pub fn offers() -> u32 {
+    OFFERS.load(Ordering::Relaxed)
+}
+
+/// The shell offered after a run-time change: (name, title, why).
+pub fn offer() -> Option<(String, String, String)> {
+    with(|st| st.offer.as_ref().map(|(i, why)| (st.packs[*i].name.clone(), st.packs[*i].title.clone(), why.clone())))
+}
+
+/// The user's reply to the offer: 0 not now, 1 yes, 2 always (switch from
+/// now on without asking), 3 never ask again. True = the shell changed.
+pub fn answer(reply: u8) -> bool {
+    let (changed, cfg) = with(|st| {
+        let Some((i, why)) = st.offer.take() else { return (false, None) };
+        OFFERS.fetch_add(1, Ordering::Relaxed);
+        let mut cfg = None;
+        match reply {
+            2 => {
+                st.config.switch = 1;
+                cfg = Some(st.config.clone());
+            }
+            3 => {
+                st.config.switch = 2;
+                cfg = Some(st.config.clone());
+            }
+            _ => {}
+        }
+        if reply == 1 || reply == 2 {
+            (apply(st, (i, Source::Auto, why)), cfg)
+        } else {
+            st.declined = Some((i, device::generation()));
+            (false, cfg)
+        }
+    });
+    if let Some(c) = cfg {
+        save_config(&c);
+    }
+    if changed && !QUIET.load(Ordering::Relaxed) {
+        let p = active();
+        crate::println!("[shell] active: {} (diterima dari tawaran)", p.name);
+    }
+    changed
+}
+
 /// Re-decide now (after a manual change), without settling.
 fn redecide() -> bool {
     with(|st| {
+        if st.offer.take().is_some() {
+            OFFERS.fetch_add(1, Ordering::Relaxed); // a choice made by hand ends an offer
+        }
         let pick = decide_state(st);
         apply(st, pick)
     })
@@ -800,6 +893,11 @@ pub fn set_pack_setting(v: u64) -> bool {
 /// fresh HMI box with no Kios app yet must let its installer run
 /// `shell kiosk APP PIN` (before, it refused with "unlock first" -- with no
 /// PIN ever set).
+/// A locked Kios is in force (the device must not sleep under it).
+pub fn kiosk_locked() -> bool {
+    locked_now()
+}
+
 fn locked_now() -> bool {
     with(|st| st.started && st.packs[st.active].locked && !st.config.kiosk_app.is_empty() && !st.recovery && st.source != Source::Boot)
 }
@@ -915,6 +1013,24 @@ pub fn command(args: &[&str]) -> Vec<String> {
         ["device", ..] => device::command(&args[1..]),
         ["kiosk", app] | ["kios", app] => kiosk_command(app, ""),
         ["kiosk", app, pin] | ["kios", app, pin] => kiosk_command(app, pin),
+        ["switch"] | ["ganti"] => {
+            let s = with(|st| st.config.switch);
+            alloc::vec![format!("shell: setelah perangkat berubah: {}", ["tanya dulu (ask)", "langsung ganti (always)", "tidak pernah (never)"][s as usize % 3])]
+        }
+        ["switch", how] | ["ganti", how] => {
+            let v = match *how {
+                "ask" | "tanya" => 0,
+                "always" | "selalu" => 1,
+                "never" | "tidak" => 2,
+                _ => return alloc::vec!["pakai: shell switch ask|always|never".into()],
+            };
+            let cfg = with(|st| {
+                st.config.switch = v;
+                st.config.clone()
+            });
+            save_config(&cfg);
+            alloc::vec![format!("shell: setelah perangkat berubah: {} (disimpan di {})", how, CONFIG_FILE)]
+        }
         ["unlock", pin] | ["buka", pin] => {
             if unlock(pin) {
                 alloc::vec!["shell: Kios dibuka; Kebun sampai restart (`shell set kios` mengunci lagi)".into()]
@@ -922,7 +1038,7 @@ pub fn command(args: &[&str]) -> Vec<String> {
                 alloc::vec!["shell: PIN salah".into()]
             }
         }
-        _ => alloc::vec!["pakai: shell [why | list | auto | set NAMA [--class KELAS] | preview NAMA | reload | rules [reload] | kiosk APP [PIN] | unlock PIN]".into()],
+        _ => alloc::vec!["pakai: shell [why | list | auto | set NAMA [--class KELAS] | preview NAMA | reload | rules [reload] | switch ask|always|never | kiosk APP [PIN] | unlock PIN]".into()],
     }
 }
 
@@ -1073,7 +1189,7 @@ pub fn select_self_test() -> bool {
     let stored = format!("{}:{}", hex(&salt), pin_hash(&salt, "2468"));
     let pin_ok_ = pin_ok(&stored, "2468") && !pin_ok(&stored, "2469") && !pin_ok("zz", "2468") && !stored.contains("2468");
     // config round trip
-    let full = Config { manual: true, pack: "taman".into(), per_class: alloc::vec![("tablet".into(), "kebun-saku".into())], kiosk_app: "mcalc".into(), kiosk_pin: stored.clone(), kiosk_allow: alloc::vec!["mfiles".into()], kiosk_watchdog: Some(30) };
+    let full = Config { manual: true, pack: "taman".into(), per_class: alloc::vec![("tablet".into(), "kebun-saku".into())], kiosk_app: "mcalc".into(), kiosk_pin: stored.clone(), kiosk_allow: alloc::vec!["mfiles".into()], kiosk_watchdog: Some(30), switch: 2 };
     let cfg_ok = Config::parse(&full.text()) == full
         && Config::parse("kiosk.allow= MFiles , mweb").kiosk_allow == alloc::vec![String::from("mfiles"), String::from("mweb")]
         && Config::parse("").kiosk_watchdog.is_none()
@@ -1084,7 +1200,7 @@ pub fn select_self_test() -> bool {
     let all = cases_ok && manual_ok && class_ok && boot_ok && rec_ok && kiosk_ok && no_fallback && pin_ok_ && cfg_ok && settle_ok;
     if all {
         crate::println!(
-            "[kernel] MILESTONE: SHELL SELECT OK ({} fake devices -> the right shell, manual > automatic, per-class choice, boot > manual, recovery key > all, locked Kios kept, PIN hashed, {} ms settling; this device: {})",
+            "[kernel] MILESTONE: SHELL SELECT OK ({} fake devices -> the right shell, manual > automatic, per-class choice, boot > manual, recovery key > all, locked Kios kept, PIN hashed, {} ms settling, offered switch (no / yes); this device: {})",
             cases.len(),
             SETTLE_MS,
             active().name
@@ -1104,6 +1220,7 @@ fn settle_self_test() -> bool {
         st.started = true;
         st.active = 0; // kebun
         st.seen_gen = u32::MAX;
+        st.config.switch = 1; // always: this part checks the settling itself
     });
     QUIET.store(true, Ordering::Relaxed);
     let restore_class = device::force_class_for_test(Some(Class::Phone));
@@ -1115,11 +1232,37 @@ fn settle_self_test() -> bool {
     let waiting = with(|st| st.pending.map(|(i, _)| st.packs[i].name.clone()));
     let late = tick(t0 + SETTLE_MS + 1); // switches
     let now = active().name;
+    // switch = ask: after settling the shell is offered, not switched; "not
+    // now" is not asked again for the same device state, "yes" switches
+    with(|st| {
+        st.active = 0;
+        st.seen_gen = u32::MAX;
+        st.config.switch = 0;
+        st.offer = None;
+        st.declined = None;
+    });
+    let _ = tick(t0 * 2);
+    let asked = !tick(t0 * 2 + SETTLE_MS + 1) && active().name == "kebun" && offer().is_some_and(|o| o.0 == want);
+    let declined = !answer(0) && offer().is_none();
+    with(|st| st.seen_gen = u32::MAX);
+    let _ = tick(t0 * 3);
+    let quiet_after_no = !tick(t0 * 3 + SETTLE_MS + 1) && offer().is_none();
+    with(|st| {
+        st.declined = None;
+        st.seen_gen = u32::MAX;
+    });
+    let _ = tick(t0 * 4);
+    let _ = tick(t0 * 4 + SETTLE_MS + 1);
+    let yes = answer(1) && active().name == want;
     device::force_class_for_test(restore_class);
     QUIET.store(false, Ordering::Relaxed);
     *STATE.lock() = saved;
     GENERATION.store(gen0, Ordering::Relaxed);
-    !first && !early && waiting.as_deref() == Some(want.as_str()) && late && now == want && want != "kebun"
+    let ok = !first && !early && waiting.as_deref() == Some(want.as_str()) && late && now == want && want != "kebun";
+    if !(asked && declined && quiet_after_no && yes) {
+        crate::println!("[shell] offer self-test: asked {} declined {} quiet {} yes {}", asked, declined, quiet_after_no, yes);
+    }
+    ok && asked && declined && quiet_after_no && yes
 }
 
 /// Every shell self-test (self-test boot, after the device profile and the

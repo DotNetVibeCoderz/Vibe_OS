@@ -21,7 +21,7 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering::Relaxed};
 
 /// Battery percent (-1 = none).
 static BATTERY: AtomicI32 = AtomicI32::new(-1);
@@ -41,6 +41,12 @@ static SCREEN_OFF: AtomicBool = AtomicBool::new(false);
 static OFF_REQUEST: AtomicBool = AtomicBool::new(false);
 static OFF_COUNT: AtomicU32 = AtomicU32::new(0);
 
+/// Suspend to idle: seconds after the screen went off (0 = never).
+static SUSPEND_AFTER: AtomicU32 = AtomicU32::new(30);
+static SUSPENDED: AtomicBool = AtomicBool::new(false);
+/// When the screen went off (ms of the CPU counter).
+static OFF_SINCE: AtomicU64 = AtomicU64::new(0);
+static SUSPEND_COUNT: AtomicU32 = AtomicU32::new(0);
 static TOUCH_MODE: AtomicU32 = AtomicU32::new(0);
 static WATCH_FACE: AtomicU32 = AtomicU32::new(0);
 static GENERATION: AtomicU32 = AtomicU32::new(0);
@@ -225,6 +231,7 @@ pub fn power_key() {
 /// Turn the screen off: the backlight to zero where there is one, the
 /// picture black (the caller presents it).
 pub fn turn_off() {
+    OFF_SINCE.store(crate::arch::cpu::nanos() / 1_000_000, Relaxed);
     SCREEN_OFF.store(true, Relaxed);
     OFF_COUNT.fetch_add(1, Relaxed);
     set_backlight(0);
@@ -234,12 +241,69 @@ pub fn turn_off() {
 
 /// Back on (any input, the power key).
 pub fn wake() {
+    resume();
     if !SCREEN_OFF.swap(false, Relaxed) {
         return;
     }
     HW_BACKLIGHT.store(set_backlight(BRIGHTNESS.load(Relaxed)), Relaxed);
     bump();
     crate::println!("[handheld] screen on");
+}
+
+// ---- suspend to idle + wake locks ----
+
+/// Why the device may not suspend now (None = it may): a wake lock
+/// (IDLE_INHIBIT: a game, a player, Session.KeepAwake), a locked Kios.
+fn suspend_blocker() -> Option<&'static str> {
+    if crate::process::idle_inhibited() {
+        return Some("wake lock aktif");
+    }
+    if crate::shellpack::kiosk_locked() {
+        return Some("Kios terkunci");
+    }
+    None
+}
+
+/// From the desktop loop while the screen is off: suspend to idle once it
+/// has been off for SUSPEND_AFTER s -- user processes frozen, the loop
+/// halts until an interrupt (input wakes it, `wake` thaws). True = entered.
+pub fn suspend_check(now_ms: u64) -> bool {
+    if !SCREEN_OFF.load(Relaxed) || SUSPENDED.load(Relaxed) {
+        return false;
+    }
+    let after = SUSPEND_AFTER.load(Relaxed);
+    if after == 0 || now_ms.saturating_sub(OFF_SINCE.load(Relaxed)) < after as u64 * 1000 || suspend_blocker().is_some() {
+        return false;
+    }
+    SUSPENDED.store(true, Relaxed);
+    SUSPEND_COUNT.fetch_add(1, Relaxed);
+    crate::task::freeze_user(true);
+    crate::println!("[handheld] suspend to idle (programs frozen)");
+    true
+}
+
+/// A wake lock taken while suspended (a program cannot take one while
+/// frozen, but a kernel service can) thaws at once.
+pub fn suspended() -> bool {
+    if SUSPENDED.load(Relaxed) && suspend_blocker().is_some() {
+        resume();
+    }
+    SUSPENDED.load(Relaxed)
+}
+
+fn resume() {
+    if SUSPENDED.swap(false, Relaxed) {
+        crate::task::freeze_user(false);
+        crate::println!("[handheld] resumed from suspend");
+    }
+}
+
+pub fn suspend_after() -> u32 {
+    SUSPEND_AFTER.load(Relaxed)
+}
+
+pub fn set_suspend_after(s: u32) {
+    SUSPEND_AFTER.store(s, Relaxed);
 }
 
 // ---- touch targets, watch face ----
@@ -360,6 +424,13 @@ pub fn command(args: &[&str]) -> Vec<String> {
             }
             Err(_) => out.push("kecerahan PERSEN".into()),
         },
+        ["suspend", s] | ["tidur", s] => match s.parse::<u32>() {
+            Ok(s) => {
+                set_suspend_after(s);
+                out.push(if s == 0 { "tidur: tidak pernah".into() } else { format!("tidur: {} s setelah layar mati", s) });
+            }
+            Err(_) => out.push("baterai tidur DETIK (0 = tidak pernah)".into()),
+        },
         ["screen", "off"] | ["layar", "mati"] => {
             OFF_REQUEST.store(true, Relaxed);
             out.push("layar dimatikan".into());
@@ -375,7 +446,9 @@ pub fn command(args: &[&str]) -> Vec<String> {
             let t = timeout_seconds();
             out.push(if t == 0 { "layar mati      : tidak pernah".into() } else { format!("layar mati      : setelah {} s tanpa input", t) });
             out.push(format!("layar dimatikan : {} kali sejak mulai", OFF_COUNT.load(Relaxed)));
-            out.push("perintah: baterai sim PERSEN [cas] | off; baterai kecerahan PERSEN; baterai layar mati".into());
+            let after = SUSPEND_AFTER.load(Relaxed);
+            out.push(if after == 0 { "tidur           : tidak pernah".into() } else { format!("tidur           : {} s setelah layar mati ({} kali{})", after, SUSPEND_COUNT.load(Relaxed), suspend_blocker().map_or(String::new(), |b| format!("; ditahan: {}", b))) });
+            out.push("perintah: baterai sim PERSEN [cas] | off; baterai kecerahan PERSEN; baterai layar mati; baterai tidur DETIK".into());
         }
     }
     out
@@ -429,7 +502,25 @@ pub fn self_test() -> Result<String, &'static str> {
         if !off || screen_off() {
             return Err("power key did not wake the screen");
         }
-        Ok(format!("battery 42 % charging (simulated), brightness {}, screen off/on, {}x{}", if HW_BACKLIGHT.load(Relaxed) { "backlight" } else { "dimmed picture" }, w, h))
+        // suspend to idle: not before SUSPEND_AFTER, never under a wake
+        // lock, programs frozen while suspended, input thaws them
+        let after = SUSPEND_AFTER.swap(30, Relaxed);
+        turn_off();
+        let t0 = OFF_SINCE.load(Relaxed);
+        let early = suspend_check(t0 + 29_000);
+        crate::process::set_idle_inhibit(u64::MAX, true);
+        let locked = suspend_check(t0 + 31_000);
+        crate::process::set_idle_inhibit(u64::MAX, false);
+        let entered = suspend_check(t0 + 31_000) && suspended() && crate::task::user_frozen();
+        wake();
+        let thawed = !suspended() && !crate::task::user_frozen() && !screen_off();
+        SUSPEND_AFTER.store(after, Relaxed);
+        SUSPEND_COUNT.fetch_sub(entered as u32, Relaxed);
+        OFF_COUNT.fetch_sub(1, Relaxed);
+        if early || locked || !entered || !thawed {
+            return Err("suspend to idle (timing, wake lock, freeze, thaw)");
+        }
+        Ok(format!("battery 42 % charging (simulated), brightness {}, screen off/on, suspend to idle + wake lock, {}x{}", if HW_BACKLIGHT.load(Relaxed) { "backlight" } else { "dimmed picture" }, w, h))
     })();
     BATTERY.store(saved_bat.0, Relaxed);
     CHARGING.store(saved_bat.1, Relaxed);

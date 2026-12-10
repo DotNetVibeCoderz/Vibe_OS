@@ -83,6 +83,13 @@ fn snapshot() -> String {
     if crate::handheld::touch_mode() != 0 {
         s.push_str(&format!("touch={}\r\n", crate::handheld::touch_mode()));
     }
+    // the on-screen keyboard (Sulur S2)
+    if crate::osk::policy() != 0 {
+        s.push_str(&format!("osk={}\r\n", crate::osk::policy()));
+    }
+    if crate::osk::hand() != 0 {
+        s.push_str(&format!("oskhand={}\r\n", crate::osk::hand()));
+    }
     let r = WANTED_RES.load(Ordering::Relaxed);
     if let Some((_, _, n)) = RESOLUTIONS.get(r) {
         s.push_str(&format!("resolution={}\r\n", n));
@@ -143,6 +150,8 @@ pub fn restore() -> usize {
             },
             "face" => num.is_some_and(|p| crate::handheld::set_watch_face(p as u32)),
             "touch" => num.is_some_and(|p| crate::handheld::set_touch_mode(p as u32)),
+            "osk" => num.is_some_and(|p| crate::osk::set_policy(p.min(255) as u8)),
+            "oskhand" => num.is_some_and(|p| crate::osk::set_hand(p.min(255) as u8)),
             "icons" => crate::icons::set_pack(Some(&v)).is_ok(),
             _ => false,
         };
@@ -239,6 +248,7 @@ pub fn count(k: u64) -> u64 {
         key::DEVICE_CLASS => crate::device::CLASSES.len() as u64,
         key::WATCH_FACE => crate::handheld::WATCH_FACES.len() as u64,
         key::TOUCH_MODE => 2,
+        key::OSK_HAND => 3,
         _ => 0,
     }
 }
@@ -287,6 +297,7 @@ pub fn get(k: u64) -> u64 {
         key::OVERSCAN => crate::display::overscan() as u64,
         key::WATCH_FACE => crate::handheld::watch_face() as u64,
         key::TOUCH_MODE => crate::handheld::touch_mode() as u64,
+        key::OSK_HAND => crate::osk::hand() as u64,
         _ => INVAL,
     }
 }
@@ -358,6 +369,7 @@ pub fn set(k: u64, v: u64) -> u64 {
         }
         key::WATCH_FACE => crate::handheld::set_watch_face(v.min(255) as u32),
         key::TOUCH_MODE => crate::handheld::set_touch_mode(v.min(255) as u32),
+        key::OSK_HAND => crate::osk::set_hand(v.min(255) as u8),
         _ => false,
     };
     if ok {
@@ -392,6 +404,7 @@ pub fn label(k: u64, index: usize, detail: bool) -> Option<&'static str> {
         key::OSK => OSK_NAMES.get(index).map(|(n, d)| if detail { *d } else { *n }),
         key::WATCH_FACE => crate::handheld::WATCH_FACES.get(index).map(|(n, d)| if detail { *d } else { *n }),
         key::TOUCH_MODE => [("normal", "ukuran sentuh biasa"), ("besar", "target sentuh besar: sarung tangan, panel industri")].get(index).map(|(n, d)| if detail { *d } else { *n }),
+        key::OSK_HAND => [("mati", "keyboard selebar layar"), ("kiri", "keyboard satu tangan di kiri"), ("kanan", "keyboard satu tangan di kanan")].get(index).map(|(n, d)| if detail { *d } else { *n }),
         key::SHELL_MODE => ["otomatis", "manual"].get(index).map(|n| {
             if detail {
                 if index == 0 { "shell dipilih dari profil perangkat" } else { "shell yang dipilih tetap dipakai" }

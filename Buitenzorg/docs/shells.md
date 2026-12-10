@@ -33,8 +33,18 @@ In this order (`shell why` shows the decision):
    `weight`; `min_width` / `max_width` / `round` are hard limits. A per-class
    choice (`shell set NAME --class phone`) wins while it still fits.
 
-A change at run time (a keyboard plugged into a tablet, the first touch)
-switches only after the new choice held for 2 s, and posts a notification.
+A change at run time (a keyboard plugged into a tablet, the first touch, a
+rotation) counts only after the new choice held for 2 s. What happens then is
+the `switch=` key (`shell switch ask|always|never`):
+
+- `ask` (the default): a dialog offers the shell -- **Ya** (switch),
+  **Selalu** (switch, and from now on without asking), **Tidak pernah** (never
+  offer again) or **Nanti** (not now; not asked again until the device changes
+  once more). Enter = Ya, Esc = Nanti; a gamepad's A / B the same.
+- `always`: switch at once and post a notification.
+- `never`: keep the current shell.
+
+The new shell fades in from dark over ~0.4 s (off with `anim off`).
 Everything is kept in `/disk/SHELL.CFG`.
 
 ## Commands
@@ -43,6 +53,7 @@ Everything is kept in `/disk/SHELL.CFG`.
 shell                       why this shell (also: shell why / status)
 shell list                  every shell, * = active
 shell auto                  automatic mode
+shell switch ask|always|never   after a device change: offer / switch / keep
 shell set NAME              manual mode with NAME
 shell set NAME --class C    in automatic mode, use NAME on class C
 shell preview NAME          what NAME would score here
