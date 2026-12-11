@@ -37,10 +37,13 @@ A change at run time (a keyboard plugged into a tablet, the first touch, a
 rotation) counts only after the new choice held for 2 s. What happens then is
 the `switch=` key (`shell switch ask|always|never`):
 
-- `ask` (the default): a dialog offers the shell -- **Ya** (switch),
+- `ask` (the default): when the device class or orientation changed (a
+  rotation, a dock, a profile change), a dialog offers the shell -- **Ya** (switch),
   **Selalu** (switch, and from now on without asking), **Tidak pernah** (never
   offer again) or **Nanti** (not now; not asked again until the device changes
   once more). Enter = Ya, Esc = Nanti; a gamepad's A / B the same.
+  An input seen for the first time without such a change (a phone's first
+  touch) just completes the facts: that switches without asking.
 - `always`: switch at once and post a notification.
 - `never`: keep the current shell.
 

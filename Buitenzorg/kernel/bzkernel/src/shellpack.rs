@@ -518,6 +518,10 @@ struct State {
     /// An offer the user turned down, for the device state it was made in:
     /// (index, device generation) -- not offered again until something changes.
     declined: Option<(usize, u32)>,
+    /// (class, portrait) when the shell was last decided: only a change of
+    /// these (rotation, dock, a profile change) is offered; an input seen
+    /// for the first time (a phone's first touch) just completes the facts.
+    basis: Option<(Class, bool)>,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -545,6 +549,7 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
         started: false,
         offer: None,
         declined: None,
+        basis: None,
     });
     f(st)
 }
@@ -556,7 +561,13 @@ fn decide_state(st: &State) -> (usize, Source, String) {
     decide_in(&Situation { packs: &st.packs, class, facts: &facts, config: &st.config, boot: st.boot.as_deref(), active, recovery: st.recovery })
 }
 
+/// What a shell offer depends on: the device class and orientation now.
+fn basis_now() -> (Class, bool) {
+    (device::decide().0, device::facts().portrait())
+}
+
 fn apply(st: &mut State, pick: (usize, Source, String)) -> bool {
+    st.basis = Some(basis_now());
     let changed = !st.started || pick.0 != st.active;
     st.active = pick.0;
     st.source = pick.1;
@@ -681,8 +692,12 @@ pub fn tick(now_ms: u64) -> bool {
                     if now_ms.saturating_sub(since) < SETTLE_MS {
                         return false;
                     }
+                    let same_basis = st.basis == Some(basis_now());
                     match st.config.switch {
                         1 => apply(st, pick),
+                        // same class and orientation: new facts (an input
+                        // seen for the first time), not a change to ask about
+                        0 if same_basis => apply(st, pick),
                         2 => {
                             st.pending = None;
                             return false;
@@ -1240,6 +1255,7 @@ fn settle_self_test() -> bool {
         st.config.switch = 0;
         st.offer = None;
         st.declined = None;
+        st.basis = None; // as if the device had just rotated / docked
     });
     let _ = tick(t0 * 2);
     let asked = !tick(t0 * 2 + SETTLE_MS + 1) && active().name == "kebun" && offer().is_some_and(|o| o.0 == want);
@@ -1251,18 +1267,33 @@ fn settle_self_test() -> bool {
         st.declined = None;
         st.seen_gen = u32::MAX;
     });
-    let _ = tick(t0 * 4);
-    let _ = tick(t0 * 4 + SETTLE_MS + 1);
+    // the same class and orientation (an input first seen) switches without asking
+    let quiet_switch = {
+        with(|st| {
+            st.active = 0;
+            st.seen_gen = u32::MAX;
+            st.basis = Some(basis_now());
+        });
+        let _ = tick(t0 * 5);
+        tick(t0 * 5 + SETTLE_MS + 1) && offer().is_none() && active().name == want
+    };
+    with(|st| {
+        st.active = 0;
+        st.seen_gen = u32::MAX;
+        st.basis = None;
+    });
+    let _ = tick(t0 * 6);
+    let _ = tick(t0 * 6 + SETTLE_MS + 1);
     let yes = answer(1) && active().name == want;
     device::force_class_for_test(restore_class);
     QUIET.store(false, Ordering::Relaxed);
     *STATE.lock() = saved;
     GENERATION.store(gen0, Ordering::Relaxed);
     let ok = !first && !early && waiting.as_deref() == Some(want.as_str()) && late && now == want && want != "kebun";
-    if !(asked && declined && quiet_after_no && yes) {
-        crate::println!("[shell] offer self-test: asked {} declined {} quiet {} yes {}", asked, declined, quiet_after_no, yes);
+    if !(asked && declined && quiet_after_no && yes && quiet_switch) {
+        crate::println!("[shell] offer self-test: asked {} declined {} quiet {} yes {} new-input {}", asked, declined, quiet_after_no, yes, quiet_switch);
     }
-    ok && asked && declined && quiet_after_no && yes
+    ok && asked && declined && quiet_after_no && yes && quiet_switch
 }
 
 /// Every shell self-test (self-test boot, after the device profile and the
