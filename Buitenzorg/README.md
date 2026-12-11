@@ -142,6 +142,8 @@ the shell that suits the screen and its input. These are real screenshots
 | [![Tablet](docs/img/formfactors/tablet.png)](docs/img/formfactors/tablet.png) | [![TV](docs/img/formfactors/tv.png)](docs/img/formfactors/tv.png) |
 | **Kiosk** — one locked program, restarted if it hangs | **Watch** — Bezel on a round 452×454 screen · **PDA** — Saku |
 | [![Kiosk](docs/img/formfactors/kiosk.png)](docs/img/formfactors/kiosk.png) | [![Watch](docs/img/formfactors/watch-round.png)](docs/img/formfactors/watch-round.png) [![PDA](docs/img/formfactors/phone-saku-pda.png)](docs/img/formfactors/phone-saku-pda.png) |
+| **The device changed** — a desktop set to tablet is offered the tablet shell: Ya / Selalu / Tidak pernah / Nanti | **On-screen keyboard** — one-handed, a held "e" offers è é ê ë; the note window is shortened above the keyboard |
+| [![Shell offer](docs/img/formfactors/shell-offer.png)](docs/img/formfactors/shell-offer.png) | [![Keyboard](docs/img/formfactors/phone-keyboard.png)](docs/img/formfactors/phone-keyboard.png) |
 
 The guide for app authors: [Form factors](docs/form-factors.md).
 

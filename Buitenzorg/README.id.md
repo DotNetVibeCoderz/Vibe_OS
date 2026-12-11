@@ -142,6 +142,8 @@ memilih shell yang cocok dengan layar dan inputnya. Ini tangkapan layar asli
 | [![Tablet](docs/img/formfactors/tablet.png)](docs/img/formfactors/tablet.png) | [![TV](docs/img/formfactors/tv.png)](docs/img/formfactors/tv.png) |
 | **Kios** — satu program terkunci, dijalankan ulang bila macet | **Jam tangan** — Bezel di layar bundar 452×454 · **PDA** — Saku |
 | [![Kios](docs/img/formfactors/kiosk.png)](docs/img/formfactors/kiosk.png) | [![Jam tangan](docs/img/formfactors/watch-round.png)](docs/img/formfactors/watch-round.png) [![PDA](docs/img/formfactors/phone-saku-pda.png)](docs/img/formfactors/phone-saku-pda.png) |
+| **Perangkat berubah** — desktop yang disetel ke tablet ditawari shell tablet: Ya / Selalu / Tidak pernah / Nanti | **Keyboard layar** — satu tangan, "e" yang ditahan menawarkan è é ê ë; jendela catatan dipendekkan di atas keyboard |
+| [![Tawaran shell](docs/img/formfactors/shell-offer.png)](docs/img/formfactors/shell-offer.png) | [![Keyboard](docs/img/formfactors/phone-keyboard.png)](docs/img/formfactors/phone-keyboard.png) |
 
 Panduan untuk pembuat app: [Form factor](docs/form-factors.md) (bahasa Inggris).
 

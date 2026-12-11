@@ -113,3 +113,5 @@ dialog, and the desktop geometry restored afterwards).
 Kebun Saku: `docs/img/shell-saku-home.png`, `shell-saku-drawer.png`,
 `shell-saku-shade.png`; Taman: `docs/img/shell-taman-home.png`,
 `shell-taman-switcher.png` (QEMU virt, 720x1280, `bz.profile=phone bz.shell=...`).
+The offer after a device change: `docs/img/formfactors/shell-offer.png`
+(a 1280x720 desktop after `device set tablet`).
