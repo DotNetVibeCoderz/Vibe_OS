@@ -17,6 +17,10 @@ for proj in "$apps"/*/*.csproj; do
     echo "==> dotnet build $name -> $out"
     dotnet build "$proj" -c Release -nologo -v q
     cp "$(dirname "$proj")/bin/Release/net10.0/$name.dll" "$dist/$out"
+    # its portable PDB beside it (X.DLL -> X.PDB): source-level debugging on
+    # the device (`run X --clrdap`)
+    pdb="$(dirname "$proj")/bin/Release/net10.0/$name.pdb"
+    [ -f "$pdb" ] && cp "$pdb" "$dist/${out%.DLL}.PDB"
 done
 rustnet="${RUSTNET_ROOT:-$root/../../Vibe_Runtime/RustNetRuntime}"
 # The RustCLR fixtures (CONFORM.DLL, MODERN.DLL) are committed, built from the

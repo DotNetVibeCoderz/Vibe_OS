@@ -138,6 +138,7 @@ pub fn bkl_free(nr: u64) -> bool {
             | sysno::FS_READ
             | sysno::FS_READ_AT
             | sysno::FONT_OP
+            | sysno::CPU_COUNT
             | sysno::COMPUTE_OP
             | sysno::FS_WRITE
             | sysno::FS_APPEND
@@ -361,6 +362,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         }
         sysno::SYS_STAT => sys_stat(a0),
         sysno::DEVICE_INFO => sys_device_info(a0),
+        sysno::CPU_COUNT => crate::smp::cpus_online().max(1) as u64,
         sysno::MMAP => crate::memory::user_mmap(a0, a1),
         sysno::MPROTECT => crate::memory::user_mprotect(a0, a1, a2),
         sysno::MUNMAP => crate::memory::user_munmap(a0, a1),

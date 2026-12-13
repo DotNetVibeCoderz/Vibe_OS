@@ -28,6 +28,8 @@ mod g3d;
 mod heap;
 mod imgdecode;
 mod netapi;
+mod sockhost;
+mod dapserver;
 mod css;
 mod htmlpage;
 mod js;
@@ -72,7 +74,7 @@ use alloc::vec::Vec;
 use core::arch::global_asm;
 
 use rustclr_core::host::Host;
-use rustclr_core::{ClrExceptionKind, ClrObject, ExecResult, ExecutionError, Interpreter, Value};
+use rustclr_core::{Interpreter, Value};
 use rustclr_metadata::{Image, TableId};
 
 /// Stack for the interpreter (the loader's stack is 128 KiB).
@@ -110,9 +112,11 @@ struct BzHost {
 impl Host for BzHost {
     fn write_out(&mut self, text: &str) {
         sys::print(text);
+        dapserver::output("stdout", text);
     }
     fn write_err(&mut self, text: &str) {
         sys::print(text);
+        dapserver::output("stderr", text);
     }
     fn read_line(&mut self) -> Option<String> {
         None
@@ -148,6 +152,25 @@ impl Host for BzHost {
     fn dir_list(&mut self, path: &str) -> Option<Vec<(String, bool)>> {
         fshost::list(path)
     }
+    // System.Net.Sockets over TCP_OP / NET_* / DNS (sockhost.rs).
+    fn socket(&mut self, op: rustclr_core::sockets::SocketOp<'_>) -> rustclr_core::sockets::SocketReply {
+        sockhost::socket(op)
+    }
+    // RandomNumberGenerator: the kernel's RANDOM syscall.
+    fn random_bytes(&mut self, buf: &mut [u8]) -> bool {
+        crypto::random(buf)
+    }
+    // Assembly.Load / LoadFrom: the given path, else /disk/<FIRST8>.DLL.
+    fn assembly_bytes(&mut self, name: &str) -> Option<Vec<u8>> {
+        let simple = name.split(',').next().unwrap_or("").trim();
+        let simple = simple.rsplit(['/', '\\']).next().unwrap_or(simple);
+        let simple = simple.strip_suffix(".dll").or_else(|| simple.strip_suffix(".DLL")).unwrap_or(simple);
+        // the same file names the reference loader uses (Buitenzorg.App -> BZAPP.DLL)
+        [String::from(name), library_file("/disk", simple)]
+            .iter()
+            .filter(|p| p.starts_with('/'))
+            .find_map(|p| sys::read_file(p))
+    }
 }
 
 extern "C" fn clr_main() -> ! {
@@ -163,6 +186,11 @@ extern "C" fn clr_main() -> ! {
     let prof_top = prog_args.iter().position(|a| a == "--clrprof" || a.starts_with("--clrprof=")).map(|i| {
         let a = prog_args.remove(i);
         a.strip_prefix("--clrprof=").and_then(|n| n.parse::<usize>().ok()).unwrap_or(25)
+    });
+    // `--clrdap[=PORT]`: wait for a debugger (DAP over TCP, dapserver.rs)
+    let dap_port = prog_args.iter().position(|a| a == "--clrdap" || a.starts_with("--clrdap=")).map(|i| {
+        let a = prog_args.remove(i);
+        a.strip_prefix("--clrdap=").and_then(|n| n.parse::<u16>().ok()).unwrap_or(4711)
     });
     // A GGUF language model: the local LLM (llm.rs).
     if llm::is_model(&path) {
@@ -193,11 +221,6 @@ extern "C" fn clr_main() -> ! {
     // Threads this program starts get the same console.
     interp.host_factory = Some(alloc::sync::Arc::new(move || Box::new(BzHost { args: Vec::new(), t0 }) as Box<dyn Host>));
     rustclr_bcl::install(&mut interp);
-    // RustBCL's `Assembly.Load` needs `std` (a filesystem to search); this
-    // host has one -- the VFS -- so it supplies its own.
-    for member in ["Load(string)", "Load/1", "LoadFrom(string)"] {
-        interp.register_native(format!("System.Reflection.Assembly::{}", member), assembly_load);
-    }
     // RustBCL's no-std answer is "/tmp/", which no Buitenzorg mount is:
     // the RAM disk, else /disk (RISC-V has no /ram).
     interp.register_native("System.IO.Path::GetTempPath()", |i, _a| {
@@ -230,10 +253,23 @@ extern "C" fn clr_main() -> ! {
         interp.native_count()
     ));
 
+    if let Some(port) = dap_port {
+        let mut assemblies = LOADED.lock().map(|l| l.clone()).unwrap_or_default();
+        assemblies.push((id, path.clone()));
+        if let Some(adapter) = dapserver::open(&mut interp, port, &assemblies) {
+            interp.attach_debugger(Box::new(adapter));
+        }
+    }
     if prof_top.is_some() {
         interp.profiler = Some(rustclr_core::profile::Profiler::new(&interp.loader.registry, rustclr_core::profile::DEFAULT_PERIOD_NANOS));
     }
     let outcome = interp.run_entry_point(id);
+    if let Some(mut debugger) = interp.debugger.take() {
+        debugger.finished(match &outcome {
+            Ok(code) => Ok(*code),
+            Err(e) => Err(format!("{}", e)),
+        });
+    }
     if let Some(top) = prof_top {
         print_profile(&mut interp, &name, top);
     }
@@ -262,6 +298,9 @@ extern "C" fn clr_main() -> ! {
     ));
     sys::exit(code)
 }
+
+/// The libraries `load_references` loaded and where from (for their PDBs).
+static LOADED: rustclr_thread::sync::Mutex<Vec<(rustclr_core::AssemblyId, String)>> = rustclr_thread::sync::Mutex::new(Vec::new());
 
 /// The 8.3 file a referenced assembly lives in on /disk.
 fn library_file(dir: &str, name: &str) -> String {
@@ -310,51 +349,12 @@ fn load_references(interp: &mut Interpreter, image: &Image, dir: &str, depth: u3
         };
         let lib = Image::from_bytes(bytes).map_err(|e| format!("{}: not a .NET assembly ({})", file, e))?;
         load_references(interp, &lib, dir, depth + 1)?;
-        interp.loader.load_image(lib).map_err(|e| format!("{}: load failed: {}", file, e))?;
+        let lib_id = interp.loader.load_image(lib).map_err(|e| format!("{}: load failed: {}", file, e))?;
+        if let Ok(mut l) = LOADED.lock() {
+            l.push((lib_id, file.clone()));
+        }
     }
     Ok(())
-}
-
-/// `Assembly.Load(name)` / `Assembly.LoadFrom(path)`: an assembly already
-/// loaded is returned as is; otherwise `/disk/<NAME>.DLL` (8.3: the first eight
-/// characters of the simple name) or the given path is read and loaded.
-fn assembly_load(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
-    let arg = match a.first() {
-        Some(Value::Obj(h)) => i.string_value(*h).unwrap_or_default(),
-        _ => String::new(),
-    };
-    // "Foo, Version=..., Culture=..." or ".../Foo.dll" -> "Foo".
-    let simple = arg.split(',').next().unwrap_or("").trim();
-    let simple = simple.rsplit(['/', '\\']).next().unwrap_or(simple);
-    let simple = simple.strip_suffix(".dll").or_else(|| simple.strip_suffix(".DLL")).unwrap_or(simple);
-    let id = match i.loader.find_assembly(simple) {
-        Some(id) => id,
-        None => {
-            let short: String = simple.chars().take(8).collect::<String>().to_uppercase();
-            let candidates = [arg.clone(), format!("/disk/{}.DLL", short)];
-            let bytes = candidates.iter().filter(|p| p.starts_with('/')).find_map(|p| sys::read_file(p));
-            let Some(bytes) = bytes else {
-                return Err(ExecutionError::exception(
-                    ClrExceptionKind::InvalidOperation,
-                    format!("Could not load file or assembly '{}': not on /disk", arg),
-                ));
-            };
-            let image = Image::from_bytes(bytes).map_err(|e| {
-                ExecutionError::exception(ClrExceptionKind::InvalidOperation, format!("'{}' is not a .NET assembly: {}", arg, e))
-            })?;
-            i.loader.load_image(image)?
-        }
-    };
-    let Some(ty) = i.loader.registry.find_type_by_name("System.Reflection.Assembly") else {
-        return Ok(Some(Value::Null));
-    };
-    let h = i.alloc_object(ty);
-    i.heap.with_mut::<ClrObject, _>(h, |o| {
-        if let Some(f) = o.fields.get_mut(0) {
-            *f = Value::I32(id.index() as i32);
-        }
-    });
-    Ok(Some(Value::Obj(h)))
 }
 
 #[panic_handler]

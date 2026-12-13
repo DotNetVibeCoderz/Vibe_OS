@@ -331,8 +331,12 @@ pub mod sysno {
     /// screen size, physical size, safe area, rotation, inputs, battery,
     /// brightness. `generation` changes whenever any of it does. Returns 0.
     pub const DEVICE_INFO: u64 = 79;
+    /// The number of processors the kernel runs on (online CPUs). No
+    /// arguments; returns the count (>= 1). What `Environment.ProcessorCount`
+    /// and RustCLR's task pool read.
+    pub const CPU_COUNT: u64 = 80;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 80;
+    pub const COUNT: u64 = 81;
 }
 
 /// Operations of [`sysno::WIN_CTL`] (the low 8 bits of `a0`).
@@ -1525,7 +1529,8 @@ mod tests {
         assert_eq!(gesture::TAP, 1);
         assert_eq!(gesture::EDGE_SWIPE, 8);
         assert_eq!(gesture::direction::UP, 3);
-        assert_eq!(sysno::COUNT, 80);
+        assert_eq!(sysno::CPU_COUNT, 80);
+        assert_eq!(sysno::COUNT, 81);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1546,7 +1551,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 80, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 81, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

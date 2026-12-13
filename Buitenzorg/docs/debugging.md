@@ -283,6 +283,36 @@ device, CI) and `bz dap --check` (the connected device; the smoke test's
 `[bzlink]` step runs it on x86 with a script, a UI script and `crashme`). The
 extension itself is not tested by a VS Code instance in CI -- the adapter is.
 
+## 🟢 Managed (.NET) apps at source level (`--clrdap`)
+
+`bz dap` and `dbg` debug native programs and scripts. A managed app (a `.DLL`
+run by RustCLR) has its own debugger: start it with `--clrdap`.
+
+```text
+run helloclr --clrdap          # waits on TCP port 4711
+run hellogui --clrdap=4712     # another port
+```
+
+The log then says
+`[clr] DAP: waiting for a debugger on TCP port 4711 (1 of 1 assemblies with a PDB, ...)`.
+The program does not start until a debugger connects. The connection speaks
+plain DAP (the Debug Adapter Protocol), so any DAP client can attach:
+
+- **QEMU:** forward the port, e.g. `-netdev user,id=n0,hostfwd=tcp::4711-:4711`.
+- **VS Code:** a `launch.json` entry with `"debugServer": 4711` and any debug
+  type, or a DAP client of your own.
+
+What works: line breakpoints in the app's `.cs` files (lines without code are
+reported as unverified), the call stack with file and line, a frame's arguments
+and locals, step in / over / out, **pause** while the app runs, and program
+output as DAP `output` events. Source lines come from the portable PDB next to
+the DLL: `scripts/build-clr-apps.*` copies each app's PDB into
+`userland/clr-apps/dist` as `<8.3>.PDB`, and the image puts it on `/disk`.
+
+Limits: only the main thread is debugged, objects are shown as handles (not
+expanded), and there is no evaluate. A thread blocked in a system call pauses
+when the call returns.
+
 ## 🔌 GDB on a running device (`gdbserver`)
 
 `dbg` drives the debugger from the device's own shell; `gdbserver` puts the

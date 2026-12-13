@@ -1133,13 +1133,14 @@ fn synth_song(title: &str, seed: u32, bpm: u32) -> Vec<u8> {
 
 /// The managed C# apps: .NET assemblies built by `dotnet build`
 /// (scripts/build-clr-apps.*) and committed in userland/clr-apps/dist as 8.3
-/// names (HELLOCLR.DLL, CONFORM.DLL, ...). Architecture-neutral.
+/// names (HELLOCLR.DLL, CONFORM.DLL, ...), each with its portable PDB
+/// (`X.PDB`, for `--clrdap` source debugging). Architecture-neutral.
 fn clr_assemblies() -> Vec<(String, Vec<u8>)> {
     let dir = manifest_dir().join("..").join("..").join("userland").join("clr-apps").join("dist");
     println!("cargo:rerun-if-changed={}", dir.display());
     let mut out = Vec::new();
     if let Ok(rd) = std::fs::read_dir(&dir) {
-        let mut paths: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x.eq_ignore_ascii_case("dll"))).collect();
+        let mut paths: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x.eq_ignore_ascii_case("dll") || x.eq_ignore_ascii_case("pdb"))).collect();
         paths.sort();
         for p in paths {
             println!("cargo:rerun-if-changed={}", p.display());

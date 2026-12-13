@@ -16,6 +16,10 @@ foreach ($proj in Get-ChildItem -Path $apps -Filter *.csproj -Recurse) {
     dotnet build $proj.FullName -c Release -nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed: $name" }
     Copy-Item (Join-Path $proj.DirectoryName "bin\Release\net10.0\$name.dll") (Join-Path $dist $out) -Force
+    # its portable PDB beside it (X.DLL -> X.PDB): source-level debugging on
+    # the device (`run X --clrdap`)
+    $pdb = Join-Path $proj.DirectoryName "bin\Release\net10.0\$name.pdb"
+    if (Test-Path $pdb) { Copy-Item $pdb (Join-Path $dist ($out.Substring(0, $out.Length - 4) + ".PDB")) -Force }
 }
 $rustnet = if ($env:RUSTNET_ROOT) { $env:RUSTNET_ROOT } else { Join-Path $root "..\..\Vibe_Runtime\RustNetRuntime" }
 # The RustCLR fixtures (CONFORM.DLL, MODERN.DLL) are committed, built from the

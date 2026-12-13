@@ -242,8 +242,11 @@ public static class SyscallNumbers
     /// <summary>The device the program runs on: a0 = pointer to a <see cref="DeviceInfo"/> the kernel fills in. Returns 0.</summary>
     public const ulong DeviceInfo = 79;
 
+    /// <summary>The number of online processors; no arguments, returns the count (&gt;= 1).</summary>
+    public const ulong CpuCount = 80;
+
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 80;
+    public const ulong Count = 81;
 }
 
 /// <summary>Flags of <see cref="SyscallNumbers.Notify"/> (mirrors <c>bz_abi::notify_flags</c>).</summary>

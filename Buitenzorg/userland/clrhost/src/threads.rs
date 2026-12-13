@@ -113,12 +113,15 @@ fn yield_now() {
     sys::syscall(YIELD, 0, 0, 0);
 }
 
-/// A sizing hint for RustCLR's task pool (it starts this many workers and
-/// grows on blocking), not a processor count: no syscall reports the CPUs
-/// yet, so `Environment.ProcessorCount` reads 2 on every machine.
+/// The processors the kernel runs on (CPU_COUNT): what
+/// `Environment.ProcessorCount` and the size RustCLR's task pool starts
+/// at read. An older kernel without the syscall answers NOSYS -> 2.
 fn parallelism() -> usize {
-    2
+    let n = sys::syscall(CPU_COUNT, 0, 0, 0);
+    if sys::is_err(n) || n == 0 { 2 } else { n.min(64) as usize }
 }
+
+pub const CPU_COUNT: u64 = 80;
 
 static HOOKS: Hooks = Hooks { spawn, join, wait, wake, now_ns, current_id, yield_now, parallelism };
 

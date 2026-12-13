@@ -235,38 +235,6 @@ public sealed class WebSocket
     public static string AcceptKey(string key) =>
         Convert.ToBase64String(Sha1(Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
 
-    /// <summary>SHA-1 (only for the handshake; RustBCL has no System.Security.Cryptography).</summary>
-    public static byte[] Sha1(byte[] data)
-    {
-        uint h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
-        long bitLen = (long)data.Length * 8;
-        int padded = ((data.Length + 8) / 64 + 1) * 64;
-        var m = new byte[padded];
-        Array.Copy(data, m, data.Length);
-        m[data.Length] = 0x80;
-        for (int i = 0; i < 8; i++) m[padded - 1 - i] = (byte)(bitLen >> (8 * i));
-        var w = new uint[80];
-        for (int chunk = 0; chunk < padded; chunk += 64)
-        {
-            for (int i = 0; i < 16; i++)
-                w[i] = (uint)(m[chunk + 4 * i] << 24 | m[chunk + 4 * i + 1] << 16 | m[chunk + 4 * i + 2] << 8 | m[chunk + 4 * i + 3]);
-            for (int i = 16; i < 80; i++) { uint x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]; w[i] = x << 1 | x >> 31; }
-            uint a = h0, b = h1, c = h2, d = h3, e = h4;
-            for (int i = 0; i < 80; i++)
-            {
-                uint f, k;
-                if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; }
-                else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
-                else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
-                else { f = b ^ c ^ d; k = 0xCA62C1D6; }
-                uint t = (a << 5 | a >> 27) + f + e + k + w[i];
-                e = d; d = c; c = b << 30 | b >> 2; b = a; a = t;
-            }
-            h0 += a; h1 += b; h2 += c; h3 += d; h4 += e;
-        }
-        var outp = new byte[20];
-        uint[] hs = { h0, h1, h2, h3, h4 };
-        for (int i = 0; i < 5; i++) { outp[4 * i] = (byte)(hs[i] >> 24); outp[4 * i + 1] = (byte)(hs[i] >> 16); outp[4 * i + 2] = (byte)(hs[i] >> 8); outp[4 * i + 3] = (byte)hs[i]; }
-        return outp;
-    }
+    /// <summary>SHA-1 of the handshake (System.Security.Cryptography; RustBCL has it since RustBCL.Security).</summary>
+    public static byte[] Sha1(byte[] data) => System.Security.Cryptography.SHA1.HashData(data);
 }

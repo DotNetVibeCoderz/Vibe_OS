@@ -13,6 +13,32 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Closing the managed runtime's gaps (2026-12-13)
+
+#### Added
+
+- **Plain .NET networking and cryptography in managed apps.** `System.Net.Sockets`
+  (`TcpClient`, `TcpListener`, `UdpClient`, `Socket`, `Dns`) and
+  `System.Security.Cryptography` (hashes, HMAC, PBKDF2, AES incl. GCM, ECDSA P-256,
+  RSA signature checks, a secure random source) now come with RustCLR. On the
+  device sockets run over the kernel's TCP/UDP stack. The browser, downloads,
+  radio and chat apps now pass their self-tests under `rustnet run` too.
+- **Source-level debugging of managed apps on the device.** `run APP --clrdap`
+  waits for a debugger on TCP port 4711: breakpoints by source line, call stack
+  with file and line, arguments and locals, stepping, and pause while the app
+  runs. Debug symbols (`.PDB`) now ship on `/disk`.
+- **Syscall `CPU_COUNT` (80).** `Environment.ProcessorCount` reports the real
+  number of CPUs instead of 2.
+
+#### Changed
+
+- Long-string searches (`IndexOf` from a start index, `Contains`, `StartsWith`,
+  `EndsWith`) no longer copy the whole string on every call.
+- Building `CLRHOST.ELF` no longer needs the .NET SDK: RustCLR ships its C#
+  library DLLs prebuilt.
+- `Assembly.Load` is RustCLR's own on every build; the WebSocket handshake uses
+  the standard `SHA1` class instead of its own copy.
+
 ### Sulur: the half-finished parts (2026-12-11)
 
 #### Added

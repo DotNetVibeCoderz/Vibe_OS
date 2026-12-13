@@ -49,3 +49,7 @@ testkey.txt
 *_History.json
 sdk/templates/*/il/
 userland/mikro/target/
+
+# The managed apps' portable PDBs, shipped to /disk for `--clrdap` source debugging
+# (the parent .gitignore ignores *.pdb).
+!userland/clr-apps/dist/*.PDB
