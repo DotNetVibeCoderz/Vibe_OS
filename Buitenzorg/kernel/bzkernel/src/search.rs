@@ -58,7 +58,7 @@ const SETTINGS: [(&str, &str, &str); 9] = [
 
 /// Other words people type for an app (English names, what it does), so a
 /// search does not need the app's Indonesian label: (launch name, words).
-const KEYWORDS: [(&str, &str); 45] = [
+const KEYWORDS: [(&str, &str); 46] = [
     ("mcalc", "calculator kalkulator hitung math"),
     ("mnotes", "notes notepad editor teks text tulis"),
     ("mfiles", "files file explorer folder dokumen document manager"),
@@ -75,6 +75,7 @@ const KEYWORDS: [(&str, &str); 45] = [
     ("munduh", "downloads download unduh"),
     ("mmusik", "music musik audio player lagu song mp3"),
     ("mradio", "radio podcast stream"),
+    ("mquran", "quran koran alquran mushaf surah ayat juz tafsir terjemahan murattal qari islam"),
     ("mvideo", "video movie film player"),
     ("mimage", "image picture photo foto gambar viewer"),
     ("mpaint", "paint draw gambar lukis"),

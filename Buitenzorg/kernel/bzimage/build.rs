@@ -81,11 +81,11 @@ const OFFICIAL_WALLPAPERS: [(&str, &str); 8] = [
 /// App icons, in launcher order: (asset name in assets/icons, launch name used
 /// by the kernel's `icons.rs` / `wm.rs` LAUNCH list).
 // The later ones (mmusik onward) are drawn by scripts/make-icons.py.
-const APP_ICONS: [&str; 44] = [
+const APP_ICONS: [&str; 45] = [
     "files", "editor", "calc", "store", "imgview", "clock", "piano", "2048", "taskmgr", "paint",
     "xox", "audiopanel", "wallpaper", "theme", "managed", "msetting", "mwaktu", "mgallery", "mhwlab",
     "mruang", "mbuah", "mstudio", "mweb", "mmusik", "mvideo", "mrekam", "mular", "mranjau", "mbata",
-    "mbalok", "mkartu", "mkonsol", "munduh", "mbaca", "mlabirin", "mchip8", "mlompat", "mtaman", "masisten", "doom", "mnes", "mjaring", "mradio", "mobrol",
+    "mbalok", "mkartu", "mkonsol", "munduh", "mbaca", "mlabirin", "mchip8", "mlompat", "mtaman", "masisten", "doom", "mnes", "mjaring", "mradio", "mobrol", "mquran",
 ];
 /// Icon sizes in ICONS.BIN: desktop tile and start-menu row.
 const ICON_BIG: usize = 44;
@@ -719,6 +719,24 @@ fn main() {
         ] {
             if let Ok(bytes) = std::fs::read(fonts.join(src)) {
                 add_file(&mut builder, &mut files, format!("fonts/{}", dst), bytes);
+            }
+        }
+        // the Qur'an app (MQuran): /disk/QURAN -- the Tanzil Uthmani text and
+        // its simple-clean form for search (verbatim, with Tanzil's notice),
+        // surah/juz metadata, and three Arabic faces (SIL OFL 1.1). Translations
+        // are not shipped: the app downloads them (non-commercial terms).
+        let quran = manifest_dir().join("..").join("..").join("assets").join("quran");
+        println!("cargo:rerun-if-changed={}", quran.display());
+        if let Ok(dir) = std::fs::read_dir(&quran) {
+            let mut names: Vec<String> = dir.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            names.sort();
+            for name in names {
+                if name.to_ascii_lowercase().ends_with(".md") {
+                    continue;
+                }
+                if let Ok(bytes) = std::fs::read(quran.join(&name)) {
+                    add_file(&mut builder, &mut files, format!("quran/{}", name.to_ascii_lowercase()), bytes);
+                }
             }
         }
         // an 8 KB subset of JetBrains Mono renamed "Uji Mono": Pengaturan's

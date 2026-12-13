@@ -27,7 +27,11 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.2" />
     <!-- libSkiaSharp / libHarfBuzzSharp for Linux hosts (CI). Unused on the
          device, where the loader claims SkiaSharp and HarfBuzzSharp. -->
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
+    <!-- SkiaSharp 3.119 everywhere (Taman Main uses it too): two versions in one
+         output folder leave an old libSkiaSharp.so beside the new SkiaSharp.dll,
+         which refuses to load it. Avalonia 11.3 runs on SkiaSharp 3. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.*" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.*" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.1" />
   </ItemGroup>
 </Project>

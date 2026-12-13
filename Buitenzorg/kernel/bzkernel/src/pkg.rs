@@ -51,6 +51,7 @@ pub const REGISTRY: &[Package] = &[
     Package { name: "mvideo", version: "1.0.0", description: "Video -- AVI/MKV/WebM/MP4 + subtitle", elf: "MVIDEO.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mimage", version: "1.0.0", description: "Gambar -- BMP/PNG/JPEG/GIF + EXIF", elf: "MIMAGE.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mradio", version: "1.0.0", description: "Radio internet + podcast", elf: "MRADIO.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
+    Package { name: "mquran", version: "1.0.0", description: "Al-Qur'an: teks, terjemahan, murattal", elf: "MQURAN.DLL", kind: "desktop", category: "PRODUKTIVITAS", pre: true },
     Package { name: "mobrol", version: "1.0.0", description: "Obrolan -- klien chat IRC", elf: "MOBROL.DLL", kind: "desktop", category: "INTERNET", pre: true },
     Package { name: "mrekam", version: "1.0.0", description: "Perekam Suara", elf: "MREKAM.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mpiano", version: "1.0.0", description: "Piano (C#)", elf: "MPIANO.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
@@ -269,7 +270,7 @@ pub fn fits(forms: u8, inputs: u8) -> bool {
 pub fn builtin_forms(name: &str) -> (u8, u8) {
     use form::*;
     match name {
-        "clock" | "mmusik" | "mradio" => (ALL, 0),
+        "clock" | "mmusik" | "mradio" | "mquran" => (ALL, 0),
         "paint" | "mpaint" => (DESKTOP | TABLET | PHONE, 1 | 2 | 4 | 32),
         "taskmgr" | "widget" | "webview" => (DESKTOP | TABLET, 0),
         "mobrol" => (DESKTOP | TABLET | PHONE, 1 | 4),

@@ -578,3 +578,27 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Debugger di MagicAppGen**: bisa di PC (`rustnet debug --dap`) atau di perangkat (`--clrdap`), dengan tab Debug dan penanda baris. `--dap-selftest` lulus 9/9. Attach ke app System.Drawing di perangkat berhasil berhenti di breakpoint, lengkap dengan tumpukan dan variabel
 - [x] **Perbaikan RustCLR**: langkah debugger kini per baris sumber; breakpoint di statement pertama `Main` berhenti; nama argumen ditampilkan; breakpoint pada baris berisi beberapa statement hanya berhenti sekali; `rustnet debug ... -- args`
 - [ ] Belum: `LockBits`, operasi boolean path (`SKPath.Op`), efek path selain garis putus-putus, Perlin noise, GPU (`GRContext`), `SKRuntimeEffect`, dokumen PDF
+
+## 2026-12-13 — Al-Qur'an, teks kanan-ke-kiri
+- [x] **Al-Qur'an** (`mquran`, Mulai > Kantor, Managed Apps):
+  - teks Uthmani Tanzil;
+  - terjemahan Kemenag dan Saheeh, diunduh sekali dari tanzil.net;
+  - indeks surah dan juz, tanda;
+  - pencarian alamat, nama, Arab tanpa harakat, dan terjemahan;
+  - salin, 3 huruf Arab (20–64 px), tema Isya dan Subuh;
+  - murattal 15 qari per ayat dari CDN Islamic Network, dengan lanjut otomatis, ulang, dan cache offline;
+  - kepala surah beriluminasi, tata letak sempit, dan micro-interaction.
+
+  Self-test 29 cek lulus di dotnet, rustnet (±4 s), dan perangkat (QEMU x86). Tangkapan layar ada di `docs/img/quran/`; panduan di `docs/quran.md`.
+- [x] **Shaping RTL di RustBCL** (rustybuzz):
+  - System.Drawing/SkiaSharp: bentuk sambung, ligatur, harakat lewat GPOS, dan angka tetap LTR;
+  - `DirectionRightToLeft` mencerminkan perataan;
+  - `PrivateFontCollection` memakai nama keluarga milik font.
+- [x] **Celah BCL yang ditutup:** `Path.GetFullPath`, `Directory.Delete(rekursif)`, dan `Image.Height` lewat `call`. Conformance kini 955, Graphics2D 57.
+- [x] **`DrawImage` memotong gambar sesuai clip** (`WinBlitRgbaAt`).
+- [x] **Marketing:** gambar 13–15 (Al-Qur'an, grafis C#, debugger), disusun dari tangkapan layar asli dengan latar dari Rodin GPT Image Flare.
+- [ ] **Belum:**
+  - bidi campuran dalam satu paragraf (kata Latin di tengah teks Arab);
+  - tafsir;
+  - tajwid berwarna;
+  - unduh murattal satu surah sekaligus.

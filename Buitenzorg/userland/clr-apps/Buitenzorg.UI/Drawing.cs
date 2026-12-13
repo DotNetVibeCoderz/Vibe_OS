@@ -26,6 +26,9 @@ public sealed class DrawingContext
 
     public Rect Clip => _clip;
 
+    // the host has no WinBlitRgbaAt (older CLRHOST.ELF)
+    static bool Cropped;
+
     public void PushClip(Rect r)
     {
         _clips.Add(_clip);
@@ -203,17 +206,29 @@ public sealed class DrawingContext
     }
 
     /// <summary>Copy a System.Drawing <c>Bitmap</c> or a SkiaSharp <c>SKBitmap</c> /
-    /// <c>SKImage</c> / <c>SKSurface</c> to (x, y); only when wholly inside the
-    /// clip. On the device the pixels go to the kernel straight from the
-    /// image (no managed loop).</summary>
+    /// <c>SKImage</c> / <c>SKSurface</c> to (x, y), cut to the clip (a picture
+    /// scrolled half out of view shows its visible part). On the device the
+    /// pixels go to the kernel straight from the image (no managed loop).</summary>
     public void DrawImage(object image, int x, int y)
     {
         if (image == null) return;
         if (Buitenzorg.App.Pictures2D.TryRaw(image, out int[] raw, out int w, out int h))
         {
-            if (!_clip.Covers(new Rect(x, y, w, h))) return;
+            var full = new Rect(x, y, w, h);
+            if (_clip.Covers(full))
+            {
+                Ops++;
+                if (_win != 0) Native.WinBlitRgba(_win, x, y, w, h, raw, w);
+                return;
+            }
+            var part = full.Intersect(_clip);
+            if (part.IsEmpty) return;
             Ops++;
-            if (_win != 0) Native.WinBlitRgba(_win, x, y, w, h, raw, w);
+            if (_win != 0 && !Cropped)
+            {
+                try { Native.WinBlitRgbaAt(_win, part.X, part.Y, part.Width, part.Height, raw, w, (part.Y - y) * w + (part.X - x)); }
+                catch (EntryPointNotFoundException) { Cropped = true; }   // an older host: show nothing rather than fail
+            }
             return;
         }
         // no window (headless, or off the device): nothing to copy to

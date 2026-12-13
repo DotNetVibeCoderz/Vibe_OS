@@ -13,6 +13,56 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Al-Qur'an app, right-to-left text (2026-12-13)
+
+#### Added
+
+- **Al-Qur'an** (`mquran`; Start > Kantor, Managed Apps). The reader has:
+  - the Tanzil Uthmani text with its marks;
+  - Indonesian (Kemenag) and English (Saheeh International) translations,
+    downloaded once from tanzil.net;
+  - a surah and juz index, and bookmarks;
+  - search by address, surah name, Arabic (marks ignored) or translation;
+  - copy with the address, and three Arabic faces (Scheherazade New by default,
+    Amiri Quran, Noto Naskh Arabic) at 20-64 px;
+  - two themes (*Isya* and *Subuh*);
+  - recitation streamed per ayah from the Islamic Network CDN, with 15 reciters,
+    auto-advance and repeat. An ayah, once heard, plays again offline.
+
+  Surah headers are illuminated, and the window adapts to narrow widths.
+  Built with Buitenzorg.UI and System.Drawing. Self-test: 29 checks, with a
+  local test server for the translations and the audio. Guide:
+  [docs/quran.md](docs/quran.md). The Qur'an text and the fonts are bundled
+  in `/disk/QURAN`; the translations are not (Tanzil's non-commercial terms).
+- **Right-to-left text in System.Drawing / SkiaSharp.** Arabic, Hebrew, Syriac,
+  Thaana and N'Ko paragraphs are shaped with rustybuzz (HarfBuzz in Rust):
+  - joining forms;
+  - ligatures;
+  - mark placement;
+  - numbers kept left to right.
+
+  Lines are laid out right to left, and `DirectionRightToLeft` mirrors Near/Far
+  as GDI+ does. `PrivateFontCollection` registers a font under its own family
+  name.
+- **`DrawingContext.DrawImage` cuts a picture to the clip**, so a picture
+  scrolled half out of view still shows its visible part. This uses a new
+  clrhost native, `WinBlitRgbaAt`.
+- **Marketing**: `docs/marketing/13-quran.png`, `14-draw-your-way.png` and
+  `15-debug-managed.png` (English; `-id.png` = Indonesian). Each is composed from real screenshots over a
+  background generated with GPT Image (Rodin). Post texts are in
+  `docs/marketing/README.md`.
+
+#### Fixed
+
+- RustBCL gaps the reader met, fixed in RustCLR:
+  - `Path.GetFullPath`, `IsPathRooted` and `IsPathFullyQualified`;
+  - `Directory.Delete(path, recursive)`;
+  - `Image.Width`/`Height` called directly (`img?.Height`).
+
+  Conformance is at 955 checks and Graphics2D at 57.
+- Linux CI: SkiaSharp 3.119 throughout. Avalonia's package brought an old
+  `libSkiaSharp.so` that the newer SkiaSharp refused to load.
+
 ### Avalonia 11 apps (2026-12-13)
 
 #### Added

@@ -40,6 +40,7 @@ public static class Folder
         new AppInfo("mkonsol", "Konsol", "Terminal: tab, warna, salin/tempel, job", IconKind.Menu, 0x7CC4A4),
         new AppInfo("mlabirin", "Labirin Kebun", "Labirin 3D: kumpulkan bunga emas", IconKind.Leaf, 0x7CC4A4),
         new AppInfo("mlompat", "Lompat Kodok", "Platformer: kumpulkan embun, capai bendera", IconKind.Leaf, 0x5FB85A),
+        new AppInfo("mquran", "Al-Qur'an", "Mushaf, terjemahan, pencarian dan murattal per ayat", IconKind.File, 0xD9B45A),
         new AppInfo("mavalon", "Avalonia", "Aplikasi Avalonia 11 asli (FluentTheme) di RustCLR", IconKind.Grid, 0x8FB8F0),
         new AppInfo("mtaman", "Taman Main", "Mini games, galeri animasi, peliharaan: SkiaSharp / System.Drawing", IconKind.Leaf, 0xB79CE8),
         new AppInfo("mbaca", "Baca", "Pembaca e-book EPUB dan teks", IconKind.File, 0xD9B77E),
@@ -318,6 +319,7 @@ public static class Folder
                 c.That(f == 0, "MAvalon self-test: " + f + " failed");
                 Report(c);
             }
+            Report(MQuran.QuranApp.SelfTest()); // Al-Qur'an: data, search, translations + recitation from a local server, UI
             try { Report(MTaman.Taman.SelfTest(MTaman.Renderer.Drawing)); }
             catch (Exception e) when (NoGdiPlus(e)) { Console.WriteLine("Taman Main (System.Drawing): skipped -- no GDI+ on this host"); }
         }

@@ -269,6 +269,8 @@ Highlights:
 | [Form factors](docs/form-factors.md) | Phone, tablet, TV, watch and kiosk apps; shells, kiosk mode, headless, Mikro |
 | [Debugging & Profiling](docs/debugging.md) | GDB attach + the TSC zone profiler |
 | [Managed Apps + Buitenzorg.UI](docs/managed-apps.md) | The managed app folder and the Avalonia-style UI toolkit |
+| [2D graphics](docs/graphics-2d.md) · [Avalonia](docs/avalonia.md) | System.Drawing, SkiaSharp and unmodified Avalonia 11 in C# apps |
+| [Al-Qur'an](docs/quran.md) | The Qur'an reader: translations, search, bookmarks, recitation per ayah |
 | [Syscall ABI](docs/abi.md) | The v1 ABI table and evolution rules |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) | Release history · how to contribute |
 

@@ -383,6 +383,21 @@ fn win_blit(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
 /// RGBA words: R in the low byte) -- converted here, so presenting a Bitmap
 /// costs no managed loop. `stride` = the source row length in pixels.
 fn win_blit_rgba(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    blit_rgba_from(i, a, 0)
+}
+
+/// `WinBlitRgbaAt(int window, int x, int y, int w, int h, int[] pixels, int stride,
+/// int offset)`: WinBlitRgba from `pixels[offset..]` -- a part of a bigger
+/// image (a picture scrolled half out of view).
+fn win_blit_rgba_at(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let off = int(a, 7);
+    if off < 0 {
+        return ret_i32(-1);
+    }
+    blit_rgba_from(i, a, off as usize)
+}
+
+fn blit_rgba_from(i: &mut Interpreter, a: &[Value], off: usize) -> ExecResult<Option<Value>> {
     let (w, h, stride) = (int(a, 3), int(a, 4), int(a, 6));
     if w <= 0 || h <= 0 || stride < w {
         return ret_i32(-1);
@@ -392,10 +407,10 @@ fn win_blit_rgba(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> 
     let px: Vec<u32> = i
         .heap
         .with::<ClrArray, _>(*handle, |arr| match &arr.storage {
-            ArrayStorage::I32(v) if v.len() >= stride * (h - 1) + w => {
+            ArrayStorage::I32(v) if v.len() >= off + stride * (h - 1) + w => {
                 let mut out = Vec::with_capacity(w * h);
                 for y in 0..h {
-                    for &p in &v[y * stride..y * stride + w] {
+                    for &p in &v[off + y * stride..off + y * stride + w] {
                         let p = p as u32;
                         out.push((p & 0xFF) << 16 | (p & 0xFF00) | (p >> 16) & 0xFF);
                     }
@@ -976,7 +991,7 @@ fn win_ctl(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
 
 /// Register the bindings.
 pub fn install(interp: &mut Interpreter) {
-    let natives: [(&str, rustclr_core::interp::NativeFn); 61] = [
+    let natives: [(&str, rustclr_core::interp::NativeFn); 62] = [
         ("Notify", notify),
         ("ProfZone", prof_zone),
         ("WinCtl", win_ctl),
@@ -984,6 +999,7 @@ pub fn install(interp: &mut Interpreter) {
         ("WinDraw", win_draw),
         ("WinBlit", win_blit),
         ("WinBlitRgba", win_blit_rgba),
+        ("WinBlitRgbaAt", win_blit_rgba_at),
         ("WinPresent", win_present),
         ("KeyRead", key_read),
         ("KeyEvent", key_event),

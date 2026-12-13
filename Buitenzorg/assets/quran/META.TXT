@@ -1,0 +1,148 @@
+# Surah and juz metadata. Sura data: Tanzil quran-data.xml (tanzil.net, Creative Commons Attribution 3.0);
+# Indonesian/English surah names and meanings: quran.com API v4 /chapters.
+# S|index|ayahs|start|arabic name|latin name|meaning (Indonesian)|meaning (English)|Makkiyah=M / Madaniyah=D|revelation order
+# J|juz|surah|ayah
+S|1|7|0|الفاتحة|Al-Fatihah|Pembukaan|The Opener|M|5
+S|2|286|7|البقرة|Al-Baqarah|Sapi Betina|The Cow|D|87
+S|3|200|293|آل عمران|Ali 'Imran|Keluarga Imran|Family of Imran|D|89
+S|4|176|493|النساء|An-Nisa|Wanita|The Women|D|92
+S|5|120|669|المائدة|Al-Ma'idah|Jamuan (Hidangan Makanan)|The Table Spread|D|112
+S|6|165|789|الأنعام|Al-An'am|Binatang Ternak|The Cattle|M|55
+S|7|206|954|الأعراف|Al-A'raf|Tempat-tempat Tinggi|The Heights|M|39
+S|8|75|1160|الأنفال|Al-Anfal|Rampasan Perang|The Spoils of War|D|88
+S|9|129|1235|التوبة|At-Tawbah|Pengampunan|The Repentance|D|113
+S|10|109|1364|يونس|Yunus|Yunus|Jonah|M|51
+S|11|123|1473|هود|Hud|Hud|Hud|M|52
+S|12|111|1596|يوسف|Yusuf|Yusuf|Joseph|M|53
+S|13|43|1707|الرعد|Ar-Ra'd|Guruh (Petir)|The Thunder|D|96
+S|14|52|1750|ابراهيم|Ibrahim|Ibrahim|Abraham|M|72
+S|15|99|1802|الحجر|Al-Hijr|Bukit|The Rocky Tract|M|54
+S|16|128|1901|النحل|An-Nahl|Lebah Madu|The Bee|M|70
+S|17|111|2029|الإسراء|Al-Isra|Perjalanan Malam|The Night Journey|M|50
+S|18|110|2140|الكهف|Al-Kahf|Para Penghuni Gua|The Cave|M|69
+S|19|98|2250|مريم|Maryam|Maryam|Mary|M|44
+S|20|135|2348|طه|Taha|Tha-Ha|Ta-Ha|M|45
+S|21|112|2483|الأنبياء|Al-Anbya|Para Nabi|The Prophets|M|73
+S|22|78|2595|الحج|Al-Hajj|Haji|The Pilgrimage|D|103
+S|23|118|2673|المؤمنون|Al-Mu'minun|Orang-orang Mukmin|The Believers|M|74
+S|24|64|2791|النور|An-Nur|Cahaya|The Light|D|102
+S|25|77|2855|الفرقان|Al-Furqan|Pembeda|The Criterion|M|42
+S|26|227|2932|الشعراء|Ash-Shu'ara|Penyair|The Poets|M|47
+S|27|93|3159|النمل|An-Naml|Semut|The Ant|M|48
+S|28|88|3252|القصص|Al-Qasas|Kisah-kisah|The Stories|M|49
+S|29|69|3340|العنكبوت|Al-'Ankabut|Laba-laba|The Spider|M|85
+S|30|60|3409|الروم|Ar-Rum|Bangsa Romawi|The Romans|M|84
+S|31|34|3469|لقمان|Luqman|Luqman|Luqman|M|57
+S|32|30|3503|السجدة|As-Sajdah|Sujud|The Prostration|M|75
+S|33|73|3533|الأحزاب|Al-Ahzab|Golongan yang Bersekutu|The Combined Forces|D|90
+S|34|54|3606|سبإ|Saba|Saba\'|Sheba|M|58
+S|35|45|3660|فاطر|Fatir|Pencipta|Originator|M|43
+S|36|83|3705|يس|Ya-Sin|Yas Sin|Ya Sin|M|41
+S|37|182|3788|الصافات|As-Saffat|Barisan-barisan|Those who set the Ranks|M|56
+S|38|88|3970|ص|Sad|Shad|The Letter "Saad"|M|38
+S|39|75|4058|الزمر|Az-Zumar|Para Rombongan|The Troops|M|59
+S|40|85|4133|غافر|Ghafir|Sang Maha Pengampun|The Forgiver|M|60
+S|41|54|4218|فصلت|Fussilat|Yang Dijelaskan|Explained in Detail|M|61
+S|42|53|4272|الشورى|Ash-Shuraa|Musyawarah|The Consultation|M|62
+S|43|89|4325|الزخرف|Az-Zukhruf|Perhiasan|The Ornaments of Gold|M|63
+S|44|59|4414|الدخان|Ad-Dukhan|Kabut|The Smoke|M|64
+S|45|37|4473|الجاثية|Al-Jathiyah|Yang Bertekuk Lutut|The Crouching|M|65
+S|46|35|4510|الأحقاف|Al-Ahqaf|Bukit-bukir Pasir|The Wind-Curved Sandhills|M|66
+S|47|38|4545|محمد|Muhammad|Muhammad|Muhammad|D|95
+S|48|29|4583|الفتح|Al-Fath|Kemenangan|The Victory|D|111
+S|49|18|4612|الحجرات|Al-Hujurat|Kamar-kamar|The Rooms|D|106
+S|50|45|4630|ق|Qaf|Qaf|The Letter "Qaf"|M|34
+S|51|60|4675|الذاريات|Adh-Dhariyat|Angin yang Menerbangkan|The Winnowing Winds|M|67
+S|52|49|4735|الطور|At-Tur|Bukit|The Mount|M|76
+S|53|62|4784|النجم|An-Najm|Bintang|The Star|M|23
+S|54|55|4846|القمر|Al-Qamar|Bulan|The Moon|M|37
+S|55|78|4901|الرحمن|Ar-Rahman|Yang Maha Pemurah|The Beneficent|D|97
+S|56|96|4979|الواقعة|Al-Waqi'ah|Hari Kiamat|The Inevitable|M|46
+S|57|29|5075|الحديد|Al-Hadid|Besi|The Iron|D|94
+S|58|22|5104|المجادلة|Al-Mujadila|Wanita yang Menggugat|The Pleading Woman|D|105
+S|59|24|5126|الحشر|Al-Hashr|Pengusiran|The Exile|D|101
+S|60|13|5150|الممتحنة|Al-Mumtahanah|Wanita yang Diuji|She that is to be examined|D|91
+S|61|14|5163|الصف|As-Saf|Barisan|The Ranks|D|109
+S|62|11|5177|الجمعة|Al-Jumu'ah|Hari Jum\'at|The Congregation, Friday|D|110
+S|63|11|5188|المنافقون|Al-Munafiqun|Kaum Munafik|The Hypocrites|D|104
+S|64|18|5199|التغابن|At-Taghabun|Hari Dinampakkan Kesalahan|The Mutual Disillusion|D|108
+S|65|12|5217|الطلاق|At-Talaq|Perceraian|The Divorce|D|99
+S|66|12|5229|التحريم|At-Tahrim|Mengharamkan|The Prohibition|D|107
+S|67|30|5241|الملك|Al-Mulk|Kerajaan|The Sovereignty|M|77
+S|68|52|5271|القلم|Al-Qalam|Pena|The Pen|M|2
+S|69|52|5323|الحاقة|Al-Haqqah|Kenyataan (Hari Kiamat)|The Reality|M|78
+S|70|44|5375|المعارج|Al-Ma'arij|Tempat yang Naik|The Ascending Stairways|M|79
+S|71|28|5419|نوح|Nuh|Nuh|Noah|M|71
+S|72|28|5447|الجن|Al-Jinn|Jin|The Jinn|M|40
+S|73|20|5475|المزمل|Al-Muzzammil|Orang yang Berselimut|The Enshrouded One|M|3
+S|74|56|5495|المدثر|Al-Muddaththir|Orang yang Berkemul|The Cloaked One|M|4
+S|75|40|5551|القيامة|Al-Qiyamah|Hari Berbangkit|The Resurrection|M|31
+S|76|31|5591|الانسان|Al-Insan|Manusia|The Man|D|98
+S|77|50|5622|المرسلات|Al-Mursalat|Malaikat-malaikan yang Diutus|The Emissaries|M|33
+S|78|40|5672|النبإ|An-Naba|Berita Besar|The Tidings|M|80
+S|79|46|5712|النازعات|An-Nazi'at|Malaikat yang Mencabut|Those who drag forth|M|81
+S|80|42|5758|عبس|'Abasa|Ia Bermuka Masam|He Frowned|M|24
+S|81|29|5800|التكوير|At-Takwir|Menggulung|The Overthrowing|M|7
+S|82|19|5829|الإنفطار|Al-Infitar|Terbelah|The Cleaving|M|82
+S|83|36|5848|المطففين|Al-Mutaffifin|Orang-orang Curang|The Defrauding|M|86
+S|84|25|5884|الإنشقاق|Al-Inshiqaq|Terbelah|The Sundering|M|83
+S|85|22|5909|البروج|Al-Buruj|Gugusan Bintang|The Mansions of the Stars|M|27
+S|86|17|5931|الطارق|At-Tariq|Yang Datang di Malam Hari|The Nightcommer|M|36
+S|87|19|5948|الأعلى|Al-A'la|Yang Paling Tinggi|The Most High|M|8
+S|88|26|5967|الغاشية|Al-Ghashiyah|Hari Pembalasan|The Overwhelming|M|68
+S|89|30|5993|الفجر|Al-Fajr|Fajar|The Dawn|M|10
+S|90|20|6023|البلد|Al-Balad|Negeri|The City|M|35
+S|91|15|6043|الشمس|Ash-Shams|Matahari|The Sun|M|26
+S|92|21|6058|الليل|Al-Layl|Malam|The Night|M|9
+S|93|11|6079|الضحى|Ad-Duhaa|Waktu Dhuha|The Morning Hours|M|11
+S|94|8|6090|الشرح|Ash-Sharh|Melapangkan|The Relief|M|12
+S|95|8|6098|التين|At-Tin|Buah Tin|The Fig|M|28
+S|96|19|6106|العلق|Al-'Alaq|Segumpal Darah|The Clot|M|1
+S|97|5|6125|القدر|Al-Qadr|Kemuliaan|The Power|M|25
+S|98|8|6130|البينة|Al-Bayyinah|Pembuktian|The Clear Proof|D|100
+S|99|8|6138|الزلزلة|Az-Zalzalah|Kegoncangan|The Earthquake|D|93
+S|100|11|6146|العاديات|Al-'Adiyat|Berlari Kencang|The Courser|M|14
+S|101|11|6157|القارعة|Al-Qari'ah|Hari Kiamat|The Calamity|M|30
+S|102|8|6168|التكاثر|At-Takathur|Bermegah-megahan|The Rivalry in world increase|M|16
+S|103|3|6176|العصر|Al-'Asr|Waktu Sore|The Declining Day|M|13
+S|104|9|6179|الهمزة|Al-Humazah|Pengumpat|The Traducer|M|32
+S|105|5|6188|الفيل|Al-Fil|Gajah|The Elephant|M|19
+S|106|4|6193|قريش|Quraysh|Suku Quraisy|Quraysh|M|29
+S|107|7|6197|الماعون|Al-Ma'un|Barang yang Berguna|The Small kindnesses|M|17
+S|108|3|6204|الكوثر|Al-Kawthar|Nikmat Berlimpah|The Abundance|M|15
+S|109|6|6207|الكافرون|Al-Kafirun|Orang-orang Kafir|The Disbelievers|M|18
+S|110|3|6213|النصر|An-Nasr|Pertolongan|The Divine Support|D|114
+S|111|5|6216|المسد|Al-Masad|Gejolak Api (Sabut)|The Palm Fiber|M|6
+S|112|4|6221|الإخلاص|Al-Ikhlas|Ikhlash|The Sincerity|M|22
+S|113|5|6225|الفلق|Al-Falaq|Waktu Shubuh|The Daybreak|M|20
+S|114|6|6230|الناس|An-Nas|Umat Manusia|Mankind|M|21
+J|1|1|1
+J|2|2|142
+J|3|2|253
+J|4|3|93
+J|5|4|24
+J|6|4|148
+J|7|5|82
+J|8|6|111
+J|9|7|88
+J|10|8|41
+J|11|9|93
+J|12|11|6
+J|13|12|53
+J|14|15|1
+J|15|17|1
+J|16|18|75
+J|17|21|1
+J|18|23|1
+J|19|25|21
+J|20|27|56
+J|21|29|46
+J|22|33|31
+J|23|36|28
+J|24|39|32
+J|25|41|47
+J|26|46|1
+J|27|51|31
+J|28|58|1
+J|29|67|1
+J|30|78|1
