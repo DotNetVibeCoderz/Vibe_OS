@@ -206,6 +206,20 @@ public sealed class TamanApp
         Gfx = Make(Renderer, _w, _h);
     }
 
+    /// <summary>The renderer's native library is missing on this host.</summary>
+    public static bool Unavailable(Exception e)
+    {
+        for (Exception x = e; x != null; x = x.InnerException)
+            if (x is PlatformNotSupportedException || x is DllNotFoundException) return true;
+        return false;
+    }
+
+    public static bool CanUse(Renderer r)
+    {
+        try { (Make(r, 8, 8) as IDisposable)?.Dispose(); return true; }
+        catch (Exception e) when (Unavailable(e)) { return false; }
+    }
+
     static IGfx Make(Renderer r, int w, int h) => r == Renderer.Skia ? new SkiaGfx(w, h) : new DrawingGfx(w, h);
 
     public void Resize(int w, int h)
@@ -221,9 +235,13 @@ public sealed class TamanApp
     public void SetRenderer(Renderer r, bool save = true)
     {
         if (r == Renderer) return;
+        IGfx next;
+        // a PC without the library (System.Drawing is GDI+, Windows only): keep what works
+        try { next = Make(r, _w, _h); }
+        catch (Exception e) when (Unavailable(e)) { return; }
         Renderer = r;
         (Gfx as IDisposable)?.Dispose();
-        Gfx = Make(r, _w, _h);
+        Gfx = next;
         if (save) Store.Write("SET.TXT", r == Renderer.Skia ? "skia" : "drawing");
         foreach (var s in Stack) s.Enter();
     }

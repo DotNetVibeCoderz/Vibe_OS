@@ -188,14 +188,24 @@ public static class Taman
         app.Pop();
         Store.Delete(PetScene.File);
 
-        // switching the renderer from the chip
+        // switching the renderer from the chip (a Linux PC has no GDI+ for System.Drawing)
+        var otherR = r == Renderer.Skia ? Renderer.Drawing : Renderer.Skia;
         var other2 = r == Renderer.Skia ? "System.Drawing" : "SkiaSharp";
-        app.Down(Ui.ChipX(app.Gfx) + 70, 20);
-        c.That(app.Gfx.Name == other2, "the chip switches the renderer to " + app.Gfx.Name);
-        app.Render();
-        uint otherBg = app.Gfx.GetPixel(4, app.Gfx.Height - 6);
-        c.That(Near(menuBg, otherBg), "both renderers paint the same menu background (" + menuBg.ToString("X8") + " / " + otherBg.ToString("X8") + ")");
-        app.SetRenderer(r, false);
+        if (TamanApp.CanUse(otherR))
+        {
+            app.Down(Ui.ChipX(app.Gfx) + 70, 20);
+            c.That(app.Gfx.Name == other2, "the chip switches the renderer to " + app.Gfx.Name);
+            app.Render();
+            uint otherBg = app.Gfx.GetPixel(4, app.Gfx.Height - 6);
+            c.That(Near(menuBg, otherBg), "both renderers paint the same menu background (" + menuBg.ToString("X8") + " / " + otherBg.ToString("X8") + ")");
+            app.SetRenderer(r, false);
+        }
+        else
+        {
+            app.Down(Ui.ChipX(app.Gfx) + 70, 20);
+            c.That(app.Gfx.Name != other2, "without " + other2 + " on this host the chip keeps " + app.Gfx.Name);
+            Console.WriteLine("Taman Main: renderer switch skipped -- no " + other2 + " on this host");
+        }
         Store.Delete("SET.TXT");
         return c;
     }
