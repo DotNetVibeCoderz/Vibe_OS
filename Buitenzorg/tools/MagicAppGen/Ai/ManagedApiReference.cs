@@ -128,6 +128,49 @@ internal static class ManagedApiReference
         "  functions, template strings / f-strings, methods (\"a\".upper(), arr.push) and any library. There is a step\n" +
         "  budget, so avoid very deep loops. Keep scripts small and print results.";
 
+    public const string SystemDrawing =
+        "System.Drawing (managed C#; NuGet System.Drawing.Common in the csproj, NoWarn CA1416). On Buitenzorg it is RustBCL's\n" +
+        "own implementation over rustclr-canvas (tiny-skia); on a PC the same DLL uses GDI+. Draw into a Bitmap, then show it:\n" +
+        "  Buitenzorg.UI: a Control whose Render(DrawingContext dc) draws and calls dc.DrawImage(bitmap, Bounds.X, Bounds.Y)\n" +
+        "  Buitenzorg.App: window.DrawImage(bitmap, x, y); window.Present()\n" +
+        "Name clashes: Buitenzorg.UI also has Color/Size/Point/Bitmap - write `using SD = System.Drawing;` and SD.Color, SD.Bitmap.\n" +
+        "  new Bitmap(w, h[, PixelFormat]) / new Bitmap(path|stream) / Image.FromFile; GetPixel/SetPixel; Clone(Rectangle, PixelFormat);\n" +
+        "    RotateFlip; MakeTransparent; Save(path|stream, ImageFormat.Png|Jpeg|Bmp)   (LockBits is NOT supported: no raw memory)\n" +
+        "  using var g = Graphics.FromImage(bmp); g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(color)\n" +
+        "  FillRectangle/DrawRectangle, FillEllipse/DrawEllipse, DrawLine(s), FillPolygon/DrawPolygon, DrawArc/DrawPie/FillPie,\n" +
+        "    DrawBezier(s), DrawCurve/DrawClosedCurve/FillClosedCurve, FillPath/DrawPath, FillRegion, FillRoundedRectangle\n" +
+        "  DrawString(s, font, brush, x, y | RectangleF[, StringFormat]); MeasureString; new Font(\"Segoe UI\", 12[, FontStyle.Bold][, GraphicsUnit.Pixel])\n" +
+        "    (the device maps sans fonts to Plus Jakarta Sans and monospace ones to JetBrains Mono)\n" +
+        "  DrawImage(img, x, y | Rectangle | dest, src, GraphicsUnit.Pixel | PointF[3] parallelogram[, ImageAttributes ColorMatrix/ColorKey])\n" +
+        "  Transforms: TranslateTransform/ScaleTransform/RotateTransform/MultiplyTransform, Save()/Restore(); Matrix\n" +
+        "  Clipping: SetClip(Rectangle|GraphicsPath|Region[, CombineMode]), IntersectClip, ResetClip\n" +
+        "  Brushes: SolidBrush, LinearGradientBrush (+Blend, InterpolationColors), PathGradientBrush (radial), HatchBrush, TextureBrush;\n" +
+        "    Pens: new Pen(color, width) { DashStyle, StartCap/EndCap, LineJoin }; Brushes.X / Pens.X / Color.X named colours\n" +
+        "  GraphicsPath: AddLine(s)/AddRectangle/AddEllipse/AddArc/AddPie/AddPolygon/AddBezier/AddCurve/AddString, CloseFigure,\n" +
+        "    Transform(Matrix), GetBounds, IsVisible, Widen, Flatten; Region Union/Intersect/Exclude/Xor\n" +
+        "Speed: the app is interpreted - draw with few large calls, avoid per-pixel loops over big bitmaps (SetPixel on a small\n" +
+        "  bitmap scaled up with DrawImage is fine).";
+
+    public const string Skia =
+        "SkiaSharp (managed C#; NuGet SkiaSharp 3.119 in the csproj). On Buitenzorg it is RustBCL's own implementation over\n" +
+        "tiny-skia (Skia's raster pipeline ported to Rust); on a PC the same DLL uses libSkiaSharp. Draw into an SKBitmap, show it:\n" +
+        "  Buitenzorg.UI: Render(DrawingContext dc) { ...; dc.DrawImage(skbitmap, Bounds.X, Bounds.Y); }  (or SKSurface)\n" +
+        "  var bmp = new SKBitmap(w, h); using var c = new SKCanvas(bmp);   or SKSurface.Create(new SKImageInfo(w, h)).Canvas\n" +
+        "  c.Clear(color); DrawRect/DrawRoundRect/DrawCircle/DrawOval/DrawArc/DrawLine/DrawPoints/DrawPath/DrawPaint/DrawColor\n" +
+        "  c.DrawText(text, x, yBaseline, [SKTextAlign,] new SKFont(SKTypeface.FromFamilyName(\"Segoe UI\"[, SKFontStyle.Bold]), size), paint)\n" +
+        "  c.DrawBitmap/DrawImage(img, x, y | SKRect dest | src, dest[, SKSamplingOptions][, paint]); DrawTextOnPath; DrawVertices (flat)\n" +
+        "  c.Save()/Restore()/SaveLayer(paint); Translate/Scale/RotateDegrees/Skew/Concat; ClipRect/ClipPath/ClipRoundRect\n" +
+        "  new SKPaint { Color, IsAntialias, Style = Fill|Stroke|StrokeAndFill, StrokeWidth, StrokeCap, StrokeJoin, BlendMode,\n" +
+        "    Shader = SKShader.CreateLinearGradient/CreateRadialGradient/CreateSweepGradient/CreateTwoPointConicalGradient/CreateBitmap,\n" +
+        "    PathEffect = SKPathEffect.CreateDash(intervals, phase), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, sigma),\n" +
+        "    ImageFilter = SKImageFilter.CreateBlur/CreateDropShadow/CreateOffset/CreateColorFilter, ColorFilter = SKColorFilter.CreateColorMatrix }\n" +
+        "    NOTE: a shader is multiplied by the paint's alpha - set paint.Color = SKColors.White before using a shader.\n" +
+        "  SKPath: MoveTo/LineTo/QuadTo/CubicTo/ConicTo/ArcTo/Close, AddRect/AddOval/AddCircle/AddRoundRect/AddPoly/AddPath,\n" +
+        "    SKPath.ParseSvgPathData(\"M10 10 L...\"), ToSvgPathData, Contains, Bounds, Transform(SKMatrix); Op() returns null (no boolean ops)\n" +
+        "  SKBitmap.Decode(path|bytes|stream), GetPixel/SetPixel, Pixels, Resize; SKImage.FromBitmap/FromEncodedData;\n" +
+        "    image.Encode(SKEncodedImageFormat.Png|Jpeg, quality).SaveTo(stream); SKMatrix.CreateRotationDegrees/Translation/Scale\n" +
+        "Not there: GPU contexts (GRContext), SKRuntimeEffect, PDF/SVG documents, SKCodec frame access, Perlin noise (grey), path ops.";
+
     public const string Deploy =
         "DEPLOY to a device (BZDP over UDP port 7070): the device runs `deploy on` (shows a 4-digit pairing code);\n" +
         "MagicAppGen's Deploy panel / the DeployToDevice tool builds the project, uploads native -> /disk/NAME.ELF,\n" +

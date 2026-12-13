@@ -86,11 +86,16 @@ static class BuildServer
                 foreach (var (f, d) in files) File.WriteAllBytes(Path.Combine(dir, f), d);
                 string Ref(string asm, string file) => File.Exists(Path.Combine(refs, file))
                     ? $"    <Reference Include=\"{asm}\"><HintPath>{Path.Combine(refs, file)}</HintPath></Reference>\n" : "";
+                // System.Drawing / SkiaSharp: the NuGet packages to compile against (on the
+                // device RustBCL supplies both; the package DLLs are not sent back)
+                string all = string.Join("\n", files.Select(f => Encoding.UTF8.GetString(f.Data)));
+                string Pkg(bool used, string id, string version) => used ? $"    <PackageReference Include=\"{id}\" Version=\"{version}\" />\n" : "";
+                string packages = Pkg(all.Contains("System.Drawing"), "System.Drawing.Common", "10.0.*") + Pkg(all.Contains("SkiaSharp"), "SkiaSharp", "3.119.*");
                 File.WriteAllText(Path.Combine(dir, name + ".csproj"),
                     "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n" +
-                    "    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n" +
+                    "    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <NoWarn>CA1416</NoWarn>\n" +
                     $"    <AssemblyName>{name}</AssemblyName>\n    <RootNamespace>{name}</RootNamespace>\n  </PropertyGroup>\n  <ItemGroup>\n" +
-                    Ref("Buitenzorg.App", "BZAPP.DLL") + Ref("Buitenzorg.UI", "BZUI.DLL") + Ref("Buitenzorg.Three", "BZTHREE.DLL") +
+                    Ref("Buitenzorg.App", "BZAPP.DLL") + Ref("Buitenzorg.UI", "BZUI.DLL") + Ref("Buitenzorg.Three", "BZTHREE.DLL") + packages +
                     "  </ItemGroup>\n</Project>\n");
                 var psi = new ProcessStartInfo("dotnet", "build -c Release -nologo -v q -clp:NoSummary")
                 {
@@ -107,7 +112,13 @@ static class BuildServer
                 if (!proc.WaitForExit(240_000)) { try { proc.Kill(true); } catch { } return new Result(false, Array.Empty<byte>(), "error: dotnet build: waktu habis (240 s)"); }
                 string output = stdout.Result + stderr.Result;
                 string dll = Path.Combine(dir, "bin", "Release", "net10.0", name + ".dll");
-                if (proc.ExitCode == 0 && File.Exists(dll)) return new Result(true, File.ReadAllBytes(dll), "");
+                if (proc.ExitCode == 0 && File.Exists(dll))
+                {
+                    // the portable PDB, for source-level debugging on the device (GET /pdb/NAME)
+                    string pdb = Path.ChangeExtension(dll, ".pdb");
+                    if (File.Exists(pdb)) lock (Pdbs) Pdbs[name.ToUpperInvariant()] = File.ReadAllBytes(pdb);
+                    return new Result(true, File.ReadAllBytes(dll), "");
+                }
                 var errors = output.Split('\n').Select(l => ErrorRx.Match(l.Trim()))
                     .Where(m => m.Success)
                     .Select(m => $"error: {Path.GetFileName(m.Groups["file"].Value).ToUpperInvariant()} baris {m.Groups["line"].Value}: {m.Groups["code"].Value}: {m.Groups["msg"].Value}")
@@ -122,7 +133,10 @@ static class BuildServer
         }
     }
 
-    /// <summary>The HTTP side: POST /build only.</summary>
+    /// <summary>The PDB of each project's last successful build, by name.</summary>
+    public static readonly Dictionary<string, byte[]> Pdbs = new();
+
+    /// <summary>The HTTP side: POST /build, GET /pdb/NAME.</summary>
     public sealed class Server : IDisposable
     {
         readonly TcpListener _listener;
@@ -175,7 +189,15 @@ static class BuildServer
                     while (got < len) { int r = s.Read(body, got, len - got); if (r <= 0) break; got += r; }
                     string status;
                     byte[] answer;
-                    if (req.Length < 2 || req[0] != "POST" || req[1].TrimStart('/') != "build")
+                    if (req.Length >= 2 && req[0] == "GET" && req[1].TrimStart('/').StartsWith("pdb/"))
+                    {
+                        string want = req[1].TrimStart('/').Substring(4).ToUpperInvariant();
+                        byte[]? pdb;
+                        lock (Pdbs) Pdbs.TryGetValue(want, out pdb);
+                        status = pdb != null ? "200 OK" : "404 Not Found";
+                        answer = pdb ?? Encoding.UTF8.GetBytes("no pdb for " + want + "\n");
+                    }
+                    else if (req.Length < 2 || req[0] != "POST" || req[1].TrimStart('/') != "build")
                     {
                         status = "404 Not Found";
                         answer = Encoding.UTF8.GetBytes("bz build-server: POST /build\n");

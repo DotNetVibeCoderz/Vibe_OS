@@ -17,6 +17,7 @@ internal static class Native
     [DllImport("buitenzorg")] internal static extern int WinCreate(string title, int width, int height);
     [DllImport("buitenzorg")] internal static extern int WinDraw(int window, int op, int x, int y, int w, int h, int color, string text);
     [DllImport("buitenzorg")] internal static extern int WinBlit(int window, int x, int y, int w, int h, int[] pixels);
+    [DllImport("buitenzorg")] internal static extern int WinBlitRgba(int window, int x, int y, int w, int h, int[] pixels, int stride);
     [DllImport("buitenzorg")] internal static extern int WinPresent(int window);
     [DllImport("buitenzorg")] internal static extern int KeyRead();
     [DllImport("buitenzorg")] internal static extern int ScreenWidth();
@@ -178,6 +179,23 @@ public sealed class Window
             throw new ArgumentException("pixel buffer smaller than w*h", nameof(pixels));
         if (Native.WinBlit(Id, x, y, w, h, pixels) != 0)
             throw new InvalidOperationException("Buitenzorg: blit refused");
+    }
+
+    /// <summary>Copy a System.Drawing <c>Bitmap</c> or a SkiaSharp <c>SKBitmap</c> /
+    /// <c>SKImage</c> / <c>SKSurface</c> into the window at (x, y). On the device
+    /// the pixels go straight from the image (no managed loop); off it they are
+    /// read through the real library and simulated like any other blit.</summary>
+    public void DrawImage(object image, int x, int y)
+    {
+        if (image == null) throw new ArgumentNullException(nameof(image));
+        if (Pictures2D.TryRaw(image, out int[] raw, out int w, out int h))
+        {
+            if (Native.WinBlitRgba(Id, x, y, w, h, raw, w) != 0)
+                throw new InvalidOperationException("Buitenzorg: blit refused");
+            return;
+        }
+        int[] rgb = Pictures2D.ToRgb(image, out w, out h);
+        Blit(x, y, w, h, rgb);
     }
 
     /// <summary>Recompose the desktop so what was drawn becomes visible.</summary>

@@ -378,6 +378,50 @@ fn win_blit(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
     ret_i32(win_cmd(int(a, 0) as u64, &cmd))
 }
 
+/// `WinBlitRgba(int window, int x, int y, int w, int h, int[] pixels, int stride)`:
+/// like WinBlit but from System.Drawing / SkiaSharp pixels (premultiplied
+/// RGBA words: R in the low byte) -- converted here, so presenting a Bitmap
+/// costs no managed loop. `stride` = the source row length in pixels.
+fn win_blit_rgba(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let (w, h, stride) = (int(a, 3), int(a, 4), int(a, 6));
+    if w <= 0 || h <= 0 || stride < w {
+        return ret_i32(-1);
+    }
+    let Some(Value::Obj(handle)) = a.get(5) else { return ret_i32(-1) };
+    let (w, h, stride) = (w as usize, h as usize, stride as usize);
+    let px: Vec<u32> = i
+        .heap
+        .with::<ClrArray, _>(*handle, |arr| match &arr.storage {
+            ArrayStorage::I32(v) if v.len() >= stride * (h - 1) + w => {
+                let mut out = Vec::with_capacity(w * h);
+                for y in 0..h {
+                    for &p in &v[y * stride..y * stride + w] {
+                        let p = p as u32;
+                        out.push((p & 0xFF) << 16 | (p & 0xFF00) | (p >> 16) & 0xFF);
+                    }
+                }
+                out
+            }
+            _ => Vec::new(),
+        })
+        .unwrap_or_default();
+    if px.is_empty() {
+        return ret_i32(-1);
+    }
+    let cmd = DrawCmd {
+        op: BLIT,
+        x: int(a, 1) as i32,
+        y: int(a, 2) as i32,
+        w: w as i32,
+        h: h as i32,
+        color: 0,
+        _pad: 0,
+        text_ptr: px.as_ptr() as u64,
+        text_len: (px.len() * 4) as u64,
+    };
+    ret_i32(win_cmd(int(a, 0) as u64, &cmd))
+}
+
 /// `WinCreateEx(string title, int width, int height, int flags)`: flags bit 0
 /// = width/height are the client area (the window adds its title bar).
 fn win_create_ex(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
@@ -932,13 +976,14 @@ fn win_ctl(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
 
 /// Register the bindings.
 pub fn install(interp: &mut Interpreter) {
-    let natives: [(&str, rustclr_core::interp::NativeFn); 60] = [
+    let natives: [(&str, rustclr_core::interp::NativeFn); 61] = [
         ("Notify", notify),
         ("ProfZone", prof_zone),
         ("WinCtl", win_ctl),
         ("WinCreate", win_create),
         ("WinDraw", win_draw),
         ("WinBlit", win_blit),
+        ("WinBlitRgba", win_blit_rgba),
         ("WinPresent", win_present),
         ("KeyRead", key_read),
         ("KeyEvent", key_event),

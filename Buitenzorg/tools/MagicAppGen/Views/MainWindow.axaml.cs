@@ -126,7 +126,14 @@ public partial class MainWindow : Window
             case Key.O when ctrl: OnOpenFile(this, e); e.Handled = true; break;
             case Key.N when ctrl && shift: OnNewTemplate(this, e); e.Handled = true; break;
             case Key.F5 when shift: OnStop(this, e); e.Handled = true; break;
+            case Key.F5 when DebugStopped: OnDbgContinue(this, e); e.Handled = true; break;
             case Key.F5: OnBuildDeployRun(this, e); e.Handled = true; break;
+            case Key.F6 when ctrl: OnDebugDevice(this, e); e.Handled = true; break;
+            case Key.F6: OnDebugLocal(this, e); e.Handled = true; break;
+            case Key.F9: OnToggleBreakpoint(this, e); e.Handled = true; break;
+            case Key.F10: OnDbgNext(this, e); e.Handled = true; break;
+            case Key.F11 when shift: OnDbgStepOut(this, e); e.Handled = true; break;
+            case Key.F11: OnDbgStepIn(this, e); e.Handled = true; break;
         }
     }
 

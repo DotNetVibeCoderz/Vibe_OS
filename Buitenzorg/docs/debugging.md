@@ -277,8 +277,8 @@ runs in its window on the device while it records; the launch waits until
 you close it (or the script ends), then the replay starts. Native programs have no line information (there is no DWARF on the
 device), so their breakpoints are function names and their frames show
 addresses, not source lines; pause is not supported (a program stops at a
-breakpoint, a fault, or when it ends). Managed C# apps (RustCLR) are not
-debugged at the source level yet. Tests: `bz dap --selftest` (a simulated
+breakpoint, a fault, or when it ends). Managed C# apps (RustCLR) are
+debugged by their own adapter -- see the next section. Tests: `bz dap --selftest` (a simulated
 device, CI) and `bz dap --check` (the connected device; the smoke test's
 `[bzlink]` step runs it on x86 with a script, a UI script and `crashme`). The
 extension itself is not tested by a VS Code instance in CI -- the adapter is.
@@ -309,9 +309,43 @@ output as DAP `output` events. Source lines come from the portable PDB next to
 the DLL: `scripts/build-clr-apps.*` copies each app's PDB into
 `userland/clr-apps/dist` as `<8.3>.PDB`, and the image puts it on `/disk`.
 
+Steps go by **source line**: *over* runs to the next statement on another
+line, *in* enters a call that has source (a call into the BCL is stepped over),
+*out* returns to the caller and finishes its statement. A breakpoint on the
+first statement of `Main` stops there.
+
 Limits: only the main thread is debugged, objects are shown as handles (not
 expanded), and there is no evaluate. A thread blocked in a system call pauses
 when the call returns.
+
+### From Buitenzorg Studio (on the device)
+
+In a managed C# project (a folder whose `BUILD.TXT` names `bz build`), **F6**
+builds it on the build server with `bz build DIR --debug` -- the device saves
+`DIR/NAME.DLL` *and* `DIR/NAME.PDB` and starts the app with `--clrdap=4711` --
+and Studio connects to it as a DAP client (`MStudio/DapClient.cs`). F9 or a
+gutter click sets breakpoints in the project's `.CS` files. While the app runs,
+F6 pauses it; while it is stopped the Debug tab shows the call stack and the
+frame's arguments and locals, the stopped line is marked in the editor, and
+**F5** continues, **F10** steps over, **F11** steps in; the Debug tab's buttons
+also step out and stop the session. Studio's self-test (on the device) starts
+`run helloclr --clrdap=4799`, stops at `Program.cs:44`, reads the stack and the
+arguments `what`/`ok`, then runs it to the end.
+
+### From MagicAppGen (on a PC or on the device)
+
+**Bangun -> Debug di PC (rustnet)** (F6) builds the project and runs it under
+`rustnet debug X.dll --dap -- ARGS` on the PC -- the same interpreter the device
+runs, so stops, steps and values are the device's. **Debug di perangkat**
+(Ctrl+F6) deploys the DLL and its PDB, starts the app with `--clrdap=4711` and
+attaches over TCP (QEMU: `hostfwd=tcp::4711-:4711`). F9 toggles a breakpoint
+(red band), the stopped line is yellow, F5/F10/F11/Shift+F11 continue/step, the
+Debug tab shows the stack and variables. `rustnet` is found through `$RUSTNET`,
+next to the repository (`../Vibe_Runtime/RustNetRuntime/target/release`) or on
+`PATH`. Headless check: `MagicAppGen --dap-selftest` (scaffold, build, stop on
+the first statement of `Main`, read `args`, step, run to the end -- 9 checks);
+`MagicAppGen --screenshot FILE --scene debug` runs a real session and captures
+the window stopped at a breakpoint (`docs/img/magicappgen-debug.png`).
 
 ## 🔌 GDB on a running device (`gdbserver`)
 

@@ -15,8 +15,10 @@ pub const HEAP_START: u64 = paging::KERNEL_HEAP_BASE;
 // starts ~70 managed/script processes: the cached CLRHOST.ELF image (2.4 MB,
 // clr::host_image) plus the fragmentation of that many launches left no
 // contiguous 3.6 MB block for a full-screen buffer on x86 (and, before the
-// cache, no 2.4 MB block for the host image on the Pi).
-const BASE_HEAP: u64 = 48 * 1024 * 1024;
+// cache, no 2.4 MB block for the host image on the Pi). 64 MiB since
+// CLRHOST.ELF carries System.Drawing + SkiaSharp (7.9 MB on x86): a UEFI
+// self-test boot found no contiguous block for it late in the boot.
+const BASE_HEAP: u64 = 64 * 1024 * 1024;
 /// The base heap was sized on screens up to this (bytes of 1280x800x4).
 const BASE_SCREEN: u64 = 1280 * 800 * 4;
 /// Full-screen buffers the desktop keeps per screen: back buffer, compose

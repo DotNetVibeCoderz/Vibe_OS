@@ -171,6 +171,25 @@ impl Host for BzHost {
             .filter(|p| p.starts_with('/'))
             .find_map(|p| sys::read_file(p))
     }
+    // System.Drawing / SkiaSharp text: the fonts on /disk/FONTS. Monospace
+    // families get JetBrains Mono, everything else Plus Jakarta Sans; a font
+    // file path works too. No italic faces ship, so italic is synthesised.
+    fn font_file(&mut self, family: &str, bold: bool, italic: bool) -> Option<Vec<u8>> {
+        let _ = italic;
+        let f = family.trim();
+        if f.starts_with('/') {
+            return sys::read_file(f);
+        }
+        let lower = f.to_ascii_lowercase();
+        let mono = ["mono", "courier", "consol", "code", "terminal", "fixed"].iter().any(|k| lower.contains(k));
+        let file = match (mono, bold) {
+            (true, false) => "/disk/FONTS/JBMONO-R.TTF",
+            (true, true) => "/disk/FONTS/JBMONO-B.TTF",
+            (false, false) => "/disk/FONTS/PJSANS-R.TTF",
+            (false, true) => "/disk/FONTS/PJSANS-B.TTF",
+        };
+        sys::read_file(file)
+    }
 }
 
 extern "C" fn clr_main() -> ! {
@@ -330,7 +349,9 @@ fn load_references(interp: &mut Interpreter, image: &Image, dir: &str, depth: u3
     }
     for name in names {
         let framework = name.starts_with("System") || name.starts_with("Microsoft") || name == "netstandard" || name == "mscorlib";
-        if framework || interp.loader.find_assembly(&name).is_some() {
+        // SkiaSharp (and System.Drawing.Common) are RustBCL's own: the loader
+        // claimed the names, so a package DLL beside the app is not loaded.
+        if framework || interp.loader.supplies_assembly(&name) || interp.loader.find_assembly(&name).is_some() {
             continue;
         }
         // next to the app first, then /disk (where the system libraries live:

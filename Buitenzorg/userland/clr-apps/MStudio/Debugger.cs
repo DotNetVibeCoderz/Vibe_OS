@@ -104,8 +104,9 @@ public sealed partial class Studio
         var top = new DockPanel();
         top.Children.Add(bar.DockTo(Dock.Left));
         top.Children.Add(_debugSummary.WithClass("muted"));
-        var panel = new DockPanel { Height = 176 }; // taller than the other tabs: stack + locals + globals
+        var panel = new DockPanel { Height = 200 }; // taller than the other tabs: stack + locals + globals
         panel.Children.Add(top.DockTo(Dock.Top));
+        panel.Children.Add(LiveBar().DockTo(Dock.Top));
         panel.Children.Add(_stopList.DockTo(Dock.Left));
         panel.Children.Add(_debugView);
         _debugSummary.Text = "F9: breakpoint di baris kursor (atau klik nomor baris), F6: debug";
@@ -128,10 +129,12 @@ public sealed partial class Studio
     public ShellResult? Debug()
     {
         if (Current == null) { Log("Tidak ada berkas untuk di-debug."); return null; }
+        // a managed C# project: live debugging through the build server + DAP
+        if (DebugManaged()) return null;
         string? cmd = DebugCommand(Current.Path, Current.Breakpoints);
         if (cmd == null)
         {
-            Log("Debugger skrip: JavaScript, TypeScript, Python dan C# script (" + Current.Name + " adalah " + Syntax.DisplayName(Current.Lang) + "; program native: 'dbg run' di Terminal).");
+            Log("Debugger: JavaScript, TypeScript, Python, C# script, dan proyek C# managed (" + Current.Name + " adalah " + Syntax.DisplayName(Current.Lang) + "; program native: 'dbg run' di Terminal).");
             return null;
         }
         SaveAll();

@@ -13,6 +13,39 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### System.Drawing, SkiaSharp, Taman Main and the managed debugger in the IDEs (2026-12-13)
+
+#### Added
+
+- **`System.Drawing` and `SkiaSharp` in managed apps.** Apps compile against
+  the usual NuGet packages and run unchanged on the device, which supplies
+  its own implementation. It draws with a Rust port of Skia's raster
+  pipeline: paths, gradients, blending, clipping, text and image files. It
+  works the same on x86-64, ARM64 and RISC-V. Show a bitmap in a window with
+  `DrawingContext.DrawImage`. Guide: [docs/graphics-2d.md](docs/graphics-2d.md).
+- **Taman Main** (`mtaman`, Start menu Hiburan, App Store). Eight original
+  mini games (2D, 3D and board games), an animation gallery (2D and 3D) and a
+  virtual pet. Every screen can be drawn with SkiaSharp or with
+  System.Drawing; F2 switches between them while the app runs.
+- **Templates.** Studio: *System.Drawing: kebun berayun* and *SkiaSharp: jam
+  bunga*. MagicAppGen: `managed-drawing` and `managed-skia`, each with a
+  self-test. Jack, the AI assistant, knows both APIs.
+- **Live debugging of managed C# projects in Studio.** F6 builds on the build
+  server with `bz build DIR --debug` (the debug symbols come back too) and
+  attaches. Breakpoints (F9), stack and variables, step over (F10), step in
+  (F11) and pause.
+- **A debugger in MagicAppGen.** It can run the app on the PC under the same
+  runtime as the device, or attach to the app on the device. It adds a Debug
+  tab, breakpoint and current-line markers, and the same keys.
+  `--dap-selftest` and `--dap-attach` run headless.
+
+#### Changed
+
+- Debugger steps now go to the next source line, not the next instruction.
+- A breakpoint on the first statement of `Main` now stops.
+- Arguments are shown by name (`this`, `args`, ...).
+- On a line with several statements, a breakpoint stops once.
+
 ### Closing the managed runtime's gaps (2026-12-13)
 
 #### Added

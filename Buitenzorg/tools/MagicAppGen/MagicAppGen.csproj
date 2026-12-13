@@ -48,4 +48,8 @@
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- the DAP client shared with Buitenzorg Studio (builds for RustCLR and .NET) -->
+    <Compile Include="..\..\userland\clr-apps\MStudio\DapClient.cs" Link="Services\DapClient.cs" />
+  </ItemGroup>
 </Project>

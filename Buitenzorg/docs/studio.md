@@ -40,7 +40,7 @@ read its output and its errors — without leaving the desktop. Open it from the
 | Home | first non-blank character, then column 0 |
 | Ctrl+B / Ctrl+T | project pane / light-dark theme |
 
-## Project templates (52)
+## Project templates (58)
 
 **Ctrl+N** opens the template picker; each template is a small project that
 runs as it is (C# ones are built on a PC and carry `BUILD.TXT`).
@@ -65,7 +65,7 @@ where there is no `/disk`). The first start creates `HALO` from the "Hello
 world" template.
 
 `run mstudio --list` prints the catalog; `run mstudio --export /ram/T` writes
-every template's main file as `/ram/T/T01.CSX` ... `T52.JSON`, so one can be
+every template's main file as `/ram/T/T01.CSX` ... `T58.JSON`, so one can be
 tried straight from the Terminal (`run /ram/T/T21.JS`).
 
 ![UI templates running side by side](img/studio-ui-templates.png)
@@ -109,6 +109,21 @@ not only on every line: with no breakpoint the 400 stops are used up in the
 first frames. Under the hood: `script debug` answers `@dbgui PID FILE` and
 starts `CLRHOST.ELF FILE --bzdebug LINES REPORT`; Studio polls
 `script debug status PID FILE` every half second until the report is there.
+
+### Managed C# projects: a live debugger
+
+A **managed C# project** (the `cs-managed`, `cs-drawing` and `cs-skia`
+templates: a folder whose `BUILD.TXT` names `bz build`) is debugged *live*, not
+recorded. F6 asks the build server for a debug build (`bz build DIR --debug`:
+the DLL and its `.PDB` come back to the folder) and starts the app waiting for
+a debugger; Studio connects to it over the Debug Adapter Protocol. Set
+breakpoints with **F9** in any `.CS` file of the project. When the app stops,
+the editor marks the line and the Debug tab shows the **call stack** (with the
+toolkit's own frames and lines) and the frame's **arguments and locals**. Then
+**F5** continues, **F10** steps to the next line, **F11** steps into a call,
+and while the app runs **F6** pauses it. The Debug tab's buttons also step out
+and stop. Limits: only the main thread is debugged, objects are not expanded,
+no watch expressions ([Debugging](debugging.md)).
 
 ## Limits (honest)
 

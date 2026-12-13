@@ -11,6 +11,7 @@ internal static class Native
     [DllImport("buitenzorg")] internal static extern int WinDraw(int window, int op, int x, int y, int w, int h, int color, string text);
     [DllImport("buitenzorg")] internal static extern int WinDrawEx(int window, int op, int x, int y, int w, int h, int color, int param, int param2, string text);
     [DllImport("buitenzorg")] internal static extern int WinBlit(int window, int x, int y, int w, int h, int[] pixels);
+    [DllImport("buitenzorg")] internal static extern int WinBlitRgba(int window, int x, int y, int w, int h, int[] pixels, int stride);
     [DllImport("buitenzorg")] internal static extern int WinPresent(int window);
     [DllImport("buitenzorg")] internal static extern long WinEvent(int window);
     [DllImport("buitenzorg")] internal static extern long WinCtl(long opAndWindow, long arg);

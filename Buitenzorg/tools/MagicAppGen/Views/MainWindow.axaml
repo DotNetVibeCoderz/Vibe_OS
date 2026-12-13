@@ -43,6 +43,10 @@
             <MenuItem Header="Bangun &amp; jalankan di perangkat" Click="OnBuildDeployRun" InputGesture="F5" />
             <MenuItem Header="Hentikan aplikasi" Click="OnStop" InputGesture="Shift+F5" />
             <Separator />
+            <MenuItem Header="Debug di PC (rustnet)" Click="OnDebugLocal" InputGesture="F6" />
+            <MenuItem Header="Debug di perangkat (--clrdap)" Click="OnDebugDevice" InputGesture="Ctrl+F6" />
+            <MenuItem Header="Breakpoint di baris ini" Click="OnToggleBreakpoint" InputGesture="F9" />
+            <Separator />
             <MenuItem Header="Bangun image OS (scripts/build.ps1)" Click="OnBuildImage" />
           </MenuItem>
           <MenuItem Header="_Tampilan">
@@ -311,6 +315,25 @@
             <TextBox x:Name="LogBox" Classes="bare code" IsReadOnly="True" AcceptsReturn="True"
                      TextWrapping="NoWrap" FontSize="12" Foreground="{StaticResource Lichen}"
                      VerticalContentAlignment="Top" Padding="14,6" />
+          </TabItem>
+          <TabItem x:Name="DebugTab" Header="Debug">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="10,4,10,2">
+                <Button x:Name="DbgContinue" Classes="ghost" Content="Lanjut (F5)" Click="OnDbgContinue" Padding="8,3" FontSize="12" IsEnabled="False" />
+                <Button x:Name="DbgPause" Classes="ghost" Content="Jeda" Click="OnDbgPause" Padding="8,3" FontSize="12" IsEnabled="False" />
+                <Button x:Name="DbgNext" Classes="ghost" Content="Langkah (F10)" Click="OnDbgNext" Padding="8,3" FontSize="12" IsEnabled="False" />
+                <Button x:Name="DbgIn" Classes="ghost" Content="Masuk (F11)" Click="OnDbgStepIn" Padding="8,3" FontSize="12" IsEnabled="False" />
+                <Button x:Name="DbgOut" Classes="ghost" Content="Keluar (Shift+F11)" Click="OnDbgStepOut" Padding="8,3" FontSize="12" IsEnabled="False" />
+                <Button x:Name="DbgStop" Classes="danger" Content="Hentikan" Click="OnDbgStop" Padding="8,3" FontSize="12" IsEnabled="False" />
+              </StackPanel>
+              <TextBlock DockPanel.Dock="Top" x:Name="DbgStatus" Margin="14,0,10,2" FontSize="12" Foreground="{StaticResource Pollen}"
+                         TextTrimming="CharacterEllipsis"
+                         Text="F9 memasang breakpoint, F6 memulai debug di PC, Ctrl+F6 di perangkat." />
+              <TextBox x:Name="DebugBox" Classes="bare code" IsReadOnly="True" AcceptsReturn="True"
+                       TextWrapping="NoWrap" FontSize="12" Foreground="{StaticResource Mist}"
+                       VerticalContentAlignment="Top" Padding="14,6"
+                       Watermark="Tumpukan panggilan dan variabel muncul di sini saat program berhenti." />
+            </DockPanel>
           </TabItem>
           <TabItem x:Name="DeviceLogTab" Header="Konsol perangkat">
             <DockPanel>

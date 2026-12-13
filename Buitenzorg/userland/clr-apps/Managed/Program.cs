@@ -40,6 +40,7 @@ public static class Folder
         new AppInfo("mkonsol", "Konsol", "Terminal: tab, warna, salin/tempel, job", IconKind.Menu, 0x7CC4A4),
         new AppInfo("mlabirin", "Labirin Kebun", "Labirin 3D: kumpulkan bunga emas", IconKind.Leaf, 0x7CC4A4),
         new AppInfo("mlompat", "Lompat Kodok", "Platformer: kumpulkan embun, capai bendera", IconKind.Leaf, 0x5FB85A),
+        new AppInfo("mtaman", "Taman Main", "Mini games, galeri animasi, peliharaan: SkiaSharp / System.Drawing", IconKind.Leaf, 0xB79CE8),
         new AppInfo("mbaca", "Baca", "Pembaca e-book EPUB dan teks", IconKind.File, 0xD9B77E),
         new AppInfo("mchip8", "CHIP-8", "Emulator CHIP-8 + dua program orisinal", IconKind.Grid, 0x9BE0B8),
         new AppInfo("mnes", "NES", "Emulator NES + game homebrew Lebah Kebun", IconKind.Grid, 0xF3C969),
@@ -307,6 +308,8 @@ public static class Folder
             Report(MBalok.BalokApp.SelfTest());
             Report(MKartu.KartuApp.SelfTest());
             Report(MUnduh.UnduhApp.SelfTest());
+            Report(MTaman.Taman.SelfTest(MTaman.Renderer.Skia)); // SkiaSharp (RustBCL.Skia on the device)
+            Report(MTaman.Taman.SelfTest(MTaman.Renderer.Drawing)); // System.Drawing (RustBCL.Drawing on the device)
         }
         if (failed == 0) Console.WriteLine("MILESTONE: MANAGED APPS OK");
         return failed;

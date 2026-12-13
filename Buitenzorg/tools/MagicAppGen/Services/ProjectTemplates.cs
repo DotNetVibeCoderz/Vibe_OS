@@ -166,6 +166,18 @@ public static class ProjectTemplates
     </Project>
     """;
 
+    /// <summary>A managed project that also draws with System.Drawing / SkiaSharp:
+    /// the NuGet packages to compile against (RustBCL supplies both on the device).</summary>
+    static string ManagedCsprojWith(string comment, string library, string packages)
+    {
+        string p = ManagedCsproj(comment, library);
+        int i = p.IndexOf("<ImplicitUsings>enable</ImplicitUsings>", StringComparison.Ordinal);
+        if (i >= 0) p = p.Insert(i + "<ImplicitUsings>enable</ImplicitUsings>".Length, "\n    <NoWarn>CA1416</NoWarn>");
+        int j = p.LastIndexOf("</ItemGroup>", StringComparison.Ordinal);
+        if (j >= 0) p = p.Insert(j, packages.TrimStart() + "  ");
+        return p;
+    }
+
     static List<ProjectTemplate> Build()
     {
         var list = new List<ProjectTemplate>();
@@ -555,6 +567,245 @@ public static class ProjectTemplates
                 ["README.md"] = ManagedReadme("managed window app",
                     "Controls: StackPanel/Grid/DockPanel, TextBlock, Button, TextBox, ListBox, ComboBox, TabControl, " +
                     "Slider, CheckBox, DataGrid, Dialog, notifications - see userland/clr-apps/M*/ for full apps."),
+            }, AppKind.Managed));
+
+        list.Add(new ProjectTemplate("managed-drawing", "Grafik System.Drawing (Bitmap + Graphics)", "C#",
+            "Jendela Buitenzorg.UI yang menggambar dengan System.Drawing: Graphics, Pen, Brush, gradien, GraphicsPath, teks. Di perangkat System.Drawing disediakan RustBCL; di PC GDI+.",
+            new Dictionary<string, string>
+            {
+                ["__NAME83__.csproj"] = ManagedCsprojWith("a System.Drawing app", "Buitenzorg.UI",
+                    "  <PackageReference Include=\"System.Drawing.Common\" Version=\"10.0.*\" />\n"),
+                ["Program.cs"] = """
+                // __APPNAME__ -- draws with System.Drawing into a Bitmap and shows it in a
+                // Buitenzorg.UI window (DrawingContext.DrawImage). Made with MagicAppGen.
+                // On the device System.Drawing is RustBCL's (rustclr-canvas); on a PC it is GDI+.
+                // On the PC: dotnet bin/Release/net10.0/__NAME83__.dll --selftest
+
+                using System.Drawing;
+                using System.Drawing.Drawing2D;
+                using Buitenzorg.UI;
+                using SD = System.Drawing;
+
+                namespace __NAME83__;
+
+                /// <summary>A sun over hills: gradients, a path, rays, text.</summary>
+                public sealed class Scene : Control
+                {
+                    public readonly SD.Bitmap Image = new SD.Bitmap(400, 260);
+                    public float Time;
+
+                    protected override Buitenzorg.UI.Size MeasureOverride(Buitenzorg.UI.Size a) => new Buitenzorg.UI.Size(400, 260);
+
+                    public void Draw()
+                    {
+                        using var g = Graphics.FromImage(Image);
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        using (var sky = new LinearGradientBrush(new SD.Rectangle(0, 0, 400, 260), SD.Color.FromArgb(127, 184, 230), SD.Color.FromArgb(230, 246, 255), LinearGradientMode.Vertical))
+                            g.FillRectangle(sky, 0, 0, 400, 260);
+                        float cx = 200, cy = 110;
+                        using (var ray = new Pen(SD.Color.FromArgb(160, 242, 181, 68), 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                            for (int i = 0; i < 12; i++)
+                            {
+                                double a = i * Math.PI / 6 + Time;
+                                g.DrawLine(ray, cx + (float)Math.Cos(a) * 50, cy + (float)Math.Sin(a) * 50, cx + (float)Math.Cos(a) * 70, cy + (float)Math.Sin(a) * 70);
+                            }
+                        g.FillEllipse(new SolidBrush(SD.Color.FromArgb(242, 181, 68)), cx - 40, cy - 40, 80, 80);
+                        using (var hills = new GraphicsPath())
+                        {
+                            hills.AddBezier(0, 200, 100, 150, 220, 230, 400, 180);
+                            hills.AddLine(400, 180, 400, 260);
+                            hills.AddLine(400, 260, 0, 260);
+                            hills.CloseFigure();
+                            g.FillPath(new SolidBrush(SD.Color.FromArgb(95, 184, 90)), hills);
+                        }
+                        using var font = new SD.Font("Segoe UI", 14, FontStyle.Bold);
+                        g.DrawString("__APPNAME__", font, Brushes.White, 12, 10);
+                    }
+
+                    public override void Render(DrawingContext dc)
+                    {
+                        Draw();
+                        dc.DrawImage(Image, Bounds.X, Bounds.Y);
+                    }
+                }
+
+                public static class AppUi
+                {
+                    public static (Window Window, Scene Scene) Build(bool headless = false)
+                    {
+                        var w = new Window("__APPNAME__", 400, 260, headless);
+                        var scene = new Scene();
+                        w.Content = scene;
+                        if (!headless)
+                        {
+                            var timer = new DispatcherTimer(50);
+                            timer.Tick += () => { scene.Time += 0.05f; scene.InvalidateVisual(); };
+                            timer.Start();
+                        }
+                        Application.Current?.Apply(w);
+                        w.UpdateLayout();
+                        return (w, scene);
+                    }
+
+                    public static Checks SelfTest()
+                    {
+                        var c = new Checks("__APPNAME__");
+                        var (w, scene) = Build(headless: true);
+                        scene.Draw();
+                        var sun = scene.Image.GetPixel(200, 110);
+                        c.That(sun.R > 230 && sun.G > 170 && sun.B < 90, "the sun is drawn (" + sun + ")");
+                        var hill = scene.Image.GetPixel(200, 250);
+                        c.That(hill.G > hill.R && hill.G > hill.B, "the hills are green (" + hill + ")");
+                        w.RenderFrame();
+                        c.That(w.LastFrameOps > 0, "the window presents the bitmap");
+                        return c;
+                    }
+                }
+
+                public static class Program
+                {
+                    public static int Main(string[] args)
+                    {
+                        var app = new Application();
+                        if (Array.IndexOf(args, "--selftest") >= 0)
+                        {
+                            var c = AppUi.SelfTest();
+                            Console.WriteLine(c.ToString());
+                            return c.Ok ? 0 : 1;
+                        }
+                        var (w, _) = AppUi.Build();
+                        app.Run(w);
+                        return 0;
+                    }
+                }
+                """,
+                ["app.manifest"] = Manifest("drawingapp", "__APPNAME__", "desktop", "csharp"),
+                ["README.md"] = ManagedReadme("System.Drawing app",
+                    "Graphics.FromImage(bitmap), FillRectangle/FillEllipse/DrawLine/FillPath/DrawString, LinearGradientBrush, " +
+                    "PathGradientBrush, HatchBrush, TextureBrush, Matrix transforms, clipping, Bitmap.Save (PNG/JPEG/BMP). " +
+                    "Show it with DrawingContext.DrawImage(bitmap, x, y) or Window.DrawImage. Guide: docs/graphics-2d.md."),
+            }, AppKind.Managed));
+
+        list.Add(new ProjectTemplate("managed-skia", "Grafik SkiaSharp (SKCanvas)", "C#",
+            "Jendela Buitenzorg.UI yang menggambar dengan SkiaSharp: SKCanvas, SKPaint, SKPath, shader gradien, blur, teks. Di perangkat SkiaSharp disediakan RustBCL (pipeline Skia di Rust); di PC libSkiaSharp.",
+            new Dictionary<string, string>
+            {
+                ["__NAME83__.csproj"] = ManagedCsprojWith("a SkiaSharp app", "Buitenzorg.UI",
+                    "  <PackageReference Include=\"SkiaSharp\" Version=\"3.119.*\" />\n"),
+                ["Program.cs"] = """
+                // __APPNAME__ -- draws with SkiaSharp into an SKBitmap and shows it in a
+                // Buitenzorg.UI window (DrawingContext.DrawImage). Made with MagicAppGen.
+                // On the device SkiaSharp is RustBCL's (tiny-skia, Skia's pipeline in Rust); on a PC libSkiaSharp.
+                // On the PC: dotnet bin/Release/net10.0/__NAME83__.dll --selftest
+
+                using SkiaSharp;
+                using Buitenzorg.UI;
+
+                namespace __NAME83__;
+
+                /// <summary>Glowing orbits: radial gradients, a blurred halo, a path, text.</summary>
+                public sealed class Scene : Control
+                {
+                    public readonly SKBitmap Image = new SKBitmap(360, 360);
+                    public float Time;
+                    readonly SKPaint _fill = new() { IsAntialias = true };
+                    readonly SKPaint _line = new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+
+                    protected override Size MeasureOverride(Size a) => new Size(360, 360);
+
+                    public void Draw()
+                    {
+                        using var c = new SKCanvas(Image);
+                        c.Clear(new SKColor(0x0E, 0x2A, 0x2E));
+                        var center = new SKPoint(180, 180);
+                        // a soft halo: blur mask filter
+                        _fill.Color = new SKColor(0x7C, 0xC4, 0xA4, 90);
+                        _fill.MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 18);
+                        c.DrawCircle(center, 70, _fill);
+                        _fill.MaskFilter = null;
+                        // the sun: a radial gradient (an opaque paint: Skia multiplies
+                        // the shader by the paint's alpha)
+                        _fill.Color = SKColors.White;
+                        _fill.Shader = SKShader.CreateRadialGradient(center, 46, new[] { new SKColor(0xFF, 0xF1, 0xC4), new SKColor(0xF2, 0xB5, 0x44) }, SKShaderTileMode.Clamp);
+                        c.DrawCircle(center, 46, _fill);
+                        _fill.Shader = null;
+                        // three orbits with a planet each
+                        for (int i = 0; i < 3; i++)
+                        {
+                            float r = 90 + i * 35;
+                            _line.Color = new SKColor(0xA9, 0xC4, 0xBF, 80);
+                            c.DrawCircle(center, r, _line);
+                            double a = Time * (1.4 - i * 0.35) + i * 2;
+                            _fill.Color = i == 0 ? new SKColor(0xE5, 0x73, 0x5F) : i == 1 ? new SKColor(0x7F, 0xB8, 0xE6) : new SKColor(0xB7, 0x9C, 0xE8);
+                            c.DrawCircle(center.X + (float)Math.Cos(a) * r, center.Y + (float)Math.Sin(a) * r, 9 - i, _fill);
+                        }
+                        using var font = new SKFont(SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Bold), 18);
+                        _fill.Color = SKColors.White;
+                        c.DrawText("__APPNAME__", 14, 30, font, _fill);
+                    }
+
+                    public override void Render(DrawingContext dc)
+                    {
+                        Draw();
+                        dc.DrawImage(Image, Bounds.X, Bounds.Y);
+                    }
+                }
+
+                public static class AppUi
+                {
+                    public static (Window Window, Scene Scene) Build(bool headless = false)
+                    {
+                        var w = new Window("__APPNAME__", 360, 360, headless);
+                        var scene = new Scene();
+                        w.Content = scene;
+                        if (!headless)
+                        {
+                            var timer = new DispatcherTimer(50);
+                            timer.Tick += () => { scene.Time += 0.05f; scene.InvalidateVisual(); };
+                            timer.Start();
+                        }
+                        Application.Current?.Apply(w);
+                        w.UpdateLayout();
+                        return (w, scene);
+                    }
+
+                    public static Checks SelfTest()
+                    {
+                        var c = new Checks("__APPNAME__");
+                        var (w, scene) = Build(headless: true);
+                        scene.Draw();
+                        var sun = scene.Image.GetPixel(180, 180);
+                        c.That(sun.Red > 240 && sun.Green > 220, "the sun's centre is bright (" + sun + ")");
+                        var corner = scene.Image.GetPixel(2, 358);
+                        c.That(corner == new SKColor(0x0E, 0x2A, 0x2E), "the background is cleared (" + corner + ")");
+                        w.RenderFrame();
+                        c.That(w.LastFrameOps > 0, "the window presents the bitmap");
+                        return c;
+                    }
+                }
+
+                public static class Program
+                {
+                    public static int Main(string[] args)
+                    {
+                        var app = new Application();
+                        if (Array.IndexOf(args, "--selftest") >= 0)
+                        {
+                            var c = AppUi.SelfTest();
+                            Console.WriteLine(c.ToString());
+                            return c.Ok ? 0 : 1;
+                        }
+                        var (w, _) = AppUi.Build();
+                        app.Run(w);
+                        return 0;
+                    }
+                }
+                """,
+                ["app.manifest"] = Manifest("skiaapp", "__APPNAME__", "desktop", "csharp"),
+                ["README.md"] = ManagedReadme("SkiaSharp app",
+                    "SKCanvas (DrawRect/DrawCircle/DrawOval/DrawPath/DrawText/DrawImage, Save/Restore, transforms, ClipRect/ClipPath, " +
+                    "SaveLayer), SKPaint (stroke, shaders, mask/color/image filters), SKPath (SVG path data), SKBitmap/SKImage/SKSurface, " +
+                    "Encode PNG/JPEG. Show it with DrawingContext.DrawImage(skbitmap, x, y). Guide: docs/graphics-2d.md."),
             }, AppKind.Managed));
 
         list.Add(new ProjectTemplate("managed-console", "Aplikasi konsol (Buitenzorg.App)", "C#",

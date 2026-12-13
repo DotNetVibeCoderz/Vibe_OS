@@ -237,8 +237,9 @@ menunggu *di task-nya sendiri* di dalam kernel, dengan address space-nya
 terpasang, dan menjalankan sendiri setiap permintaan `dbg`. Single step: trap
 flag x86, software step ARM64; RISC-V tidak punya dari S-mode, jadi satu step
 memasang breakpoint sementara di setiap instruksi berikut yang mungkin
-(lanjutan dan target cabang / lompatan). App managed dan skrip berjalan di
-dalam `CLRHOST.ELF` dan tidak di-debug di tingkat kode sumbernya. Boot
+(lanjutan dan target cabang / lompatan). Skrip berjalan di dalam `CLRHOST.ELF`
+dan punya debugger-nya sendiri (di atas); app C# managed punya adapter DAP
+sendiri (bagian "App C# managed" di bawah). Boot
 self-test menjalankan satu sesi utuh -> `MILESTONE: DEBUGGER OK`.
 
 ## 🧭 VS Code: breakpoint di perangkat yang berjalan (`bz dap`)
@@ -281,11 +282,63 @@ Program native tidak punya informasi baris (tidak ada
 DWARF di perangkat), jadi breakpoint-nya nama fungsi dan frame-nya menunjukkan
 alamat, bukan baris sumber; jeda (pause) tidak didukung (program berhenti di
 breakpoint, saat fault, atau saat selesai). Aplikasi C# managed (RustCLR)
-belum bisa di-debug di tingkat sumber. Pengujian: `bz dap --selftest`
+di-debug oleh adapternya sendiri -- lihat bagian berikut. Pengujian: `bz dap --selftest`
 (perangkat simulasi, CI) dan `bz dap --check` (perangkat yang tersambung;
 langkah `[bzlink]` smoke test menjalankannya di x86 dengan skrip, skrip UI, dan
 `crashme`). Ekstensinya sendiri tidak diuji oleh instance VS Code di CI --
 adapternya yang diuji.
+
+## 🧩 App C# managed (RustCLR): debugger tingkat sumber
+
+`CLRHOST.ELF X.DLL --clrdap[=PORT]` (bawaan 4711; di Terminal atau lewat serial:
+`run APP --clrdap`) memuat `X.PDB` di sebelah setiap `.DLL` yang dimuat,
+mendengarkan di TCP, dan melayani adapter `rustclr-dap` milik RustCLR lewat
+koneksi itu: breakpoint per baris `Program.cs`, call stack dengan baris sumber,
+argumen/variabel lokal, step, **jeda saat berjalan**, dan keluaran program
+sebagai event DAP `output`. Dari PC: QEMU `hostfwd=tcp::4711-:4711` lalu
+attach-ke-port di VS Code, atau klien DAP apa pun. Baris sumber berasal dari
+portable PDB: `scripts/build-clr-apps.*` menyalin PDB setiap app ke
+`userland/clr-apps/dist` sebagai `<8.3>.PDB`, dan image menaruhnya di `/disk`.
+
+Step berjalan per **baris sumber**: *over* lari ke pernyataan berikut di baris
+lain, *in* masuk ke panggilan yang punya sumber (panggilan ke BCL dilangkahi),
+*out* kembali ke pemanggil dan menyelesaikan pernyataannya. Breakpoint di
+pernyataan pertama `Main` berhenti di sana.
+
+Batasan: hanya thread utama yang di-debug, objek ditampilkan sebagai handle
+(tidak dibuka), dan tidak ada evaluate. Thread yang tertahan di system call
+berhenti saat panggilannya kembali.
+
+### Dari Buitenzorg Studio (di perangkat)
+
+Di proyek C# managed (folder yang `BUILD.TXT`-nya menyebut `bz build`), **F6**
+membangunnya di build server dengan `bz build DIR --debug` -- perangkat
+menyimpan `DIR/NAMA.DLL` *dan* `DIR/NAMA.PDB` lalu menjalankan app dengan
+`--clrdap=4711` -- dan Studio menyambung sebagai klien DAP
+(`MStudio/DapClient.cs`). F9 atau klik gutter memasang breakpoint di berkas
+`.CS` proyek. Selama app berjalan F6 menjedanya; selama berhenti tab Debug
+menampilkan call stack serta argumen dan variabel lokal frame, baris yang
+berhenti ditandai di editor, dan **F5** melanjutkan, **F10** step over, **F11**
+step in; tombol tab Debug juga step out dan menghentikan sesi. Self-test Studio
+(di perangkat) menjalankan `run helloclr --clrdap=4799`, berhenti di
+`Program.cs:44`, membaca stack serta argumen `what`/`ok`, lalu menjalankannya
+sampai selesai.
+
+### Dari MagicAppGen (di PC atau di perangkat)
+
+**Bangun -> Debug di PC (rustnet)** (F6) membangun proyek dan menjalankannya
+dengan `rustnet debug X.dll --dap -- ARGS` di PC -- interpreter yang sama
+dengan perangkat, jadi henti, step, dan nilainya sama dengan di perangkat.
+**Debug di perangkat** (Ctrl+F6) men-deploy DLL beserta PDB-nya, menjalankan
+app dengan `--clrdap=4711`, lalu attach lewat TCP (QEMU:
+`hostfwd=tcp::4711-:4711`). F9 memasang/melepas breakpoint (pita merah), baris
+yang berhenti kuning, F5/F10/F11/Shift+F11 lanjut/step, tab Debug menampilkan
+stack dan variabel. `rustnet` dicari lewat `$RUSTNET`, di sebelah repositori
+(`../Vibe_Runtime/RustNetRuntime/target/release`), atau di `PATH`. Cek tanpa
+layar: `MagicAppGen --dap-selftest` (scaffold, build, berhenti di pernyataan
+pertama `Main`, baca `args`, step, jalan sampai selesai -- 9 pengecekan);
+`MagicAppGen --screenshot FILE --scene debug` menjalankan sesi sungguhan dan
+memotret jendela yang berhenti di breakpoint (`docs/img/magicappgen-debug.png`).
 
 ## 🔌 GDB ke perangkat yang berjalan (`gdbserver`)
 

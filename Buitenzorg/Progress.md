@@ -561,3 +561,12 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] Task Manager (Pemantau): tab Proses / Kinerja / Detail
 - [x] Perbaikan: pencarian menu Mulai saat ada app yang fokus (KEY_READ/KEY_EVENT app mengambil ketikan)
 - [x] Menu Mulai: tombol Super (Windows) membuka/menutup menu dengan kotak cari siap diketik; pencarian mengenali kata bahasa Inggris (settings, terminal, music, browser, ...) (2026-11-29)
+
+## 2026-12-13 — System.Drawing, SkiaSharp, Taman Main, debugger di IDE
+- [x] **`System.Drawing` + `SkiaSharp` untuk app managed**: aplikasi memakai paket NuGet biasa. Di perangkat, RustCLR memakai implementasinya sendiri, `RustBCL.Drawing` / `RustBCL.Skia`, di atas engine `rustclr-canvas` (pipeline raster Skia versi Rust: tiny-skia, ttf-parser, codec PNG/JPEG/BMP/GIF). Berjalan di x86-64, ARM64, dan RISC-V. Fixture `Graphics2D` 52/52 lulus di .NET maupun RustCLR. Hasil gambar dibandingkan dengan GDI+ dan SkiaSharp asli. Panduan: `docs/graphics-2d.md`
+- [x] **Taman Main** (`mtaman`): 8 mini game (2D, 3D, papan), galeri animasi 2D + 3D, dan hewan peliharaan virtual. Renderer bisa dipilih (SkiaSharp / System.Drawing, F2). Self-test 48/48 untuk tiap renderer, di dotnet, rustnet, dan perangkat (QEMU x86)
+- [x] **Template**: Studio `cs-drawing` / `cs-skia`, MagicAppGen `managed-drawing` / `managed-skia` (self-test lulus di dotnet dan rustnet). Template SkiaSharp dibangun lewat build server dan berjalan di perangkat (tangkapan layar diperiksa)
+- [x] **Debugger app managed di Studio**: F6 menjalankan `bz build DIR --debug` (PDB ikut kembali), lalu klien DAP terhubung. Tersedia breakpoint, tumpukan, variabel, langkah, dan jeda. `run mstudio --selftest debug` lulus 7/7 di perangkat
+- [x] **Debugger di MagicAppGen**: bisa di PC (`rustnet debug --dap`) atau di perangkat (`--clrdap`), dengan tab Debug dan penanda baris. `--dap-selftest` lulus 9/9. Attach ke app System.Drawing di perangkat berhasil berhenti di breakpoint, lengkap dengan tumpukan dan variabel
+- [x] **Perbaikan RustCLR**: langkah debugger kini per baris sumber; breakpoint di statement pertama `Main` berhenti; nama argumen ditampilkan; breakpoint pada baris berisi beberapa statement hanya berhenti sekali; `rustnet debug ... -- args`
+- [ ] Belum: `LockBits`, operasi boolean path (`SKPath.Op`), efek path selain garis putus-putus, Perlin noise, GPU (`GRContext`), `SKRuntimeEffect`, dokumen PDF

@@ -202,6 +202,26 @@ public sealed class DrawingContext
         if (_win != 0) Native.WinBlit(_win, x, y, w, h, pixels);
     }
 
+    /// <summary>Copy a System.Drawing <c>Bitmap</c> or a SkiaSharp <c>SKBitmap</c> /
+    /// <c>SKImage</c> / <c>SKSurface</c> to (x, y); only when wholly inside the
+    /// clip. On the device the pixels go to the kernel straight from the
+    /// image (no managed loop).</summary>
+    public void DrawImage(object image, int x, int y)
+    {
+        if (image == null) return;
+        if (Buitenzorg.App.Pictures2D.TryRaw(image, out int[] raw, out int w, out int h))
+        {
+            if (!_clip.Covers(new Rect(x, y, w, h))) return;
+            Ops++;
+            if (_win != 0) Native.WinBlitRgba(_win, x, y, w, h, raw, w);
+            return;
+        }
+        // no window (headless, or off the device): nothing to copy to
+        if (_win == 0) { Ops++; return; }
+        int[] rgb = Buitenzorg.App.Pictures2D.ToRgb(image, out w, out h);
+        Blit(x, y, w, h, rgb);
+    }
+
     /// <summary>Copy a 3D picture (Buitenzorg.Graphics3D) to (x, y) -- one kernel
     /// copy from the render context; only when wholly inside the clip. Off the
     /// device (the simulated rasterizer) the pixels are blitted instead.</summary>

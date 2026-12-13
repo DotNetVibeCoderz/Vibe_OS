@@ -62,7 +62,9 @@ public sealed class AiService
         "Buitenzorg.UI (an Avalonia-style toolkit: Application, Window, StackPanel/Grid/DockPanel, Button, " +
         "TextBox, ListBox, TabControl, styles, binding) plus Buitenzorg.Devices (GPIO/I2C/SPI/UART/LED on a " +
         "Raspberry Pi) and Buitenzorg.AI (the OS's local language model + vision: LanguageModel.Load/Generate/Begin().Next, " +
-        "Vision.Edges - GetApiReference(\"ai\")); its assembly name must be an 8.3 upper-case name. (3) SCRIPTS - Python, JavaScript or " +
+        "Vision.Edges - GetApiReference(\"ai\")) and 2D graphics with the standard System.Drawing (GetApiReference(\"system.drawing\")) or " +
+        "SkiaSharp (GetApiReference(\"skia\")) - both provided by the OS, drawn into a bitmap shown with DrawingContext.DrawImage; " +
+        "its assembly name must be an 8.3 upper-case name. (3) SCRIPTS - Python, JavaScript or " +
         "TypeScript run by the in-kernel interpreter, which supports only ints, strings, bools, variables, " +
         "if/else, while, for (C-style or range()), functions with recursion, print/console.log/str/len - no " +
         "lists, objects, classes, imports or floats. Prefer MANAGED C# for anything with a real UI unless the " +

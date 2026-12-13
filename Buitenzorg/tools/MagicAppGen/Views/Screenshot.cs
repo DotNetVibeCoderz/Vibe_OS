@@ -1,3 +1,4 @@
+using System.Threading;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -12,7 +13,7 @@ using MagicAppGen.Views;
 namespace MagicAppGen;
 
 /// <summary>
-/// <c>--screenshot &lt;file.png&gt; [--scene main|templates|settings|devices] [--size 1360x820]</c>:
+/// <c>--screenshot &lt;file.png&gt; [--scene main|templates|settings|devices|debug] [--size 1360x820]</c>:
 /// renders a window with Skia on the headless platform (no display needed) and
 /// saves the frame, so the UI can be checked and documented from a script.
 /// </summary>
@@ -43,7 +44,17 @@ internal static class Screenshot
         win.Height = scene == "main" ? h : win.Height;
         win.Show();
 
-        if (win is MainWindow mw)
+        if (win is MainWindow dw && scene == "debug")
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "magicappgen-shot", "Grafik");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            ProjectTemplates.Scaffold(ProjectTemplates.Find("managed-drawing")!, dir, "Kebun Senja", settings.BuitenzorgRoot);
+            var t = dw.StageDebugForScreenshot(dir, "float cx = 200, cy = 110;");
+            while (!t.IsCompleted) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Thread.Sleep(20); }
+            if (!t.GetAwaiter().GetResult()) { Console.Error.WriteLine("debug scene: the program did not stop at the breakpoint\n" + dw.DebugReport); return 1; }
+            Console.WriteLine("debug scene: stopped at the breakpoint");
+        }
+        else if (win is MainWindow mw)
         {
             var dir = Path.Combine(Path.GetTempPath(), "magicappgen-shot", "Catatan");
             if (Directory.Exists(dir)) Directory.Delete(dir, true);

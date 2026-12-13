@@ -40,7 +40,19 @@ public static class Program
             Console.WriteLine("Studio: " + n + " templates written to " + dir);
             return 0;
         }
-        if (Array.IndexOf(args, "--selftest") >= 0)
+        int sti = Array.IndexOf(args, "--selftest");
+        if (sti >= 0 && sti + 1 < args.Length && args[sti + 1] == "debug")
+        {
+            // only the managed debugger (on the device): runnable from a live
+            // desktop, where the whole self-test's UI templates would not end
+            var dc = new Checks("Studio debug");
+            var ds = new Studio(Files.ScratchDirectory, headless: true);
+            if (Buitenzorg.App.Shell.IsAvailable) Studio.SelfTestManagedDebug(ds, dc);
+            else dc.That(true, "managed debugger: device only");
+            Console.WriteLine(dc.ToString());
+            return dc.Ok ? 0 : 1;
+        }
+        if (sti >= 0)
         {
             var c = Studio.SelfTest();
             Console.WriteLine(c.ToString());

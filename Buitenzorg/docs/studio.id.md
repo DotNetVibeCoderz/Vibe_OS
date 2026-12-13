@@ -42,7 +42,7 @@ desktop **Studio**, menu Mulai → Kantor → Studio, atau `run mstudio`.
 
 ![Proyek baru](img/studio-new-project.png)
 
-## Template proyek (52)
+## Template proyek (58)
 
 **Ctrl+N** membuka pemilih template; tiap template adalah proyek kecil yang
 langsung bisa dijalankan (template C# dibangun di PC dan membawa `BUILD.TXT`).
@@ -67,7 +67,7 @@ Proyek disimpan di `/disk/PROYEK/<NAMA>` (nama folder maks 8 huruf;
 `HALO` dari template "Halo Dunia".
 
 `run mstudio --list` menampilkan katalognya; `run mstudio --export /ram/T`
-menulis berkas utama setiap template sebagai `/ram/T/T01.CSX` ... `T52.JSON`,
+menulis berkas utama setiap template sebagai `/ram/T/T01.CSX` ... `T58.JSON`,
 sehingga satu template bisa langsung dicoba dari Terminal (`run /ram/T/T21.JS`).
 
 ![Template UI berjalan berdampingan](img/studio-ui-templates.png)
@@ -111,6 +111,21 @@ habis di beberapa frame pertama. Di baliknya: `script debug` menjawab
 `@dbgui PID FILE` dan menjalankan `CLRHOST.ELF FILE --bzdebug BARIS LAPORAN`;
 Studio menanyakan `script debug status PID FILE` tiap setengah detik sampai
 laporannya ada.
+
+### Proyek C# managed: debugger langsung
+
+**Proyek C# managed** (template `cs-managed`, `cs-drawing`, dan `cs-skia`:
+folder yang `BUILD.TXT`-nya menyebut `bz build`) di-debug *langsung*, bukan
+direkam. F6 meminta build debug ke build server (`bz build DIR --debug`: DLL dan
+`.PDB`-nya kembali ke folder) lalu menjalankan app yang menunggu debugger;
+Studio menyambung lewat Debug Adapter Protocol. Pasang breakpoint dengan **F9**
+di berkas `.CS` mana pun dalam proyek. Saat app berhenti, editor menandai
+barisnya dan tab Debug menampilkan **call stack** (termasuk frame dan baris
+toolkit) serta **argumen dan variabel lokal** frame itu. Lalu **F5**
+melanjutkan, **F10** ke baris berikutnya, **F11** masuk ke panggilan, dan selama
+app berjalan **F6** menjedanya. Tombol tab Debug juga step out dan berhenti.
+Batasan: hanya thread utama yang di-debug, objek tidak dibuka, tidak ada watch
+expression ([Debugging](debugging.id.md)).
 
 ## Batasan (jujur)
 

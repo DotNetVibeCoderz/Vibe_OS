@@ -15,7 +15,9 @@
 //!
 //! 200 = the assembly; anything else = the compiler's errors as text, one per
 //! line (`error: PROGRAM.CS baris 12: CS1002: ; expected` -- Studio's Problems
-//! panel reads the line numbers).
+//! panel reads the line numbers). After a build the portable PDB is fetched
+//! too (`GET /pdb/NAME`) and saved beside the DLL, so `--debug[=PORT]` can run
+//! the app under RustCLR's debugger (`--clrdap`) with source lines.
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -90,8 +92,24 @@ pub fn command(args: &[&str]) -> Vec<String> {
                     }
                     let ms = (crate::arch::cpu::nanos() - t0) / 1_000_000;
                     let mut lines = alloc::vec![format!("bz build: {} ({} berkas .CS -> {} byte, {} ms)", out, files, dll.len(), ms)];
-                    if rest.contains(&"--run") {
-                        match crate::app::spawn_with_args(&out, "") {
+                    // the PDB, for source-level debugging (best effort: an older
+                    // build server has none)
+                    let pdb_out = format!("{}/{}.PDB", dir.trim_end_matches('/'), name);
+                    if let Ok((200, _, pdb)) = crate::repo::http_request(&url, "GET", &format!("pdb/{}", name), &[], 30_000) {
+                        if crate::vfs::write(&pdb_out, &pdb).is_ok() {
+                            lines.push(format!("bz build: {} ({} byte)", pdb_out, pdb.len()));
+                        }
+                    }
+                    // --debug[=PORT]: run under RustCLR's debugger, waiting for a DAP client
+                    let debug = rest.iter().find_map(|a| {
+                        if *a == "--debug" { Some(String::from("--clrdap")) } else { a.strip_prefix("--debug=").map(|p| format!("--clrdap={}", p)) }
+                    });
+                    if rest.contains(&"--run") || debug.is_some() {
+                        let args = debug.clone().unwrap_or_default();
+                        if let Some(d) = &debug {
+                            lines.push(format!("bz build: debug {} ({})", out, d));
+                        }
+                        match crate::app::spawn_with_args(&out, &args) {
                             Ok(pid) => {
                                 crate::terminal::spawned(pid);
                                 lines.push(format!("app '{}' berjalan (pid {})", out, pid));
@@ -109,6 +127,6 @@ pub fn command(args: &[&str]) -> Vec<String> {
                 Err(e) => one(format!("bz build: {}", e)),
             }
         }
-        _ => one(String::from("bz buildsrv [URL|off] | bz build DIR [--run]")),
+        _ => one(String::from("bz buildsrv [URL|off] | bz build DIR [--run] [--debug[=PORT]]")),
     }
 }

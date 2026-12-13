@@ -41,6 +41,7 @@ pub const REGISTRY: &[Package] = &[
     Package { name: "mbalok", version: "1.0.0", description: "Balok -- balok jatuh", elf: "MBALOK.DLL", kind: "desktop", category: "GAME", pre: true },
     Package { name: "mkartu", version: "1.0.0", description: "Kartu -- solitaire", elf: "MKARTU.DLL", kind: "desktop", category: "GAME", pre: true },
     Package { name: "mlompat", version: "1.0.0", description: "Lompat -- platformer", elf: "MLOMPAT.DLL", kind: "desktop", category: "GAME", pre: true },
+    Package { name: "mtaman", version: "1.0.0", description: "Taman Main -- mini games, animasi, peliharaan (SkiaSharp / System.Drawing)", elf: "MTAMAN.DLL", kind: "desktop", category: "GAME", pre: true },
     Package { name: "mlabirin", version: "1.0.0", description: "Labirin 3D (raycast)", elf: "MLABIRIN.DLL", kind: "desktop", category: "GAME", pre: true },
     Package { name: "mbuah", version: "1.0.0", description: "Panen Buah 3D", elf: "MBUAH.DLL", kind: "desktop", category: "GAME", pre: true },
     Package { name: "mchip8", version: "1.0.0", description: "Emulator CHIP-8", elf: "MCHIP8.DLL", kind: "desktop", category: "GAME", pre: true },

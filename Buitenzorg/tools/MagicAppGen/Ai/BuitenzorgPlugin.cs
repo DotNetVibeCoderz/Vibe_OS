@@ -34,7 +34,7 @@ public sealed class BuitenzorgPlugin
         "drawing, ui, audio, bcl, syscalls, gotchas. MANAGED C# (dotnet build, RustCLR): managed (Buitenzorg.App), " +
         "managed-ui (Buitenzorg.UI toolkit), devices (Buitenzorg.Devices GPIO/I2C/SPI/UART). SCRIPTS: scripts " +
         "(the Python/JS/TS subset). DEVICE: deploy (how apps reach a device).")]
-    public string GetApiReference([Description("drawing|ui|audio|bcl|syscalls|gotchas|managed|managed-ui|devices|ai|game|scripts|deploy")] string library)
+    public string GetApiReference([Description("drawing|ui|audio|bcl|syscalls|gotchas|managed|managed-ui|devices|ai|game|scripts|deploy|system.drawing|skia")] string library)
         => library.ToLowerInvariant() switch
         {
             "managed" or "buitenzorg.app" => ManagedApiReference.App,
@@ -44,6 +44,8 @@ public sealed class BuitenzorgPlugin
             "game" or "games" or "buitenzorg.game" => ManagedApiReference.Game,
             "scripts" or "python" or "js" or "ts" or "javascript" or "typescript" => ManagedApiReference.Scripts,
             "deploy" => ManagedApiReference.Deploy,
+            "system.drawing" or "system-drawing" or "gdi" or "gdi+" or "drawing2d" => ManagedApiReference.SystemDrawing,
+            "skia" or "skiasharp" => ManagedApiReference.Skia,
             "drawing" =>
                 "namespace Buitenzorg.Drawing (bzgfx.cs). EXACT signatures (argument order matters):\n" +
                 "  new Color(uint argb); Color.White/Black/Transparent\n" +

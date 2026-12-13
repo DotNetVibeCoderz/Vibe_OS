@@ -390,6 +390,40 @@ def mlompat():
     save(img, "mlompat")
 
 
+def mtaman():
+    # Taman Main: three cards on a night-garden ground -- a star (games), a
+    # flower (animations) and a heart (the pet)
+    import math
+    img = background(0x2E6B70, 0x10282B)
+    glow = shape(lambda d: d.ellipse([170, 160, 854, 844], fill=255))
+    paint(img, glow, 0x1F5157, shadow=False, gloss=0, rim=False, flat=True)
+    cards = [(150, 300, 0xE5735F), (392, 220, 0xB79CE8), (634, 300, 0x7CC4A4)]
+    for (x, y, c) in cards:
+        card = shape(lambda d, x=x, y=y: d.rounded_rectangle([x, y, x + 240, y + 400], radius=48, fill=255))
+        paint(img, card, c, gloss=0.25)
+    def star(d, cx=270, cy=470, r=78):
+        pts = []
+        for i in range(10):
+            a = -math.pi / 2 + i * math.pi / 5
+            rr = r if i % 2 == 0 else r * 0.45
+            pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+        d.polygon(pts, fill=255)
+    paint(img, shape(star), 0xFFF6E5, shadow=False, gloss=0, rim=False, flat=True)
+    def flower(d, cx=512, cy=400):
+        for i in range(5):
+            a = i * 2 * math.pi / 5
+            px, py = cx + 50 * math.cos(a), cy + 50 * math.sin(a)
+            d.ellipse([px - 38, py - 38, px + 38, py + 38], fill=255)
+    paint(img, shape(flower), 0xFFF6E5, shadow=False, gloss=0, rim=False, flat=True)
+    paint(img, shape(lambda d: d.ellipse([482, 370, 542, 430], fill=255)), 0xF2B544, shadow=False, gloss=0, rim=False, flat=True)
+    def heart(d, cx=754, cy=470, s=80):
+        d.ellipse([cx - s, cy - s * 0.75, cx, cy + s * 0.25], fill=255)
+        d.ellipse([cx, cy - s * 0.75, cx + s, cy + s * 0.25], fill=255)
+        d.polygon([(cx - s * 0.97, cy - s * 0.1), (cx + s * 0.97, cy - s * 0.1), (cx, cy + s)], fill=255)
+    paint(img, shape(heart), 0xFFF6E5, shadow=False, gloss=0, rim=False, flat=True)
+    save(img, "mtaman")
+
+
 def masisten():
     img = background(0x7FD8C0, 0x1E6A64)
     bubble = shape(lambda d: (d.rounded_rectangle([150, 220, 830, 700], radius=150, fill=255),
@@ -491,7 +525,7 @@ def mobrol():
     save(img, "mobrol")
 
 
-ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, masisten, doom, mnes, mradio, mobrol]
+ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol]
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

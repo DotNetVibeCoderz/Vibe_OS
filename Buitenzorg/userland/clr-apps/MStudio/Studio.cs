@@ -200,11 +200,11 @@ public sealed partial class Studio
             case (char)7: GoToLineDialog(); break;        // Ctrl+G
             case (char)2: _split.IsPaneOpen = !_split.IsPaneOpen; break; // Ctrl+B
             case (char)20: ToggleTheme(); break;          // Ctrl+T
-            case Keys.F5: Run(); break;
-            case Keys.F6: Debug(); break;
+            case Keys.F5: if (LiveDebug && !LiveRunning) ContinueLive(); else Run(); break;
+            case Keys.F6: if (LiveDebug) PauseLive(); else Debug(); break;
             case Keys.F9: ToggleBreakpoint(); break;
-            case Keys.F10: NextStop(); break;
-            case Keys.F11: PrevStop(); break;
+            case Keys.F10: if (LiveDebug) StepLive(); else NextStop(); break;
+            case Keys.F11: if (LiveDebug) StepInLive(); else PrevStop(); break;
             case Keys.Escape: HideFind(); break;
             default: return;
         }
@@ -733,6 +733,9 @@ public sealed partial class Studio
         string? d3 = st.CreateProject(Templates.Find("cs-managed")!, "csm");
         st.W.SimulateKeys(Keys.F5.ToString());
         c.That(d3 != null && string.Join("\n", st.Output).Contains("bz build " + d3), "F5 on a managed C# project: bz build " + d3 + " --run");
+
+        // live debugging of a managed app (HelloClr + its PDB on /disk), on the device
+        if (Shell.IsAvailable) SelfTestManagedDebug(st, c);
 
         // a second template of another language, closing tabs
         string? d2 = st.CreateProject(Templates.Find("py-kalender")!, "kal");

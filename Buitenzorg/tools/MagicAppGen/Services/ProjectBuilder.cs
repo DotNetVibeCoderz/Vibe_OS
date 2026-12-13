@@ -77,6 +77,15 @@ public sealed class ProjectBuilder
         var outDll = Path.Combine(p.OutDir, p.Name83 + ".DLL");
         File.Copy(dll, outDll, true);
         files.Add(new DeployFile(outDll, p.RemotePath));
+        // the portable PDB beside it: the device's debugger (--clrdap) reads
+        // source lines and local names from /disk/NAME.PDB
+        var pdb = Path.ChangeExtension(dll, ".pdb");
+        if (File.Exists(pdb))
+        {
+            var outPdb = Path.Combine(p.OutDir, p.Name83 + ".PDB");
+            File.Copy(pdb, outPdb, true);
+            files.Add(new DeployFile(outPdb, Path.ChangeExtension(p.RemotePath, ".PDB")));
+        }
         if (_settings.DeployRuntimeLibraries)
         {
             foreach (var (lib, name) in new[] { ("Buitenzorg.App", "BZAPP.DLL"), ("Buitenzorg.UI", "BZUI.DLL") })

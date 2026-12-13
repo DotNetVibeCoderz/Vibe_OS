@@ -23,6 +23,8 @@ internal static class Program
         //   --deploy <folder> --host <ip> [--port 7070] [--code NNNN] [--run] [--args "..."] [--watch <s>]
         //   --fake-device [--port 7070] [--code NNNN] [--drop 0.2]    a loopback BZDP device
         //   --bzdp-selftest                         client vs. fake device, end to end
+        //   --dap-attach <host> <port> <File.cs:LINE>   attach to `--clrdap` on a device
+        //   --dap-selftest [--rustnet <exe>]        debug a built template under `rustnet debug --dap`
         //   --llm-test [--keys <file>] [--provider <name>]   one real round trip per provider with a key
         //   --generate [--model <id>] <outDir> <prompt...>
         //   --screenshot <file.png> [--scene main|settings|templates]   render the UI headlessly
@@ -65,6 +67,10 @@ internal static class Program
                 return await FakeDeviceCmd(args);
             case "--bzdp-selftest":
                 return await BzdpSelfTest.RunAsync();
+            case "--dap-attach" when args.Length >= 4:
+                return ManagedDebugAttach.Run(args[1], int.Parse(args[2]), args[3]);
+            case "--dap-selftest":
+                return await ManagedDebugSelfTest.RunAsync(Opt(args, "--rustnet"));
             case "--llm-test":
                 return await LlmTest.RunAsync(Opt(args, "--keys"), Opt(args, "--provider"), Opt(args, "--model"));
             case "--generate" when args.Length >= 3:
