@@ -32,6 +32,9 @@
          which refuses to load it. Avalonia 11.3 runs on SkiaSharp 3. -->
     <PackageReference Include="SkiaSharp" Version="3.119.*" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.*" />
+    <!-- Avalonia.Skia itself asks for the 2.88 Linux/WebAssembly natives: lift them too -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.*" />
+    <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" Version="3.119.*" />
     <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.1" />
   </ItemGroup>
 </Project>
