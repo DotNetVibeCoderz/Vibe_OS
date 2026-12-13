@@ -18,5 +18,8 @@
     <ProjectReference Include="..\Buitenzorg.UI\Buitenzorg.UI.csproj" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
     <PackageReference Include="SkiaSharp" Version="3.119.*" />
+    <!-- libSkiaSharp for Linux hosts (CI runs the self-tests on .NET there);
+         on the device the loader claims SkiaSharp and none of this is used. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.*" />
   </ItemGroup>
 </Project>

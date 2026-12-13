@@ -309,10 +309,20 @@ public static class Folder
             Report(MKartu.KartuApp.SelfTest());
             Report(MUnduh.UnduhApp.SelfTest());
             Report(MTaman.Taman.SelfTest(MTaman.Renderer.Skia)); // SkiaSharp (RustBCL.Skia on the device)
-            Report(MTaman.Taman.SelfTest(MTaman.Renderer.Drawing)); // System.Drawing (RustBCL.Drawing on the device)
+            // System.Drawing (RustBCL.Drawing on the device). On .NET it is
+            // GDI+, which exists only on Windows: a Linux host skips it.
+            try { Report(MTaman.Taman.SelfTest(MTaman.Renderer.Drawing)); }
+            catch (Exception e) when (NoGdiPlus(e)) { Console.WriteLine("Taman Main (System.Drawing): skipped -- no GDI+ on this host"); }
         }
         if (failed == 0) Console.WriteLine("MILESTONE: MANAGED APPS OK");
         return failed;
+    }
+
+    static bool NoGdiPlus(Exception e)
+    {
+        for (Exception x = e; x != null; x = x.InnerException)
+            if (x is PlatformNotSupportedException || x is DllNotFoundException) return true;
+        return false;
     }
 }
 
