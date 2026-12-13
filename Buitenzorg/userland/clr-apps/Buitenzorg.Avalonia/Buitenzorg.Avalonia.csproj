@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Buitenzorg.Avalonia: run a real Avalonia UI application (the NuGet
+    packages, unmodified) on Buitenzorg OS. /disk/BZAVALON.DLL.
+
+    Avalonia renders with Avalonia.Skia (RustBCL.Skia on the device, text
+    shaped by RustBCL's HarfBuzzSharp) into the framebuffer of an
+    Avalonia.Headless window; this library is the platform glue around that:
+    it opens a Buitenzorg window, pumps its pointer / wheel / key / resize /
+    close events into the Avalonia window and blits each rendered frame.
+    Off the device the same code runs on .NET (headless), so an app's
+    self-test runs anywhere.
+  -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Buitenzorg.Avalonia</AssemblyName>
+    <RootNamespace>Buitenzorg.Avalonia</RootNamespace>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.2" />
+    <PackageReference Include="Avalonia.Headless" Version="11.3.2" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.2" />
+    <!-- libSkiaSharp / libHarfBuzzSharp for Linux hosts (CI). Unused on the
+         device, where the loader claims SkiaSharp and HarfBuzzSharp. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
+    <PackageReference Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.1" />
+  </ItemGroup>
+</Project>

@@ -12,12 +12,12 @@ publish = false
 # the clock and the file access through Buitenzorg syscalls -- and, through
 # RustCLR's `threads` feature + `rustclr-thread`'s hooks, real threads.
 [dependencies]
-rustclr-metadata = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "77e46e52721912687e058ca82ccd528968cc842c", default-features = false }
-rustclr-gc = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "77e46e52721912687e058ca82ccd528968cc842c", default-features = false, features = ["threads"] }
-rustclr-core = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "77e46e52721912687e058ca82ccd528968cc842c", default-features = false, features = ["threads"] }
-rustclr-bcl = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "77e46e52721912687e058ca82ccd528968cc842c", default-features = false, features = ["libm-math", "threads", "managed", "drawing"] }
-rustclr-thread = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "77e46e52721912687e058ca82ccd528968cc842c", default-features = false }
-rustclr-dap = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "77e46e52721912687e058ca82ccd528968cc842c", default-features = false }
+rustclr-metadata = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "8087b6dd81883ac75c32979391b310470c404cc1", default-features = false }
+rustclr-gc = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "8087b6dd81883ac75c32979391b310470c404cc1", default-features = false, features = ["threads"] }
+rustclr-core = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "8087b6dd81883ac75c32979391b310470c404cc1", default-features = false, features = ["threads"] }
+rustclr-bcl = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "8087b6dd81883ac75c32979391b310470c404cc1", default-features = false, features = ["libm-math", "threads", "managed", "drawing", "cultures"] }
+rustclr-thread = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "8087b6dd81883ac75c32979391b310470c404cc1", default-features = false }
+rustclr-dap = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "8087b6dd81883ac75c32979391b310470c404cc1", default-features = false }
 linked_list_allocator = { version = "0.10", default-features = false }
 # images for managed apps (imgdecode.rs): PNG + JPEG decoders without std
 zune-png = { version = "0.4", default-features = false }

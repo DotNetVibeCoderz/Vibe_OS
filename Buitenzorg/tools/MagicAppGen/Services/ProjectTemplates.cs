@@ -808,6 +808,87 @@ public static class ProjectTemplates
                     "Encode PNG/JPEG. Show it with DrawingContext.DrawImage(skbitmap, x, y). Guide: docs/graphics-2d.md."),
             }, AppKind.Managed));
 
+        list.Add(new ProjectTemplate("managed-avalonia", "Aplikasi Avalonia 11 (FluentTheme)", "C#",
+            "Aplikasi Avalonia asli (paket NuGet Avalonia 11.3.2, FluentTheme) yang berjalan di Buitenzorg lewat Buitenzorg.Avalonia: layout, kontrol, teks HarfBuzz, render SkiaSharp. Kode C# biasa, tanpa XAML.",
+            new Dictionary<string, string>
+            {
+                ["__NAME83__.csproj"] = ManagedCsproj("an Avalonia 11 app", "Buitenzorg.Avalonia"),
+                ["Program.cs"] = """
+                // __APPNAME__ -- a real Avalonia 11 app (FluentTheme) on Buitenzorg OS,
+                // hosted by Buitenzorg.Avalonia. Made with MagicAppGen.
+                // On the PC: dotnet bin/Release/net10.0/__NAME83__.dll --selftest
+                using Avalonia;
+                using Avalonia.Controls;
+                using Avalonia.Layout;
+                using Avalonia.Media;
+                using Avalonia.Styling;
+                using Avalonia.Themes.Fluent;
+                using Buitenzorg.Avalonia;
+
+                public sealed class App : Application
+                {
+                    public override void Initialize()
+                    {
+                        Styles.Add(new FluentTheme());
+                        RequestedThemeVariant = ThemeVariant.Dark;
+                    }
+                }
+
+                public sealed class MainWindow : Window
+                {
+                    public readonly Button Counter = new Button { Content = "Klik: 0" };
+                    public readonly TextBox Name = new TextBox { Watermark = "Nama", Width = 220 };
+                    public readonly TextBlock Greeting = new TextBlock { Text = "Halo!" };
+                    public int Clicks;
+
+                    public MainWindow()
+                    {
+                        Title = "__APPNAME__";
+                        Width = 420;
+                        Height = 260;
+                        Counter.Click += (_, _) => { Clicks++; Counter.Content = "Klik: " + Clicks; };
+                        Name.TextChanged += (_, _) => Greeting.Text = "Halo, " + (Name.Text ?? "") + "!";
+                        Content = new StackPanel
+                        {
+                            Margin = new Thickness(16),
+                            Spacing = 10,
+                            Children =
+                            {
+                                new TextBlock { Text = "__APPNAME__", FontSize = 20, FontWeight = FontWeight.Bold },
+                                Name, Greeting, Counter,
+                            }
+                        };
+                    }
+                }
+
+                public static class Program
+                {
+                    public static int Main(string[] args)
+                    {
+                        AppBuilder.Configure<App>().UseBuitenzorg().SetupWithoutStarting();
+                        if (Array.IndexOf(args, "--selftest") >= 0) return SelfTest();
+                        return BuitenzorgHost.Run(new MainWindow());
+                    }
+
+                    static int SelfTest()
+                    {
+                        int failed = 0;
+                        void Check(string what, bool ok) { if (!ok) { failed++; Console.WriteLine("FAIL __APPNAME__: " + what); } }
+                        var w = new MainWindow();
+                        var host = BuitenzorgHost.Attach(w);
+                        Check("rendered", host.Frames >= 1);
+                        host.Click(w.Counter);
+                        Check("button", w.Clicks == 1);
+                        host.Click(w.Name);
+                        host.Type("Kebun");
+                        Check("typing", w.Greeting.Text == "Halo, Kebun!");
+                        Console.WriteLine("__APPNAME__: 3 checks, " + failed + " failed");
+                        return failed;
+                    }
+                }
+                """,
+            }));
+
         list.Add(new ProjectTemplate("managed-console", "Aplikasi konsol (Buitenzorg.App)", "C#",
             "Konsol: berkas, proses, dan info sistem lewat Buitenzorg.App, dengan LINQ dan --selftest.",
             new Dictionary<string, string>

@@ -43,6 +43,7 @@
     <ProjectReference Include="..\MLabirin\MLabirin.csproj" />
     <ProjectReference Include="..\MLompat\MLompat.csproj" />
     <ProjectReference Include="..\MTaman\MTaman.csproj" />
+    <ProjectReference Include="..\MAvalon\MAvalon.csproj" />
     <ProjectReference Include="..\MVideo\MVideo.csproj" />
     <ProjectReference Include="..\MRanjau\MRanjau.csproj" />
     <ProjectReference Include="..\MBata\MBata.csproj" />

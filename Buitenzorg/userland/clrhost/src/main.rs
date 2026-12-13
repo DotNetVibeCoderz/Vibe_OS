@@ -322,7 +322,35 @@ extern "C" fn clr_main() -> ! {
 static LOADED: rustclr_thread::sync::Mutex<Vec<(rustclr_core::AssemblyId, String)>> = rustclr_thread::sync::Mutex::new(Vec::new());
 
 /// The 8.3 file a referenced assembly lives in on /disk.
+/// `/disk/ASMMAP.TXT`: `Assembly.Name=PATH` lines (PATH relative to /disk),
+/// for libraries whose names do not fit FAT's 8.3 -- every Avalonia assembly
+/// starts with the same eight letters. Read once.
+static ASMMAP: rustclr_thread::sync::Mutex<Option<Vec<(String, String)>>> = rustclr_thread::sync::Mutex::new(None);
+
+fn mapped_library(name: &str) -> Option<String> {
+    let mut map = ASMMAP.lock().ok()?;
+    if map.is_none() {
+        let mut entries = Vec::new();
+        if let Some(bytes) = sys::read_file("/disk/ASMMAP.TXT") {
+            for line in String::from_utf8_lossy(&bytes).lines() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                if let Some((n, p)) = line.split_once('=') {
+                    entries.push((String::from(n.trim()), String::from(p.trim())));
+                }
+            }
+        }
+        *map = Some(entries);
+    }
+    map.as_ref()?.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, p)| format!("/disk/{}", p))
+}
+
 fn library_file(dir: &str, name: &str) -> String {
+    if let Some(mapped) = mapped_library(name) {
+        return mapped;
+    }
     match name {
         // Buitenzorg.App -> BZAPP.DLL, Buitenzorg.UI -> BZUI.DLL
         _ if name.starts_with("Buitenzorg.") => {

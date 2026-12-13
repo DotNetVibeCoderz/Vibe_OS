@@ -40,6 +40,7 @@ public static class Folder
         new AppInfo("mkonsol", "Konsol", "Terminal: tab, warna, salin/tempel, job", IconKind.Menu, 0x7CC4A4),
         new AppInfo("mlabirin", "Labirin Kebun", "Labirin 3D: kumpulkan bunga emas", IconKind.Leaf, 0x7CC4A4),
         new AppInfo("mlompat", "Lompat Kodok", "Platformer: kumpulkan embun, capai bendera", IconKind.Leaf, 0x5FB85A),
+        new AppInfo("mavalon", "Avalonia", "Aplikasi Avalonia 11 asli (FluentTheme) di RustCLR", IconKind.Grid, 0x8FB8F0),
         new AppInfo("mtaman", "Taman Main", "Mini games, galeri animasi, peliharaan: SkiaSharp / System.Drawing", IconKind.Leaf, 0xB79CE8),
         new AppInfo("mbaca", "Baca", "Pembaca e-book EPUB dan teks", IconKind.File, 0xD9B77E),
         new AppInfo("mchip8", "CHIP-8", "Emulator CHIP-8 + dua program orisinal", IconKind.Grid, 0x9BE0B8),
@@ -311,6 +312,12 @@ public static class Folder
             Report(MTaman.Taman.SelfTest(MTaman.Renderer.Skia)); // SkiaSharp (RustBCL.Skia on the device)
             // System.Drawing (RustBCL.Drawing on the device). On .NET it is
             // GDI+, which exists only on Windows: a Linux host skips it.
+            { // a real Avalonia 11 app (FluentTheme) through Buitenzorg.Avalonia; it prints its own line
+                int f = MAvalon.Program.SelfTest();
+                var c = new Checks("Avalonia (folder)");
+                c.That(f == 0, "MAvalon self-test: " + f + " failed");
+                Report(c);
+            }
             try { Report(MTaman.Taman.SelfTest(MTaman.Renderer.Drawing)); }
             catch (Exception e) when (NoGdiPlus(e)) { Console.WriteLine("Taman Main (System.Drawing): skipped -- no GDI+ on this host"); }
         }

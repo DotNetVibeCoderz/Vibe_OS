@@ -91,6 +91,13 @@ static class BuildServer
                 string all = string.Join("\n", files.Select(f => Encoding.UTF8.GetString(f.Data)));
                 string Pkg(bool used, string id, string version) => used ? $"    <PackageReference Include=\"{id}\" Version=\"{version}\" />\n" : "";
                 string packages = Pkg(all.Contains("System.Drawing"), "System.Drawing.Common", "10.0.*") + Pkg(all.Contains("SkiaSharp"), "SkiaSharp", "3.119.*");
+                // Avalonia: compile against the packages Buitenzorg ships (11.3.2,
+                // /disk/AVALONIA) plus Buitenzorg.Avalonia (BZAVALON.DLL)
+                bool avalonia = all.Contains("Avalonia");
+                if (avalonia)
+                    packages += Pkg(true, "Avalonia", "11.3.2") + Pkg(true, "Avalonia.Headless", "11.3.2") +
+                                Pkg(true, "Avalonia.Skia", "11.3.2") + Pkg(true, "Avalonia.Themes.Fluent", "11.3.2") +
+                                Ref("Buitenzorg.Avalonia", "BZAVALON.DLL");
                 File.WriteAllText(Path.Combine(dir, name + ".csproj"),
                     "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <OutputType>Exe</OutputType>\n    <TargetFramework>net10.0</TargetFramework>\n" +
                     "    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <NoWarn>CA1416</NoWarn>\n" +

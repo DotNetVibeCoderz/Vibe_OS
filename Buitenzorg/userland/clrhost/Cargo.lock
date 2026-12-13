@@ -777,7 +777,7 @@ dependencies = [
 [[package]]
 name = "rustclr-bcl"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 dependencies = [
  "libm",
  "rustclr-canvas",
@@ -793,7 +793,7 @@ dependencies = [
 [[package]]
 name = "rustclr-canvas"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 dependencies = [
  "jpeg-encoder",
  "libm",
@@ -808,7 +808,7 @@ dependencies = [
 [[package]]
 name = "rustclr-core"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 dependencies = [
  "rustclr-gc",
  "rustclr-gfx",
@@ -821,12 +821,12 @@ dependencies = [
 [[package]]
 name = "rustclr-crypto"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 
 [[package]]
 name = "rustclr-dap"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 dependencies = [
  "rustclr-core",
  "rustclr-thread",
@@ -835,7 +835,7 @@ dependencies = [
 [[package]]
 name = "rustclr-flashfs"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 dependencies = [
  "rustclr-hal",
 ]
@@ -843,7 +843,7 @@ dependencies = [
 [[package]]
 name = "rustclr-gc"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 dependencies = [
  "rustclr-thread",
 ]
@@ -851,7 +851,7 @@ dependencies = [
 [[package]]
 name = "rustclr-gfx"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 dependencies = [
  "rustclr-hal",
 ]
@@ -859,17 +859,17 @@ dependencies = [
 [[package]]
 name = "rustclr-hal"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 
 [[package]]
 name = "rustclr-metadata"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 
 [[package]]
 name = "rustclr-sched"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 dependencies = [
  "rustclr-thread",
 ]
@@ -877,7 +877,7 @@ dependencies = [
 [[package]]
 name = "rustclr-thread"
 version = "0.1.3"
-source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=77e46e52721912687e058ca82ccd528968cc842c#77e46e52721912687e058ca82ccd528968cc842c"
+source = "git+https://github.com/DotNetVibeCoderz/Vibe_Runtime?rev=8087b6dd81883ac75c32979391b310470c404cc1#8087b6dd81883ac75c32979391b310470c404cc1"
 
 [[package]]
 name = "rustls"

@@ -562,6 +562,14 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] Perbaikan: pencarian menu Mulai saat ada app yang fokus (KEY_READ/KEY_EVENT app mengambil ketikan)
 - [x] Menu Mulai: tombol Super (Windows) membuka/menutup menu dengan kotak cari siap diketik; pencarian mengenali kata bahasa Inggris (settings, terminal, music, browser, ...) (2026-11-29)
 
+## 2026-12-13 — Avalonia 11
+- [x] **Avalonia 11 asli di RustCLR**: assembly NuGet Avalonia 11.3.2 (Base, Controls, Themes.Fluent, Headless, Skia, ...) tanpa diubah; HarfBuzzSharp disediakan RustBCL.Skia. Render RustCLR identik dengan .NET (`docs/img/avalonia-demo.png` diambil dari rustnet)
+- [x] **Buitenzorg.Avalonia** (`BZAVALON.DLL`): `UseBuitenzorg()` + `BuitenzorgHost` (jendela Buitenzorg, event pointer/roda/tombol/teks/resize/tutup, frame hanya bila baru, tanpa salinan di perangkat); `/disk/AVALONIA` + `ASMMAP.TXT` untuk nama assembly panjang
+- [x] **MAvalon** (`mavalon`): self-test 13 cek lulus di dotnet (~1,5 s), rustnet (~4 s), dan perangkat (QEMU x86 TCG: 63 s, puncak ~360 MB heap managed -- beri 1 GB RAM); jendela langsung di desktop: `docs/img/avalonia-desktop.png`
+- [x] **Template**: Studio `cs-avalonia`, MagicAppGen `managed-avalonia` (+ referensi API `avalonia`), build server menambah paket Avalonia otomatis
+- [x] **RustCLR**: 14 cek Conformance baru (`AvaloniaChecks.cs`, total 953), Graphics2D 53; perbaikan overload/vtable/antarmuka generik/struct/rethrow/memori mentah, `Clear` dalam clip
+- [ ] Popup (drop-down ComboBox, menu, tooltip) belum ditampilkan
+
 ## 2026-12-13 — System.Drawing, SkiaSharp, Taman Main, debugger di IDE
 - [x] **`System.Drawing` + `SkiaSharp` untuk app managed**: aplikasi memakai paket NuGet biasa. Di perangkat, RustCLR memakai implementasinya sendiri, `RustBCL.Drawing` / `RustBCL.Skia`, di atas engine `rustclr-canvas` (pipeline raster Skia versi Rust: tiny-skia, ttf-parser, codec PNG/JPEG/BMP/GIF). Berjalan di x86-64, ARM64, dan RISC-V. Fixture `Graphics2D` 52/52 lulus di .NET maupun RustCLR. Hasil gambar dibandingkan dengan GDI+ dan SkiaSharp asli. Panduan: `docs/graphics-2d.md`
 - [x] **Taman Main** (`mtaman`): 8 mini game (2D, 3D, papan), galeri animasi 2D + 3D, dan hewan peliharaan virtual. Renderer bisa dipilih (SkiaSharp / System.Drawing, F2). Self-test 48/48 untuk tiap renderer, di dotnet, rustnet, dan perangkat (QEMU x86)

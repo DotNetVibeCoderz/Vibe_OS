@@ -1,0 +1,17 @@
+# Assembly name = file under /disk (clrhost reads this; FAT names are 8.3)
+Avalonia.Base=AVALONIA/AVBASE.DLL
+Avalonia.Controls=AVALONIA/AVCONTRL.DLL
+Avalonia.DesignerSupport=AVALONIA/AVDESIGN.DLL
+Avalonia.Dialogs=AVALONIA/AVDIALOG.DLL
+Avalonia.Headless=AVALONIA/AVHEADLS.DLL
+Avalonia.Markup.Xaml=AVALONIA/AVXAML.DLL
+Avalonia.Markup=AVALONIA/AVMARKUP.DLL
+Avalonia.Metal=AVALONIA/AVMETAL.DLL
+Avalonia.MicroCom=AVALONIA/AVMICROC.DLL
+Avalonia.OpenGL=AVALONIA/AVOPENGL.DLL
+Avalonia.Remote.Protocol=AVALONIA/AVREMOTE.DLL
+Avalonia.Skia=AVALONIA/AVSKIA.DLL
+Avalonia.Themes.Fluent=AVALONIA/AVFLUENT.DLL
+Avalonia.Vulkan=AVALONIA/AVVULKAN.DLL
+Avalonia=AVALONIA/AVALONIA.DLL
+MicroCom.Runtime=AVALONIA/MICROCOM.DLL

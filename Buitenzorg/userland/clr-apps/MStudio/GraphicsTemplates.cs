@@ -171,5 +171,82 @@ public static class Program
 }
 """),
             ("BUILD.TXT", Build)),
+
+        new Template("cs-avalonia", "C#", "Avalonia", "Avalonia: daftar belanja",
+            "Aplikasi Avalonia 11 asli (FluentTheme): TextBox, Button, ListBox dan penghitung, dijalankan lewat Buitenzorg.Avalonia.", "PROGRAM.CS",
+            ("PROGRAM.CS", """
+// Avalonia 11 di Buitenzorg: paket NuGet Avalonia yang asli, dirender
+// SkiaSharp (RustBCL) di jendela headless yang ditampilkan Buitenzorg.Avalonia.
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+using Buitenzorg.Avalonia;
+
+public sealed class App : Application
+{
+    public override void Initialize()
+    {
+        Styles.Add(new FluentTheme());
+        RequestedThemeVariant = ThemeVariant.Dark;
+    }
+}
+
+public sealed class Belanja : Window
+{
+    readonly TextBox _barang = new TextBox { Watermark = "Barang", Width = 220 };
+    readonly ListBox _daftar = new ListBox { Height = 160 };
+    readonly TextBlock _jumlah = new TextBlock { Text = "0 barang" };
+
+    public Belanja()
+    {
+        Title = "Daftar belanja";
+        Width = 420;
+        Height = 330;
+        var tambah = new Button { Content = "Tambah" };
+        tambah.Click += (_, _) => Tambah();
+        _barang.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) Tambah(); };
+        var hapus = new Button { Content = "Hapus terpilih" };
+        hapus.Click += (_, _) =>
+        {
+            if (_daftar.SelectedItem != null) _daftar.Items.Remove(_daftar.SelectedItem);
+            _jumlah.Text = _daftar.ItemCount + " barang";
+        };
+        Content = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 10,
+            Children =
+            {
+                new TextBlock { Text = "Daftar belanja", FontSize = 20, FontWeight = FontWeight.Bold },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _barang, tambah } },
+                _daftar,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { _jumlah, hapus } },
+            }
+        };
+    }
+
+    void Tambah()
+    {
+        string teks = (_barang.Text ?? "").Trim();
+        if (teks.Length == 0) return;
+        _daftar.Items.Add(teks);
+        _barang.Text = "";
+        _jumlah.Text = _daftar.ItemCount + " barang";
+    }
+}
+
+public static class Program
+{
+    public static int Main(string[] args)
+    {
+        AppBuilder.Configure<App>().UseBuitenzorg().SetupWithoutStarting();
+        return BuitenzorgHost.Run(new Belanja());
+    }
+}
+"""),
+            ("BUILD.TXT", Build.Replace("System.Drawing.Common /\n     SkiaSharp", "Avalonia 11.3.2 /\n     SkiaSharp").Replace("Panduan: docs/graphics-2d.md.", "Panduan: docs/avalonia.md."))),
     };
 }

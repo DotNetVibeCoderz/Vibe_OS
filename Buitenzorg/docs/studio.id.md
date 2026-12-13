@@ -42,7 +42,7 @@ desktop **Studio**, menu Mulai → Kantor → Studio, atau `run mstudio`.
 
 ![Proyek baru](img/studio-new-project.png)
 
-## Template proyek (58)
+## Template proyek (59)
 
 **Ctrl+N** membuka pemilih template; tiap template adalah proyek kecil yang
 langsung bisa dijalankan (template C# dibangun di PC dan membawa `BUILD.TXT`).
@@ -58,7 +58,7 @@ langsung bisa dijalankan (template C# dibangun di PC dan membawa `BUILD.TXT`).
 | Python | Halo · tabel perkalian · tebak angka (pencarian biner) · kalender (kabisat, Zeller) · barisan Collatz |
 | Python UI | stopwatch · kuis pilihan ganda · pencampur warna RGB · kalkulator BMI · tebak angka · mandala |
 | Skrip shell | argumen/perulangan/kondisi · cadangan berkas teks · laporan sistem · pembersih berkas sementara · profil Terminal dengan alias |
-| C# | konsol native (bflat) · desktop native (Buitenzorg.UI) · app managed (RustCLR) |
+| C# | konsol native (bflat) · desktop native (Buitenzorg.UI) · app managed (RustCLR) · System.Drawing · SkiaSharp · Avalonia |
 | Paket | proyek `.bzpkg` (manifest + skrip) |
 | JSON | berkas data |
 
@@ -67,7 +67,7 @@ Proyek disimpan di `/disk/PROYEK/<NAMA>` (nama folder maks 8 huruf;
 `HALO` dari template "Halo Dunia".
 
 `run mstudio --list` menampilkan katalognya; `run mstudio --export /ram/T`
-menulis berkas utama setiap template sebagai `/ram/T/T01.CSX` ... `T58.JSON`,
+menulis berkas utama setiap template sebagai `/ram/T/T01.CSX` ... `T59.JSON`,
 sehingga satu template bisa langsung dicoba dari Terminal (`run /ram/T/T21.JS`).
 
 ![Template UI berjalan berdampingan](img/studio-ui-templates.png)
@@ -114,7 +114,7 @@ laporannya ada.
 
 ### Proyek C# managed: debugger langsung
 
-**Proyek C# managed** (template `cs-managed`, `cs-drawing`, dan `cs-skia`:
+**Proyek C# managed** (template `cs-managed`, `cs-drawing`, `cs-skia`, dan `cs-avalonia`:
 folder yang `BUILD.TXT`-nya menyebut `bz build`) di-debug *langsung*, bukan
 direkam. F6 meminta build debug ke build server (`bz build DIR --debug`: DLL dan
 `.PDB`-nya kembali ke folder) lalu menjalankan app yang menunggu debugger;

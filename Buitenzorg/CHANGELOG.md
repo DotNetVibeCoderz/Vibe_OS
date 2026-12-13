@@ -13,6 +13,40 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Avalonia 11 apps (2026-12-13)
+
+#### Added
+
+- **Real Avalonia apps.** The Avalonia 11 NuGet packages (FluentTheme,
+  layout, controls, text, Skia rendering) run unmodified on the device.
+  `Buitenzorg.Avalonia` shows an Avalonia window in a Buitenzorg window and
+  passes the mouse, wheel, keyboard, resize and close events to it:
+  `AppBuilder.Configure<App>().UseBuitenzorg()` and `BuitenzorgHost.Run(window)`.
+  Guide: [docs/avalonia.md](docs/avalonia.md).
+- **Avalonia demo** (`mavalon`, Managed Apps): a to-do list, a counter, a
+  check box and a slider, with a self-test that clicks and types through the
+  real controls (13 checks; on the device under QEMU TCG it takes ~63 s and
+  peaks at ~360 MB of managed heap -- give it 1 GB of RAM).
+- **Templates.** Studio: *Avalonia: daftar belanja*. MagicAppGen:
+  `managed-avalonia`, and the assistant knows the Avalonia API.
+- **Text shaping (HarfBuzzSharp)** for simple scripts, so Avalonia's text
+  works without a native library.
+
+#### Fixed
+
+- The managed runtime gave wrong answers in a dozen corners of C# that a
+  large library uses: overloads of generic methods, interfaces implemented
+  twice with different type arguments, default values of nested structs,
+  rethrowing after a `lock` inside a `catch`, structs in raw memory, and
+  more. Each one now has a check in the runtime's conformance suite.
+- `Clear` inside a clip in SkiaSharp and System.Drawing cleared outside the
+  clip too.
+
+#### Known limits
+
+- Drop-down lists, menus and tooltips are not shown yet.
+- The first window takes a few seconds to open on the device.
+
 ### System.Drawing, SkiaSharp, Taman Main and the managed debugger in the IDEs (2026-12-13)
 
 #### Added

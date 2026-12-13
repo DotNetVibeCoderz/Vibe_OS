@@ -151,6 +151,34 @@ internal static class ManagedApiReference
         "Speed: the app is interpreted - draw with few large calls, avoid per-pixel loops over big bitmaps (SetPixel on a small\n" +
         "  bitmap scaled up with DrawImage is fine).";
 
+    public const string Avalonia = """
+    Avalonia 11 on Buitenzorg (template managed-avalonia; guide docs/avalonia.md).
+    The REAL Avalonia NuGet packages (11.3.2: Avalonia, Avalonia.Headless, Avalonia.Skia,
+    Avalonia.Themes.Fluent) run unmodified on RustCLR; Buitenzorg.Avalonia (BZAVALON.DLL)
+    is the platform glue. Project: <ProjectReference> to userland/clr-apps/Buitenzorg.Avalonia
+    (brings the packages). Code-only UI (no XAML files: the device has no XAML compiler step).
+
+      using Avalonia; using Avalonia.Controls; using Avalonia.Layout; using Avalonia.Media;
+      using Avalonia.Styling; using Avalonia.Themes.Fluent; using Buitenzorg.Avalonia;
+      public sealed class App : Application {
+          public override void Initialize() { Styles.Add(new FluentTheme()); RequestedThemeVariant = ThemeVariant.Dark; } }
+      // Main:
+      AppBuilder.Configure<App>().UseBuitenzorg().SetupWithoutStarting();
+      return BuitenzorgHost.Run(new MainWindow());   // opens a Buitenzorg window, loops until closed
+
+    BuitenzorgHost:
+      static int Run(Window window, bool escapeCloses = false)   // non-interactive boot: one frame, returns
+      static BuitenzorgHost Attach(Window window)                // tests: no OS window
+      Step(); Render(); Click(Control); Click(x, y); PointerDown/Move/Up(x, y); Wheel(x, y, notches);
+      Key(char); Type(string); Resize(w, h); PixelAt(x, y) -> 0xAARRGGBB; Frames; LastFrame
+    Self-test pattern: var host = BuitenzorgHost.Attach(w); host.Click(w.MyButton); host.Type("abc");
+    Input: pointer, wheel, keys (Enter/Tab/Backspace/arrows/F-keys/Ctrl+letter), text; resize and close.
+    Window size = Window.Width/Height (set them). Limits: one top-level window per host, and
+    popups (ComboBox drop-downs, menus, tooltips) are separate headless windows that are not
+    shown yet -- prefer ListBox / RadioButton over ComboBox; no IME, clipboard, drag-and-drop or
+    file dialogs; interpreted, so keep visual trees modest; setup takes seconds on the device.
+    """;
+
     public const string Skia =
         "SkiaSharp (managed C#; NuGet SkiaSharp 3.119 in the csproj). On Buitenzorg it is RustBCL's own implementation over\n" +
         "tiny-skia (Skia's raster pipeline ported to Rust); on a PC the same DLL uses libSkiaSharp. Draw into an SKBitmap, show it:\n" +

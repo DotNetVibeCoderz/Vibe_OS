@@ -40,7 +40,7 @@ read its output and its errors — without leaving the desktop. Open it from the
 | Home | first non-blank character, then column 0 |
 | Ctrl+B / Ctrl+T | project pane / light-dark theme |
 
-## Project templates (58)
+## Project templates (59)
 
 **Ctrl+N** opens the template picker; each template is a small project that
 runs as it is (C# ones are built on a PC and carry `BUILD.TXT`).
@@ -56,7 +56,7 @@ runs as it is (C# ones are built on a PC and carry `BUILD.TXT`).
 | Python | Hello · multiplication table · binary-search guessing · calendar (leap years, Zeller) · Collatz sequence |
 | Python UI | stopwatch · multiple-choice quiz · RGB color mixer · BMI calculator · number guessing · mandala |
 | Shell script | arguments/loops/conditions · text-file backup · system report · temporary-file cleaner · Terminal profile with aliases |
-| C# | native console (bflat) · native desktop (Buitenzorg.UI) · managed app (RustCLR) |
+| C# | native console (bflat) · native desktop (Buitenzorg.UI) · managed app (RustCLR) · System.Drawing · SkiaSharp · Avalonia |
 | Package | a `.bzpkg` project (manifest + script) |
 | JSON | a data file |
 
@@ -65,7 +65,7 @@ where there is no `/disk`). The first start creates `HALO` from the "Hello
 world" template.
 
 `run mstudio --list` prints the catalog; `run mstudio --export /ram/T` writes
-every template's main file as `/ram/T/T01.CSX` ... `T58.JSON`, so one can be
+every template's main file as `/ram/T/T01.CSX` ... `T59.JSON`, so one can be
 tried straight from the Terminal (`run /ram/T/T21.JS`).
 
 ![UI templates running side by side](img/studio-ui-templates.png)
@@ -112,7 +112,7 @@ starts `CLRHOST.ELF FILE --bzdebug LINES REPORT`; Studio polls
 
 ### Managed C# projects: a live debugger
 
-A **managed C# project** (the `cs-managed`, `cs-drawing` and `cs-skia`
+A **managed C# project** (the `cs-managed`, `cs-drawing`, `cs-skia` and `cs-avalonia`
 templates: a folder whose `BUILD.TXT` names `bz build`) is debugged *live*, not
 recorded. F6 asks the build server for a debug build (`bz build DIR --debug`:
 the DLL and its `.PDB` come back to the folder) and starts the app waiting for

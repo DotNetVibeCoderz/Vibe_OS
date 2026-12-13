@@ -8,7 +8,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $apps = Join-Path $root "userland\clr-apps"
 $dist = Join-Path $apps "dist"
 New-Item -ItemType Directory -Force $dist | Out-Null
-$names = @{ "HelloClr" = "HELLOCLR.DLL"; "Buitenzorg.App" = "BZAPP.DLL"; "Buitenzorg.UI" = "BZUI.DLL"; "HelloGui" = "HELLOGUI.DLL"; "Buitenzorg.Three" = "BZTHREE.DLL"; "Buitenzorg.Game" = "BZGAME.DLL" }
+$names = @{ "HelloClr" = "HELLOCLR.DLL"; "Buitenzorg.App" = "BZAPP.DLL"; "Buitenzorg.UI" = "BZUI.DLL"; "HelloGui" = "HELLOGUI.DLL"; "Buitenzorg.Three" = "BZTHREE.DLL"; "Buitenzorg.Game" = "BZGAME.DLL"; "Buitenzorg.Avalonia" = "BZAVALON.DLL" }
 foreach ($proj in Get-ChildItem -Path $apps -Filter *.csproj -Recurse) {
     $name = $proj.BaseName
     $out = if ($names.ContainsKey($name)) { $names[$name] } else { ($name.Substring(0, [Math]::Min(8, $name.Length))).ToUpper() + ".DLL" }
@@ -20,6 +20,33 @@ foreach ($proj in Get-ChildItem -Path $apps -Filter *.csproj -Recurse) {
     # the device (`run X --clrdap`)
     $pdb = Join-Path $proj.DirectoryName "bin\Release\net10.0\$name.pdb"
     if (Test-Path $pdb) { Copy-Item $pdb (Join-Path $dist ($out.Substring(0, $out.Length - 4) + ".PDB")) -Force }
+}
+# Avalonia (the NuGet packages, MIT): every assembly starts with the same
+# eight letters, so they go to /disk/AVALONIA under fixed 8.3 names and
+# ASMMAP.TXT tells clrhost which file holds which assembly. SkiaSharp and
+# HarfBuzzSharp are not copied: RustBCL supplies them.
+$avalonia = @{
+    "Avalonia" = "AVALONIA.DLL"; "Avalonia.Base" = "AVBASE.DLL"; "Avalonia.Controls" = "AVCONTRL.DLL";
+    "Avalonia.DesignerSupport" = "AVDESIGN.DLL"; "Avalonia.Dialogs" = "AVDIALOG.DLL"; "Avalonia.Headless" = "AVHEADLS.DLL";
+    "Avalonia.Markup" = "AVMARKUP.DLL"; "Avalonia.Markup.Xaml" = "AVXAML.DLL"; "Avalonia.Metal" = "AVMETAL.DLL";
+    "Avalonia.MicroCom" = "AVMICROC.DLL"; "Avalonia.OpenGL" = "AVOPENGL.DLL"; "Avalonia.Remote.Protocol" = "AVREMOTE.DLL";
+    "Avalonia.Skia" = "AVSKIA.DLL"; "Avalonia.Themes.Fluent" = "AVFLUENT.DLL"; "Avalonia.Vulkan" = "AVVULKAN.DLL";
+    "MicroCom.Runtime" = "MICROCOM.DLL"
+}
+$avOut = Join-Path $apps "MAvalon\bin\Release\net10.0"
+if (Test-Path $avOut) {
+    $avDist = Join-Path $dist "AVALONIA"
+    New-Item -ItemType Directory -Force $avDist | Out-Null
+    $map = @("# Assembly name = file under /disk (clrhost reads this; FAT names are 8.3)")
+    foreach ($dll in (Get-ChildItem $avOut -Filter *.dll | Sort-Object Name)) {
+        $n = $dll.BaseName
+        if (-not ($n.StartsWith("Avalonia") -or $n -eq "MicroCom.Runtime")) { continue }
+        if (-not $avalonia.ContainsKey($n)) { throw "no 8.3 name for $n (add it to build-clr-apps)" }
+        Copy-Item $dll.FullName (Join-Path $avDist $avalonia[$n]) -Force
+        $map += "$n=AVALONIA/$($avalonia[$n])"
+    }
+    Copy-Item (Join-Path $apps "Buitenzorg.Avalonia\AVALONIA-LICENSE.TXT") (Join-Path $avDist "LICENSE.TXT") -Force
+    Set-Content -Path (Join-Path $dist "ASMMAP.TXT") -Value ($map -join "`n") -Encoding ascii -NoNewline
 }
 $rustnet = if ($env:RUSTNET_ROOT) { $env:RUSTNET_ROOT } else { Join-Path $root "..\..\Vibe_Runtime\RustNetRuntime" }
 # The RustCLR fixtures (CONFORM.DLL, MODERN.DLL) are committed, built from the
