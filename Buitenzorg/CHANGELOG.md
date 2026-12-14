@@ -13,6 +13,22 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Avalonia popups (2026-12-14)
+
+#### Added
+
+- **Popups in Avalonia apps.** ComboBox drop-downs, menus, flyouts and tooltips
+  now show: `UseBuitenzorg()` draws every popup in the window's overlay layer.
+  The Avalonia demo gained a ComboBox and a tooltip (self-test 18 checks).
+- **`RUSTCLR_TRACE_THROW=1`** prints every managed throw with its stack, for
+  finding where a library throws.
+
+#### Fixed
+
+- RustCLR: `unbox.any` to a reference type kept the value unboxed, so a `bool`
+  passed through `x is TResult` (with `TResult = object`) came out as an `Int32`.
+  Every Avalonia ComboBox failed to open because of it.
+
 ### Al-Qur'an app, right-to-left text (2026-12-13)
 
 #### Added

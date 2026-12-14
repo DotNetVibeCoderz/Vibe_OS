@@ -28,6 +28,7 @@ public sealed class MainWindow : Window
     public readonly Slider Level;
     public readonly ProgressBar Meter;
     public readonly CheckBox Done;
+    public readonly ComboBox Priority;
     public int Count;
 
     static readonly IBrush Leaf = new SolidColorBrush(Color.Parse("#7CC4A4"));
@@ -48,6 +49,8 @@ public sealed class MainWindow : Window
         Level = new Slider { Minimum = 0, Maximum = 100, Value = 40, Width = 220 };
         Meter = new ProgressBar { Minimum = 0, Maximum = 100, Value = 40, Width = 220 };
         Done = new CheckBox { Content = "Tandai selesai" };
+        Priority = new ComboBox { Width = 140, SelectedIndex = 0, ItemsSource = new[] { "Rendah", "Sedang", "Tinggi" } };
+        ToolTip.SetTip(CountButton, "Tambah hitungan");
 
         AddButton.Click += (_, _) => AddTask();
         Entry.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddTask(); };
@@ -65,7 +68,7 @@ public sealed class MainWindow : Window
                 new TextBlock { Text = "FluentTheme, layout, teks HarfBuzz, dirender SkiaSharp di RustCLR.", Foreground = Brushes.Gainsboro, TextWrapping = TextWrapping.Wrap },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Entry, AddButton } },
                 Tasks,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { Status, Done } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { Status, Done, Priority } },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center,
                                  Children = { CountButton, Level, Meter } },
             }
@@ -133,6 +136,12 @@ public static class Program
             host.Click(w.Done);
             w.Level.Value = 70;
             for (int k = 0; k < 40; k++) host.Render();
+            if (Array.IndexOf(args, "--popup") >= 0)
+            {
+                // the Prioritas drop-down open (popups are drawn in the overlay layer)
+                host.Click(w.Priority);
+                for (int k = 0; k < 40; k++) host.Render();
+            }
             host.LastFrame!.Save(args[snap + 1]);
             Console.WriteLine("Avalonia: saved " + args[snap + 1]);
             return 0;
@@ -188,6 +197,28 @@ public static class Program
         host.Click(w.CountButton);
         host.Render();
         Check("a change renders a new frame", host.Frames > before);
+
+        // Popups: a ComboBox drop-down and a tooltip, drawn in the window's overlay layer
+        var below = w.Priority.TranslatePoint(new Point(w.Priority.Bounds.Width / 2, w.Priority.Bounds.Height + 40), w)!.Value;
+        uint plain = host.PixelAt((int)below.X, (int)below.Y);
+        host.Click(w.Priority);
+        host.Render();
+        Check("the ComboBox opens its drop-down", w.Priority.IsDropDownOpen);
+        var overlay = Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(w);
+        Check("the drop-down sits in the window's overlay layer", overlay != null && overlay.Children.Count > 0);
+        // the overlay's first frames may still be fading in: give it a few renders
+        uint open = host.PixelAt((int)below.X, (int)below.Y);
+        for (int k = 0; k < 20 && open == plain; k++) { host.Render(); open = host.PixelAt((int)below.X, (int)below.Y); }
+        Check("the drop-down is in the frame (" + plain.ToString("X8") + " -> " + open.ToString("X8") + ")", open != plain);
+        var third = w.Priority.ContainerFromIndex(2) as Control;
+        if (third != null) host.Click(third);
+        host.Render();
+        Check("picking an item selects it and closes the drop-down", w.Priority.SelectedIndex == 2 && !w.Priority.IsDropDownOpen);
+        ToolTip.SetIsOpen(w.CountButton, true);
+        host.Render();
+        Check("a tooltip opens in the overlay layer", overlay != null && overlay.Children.Count > 0);
+        ToolTip.SetIsOpen(w.CountButton, false);
+        host.Render();
 
         Console.WriteLine($"Avalonia: {checks} checks, {failed} failed ({sw.ElapsedMilliseconds} ms)");
         if (failed == 0) Console.WriteLine("MILESTONE: AVALONIA OK");

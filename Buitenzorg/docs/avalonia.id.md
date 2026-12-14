@@ -81,8 +81,12 @@ sumbernya menyebut Avalonia). MagicAppGen: `managed-avalonia`
 (`MagicAppGen --scaffold managed-avalonia DIR Nama`).
 
 **Contoh.** `run mavalon` (Managed Apps -> *Avalonia*): daftar tugas,
-penghitung, kotak centang, dan slider yang menggerakkan progress bar, dengan
-self-test 13 cek (`MILESTONE: AVALONIA OK`).
+penghitung, kotak centang, slider yang menggerakkan progress bar, ComboBox
+(drop-down-nya popup) dan tooltip, dengan self-test 18 cek
+(`MILESTONE: AVALONIA OK`); `--snap BERKAS --popup` menyimpan frame dengan
+drop-down terbuka.
+
+![Drop-down ComboBox Avalonia di perangkat (QEMU x86)](img/avalonia-popup.png)
 
 ## Yang perlu dibenahi di runtime
 
@@ -99,13 +103,15 @@ thread data slot, `FileStream`, `ArraySegment<T>`, `DictionaryEntry`, ...).
 
 ## Batasan (jujur)
 
-- **Popup belum ditampilkan.** Drop-down ComboBox, menu konteks atau tooltip
-  adalah jendela headless terpisah yang belum ditampilkan host; pakai
-  ListBox / RadioButton.
+- Popup (drop-down ComboBox, menu, flyout, tooltip) digambar di **overlay
+  layer** jendela, jadi tidak bisa melewati tepi jendela. `UseBuitenzorg()`
+  memasang `Popup.ShouldUseOverlayLayer` untuk semua popup lewat style
+  aplikasi; popup yang mengatur properti itu sendiri memakai nilainya
+  sendiri, dan jendela popup terpisah tidak ditampilkan.
 - Satu jendela tingkat atas per `BuitenzorgHost`; belum ada IME, clipboard,
   drag-and-drop atau dialog berkas.
-- Diinterpretasi dan boros memori: self-test contoh butuh ~63 detik di
-  emulasi TCG QEMU dengan puncak ~360 MB heap managed, jadi beri perangkat
+- Diinterpretasi dan boros memori: self-test contoh butuh ~90 detik di
+  emulasi TCG QEMU dengan puncak ~500 MB heap managed, jadi beri perangkat
   RAM 1 GB. Jaga tampilan tetap sederhana.
 - TextBox yang fokus mengedipkan caret, jadi frame dikirim dua kali sedetik.
 - HarfBuzzSharp hanya untuk aksara sederhana (Latin, Yunani, Sirilik, ...):

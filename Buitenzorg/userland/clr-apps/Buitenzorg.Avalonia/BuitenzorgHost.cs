@@ -20,7 +20,22 @@ public static class AppBuilderExtensions
     /// </code>
     /// </summary>
     public static AppBuilder UseBuitenzorg(this AppBuilder builder) =>
-        builder.UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        builder.UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            // Popups (ComboBox drop-downs, menus, flyouts, tooltips) are drawn
+            // in the window's overlay layer: the headless platform would give
+            // each one a window of its own, which a Buitenzorg window does not show.
+            .AfterSetup(_ => OverlayPopups());
+
+    /// <summary>An application style that puts every Popup in the overlay layer.</summary>
+    static void OverlayPopups()
+    {
+        var app = global::Avalonia.Application.Current;
+        if (app == null) return;
+        var style = new global::Avalonia.Styling.Style(x => global::Avalonia.Styling.Selectors.OfType<global::Avalonia.Controls.Primitives.Popup>(x));
+        style.Setters.Add(new global::Avalonia.Styling.Setter(global::Avalonia.Controls.Primitives.Popup.ShouldUseOverlayLayerProperty, true));
+        app.Styles.Add(style);
+    }
 }
 
 /// <summary>

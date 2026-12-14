@@ -81,8 +81,12 @@ when a source mentions Avalonia). MagicAppGen: `managed-avalonia`
 (`MagicAppGen --scaffold managed-avalonia DIR Name`).
 
 **Sample.** `run mavalon` (Managed Apps -> *Avalonia*): a to-do list, a
-counter, a check box, and a slider driving a progress bar, with a 13-check
-self-test (`MILESTONE: AVALONIA OK`).
+counter, a check box, a slider driving a progress bar, a ComboBox (its
+drop-down is a popup) and a tooltip, with an 18-check self-test
+(`MILESTONE: AVALONIA OK`); `--snap FILE --popup` saves a frame with the
+drop-down open.
+
+![The drop-down of an Avalonia ComboBox on the device (QEMU x86)](img/avalonia-popup.png)
 
 ## What it took in the runtime
 
@@ -111,13 +115,15 @@ Conformance check (`AvaloniaChecks.cs`):
 
 ## Limits (honest)
 
-- **Popups are not shown yet.** A ComboBox drop-down, a context menu or a
-  tooltip is a separate headless window that the host does not present;
-  prefer ListBox / RadioButton.
+- Popups (ComboBox drop-downs, menus, flyouts, tooltips) are drawn in the
+  window's **overlay layer**, so they cannot extend past the window's edge.
+  `UseBuitenzorg()` sets `Popup.ShouldUseOverlayLayer` for every popup with
+  an application style; a popup that sets the property itself keeps its
+  own value, and a separate popup window is not shown.
 - One top-level window per `BuitenzorgHost`; no IME, clipboard,
   drag-and-drop or file dialogs.
-- It is interpreted and memory-hungry: the sample's self-test takes ~63 s
-  under QEMU's TCG emulation and peaks at ~360 MB of managed heap, so give the
+- It is interpreted and memory-hungry: the sample's self-test takes ~90 s
+  under QEMU's TCG emulation and peaks at ~500 MB of managed heap, so give the
   device 1 GB of RAM. Keep views modest.
 - A focused TextBox blinks its caret, which presents a frame twice a second.
 - HarfBuzzSharp shapes simple scripts (Latin, Greek, Cyrillic, ...): no GSUB/

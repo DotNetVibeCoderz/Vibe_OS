@@ -32,12 +32,14 @@
 | Runtime | v0.15 | Matang | Managed runtime C#: PAL + heap + model memori GC + Buitenzorg.Bcl | 🟡 Jalur managed (RustCLR) lengkap: GC reklamasi, async/await, EH ✓; jalur native (bflat): async/await ✓, GC reklamasi ✓, EH ✓ (2026-11-21) |
 | Rilis | v0.16 | Panen | Drawing + UI + audio + preloaded suite 8 app + optimization pass | ✅ Selesai |
 | **Rilis** | **v1.0** | **Buitenzorg** | **Stable release x86-64** | ✅ **Rilis 2026-11-05** (PC fisik: Dell Latitude 7290; Hyper-V nyata belum diuji) |
-| DevEx | pra/pasca-v1.0 | — | Developer Workstation: IDE, terminal, package manager, debug & deploy remote | ⏳ Rencana |
-| Media | pasca-v1.0 | — | Multimedia, internet, game 2D/3D & hiburan | ⏳ Rencana |
+| DevEx | pra/pasca-v1.0 | — | Developer Workstation: IDE, terminal, package manager, debug & deploy remote | ✅ Selesai (2026-11-08; debugger C# managed tingkat sumber 2026-12-13); sisa: compiler C# di dalam OS |
+| Media | pasca-v1.0 | — | Multimedia, internet, game 2D/3D & hiburan | ✅ Selesai (2026-11-25); sisa: VP9/AV1, webcam UVC |
 | Multi-arch | v1.x | Rimba | ARM64 + RISC-V (QEMU `virt`) + CI matrix | ✅ M0–M5 selesai (2026-11-02) |
-| Raspberry Pi | v1.x | Pucuk | Raspberry Pi 4 & 5 (perangkat keras nyata) | 🟡 R1–R4 ✓ di Pi 4 fisik; R5–R6 berikutnya |
+| Raspberry Pi | v1.x | Pucuk | Raspberry Pi 4 & 5 (perangkat keras nyata) | 🟡 R1–R4 + R6 ✓ di Pi 4 fisik (Wi-Fi, audio HDMI/jack, V3D 3D + compute); R5 (Pi 5) menunggu papan |
+| Ragam perangkat | v2.x | Sulur | Ponsel, tablet, TV, jam tangan, HMI/IoT | 🟡 S0–S8 di QEMU (S2, S8 selesai); perangkat fisik belum |
+| Grafis C# | pasca-v1.0 | — | System.Drawing, SkiaSharp, Avalonia 11, Al-Qur'an (teks kanan-ke-kiri) | ✅ 2026-12-13 (popup Avalonia 2026-12-14); sisa: `LockBits`, `SKPath.Op` |
 
-Legend: ✅ selesai · 🟡 sebagian · 🔜 sedang/berikutnya · ⏳ direncanakan *(status dirapikan 2026-11-01)*
+Legend: ✅ selesai · 🟡 sebagian · 🔜 sedang/berikutnya · ⏳ direncanakan *(status dirapikan 2026-12-14)*
 
 ---
 
@@ -951,8 +953,10 @@ browser dengan TLS + WebSocket + unduhan + **CSS subset**, game 2D dengan
 sprite/tilemap/kamera/scene + **gamepad USB** (belum diuji pada pad nyata) +
 platformer Lompat Kodok, 3D dengan **glTF**, **fisika rigid body**, **audio 3D**,
 raycaster, **video WebM/MKV/MP4/MOV (VP8, Motion JPEG)**, **DOOM lewat runtime C +
-subset SDL2** di ketiga arsitektur, **mikrofon HDA**. **Belum:** VP9/AV1 (H.264/AAC
-terikat paten), suara DOOM, webcam UVC, animasi skeletal, JS di browser.
+subset SDL2** di ketiga arsitektur, **mikrofon HDA**. Sejak itu juga selesai: suara
+DOOM (2026-11-24), animasi skeletal + glTF skin (2026-11-25), JavaScript + formulir +
+kuki + `localStorage` di Peramban (2026-11-24/26), emulator NES, Radio & Podcast.
+**Belum:** VP9/AV1 (H.264/AAC terikat paten), webcam UVC.
 
 ### Prasyarat bersama (kernel & driver)
 - ✅ **Multi-proses preemptif** *(increment 1 selesai 2026-11-01)* — musik tetap jalan saat bermain game/browsing.
@@ -1633,14 +1637,17 @@ Dijadwalkan **setelah v1.0** karena berisiko & tak boleh menghambat rilis stabil
 Item yang belum tuntas dan dijadwalkan menyusul (lihat anotasi di [Progress.md](Progress.md)):
 
 - [ ] Pi 4 (QEMU raspi4b): `programs done; frames leaked: 1` sejak sebelum 2026-11-22; dugaan dari kode: frame permanen kursor firmware (`rpi_io::cursor_image`), belum dibuktikan; smoke hanya mewajibkan 0 di ARM64 virt
-- **CoreCLR/JIT + GC + reflection** — runtime C# masih NativeAOT/bflat freestanding (heap bump tanpa kolektor sejak v0.15). Loncatan Layer-4 "Menengah" (§5.1).
+- **JIT untuk C# managed** — GC, reflection, LINQ, async, exception sudah ada di dua jalur (RustCLR managed; GC + EH di jalur native bflat sejak 2026-11-21). Yang belum: JIT (RustCLR masih interpreter, ±40 ns/instruksi di host) dan `Reflection.Emit`.
 - **APIC + SMP** — sebagian (2026-11-01): LAPIC BSP (virtual wire), MADT, AP dibangunkan (`SMP OK`); increment 2: GDT/TSS per-AP, timer LAPIC di AP, IPI ping + TLB shootdown, state per-CPU via ID LAPIC (`SMP PERCPU OK`). Increment 3: proses ring-3 paralel di semua core (`SMP SCHED OK`). Increment 4: kernel SMP simetris dengan Big Kernel Lock — syscall & task kernel di semua core (`SMP KERNEL OK`). Increment 5: lock berbutir halus — syscall memori/scheduler/konsol tanpa BKL (`SMP FINELOCK OK`, ×2,25 di 4 CPU). WM/KEY_READ/registry proses/RTC menyusul. I/O APIC ✓ (`IOAPIC OK`). Lock WM dipecah (kanvas per jendela + komposisi dari snapshot); thread paralel dalam satu proses (`SMP THREADS OK`). FS tanpa BKL; syscall dengan interrupt menyala. Proses (spawn/wait), jaringan, paket, audio kini juga tanpa BKL. Sisa di bawah BKL: EXIT/PROC_KILL dan THREAD_CREATE/JOIN.
-- **Driver native NVMe/AHCI/USB & e1000** — saat ini hanya IDE PIO + net loopback.
-- **Filesystem kustom journaled** — FAT12/16/32 read + write sudah ada (2026-11-01); journaling, subdirektori, LFN belum.
-- **TCP** — sudah Ethernet/ARP/IPv4/ICMP + **UDP** (loopback); TCP + driver NIC belum.
-- ~~**Multi-proses preemptive di ring 3**~~ — ✓ increment 1 (2026-11-01). Sisa: argv/`wait`/handle per proses, tutup window saat proses keluar, reklamasi frame, SMP.
-- **Tiling WM, settings/notifikasi, pipes/redirection shell** *(launcher Start menu + tray ✓ v0.16)*.
-- **VS Code DAP debugging + debug bridge** — ✓ 2026-11-08: bz-link (BZDP) + `bz dap`; sisa: debugging tingkat sumber untuk app C# managed (RustCLR).
+- ~~**Driver native NVMe/AHCI/USB & e1000**~~ — ✓ 2026-11-04 (AHCI, NVMe, USB mass storage, e1000, e1000e I219, Realtek, Wi-Fi Intel 8265 + CYW43 Pi).
+- ~~**Filesystem journaled**~~ — ✓ 2026-11-24 (`JOURNAL.SYS`, subfolder ✓ 2026-11-03). Sisa: nama panjang (LFN) saat menulis.
+- ~~**TCP**~~ — ✓ 2026-11-03 (IPv4) dan 2026-11-25 (IPv6), plus DNS, TLS 1.3, HTTP, WebSocket.
+- ~~**Multi-proses preemptive di ring 3**~~ — ✓ (argv/`wait`, tutup jendela = proses berakhir, reklamasi frame, SMP).
+- **Tiling WM** — belum (yang ada: `tile`/susun jendela sekali jalan). Settings ✓, notifikasi ✓, pipe/redirect shell ✓.
+- ~~**VS Code DAP debugging + debug bridge**~~ — ✓ 2026-11-08 (skrip, native) dan 2026-12-13 (C# managed tingkat sumber). Sisa: banyak thread, membuka objek, *evaluate*.
+- ~~**Popup Avalonia**~~ — ✓ 2026-12-14 (overlay layer jendela).
+- **System.Drawing / SkiaSharp** — `LockBits`, `SKPath.Op`, efek path selain garis putus-putus, Perlin noise, PDF, `SKRuntimeEffect`.
+- **Teks bidi campuran** — kata Latin di tengah paragraf Arab/Ibrani ditata sebagai satu kata RTL.
 
 ---
 
