@@ -405,7 +405,7 @@ public sealed class FileEntry
 }
 
 /// <summary>The virtual file system: /disk (FAT, persistent), /ram, ... with folders
-/// (8.3 names per component: /disk/APPS/DEMO/README.TXT).
+/// (VFAT long names per component: /disk/Proyek Saya/catatan harian.txt; case is ignored).
 /// Off the device (tests on a development machine) it falls back to an in-memory /ram.</summary>
 public static class Files
 {
@@ -548,15 +548,15 @@ public static class Files
         return new FileInfoData(path, long.Parse(f[0]), f[1] != "0", when);
     }
 
-    /// <summary>True for a valid 8.3 name ("CATATAN.TXT", "FOTO"): what the FAT volumes accept.</summary>
+    /// <summary>True for a name the FAT volumes accept: a VFAT long name of up to 255 characters
+    /// ("Catatan Harian.txt", "FOTO") without control characters or <c>" * / : &lt; &gt; ? \ |</c>,
+    /// not ending in a dot or a space.</summary>
     public static bool IsValidName(string name)
     {
-        if (name.Length == 0 || name.Length > 12) return false;
-        int dot = name.IndexOf('.');
-        string b = dot < 0 ? name : name.Substring(0, dot), x = dot < 0 ? "" : name.Substring(dot + 1);
-        if (b.Length == 0 || b.Length > 8 || x.Length > 3 || x.IndexOf('.') >= 0) return false;
+        if (name.Length == 0 || name.Length > 255 || name == "." || name == "..") return false;
+        if (name.EndsWith(".") || name.EndsWith(" ")) return false;
         foreach (char c in name)
-            if (c != '.' && !(char.IsLetterOrDigit(c) || c == '_' || c == '-' || c == '~' || c == '!' || c == '#' || c == '$' || c == '&')) return false;
+            if (c < ' ' || c == '"' || c == '*' || c == '/' || c == ':' || c == '<' || c == '>' || c == '?' || c == '\\' || c == '|') return false;
         return true;
     }
 

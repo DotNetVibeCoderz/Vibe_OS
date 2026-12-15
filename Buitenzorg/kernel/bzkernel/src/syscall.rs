@@ -244,23 +244,25 @@ fn read_user_path_checked(path_ptr: u64) -> Option<alloc::string::String> {
     if path_ptr == 0 {
         return None;
     }
+    // Paths are UTF-8 (VFAT long names: up to 255 characters per component).
     let len = if from_user() {
-        crate::memory::validate_user_cstr(path_ptr, 256)?
+        crate::memory::validate_user_cstr(path_ptr, bz_abi::PATH_MAX as u64)?
     } else {
         // Kernel-origin call: bounded scan of a trusted pointer.
         let p = path_ptr as *const u8;
         let mut n = 0u64;
-        while n < 256 && unsafe { core::ptr::read_volatile(p.add(n as usize)) } != 0 {
+        while n < bz_abi::PATH_MAX as u64 && unsafe { core::ptr::read_volatile(p.add(n as usize)) } != 0 {
             n += 1;
         }
         n
     };
-    let mut path = alloc::string::String::new();
     let p = path_ptr as *const u8;
-    for i in 0..len as usize {
-        path.push(unsafe { core::ptr::read_volatile(p.add(i)) } as char);
-    }
-    Some(path)
+    let bytes: alloc::vec::Vec<u8> = (0..len as usize).map(|i| unsafe { core::ptr::read_volatile(p.add(i)) }).collect();
+    Some(match alloc::string::String::from_utf8(bytes) {
+        Ok(s) => s,
+        // not UTF-8: one character per byte, as before
+        Err(e) => e.into_bytes().iter().map(|&b| b as char).collect(),
+    })
 }
 
 /// Security self-test (v1.0 hardening): confirm that syscalls reject user
@@ -453,6 +455,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::PKG_LIST => sys_pkg_list(a0, a1),
         sysno::PKG_SET => sys_pkg_set(a0, a1, a2),
         sysno::FS_LIST => sys_fs_list(a0, a1, a2),
+        sysno::FS_LIST_LONG => sys_fs_list_long(a0, a1, a2),
         sysno::FS_READ => sys_fs_read(a0, a1, a2),
         sysno::FS_READ_AT => sys_fs_read_at(a0, a1, a2),
         sysno::FONT_OP => sys_font_op(a0, a1, a2),
@@ -486,6 +489,46 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::NET_INFO => sys_net_info(a0),
         _ => syserr::NOSYS,
     }
+}
+
+/// FS_LIST_LONG: the entries of a folder with their whole names (UTF-8),
+/// packed as `u16 length | u8 flags (1 = folder) | name` records. Returns the
+/// size of the whole listing; the buffer holds it only when that fits.
+fn sys_fs_list_long(path_ptr: u64, buf_ptr: u64, cap: u64) -> u64 {
+    if cap > 16 << 20 || (cap > 0 && !user_write(buf_ptr, cap)) {
+        return syserr::INVAL;
+    }
+    let path = if path_ptr == 0 {
+        alloc::string::String::new()
+    } else {
+        match read_user_path_checked(path_ptr) {
+            Some(p) => p,
+            None => return syserr::INVAL,
+        }
+    };
+    let names: alloc::vec::Vec<(alloc::string::String, bool)> = if path.is_empty() {
+        crate::vfs::mounts().into_iter().map(|m| (alloc::string::String::from(m.trim_start_matches('/')), true)).collect()
+    } else {
+        match crate::vfs::list_entries(&path) {
+            Ok(v) => v.into_iter().map(|e| (e.name, e.is_dir)).collect(),
+            Err(_) => return syserr::INVAL,
+        }
+    };
+    let mut out = alloc::vec::Vec::new();
+    for (name, is_dir) in names {
+        let b = name.as_bytes();
+        let n = b.len().min(u16::MAX as usize);
+        out.extend_from_slice(&(n as u16).to_le_bytes());
+        out.push(is_dir as u8);
+        out.extend_from_slice(&b[..n]);
+    }
+    if out.len() as u64 <= cap {
+        let dst = buf_ptr as *mut u8;
+        for (i, &b) in out.iter().enumerate() {
+            unsafe { core::ptr::write_volatile(dst.add(i), b) };
+        }
+    }
+    out.len() as u64
 }
 
 fn sys_fs_list(path_ptr: u64, buf_ptr: u64, max: u64) -> u64 {

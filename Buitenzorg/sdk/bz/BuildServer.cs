@@ -344,7 +344,7 @@ static class BuildServer
             r = Run("bz build /disk/RBTEST --run");
             Expect(r.Contains("/disk/RBTEST/RBTEST.DLL") && r.Contains("berjalan (pid"), "bz build /disk/RBTEST --run: compiled on the PC, started on the device", r);
             string outText = "";
-            for (int i = 0; i < 60 && !outText.Contains("RBUILD"); i++)
+            for (int i = 0; i < 60 && !outText.Contains("RBUILD 1"); i++)
             {
                 Thread.Sleep(1000);
                 outText = Run("cat /ram/RBUILD.TXT") + Run("cat /disk/RBUILD.TXT");

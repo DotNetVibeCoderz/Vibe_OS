@@ -10,6 +10,7 @@ use rustclr_core::PathKind;
 use crate::sys;
 
 const FS_LIST: u64 = 29;
+const FS_LIST_LONG: u64 = 81;
 const FS_READ: u64 = 30;
 const FS_WRITE: u64 = 32;
 const FS_OP: u64 = 54;
@@ -129,6 +130,11 @@ pub fn mkdir_all(path: &str) -> bool {
 pub fn list(path: &str) -> Option<Vec<(String, bool)>> {
     let target = if path == "/" { "" } else { path.trim_end_matches('/') };
     let c = cpath(target);
+    if let Some(mut out) = list_long(&c) {
+        out.retain(|(n, _)| n != "." && n != "..");
+        out.sort();
+        return Some(out);
+    }
     let mut cap = 128usize;
     loop {
         let mut buf = alloc::vec![0u8; 32 * cap];
@@ -149,5 +155,33 @@ pub fn list(path: &str) -> Option<Vec<(String, bool)>> {
             return Some(out);
         }
         cap *= 2;
+    }
+}
+
+/// FS_LIST_LONG (whole VFAT names, UTF-8); None on a kernel without it or a
+/// missing folder.
+pub fn list_long(c: &[u8]) -> Option<Vec<(String, bool)>> {
+    let mut cap = 16 * 1024usize;
+    loop {
+        let mut buf = alloc::vec![0u8; cap];
+        let n = sys::syscall(FS_LIST_LONG, c.as_ptr() as u64, buf.as_mut_ptr() as u64, cap as u64);
+        if sys::is_err(n) {
+            return None;
+        }
+        let n = n as usize;
+        if n > cap {
+            cap = n;
+            continue;
+        }
+        let mut out = Vec::new();
+        let mut at = 0usize;
+        while at + 3 <= n {
+            let len = u16::from_le_bytes([buf[at], buf[at + 1]]) as usize;
+            let dir = buf[at + 2] & 1 != 0;
+            let end = (at + 3 + len).min(n);
+            out.push((String::from_utf8_lossy(&buf[at + 3..end]).into_owned(), dir));
+            at = end;
+        }
+        return Some(out);
     }
 }

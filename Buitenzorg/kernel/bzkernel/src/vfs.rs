@@ -3,7 +3,7 @@
 //! FAT volumes with `JOURNAL.SYS` are journaled (`journal.rs`).
 //!
 //! Paths: `/disk/BATANG.TXT`, `/ram/DAHAN.TXT`, `/disk/APPS/DEMO/A.TXT`
-//! (folders inside a volume, 8.3 names per component).
+//! (folders inside a volume, VFAT long names per component, case ignored).
 
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use spin::Mutex;
@@ -282,6 +282,117 @@ pub fn folder_self_test(base: &str) -> Result<String, &'static str> {
         return Err("cleanup left the folder behind");
     }
     Ok(format!("{}: nested mkdir, 20 files in a sub-folder (chain grew), move, rename, non-empty delete refused, append (5568 bytes in 6 pieces, no leak), cleanup", base))
+}
+
+/// VFAT long names on the volume of `base`: names with spaces, mixed case,
+/// several dots, non-ASCII letters and 255 characters; look-up in any case
+/// and by the generated short name; short-name clashes (`~1`, `~2`); an 8.3
+/// name in lower case stored and listed in upper case, as before; rename
+/// (also to another case of the same name) and move; deep paths; delete
+/// frees every slot.
+/// Leaves nothing behind.
+pub fn long_name_self_test(base: &str) -> Result<String, &'static str> {
+    let root = format!("{}/Uji Nama Panjang", base);
+    let _ = remove_tree(&root);
+    mkdir(&root)?;
+    let names = [
+        "Catatan Harian Saya.txt",
+        "Catatan Harian Teman.txt",
+        "laporan.keuangan.2026.final.xlsx",
+        "Résumé – Kang Fadhil.md",
+        "سورة الفاتحة.txt",
+        "MiXeD CaSe.TxT",
+    ];
+    for (k, n) in names.iter().enumerate() {
+        write(&format!("{}/{}", root, n), format!("isi {}", k).as_bytes())?;
+    }
+    let listed: Vec<String> = list_entries(&root)?.into_iter().map(|e| e.name).collect();
+    for n in names {
+        if !listed.iter().any(|l| l == n) {
+            return Err("a long name is not listed as written");
+        }
+    }
+    if listed.len() != names.len() {
+        return Err("the listing has extra or missing entries");
+    }
+    // any case, and the short names Windows would show
+    if read(&format!("{}/CATATAN HARIAN SAYA.TXT", root))? != b"isi 0" {
+        return Err("a long name is not found in another case");
+    }
+    if read(&format!("{}/CATATA~1.TXT", root))? != b"isi 0" || read(&format!("{}/CATATA~2.TXT", root))? != b"isi 1" {
+        return Err("the generated short names are not CATATA~1 / CATATA~2");
+    }
+    write(&format!("{}/readme.txt", root), b"kecil")?;
+    if !list_entries(&root)?.iter().any(|e| e.name == "README.TXT") || read(&format!("{}/ReadMe.Txt", root))? != b"kecil" {
+        return Err("an 8.3 name in lower case is not stored as README.TXT");
+    }
+    remove(&format!("{}/README.TXT", root))?;
+    // the longest name a FAT entry allows: 255 units = 20 long-name slots
+    let long: String = core::iter::repeat("abcdefghij").take(25).collect::<String>() + "12345";
+    write(&format!("{}/{}", root, long), b"panjang")?;
+    if read(&format!("{}/{}", root, long))? != b"panjang" {
+        return Err("a 255-character name does not read back");
+    }
+    let too_long = long.clone() + "x";
+    if write(&format!("{}/{}", root, too_long), b"x").is_ok() {
+        return Err("a 256-character name was accepted");
+    }
+    for bad in ["a:b.txt", "tanya?.txt", "titik.", "spasi "] {
+        if write(&format!("{}/{}", root, bad), b"x").is_ok() {
+            return Err("an invalid name was accepted");
+        }
+    }
+    // overwrite keeps the name, and a deep path of long folder names
+    write(&format!("{}/Catatan Harian Saya.txt", root), b"isi baru")?;
+    if read(&format!("{}/catatan harian saya.TXT", root))? != b"isi baru" {
+        return Err("overwriting a long-named file lost it");
+    }
+    let deep = format!("{}/Folder Pertama/Folder Kedua yang Lebih Panjang/Folder Ketiga", root);
+    mkdir(&format!("{}/Folder Pertama", root))?;
+    mkdir(&format!("{}/Folder Pertama/Folder Kedua yang Lebih Panjang", root))?;
+    mkdir(&deep)?;
+    write(&format!("{}/Berkas di Dalam.txt", deep), b"dalam")?;
+    // rename to another case, then move across folders
+    rename(&format!("{}/MiXeD CaSe.TxT", root), &format!("{}/mixed case.txt", root))?;
+    if !list_entries(&root)?.iter().any(|e| e.name == "mixed case.txt") || list_entries(&root)?.iter().any(|e| e.name == "MiXeD CaSe.TxT") {
+        return Err("a rename that only changes case did not take");
+    }
+    rename(&format!("{}/Résumé – Kang Fadhil.md", root), &format!("{}/Ringkasan Riwayat Hidup.md", deep))?;
+    if read(&format!("{}/Ringkasan Riwayat Hidup.md", deep))? != b"isi 3" || stat(&format!("{}/Résumé – Kang Fadhil.md", root)).is_ok() {
+        return Err("moving a long-named file failed");
+    }
+    rename(&format!("{}/Folder Pertama", root), &format!("{}/Folder Utama (diganti)", root))?;
+    let moved = format!("{}/Folder Utama (diganti)/Folder Kedua yang Lebih Panjang/Folder Ketiga/Berkas di Dalam.txt", root);
+    if read(&moved)? != b"dalam" {
+        return Err("a renamed long-named folder lost its content");
+    }
+    let path_len = moved.len();
+    // deleting frees the long-name slots too, so long names fit again
+    remove_tree(&root)?;
+    if stat(&root).is_ok() {
+        return Err("cleanup left the folder behind");
+    }
+    mkdir(&root)?;
+    for k in 0..4 {
+        write(&format!("{}/{}{}", root, long.split_at(240).0, k), b"x")?;
+    }
+    remove_tree(&root)?;
+    Ok(format!(
+        "{}: {} names (spaces, dots, mixed case, Latin-1, Arabic), 255 characters, short names CATATA~1/~2, case-insensitive, 8.3 names upper case, invalid names refused, case-only rename, move, deep path of {} bytes, cleanup",
+        base,
+        names.len(),
+        path_len
+    ))
+}
+
+/// Delete a folder and everything below it.
+pub fn remove_tree(path: &str) -> Result<(), &'static str> {
+    if stat(path)?.is_dir {
+        for e in list_entries(path)? {
+            remove_tree(&format!("{}/{}", path, e.name))?;
+        }
+    }
+    remove(path)
 }
 
 /// Whether the mount `/name` keeps a metadata journal, and its capacity.

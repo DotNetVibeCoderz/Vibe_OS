@@ -19,6 +19,10 @@
 /// ABI major version. Bumped only on a breaking change of this contract.
 pub const ABI_VERSION: u64 = 1;
 
+/// The longest path (UTF-8 bytes, without the NUL) a syscall takes. VFAT
+/// names are up to 255 characters per component.
+pub const PATH_MAX: usize = 1024;
+
 /// Syscall numbers, stable v1 table. Append-only; never renumber.
 pub mod sysno {
     /// Query the ABI version implemented by the kernel. Returns [`crate::ABI_VERSION`].
@@ -335,8 +339,15 @@ pub mod sysno {
     /// arguments; returns the count (>= 1). What `Environment.ProcessorCount`
     /// and RustCLR's task pool read.
     pub const CPU_COUNT: u64 = 80;
+    /// List a folder with whole (VFAT long) names: `a0` = NUL-terminated
+    /// path (empty = the mounts), `a1` = buffer, `a2` = its size in bytes.
+    /// The listing is packed records `u16 name length (LE) | u8 flags (bit 0
+    /// = folder) | UTF-8 name`. Returns the size of the whole listing; the
+    /// buffer is filled only when it is at least that big (call again with a
+    /// bigger one). [`FS_LIST`] keeps its 23-byte names for old programs.
+    pub const FS_LIST_LONG: u64 = 81;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 81;
+    pub const COUNT: u64 = 82;
 }
 
 /// Operations of [`sysno::WIN_CTL`] (the low 8 bits of `a0`).
@@ -1530,7 +1541,9 @@ mod tests {
         assert_eq!(gesture::EDGE_SWIPE, 8);
         assert_eq!(gesture::direction::UP, 3);
         assert_eq!(sysno::CPU_COUNT, 80);
-        assert_eq!(sysno::COUNT, 81);
+        assert_eq!(sysno::FS_LIST_LONG, 81);
+        assert_eq!(PATH_MAX, 1024);
+        assert_eq!(sysno::COUNT, 82);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1551,7 +1564,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 81, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 82, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

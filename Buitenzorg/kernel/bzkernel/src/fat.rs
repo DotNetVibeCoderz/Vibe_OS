@@ -1,8 +1,20 @@
 //! FAT12/16/32 access over a [`BlockDevice`] (v0.3 "Batang" milestone: "baca
 //! file dari disk"; writes on all three variants since the persistent-`/disk`
-//! increment). First FAT partition, 8.3 names, and **sub-directories**: paths
-//! like `APPS/DEMO/README.TXT` (relative to the volume), folders created with
-//! `.` / `..` entries, rename / move by relinking the 32-byte entry.
+//! increment). First FAT partition, **VFAT long file names** and
+//! **sub-directories**: paths like `Proyek Saya/catatan harian.txt` (relative
+//! to the volume), folders created with `.` / `..` entries, rename / move by
+//! relinking the entry.
+//!
+//! Long names (VFAT, 2026-12-15): a name that is not a plain 8.3 name gets a
+//! run of long-name slots (13 UTF-16 units each, checksummed against the
+//! short entry) in front of a generated short name (`CATATA~1.TXT`), as
+//! Windows and Linux write them. A name of 8.3 shape is stored as a short
+//! entry alone and always reads in upper case -- also when other tools gave
+//! it lower-case NT bits or a long name that only differs in case (the boot
+//! images' files have such long names: `batang.txt` for `BATANG.TXT`) -- as
+//! before long names existed, because kernel and apps filter listings by
+//! upper-case extensions (`.ELF`, `.TTF`, ...). Look-ups ignore case (Unicode
+//! simple case folding) and match the long or the short name.
 //!
 //! Write ordering: new data clusters -> FAT chain (every FAT copy) ->
 //! directory entry -> free the old chain. On a volume with `JOURNAL.SYS`
@@ -402,68 +414,80 @@ impl FatVolume {
         }
     }
 
-    /// The entries of `dir` (no deleted, long-name, volume-label, `.` or `..`).
+    /// The entries of `dir` (no deleted, volume-label, `.` or `..`), with
+    /// their long names.
     pub fn entries(&self, dev: &mut dyn BlockDevice, dir: Dir) -> Result<Vec<DirEntry>, &'static str> {
-        let mut out = Vec::new();
+        Ok(self.scan(dev, dir)?.items.into_iter().map(|i| i.entry).collect())
+    }
+
+    /// Read every slot of `dir`: the live entries with their long-name slots,
+    /// and which slots are free (a 0x00 slot ends the directory: every slot
+    /// after it is free too).
+    fn scan(&self, dev: &mut dyn BlockDevice, dir: Dir) -> Result<Scan, &'static str> {
+        let mut out = Scan { items: Vec::new(), slots: Vec::new() };
+        let mut ended = false;
+        let mut lfn = LfnRun::default();
         let mut sector = [0u8; SECTOR_SIZE];
         for lba in self.dir_sectors(dev, dir)? {
+            if ended {
+                for off in (0..SECTOR_SIZE).step_by(32) {
+                    out.slots.push((lba, off, true));
+                }
+                continue;
+            }
             dev.read_sector(lba, &mut sector)?;
-            for e in sector.chunks_exact(32) {
-                match e[0] {
-                    0x00 => return Ok(out),
-                    0xE5 | b'.' => continue,
-                    _ => {}
+            for off in (0..SECTOR_SIZE).step_by(32) {
+                let e = &sector[off..off + 32];
+                if ended || e[0] == 0x00 {
+                    ended = true;
+                    out.slots.push((lba, off, true));
+                    continue;
                 }
-                if e[11] & 0x0F == 0x0F || e[11] & 0x08 != 0 {
-                    continue; // long-file-name entry / volume label
+                if e[0] == 0xE5 {
+                    out.slots.push((lba, off, true));
+                    lfn = LfnRun::default();
+                    continue;
                 }
-                out.push(parse_entry(e));
+                out.slots.push((lba, off, false));
+                if e[11] & 0x3F == 0x0F {
+                    lfn.add(e, lba, off);
+                    continue;
+                }
+                let run = core::mem::take(&mut lfn);
+                if e[0] == b'.' || e[11] & 0x08 != 0 {
+                    continue; // "." / ".." / volume label
+                }
+                let mut short = [0u8; 11];
+                short.copy_from_slice(&e[..11]);
+                let mut entry = parse_entry(e);
+                let mut slots = Vec::new();
+                if let Some(long) = run.finish(&short) {
+                    // a long name that is only the short one in another case
+                    // reads as the short name (the slots still belong to it)
+                    if !same_name(&long, &entry.name) {
+                        entry.name = long;
+                    }
+                    slots = run.slots;
+                }
+                out.items.push(Slotted { lba, off, lfn: slots, short, entry });
             }
         }
         Ok(out)
     }
 
-    /// Locate `wanted` in `dir`: (sector LBA, entry offset, entry), plus the
-    /// first free slot seen (for creating it).
-    fn find_in(
-        &self,
-        dev: &mut dyn BlockDevice,
-        dir: Dir,
-        wanted: &[u8; 11],
-    ) -> Result<(Option<(u64, usize, DirEntry)>, Option<(u64, usize)>), &'static str> {
-        let mut free = None;
-        let mut sector = [0u8; SECTOR_SIZE];
-        for lba in self.dir_sectors(dev, dir)? {
-            dev.read_sector(lba, &mut sector)?;
-            for off in (0..SECTOR_SIZE).step_by(32) {
-                let first = sector[off];
-                if first == 0x00 || first == 0xE5 {
-                    if free.is_none() {
-                        free = Some((lba, off));
-                    }
-                    if first == 0x00 {
-                        return Ok((None, free)); // end of directory
-                    }
-                    continue;
-                }
-                if sector[off + 11] & 0x0F == 0x0F {
-                    continue; // long-file-name entry
-                }
-                if sector[off..off + 11] == wanted[..] {
-                    return Ok((Some((lba, off, parse_entry(&sector[off..off + 32]))), free));
-                }
-            }
-        }
-        Ok((None, free))
+    /// Find `name` (long or short, any case) in `dir`.
+    fn find(&self, dev: &mut dyn BlockDevice, dir: Dir, name: &str) -> Result<(Option<Slotted>, Scan), &'static str> {
+        let scan = self.scan(dev, dir)?;
+        let hit = scan.items.iter().find(|i| same_name(&i.entry.name, name) || same_name(&decode_83(&i.short), name)).cloned();
+        Ok((hit, scan))
     }
 
     /// The directory a volume-relative path names (`""` = the root).
     pub fn resolve_dir(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<Dir, &'static str> {
         let mut dir = Dir::Root;
         for comp in path.split('/').filter(|c| !c.is_empty()) {
-            let wanted = encode_83(comp)?;
-            let (found, _) = self.find_in(dev, dir, &wanted)?;
-            let (_, _, e) = found.ok_or("folder not found")?;
+            let (found, _) = self.find(dev, dir, comp)?;
+            let e = found.ok_or("folder not found")?.entry;
             if !e.is_dir {
                 return Err("not a folder");
             }
@@ -473,15 +497,19 @@ impl FatVolume {
     }
 
     /// Entry of a volume-relative path (the root itself has none).
-    fn lookup(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(Dir, u64, usize, DirEntry), &'static str> {
+    fn lookup_slots(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(Dir, Slotted), &'static str> {
         let (parent, name) = split_parent(path);
         if name.is_empty() {
             return Err("the root has no entry");
         }
         let dir = self.resolve_dir(dev, parent)?;
-        let (found, _) = self.find_in(dev, dir, &encode_83(name)?)?;
-        let (lba, off, e) = found.ok_or("not found")?;
-        Ok((dir, lba, off, e))
+        let (found, _) = self.find(dev, dir, name)?;
+        Ok((dir, found.ok_or("not found")?))
+    }
+
+    fn lookup(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(Dir, u64, usize, DirEntry), &'static str> {
+        let (dir, i) = self.lookup_slots(dev, path)?;
+        Ok((dir, i.lba, i.off, i.entry))
     }
 
     /// List root-directory 8.3 names (for diagnostics).
@@ -647,6 +675,180 @@ fn decode_83(raw: &[u8]) -> String {
         s.push_str(ext);
         s
     }
+}
+
+/// Equal names, ignoring case (Unicode simple lower-casing; FAT names are
+/// case-insensitive).
+fn same_name(a: &str, b: &str) -> bool {
+    a.chars().flat_map(char::to_lowercase).eq(b.chars().flat_map(char::to_lowercase))
+}
+
+/// The checksum of a short name that every long-name slot carries.
+fn lfn_checksum(short: &[u8; 11]) -> u8 {
+    short.iter().fold(0u8, |sum, &b| (sum >> 1 | sum << 7).wrapping_add(b))
+}
+
+/// Offsets of the 13 UTF-16 units in a long-name slot.
+const LFN_UNITS: [usize; 13] = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30];
+
+/// Long-name slots seen in a row, waiting for their short entry.
+#[derive(Default)]
+struct LfnRun {
+    units: Vec<u16>,
+    /// The sequence number the next slot must carry (counts down to 1).
+    expect: u8,
+    sum: u8,
+    slots: Vec<(u64, usize)>,
+    broken: bool,
+}
+
+impl LfnRun {
+    fn add(&mut self, e: &[u8], lba: u64, off: usize) {
+        let seq = e[0] & 0x1F;
+        if e[0] & 0x40 != 0 {
+            *self = LfnRun { units: alloc::vec![0; 13 * seq as usize], expect: seq, sum: e[13], ..Default::default() };
+        }
+        if self.broken || seq == 0 || seq != self.expect || e[13] != self.sum || self.units.is_empty() {
+            self.broken = true;
+            return;
+        }
+        let at = (seq as usize - 1) * 13;
+        for (k, &o) in LFN_UNITS.iter().enumerate() {
+            self.units[at + k] = u16::from_le_bytes([e[o], e[o + 1]]);
+        }
+        self.slots.push((lba, off));
+        self.expect -= 1;
+    }
+
+    /// The long name, when the run is complete and belongs to `short`.
+    fn finish(&self, short: &[u8; 11]) -> Option<String> {
+        if self.broken || self.units.is_empty() || self.expect != 0 || self.sum != lfn_checksum(short) {
+            return None;
+        }
+        let name: String = char::decode_utf16(self.units.iter().copied().take_while(|&u| u != 0))
+            .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+            .collect();
+        (!name.is_empty()).then_some(name)
+    }
+}
+
+/// A live directory entry and where its slots are.
+#[derive(Clone)]
+struct Slotted {
+    /// The short entry.
+    lba: u64,
+    off: usize,
+    /// Its long-name slots, in disk order (none for a plain 8.3 name).
+    lfn: Vec<(u64, usize)>,
+    short: [u8; 11],
+    /// `name` is the long name when there is one.
+    entry: DirEntry,
+}
+
+/// One pass over a directory.
+struct Scan {
+    items: Vec<Slotted>,
+    /// Every slot in directory order: (sector, offset, free).
+    slots: Vec<(u64, usize, bool)>,
+}
+
+/// Can `name` be a file name? (What Windows refuses, plus a 255-unit limit.)
+pub fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && name.encode_utf16().count() <= 255
+        && !name.ends_with('.')
+        && !name.ends_with(' ')
+        && !name.chars().any(|c| (c as u32) < 0x20 || matches!(c, '"' | '*' | '/' | ':' | '<' | '>' | '?' | '\\' | '|'))
+}
+
+/// Characters a short name may hold besides letters and digits.
+fn short_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || "$%'-_@~`!(){}^#&".contains(c)
+}
+
+/// `name` as a short entry alone when it has 8.3 shape (stored, and read
+/// back, in upper case).
+fn plain_83(name: &str) -> Option<([u8; 11], u8)> {
+    let (base, ext) = match name.split_once('.') {
+        Some((b, e)) => (b, e),
+        None => (name, ""),
+    };
+    if base.is_empty() || base.len() > 8 || ext.len() > 3 || ext.contains('.') {
+        return None;
+    }
+    if !base.chars().chain(ext.chars()).all(short_char) || (name.contains('.') && ext.is_empty()) {
+        return None;
+    }
+    Some((encode_83(name).ok()?, 0))
+}
+
+/// The short name Windows would make for a long one: the letters and digits
+/// that fit, upper case, then `~N` -- the lowest N no other entry uses.
+fn generate_short(name: &str, taken: &[[u8; 11]]) -> Result<[u8; 11], &'static str> {
+    let (base, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i + 1..]),
+        _ => (name, ""),
+    };
+    let clean = |part: &str, max: usize| -> Vec<u8> {
+        part.chars()
+            .filter(|&c| c != ' ' && c != '.')
+            .map(|c| if short_char(c) { c.to_ascii_uppercase() as u8 } else { b'_' })
+            .take(max)
+            .collect()
+    };
+    let mut base = clean(base, 8);
+    if base.is_empty() {
+        base.push(b'_');
+    }
+    let ext = clean(ext, 3);
+    for n in 1..1_000_000u32 {
+        let mut digits = [0u8; 7];
+        let mut k = digits.len();
+        let mut v = n;
+        while v > 0 {
+            k -= 1;
+            digits[k] = b'0' + (v % 10) as u8;
+            v /= 10;
+        }
+        let tail = &digits[k..];
+        let keep = base.len().min(8 - 1 - tail.len());
+        let mut out = [b' '; 11];
+        out[..keep].copy_from_slice(&base[..keep]);
+        out[keep] = b'~';
+        out[keep + 1..keep + 1 + tail.len()].copy_from_slice(tail);
+        out[8..8 + ext.len()].copy_from_slice(&ext);
+        if !taken.contains(&out) {
+            return Ok(out);
+        }
+    }
+    Err("no free short name")
+}
+
+/// The long-name slots of `name` for `short`, in disk order (highest first).
+fn lfn_slots(name: &str, short: &[u8; 11]) -> Vec<[u8; 32]> {
+    let units: Vec<u16> = name.encode_utf16().collect();
+    let n = units.len().div_ceil(13);
+    let sum = lfn_checksum(short);
+    let mut out = Vec::with_capacity(n);
+    for seq in (1..=n).rev() {
+        let mut e = [0u8; 32];
+        e[0] = seq as u8 | if seq == n { 0x40 } else { 0 };
+        e[11] = 0x0F;
+        e[13] = sum;
+        for (k, &o) in LFN_UNITS.iter().enumerate() {
+            let i = (seq - 1) * 13 + k;
+            let u = match i.cmp(&units.len()) {
+                core::cmp::Ordering::Less => units[i],
+                core::cmp::Ordering::Equal => 0x0000,
+                core::cmp::Ordering::Greater => 0xFFFF,
+            };
+            e[o..o + 2].copy_from_slice(&u.to_le_bytes());
+        }
+        out.push(e);
+    }
+    out
 }
 
 impl FatVolume {
@@ -895,12 +1097,105 @@ impl FatVolume {
         Ok((first, 0))
     }
 
-    /// A free slot in `dir`, growing it when it is full.
-    fn free_slot(&self, dev: &mut dyn BlockDevice, dir: Dir, free: Option<(u64, usize)>) -> Result<(u64, usize), &'static str> {
-        match free {
-            Some(slot) => Ok(slot),
-            None => self.grow_dir(dev, dir),
+    /// Write 32-byte entries into slots (read-modify-write, one write per
+    /// sector).
+    fn write_slots(&self, dev: &mut dyn BlockDevice, writes: &[((u64, usize), [u8; 32])]) -> Result<(), &'static str> {
+        let mut sector = [0u8; SECTOR_SIZE];
+        let mut at: Option<u64> = None;
+        for &((lba, off), ref e) in writes {
+            if at != Some(lba) {
+                if let Some(prev) = at {
+                    dev.write_sector(prev, &sector)?;
+                }
+                dev.read_sector(lba, &mut sector)?;
+                at = Some(lba);
+            }
+            sector[off..off + 32].copy_from_slice(e);
         }
+        if let Some(prev) = at {
+            dev.write_sector(prev, &sector)?;
+        }
+        Ok(())
+    }
+
+    /// Mark an entry and its long-name slots deleted.
+    fn remove_slots(&self, dev: &mut dyn BlockDevice, item: &Slotted) -> Result<(), &'static str> {
+        let mut sector = [0u8; SECTOR_SIZE];
+        let mut all = item.lfn.clone();
+        all.push((item.lba, item.off));
+        let mut at: Option<u64> = None;
+        for (lba, off) in all {
+            if at != Some(lba) {
+                if let Some(prev) = at {
+                    dev.write_sector(prev, &sector)?;
+                }
+                dev.read_sector(lba, &mut sector)?;
+                at = Some(lba);
+            }
+            sector[off] = 0xE5;
+        }
+        if let Some(prev) = at {
+            dev.write_sector(prev, &sector)?;
+        }
+        Ok(())
+    }
+
+    /// Add `name` to `dir` as `template` (a filled short entry whose name and
+    /// case bits are replaced): a plain 8.3 name takes one slot, any other a
+    /// generated short name behind its long-name slots, all in one run of
+    /// free slots (the directory grows when it has none long enough).
+    /// `exclude` = an entry being renamed, whose short name may be reused.
+    /// Returns the short entry's slot.
+    fn create_entry(
+        &self,
+        dev: &mut dyn BlockDevice,
+        dir: Dir,
+        name: &str,
+        template: &[u8; 32],
+        exclude: Option<(u64, usize)>,
+    ) -> Result<(u64, usize), &'static str> {
+        if !valid_name(name) {
+            return Err("not a valid file name");
+        }
+        for _ in 0..4 {
+            let scan = self.scan(dev, dir)?;
+            let taken: Vec<[u8; 11]> =
+                scan.items.iter().filter(|i| Some((i.lba, i.off)) != exclude).map(|i| i.short).collect();
+            let (short, case, lfn) = match plain_83(name) {
+                Some((short, case)) if !taken.contains(&short) => (short, case, Vec::new()),
+                _ => {
+                    let short = generate_short(name, &taken)?;
+                    (short, 0u8, lfn_slots(name, &short))
+                }
+            };
+            let need = lfn.len() + 1;
+            // the first run of `need` free slots
+            let mut run = 0usize;
+            let mut start = None;
+            for (k, &(_, _, free)) in scan.slots.iter().enumerate() {
+                run = if free { run + 1 } else { 0 };
+                if run == need {
+                    start = Some(k + 1 - need);
+                    break;
+                }
+            }
+            let Some(start) = start else {
+                self.grow_dir(dev, dir)?;
+                continue;
+            };
+            let mut entry = *template;
+            entry[..11].copy_from_slice(&short);
+            entry[12] = case;
+            let mut writes = Vec::with_capacity(need);
+            for (k, e) in lfn.iter().chain(core::iter::once(&entry)).enumerate() {
+                let (lba, off, _) = scan.slots[start + k];
+                writes.push(((lba, off), *e));
+            }
+            let at = writes[need - 1].0;
+            self.write_slots(dev, &writes)?;
+            return Ok(at);
+        }
+        Err("directory is full")
     }
 
     /// Fill a 32-byte directory entry.
@@ -919,6 +1214,12 @@ impl FatVolume {
         entry[28..32].copy_from_slice(&size.to_le_bytes());
     }
 
+    fn new_entry(attr: u8, cluster: u32, size: u32) -> [u8; 32] {
+        let mut e = [0u8; 32];
+        Self::make_entry(&mut e, b"           ", attr, cluster, size);
+        e
+    }
+
     /// Create the folder `path` (its parent must exist).
     pub fn mkdir(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(), &'static str> {
         self.transact(dev, |v, d| v.mkdir_in(d, path))
@@ -926,13 +1227,13 @@ impl FatVolume {
 
     fn mkdir_in(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(), &'static str> {
         let (parent, name) = split_parent(path);
-        let wanted = encode_83(name)?;
+        if !valid_name(name) {
+            return Err("not a valid file name");
+        }
         let dir = self.resolve_dir(dev, parent)?;
-        let (existing, free) = self.find_in(dev, dir, &wanted)?;
-        if existing.is_some() {
+        if self.find(dev, dir, name)?.0.is_some() {
             return Err("a file or folder with that name exists");
         }
-        let (lba, off) = self.free_slot(dev, dir, free)?;
         self.invalidate_fsinfo(dev)?;
         // 1. the folder's own cluster: "." and "..", the rest zero
         let new = *self.alloc_clusters(dev, 1)?.first().ok_or("not enough free clusters")?;
@@ -951,9 +1252,8 @@ impl FatVolume {
         dev.write_sector(first, &sector)?;
         self.fat_set(dev, new, self.eoc())?;
         // 2. its entry in the parent
-        dev.read_sector(lba, &mut sector)?;
-        Self::make_entry(&mut sector[off..off + 32], &wanted, 0x10, new, 0);
-        dev.write_sector(lba, &sector)
+        self.create_entry(dev, dir, name, &Self::new_entry(0x10, new, 0), None)?;
+        Ok(())
     }
 
     /// Rename and / or move `from` to `to` (both volume-relative; the target
@@ -966,43 +1266,44 @@ impl FatVolume {
     }
 
     fn rename_in(&self, dev: &mut dyn BlockDevice, from: &str, to: &str) -> Result<(), &'static str> {
-        let (_, src_lba, src_off, e) = self.lookup(dev, from)?;
+        let (_, src) = self.lookup_slots(dev, from)?;
+        let e = src.entry.clone();
         let (to_parent, to_name) = split_parent(to);
-        let wanted = encode_83(to_name)?;
+        if !valid_name(to_name) {
+            return Err("not a valid file name");
+        }
         let dest = self.resolve_dir(dev, to_parent)?;
         if e.is_dir {
             // never into itself or below itself
             let mut dir = Dir::Root;
             for comp in to_parent.split('/').filter(|c| !c.is_empty()) {
-                let (found, _) = self.find_in(dev, dir, &encode_83(comp)?)?;
-                let (_, _, d) = found.ok_or("folder not found")?;
+                let (found, _) = self.find(dev, dir, comp)?;
+                let d = found.ok_or("folder not found")?.entry;
                 if d.cluster == e.cluster {
                     return Err("cannot move a folder into itself");
                 }
                 dir = Dir::Cluster(d.cluster);
             }
         }
-        let (existing, free) = self.find_in(dev, dest, &wanted)?;
-        if let Some((lba, off, _)) = existing {
-            if (lba, off) == (src_lba, src_off) {
+        let (existing, _) = self.find(dev, dest, to_name)?;
+        if let Some(x) = existing {
+            if (x.lba, x.off) != (src.lba, src.off) {
+                return Err("a file or folder with that name exists");
+            }
+            if x.entry.name == to_name {
                 return Ok(()); // same name, same place
             }
-            return Err("a file or folder with that name exists");
+            // the same entry under another case: written anew below
         }
-        let (dlba, doff) = self.free_slot(dev, dest, free)?;
         // 1. the new entry (a copy of the old one with the new name)
         let mut sector = [0u8; SECTOR_SIZE];
-        dev.read_sector(src_lba, &mut sector)?;
-        let mut entry = [0u8; 32];
-        entry.copy_from_slice(&sector[src_off..src_off + 32]);
-        entry[..11].copy_from_slice(&wanted);
-        dev.read_sector(dlba, &mut sector)?;
-        sector[doff..doff + 32].copy_from_slice(&entry);
-        dev.write_sector(dlba, &sector)?;
-        // 2. the old one is deleted (re-read: it may share the sector)
-        dev.read_sector(src_lba, &mut sector)?;
-        sector[src_off] = 0xE5;
-        dev.write_sector(src_lba, &sector)?;
+        dev.read_sector(src.lba, &mut sector)?;
+        let mut template = [0u8; 32];
+        template.copy_from_slice(&sector[src.off..src.off + 32]);
+        self.create_entry(dev, dest, to_name, &template, Some((src.lba, src.off)))?;
+        // 2. the old one is deleted (its slots are read again: they may share
+        // a sector with the new ones)
+        self.remove_slots(dev, &src)?;
         // 3. a moved folder's ".." points at its new parent
         if e.is_dir && e.cluster >= 2 {
             let parent_cluster = match dest {
@@ -1028,17 +1329,15 @@ impl FatVolume {
 
     fn write_file_in(&self, dev: &mut dyn BlockDevice, name: &str, data: &[u8]) -> Result<(), &'static str> {
         let (parent, file) = split_parent(name);
-        let wanted = encode_83(file)?;
+        if !valid_name(file) {
+            return Err("not a valid file name");
+        }
         let dir = self.resolve_dir(dev, parent)?;
-        let (existing, free) = self.find_in(dev, dir, &wanted)?;
-        if matches!(existing, Some((_, _, ref e)) if e.is_dir) {
+        let (existing, _) = self.find(dev, dir, file)?;
+        if matches!(existing, Some(ref x) if x.entry.is_dir) {
             return Err("a folder with that name exists");
         }
-        let existing = existing.map(|(lba, off, e)| (lba, off, e.cluster));
-        let (lba, off) = match (existing, free) {
-            (Some((lba, off, _)), _) => (lba, off),
-            (None, free) => self.free_slot(dev, dir, free)?,
-        };
+        let existing = existing.map(|x| (x.lba, x.off, x.entry.cluster));
         self.invalidate_fsinfo(dev)?;
 
         // 1. Data into freshly allocated clusters (an empty file has none).
@@ -1062,12 +1361,24 @@ impl FatVolume {
             let value = if i + 1 < chain.len() { chain[i + 1] } else { self.eoc() };
             self.fat_set(dev, chain[i], value)?;
         }
-        // 3. Point the directory entry at the new data.
+        // 3. Point the directory entry at the new data (archive bit); an
+        // existing file keeps its names.
         let first_cluster = chain.first().copied().unwrap_or(0);
-        let mut sector = [0u8; SECTOR_SIZE];
-        dev.read_sector(lba, &mut sector)?;
-        Self::make_entry(&mut sector[off..off + 32], &wanted, 0x20, first_cluster, data.len() as u32); // archive
-        dev.write_sector(lba, &sector)?;
+        match existing {
+            Some((lba, off, _)) => {
+                let mut sector = [0u8; SECTOR_SIZE];
+                dev.read_sector(lba, &mut sector)?;
+                let mut short = [0u8; 11];
+                short.copy_from_slice(&sector[off..off + 11]);
+                let case = sector[off + 12];
+                Self::make_entry(&mut sector[off..off + 32], &short, 0x20, first_cluster, data.len() as u32);
+                sector[off + 12] = case;
+                dev.write_sector(lba, &sector)?;
+            }
+            None => {
+                self.create_entry(dev, dir, file, &Self::new_entry(0x20, first_cluster, data.len() as u32), None)?;
+            }
+        }
         // 4. Only now release what the old version occupied.
         if let Some((_, _, old)) = existing {
             self.free_chain(dev, old)?;
@@ -1174,16 +1485,14 @@ impl FatVolume {
     }
 
     fn delete_file_in(&self, dev: &mut dyn BlockDevice, name: &str) -> Result<(), &'static str> {
-        let (_, lba, off, e) = self.lookup(dev, name).map_err(|_| "file not found")?;
+        let (_, item) = self.lookup_slots(dev, name).map_err(|_| "file not found")?;
+        let e = &item.entry;
         if e.is_dir && e.cluster >= 2 && !self.entries(dev, Dir::Cluster(e.cluster))?.is_empty() {
             return Err("folder is not empty");
         }
         let first = e.cluster;
         self.invalidate_fsinfo(dev)?;
-        let mut sector = [0u8; SECTOR_SIZE];
-        dev.read_sector(lba, &mut sector)?;
-        sector[off] = 0xE5; // deleted
-        dev.write_sector(lba, &sector)?;
+        self.remove_slots(dev, &item)?; // the entry and its long-name slots
         self.free_chain(dev, first)
     }
 

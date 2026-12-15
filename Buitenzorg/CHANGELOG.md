@@ -13,6 +13,23 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Long file names (2026-12-15)
+
+#### Added
+
+- **VFAT long file names** on every FAT volume: up to 255 characters, with
+  spaces, dots, mixed case and Unicode. Windows-style short names (`~1`) are
+  generated, look-ups ignore case, and USB sticks and SD cards keep their
+  names when moved between Buitenzorg and other systems. Guide:
+  `docs/long-file-names.md`.
+- Syscall **`FS_LIST_LONG` (81)**. Every path is now UTF-8 of up to 1024
+  bytes; before, paths were limited to 255 bytes and read as Latin-1.
+
+#### Fixed
+
+- The shell's one-line commands (`ls`, `cat`, `rm`, ...) split quoted paths at
+  their spaces.
+
 ### Android phones and Al-Qur'an tafsir (2026-12-15)
 
 #### Added

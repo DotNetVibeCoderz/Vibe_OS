@@ -486,6 +486,17 @@ fn ret_string(i: &mut Interpreter, s: &str) -> ExecResult<Option<Value>> {
 /// ("" lists the mounts).
 fn fs_list(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
     let path = cstr(&string(i, a, 0));
+    if let Some(list) = crate::fshost::list_long(&path) {
+        let mut out = String::new();
+        for (name, dir) in list {
+            out.push_str(&name);
+            if dir {
+                out.push('/');
+            }
+            out.push('\n');
+        }
+        return ret_string(i, &out);
+    }
     // bz_abi::FsEntry: 24-byte name + u64 is_dir. A full buffer may mean more
     // entries: retry bigger (the Pi's /disk root alone has ~120 files, and a
     // 128-entry cap hid folders created after them).

@@ -387,9 +387,9 @@ public sealed partial class Studio
         body.Children.Add(name);
         Dialog.Show(W, "Berkas baru", body, "Buat", "Batal", ok =>
         {
-            string n = name.Text.Trim().ToUpperInvariant();
+            string n = name.Text.Trim();
             if (!ok || n.Length == 0) return;
-            if (!Files.IsValidName(n)) { Toast("Nama tidak sah", "pakai nama 8.3, mis. ALAT.JS", NotificationType.Error); return; }
+            if (!Files.IsValidName(n)) { Toast("Nama tidak sah", "tanpa \\ / : * ? \" < > |, mis. alat bantu.js", NotificationType.Error); return; }
             string path = Folder + "/" + n;
             if (Files.GetInfo(path) == null) Files.WriteAllText(path, "");
             OpenFolder(Folder);
@@ -553,7 +553,7 @@ public sealed partial class Studio
     public static Checks SelfTest()
     {
         var c = new Checks("Studio");
-        // templates: plenty, every file 8.3, the entry among the files
+        // templates: plenty, every file name valid, the entry among the files
         int langs = Templates.Catalog.Select(t => t.Language).Distinct().Count();
         int ui = Templates.Catalog.Count(t => t.Language.EndsWith(" UI"));
         int csx = Templates.Catalog.Count(t => t.Language.StartsWith("C# script"));
@@ -565,7 +565,7 @@ public sealed partial class Studio
             foreach (var (f, _) in t.Files) { if (!Files.IsValidName(f)) names = false; if (f == t.Entry) entry = true; }
             if (!entry) names = false;
         }
-        c.That(names, "every template file is 8.3 and has its entry");
+        c.That(names, "every template file name is valid and has its entry");
         // syntax colors
         bool blk = false;
         var spans = Syntax.Line("function fib(n) { // akar", "js", ref blk);

@@ -2135,6 +2135,10 @@ fn dahan_demo() {
         Err(e) => println!("[kernel] users self-test FAILED: {}", e),
     }
     splash::start(if vfs::mounts().iter().any(|m| m == "/disk") { 88 } else { 48 });
+    match vfs::long_name_self_test("/ram") {
+        Ok(s) => println!("[kernel] MILESTONE: LONG NAMES OK ({})", s),
+        Err(e) => println!("[kernel] long-name self-test FAILED: {}", e),
+    }
     match vfs::folder_self_test("/ram") {
         Ok(s) => println!("[kernel] MILESTONE: FOLDERS OK ({})", s),
         Err(e) => println!("[kernel] folders self-test FAILED: {}", e),

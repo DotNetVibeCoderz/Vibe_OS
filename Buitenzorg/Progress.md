@@ -601,6 +601,23 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - bidi campuran dalam satu paragraf (kata Latin di tengah teks Arab);
   - tajwid berwarna.
 
+## 2026-12-15 — Nama berkas panjang (VFAT)
+- [x] **`fat.rs` VFAT:** slot nama panjang dibaca dan ditulis, dengan nama pendek `~N` gaya Windows, checksum, dan nama sampai 255 karakter UTF-16.
+  - Pencarian tidak peka huruf besar-kecil dan cocok dengan nama panjang maupun pendek.
+  - Ganti nama, pindah, dan hapus ikut menangani slot nama panjang, semuanya dalam satu transaksi jurnal.
+  - Nama pendek dibaca huruf besar, mengabaikan bit huruf kecil NT, agar penyaring ekstensi tetap jalan.
+- [x] **ABI:** syscall `FS_LIST_LONG` 81 (`COUNT` 82), `PATH_MAX` 1024. Path dibaca sebagai UTF-8 (sebelumnya 255 byte Latin-1). Kedua mirror, kedua contract test, dan `docs/abi.md` diperbarui.
+- [x] **Pemakai:**
+  - clrhost (`System.IO` dan `Files.List`);
+  - `Files.IsValidName` dengan aturan VFAT;
+  - app Berkas dan Studio menerima nama panjang;
+  - perintah shell lama menerima path dalam tanda kutip.
+- [x] **Uji:**
+  - `MILESTONE: LONG NAMES OK` di ketiga kernel;
+  - interoperabilitas dua arah dengan crate `fatfs`;
+  - Berkas 25 cek dan Studio 29 cek di .NET.
+- [ ] **Belum (tetap 8.3):** nama di dalam paket `.bzpkg`, skrip `$PATH`, `APPDATA/<NAMA8>`, dan aturan DLL clrhost. exFAT dan ext2/4 belum ada.
+
 ## 2026-12-15 — HP Android (boot.img) + tafsir Al-Qur'an
 - [x] **Boot dari bootloader HP (Sulur):** kernel ARM64 di luar Pi kini memakai:
   - `simple-framebuffer` dari Device Tree sebagai layar (format 32 dan 24 bit);

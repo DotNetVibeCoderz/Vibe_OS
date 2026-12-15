@@ -245,8 +245,15 @@ public static class SyscallNumbers
     /// <summary>The number of online processors; no arguments, returns the count (&gt;= 1).</summary>
     public const ulong CpuCount = 80;
 
+    /// <summary>List a folder with whole (VFAT long) names: a0 = UTF-8 path, a1 = buffer, a2 = its size. Records are
+    /// u16 length (LE) | u8 flags (1 = folder) | UTF-8 name; returns the size of the whole listing, written only when it fits.</summary>
+    public const ulong FsListLong = 81;
+
+    /// <summary>The longest path in bytes (UTF-8, without the NUL) a syscall takes (mirrors <c>bz_abi::PATH_MAX</c>).</summary>
+    public const int PathMax = 1024;
+
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 81;
+    public const ulong Count = 82;
 }
 
 /// <summary>Flags of <see cref="SyscallNumbers.Notify"/> (mirrors <c>bz_abi::notify_flags</c>).</summary>

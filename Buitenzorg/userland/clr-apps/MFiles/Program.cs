@@ -77,13 +77,13 @@ public sealed class FilesViewModel : ObservableObject
     }
 
     public bool CanEdit => Path.Length > 0;
-    string Child(string name) => Path.TrimEnd('/') + "/" + name.Trim().ToUpperInvariant();
+    string Child(string name) => Path.TrimEnd('/') + "/" + name.Trim();
 
     /// <summary>Result of a file operation: null on success, else the reason shown to the user.</summary>
     static string? Check(string name)
     {
-        if (!Files.IsValidName(name.Trim().ToUpperInvariant()))
-            return "Nama harus 8.3: maksimal 8 huruf/angka, titik, lalu 3 untuk ekstensi (mis. CATATAN.TXT).";
+        if (!Files.IsValidName(name.Trim()))
+            return "Nama maksimal 255 karakter, tanpa \\ / : * ? \" < > | dan tidak diakhiri titik atau spasi.";
         return null;
     }
 
@@ -92,7 +92,7 @@ public sealed class FilesViewModel : ObservableObject
         if (!CanEdit) return "Pilih media dulu.";
         var why = Check(name);
         if (why != null) return why;
-        if (Files.GetInfo(Child(name)) != null) return "Sudah ada berkas atau folder bernama " + name.ToUpperInvariant() + ".";
+        if (Files.GetInfo(Child(name)) != null) return "Sudah ada berkas atau folder bernama " + name.Trim() + ".";
         if (!Files.CreateDirectory(Child(name))) return "Folder tidak bisa dibuat di " + Path + ".";
         Open(Path);
         return null;
@@ -229,8 +229,8 @@ public static class FilesApp
         }
 
         FileEntry? Selected() => grid.SelectedItem as FileEntry;
-        void NewFolder() => Ask("Folder baru", "Nama folder (8.3, mis. ARSIP).", "", "Buat", vm.NewFolder, "Folder dibuat");
-        void NewFile() => Ask("Berkas baru", "Nama berkas (8.3, mis. CATATAN.TXT).", "BARU.TXT", "Buat", vm.NewFile, "Berkas dibuat");
+        void NewFolder() => Ask("Folder baru", "Nama folder (mis. Arsip Foto).", "", "Buat", vm.NewFolder, "Folder dibuat");
+        void NewFile() => Ask("Berkas baru", "Nama berkas (mis. Catatan Harian.txt).", "Baru.txt", "Buat", vm.NewFile, "Berkas dibuat");
         void Rename() { if (Selected() is FileEntry f) Ask("Ganti nama", "Nama baru untuk " + f.Name + ".", f.Name, "Ganti", n => vm.Rename(f, n), "Nama diganti"); }
         void Move()
         {
@@ -421,9 +421,11 @@ public static class FilesApp
         // file management
         vm.Open(dir);
         foreach (var leftover in new[] { "/ARSIP/BACA.TXT", "/ARSIP/LAMA/X.TXT", "/ARSIP/LAMA", "/ARSIP", "/BACA2.TXT" }) Files.Delete(dir + leftover);
-        c.That(vm.NewFolder("arsip") == null && Files.GetInfo(dir + "/ARSIP")?.IsDirectory == true, "new folder ARSIP");
+        c.That(vm.NewFolder("ARSIP") == null && Files.GetInfo(dir + "/ARSIP")?.IsDirectory == true, "new folder ARSIP");
         c.That(vm.NewFolder("ARSIP") != null, "a second ARSIP is refused");
-        c.That(vm.NewFolder("nama-terlalu-panjang") != null, "a name that is not 8.3 is refused");
+        c.That(vm.NewFolder("a:b") != null && vm.NewFolder("titik.") != null, "an invalid name is refused");
+        c.That(vm.NewFolder("Foto Liburan 2026") == null && Files.GetInfo(dir + "/Foto Liburan 2026")?.IsDirectory == true
+            && vm.Delete(Find("Foto Liburan 2026")!) == null, "a long folder name is made and deleted");
         FileEntry? Find(string n) { foreach (var e in vm.Entries) if (e.Name == n) return e; return null; }
         c.That(vm.Rename(Find("BACA.TXT")!, "BACA2.TXT") == null && Find("BACA2.TXT") != null && Find("BACA.TXT") == null, "rename BACA.TXT -> BACA2.TXT");
         c.That(vm.MoveTo(Find("BACA2.TXT")!, dir + "/ARSIP") == null && Files.ReadAllText(dir + "/ARSIP/BACA2.TXT").Contains("Kebun"), "move into ARSIP keeps the content");

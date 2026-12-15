@@ -871,7 +871,7 @@ fn exec(argv: &[String], stdin: Option<&[String]>) -> (Vec<String>, Effect, bool
             return (lines, effect, !failed);
         }
     }
-    let (lines, effect) = run_legacy(&argv.join(" "));
+    let (lines, effect) = run_legacy_argv(argv);
     // the shell's own commands report errors as "<command>: ..."
     let failed = lines.first().is_some_and(|l| l.contains("command not found") || l.starts_with(&format!("{}: ", name)) && !l.contains(": ok"));
     (lines, effect, !failed)
@@ -1180,13 +1180,18 @@ pub fn prompt() -> String {
 
 /// Run one of the shell's own commands (a plain, already expanded line).
 fn run_legacy(line: &str) -> (Vec<String>, Effect) {
-    let line = line.trim();
-    if line.is_empty() {
+    let words: Vec<String> = line.split_whitespace().map(String::from).collect();
+    run_legacy_argv(&words)
+}
+
+/// The one-line command table, with the words already split (a quoted word
+/// such as a long file name keeps its spaces).
+fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
+    if words.is_empty() {
         return (Vec::new(), Effect::None);
     }
-    let mut parts = line.split_whitespace();
-    let cmd = parts.next().unwrap();
-    let args: Vec<&str> = parts.collect();
+    let cmd = words[0].as_str();
+    let args: Vec<&str> = words[1..].iter().map(|w| w.as_str()).collect();
 
     match cmd {
         "help" => (help(), Effect::None),

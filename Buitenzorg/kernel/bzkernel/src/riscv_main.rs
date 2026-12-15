@@ -243,6 +243,10 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
     bzpkg::load();
     firewall::load();
     if st {
+        match vfs::long_name_self_test("/disk") {
+            Ok(s) => println!("[kernel] MILESTONE: LONG NAMES OK ({})", s),
+            Err(e) => println!("[kernel] long-name self-test FAILED: {}", e),
+        }
         match vfs::folder_self_test("/disk") {
             Ok(s) => println!("[kernel] MILESTONE: FOLDERS OK ({})", s),
             Err(e) => println!("[kernel] folders self-test FAILED: {}", e),
