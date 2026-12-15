@@ -150,6 +150,7 @@ public sealed class QuranApp
         bool same = r.Surah == SurahNo && Reader.Bounds.Width > 0;
         SurahNo = r.Surah;
         if (!same) { Reader.Relayout(); Reader.Top = 0; Reader.TopOff = 0; }
+        if (!same && Store.Tajweed) LoadTajweed();
         W?.UpdateLayout();
         // ayah 1 opens with the surah's header in view
         if (r.Ayah > 1) Reader.Reveal(r.Ayah, same, flash);
@@ -236,6 +237,54 @@ public sealed class QuranApp
     }
 
     public void Toast(string s) => Root?.Toast(s);
+
+    // ---- tajwid ---------------------------------------------------------------------------
+
+    TajweedText[] _tajweed;
+    int _tajweedSurah, _tajweedGen;
+    public bool TajweedLoading;
+    public string TajweedError = "";
+
+    /// <summary>The coloured text of `r`, or null (tajwid off, or the surah not here yet).</summary>
+    public TajweedText TajweedOf(AyahRef r) =>
+        Store.Tajweed && _tajweed != null && _tajweedSurah == r.Surah && r.Ayah >= 1 && r.Ayah <= _tajweed.Length ? _tajweed[r.Ayah - 1] : null;
+
+    /// <summary>True when the reader shows the open surah in colour.</summary>
+    public bool TajweedShown => Store.Tajweed && _tajweed != null && _tajweedSurah == SurahNo;
+
+    public void SetTajweed(bool on)
+    {
+        Store.Tajweed = on;
+        if (on) LoadTajweed(); else TajweedLoading = false;
+        SettingsChanged();
+    }
+
+    /// <summary>The open surah's tajwid text: the copy on disk, else fetched on a worker.</summary>
+    public void LoadTajweed(bool wait = false)
+    {
+        int surah = SurahNo, gen = ++_tajweedGen;
+        var have = Tafsir.Cached(Tajweed.Edition, surah);
+        if (have != null) { _tajweed = Tajweed.ParseSurah(have, surah); _tajweedSurah = surah; TajweedLoading = false; TajweedError = ""; return; }
+        TajweedLoading = true;
+        TajweedError = "";
+        void Work()
+        {
+            TajweedText[] t = null;
+            string err = "";
+            try { t = Tajweed.ParseSurah(Tafsir.Get(Tajweed.Edition, surah), surah); } catch (Exception x) { err = x.Message; }
+            void Done()
+            {
+                if (gen != _tajweedGen) return;
+                TajweedLoading = false;
+                TajweedError = err;
+                if (t != null) { _tajweed = t; _tajweedSurah = surah; Reader.Relayout(); }
+                Sheet?.InvalidateVisual();
+                W?.InvalidateVisual();
+            }
+            if (wait) Done(); else Dispatcher.Post(Done);
+        }
+        if (wait) Work(); else new Thread(Work).Start();
+    }
 
     // ---- tafsir -------------------------------------------------------------------------
 
@@ -409,7 +458,9 @@ public sealed class QuranApp
         var sb = new StringBuilder("{\"code\":200,\"status\":\"OK\",\"data\":{\"number\":" + surah + ",\"ayahs\":[");
         for (int k = 1; k <= ayahs; k++)
         {
-            string t = edition == "ar.muyassar" ? "\u0627\u0644\u0644\u0647 \u0647\u0648 \u0627\u0644\u062d\u064a " + k
+            // tajwid: "dhalika l-kitab" with a madd, a hamzat wasl and a nested silent letter
+            string t = edition == "quran-tajweed" ? "\u0630\u064e[n[\u0670]\u0644\u0650\u0643\u064e [h:" + k + "[\u0671]\u0644\u0652\u0643\u0650\u062a\u064e[o[\u0640\u0670[s[\u0628]]\u064f"
+                : edition == "ar.muyassar" ? "\u0627\u0644\u0644\u0647 \u0647\u0648 \u0627\u0644\u062d\u064a " + k
                 : edition == "id.muntakhab" ? "Muntakhab " + surah + ":" + k + " \\u2014 \\\"kutipan\\\"\\nparagraf kedua"
                 : surah == 2 && k == 255 ? "(Allah, tak ada Tuhan) melainkan Dia (Yang Maha Hidup) lagi kekal."
                 : "Tafsir " + surah + ":" + k;
@@ -474,6 +525,20 @@ public sealed class QuranApp
         c.That(Quran.NormalizeArabic(q.Arabic.Get(q.Global(2, 255))).StartsWith("الله لا اله الا هو الحي القيوم"), "2:255 is Ayat al-Kursi");
         c.That(Quran.NormalizeArabic(q.ArabicOf(new AyahRef(2, 1))) == "الم" && q.ArabicOf(new AyahRef(1, 1)) == Quran.Basmala
             && Quran.NormalizeArabic(q.ArabicOf(new AyahRef(9, 1))).StartsWith("براءه"), "the basmala opens 1:1, is shown apart from 2:1, and 9:1 has none");
+        // tajwid marks: plain text + spans, nesting, ids, stray brackets
+        var tj = Tajweed.Parse("ab[n[cd]e[h:12[f][o[g[s[h]i]j");
+        c.That(tj.Plain == "abcdefghij" && tj.Spans.Length == 4
+            && tj.Spans[0].Code == 'n' && tj.Spans[0].Start == 2 && tj.Spans[0].Length == 2
+            && tj.Spans[1].Code == 'h' && tj.Spans[1].Start == 5 && tj.Spans[1].Length == 1
+            && tj.Spans[2].Code == 'o' && tj.Spans[2].Start == 6 && tj.Spans[2].Length == 3 && tj.Spans[2].Depth == 0
+            && tj.Spans[3].Code == 's' && tj.Spans[3].Start == 7 && tj.Spans[3].Length == 1 && tj.Spans[3].Depth == 1,
+            "tajwid marks parse into text and spans (nested inner drawn last)");
+        c.That(Tajweed.Parse("x]y[z").Plain == "x]y[z" && Tajweed.Parse("").Spans.Length == 0, "stray brackets stay text");
+        var zw = Tajweed.Parse("\u0628[n[\u064e\u200c]\u06db \u0641");
+        c.That(zw.Plain == "\u0628\u064e\u06db \u0641" && zw.Spans.Length == 1 && zw.Spans[0].Start == 1 && zw.Spans[0].Length == 1,
+            "a joiner-breaker before a pause mark is dropped, the spans move with it");
+        var tb = Tajweed.ParseSurah(new[] { Quran.Basmala + " \u0627\u0644[m[\u0645\u0653]" }, 2);
+        c.That(tb[0].Plain == "\u0627\u0644\u0645\u0653" && tb[0].Spans.Length == 1 && tb[0].Spans[0].Start == 2, "a basmala before 2:1 is dropped, the spans follow");
         c.That(q.RefOf(q.Global(114, 6)).ToString() == "114:6" && q.JuzOf(new AyahRef(2, 142)) == 2 && q.JuzOf(new AyahRef(78, 1)) == 30, "addresses and juz");
 
         // translations from a local "Tanzil", and recitation from a local "CDN"
@@ -612,6 +677,26 @@ public sealed class QuranApp
             app.LoadTafsir(wait: true);
             app.W.RenderFrame();
             c.That(app.TafsirText == null && app.TafsirError.Length > 0, "no network and no copy: the error is shown (" + app.TafsirError + ")");
+            // tajwid: turned on, the open surah's coloured text arrives and is kept
+            Tafsir.ApiBase = "http://localhost:" + TestPort + "/v1";
+            app.Open(new AyahRef(2, 2), false);
+            app.Store.Tajweed = true;
+            app.LoadTajweed(wait: true);
+            var t22 = app.TajweedOf(new AyahRef(2, 2));
+            c.That(app.TajweedShown && t22 != null && t22.Spans.Length == 4 && File.Exists(dir + "/TAFSIR/TAJWID/002.TXT"),
+                "tajwid text of the surah fetched and kept (" + (app.TajweedError.Length > 0 ? app.TajweedError : (t22?.Spans.Length ?? 0) + " spans") + ")");
+            if (Art.Available && t22 != null)
+            {
+                int madd = Tajweed.ColorOf('o', false), wasl = Tajweed.ColorOf('h', false);
+                var plain = Art.Ayah(t22.Plain, 2, 600, "Scheherazade New", 40, 0x101010, 0xFFFFFF);
+                var coloured = Art.Ayah(t22.Plain, 2, 600, "Scheherazade New", 40, 0x101010, 0xFFFFFF, t22.Spans, false);
+                int m0 = Art.PixelsNear(plain, madd), m1 = Art.PixelsNear(coloured, madd), w1 = Art.PixelsNear(coloured, wasl, 40);
+                c.That(m0 == 0 && m1 > 3 && w1 > 3, "the rules' letters are drawn in their colours (madd " + m1 + ", wasl " + w1 + " px; plain " + m0 + ")");
+                c.That(Math.Abs(Art.InkPixels(plain, 0xFFFFFF) - Art.InkPixels(coloured, 0xFFFFFF)) * 10 < Art.InkPixels(plain, 0xFFFFFF) + 10,
+                    "colouring changes colours, not shapes");
+            }
+            app.SetTajweed(false);
+            c.That(app.TajweedOf(new AyahRef(2, 2)) == null, "tajwid off: plain text again");
             app.Sheet.Close();
             Motion.Settle();
             app.W.Resize(480, 640);

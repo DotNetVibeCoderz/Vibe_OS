@@ -275,6 +275,27 @@ public sealed class Sheet : Control
         }
         y += 4;
         Stepper(30, 31, "Ukuran huruf Arab", st.ArabicSize + " px");
+        Toggle(45, "Tajwid berwarna", TajweedState(), st.Tajweed);
+        if (st.Tajweed)
+        {
+            // the legend: one swatch per colour, the rules that share it on one line
+            var seen = new List<int>();
+            foreach (var rule in Tajweed.Rules)
+            {
+                int col = p.Dark ? rule.Dark : rule.Light;
+                if (seen.Contains(col)) continue;
+                seen.Add(col);
+                var names = new List<string>();
+                foreach (var other in Tajweed.Rules) if ((p.Dark ? other.Dark : other.Light) == col) names.Add(other.Name);
+                if (dc != null)
+                {
+                    dc.FillRoundRect(new Rect(x + 2, y + 3, 12, 12), 6, col);
+                    Txt.Draw(dc, x + 22, y, Txt.Fit(string.Join(" · ", names), w - 24, 11), p.Muted, 11);
+                }
+                y += 18;
+            }
+            y += 6;
+        }
 
         Title("Terjemahan");
         Toggle(40, "Bahasa Indonesia", TranslationState(false, "Kemenag RI"), st.ShowIndonesian);
@@ -494,6 +515,14 @@ public sealed class Sheet : Control
         _contentH = y + (int)_scroll - pan.Y + 20;
     }
 
+    string TajweedState()
+    {
+        if (!_app.Store.Tajweed) return "Hukum bacaan diwarnai; teks diunduh per surah";
+        if (_app.TajweedLoading) return "Mengunduh teks tajwid surah ini…";
+        if (_app.TajweedError.Length > 0) return "Gagal mengunduh: " + _app.TajweedError;
+        return _app.TajweedShown ? "Surah ini berwarna · tersimpan untuk dibaca luring" : "Teks tajwid surah ini belum ada";
+    }
+
     string TranslationState(bool english, string who)
     {
         var t = english ? _app.Q.English : _app.Q.Indonesian;
@@ -541,6 +570,7 @@ public sealed class Sheet : Control
         else if (id == 30 || id == 31) { st.ArabicSize = Math.Clamp(st.ArabicSize + (id == 31 ? 2 : -2), 20, 64); _app.SettingsChanged(); }
         else if (id == 40) { st.ShowIndonesian = !st.ShowIndonesian; _app.SettingsChanged(); }
         else if (id == 41) { st.ShowEnglish = !st.ShowEnglish; _app.SettingsChanged(); }
+        else if (id == 45) _app.SetTajweed(!st.Tajweed);
         else if (id == 42) _app.DownloadTranslations();
         else if (id == 43 || id == 44) { st.TranslationSize = Math.Clamp(st.TranslationSize + (id == 44 ? 1 : -1), 12, 24); _app.SettingsChanged(); }
         else if (id >= 100 && id < 100 + Reciters.All.Length) { _app.SetReciter(Reciters.All[id - 100]); }

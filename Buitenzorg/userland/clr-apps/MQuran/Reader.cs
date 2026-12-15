@@ -54,7 +54,7 @@ public sealed class Reader : Control
     {
         var st = _app.Store;
         return HashCode.Combine(_app.SurahNo, TextW, st.ArabicFont, st.ArabicSize, st.TranslationSize, st.ShowIndonesian, st.ShowEnglish,
-            HashCode.Combine(Q.Indonesian != null, Q.English != null, P.Dark));
+            HashCode.Combine(Q.Indonesian != null, Q.English != null, P.Dark, _app.TajweedShown));
     }
 
     void CheckLayout()
@@ -100,7 +100,10 @@ public sealed class Reader : Control
     {
         var st = _app.Store;
         var r = new AyahRef(_app.SurahNo, row);
-        arabic = Art.Ayah(Q.ArabicOf(r), row, TextW, st.ArabicFont, st.ArabicSize, P.Ink, bg);
+        var tj = _app.TajweedOf(r);
+        arabic = tj != null
+            ? Art.Ayah(tj.Plain, row, TextW, st.ArabicFont, st.ArabicSize, P.Ink, bg, tj.Spans, P.Dark)
+            : Art.Ayah(Q.ArabicOf(r), row, TextW, st.ArabicFont, st.ArabicSize, P.Ink, bg);
         int tp = st.TranslationSize;
         id = st.ShowIndonesian ? Txt.Wrap(Q.Translation(r, false), TextW, tp) : new List<string>();
         en = st.ShowEnglish ? Txt.Wrap(Q.Translation(r, true), TextW, tp) : new List<string>();

@@ -124,10 +124,16 @@ public static class Art
     // ---- Arabic -------------------------------------------------------------
 
     /// <summary>The ayah's Arabic with its end-of-ayah medallion, right aligned in `width`.</summary>
-    public static SD.Bitmap Ayah(string text, int number, int width, string face, int px, int ink, int bg)
+    public static SD.Bitmap Ayah(string text, int number, int width, string face, int px, int ink, int bg) =>
+        Ayah(text, number, width, face, px, ink, bg, null, false);
+
+    /// <summary>The same, with the tajwid rules' letters in their colours
+    /// (`spans` index into `text`; null = plain).</summary>
+    public static SD.Bitmap Ayah(string text, int number, int width, string face, int px, int ink, int bg, TajweedSpan[] spans, bool dark)
     {
         string full = number > 0 ? text + " " + AyahMark(face, number) : text;
-        string key = "A|" + full.GetHashCode() + "|" + full.Length + "|" + width + "|" + face + "|" + px + "|" + ink + "|" + bg;
+        string key = "A|" + full.GetHashCode() + "|" + full.Length + "|" + width + "|" + face + "|" + px + "|" + ink + "|" + bg
+            + (spans != null && spans.Length > 0 ? "|T" + Tajweed.Hash(spans) + (dark ? "d" : "l") : "");
         var hit = Cached(key);
         if (hit != null) return hit;
         if (!Available || width < 40) return null;
@@ -143,9 +149,53 @@ public static class Art
             g.Clear(C(bg));
             g.TextRenderingHint = TextRenderingHint.AntiAlias;
             using var br = new SolidBrush(C(ink));
-            g.DrawString(full, font, br, new RectangleF(0, px / 6, width, h), fmt);
+            var box = new RectangleF(0, px / 6, width, h);
+            g.DrawString(full, font, br, box, fmt);
+            if (spans != null && spans.Length > 0) Colour(g, full, font, box, spans, dark);
         }
         return Keep(key, b);
+    }
+
+    /// <summary>Draws each tajwid rule's letters again in its colour: the text
+    /// clipped to the cells of those letters. Outer marks first, inner over them;
+    /// one draw per (depth, colour), measured 32 ranges at a time (GDI+'s limit).</summary>
+    static void Colour(Graphics g, string full, Font font, RectangleF box, TajweedSpan[] spans, bool dark)
+    {
+        int k = 0;
+        while (k < spans.Length)
+        {
+            int depth = spans[k].Depth, end = k;
+            while (end < spans.Length && spans[end].Depth == depth) end++;
+            var groups = new Dictionary<int, List<CharacterRange>>();
+            var order = new List<int>();
+            for (int n = k; n < end; n++)
+            {
+                var sp = spans[n];
+                int col = Tajweed.ColorOf(sp.Code, dark);
+                if (col < 0 || sp.Start + sp.Length > full.Length) continue;
+                if (!groups.TryGetValue(col, out var list)) { list = new List<CharacterRange>(); groups[col] = list; order.Add(col); }
+                list.Add(new CharacterRange(sp.Start, sp.Length));
+            }
+            foreach (int col in order)
+            {
+                var ranges = groups[col];
+                Region clip = null;
+                for (int at = 0; at < ranges.Count; at += 32)
+                {
+                    var f = Rtl(StringAlignment.Near);
+                    f.SetMeasurableCharacterRanges(ranges.GetRange(at, Math.Min(32, ranges.Count - at)).ToArray());
+                    foreach (var r in g.MeasureCharacterRanges(full, font, box, f))
+                    {
+                        if (clip == null) clip = r; else clip.Union(r);
+                    }
+                }
+                if (clip == null) continue;
+                g.Clip = clip;
+                using (var cb = new SolidBrush(C(col))) g.DrawString(full, font, cb, box, Rtl(StringAlignment.Near));
+                g.ResetClip();
+            }
+            k = end;
+        }
     }
 
     /// <summary>The end-of-ayah sign: Noto Naskh encloses the number in its U+06DD
@@ -401,6 +451,20 @@ public static class Art
     }
 
     /// <summary>A picture's darkest-pixel count (tests: did text get drawn).</summary>
+    /// <summary>Pixels (sampled every second row and column) close to colour `rgb`.</summary>
+    public static int PixelsNear(SD.Bitmap b, int rgb, int tolerance = 60)
+    {
+        int n = 0;
+        var want = C(rgb);
+        for (int y = 0; y < b.Height; y += 2)
+            for (int x = 0; x < b.Width; x += 2)
+            {
+                var c = b.GetPixel(x, y);
+                if (Math.Abs(c.R - want.R) + Math.Abs(c.G - want.G) + Math.Abs(c.B - want.B) <= tolerance) n++;
+            }
+        return n;
+    }
+
     public static int InkPixels(SD.Bitmap b, int bg)
     {
         int n = 0;

@@ -113,7 +113,7 @@ extern "C" fn syscall_dispatch_c(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         n::CLOCK_MONO => return crate::arch::cpu::timestamp(),
         _ => {}
     }
-    let fine = crate::syscall::bkl_free(nr);
+    let fine = crate::syscall::bkl_free(nr, a0);
     if !fine {
         crate::task::kernel_enter();
     }

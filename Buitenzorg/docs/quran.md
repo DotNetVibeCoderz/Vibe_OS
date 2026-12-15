@@ -58,6 +58,11 @@ Type in the box at the top of the index. Results appear after a short pause.
   legibility, with generous room for the marks), **Amiri Quran** (classic Naskh)
   or **Noto Naskh Arabic** (compact). Each has a live sample. **Arabic size**
   ranges from 20 to 64 px.
+- **Tajwid berwarna** (colored tajwid): colours the letters each tajwid rule
+  applies to -- the madd lengths, ghunnah, ikhfa', idgham, iqlab, qalqalah,
+  silent letters and wasl -- with a legend under the switch. The rule markup
+  is the `quran-tajweed` edition of api.alquran.cloud, downloaded one surah at
+  a time like the tafsir (it is not shipped) and kept for offline reading.
 - **Translations**: turn Indonesian (Kemenag RI) or English (Saheeh
   International) on or off, and set their size (12-24 px). If they are missing,
   a button downloads them (about 2 MB, once).
@@ -121,7 +126,7 @@ SQL engine to an interpreted runtime for no gain.
 | `/disk/APPDATA/MQURAN/ID.TXT`, `EN.TXT` | translations, downloaded from tanzil.net |
 | `/disk/APPDATA/MQURAN/QURAN.CFG` | settings, last ayah read, bookmarks |
 | `/disk/APPDATA/MQURAN/AUDIO/` | recitations already heard or downloaded (`S###.OK` marks a whole surah) |
-| `/disk/APPDATA/MQURAN/TAFSIR/` | commentary already opened, one file per surah and edition |
+| `/disk/APPDATA/MQURAN/TAFSIR/` | commentary already opened, one file per surah and edition; `TAJWID/` holds the tajwid markup |
 
 Sources and terms are listed in [assets/quran/README.md](../assets/quran/README.md).
 The translations are not shipped with the OS: Tanzil offers them for

@@ -101,10 +101,22 @@ pub fn set_fine_locking(on: bool) -> bool {
     FINE_LOCKING.swap(on, core::sync::atomic::Ordering::SeqCst)
 }
 
-/// True if syscall `nr` runs without the Big Kernel Lock.
-pub fn bkl_free(nr: u64) -> bool {
+/// True if syscall `nr` (first argument `a0`) runs without the Big Kernel
+/// Lock.
+///
+/// What still takes it, and why (2026-12-15): `SHELL_RUN` runs arbitrary
+/// shell commands, which reach every subsystem; a `SETTING` *set* applies the
+/// change through theme / wallpaper / shell-package / display code that the
+/// desktop loop also drives under the BKL (rare, so not worth a lock of its
+/// own); `CRASH_REPORT` ends a program that is dying anyway. `TICKS` and
+/// `CLOCK_MONO` never get here (each entry answers them first).
+pub fn bkl_free(nr: u64, a0: u64) -> bool {
     if !FINE_LOCKING.load(core::sync::atomic::Ordering::Relaxed) {
         return false;
+    }
+    if nr == sysno::SETTING {
+        // reads go through each subsystem's own lock or an atomic
+        return a0 != bz_abi::setting_op::SET;
     }
     matches!(
         nr,
@@ -181,6 +193,19 @@ pub fn bkl_free(nr: u64) -> bool {
             | sysno::PROC_KILL
             | sysno::THREAD_CREATE
             | sysno::THREAD_JOIN
+            // 2026-12-15: the VFS (`vfs::MOUNTS`), `device`/`display`/
+            // `handheld` state (locks and atomics), the board I/O block
+            // (`rpi_io::IO`) and the capture ring (the audio card's lock;
+            // ownership is a compare-and-swap below).
+            | sysno::FS_LIST_LONG
+            | sysno::DEVICE_INFO
+            | sysno::HW_BOARD
+            | sysno::HW_GPIO
+            | sysno::HW_I2C
+            | sysno::HW_SPI
+            | sysno::HW_UART
+            | sysno::HW_LED
+            | sysno::AUDIO_READ
     )
 }
 
@@ -1511,10 +1536,16 @@ fn sys_audio_read(op: u64, buf: u64, len: u64) -> u64 {
     let owner = CAPTURE_OWNER.load(Ordering::Acquire);
     match op {
         audio_read_op::START => {
-            if owner != 0 && owner != me && crate::process::is_alive(owner) {
-                return syserr::INVAL;
+            // Claim the microphone in one step: two programs starting at once
+            // on two CPUs must not both believe they own it.
+            if owner != me {
+                if owner != 0 && crate::process::is_alive(owner) {
+                    return syserr::INVAL;
+                }
+                if CAPTURE_OWNER.compare_exchange(owner, me, Ordering::AcqRel, Ordering::Acquire).is_err() {
+                    return syserr::INVAL;
+                }
             }
-            CAPTURE_OWNER.store(me, Ordering::Release);
             if crate::audio::capture_start() { 0 } else { syserr::INVAL }
         }
         _ if owner != me => syserr::INVAL,

@@ -232,6 +232,7 @@ public sealed class Store
     public bool Dark = true;
     public string Reciter = "ar.alafasy";
     public bool AutoNext = true;
+    public bool Tajweed;             // colour the tajwid rules (text fetched per surah)
     public int Repeat;               // 0 off, 1 repeat the ayah once more ... 3
     public string Tafsir = "id.jalalayn";
     public AyahRef LastRead = new AyahRef(1, 1);
@@ -260,6 +261,7 @@ public sealed class Store
                 case "dark": Dark = v == "1"; break;
                 case "reciter": Reciter = v; break;
                 case "autonext": AutoNext = v == "1"; break;
+                case "tajwid": Tajweed = v == "1"; break;
                 case "repeat": int.TryParse(v, out Repeat); break;
                 case "tafsir": Tafsir = v; break;
                 case "last": if (TryRef(v, out var r)) LastRead = r; break;
@@ -295,6 +297,7 @@ public sealed class Store
         sb.Append("dark=").Append(Dark ? 1 : 0).Append('\n');
         sb.Append("reciter=").Append(Reciter).Append('\n');
         sb.Append("autonext=").Append(AutoNext ? 1 : 0).Append('\n');
+        sb.Append("tajwid=").Append(Tajweed ? 1 : 0).Append('\n');
         sb.Append("repeat=").Append(Repeat).Append('\n');
         sb.Append("tafsir=").Append(Tafsir).Append('\n');
         sb.Append("last=").Append(LastRead.ToString()).Append('\n');

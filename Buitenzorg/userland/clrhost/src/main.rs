@@ -24,6 +24,7 @@
 extern crate alloc;
 
 mod bzapi;
+mod jit;
 mod g3d;
 mod heap;
 mod imgdecode;
@@ -206,6 +207,14 @@ extern "C" fn clr_main() -> ! {
         let a = prog_args.remove(i);
         a.strip_prefix("--clrprof=").and_then(|n| n.parse::<usize>().ok()).unwrap_or(25)
     });
+    // `--nojit` / `--clrjit`: the JIT tier off / on (default: on where the
+    // backend has run before -- x86-64; jit.rs)
+    let mut jit_choice: Option<bool> = None;
+    prog_args.retain(|a| match a.as_str() {
+        "--nojit" => { jit_choice = Some(false); false }
+        "--clrjit" => { jit_choice = Some(true); false }
+        _ => true,
+    });
     // `--clrdap[=PORT]`: wait for a debugger (DAP over TCP, dapserver.rs)
     let dap_port = prog_args.iter().position(|a| a == "--clrdap" || a.starts_with("--clrdap=")).map(|i| {
         let a = prog_args.remove(i);
@@ -272,6 +281,9 @@ extern "C" fn clr_main() -> ! {
         interp.native_count()
     ));
 
+    // Compiled methods have no IL offset to stop at or sample: the debugger
+    // and the profiler keep everything interpreted.
+    let jit_on = dap_port.is_none() && prof_top.is_none() && jit::install(&mut interp, jit_choice);
     if let Some(port) = dap_port {
         let mut assemblies = LOADED.lock().map(|l| l.clone()).unwrap_or_default();
         assemblies.push((id, path.clone()));
@@ -301,8 +313,9 @@ extern "C" fn clr_main() -> ! {
     };
     let gc = interp.heap.stats();
     let (committed, used) = heap::HEAP.stats();
+    let jit_note = if jit_on { format!("; JIT: {} calls ran compiled", interp.stats.native_tier_calls) } else { String::new() };
     sys::print(&format!(
-        "[clr] {} exited with {}: {} IL instructions, {} calls, {} managed allocations, {} collections ({} objects freed), peak {} KiB live; Rust heap {} KiB in use of {} MiB committed; {} ms\n",
+        "[clr] {} exited with {}: {} IL instructions, {} calls, {} managed allocations, {} collections ({} objects freed), peak {} KiB live; Rust heap {} KiB in use of {} MiB committed; {} ms{}\n",
         name,
         code,
         interp.stats.instructions_executed,
@@ -313,7 +326,8 @@ extern "C" fn clr_main() -> ! {
         gc.peak_live_bytes / 1024,
         used / 1024,
         committed >> 20,
-        sys::syscall(threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000 - t0
+        sys::syscall(threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000 - t0,
+        jit_note
     ));
     sys::exit(code)
 }

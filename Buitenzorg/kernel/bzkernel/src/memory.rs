@@ -305,6 +305,11 @@ pub fn user_mprotect(addr: u64, size: u64, prot: u64) -> u64 {
     // Downgraded permissions must not survive in another CPU's TLB (shootdown
     // with the paging context released, see `release_frames`).
     crate::arch::cpu::flush_tlb_everywhere();
+    // Code the program just wrote (a JIT's output) becomes executable: on
+    // ARM64 / RISC-V the instruction side must not run stale bytes.
+    if r == 0 && flags.exec {
+        crate::arch::cpu::sync_code(addr, (count * 4096) as usize);
+    }
     r
 }
 
@@ -493,12 +498,15 @@ pub fn alloc_dma_frame() -> Option<(u64, *mut u8)> {
 /// allocator interface (`arch/x86/paging.rs`).
 pub struct BootInfoFrameAllocator {
     regions: &'static [MemRegion],
-    region: usize,
-    addr: u64,
-    /// Intrusive free list of returned frames: each free frame stores the
-    /// physical address of the next one in its first 8 bytes (FREE_END ends
-    /// it). Costs no heap and is O(1) both ways.
-    free_head: u64,
+    /// Fresh-frame cursor per NUMA node: (region index, next address). Before
+    /// a NUMA layout is known only node 0's is used, exactly the old single
+    /// cursor; `numa_split` then starts every node's cursor at that point.
+    cursor: [(usize, u64); crate::numa::MAX_NODES],
+    /// Intrusive free list of returned frames per node: each free frame stores
+    /// the physical address of the next one in its first 8 bytes (FREE_END
+    /// ends it). Costs no heap and is O(1) both ways.
+    free_head: [u64; crate::numa::MAX_NODES],
+    numa: bool,
     allocated: u64,
     freed: u64,
 }
@@ -513,7 +521,14 @@ impl BootInfoFrameAllocator {
     /// # Safety
     /// The memory map must be valid and its `Usable` regions really unused.
     pub unsafe fn init(regions: &'static [MemRegion]) -> Self {
-        Self { regions, region: 0, addr: 0, free_head: FREE_END, allocated: 0, freed: 0 }
+        Self {
+            regions,
+            cursor: [(0, 0); crate::numa::MAX_NODES],
+            free_head: [FREE_END; crate::numa::MAX_NODES],
+            numa: false,
+            allocated: 0,
+            freed: 0,
+        }
     }
 
     /// Number of usable 4 KiB frames reported by the bootloader.
@@ -527,54 +542,140 @@ impl BootInfoFrameAllocator {
 
     /// Hand out one 4 KiB frame (its physical address). Not zeroed: callers
     /// zero what they need (the ELF loader, user mappings, page-table creation
-    /// and aspace::create all do).
+    /// and aspace::create all do). Taken from the running CPU's NUMA node when
+    /// there are several (`numa.rs`), else from the nearest node with room.
     pub fn alloc(&mut self) -> Option<u64> {
-        // Recycled frames first.
-        if self.free_head != FREE_END {
-            let head = self.free_head;
-            self.free_head = unsafe { core::ptr::read_volatile(phys_to_virt(head) as *const u64) };
-            self.allocated += 1;
-            return Some(head);
+        let node = if self.numa { crate::numa::current_node() } else { 0 };
+        self.alloc_on(node, true)
+    }
+
+    /// A frame from node `want` (recycled first, then fresh); with `fallback`
+    /// another node's when that one has none left.
+    pub fn alloc_on(&mut self, want: usize, fallback: bool) -> Option<u64> {
+        let want = if self.numa { want.min(crate::numa::nodes() - 1) } else { 0 };
+        if let Some(f) = self.pop_free(want).or_else(|| self.fresh(want)) {
+            self.note(want, false);
+            return Some(f);
         }
-        // Then fresh frames, in memory-map order.
-        loop {
-            let r = self.regions.get(self.region)?;
+        if !fallback || !self.numa {
+            return None;
+        }
+        let mut order = [0usize; crate::numa::MAX_NODES];
+        let k = crate::numa::fallback_order(want, &mut order);
+        for &node in &order[..k] {
+            if let Some(f) = self.pop_free(node).or_else(|| self.fresh(node)) {
+                self.note(node, true);
+                return Some(f);
+            }
+        }
+        None
+    }
+
+    fn note(&mut self, node: usize, fallback: bool) {
+        self.allocated += 1;
+        if self.numa {
+            crate::numa::note_alloc(node, fallback);
+        }
+    }
+
+    fn pop_free(&mut self, node: usize) -> Option<u64> {
+        let head = self.free_head[node];
+        if head == FREE_END {
+            return None;
+        }
+        self.free_head[node] = unsafe { core::ptr::read_volatile(phys_to_virt(head) as *const u64) };
+        Some(head)
+    }
+
+    /// The next never-used frame of `node`, in memory-map order.
+    fn fresh(&mut self, node: usize) -> Option<u64> {
+        let (mut region, mut addr) = self.cursor[node];
+        let found = loop {
+            let Some(r) = self.regions.get(region) else { break None };
             if r.usable {
                 // Never hand out memory below 1 MiB: it holds the SMP
                 // trampoline (0x8000, smp.rs) and must stay free for it.
                 let floor = r.start.max(LOW_MEMORY_END);
-                if self.addr < floor {
-                    self.addr = floor;
+                if addr < floor {
+                    addr = floor;
                 }
-                if self.addr < r.end {
-                    let frame = self.addr;
-                    self.addr += 4096;
-                    self.allocated += 1;
-                    return Some(frame);
+                if addr < r.end {
+                    if !self.numa {
+                        let frame = addr;
+                        addr += 4096;
+                        break Some(frame);
+                    }
+                    // skip stretches that belong to another node
+                    let (owner, end) = crate::numa::span(addr);
+                    if owner == node {
+                        let frame = addr;
+                        addr += 4096;
+                        break Some(frame);
+                    }
+                    addr = end.min(r.end).max(addr + 4096);
+                    continue;
                 }
             }
-            self.region += 1;
-            self.addr = 0;
-        }
+            region += 1;
+            addr = 0;
+        };
+        self.cursor[node] = (region, addr);
+        found
     }
 
     /// A frame from the memory-map cursor only (skips the recycled free
     /// list), so consecutive calls return ascending, usually adjacent frames.
     pub fn alloc_fresh(&mut self) -> Option<u64> {
-        let saved = self.free_head;
-        self.free_head = FREE_END;
-        let f = self.alloc();
-        self.free_head = saved;
-        f
+        let node = if self.numa { crate::numa::current_node().min(crate::numa::nodes() - 1) } else { 0 };
+        let f = self.fresh(node).or_else(|| if self.numa { (0..crate::numa::nodes()).find_map(|n| self.fresh(n)) } else { None })?;
+        self.note(node, false);
+        Some(f)
     }
 
-    /// Return the frame at `phys` to the free list. The caller guarantees
-    /// nothing maps or references it any more.
+    /// Return the frame at `phys` to its node's free list. The caller
+    /// guarantees nothing maps or references it any more.
     pub fn free(&mut self, phys: u64) {
-        unsafe { core::ptr::write_volatile(phys_to_virt(phys) as *mut u64, self.free_head) };
-        self.free_head = phys;
+        let node = if self.numa { crate::numa::node_of(phys) } else { 0 };
+        unsafe { core::ptr::write_volatile(phys_to_virt(phys) as *mut u64, self.free_head[node]) };
+        self.free_head[node] = phys;
         self.freed += 1;
     }
+
+    /// Switch to per-node allocation once `numa::install` described more than
+    /// one node. Every node's cursor starts where the single one stopped
+    /// (everything before it is handed out or on node 0's free list, which
+    /// keeps working: its frames are just counted as node 0's).
+    fn numa_split(&mut self) {
+        if self.numa || !crate::numa::active() {
+            return;
+        }
+        let start = self.cursor[0];
+        for c in self.cursor.iter_mut() {
+            *c = start;
+        }
+        self.numa = true;
+        // frames returned before the layout was known all sit on node 0's
+        // list: sort them onto their own nodes' lists
+        let mut head = core::mem::replace(&mut self.free_head[0], FREE_END);
+        while head != FREE_END {
+            let next = unsafe { core::ptr::read_volatile(phys_to_virt(head) as *const u64) };
+            let node = crate::numa::node_of(head);
+            unsafe { core::ptr::write_volatile(phys_to_virt(head) as *mut u64, self.free_head[node]) };
+            self.free_head[node] = head;
+            head = next;
+        }
+    }
+}
+
+/// Called after `numa::install`: the allocator starts handing out node-local
+/// frames.
+pub fn numa_enable() {
+    with_ctx(|ctx| ctx.frames.numa_split());
+}
+
+/// One frame from NUMA node `node` only (no fallback); for the NUMA self-test.
+pub fn alloc_frame_on(node: usize) -> Option<u64> {
+    with_ctx(|ctx| ctx.frames.alloc_on(node, false))
 }
 
 /// True if the 4 KiB page at `phys` lies inside a region the firmware reported

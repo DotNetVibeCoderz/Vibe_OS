@@ -50,6 +50,7 @@ mod ipc;
 mod keyboard;
 mod logo;
 mod memory;
+mod numa;
 mod model;
 mod net;
 mod ipv6;
@@ -201,6 +202,11 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     // SMP increment 1: discover CPUs (MADT) and start + park the APs.
     smp::record_kernel_cr3();
     let (cpus, aps) = smp::init();
+    let _ = arch::x86::srat::init();
+    match numa::self_test() {
+        Ok(summary) => println!("[kernel] MILESTONE: NUMA OK ({})", summary),
+        Err(e) => println!("[kernel] numa self-test FAILED: {}", e),
+    }
     if aps + 1 == cpus {
         println!("[kernel] MILESTONE: SMP OK ({} CPU(s): {} AP(s) started via INIT-SIPI-SIPI)", cpus, aps);
         if aps > 0 {
@@ -380,6 +386,7 @@ fn fast_boot() -> ! {
     aspace::init();
     smp::record_kernel_cr3();
     let (cpus, aps) = smp::init();
+    let _ = arch::x86::srat::init();
     boot::phase("smp");
     let _ = ioapic::init();
     pkg::seed(&["paint", "taskmgr", "xox", "widget", "webview", "hello"]);

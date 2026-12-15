@@ -13,6 +13,32 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### SMP, the C# JIT and Qur'an text (2026-12-15)
+
+#### Added
+
+- **NUMA.** On a machine with several memory nodes (ACPI SRAT, distances
+  from the SLIT) each CPU takes page frames from its own node first, then
+  from the nearest. Shell `numa` shows the nodes. A machine with one node
+  works as before.
+- **Managed C# programs are compiled to machine code on x86-64.** RustCLR's
+  JIT runs on the device: methods called often, or that loop, run natively
+  when the code generator supports them; the rest stays interpreted.
+  `--nojit` turns it off. ARM64 and RISC-V still interpret everything.
+- **Al-Qur'an: colored tajwid.** A switch in the settings sheet colours each
+  tajwid rule (madd, ghunnah, ikhfa', qalqalah, ...) in the Arabic text,
+  with a legend. The markup is downloaded per surah from api.alquran.cloud
+  and kept offline, like the tafsir.
+- **Mixed-direction text.** A Latin word inside Arabic or Hebrew text (or the
+  other way round) keeps its own reading order, in System.Drawing and
+  SkiaSharp alike.
+- `Graphics.MeasureCharacterRanges` returns the real position of each range.
+
+#### Changed
+
+- More system calls run without the big kernel lock: board I/O, the
+  microphone, device information, long file listings and reading settings.
+
 ### Other filesystems (2026-12-15)
 
 #### Added

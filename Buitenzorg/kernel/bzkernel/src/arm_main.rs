@@ -50,6 +50,7 @@ mod keyboard;
 mod limine;
 mod logo;
 mod memory;
+mod numa;
 mod model;
 mod net;
 mod ipv6;
@@ -746,7 +747,7 @@ pub(crate) fn el0_syscall(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         n::CLOCK_MONO => return arch::cpu::timestamp(),
         _ => {}
     }
-    let fine = syscall::bkl_free(nr);
+    let fine = syscall::bkl_free(nr, a0);
     if !fine {
         task::kernel_enter();
     }

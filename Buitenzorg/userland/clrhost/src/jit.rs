@@ -1,0 +1,46 @@
+//! RustCLR's JIT tier on Buitenzorg: methods called often enough are compiled
+//! to machine code by `rustclr-jit` and run natively; everything the code
+//! generator declines stays in the interpreter, so turning this on can change
+//! how fast a program runs, never what it prints.
+//!
+//! Executable memory comes from the kernel: MMAP read-write, the code copied
+//! in, then MPROTECT read + execute (never writable and executable at once;
+//! the kernel syncs the instruction cache on that call), MUNMAP when dropped.
+//!
+//! x86-64 only: RustCLR's tier (`JitTier`) drives the x86-64 backend, the one
+//! that has run for real. Its AArch64 and RISC-V backends emit code but have
+//! no tier and have never executed, so on those kernels every method stays
+//! interpreted. `--nojit` turns it off.
+
+use crate::sys;
+
+const MUNMAP: u64 = 15;
+const PROT_RX: u64 = 1 | 4;
+
+fn round(len: usize) -> u64 {
+    ((len as u64) + 4095) & !4095
+}
+
+fn allocate(len: usize) -> *mut u8 {
+    let base = sys::syscall(sys::MMAP, round(len), sys::PROT_RW, 0);
+    if base == 0 || base >= u64::MAX - 64 { core::ptr::null_mut() } else { base as *mut u8 }
+}
+
+fn make_executable(ptr: *mut u8, len: usize) -> bool {
+    sys::syscall(sys::MPROTECT, ptr as u64, round(len), PROT_RX) == 0
+}
+
+fn release(ptr: *mut u8, len: usize) {
+    sys::syscall(MUNMAP, ptr as u64, round(len), 0);
+}
+
+/// Installs the tier when the platform and the arguments allow it. Returns
+/// whether it is on.
+pub fn install(interp: &mut rustclr_core::Interpreter, forced: Option<bool>) -> bool {
+    if !cfg!(target_arch = "x86_64") || forced == Some(false) {
+        return false;
+    }
+    rustclr_jit::codepage::set_hooks(rustclr_jit::codepage::Hooks { allocate, make_executable, release });
+    interp.native_tier = Some(alloc::boxed::Box::new(rustclr_jit::JitTier::new()));
+    true
+}

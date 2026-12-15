@@ -12,5 +12,6 @@ pub mod interrupts;
 pub mod ioapic;
 pub mod paging;
 pub mod smp;
+pub mod srat;
 pub mod usermode;
 pub mod vmx;

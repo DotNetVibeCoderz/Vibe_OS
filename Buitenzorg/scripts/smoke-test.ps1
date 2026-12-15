@@ -47,7 +47,11 @@ function Invoke-Boot {
                    '-device', 'ahci,id=ahci0', '-device', 'ide-hd,drive=bzdisk,bus=ahci0.0',
                    '-device', 'qemu-xhci,id=xhci', '-device', 'usb-hub,bus=xhci.0,port=1',
                    '-device', 'usb-kbd,bus=xhci.0,port=1.1', '-device', 'usb-mouse,bus=xhci.0,port=1.2',
-                   '-audiodev', 'none,id=usbsnd', '-device', 'usb-audio,bus=xhci.0,port=2,audiodev=usbsnd') }
+                   '-audiodev', 'none,id=usbsnd', '-device', 'usb-audio,bus=xhci.0,port=2,audiodev=usbsnd',
+                   # two NUMA nodes, one CPU and half the memory each (numa.rs, ACPI SRAT + SLIT)
+                   '-object', 'memory-backend-ram,id=m0,size=256M', '-object', 'memory-backend-ram,id=m1,size=256M',
+                   '-numa', 'node,nodeid=0,cpus=0,memdev=m0', '-numa', 'node,nodeid=1,cpus=1,memdev=m1',
+                   '-numa', 'dist,src=0,dst=1,val=21') }
         "nvme" { @('-drive', "id=bzdisk,format=raw,file=$image,if=none",
                    '-device', 'nvme,drive=bzdisk,serial=bz0001') }
         "usb"  { @('-drive', "id=bzdisk,format=raw,file=$image,if=none",
@@ -420,8 +424,8 @@ foreach ($media in @("ahci", "nvme", "usb")) {
     Assert-Markers -Log $log -Markers $basic
     if ($media -eq "ahci") {
         Assert-Markers -Log $log -Markers @("MILESTONE: SMP OK (2 CPU(s): 1 AP(s)", "MILESTONE: SMP PERCPU OK",
-            "MILESTONE: USB OK (xhci-pci: xHCI, 4 device(s): 1 hub(s), 1 keyboard(s), 1 mouse", "MILESTONE: USB AUDIO OK (1 output(s)")
-        Write-Host "smoke [ahci]: second CPU started (SMP); USB hub + keyboard + mouse enumerated on xHCI"
+            "MILESTONE: USB OK (xhci-pci: xHCI, 4 device(s): 1 hub(s), 1 keyboard(s), 1 mouse", "MILESTONE: USB AUDIO OK (1 output(s)", "MILESTONE: NUMA OK (2 nodes from the SRAT")
+        Write-Host "smoke [ahci]: second CPU started (SMP); two NUMA nodes; USB hub + keyboard + mouse enumerated on xHCI"
     }
     if ($media -eq "nvme") {
         Assert-Markers -Log $log -Markers @("[hda] input:", "MILESTONE: AUDIO STREAM OK", "MILESTONE: AUDIO CAPTURE OK")
