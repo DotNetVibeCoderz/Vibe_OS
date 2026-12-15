@@ -78,3 +78,14 @@ pub fn take_boot_block_device() -> Option<Box<dyn BlockDevice>> {
     let i = boot_index(&mut devices)?;
     Some(devices.remove(i))
 }
+
+/// Remove and return any registered block device (the ones left once `/disk`
+/// took Buitenzorg's own: `vfs::mount_other_disks`).
+pub fn take_any_block_device() -> Option<Box<dyn BlockDevice>> {
+    let mut devices = BLOCK_DEVICES.lock();
+    if devices.is_empty() {
+        None
+    } else {
+        Some(devices.remove(0))
+    }
+}

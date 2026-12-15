@@ -1,6 +1,7 @@
 //! Virtual filesystem (v0.5 "Dahan"): a mount table over block devices, with
-//! path resolution `/<mount>/<FILE.EXT>`. Backed by the FAT driver today; the
-//! FAT volumes with `JOURNAL.SYS` are journaled (`journal.rs`).
+//! path resolution `/<mount>/<FILE.EXT>`. Each mount is one filesystem of
+//! `fs.rs` (FAT, exFAT, ext2/3/4, NTFS, ISO 9660); FAT volumes with
+//! `JOURNAL.SYS` are journaled (`journal.rs`).
 //!
 //! Paths: `/disk/BATANG.TXT`, `/ram/DAHAN.TXT`, `/disk/APPS/DEMO/A.TXT`
 //! (folders inside a volume, VFAT long names per component, case ignored).
@@ -10,25 +11,34 @@ use spin::Mutex;
 
 use crate::driver::BlockDevice;
 use crate::fat::FatVolume;
+use crate::fs::FileSystem;
 
 pub struct Mount {
     pub name: String,
     pub read_only: bool,
     device: Box<dyn BlockDevice>,
-    volume: FatVolume,
+    volume: Box<dyn FileSystem>,
 }
 
 static MOUNTS: Mutex<Vec<Mount>> = Mutex::new(Vec::new());
 
-/// Mount a FAT volume on `device` at `/name`.
+/// Mount the filesystem on `device` at `/name` (Buitenzorg's own FAT volume
+/// when the device has one, else the first one a driver recognises).
 pub fn mount(name: &str, mut device: Box<dyn BlockDevice>, read_only: bool) -> Result<(), &'static str> {
-    let volume = FatVolume::mount(device.as_mut())?;
+    let volume = crate::fs::probe(device.as_mut())?;
+    attach(name, device, volume, read_only);
+    Ok(())
+}
+
+fn attach(name: &str, device: Box<dyn BlockDevice>, volume: Box<dyn FileSystem>, read_only: bool) {
+    let read_only = read_only || !volume.writable();
     crate::println!(
-        "[vfs] mounted /{} ({}, {}{}) on {}",
+        "[vfs] mounted /{} ({}, {}{}{}) on {}",
         name,
         volume.kind_name(),
         if read_only { "ro" } else { "rw" },
         if volume.journal_capacity().is_some() { ", journaled" } else { "" },
+        volume.label().map(|l| alloc::format!(", \"{}\"", l)).unwrap_or_default(),
         device.name()
     );
     MOUNTS.lock().push(Mount {
@@ -37,7 +47,68 @@ pub fn mount(name: &str, mut device: Box<dyn BlockDevice>, read_only: bool) -> R
         device,
         volume,
     });
-    Ok(())
+}
+
+/// Mount every filesystem on `device`: the first at `/name`, the next at
+/// `/name-2`, `/name-3`, ... (a laptop disk: EFI, Windows, recovery).
+/// Returns the mount names; [`unmount`] of `name` removes them all.
+pub fn mount_all(name: &str, device: Box<dyn BlockDevice>, read_only: bool) -> Result<Vec<String>, &'static str> {
+    let mut names = Vec::new();
+    for (i, (dev, fs)) in crate::fs::split(device).into_iter().enumerate() {
+        let n = if i == 0 { String::from(name) } else { format!("{}-{}", name, i + 1) };
+        attach(&n, dev, fs, read_only);
+        names.push(n);
+    }
+    if names.is_empty() {
+        return Err("no filesystem Buitenzorg knows on the disk (FAT, exFAT, NTFS, ext2/3/4, ISO 9660)");
+    }
+    Ok(names)
+}
+
+/// Mount the disks left in the driver registry once `/disk` is mounted --
+/// other internal disks and USB sticks present at boot -- as `/hd0`,
+/// `/usb0`, ... A USB disk is read-write (FAT / exFAT); an internal disk is
+/// someone's Windows or Linux installation and stays read-only.
+pub fn mount_other_disks() {
+    while let Some(dev) = crate::driver::take_any_block_device() {
+        let usb = dev.name().to_ascii_lowercase().contains("usb");
+        let prefix = if usb { "usb" } else { "hd" };
+        let taken = mounts();
+        let name = (0..32)
+            .map(|n| format!("{}{}", prefix, n))
+            .find(|m| !taken.iter().any(|x| x.trim_start_matches('/') == m || x.trim_start_matches('/').starts_with(&format!("{}-", m))))
+            .unwrap_or_else(|| String::from(prefix));
+        let label = dev.name();
+        if let Err(e) = mount_all(&name, dev, !usb) {
+            crate::println!("[vfs] {}: {}", label, e);
+        }
+    }
+}
+
+/// `/disk  FAT32  rw  journaled` lines for the shell's `mount`.
+pub fn describe() -> Vec<String> {
+    let mut mounts = MOUNTS.lock();
+    let mut out = Vec::new();
+    for m in mounts.iter_mut() {
+        let free = m.volume.free_bytes(m.device.as_mut()).unwrap_or(0);
+        out.push(format!(
+            "/{:<8} {:<9} {}  {:>9} KiB bebas{}{}  ({})",
+            m.name,
+            m.volume.kind_name(),
+            if m.read_only { "ro" } else { "rw" },
+            free / 1024,
+            if m.volume.journal_capacity().is_some() { ", jurnal" } else { "" },
+            m.volume.label().map(|l| format!(", label \"{}\"", l)).unwrap_or_default(),
+            m.device.name()
+        ));
+    }
+    out
+}
+
+/// The filesystem type of the mount `path` lives on (`FAT32`, `NTFS`, ...).
+pub fn kind_of(path: &str) -> Option<&'static str> {
+    let (mount, _) = split_path(path).ok()?;
+    MOUNTS.lock().iter().find(|m| m.name == mount).map(|m| m.volume.kind_name())
 }
 
 /// Split `/mount/FILE.EXT` into (mount, file). A trailing-less mount path
@@ -125,10 +196,7 @@ pub fn remove(path: &str) -> Result<(), &'static str> {
 /// (free bytes, read_only) of the mount `path` lives on.
 pub fn free_space(path: &str) -> Result<(u64, bool), &'static str> {
     let (mount, _) = split_path(path)?;
-    with_mount(mount, |m| {
-        let (clusters, bytes) = m.volume.free_space(m.device.as_mut())?;
-        Ok((clusters * bytes, m.read_only))
-    })
+    with_mount(mount, |m| Ok((m.volume.free_bytes(m.device.as_mut())?, m.read_only)))
 }
 
 /// Names in the folder at `path` (`/disk`, `/disk/APPS`).
@@ -194,13 +262,10 @@ pub fn rename(from: &str, to: &str) -> Result<(), &'static str> {
 /// goes with it. Returns false when there was no such mount.
 pub fn unmount(name: &str) -> bool {
     let mut mounts = MOUNTS.lock();
-    match mounts.iter().position(|m| m.name == name) {
-        Some(i) => {
-            mounts.remove(i);
-            true
-        }
-        None => false,
-    }
+    let before = mounts.len();
+    let sub = format!("{}-", name);
+    mounts.retain(|m| m.name != name && !m.name.starts_with(&sub));
+    mounts.len() != before
 }
 
 pub fn mounts() -> Vec<String> {
@@ -404,7 +469,7 @@ pub fn journal_info(name: &str) -> Option<usize> {
 /// a committed journal transaction is replayed).
 fn remount(name: &str) -> Result<(), &'static str> {
     with_mount(name, |m| {
-        m.volume = FatVolume::mount(m.device.as_mut())?;
+        m.volume = Box::new(FatVolume::mount(m.device.as_mut())?);
         Ok(())
     })
 }

@@ -243,8 +243,8 @@ pub fn poll() {
             (0..16).map(|n| alloc::format!("usb{}", n)).find(|m| !mounts.iter().any(|x| x.trim_start_matches('/') == m)).unwrap_or_else(|| String::from("usb"))
         };
         let disk = Box::new(UsbDisk { controller, device, sectors, name });
-        match crate::vfs::mount(&mount, disk, false) {
-            Ok(()) => {
+        match crate::vfs::mount_all(&mount, disk, false) {
+            Ok(_) => {
                 crate::println!("[kernel] MILESTONE: USB HOTPLUG DISK OK (a disk plugged in after boot is mounted at /{})", mount);
                 crate::notify::post("USB", "Disk USB terpasang", &alloc::format!("dibuka di /{}", mount));
                 HOT_MOUNTS.lock().push((controller, device, mount));

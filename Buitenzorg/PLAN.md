@@ -37,6 +37,7 @@
 | Multi-arch | v1.x | Rimba | ARM64 + RISC-V (QEMU `virt`) + CI matrix | ✅ M0–M5 selesai (2026-11-02) |
 | Raspberry Pi | v1.x | Pucuk | Raspberry Pi 4 & 5 (perangkat keras nyata) | 🟡 R1–R4 + R6 ✓ di Pi 4 fisik (Wi-Fi, audio HDMI/jack, V3D 3D + compute); R5 (Pi 5) menunggu papan |
 | Ragam perangkat | v2.x | Sulur | Ponsel, tablet, TV, jam tangan, HMI/IoT | 🟡 S0–S8 di QEMU (S2, S8 selesai); `boot.img` untuk HP Android siap (2026-12-15); perangkat fisik belum |
+| Sistem berkas | pasca-v1.0 | — | Nama panjang VFAT; exFAT baca-tulis; NTFS, ext2/3/4, ISO 9660 baca; semua partisi MBR/GPT di-mount | ✅ 2026-12-15; sisa: tulis NTFS/ext4, UDF, HFS+/APFS; belum diuji di disk fisik |
 | Grafis C# | pasca-v1.0 | — | System.Drawing, SkiaSharp, Avalonia 11, Al-Qur'an (teks kanan-ke-kiri, tafsir, unduh surah) | ✅ 2026-12-13 (popup Avalonia 2026-12-14, tafsir 2026-12-15); sisa: `LockBits`, `SKPath.Op` |
 
 Legend: ✅ selesai · 🟡 sebagian · 🔜 sedang/berikutnya · ⏳ direncanakan *(status dirapikan 2026-12-14)*
@@ -1641,7 +1642,7 @@ Item yang belum tuntas dan dijadwalkan menyusul (lihat anotasi di [Progress.md](
 - **JIT untuk C# managed** — GC, reflection, LINQ, async, exception sudah ada di dua jalur (RustCLR managed; GC + EH di jalur native bflat sejak 2026-11-21). Yang belum: JIT (RustCLR masih interpreter, ±40 ns/instruksi di host) dan `Reflection.Emit`.
 - **APIC + SMP** — sebagian (2026-11-01): LAPIC BSP (virtual wire), MADT, AP dibangunkan (`SMP OK`); increment 2: GDT/TSS per-AP, timer LAPIC di AP, IPI ping + TLB shootdown, state per-CPU via ID LAPIC (`SMP PERCPU OK`). Increment 3: proses ring-3 paralel di semua core (`SMP SCHED OK`). Increment 4: kernel SMP simetris dengan Big Kernel Lock — syscall & task kernel di semua core (`SMP KERNEL OK`). Increment 5: lock berbutir halus — syscall memori/scheduler/konsol tanpa BKL (`SMP FINELOCK OK`, ×2,25 di 4 CPU). WM/KEY_READ/registry proses/RTC menyusul. I/O APIC ✓ (`IOAPIC OK`). Lock WM dipecah (kanvas per jendela + komposisi dari snapshot); thread paralel dalam satu proses (`SMP THREADS OK`). FS tanpa BKL; syscall dengan interrupt menyala. Proses (spawn/wait), jaringan, paket, audio kini juga tanpa BKL. Sisa di bawah BKL: EXIT/PROC_KILL dan THREAD_CREATE/JOIN.
 - ~~**Driver native NVMe/AHCI/USB & e1000**~~ — ✓ 2026-11-04 (AHCI, NVMe, USB mass storage, e1000, e1000e I219, Realtek, Wi-Fi Intel 8265 + CYW43 Pi).
-- ~~**Filesystem journaled**~~ — ✓ 2026-11-24 (`JOURNAL.SYS`, subfolder ✓ 2026-11-03). Sisa: nama panjang (LFN) saat menulis.
+- ~~**Filesystem journaled**~~ — ✓ 2026-11-24 (`JOURNAL.SYS`, subfolder ✓ 2026-11-03, nama panjang VFAT ✓ 2026-12-15). Sistem berkas lain ✓ 2026-12-15: exFAT baca-tulis; NTFS, ext2/3/4, ISO 9660 baca. Sisa: menulis NTFS/ext4, replay jurnal ext4, UDF, HFS+/APFS.
 - ~~**TCP**~~ — ✓ 2026-11-03 (IPv4) dan 2026-11-25 (IPv6), plus DNS, TLS 1.3, HTTP, WebSocket.
 - ~~**Multi-proses preemptive di ring 3**~~ — ✓ (argv/`wait`, tutup jendela = proses berakhir, reklamasi frame, SMP).
 - **Tiling WM** — belum (yang ada: `tile`/susun jendela sekali jalan). Settings ✓, notifikasi ✓, pipe/redirect shell ✓.

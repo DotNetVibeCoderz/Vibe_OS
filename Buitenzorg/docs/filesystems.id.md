@@ -1,0 +1,173 @@
+# Sistem berkas: FAT, exFAT, NTFS, ext2/3/4, ISO 9660
+
+*English: [filesystems.md](filesystems.md)*
+
+Sejak 2026-12-15 Buitenzorg bisa membuka disk buatan sistem lain, tidak
+hanya volume FAT miliknya sendiri. Contohnya:
+- flashdisk yang diformat Windows, macOS atau kamera;
+- kartu SD dari Raspberry Pi;
+- disk laptop yang juga berisi Windows atau Linux.
+
+Setiap sistem berkas di disk itu mendapat satu mount.
+
+| Sistem berkas | Biasa ditemui di | Baca | Tulis |
+|---|---|---|---|
+| FAT12/16/32 + nama panjang | `/disk`, `/ram`, flashdisk dan kartu kecil, partisi EFI | ya | ya (berjurnal di `/disk`) |
+| **exFAT** | Kartu SDXC (64 GB ke atas), flashdisk besar | ya | **ya** |
+| **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | tidak |
+| **ext2 / ext3 / ext4** | Partisi Linux, partisi root kartu Raspberry Pi OS | ya | tidak |
+| **ISO 9660** (Joliet, Rock Ridge) | Image `.iso`, image hybrid yang ditulis ke flashdisk | ya | tidak |
+
+```sh
+mount                       # semua mount: sistem berkas, mode, ruang bebas
+ls /usb0                    # flashdisk USB pertama
+ls "/hd0-2/Users/Kang Fadhil/Documents"   # drive C: Windows di disk laptop
+cp "/hd0-2/Users/Kang Fadhil/Documents/Laporan.docx" /disk/
+```
+
+## Nama mount
+
+- **`/disk`** selalu volume FAT Buitenzorg sendiri (yang berisi
+  `BZDISK.ID`). Tidak ada disk lain yang di-mount di sana.
+- **`/usbN`** adalah disk USB, baik yang terpasang saat boot maupun yang
+  dicolok belakangan. FAT dan exFAT di dalamnya bisa ditulisi.
+- **`/hdN`** adalah disk internal lain (SATA, NVMe, disk virtual kedua).
+  **Selalu baca-saja**, karena isinya instalasi Windows atau Linux milik
+  seseorang.
+- Disk dengan beberapa sistem berkas mendapat satu mount per sistem berkas:
+  - yang pertama `/hd0`, berikutnya `/hd0-2`, `/hd0-3`, dan seterusnya,
+    mengikuti urutan tabel partisi;
+  - partisi yang tidak dikenali driver mana pun (Microsoft reserved, swap,
+    BitLocker) tidak di-mount dan tidak diberi nomor;
+  - disk laptop Windows biasanya menjadi `/hd0` (EFI, FAT32), `/hd0-2`
+    (`C:`, NTFS) dan `/hd0-3` (recovery). Jalankan `mount` untuk melihat
+    mana yang mana.
+- Saat disk USB dicabut, semua mount-nya ikut dilepas.
+
+Tabel partisi yang dibaca adalah MBR (hanya partisi primer, partisi
+extended/logical tidak diikuti) dan GPT. Disk tanpa tabel partisi dianggap
+satu volume, misalnya "superfloppy", stik exFAT atau ext4 polos, atau image
+ISO.
+
+## Yang dikerjakan tiap driver
+
+**exFAT** (`kernel/bzkernel/src/exfat.rs`, mengikuti spesifikasi yang
+diterbitkan Microsoft) membaca dan menulis:
+- file berukuran berapa pun (tanpa batas 4 GB);
+- folder yang bisa membesar;
+- nama sampai 255 karakter UTF-16, dibandingkan lewat tabel huruf besar
+  (up-case table) milik volume.
+
+Urutan sebuah penulisan:
+1. data;
+2. rantai FAT;
+3. bitmap alokasi;
+4. set entri direktori;
+5. terakhir, cluster lama dibebaskan.
+
+Kalau terjadi crash, paling buruk ada ruang kosong yang hilang. Entri tidak
+pernah menunjuk ke data yang belum tertulis. exFAT memang tidak punya jurnal.
+Flashdisk yang tercabut saat sedang ditulis bisa diperbaiki dengan
+`fsck.exfat` atau `chkdsk`.
+
+**NTFS** (`ntfs.rs`) membaca:
+- Master File Table, dengan perbaikan update-sequence-nya;
+- atribut resident dan non-resident;
+- run sparse;
+- `$ATTRIBUTE_LIST` (untuk file yang sangat terfragmentasi);
+- folder, lewat indeks `$I30`.
+
+Alias DOS 8.3 dan file metadata (`$MFT`, `$LogFile`, dan lainnya) tidak
+ditampilkan. **File terkompresi dan file terenkripsi (EFS) tidak bisa
+dibaca**, dan volume BitLocker sama sekali tidak dikenali. Ukuran file di
+daftar folder diambil dari indeks folder, yang kadang terlambat diperbarui
+Windows. `stat` dan pembacaan file memakai catatan milik file itu sendiri,
+jadi hasilnya selalu akurat.
+
+**ext2/3/4** (`ext4.rs`) membaca:
+- extent tree dan block map gaya lama;
+- nomor blok 64-bit, flex group dan META_BG;
+- hole dan extent yang belum diinisialisasi (terbaca sebagai nol);
+- folder htree (dibaca linear) dan inline data.
+
+Nama dicocokkan persis dulu, baru tanpa membedakan huruf besar-kecil.
+Jurnal yang masih menyimpan transaksi belum dipulihkan tidak diputar ulang.
+Akibatnya, apa yang sudah di-commit Linux tetapi belum ditulis ke tempatnya
+tidak terlihat, dan log mencatat hal ini. Folder `lost+found` disembunyikan.
+
+**ISO 9660** (`iso9660.rs`) memakai nama dengan urutan prioritas:
+1. nama Joliet (Unicode, 64 karakter);
+2. tanpa Joliet, nama `NM` Rock Ridge;
+3. tanpa keduanya, nama ISO polos tanpa akhiran `;1`.
+
+**Kenapa NTFS dan ext4 baca-saja.** Penulis untuk keduanya harus menjaga
+jurnal atau log, indeks B-tree dan checksum agar tetap konsisten dengan yang
+diharapkan Windows atau Linux. Satu kesalahan di situ bisa merusak sistem
+operasi orang lain. Sebagai gantinya, salin file ke `/disk` atau ke
+flashdisk FAT/exFAT.
+
+## Untuk program
+
+API tidak berubah. Panggilan berikut bekerja sama di semua mount:
+- `FS_LIST` dan `FS_LIST_LONG` (`FS_LIST` dengan path kosong mendaftar
+  mount);
+- `FS_READ` dan `FS_READ_AT`;
+- `FS_OP stat`;
+- `System.IO.File`.
+
+Menulis ke mount baca-saja gagal dengan pesan "mount is read-only".
+`FS_OP stat` melaporkan ukuran file di atas 4 GB secara penuh (`u64`).
+
+Di dalam kernel:
+- setiap driver mengimplementasikan `fs::FileSystem` (list, stat, baca
+  rentang, plus operasi tulis bagi driver yang bisa menulis);
+- `fs::probe` memilih driver untuk sebuah perangkat;
+- `fs::split` membuat satu perangkat `Slice` per partisi;
+- `vfs::mount_all` me-mount semuanya;
+- `vfs::mount_other_disks` melakukan hal yang sama untuk setiap disk yang
+  tersisa saat boot.
+
+## Pengujian
+
+`fs::self_test` berjalan di setiap boot self-test pada ketiga arsitektur
+(`MILESTONE: FILESYSTEMS OK`, ada di semua daftar smoke test).
+
+Image ujinya dibuat dengan **alat asli Linux**: `mkfs.ext2`, `mkfs.ext4`,
+`mkfs.exfat`, `mkntfs` dengan `ntfs-3g`, dan `xorriso`.
+- `scripts/make-fs-test-images.py` mem-boot Alpine Linux di QEMU, membuat
+  image-image itu, lalu memeriksanya dengan `fsck`.
+- Hasilnya disimpan terkompresi di `kernel/bzkernel/testdata/fs/*.SPZ`.
+- bzimage menaruhnya di `/disk/FSTEST`.
+
+Yang diuji:
+- **Baca:**
+  - folder bersarang, nama panjang dan nama Unicode;
+  - folder berisi 150 file;
+  - file 200000 byte beserta sebagian rentangnya;
+  - file kosong dan file ber-hole.
+- **Baca-saja:** penulisan ke driver baca-saja harus ditolak.
+- **Tulis exFAT:**
+  - menimpa file;
+  - menambah data melewati batas cluster;
+  - folder berisi 41 entri;
+  - memindah file;
+  - ganti nama yang hanya mengubah huruf besar-kecil;
+  - volume dibuka ulang, lalu dicek bahwa tidak ada cluster yang bocor.
+- **Dua partisi:** disk berisi ext2 + exFAT di-mount lewat VFS sebagai
+  `/fstest` dan `/fstest-2`.
+
+Penulis exFAT juga diuji dari arah sebaliknya:
+1. Buitenzorg menulis ke flashdisk lewat USB: membuat folder, menyalin file
+   1 MB, memindah, mengganti nama, menambah isi dan menghapus.
+2. `fsck.exfat` Linux menyatakan flashdisk itu bersih.
+3. Driver exFAT Linux membaca kembali setiap file, sama persis byte demi
+   byte.
+
+Belum dikerjakan:
+- menulis NTFS dan ext4;
+- replay jurnal ext4;
+- kompresi NTFS;
+- UDF (DVD/Blu-ray);
+- HFS+/APFS (disk Mac);
+- Btrfs/XFS;
+- partisi extended.

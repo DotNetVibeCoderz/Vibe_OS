@@ -108,3 +108,36 @@ impl BlockDevice for InitrdDisk {
         Ok(())
     }
 }
+
+impl RamDisk {
+    /// A ramdisk holding a sparse image (`BZSPARSE`: total size u64, chunk
+    /// size u32, chunk count u32, then per chunk its index u32 + bytes) --
+    /// how the filesystem test images travel on /disk/FSTEST.
+    pub fn from_sparse(name: &str, raw: &[u8]) -> Result<Self, &'static str> {
+        if raw.len() < 24 || &raw[..8] != b"BZSPARSE" {
+            return Err("not a sparse image");
+        }
+        let total = u64::from_le_bytes(raw[8..16].try_into().unwrap()) as usize;
+        let chunk = u32::from_le_bytes(raw[16..20].try_into().unwrap()) as usize;
+        let count = u32::from_le_bytes(raw[20..24].try_into().unwrap()) as usize;
+        if total % SECTOR_SIZE != 0 || total > 64 * 1024 * 1024 || chunk == 0 || raw.len() < 24 + count * (4 + chunk) {
+            return Err("bad sparse image");
+        }
+        let mut data = vec![0u8; total];
+        for i in 0..count {
+            let at = 24 + i * (4 + chunk);
+            let idx = u32::from_le_bytes(raw[at..at + 4].try_into().unwrap()) as usize;
+            let end = ((idx + 1) * chunk).min(total);
+            if idx * chunk >= total {
+                return Err("bad sparse chunk");
+            }
+            data[idx * chunk..end].copy_from_slice(&raw[at + 4..at + 4 + end - idx * chunk]);
+        }
+        Ok(Self { name: String::from(name), data })
+    }
+
+    /// The bytes of the disk (tests compare and copy whole images).
+    pub fn bytes(&self) -> &[u8] {
+        &self.data
+    }
+}

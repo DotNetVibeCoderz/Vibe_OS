@@ -74,7 +74,7 @@ pub enum Dir {
 pub struct DirEntry {
     pub name: String,
     pub is_dir: bool,
-    pub size: u32,
+    pub size: u64,
     pub cluster: u32,
     /// FAT date / time words of the last change.
     pub date: u16,
@@ -85,7 +85,7 @@ fn parse_entry(e: &[u8]) -> DirEntry {
     DirEntry {
         name: decode_83(&e[..11]),
         is_dir: e[11] & 0x10 != 0,
-        size: u32_at(e, 28) as u32,
+        size: u32_at(e, 28),
         cluster: (u16_at(e, 20) as u32) << 16 | u16_at(e, 26) as u32,
         date: u16_at(e, 24) as u16,
         time: u16_at(e, 22) as u16,
@@ -125,6 +125,14 @@ impl FatVolume {
             }
         }
         let mut vol = first.ok_or("no FAT volume found on device")?;
+        vol.attach_journal(dev);
+        Ok(vol)
+    }
+
+    /// Mount the FAT volume whose boot sector is at `start` (a partition
+    /// the caller already found).
+    pub fn mount_at(dev: &mut dyn BlockDevice, start: u64) -> Result<Self, &'static str> {
+        let mut vol = Self::parse_vbr(dev, start)?;
         vol.attach_journal(dev);
         Ok(vol)
     }
@@ -1510,7 +1518,7 @@ impl FatVolume {
 }
 
 /// Current CMOS time as FAT (time, date) words.
-fn fat_timestamp() -> (u16, u16) {
+pub fn fat_timestamp() -> (u16, u16) {
     let (year, month, day, hour, min, sec) = crate::clock::now();
     let time = (hour as u16) << 11 | (min as u16) << 5 | (sec as u16) / 2;
     let date = (year.saturating_sub(1980) & 0x7F) << 9 | (month as u16) << 5 | day as u16;

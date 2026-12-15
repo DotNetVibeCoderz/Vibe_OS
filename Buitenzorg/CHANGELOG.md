@@ -13,6 +13,26 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Other filesystems (2026-12-15)
+
+#### Added
+
+- **exFAT, read and write.** SDXC cards and large USB sticks now mount.
+  Files of any size (no 4 GB limit) and names of up to 255 characters.
+- **NTFS, ext2/3/4 and ISO 9660 (Joliet, Rock Ridge), read-only.**
+  Windows drives, Linux partitions and `.iso` images can now be opened.
+- **Every partition of a disk is mounted**, from MBR or GPT:
+  `/usb0`, `/usb0-2`, ... for USB disks, `/hd0`, `/hd0-2`, ... for other
+  internal disks, which stay read-only. Disks present at boot are mounted
+  too, not only USB sticks plugged in later.
+- Shell `mount` lists each mount's filesystem, mode, free space and label.
+- Guide: `docs/filesystems.md`.
+
+#### Changed
+
+- File sizes in the kernel are 64-bit, so `FS_OP stat` reports files above
+  4 GB in full.
+
 ### Long file names (2026-12-15)
 
 #### Added

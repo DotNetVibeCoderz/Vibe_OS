@@ -324,7 +324,7 @@ GC/heap/BCL.)
 - [x] **Tema visual ✓ (enhance tampilan):** kontrol pakai primitif Drawing baru — Button (rounded + gradient vertikal + drop shadow + hover/pressed), Border (CornerRadius + Shadow opsional), ProgressBar/Slider (pill rounded + gradient, thumb AA), CheckBox (kotak rounded), RadioButton (lingkaran AA), ComboBox (header rounded gradient)
 - [x] Data-binding + MVVM (INotifyPropertyChanged/Command) -- `Buitenzorg.UI` `ObservableObject`/`RelayCommand`/`Bind` · styles/templates + theme engine · markup XAML-like (opsional)
 - [~] **Rendering ✓ (dasar):** compositor software — seluruh tree dirender ke Bitmap via Buitenzorg.Drawing (rounded/gradient/shadow/AA), blit 1-syscall (`UIHost` + popup pass); dirty-region/double-buffer/animasi 60fps menyusul
-- [ ] Akselerasi GPU via compute/GPU API (`compute.rs` `Backend::Gpu`), fallback CPU — lightweight & high-performance
+- [~] Akselerasi GPU via compute/GPU API (`compute.rs` `Backend::Gpu`), fallback CPU — lightweight & high-performance. *Backend V3D di Pi 4 terverifikasi (`COMPUTE GPU OK`, 2026-11-24); referensi CPU di semua kernel. Sisa: backend Intel / virgl.*
 - [x] Verifikasi: `ui.cs` — window 1 (StackPanel + Menu/Slider/ListBox/Radio/TextBox/Button/CheckBox/ProgressBar, layout, event mouse, cek Grid + pixel) + window 2 "Lanjutan" (ComboBox open+pick, TabControl switch, TreeView expand+select, ScrollViewer scroll, DataGrid pilih baris, RadioGroup) → `MILESTONE: UI OK` (4-media); screenshot `docs/img/desktop-ui.png`
 
 🔊 Subsistem audio OS
@@ -450,7 +450,7 @@ Rencana lengkap + urutan fase: [PLAN.md §Multimedia, Internet, Game & Hiburan](
   - [x] **Event keyboard tekan/lepas + status tombol** ✓ (2026-11-08): syscall `KEY_EVENT` (59) / `KEY_STATE` (60) dari scancode mentah semua keyboard, `MILESTONE: KEY EVENTS OK` · [x] **mouse relatif / pointer lock** (`WIN_CTL POINTER_LOCK` 7, event `RELATIVE` 7, kursor disembunyikan + ditarik ke tengah; `Window.SetPointerLock`, Ruang 3D tombol M; 2026-11-24)
   - [~] Stack USB xHCI + HID keyboard/mouse + mass storage ✓ · [x] **hot-plug** (port root + hub, flashdisk di `/usb0`, `lsusb`, smoke `[hotplug]`, 2026-11-19) · [x] **gamepad** (HID report descriptor generik + XInput Xbox 360 → kode tombol standar `PadA..PadRight` sebagai event key; `MILESTONE: GAMEPAD OK` lewat descriptor/report contoh -- QEMU tak punya model gamepad, belum diuji pada pad sungguhan; 2026-11-20) · [ ] UVC webcam · [x] **audio USB** (USB Audio Class 1 keluaran isochronous 48 kHz stereo 16-bit di xHCI, jadi keluaran mixer bila PC tak punya kartu lain; `USB AUDIO OK`, terverifikasi di QEMU `usb-audio`, belum di perangkat keras; 2026-11-25)
   - [x] Storage AHCI/NVMe/USB + FS tulis persisten untuk media & aset game
-  - [ ] Float/SIMD di ring-3 teruji (SSE/AVX untuk decoder & 3D)
+  - [~] Float/SIMD di ring-3 teruji (SSE/AVX untuk decoder & 3D). *SSE2 hard-float di clrhost x86 (target `x86_64-bz-user.json`, 2026-11-29) dan FP/SIMD di ARM64/RISC-V dipakai decoder audio/video, LLM dan 3D. Sisa: AVX, SIMD eksplisit.*
 - **Multimedia**
   - [x] `Buitenzorg.Media`: pipeline demux→decode→render (`Movie`, `Compressed`, `Picture`), jam media (A/V sync mengikuti posisi audio mixer di `mvideo`), `MediaPlayer`, media key (`MILESTONE: MEDIA KEYS OK`)
   - [x] **Mixer software multi-stream + volume per-app + resampling** ✓ (2026-11-08): `mixer.rs`, syscall `AUDIO_WRITE` (62) / `AUDIO_APP_VOLUME` (63), shell `mixer`, `MILESTONE: MIXER OK` + `AUDIO STREAM OK` (PC) · [x] **streaming di ARM64/RISC-V** lewat virtio-snd (cincin TX 8 periode, `MILESTONE: VIRTIO SND STREAM OK`, 2026-11-20) · [x] Pi (DMA ke PWM jack + HDMI0, `pi_stream.rs`; terverifikasi di papan 2026-11-24)
@@ -601,6 +601,24 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - bidi campuran dalam satu paragraf (kata Latin di tengah teks Arab);
   - tajwid berwarna.
 
+## 2026-12-15 — Sistem berkas lain: exFAT, NTFS, ext2/3/4, ISO 9660
+- [x] **Lapisan `fs::FileSystem`:**
+  - VFS kini memegang satu sistem berkas per mount;
+  - `fs::probe` memilih drivernya;
+  - partisi MBR/GPT dibaca, `fs::Slice` membagi satu disk ke beberapa mount;
+  - `vfs::mount_all` (`/usb0`, `/usb0-2`, ...) dan `vfs::mount_other_disks` saat boot (`/hdN` selalu baca-saja);
+  - shell `mount`;
+  - `DirEntry.size` kini 64-bit.
+- [x] **exFAT baca + tulis** (`exfat.rs`): up-case table, bitmap alokasi, set entri dengan checksum + hash nama, folder yang membesar, stream NoFatChain diubah ke rantai FAT saat diperpanjang.
+- [x] **NTFS baca** (`ntfs.rs`): MFT + fix-up, run list (sparse), `$ATTRIBUTE_LIST`, indeks `$I30`. Tidak membaca file terkompresi/terenkripsi.
+- [x] **ext2/3/4 baca** (`ext4.rs`): extent tree, block map, 64bit, META_BG, inline data, folder htree.
+- [x] **ISO 9660 baca** (`iso9660.rs`): Joliet, Rock Ridge `NM`, image hybrid.
+- [x] **Uji:**
+  - `MILESTONE: FILESYSTEMS OK` di ketiga kernel, di semua daftar smoke;
+  - image dibuat alat asli Linux di Alpine/QEMU (`scripts/make-fs-test-images.py`, `testdata/fs/*.SPZ`);
+  - tulisan exFAT Buitenzorg ke flashdisk USB diperiksa `fsck.exfat` Linux: bersih, isi sama byte demi byte.
+- [ ] **Belum:** menulis NTFS/ext4, replay jurnal ext4, kompresi NTFS, UDF, HFS+/APFS, partisi extended. Belum dicoba di disk fisik.
+
 ## 2026-12-15 — Nama berkas panjang (VFAT)
 - [x] **`fat.rs` VFAT:** slot nama panjang dibaca dan ditulis, dengan nama pendek `~N` gaya Windows, checksum, dan nama sampai 255 karakter UTF-16.
   - Pencarian tidak peka huruf besar-kecil dan cocok dengan nama panjang maupun pendek.
@@ -616,7 +634,7 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - `MILESTONE: LONG NAMES OK` di ketiga kernel;
   - interoperabilitas dua arah dengan crate `fatfs`;
   - Berkas 25 cek dan Studio 29 cek di .NET.
-- [ ] **Belum (tetap 8.3):** nama di dalam paket `.bzpkg`, skrip `$PATH`, `APPDATA/<NAMA8>`, dan aturan DLL clrhost. exFAT dan ext2/4 belum ada.
+- [ ] **Belum (tetap 8.3):** nama di dalam paket `.bzpkg`, skrip `$PATH`, `APPDATA/<NAMA8>`, dan aturan DLL clrhost. (exFAT dan ext2/4: lihat bagian di atas.)
 
 ## 2026-12-15 — HP Android (boot.img) + tafsir Al-Qur'an
 - [x] **Boot dari bootloader HP (Sulur):** kernel ARM64 di luar Pi kini memakai:

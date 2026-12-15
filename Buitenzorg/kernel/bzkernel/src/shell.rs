@@ -136,7 +136,7 @@ pub fn command_names() -> Vec<&'static str> {
 }
 
 const LEGACY_COMMANDS: &[&str] = &[
-    "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts",
+    "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount",
     "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "shutdown", "restart", "sleep", "bz",
@@ -1216,7 +1216,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "clear" | "cls" => (Vec::new(), Effect::Clear),
         "ver" | "uname" => (vec![version()], Effect::None),
         "about" | "credits" => (about(), Effect::None),
-        "mounts" => (vfs::mounts(), Effect::None),
+        "mounts" | "mount" => (vfs::describe(), Effect::None),
         "dmesg" | "log" => (dmesg(args.first().copied()), Effect::None),
         "lspci" => (lspci(), Effect::None),
         "lsusb" => (crate::usb::describe(), Effect::None),

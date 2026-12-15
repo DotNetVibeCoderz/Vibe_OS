@@ -36,6 +36,11 @@ mod desktop;
 mod driver;
 mod elf;
 mod fat;
+mod fs;
+mod exfat;
+mod ext4;
+mod ntfs;
+mod iso9660;
 mod journal;
 mod framebuffer;
 mod gfx;
@@ -477,7 +482,11 @@ fn boot_background() {
             // first: on a PC booted from a USB stick /disk lives there, and
             // the wallpaper, icons and everything else come from /disk
             usb::init_pci();
-            if !vfs::mounts().iter().any(|m| m == "/disk" || m == "disk") && mount_disk_volume() {
+            let first = !vfs::mounts().iter().any(|m| m == "/disk" || m == "disk") && mount_disk_volume();
+            // every other disk: USB sticks (exFAT, FAT), Windows (NTFS) and
+            // Linux (ext4) partitions, CD images
+            vfs::mount_other_disks();
+            if first {
                 clock::load();
                 device::init(None);
                 handheld::init(None);
@@ -2138,6 +2147,10 @@ fn dahan_demo() {
     match vfs::long_name_self_test("/ram") {
         Ok(s) => println!("[kernel] MILESTONE: LONG NAMES OK ({})", s),
         Err(e) => println!("[kernel] long-name self-test FAILED: {}", e),
+    }
+    match fs::self_test() {
+        Ok(s) => println!("[kernel] MILESTONE: FILESYSTEMS OK ({})", s),
+        Err(e) => println!("[kernel] filesystem self-test FAILED: {}", e),
     }
     match vfs::folder_self_test("/ram") {
         Ok(s) => println!("[kernel] MILESTONE: FOLDERS OK ({})", s),

@@ -696,6 +696,22 @@ fn main() {
         }
     }
 
+    // filesystem test images (fs.rs self-test: /disk/FSTEST/*.SPI = sparse
+    // copies of ext2 / ext4 / exFAT / NTFS / ISO 9660 images made by Linux's
+    // own mkfs tools, scripts/make-fs-test-images.py; zlib-compressed in git)
+    let fstest = manifest_dir().join("..").join("bzkernel").join("testdata").join("fs");
+    println!("cargo:rerun-if-changed={}", fstest.display());
+    if let Ok(dir) = std::fs::read_dir(&fstest) {
+        for e in dir.flatten() {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            if let Some(stem) = name.strip_suffix(".spz") {
+                let packed = std::fs::read(e.path()).expect("read a test image");
+                let bytes = miniz_oxide::inflate::decompress_to_vec_zlib(&packed).expect("inflate a test image");
+                add_file(&mut builder, &mut files, format!("fstest/{}.spi", stem).into(), bytes);
+            }
+        }
+    }
+
     // sample shell packages (shellpack.rs: /disk/SHELLS/*.SHL)
     let shells = manifest_dir().join("..").join("..").join("assets").join("shells");
     println!("cargo:rerun-if-changed={}", shells.display());

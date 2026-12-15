@@ -36,6 +36,11 @@ mod driver;
 mod dtb;
 mod elf;
 mod fat;
+mod fs;
+mod exfat;
+mod ext4;
+mod ntfs;
+mod iso9660;
 mod journal;
 mod framebuffer;
 mod gfx;
@@ -246,6 +251,10 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         match vfs::long_name_self_test("/disk") {
             Ok(s) => println!("[kernel] MILESTONE: LONG NAMES OK ({})", s),
             Err(e) => println!("[kernel] long-name self-test FAILED: {}", e),
+        }
+        match fs::self_test() {
+            Ok(s) => println!("[kernel] MILESTONE: FILESYSTEMS OK ({})", s),
+            Err(e) => println!("[kernel] filesystem self-test FAILED: {}", e),
         }
         match vfs::folder_self_test("/disk") {
             Ok(s) => println!("[kernel] MILESTONE: FOLDERS OK ({})", s),
@@ -927,6 +936,7 @@ fn storage_self_test() {
         println!("[riscv] storage: mount /disk failed: {}", e);
         return;
     }
+    vfs::mount_other_disks();
     if !bootmode::selftest() {
         return;
     }
