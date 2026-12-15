@@ -78,6 +78,33 @@ Qur'an, typically about 0.1 s per request. The device needs a network
 connection (Ethernet or Wi-Fi). Every ayah you have heard is kept in
 `/disk/APPDATA/MQURAN/AUDIO/<reciter>/`, so it plays again offline.
 
+**A whole surah for offline listening:** the Aa sheet's Qari section has
+**Unduh murattal &lt;surah&gt;**. It fetches every ayah of the surah in view for
+the chosen reciter on a background thread. A gold line shows the progress;
+tap the button again to cancel. Ayahs already heard are skipped. When the
+download is complete, the index shows "offline" under that surah.
+**Hapus rekaman** removes those files again.
+
+## Tafsir
+
+The fourth button on each ayah (the book), or the **T** key for the ayah at
+the top of the page, opens the commentary in the sheet. The sheet shows the
+ayah, its translation, the edition and the text, with buttons for the ayah
+before and after; those buttons cross into the next or previous surah.
+Three editions are offered:
+
+| Edition | Author | Language |
+|---|---|---|
+| Tafsir Jalalayn | Jalaluddin al-Mahalli and Jalaluddin as-Suyuti | Indonesian |
+| Tafsir al-Muntakhab | Quraish Shihab and team | Indonesian |
+| Tafsir al-Muyassar | King Fahd Complex | Arabic |
+
+Like the translations, the commentary is not shipped. It comes from
+`api.alquran.cloud`, one surah per request, and is kept in
+`/disk/APPDATA/MQURAN/TAFSIR/<edition>/NNN.TXT`. A surah you have opened once
+reads offline afterwards. With no network and no copy, the sheet says so and
+offers **Coba lagi**. The chosen edition is saved in `QURAN.CFG`.
+
 ## Storage
 
 The book is read-only, so plain files indexed in memory beat a database here.
@@ -93,7 +120,8 @@ SQL engine to an interpreted runtime for no gain.
 | `/disk/QURAN/*.TTF` | Scheherazade New, Amiri Quran, Noto Naskh Arabic (OFL) |
 | `/disk/APPDATA/MQURAN/ID.TXT`, `EN.TXT` | translations, downloaded from tanzil.net |
 | `/disk/APPDATA/MQURAN/QURAN.CFG` | settings, last ayah read, bookmarks |
-| `/disk/APPDATA/MQURAN/AUDIO/` | recitations already heard |
+| `/disk/APPDATA/MQURAN/AUDIO/` | recitations already heard or downloaded (`S###.OK` marks a whole surah) |
+| `/disk/APPDATA/MQURAN/TAFSIR/` | commentary already opened, one file per surah and edition |
 
 Sources and terms are listed in [assets/quran/README.md](../assets/quran/README.md).
 The translations are not shipped with the OS: Tanzil offers them for
@@ -120,15 +148,18 @@ first start).
   Naskh.
 
 Start-up options (handy for links and screenshots): `--open 2:255`,
-`--theme light|dark`, `--search TEXT`, `--sheet`, `--reciters`, `--play`,
+`--theme light|dark`, `--search TEXT`, `--sheet`, `--reciters`, `--tafsir 2:255`, `--play`,
 `--size W H`.
 
 **Self-test**: `run mquran --selftest`, also part of
-`managed --selftest all`. It runs 29 checks: data, search (address, name,
+`managed --selftest all`. It runs 40 checks: data, search (address, name,
 Arabic with and without marks, translation), translations and recitation from
 a local test server, the reader, the index, bookmarks, copy, settings, a
 restart, the pictures, a recitation that moves to the next ayah on its own,
-and the narrow layout. It passes on .NET (`dotnet MQuran.dll --selftest`),
-on RustCLR (`rustnet run MQuran.dll -- --selftest`, about 4 s) and on the device.
+a whole-surah download (complete, cancelled, deleted, remembered after a
+restart), the three tafsir editions (JSON escapes, Arabic, the next ayah
+from the cache, offline, the error shown with no network), and the narrow
+layout. It passes on .NET (`dotnet MQuran.dll --selftest`), on RustCLR
+(`rustnet run MQuran.dll -- --selftest`, about 8 s) and on the device.
 
 *Buitenzorg OS is made by Gravicode Studios, led by Kang Fadhil.*

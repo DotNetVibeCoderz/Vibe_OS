@@ -336,6 +336,58 @@ fn limine_image_with(efi_name: &str, limine: &std::path::Path, kernel: &std::pat
     Ok(true)
 }
 
+/// A disk image with one FAT partition (MBR, like the Limine images) holding
+/// `files` and nothing to boot: the phone's /disk, carried as a ramdisk.
+/// Sized to the content + 25 % + 8 MiB of room, in whole MiB.
+fn fat_disk_image(files: &[(String, Vec<u8>)], out: &std::path::Path) -> std::io::Result<bool> {
+    use std::io::{Read, Seek, SeekFrom, Write};
+    let content: u64 = files.iter().map(|(_, b)| b.len() as u64 + 4096).sum();
+    let part_mib = (content * 5 / 4).div_ceil(1 << 20) + 8;
+    const START_LBA: u64 = 2048;
+    let part_bytes = part_mib << 20;
+    let part_path = out.with_extension("part");
+    {
+        let mut f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&part_path)?;
+        f.set_len(part_bytes)?;
+        fatfs::format_volume(&mut f, fatfs::FormatVolumeOptions::new().volume_label(*b"BUITENZORG "))?;
+        let fs = fatfs::FileSystem::new(&mut f, fatfs::FsOptions::new())?;
+        let root = fs.root_dir();
+        for (name, bytes) in files {
+            let (dir, file) = match name.split_once('/') {
+                Some((d, f)) => (Some(d.to_uppercase()), f.to_uppercase()),
+                None => (None, name.to_uppercase()),
+            };
+            let d = match dir {
+                Some(d) => match root.open_dir(&d) {
+                    Ok(x) => x,
+                    Err(_) => root.create_dir(&d)?,
+                },
+                None => root.clone(),
+            };
+            let mut fh = d.create_file(&file)?;
+            fh.truncate()?;
+            fh.write_all(bytes)?;
+        }
+    }
+    let mut part = Vec::new();
+    std::fs::File::open(&part_path)?.read_to_end(&mut part)?;
+    std::fs::remove_file(&part_path)?;
+    let mut mbr = [0u8; 512];
+    let e = &mut mbr[446..462];
+    e[1..4].copy_from_slice(&[0xFE, 0xFF, 0xFF]);
+    e[4] = 0x0C;
+    e[5..8].copy_from_slice(&[0xFE, 0xFF, 0xFF]);
+    e[8..12].copy_from_slice(&(START_LBA as u32).to_le_bytes());
+    e[12..16].copy_from_slice(&((part_bytes / 512) as u32).to_le_bytes());
+    mbr[510] = 0x55;
+    mbr[511] = 0xAA;
+    let mut disk = std::fs::File::create(out)?;
+    disk.write_all(&mbr)?;
+    disk.seek(SeekFrom::Start(START_LBA * 512))?;
+    disk.write_all(&part)?;
+    Ok(true)
+}
+
 /// Flatten a static ELF64 into the memory image of its PT_LOAD segments:
 /// the first byte is the lowest load address.
 fn flatten_elf(elf: &[u8]) -> Option<Vec<u8>> {
@@ -979,6 +1031,22 @@ fn main() {
         _ => false,
     };
     println!("cargo:rustc-env=RPI4_IMAGE={}", if rpi_ok { rpi_path.display().to_string() } else { String::new() });
+
+    // Phones (Android boot.img): the /disk files as a bare FAT image, which
+    // `bzimage bootimg` packs as the boot image's ramdisk -- a phone has no
+    // storage driver yet, so /disk lives in RAM. DOOM's 29 MB WAD and the
+    // Pi's Wi-Fi firmware stay out: a fastboot download is held in RAM too.
+    let phone_files: Vec<(String, Vec<u8>)> = arm_files
+        .iter()
+        .filter(|(n, _)| {
+            let n = n.to_uppercase();
+            !n.starts_with("WIFI/") && n != "DOOM.WAD" && n != "DOOM.ELF"
+        })
+        .cloned()
+        .collect();
+    let phone_path = out_dir.join("buitenzorg-phone-disk.img");
+    let phone_ok = arm_kernel.exists() && fat_disk_image(&phone_files, &phone_path).unwrap_or(false);
+    println!("cargo:rustc-env=PHONE_DISK={}", if phone_ok { phone_path.display().to_string() } else { String::new() });
 
     // Multi-arch M4: the RISC-V kernel (riscv64imac-unknown-none-elf) on a
     // Limine image for QEMU `virt` + OpenSBI + edk2. Optional. The /disk

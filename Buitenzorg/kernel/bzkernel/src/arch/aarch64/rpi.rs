@@ -44,7 +44,7 @@ const PHYS_OFFSET: u64 = 0xffff_8000_0000_0000;
 /// Peripherals (and the top of what the tables map as RAM).
 const RAM_TOP: u64 = 0xFC00_0000;
 
-const TABLES: usize = 8;
+const TABLES: usize = 10;
 /// Where the framebuffer is mapped Normal non-cacheable (TTBR1 root entry 257).
 const FB_WINDOW: u64 = 0xffff_8080_0000_0000;
 /// Physical address of the mailbox framebuffer (0 = none): the V3D copies frames into it.
@@ -330,9 +330,30 @@ extern "C" fn bz_rpi_main(dtb: u64, phys: u64) -> ! {
     let total = unsafe { crate::dtb::total_size(blob) } as u64;
     let (dtb_lo, dtb_hi) = (dtb & !0xFFF, (dtb + total + 0xFFF) & !0xFFF);
 
+    // A phone's bootloader (lk2nd, ABL) or U-Boot may leave the display
+    // running and say so with a `simple-framebuffer` node; its memory, the
+    // initial ramdisk (a boot.img's /disk) and `/reserved-memory` are kept
+    // out of the frame allocator.
+    let extras = if pi { None } else { Some(unsafe { crate::dtb::scan_boot_extras(blob) }) };
+    let mut simplefb = None;
+    if let Some(x) = &extras {
+        if let Some(f) = x.framebuffer {
+            simplefb = map_framebuffer_bpp(f.base, f.size, f.width, f.height, f.stride, f.bpp, if f.rgb { 1 } else { 0 });
+            if simplefb.is_some() {
+                SIMPLEFB.store(f.base, core::sync::atomic::Ordering::Relaxed);
+                info.framebuffer = simplefb;
+            }
+        }
+        if let Some((s, e)) = x.initrd {
+            INITRD_START.store(s, core::sync::atomic::Ordering::Relaxed);
+            INITRD_END.store(e, core::sync::atomic::Ordering::Relaxed);
+        }
+        unmap_nomap(x.reserved(), phys, image_end, dtb_lo, dtb_hi);
+    }
+
     // QEMU's ramfb (an Image boot has no firmware framebuffer): a buffer right
     // after the image, of the size `bz.screen=WxH` asks for.
-    if !pi && fw_cfg != 0 {
+    if !pi && fw_cfg != 0 && simplefb.is_none() {
         let (w, h) = screen_arg(&args[..args_len]).unwrap_or((1280, 720));
         let fb = (image_end + 0x1F_FFFF) & !0x1F_FFFF;
         let len = w as u64 * h as u64 * 4;
@@ -356,17 +377,46 @@ extern "C" fn bz_rpi_main(dtb: u64, phys: u64) -> ! {
         })
     };
     info.add_region(0, image_end, false);
-    for &(start, end) in &ram[..n] {
-        let (start, end) = (start.max(image_end), end.min(RAM_TOP));
-        if end <= start {
-            continue;
+    // Holes in RAM, sorted: the tree, then (off a Pi) every reservation, the
+    // ramdisk and the framebuffer. A no-map region loses its whole 2 MiB
+    // blocks (the direct map dropped them, see `unmap_nomap`).
+    let mut holes = [(0u64, 0u64); 40];
+    let mut nh = 0;
+    let mut hole = |a: u64, b: u64| {
+        if b > a && nh < holes.len() {
+            holes[nh] = (a & !0xFFF, (b + 0xFFF) & !0xFFF);
+            nh += 1;
         }
-        if dtb_hi <= start || dtb_lo >= end {
+    };
+    hole(dtb_lo, dtb_hi);
+    if let Some(x) = &extras {
+        for &(a, b, nomap) in x.reserved() {
+            if nomap {
+                hole(a & !0x1F_FFFF, (b + 0x1F_FFFF) & !0x1F_FFFF);
+            } else {
+                hole(a, b);
+            }
+        }
+        if let Some((a, b)) = x.initrd {
+            hole(a, b);
+        }
+        if let (Some(f), true) = (x.framebuffer, simplefb.is_some()) {
+            hole(f.base, f.base + f.size);
+        }
+    }
+    holes[..nh].sort_unstable_by_key(|h| h.0);
+    for &(start, end) in &ram[..n] {
+        let (mut start, end) = (start.max(image_end), end.min(RAM_TOP));
+        for &(a, b) in &holes[..nh] {
+            if b <= start || a >= end {
+                continue;
+            }
+            info.add_region(start, a.max(start), true);
+            info.add_region(a.max(start), b.min(end), false);
+            start = b.min(end).max(start);
+        }
+        if end > start {
             info.add_region(start, end, true);
-        } else {
-            info.add_region(start, dtb_lo.max(start), true);
-            info.add_region(dtb_lo.max(start), dtb_hi.min(end), false);
-            info.add_region(dtb_hi.min(end), end, true);
         }
     }
     info.firmware.dtb = Some(dtb);
@@ -376,6 +426,66 @@ extern "C" fn bz_rpi_main(dtb: u64, phys: u64) -> ! {
         EMMC2_CLOCK_HZ.store(videocore_clock_rate(12) as u64, core::sync::atomic::Ordering::SeqCst);
     }
     crate::kernel_main(boot::install(info))
+}
+
+/// The initial ramdisk a boot.img (or QEMU `-initrd`) handed over, physical
+/// start .. end; (0, 0) = none.
+static INITRD_START: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static INITRD_END: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Physical base of the bootloader's `simple-framebuffer` in use (0 = none).
+static SIMPLEFB: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+/// The initial ramdisk, if the loader passed one: (physical start, end).
+pub fn initrd() -> Option<(u64, u64)> {
+    let s = INITRD_START.load(core::sync::atomic::Ordering::Relaxed);
+    let e = INITRD_END.load(core::sync::atomic::Ordering::Relaxed);
+    (e > s).then_some((s, e))
+}
+
+/// Physical base of the bootloader framebuffer the screen uses, if any.
+pub fn simple_framebuffer() -> Option<u64> {
+    Some(SIMPLEFB.load(core::sync::atomic::Ordering::Relaxed)).filter(|&b| b != 0)
+}
+
+/// Take `no-map` reservations out of the direct map. The head maps RAM as
+/// Normal cacheable 1 GiB / 2 MiB blocks; on a Qualcomm phone some of that is
+/// the modem's or TrustZone's, and a speculative fetch from it is an access
+/// violation that resets the phone. Every 2 MiB block that overlaps such a
+/// region (and holds neither the kernel nor the tree) is made invalid: the
+/// 1 GiB blocks of 1-3 GiB are split into 2 MiB ones first (tables 8, 9).
+fn unmap_nomap(reserved: &[(u64, u64, bool)], kphys: u64, image_end: u64, dtb_lo: u64, dtb_hi: u64) {
+    let tables = unsafe { core::ptr::addr_of_mut!(bz_rpi_tables.0) };
+    let mut changed = false;
+    for &(a, b, nomap) in reserved {
+        if !nomap {
+            continue;
+        }
+        let mut blk = a & !0x1F_FFFF;
+        while blk < b && blk < RAM_TOP {
+            let keep = (blk < image_end && blk + 0x20_0000 > kphys) || (blk < dtb_hi && blk + 0x20_0000 > dtb_lo);
+            let gib = (blk >> 30) as usize;
+            if !keep && (1..=3).contains(&gib) {
+                let l1 = unsafe { &mut (*tables)[2] };
+                let l2_index = if gib == 3 { 3 } else { 7 + gib }; // 1 -> 8, 2 -> 9
+                let l2 = unsafe { &mut (*tables)[l2_index] };
+                if gib != 3 && l1[gib] & 3 == 1 {
+                    // a 1 GiB block: becomes a table of 2 MiB blocks with the same attributes
+                    let attrs = l1[gib] & (0xFFF | (0xFFF << 52)); // block attributes, low and high
+                    for (i, e) in l2.iter_mut().enumerate() {
+                        *e = ((gib as u64) << 30) + ((i as u64) << 21) | attrs;
+                    }
+                    l1[gib] = kernel_phys(l2.as_ptr() as u64) | 3;
+                }
+                // (table 3 starts at 3 GiB: the same index)
+                l2[((blk >> 21) & 511) as usize] = 0;
+                changed = true;
+            }
+            blk += 0x20_0000;
+        }
+    }
+    if changed {
+        unsafe { core::arch::asm!("dsb ishst", "tlbi vmalle1", "dsb ish", "isb", options(nostack)) };
+    }
 }
 
 /// `bz.screen=WxH` among the boot arguments (bounded to sane sizes).
@@ -622,6 +732,11 @@ fn videocore_framebuffer(width: u32, height: u32) -> Option<boot::Framebuffer> {
 /// 2 MiB blocks, so the scan-out engine sees every write without cache
 /// maintenance. `order` 1 = RGB in memory, else BGR (0x00RRGGBB words).
 fn map_framebuffer(phys: u64, len: u64, w: u32, h: u32, pitch: u32, order: u32) -> Option<boot::Framebuffer> {
+    map_framebuffer_bpp(phys, len, w, h, pitch, 4, order)
+}
+
+/// [`map_framebuffer`] for 4 or 3 bytes per pixel (`pitch` in bytes).
+fn map_framebuffer_bpp(phys: u64, len: u64, w: u32, h: u32, pitch: u32, bpp: u32, order: u32) -> Option<boot::Framebuffer> {
     let tables = unsafe { core::ptr::addr_of_mut!(bz_rpi_tables.0) };
     let (l0, l1, l2) = unsafe { (&mut (*tables)[0], &mut (*tables)[6], &mut (*tables)[7]) };
     let base = phys & !0x1F_FFFF;
@@ -641,8 +756,8 @@ fn map_framebuffer(phys: u64, len: u64, w: u32, h: u32, pitch: u32, order: u32) 
         len: len as usize,
         width: w as usize,
         height: h as usize,
-        stride: (pitch / 4) as usize,
-        bytes_per_pixel: 4,
+        stride: (pitch / bpp) as usize,
+        bytes_per_pixel: bpp as usize,
         format: if order == 1 { boot::PixelFormat::Rgb } else { boot::PixelFormat::Bgr },
     })
 }

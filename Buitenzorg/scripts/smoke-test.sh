@@ -621,6 +621,53 @@ else
   skip "smoke [phone]: skipped (needs qemu-system-aarch64, dist/kernel8.img and dist/buitenzorg-arm64.img)"
 fi
 
+# Android phones: the boot.img a phone's bootloader takes with `fastboot boot`.
+# QEMU stands in for the bootloader: its own virt tree gets what lk2nd / ABL
+# hand over (a simple-framebuffer in a no-map reservation, bz phone-dtb),
+# bzimage packs kernel8.img + the /disk ramdisk + that tree into a boot.img,
+# unpacks it again, and QEMU boots the parts with no ramfb and no disk: the
+# screen must be the bootloader's framebuffer and /disk the ramdisk.
+bzimage_tool=""
+for t in "$root/dist/bzimage" "$root/kernel/target/release/bzimage" "$root/kernel/target/release/bzimage.exe"; do
+  [ -f "$t" ] && { bzimage_tool="$t"; break; }
+done
+if [ -n "$qemu_arm" ] && [ -f "$kernel8" ] && [ -f "$root/dist/buitenzorg-phone-disk.img" ] && [ -n "$bzimage_tool" ]; then
+  chmod +x "$bzimage_tool" 2>/dev/null
+  work="$root/dist/phone-bootimg"
+  log="$root/dist/boot-phone-bootimg.log"
+  rm -rf "$work" "$log"; mkdir -p "$work"
+  "$qemu_arm" -M virt,gic-version=3,dumpdtb="$work/virt.dtb" -cpu cortex-a72 -smp 2 -m 1G -display none >/dev/null 2>&1
+  "$bzimage_tool" phone-dtb "$work/virt.dtb" "$work/phone.dtb" --fb 0x7c000000 720x1280
+  "$bzimage_tool" bootimg --preset qemu --kernel "$kernel8" --ramdisk "$root/dist/buitenzorg-phone-disk.img" --dtb "$work/phone.dtb" -o "$work/boot.img"
+  "$bzimage_tool" bootimg --unpack "$work/boot.img" "$work/parts" | tee "$work/unpack.txt"
+  timeout --foreground 120 "$qemu_arm" -M virt,gic-version=3 -cpu cortex-a72 -smp 2 -m 1G -kernel "$work/parts/Image" -initrd "$work/parts/ramdisk.img" \
+    -dtb "$work/parts/board.dtb" -append "$(cat "$work/parts/cmdline.txt")" -monitor tcp:127.0.0.1:4493,server=on,wait=off \
+    -display none -serial "file:$log" -no-reboot 2>/dev/null &
+  qpid=$!
+  for _ in $(seq 100); do
+    sleep 1
+    grep -q "background start-up done" "$log" 2>/dev/null && break
+  done
+  # the desktop must be in the bootloader's framebuffer: read 64 KiB of it back
+  rm -f "$work/fb.bin"
+  if exec 3<>/dev/tcp/127.0.0.1/4493; then
+    sleep 1
+    printf 'pmemsave 0x7c100000 65536 "%s"\n' "$(cd "$work" && pwd -W 2>/dev/null || pwd)/fb.bin" >&3
+    sleep 3
+    exec 3>&-
+  fi
+  kill "$qpid" 2>/dev/null; wait "$qpid" 2>/dev/null
+  painted=$(tr -d '\000' < "$work/fb.bin" 2>/dev/null | wc -c)
+  echo "smoke [phone-bootimg]: $painted of 65536 framebuffer bytes painted" >> "$log"
+  grep -q "id ok" "$work/unpack.txt" || echo "boot image id mismatch" >> "$log"
+  [ "${painted:-0}" -gt 16384 ] && echo "framebuffer painted" >> "$log"
+  require "$log" "[boot] mode: normal" "loader=image" "the bootloader's simple-framebuffer 720x1280" "ramdisk from the loader" "/disk on initrd" \
+    "[device] class phone (override boot" "first desktop frame on screen" "background start-up done" "framebuffer painted"
+  echo "smoke [phone-bootimg]: Android boot.img (bzimage bootimg, header v2, Image.gz) unpacked and booted on QEMU virt: bootloader simple-framebuffer, /disk from the ramdisk, phone profile, desktop painted into the framebuffer"
+else
+  skip "smoke [phone-bootimg]: skipped (needs qemu-system-aarch64, dist/kernel8.img, dist/buitenzorg-phone-disk.img and the bzimage tool)"
+fi
+
 # Sulur S6/S7: a round 454x454 watch (Bezel shell) and a headless HMI box
 # (no compositor, a shell on the serial console). Normal boots.
 if [ -n "$qemu_arm" ] && [ -f "$kernel8" ] && [ -f "$root/dist/buitenzorg-arm64.img" ]; then

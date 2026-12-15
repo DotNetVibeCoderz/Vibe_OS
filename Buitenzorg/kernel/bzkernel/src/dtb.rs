@@ -346,7 +346,7 @@ pub struct Platform {
     pub power: Option<alloc::string::String>,
 }
 
-const IRQ_CONTROLLERS: &[&str] = &["arm,gic-v3", "arm,cortex-a15-gic", "arm,gic-400", "sifive,plic-1.0.0", "riscv,plic0"];
+const IRQ_CONTROLLERS: &[&str] = &["arm,gic-v3", "arm,cortex-a15-gic", "arm,gic-400", "qcom,msm-qgic2", "sifive,plic-1.0.0", "riscv,plic0"];
 
 impl Platform {
     pub fn discover(fdt: &Fdt) -> Platform {
@@ -402,6 +402,193 @@ impl Platform {
             self.power.as_deref().unwrap_or("-"),
         )
     }
+}
+
+/// A `simple-framebuffer` a bootloader left running (lk2nd, a phone's ABL,
+/// U-Boot): where it is and how its pixels are laid out.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SimpleFb {
+    pub base: u64,
+    pub size: u64,
+    pub width: u32,
+    pub height: u32,
+    pub stride: u32,
+    /// Bytes per pixel (4 or 3).
+    pub bpp: u32,
+    /// Byte 0 is red (`a8b8g8r8`, `x8b8g8r8`), else blue.
+    pub rgb: bool,
+}
+
+/// What a phone's (or any Image loader's) tree says beyond RAM: memory not to
+/// touch, an initial ramdisk and a framebuffer that is already on screen.
+#[derive(Clone, Copy, Debug)]
+pub struct BootExtras {
+    /// (start, end, no-map) -- `/reserved-memory` children with a `reg`, plus
+    /// the header's `/memreserve/` block (no-map = false).
+    pub reserved: [(u64, u64, bool); 32],
+    pub reserved_count: usize,
+    /// `/chosen` `linux,initrd-start` .. `linux,initrd-end`.
+    pub initrd: Option<(u64, u64)>,
+    pub framebuffer: Option<SimpleFb>,
+    /// `simple-framebuffer` found but not usable (format), for the log.
+    pub framebuffer_refused: Option<&'static str>,
+}
+
+impl BootExtras {
+    pub fn reserved(&self) -> &[(u64, u64, bool)] {
+        &self.reserved[..self.reserved_count]
+    }
+}
+
+/// Read [`BootExtras`] from the tree at `blob`, without a heap (the direct
+/// boot needs them to build the memory map).
+///
+/// # Safety
+/// `blob` must point to a whole flattened tree (the entry code checked the magic).
+#[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
+pub unsafe fn scan_boot_extras(blob: *const u8) -> BootExtras {
+    let b = unsafe { core::slice::from_raw_parts(blob, total_size(blob)) };
+    let mut x = BootExtras { reserved: [(0, 0, false); 32], reserved_count: 0, initrd: None, framebuffer: None, framebuffer_refused: None };
+    let push = |x: &mut BootExtras, start: u64, size: u64, nomap: bool| {
+        if size != 0 && x.reserved_count < x.reserved.len() {
+            x.reserved[x.reserved_count] = (start, start.saturating_add(size), nomap);
+            x.reserved_count += 1;
+        }
+    };
+    // the header's memory reservation block: (u64 address, u64 size) until (0, 0)
+    let mut off = be32(b, 16) as usize;
+    while off + 16 <= b.len() {
+        let a = ((be32(b, off) as u64) << 32) | be32(b, off + 4) as u64;
+        let n = ((be32(b, off + 8) as u64) << 32) | be32(b, off + 12) as u64;
+        if a == 0 && n == 0 {
+            break;
+        }
+        push(&mut x, a, n, false);
+        off += 16;
+    }
+    let num = |v: &[u8]| v.chunks_exact(4).fold(0u64, |a, c| (a << 32) | u32::from_be_bytes([c[0], c[1], c[2], c[3]]) as u64);
+    let has = |hay: &[u8], needle: &[u8]| hay.windows(needle.len()).any(|w| w == needle);
+    // Cells: the root's, unless /reserved-memory states its own. A
+    // framebuffer's `reg` is read by its length (one entry: 8 = 1+1 cells,
+    // 12 = 2+1, 16 = 2+2), since a heap-free walk does not keep every
+    // parent's cells.
+    let (mut ac, mut sc) = (2usize, 1usize);
+    let (mut rac, mut rsc) = (0usize, 0usize);
+    // pass 1: the cells, the framebuffer node (by its name's address) and its status
+    let mut fb_node: Option<usize> = None;
+    let mut fb_disabled = false;
+    let mut nomap_nodes = [0usize; 32];
+    let mut nomap_count = 0;
+    unsafe {
+        walk_with_parent(blob, &mut |depth, parent, node, prop, v| {
+            if depth == 1 && prop == b"#address-cells" {
+                ac = num(v) as usize;
+            } else if depth == 1 && prop == b"#size-cells" {
+                sc = num(v) as usize;
+            } else if depth == 2 && node == b"reserved-memory" && prop == b"#address-cells" {
+                rac = num(v) as usize;
+            } else if depth == 2 && node == b"reserved-memory" && prop == b"#size-cells" {
+                rsc = num(v) as usize;
+            } else if prop == b"compatible" && has(v, b"simple-framebuffer") && fb_node.is_none() {
+                fb_node = Some(node.as_ptr() as usize);
+            } else if depth == 3 && parent == b"reserved-memory" && prop == b"no-map" && nomap_count < 32 {
+                nomap_nodes[nomap_count] = node.as_ptr() as usize;
+                nomap_count += 1;
+            }
+        })
+    };
+    if rac == 0 {
+        rac = ac;
+    }
+    if rsc == 0 {
+        rsc = sc;
+    }
+    let disabled_status = |v: &[u8]| v.starts_with(b"disabled") || v.starts_with(b"fail");
+    let mut fb = SimpleFb::default();
+    let mut format_at = (0usize, 0usize);
+    let (mut initrd_start, mut initrd_end) = (None, None);
+    let mut reserved_regs: [(usize, u64, u64); 32] = [(0, 0, 0); 32];
+    let mut reserved_n = 0;
+    unsafe {
+        walk_with_parent(blob, &mut |depth, parent, node, prop, v| {
+            if Some(node.as_ptr() as usize) == fb_node {
+                match prop {
+                    b"reg" => {
+                        let (a, s) = match v.len() {
+                            8 => (num(&v[..4]), num(&v[4..8])),
+                            12 => (num(&v[..8]), num(&v[8..12])),
+                            l if l >= 16 => (num(&v[..8]), num(&v[8..16])),
+                            _ => (0, 0),
+                        };
+                        fb.base = a;
+                        fb.size = s;
+                    }
+                    b"width" => fb.width = num(v) as u32,
+                    b"height" => fb.height = num(v) as u32,
+                    b"stride" => fb.stride = num(v) as u32,
+                    b"format" => format_at = (v.as_ptr() as usize - b.as_ptr() as usize, v.iter().position(|&c| c == 0).unwrap_or(v.len())),
+                    b"status" => fb_disabled = disabled_status(v),
+                    _ => {}
+                }
+            }
+            if depth == 3 && parent == b"reserved-memory" && prop == b"reg" {
+                let entry = (rac + rsc) * 4;
+                if entry > 0 {
+                    for e in v.chunks_exact(entry) {
+                        if reserved_n < reserved_regs.len() {
+                            reserved_regs[reserved_n] = (node.as_ptr() as usize, num(&e[..rac * 4]), num(&e[rac * 4..]));
+                            reserved_n += 1;
+                        }
+                    }
+                }
+            }
+            if depth == 2 && node == b"chosen" {
+                match prop {
+                    b"linux,initrd-start" => initrd_start = Some(num(v)),
+                    b"linux,initrd-end" => initrd_end = Some(num(v)),
+                    _ => {}
+                }
+            }
+        })
+    };
+    for &(n, a, s) in &reserved_regs[..reserved_n] {
+        let nomap = nomap_nodes[..nomap_count].contains(&n);
+        push(&mut x, a, s, nomap);
+    }
+    if let (Some(s), Some(e)) = (initrd_start, initrd_end) {
+        if e > s {
+            x.initrd = Some((s, e));
+        }
+    }
+    if fb_node.is_some() && !fb_disabled {
+        let format = &b[format_at.0..format_at.0 + format_at.1];
+        let (bpp, rgb) = match format {
+            b"a8r8g8b8" | b"x8r8g8b8" => (4, false),
+            b"a8b8g8r8" | b"x8b8g8r8" => (4, true),
+            b"r8g8b8" => (3, false),
+            _ => (0, false),
+        };
+        if bpp == 0 {
+            x.framebuffer_refused = Some("unsupported pixel format (needs a8r8g8b8, x8r8g8b8, a8b8g8r8, x8b8g8r8 or r8g8b8)");
+        } else if fb.width == 0 || fb.height == 0 || fb.base == 0 {
+            x.framebuffer_refused = Some("incomplete node (reg / width / height)");
+        } else {
+            if fb.stride == 0 {
+                fb.stride = fb.width * bpp;
+            }
+            if fb.size == 0 {
+                fb.size = fb.stride as u64 * fb.height as u64;
+            }
+            if fb.stride % bpp != 0 || (fb.stride as u64) * (fb.height as u64) > fb.size {
+                x.framebuffer_refused = Some("stride / size do not fit the picture");
+            } else {
+                fb.bpp = bpp;
+                fb.rgb = rgb;
+                x.framebuffer = Some(fb);
+            }
+        }
+    }
+    x
 }
 
 // Real blobs from `qemu-system-{aarch64,riscv64} -M virt,dumpdtb=…` (QEMU 10.2,
@@ -484,6 +671,16 @@ pub unsafe fn scan_memory(blob: *const u8, found: &mut dyn FnMut(u64, u64)) {
 /// `blob` must point to a whole flattened tree (the entry code checked the magic).
 #[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
 pub unsafe fn walk(blob: *const u8, found: &mut dyn FnMut(usize, &[u8], &[u8], &[u8])) {
+    unsafe { walk_with_parent(blob, &mut |depth, _parent, node, prop, value| found(depth, node, prop, value)) }
+}
+
+/// [`walk`] that also names each node's parent (empty for the root and its
+/// direct children's parent, the root).
+///
+/// # Safety
+/// As [`walk`].
+#[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))]
+pub unsafe fn walk_with_parent(blob: *const u8, found: &mut dyn FnMut(usize, &[u8], &[u8], &[u8], &[u8])) {
     let b = unsafe { core::slice::from_raw_parts(blob, total_size(blob)) };
     let (st, strings) = (be32(b, 8) as usize, be32(b, 12) as usize);
     let mut p = st;
@@ -509,7 +706,8 @@ pub unsafe fn walk(blob: *const u8, found: &mut dyn FnMut(usize, &[u8], &[u8], &
                 let name = &rest[..rest.iter().position(|&c| c == 0).unwrap_or(rest.len())];
                 if (1..=stack.len()).contains(&depth) {
                     let (at, n) = stack[depth - 1];
-                    found(depth, &b[at..at + n], name, v);
+                    let parent: &[u8] = if depth >= 2 { let (pa, pn) = stack[depth - 2]; &b[pa..pa + pn] } else { &[] };
+                    found(depth, parent, &b[at..at + n], name, v);
                 }
                 p = (p + 8 + len + 3) & !3;
             }

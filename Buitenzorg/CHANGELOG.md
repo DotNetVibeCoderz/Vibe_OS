@@ -13,6 +13,32 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Android phones and Al-Qur'an tafsir (2026-12-15)
+
+#### Added
+
+- **Booting from a phone's bootloader.** `bzimage bootimg` packs the ARM64
+  kernel as an Android `boot.img` (header v0 or v2; presets for MSM8916 with
+  lk2nd, SDM845, and QEMU) for `fastboot boot`, which runs it from RAM. On
+  such a boot the kernel:
+  - draws on the bootloader's `simple-framebuffer`;
+  - mounts `/disk` from the boot image's ramdisk;
+  - keeps out of reserved memory;
+  - logs on the Qualcomm debug UART.
+
+  QEMU stands in for the phone in the new smoke step `[phone-bootimg]`; no
+  real phone has run it yet. Guide: `docs/install-android-phone.md`.
+- **Tafsir in the Al-Qur'an app.** Jalalayn, al-Muntakhab and al-Muyassar,
+  fetched one surah at a time and kept for offline reading. Open it from the
+  book button on an ayah, or press T.
+- **Download a whole surah's recitation** for offline listening, with
+  progress, cancel and delete. The index marks downloaded surahs.
+
+#### Fixed
+
+- RustBCL: on no_std builds with threads, two managed threads formatting
+  numbers at once crashed the program ("RefCell already borrowed").
+
 ### Avalonia popups (2026-12-14)
 
 #### Added

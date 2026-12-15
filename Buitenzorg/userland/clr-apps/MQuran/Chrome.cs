@@ -118,8 +118,10 @@ public sealed class PlayerBar : Control
 /// <summary>Settings: theme, Arabic face and size, translations, reciter, playback, sources.</summary>
 public sealed class Sheet : Control
 {
-    public enum Section { Top, Reciter }
+    public enum Section { Top, Reciter, Tafsir }
     readonly QuranApp _app;
+    Section _mode = Section.Top;
+    public Section Mode => _mode;
     public double T;             // 0 hidden .. 1 shown
     bool _open;
     double _scroll, _scrollTarget;
@@ -129,7 +131,7 @@ public sealed class Sheet : Control
 
     public Sheet(QuranApp app) { _app = app; IsVisible = false; ClipToBounds = true; }
 
-    int PanelW => _app.Compact ? Bounds.Width : Math.Min(380, Bounds.Width);
+    int PanelW => _app.Compact ? Bounds.Width : Math.Min(_mode == Section.Tafsir ? 520 : 380, Bounds.Width);
     Rect Panel => new Rect(Bounds.Right - (int)(PanelW * Motion.Ease(T)), Bounds.Y, PanelW, Bounds.Height);
 
     public bool IsOpen => _open;
@@ -139,12 +141,17 @@ public sealed class Sheet : Control
     {
         _open = true;
         IsVisible = true;
+        _mode = s == Section.Tafsir ? Section.Tafsir : Section.Top;
+        _scroll = _scrollTarget = 0;
         if (s == Section.Reciter) { Layout(null); _scrollTarget = Math.Max(0, _reciterY - 70); }
         Motion.Kick(Slide);
         InvalidateVisual();
     }
 
     public void Close() { _open = false; Motion.Kick(Slide); }
+
+    /// <summary>New content (a tafsir loaded, the next ayah): back to the top, redraw.</summary>
+    public void Reset() { _scroll = _scrollTarget = 0; InvalidateVisual(); }
 
     bool Slide()
     {
@@ -173,6 +180,7 @@ public sealed class Sheet : Control
     /// <summary>Lay the sheet out; draws too when `dc` is given (one walk for both).</summary>
     void Layout(DrawingContext dc)
     {
+        if (_mode == Section.Tafsir) { LayoutTafsir(dc); return; }
         var p = _app.P;
         var st = _app.Store;
         _hits.Clear();
@@ -304,6 +312,39 @@ public sealed class Sheet : Control
             }
             y += 36;
         }
+        // the surah in view, for listening offline
+        {
+            var rec = _app.Rec;
+            var su = _app.Q.SurahOf(_app.SurahNo);
+            var d = rec.Download;
+            bool running = d != null && d.Running;
+            bool offline = rec.IsOffline(su.Number);
+            y += 6;
+            var r = Hit(70, new Rect(x, y, w, 40));
+            if (dc != null)
+            {
+                int bg = _hover == 70 ? Art.Mix(p.Surface, p.Raised, 80) : p.Raised;
+                dc.FillRoundRect(r, 10, bg);
+                if (running) dc.FillRoundRect(new Rect(r.X, r.Bottom - 4, (int)(r.Width * d.Progress), 4), 2, p.Gold);
+                string label = running
+                    ? "Mengunduh " + _app.Q.SurahOf(d.Surah).Latin + " " + d.Done + "/" + d.Total + " · ketuk untuk batal"
+                    : offline ? su.Latin + " tersimpan offline (" + su.Ayahs + " ayat)"
+                    : "Unduh murattal " + su.Latin + " (" + su.Ayahs + " ayat)";
+                dc.DrawImage(Art.Icon(offline && !running ? Glyph.Check : Glyph.Download, 18, p.Gold, bg), r.X + 12, r.Y + 11);
+                Txt.Draw(dc, r.X + 38, r.Y + (40 - Txt.LineH(13)) / 2, Txt.Fit(label, w - 48, 13, Txt.Bold), p.Ink, 13, Txt.Bold);
+            }
+            y += 46;
+            if (offline && !running)
+            {
+                var del = Hit(71, new Rect(x, y, w, 30));
+                if (dc != null)
+                {
+                    if (_hover == 71) dc.FillRoundRect(del, 8, p.Raised);
+                    Txt.Draw(dc, x + 8, y + (30 - Txt.LineH(12)) / 2, "Hapus rekaman " + su.Latin + " untuk qari ini", p.Muted, 12);
+                }
+                y += 36;
+            }
+        }
 
         Title("Pemutaran");
         Toggle(50, "Lanjut ke ayat berikutnya", "Putar terus sampai akhir surah", st.AutoNext);
@@ -319,12 +360,137 @@ public sealed class Sheet : Control
             "Teks Arab: Tanzil Project (tanzil.net), Uthmani.",
             "Terjemahan: Kemenag RI dan Saheeh International, lewat Tanzil (non-komersial).",
             "Audio: Islamic Network CDN (alquran.cloud).",
+            "Tafsir: Jalalayn, al-Muntakhab (Quraish Shihab) dan al-Muyassar, lewat api.alquran.cloud; diunduh per surah saat dibuka.",
             "Huruf: Scheherazade New (SIL), Amiri Quran, Noto Naskh Arabic -- SIL OFL 1.1.",
         })
         {
             foreach (var l in Txt.Wrap(line, w, 11)) { if (dc != null) Txt.Draw(dc, x, y, l, p.Muted, 11); y += Txt.LineH(11); }
             y += 4;
         }
+        _contentH = y + (int)_scroll - pan.Y + 20;
+    }
+
+    // the wrapped paragraphs of the tafsir in view, kept between frames
+    string _wrapText;
+    int _wrapW, _wrapPx;
+    readonly List<string> _wrapped = new List<string>();
+
+    void LayoutTafsir(DrawingContext dc)
+    {
+        var p = _app.P;
+        var st = _app.Store;
+        _hits.Clear();
+        var pan = Panel;
+        int x = pan.X + 22, w = pan.Width - 44;
+        int y = pan.Y + 18 - (int)_scroll;
+        Rect Hit(int id, Rect r) { _hits.Add((id, r)); return r; }
+        var a = _app.TafsirAyah;
+        var su = _app.Q.SurahOf(a.Surah);
+        var ed = _app.TafsirEdition;
+
+        // header
+        var cr = Hit(1, new Rect(x + w - 34, y - 2, 34, 34));
+        if (dc != null)
+        {
+            Txt.Draw(dc, x, y + 2, "Tafsir", p.Ink, 18, Txt.Bold);
+            int bg = _hover == 1 ? p.Raised : p.Surface;
+            if (_hover == 1) dc.FillRoundRect(cr, 17, bg);
+            dc.DrawImage(Art.Icon(Glyph.Close, 18, p.Ink, bg), cr.X + 8, cr.Y + 8);
+            Txt.Draw(dc, x, y + 28, "QS " + su.Latin + " · " + a, p.Gold, 12, Txt.Bold);
+        }
+        y += 52;
+        // the ayah itself
+        var ar = Art.Ayah(_app.Q.ArabicOf(a), a.Ayah, w, st.ArabicFont, Math.Max(20, st.ArabicSize - 8), p.Ink, p.Surface);
+        if (ar != null) { if (dc != null) dc.DrawImage(ar, x, y); y += ar.Height + 6; }
+        string tr = _app.Q.Translation(a, false);
+        if (tr.Length > 0)
+        {
+            foreach (var l in Txt.Wrap(tr, w, 12)) { if (dc != null) Txt.Draw(dc, x, y, l, p.Muted, 12); y += Txt.LineH(12); }
+            y += 6;
+        }
+        // the edition
+        y += 8;
+        for (int i = 0; i < Tafsir.Editions.Length; i++)
+        {
+            var e = Tafsir.Editions[i];
+            bool on = e.Id == ed.Id;
+            var r = Hit(200 + i, new Rect(x, y, w, 46));
+            if (dc != null)
+            {
+                int bg = on ? p.Raised : (_hover == 200 + i ? Art.Mix(p.Surface, p.Raised, 60) : p.Surface);
+                dc.FillRoundRect(r, 10, on ? p.Gold : p.Line);
+                dc.FillRoundRect(r.Inflate(-1), 9, bg);
+                Txt.Draw(dc, r.X + 12, r.Y + 6, e.Name, on ? p.Gold : p.Ink, 13, Txt.Bold);
+                Txt.Draw(dc, r.X + 12, r.Y + 25, Txt.Fit(e.Author, w - 24, 11), p.Muted, 11);
+            }
+            y += 52;
+        }
+        y += 8;
+        if (dc != null) dc.FillRect(new Rect(x, y, w, 1), p.Line);
+        y += 14;
+        // the commentary
+        string text = _app.TafsirText;
+        if (_app.TafsirLoading)
+        {
+            if (dc != null) Txt.Draw(dc, x, y, "Memuat " + ed.Name + " untuk surah " + su.Latin + "…", p.Muted, 13);
+            y += 30;
+        }
+        else if (text == null)
+        {
+            string why = _app.TafsirError.Length > 0 ? "Tafsir belum bisa diambil: " + _app.TafsirError : "Tafsir belum ada.";
+            foreach (var l in Txt.Wrap(why, w, 13)) { if (dc != null) Txt.Draw(dc, x, y, l, p.Muted, 13); y += Txt.LineH(13); }
+            y += 8;
+            var r = Hit(212, new Rect(x, y, 150, 36));
+            if (dc != null)
+            {
+                int bg = _hover == 212 ? Art.Mix(p.Gold, 0xFFFFFF, 12) : p.Gold;
+                dc.FillRoundRect(r, 10, bg);
+                dc.DrawImage(Art.Icon(Glyph.Download, 16, p.OnGold, bg), r.X + 12, r.Y + 10);
+                Txt.Draw(dc, r.X + 36, r.Y + (36 - Txt.LineH(13)) / 2, "Coba lagi", p.OnGold, 13, Txt.Bold);
+            }
+            y += 46;
+        }
+        else if (ed.Arabic)
+        {
+            var pic = Art.Ayah(text, 0, w, st.ArabicFont, Math.Max(18, st.ArabicSize - 12), p.Ink, p.Surface);
+            if (pic != null) { if (dc != null) dc.DrawImage(pic, x, y); y += pic.Height + 8; }
+        }
+        else
+        {
+            int px = st.TranslationSize;
+            if (_wrapText != text || _wrapW != w || _wrapPx != px)
+            {
+                _wrapped.Clear();
+                foreach (var para in text.Split('\n'))
+                {
+                    if (_wrapped.Count > 0) _wrapped.Add("");
+                    _wrapped.AddRange(Txt.Wrap(para.Trim(), w, px));
+                }
+                _wrapText = text; _wrapW = w; _wrapPx = px;
+            }
+            int lh = Txt.LineH(px);
+            foreach (var l in _wrapped)
+            {
+                if (dc != null && y + lh > pan.Y && y < pan.Bottom && l.Length > 0) Txt.Draw(dc, x, y, l, p.Ink, px);
+                y += l.Length > 0 ? lh : lh / 2;
+            }
+            y += 8;
+        }
+        // the ayah before / after
+        y += 10;
+        int half = (w - 10) / 2;
+        foreach (var (id, label, rx) in new[] { (210, "‹ Ayat sebelumnya", x), (211, "Ayat berikutnya ›", x + half + 10) })
+        {
+            var r = Hit(id, new Rect(rx, y, half, 36));
+            if (dc == null) continue;
+            int bg = _hover == id ? p.Raised : p.Bg;
+            dc.FillRoundRect(r, 10, bg);
+            int tw = Txt.Width(label, 13, Txt.Bold);
+            Txt.Draw(dc, r.X + (r.Width - tw) / 2, r.Y + (36 - Txt.LineH(13)) / 2, label, p.Ink, 13, Txt.Bold);
+        }
+        y += 50;
+        if (dc != null) Txt.Draw(dc, x, y, Txt.Fit("Sumber: " + ed.Name + " (api.alquran.cloud)", w, 11), p.Faint, 11);
+        y += 24;
         _contentH = y + (int)_scroll - pan.Y + 20;
     }
 
@@ -380,6 +546,16 @@ public sealed class Sheet : Control
         else if (id >= 100 && id < 100 + Reciters.All.Length) { _app.SetReciter(Reciters.All[id - 100]); }
         else if (id == 50) { st.AutoNext = !st.AutoNext; _app.Rec.AutoNext = st.AutoNext; st.Save(); }
         else if (id >= 60 && id < 64) { st.Repeat = id - 60; _app.Rec.Repeat = st.Repeat; st.Save(); }
+        else if (id == 70)
+        {
+            var d = _app.Rec.Download;
+            if (d != null && d.Running) _app.Rec.CancelDownload();
+            else if (!_app.Rec.IsOffline(_app.SurahNo)) { _app.Rec.Reciter = Reciters.Find(st.Reciter); _app.Rec.DownloadSurah(_app.SurahNo); }
+        }
+        else if (id == 71) { int n = _app.Rec.DeleteSurah(_app.SurahNo); _app.Toast(n + " rekaman dihapus"); _app.Sidebar.InvalidateVisual(); }
+        else if (id >= 200 && id < 200 + Tafsir.Editions.Length) _app.SetTafsirEdition(Tafsir.Editions[id - 200]);
+        else if (id == 210 || id == 211) _app.TafsirStep(id == 211 ? 1 : -1);
+        else if (id == 212) _app.LoadTafsir();
         InvalidateVisual();
     }
 

@@ -599,6 +599,22 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Marketing:** gambar 13–15 (Al-Qur'an, grafis C#, debugger), disusun dari tangkapan layar asli dengan latar dari Rodin GPT Image Flare.
 - [ ] **Belum:**
   - bidi campuran dalam satu paragraf (kata Latin di tengah teks Arab);
-  - tafsir;
-  - tajwid berwarna;
-  - unduh murattal satu surah sekaligus.
+  - tajwid berwarna.
+
+## 2026-12-15 — HP Android (boot.img) + tafsir Al-Qur'an
+- [x] **Boot dari bootloader HP (Sulur):** kernel ARM64 di luar Pi kini memakai:
+  - `simple-framebuffer` dari Device Tree sebagai layar (format 32 dan 24 bit);
+  - ramdisk dari bootloader (`linux,initrd-start/end`) sebagai `/disk` (`InitrdDisk`, ditandai `BZDISK.ID`);
+  - `/reserved-memory` dan `/memreserve/` dihormati; wilayah `no-map` dicabut juga dari peta memori kernel, per blok 2 MiB;
+  - UART debug Qualcomm UARTDM dan GENI (hanya kirim, belum diuji di perangkat keras);
+  - `qcom,msm-qgic2` dikenali sebagai GICv2.
+- [x] **`bzimage bootimg`:** membuat dan membongkar Android `boot.img` header v0/v2, dengan preset `msm8916`, `sdm845` dan `qemu`. `bzimage phone-dtb` menambahkan framebuffer dan reserved-memory ke DTB QEMU. `dist/buitenzorg-phone-disk.img` (±70 MB) = /disk untuk ramdisk.
+- [x] **Smoke `[phone-bootimg]`** (langkah aarch64, kedua skrip): pack → unpack → boot QEMU tanpa ramfb maupun disk, lalu framebuffer dibaca balik lewat `pmemsave`. Panduan `docs/install-android-phone.md`.
+- [ ] **Belum:** boot di HP sungguhan, layar sentuh (I2C), USB OTG, eMMC/UFS.
+- [x] **Al-Qur'an:**
+  - tafsir Jalalayn, al-Muntakhab (Quraish Shihab), dan al-Muyassar (Arab) dari api.alquran.cloud, per surah, disimpan untuk dibaca offline;
+  - tombol buku di setiap ayat dan tombol **T**;
+  - unduh murattal satu surah sekaligus (progres, batal, hapus), dengan penanda "offline" di indeks.
+
+  Self-test kini 40 cek (dotnet, rustnet ±8 s).
+- [x] **RustBCL:** state kultur kini aman untuk thread pada build `no_std` + `threads`. Sebelumnya dua thread managed yang memformat angka bersamaan membuat Al-Qur'an keluar dengan 0xbad (`RefCell already borrowed`) di perangkat. Vibe_Runtime `000d74f`.

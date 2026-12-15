@@ -54,3 +54,57 @@ impl BlockDevice for RamDisk {
 pub fn new(name: &str, sectors: usize) -> Box<dyn BlockDevice> {
     Box::new(RamDisk::new(name, sectors))
 }
+
+/// The initial ramdisk a loader left in RAM (a boot.img's ramdisk, QEMU
+/// `-initrd`): a FAT image used in place as a block device -- on a phone with
+/// no storage driver yet, this is `/disk`. Writes stay in RAM until power-off.
+pub struct InitrdDisk {
+    /// Virtual address of the first byte (through the direct map).
+    va: u64,
+    len: usize,
+}
+
+impl InitrdDisk {
+    /// # Safety
+    /// `va .. va + len` must be mapped, RAM the frame allocator never hands out.
+    pub unsafe fn new(va: u64, len: usize) -> Self {
+        Self { va, len: len / SECTOR_SIZE * SECTOR_SIZE }
+    }
+}
+
+impl BlockDevice for InitrdDisk {
+    fn name(&self) -> String {
+        String::from("initrd (boot image ramdisk)")
+    }
+
+    fn sector_count(&self) -> u64 {
+        (self.len / SECTOR_SIZE) as u64
+    }
+
+    fn read_sector(&mut self, lba: u64, buf: &mut [u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        let start = lba as usize * SECTOR_SIZE;
+        if start + SECTOR_SIZE > self.len {
+            return Err("initrd read out of range");
+        }
+        unsafe { core::ptr::copy_nonoverlapping((self.va as usize + start) as *const u8, buf.as_mut_ptr(), SECTOR_SIZE) };
+        Ok(())
+    }
+
+    fn read_sectors(&mut self, lba: u64, buf: &mut [u8]) -> Result<(), &'static str> {
+        let start = lba as usize * SECTOR_SIZE;
+        if start + buf.len() > self.len {
+            return Err("initrd read out of range");
+        }
+        unsafe { core::ptr::copy_nonoverlapping((self.va as usize + start) as *const u8, buf.as_mut_ptr(), buf.len()) };
+        Ok(())
+    }
+
+    fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        let start = lba as usize * SECTOR_SIZE;
+        if start + SECTOR_SIZE > self.len {
+            return Err("initrd write out of range");
+        }
+        unsafe { core::ptr::copy_nonoverlapping(buf.as_ptr(), (self.va as usize + start) as *mut u8, SECTOR_SIZE) };
+        Ok(())
+    }
+}

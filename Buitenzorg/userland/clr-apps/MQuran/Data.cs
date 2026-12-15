@@ -233,6 +233,7 @@ public sealed class Store
     public string Reciter = "ar.alafasy";
     public bool AutoNext = true;
     public int Repeat;               // 0 off, 1 repeat the ayah once more ... 3
+    public string Tafsir = "id.jalalayn";
     public AyahRef LastRead = new AyahRef(1, 1);
     public readonly List<(AyahRef Ref, long When)> Bookmarks = new List<(AyahRef, long)>();
 
@@ -260,6 +261,7 @@ public sealed class Store
                 case "reciter": Reciter = v; break;
                 case "autonext": AutoNext = v == "1"; break;
                 case "repeat": int.TryParse(v, out Repeat); break;
+                case "tafsir": Tafsir = v; break;
                 case "last": if (TryRef(v, out var r)) LastRead = r; break;
                 case "mark":
                     {
@@ -294,6 +296,7 @@ public sealed class Store
         sb.Append("reciter=").Append(Reciter).Append('\n');
         sb.Append("autonext=").Append(AutoNext ? 1 : 0).Append('\n');
         sb.Append("repeat=").Append(Repeat).Append('\n');
+        sb.Append("tafsir=").Append(Tafsir).Append('\n');
         sb.Append("last=").Append(LastRead.ToString()).Append('\n');
         foreach (var b in Bookmarks) sb.Append("mark=").Append(b.Ref.ToString()).Append(',').Append(b.When).Append('\n');
         try

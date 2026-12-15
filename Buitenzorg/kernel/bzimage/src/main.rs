@@ -5,7 +5,12 @@
 //! bzimage --run [--uefi]         boot the image in QEMU (BIOS default)
 //! bzimage --smoke [--uefi]       headless boot, serial to stdout (for CI grep)
 //!         --media ide|ahci|nvme|usb|virtio   controller the boot disk is attached to
+//! bzimage bootimg --dtb BOARD.dtb [--preset msm8916|sdm845] [-o OUT]   Android boot.img for a phone
+//! bzimage bootimg --unpack IMG DIR                                       its parts again
+//! bzimage phone-dtb IN OUT --fb ADDR WxH   a QEMU tree with a bootloader framebuffer
 //! ```
+
+mod bootimg;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -21,10 +26,19 @@ const ARM64_IMAGE: &str = env!("ARM64_IMAGE");
 const RISCV64_IMAGE: &str = env!("RISCV64_IMAGE");
 const KERNEL8_IMAGE: &str = env!("KERNEL8_IMAGE");
 const RPI4_IMAGE: &str = env!("RPI4_IMAGE");
+/// The phone's /disk as a FAT image (the boot.img ramdisk; empty unless the ARM64 kernel was built).
+const PHONE_DISK: &str = env!("PHONE_DISK");
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |flag: &str| args.iter().any(|a| a == flag);
+    if matches!(args.first().map(String::as_str), Some("bootimg") | Some("phone-dtb")) {
+        if let Err(e) = bootimg::command(&args) {
+            eprintln!("bzimage: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
 
     if let Some(pos) = args.iter().position(|a| a == "--out") {
         let dir = PathBuf::from(args.get(pos + 1).map(String::as_str).unwrap_or("dist"));
@@ -59,6 +73,11 @@ fn main() {
             let rpi = dir.join("buitenzorg-rpi4.img");
             std::fs::copy(RPI4_IMAGE, &rpi).expect("copy rpi4 image");
             println!("Raspberry Pi 4 SD image: {}", rpi.display());
+        }
+        if !PHONE_DISK.is_empty() {
+            let disk = dir.join("buitenzorg-phone-disk.img");
+            std::fs::copy(PHONE_DISK, &disk).expect("copy phone disk");
+            println!("Phone /disk (boot.img ramdisk): {} -- then: bzimage bootimg --dtb BOARD.dtb", disk.display());
         }
         return;
     }

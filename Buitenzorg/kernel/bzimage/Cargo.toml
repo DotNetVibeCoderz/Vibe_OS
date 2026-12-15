@@ -8,6 +8,8 @@ description = "Builds bootable Buitenzorg OS disk images (UEFI + BIOS) and runs 
 
 [dependencies]
 ovmf-prebuilt = "0.2"
+# gzip for phone boot images (bzimage bootimg)
+miniz_oxide = "0.8"
 
 [build-dependencies]
 bootloader = "0.11"

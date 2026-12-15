@@ -156,9 +156,15 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
     // The console UART, from the live Device Tree.
     let fdt = info.firmware.dtb.and_then(|p| unsafe { dtb::Fdt::from_phys(p) }.ok());
     let platform = fdt.as_ref().map(dtb::Platform::discover);
-    if let Some((_, base)) = platform.as_ref().and_then(|p| p.uart.clone()) {
-        if let Some(va) = memory::map_mmio(base, 0x1000) {
-            serial::set_base(va);
+    if let Some((compat, base)) = platform.as_ref().and_then(|p| p.uart.clone()) {
+        let kind = serial::kind_of(&compat);
+        let va = memory::map_mmio(base, 0x1000);
+        match (kind, va) {
+            (Some(k @ (serial::KIND_UARTDM | serial::KIND_GENI)), Some(va)) => serial::set_qcom(va, k),
+            // any other Qualcomm UART is not ours to drive: stay silent
+            (None, _) if compat.starts_with("qcom,") => {}
+            (_, Some(va)) => serial::set_base(va),
+            _ => {}
         }
     }
 
@@ -184,6 +190,9 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         cpu::counter_hz() / 1_000_000
     );
     println!("[boot] {}", boot::describe(info));
+    if let (Some(base), Some(fb)) = (arch::aarch64::rpi::simple_framebuffer(), info.framebuffer) {
+        println!("[boot] screen: the bootloader's simple-framebuffer {}x{} ({} bytes per pixel) at {:#x}", fb.width, fb.height, fb.bytes_per_pixel, base);
+    }
     println!(
         "[kernel] physical memory: {} MiB usable; {} MiB kernel heap at {:#x} (TTBR1); user half root (TTBR0) at {:#x}",
         usable_mib,
@@ -266,7 +275,8 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
             let r = f.reg(i);
             return Some((3, r.first()?.0, r.get(1)?.0, r.get(1)?.1));
         }
-        let i = f.compatible("arm,gic-400").next().or_else(|| f.compatible("arm,cortex-a15-gic").next())?;
+        // (qcom,msm-qgic2: the GIC-400 of Qualcomm's MSM8916 generation)
+        let i = f.compatible("arm,gic-400").next().or_else(|| f.compatible("arm,cortex-a15-gic").next()).or_else(|| f.compatible("qcom,msm-qgic2").next())?;
         let r = f.reg(i);
         Some((2, r.first()?.0, r.get(1)?.0, 0x2000))
     });
@@ -960,9 +970,9 @@ fn rtc_self_test() {
 /// virtio-mmio transport, mounted by the shared FAT + VFS code. Lists the
 /// root, reads BATANG.TXT, writes a file and reads it back.
 fn storage_self_test() {
-    let n = virtio::init_block() + sd_card_init();
+    let n = virtio::init_block() + sd_card_init() + initrd_disk();
     if n == 0 {
-        println!("[arm64] storage: no virtio-blk device and no SD card (QEMU: -device virtio-blk-device + -global virtio-mmio.force-legacy=false)");
+        println!("[arm64] storage: no virtio-blk device, no SD card and no ramdisk (QEMU: -device virtio-blk-device + -global virtio-mmio.force-legacy=false)");
         return;
     }
     let Some(dev) = driver::take_boot_block_device() else { return };
@@ -990,6 +1000,18 @@ fn storage_self_test() {
     if names.len() > 5 && batang.as_deref().map_or(false, |t| t.contains("batang")) && wrote && back.as_deref() == Some(stamp.as_bytes()) {
         println!("[kernel] MILESTONE: ARM64 DISK OK ({}, shared FAT + VFS: /disk listed, read, written + read back)", dev_name);
     }
+}
+
+/// The boot image's ramdisk (a phone's boot.img, QEMU `-initrd`) as a block
+/// device: the FAT image bzimage packs there is `/disk` when nothing else
+/// carries Buitenzorg's volume (the marker file decides, as for every disk).
+fn initrd_disk() -> usize {
+    let Some((start, end)) = arch::aarch64::rpi::initrd() else { return 0 };
+    let len = (end - start) as usize;
+    let va = boot::info().phys_offset + start;
+    println!("[arm64] ramdisk from the loader: {:#x}..{:#x} ({} KiB)", start, end, len / 1024);
+    driver::register_block_device(alloc::boxed::Box::new(unsafe { ramdisk::InitrdDisk::new(va, len) }));
+    1
 }
 
 /// virtio-gpu over virtio-mmio: copy the framebuffer console's pixels into a

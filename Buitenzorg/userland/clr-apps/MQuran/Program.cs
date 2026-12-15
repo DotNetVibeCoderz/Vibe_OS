@@ -21,6 +21,7 @@ public sealed class QuranApp
     public readonly Quran Q;
     public readonly Store Store;
     public readonly Recitation Rec;
+    public readonly Tafsir Tafsir;
     public readonly Window W;
     public readonly Sidebar Sidebar;
     public readonly Reader Reader;
@@ -52,6 +53,21 @@ public sealed class QuranApp
         Art.Init(dataDir);
         LoadTranslations();
         Rec = new Recitation(Q, AppDir + "/AUDIO") { Reciter = Reciters.Find(Store.Reciter), AutoNext = Store.AutoNext, Repeat = Store.Repeat };
+        Tafsir = new Tafsir(Q, AppDir + "/TAFSIR");
+        // a surah download reports from its worker thread: redraw on the UI thread
+        Rec.DownloadChanged += () => Dispatcher.Post(() =>
+        {
+            Sheet?.InvalidateVisual();
+            var d = Rec.Download;
+            if (d != null && !d.Running)
+            {
+                Sidebar?.InvalidateVisual();
+                string name = Q.SurahOf(d.Surah).Latin;
+                if (d.Cancel) Toast("Unduhan " + name + " dibatalkan (" + d.Done + "/" + d.Total + ")");
+                else if (d.Done == d.Total) Toast(name + " tersimpan untuk didengar offline");
+                else Toast("Unduhan " + name + " gagal: " + d.Error);
+            }
+        });
         Rec.Started += a =>
         {
             if (a.Surah != SurahNo) Open(a, false);
@@ -118,6 +134,7 @@ public sealed class QuranApp
             else if (a == "--search") { SearchBox().Text = v; RunSearch(v); i++; }
             else if (a == "--sheet") Sheet.Open(Sheet.Section.Top);
             else if (a == "--reciters") Sheet.Open(Sheet.Section.Reciter);
+            else if (a == "--tafsir" && Store.TryRef(v, out var tr)) { Open(tr, false); ShowTafsir(tr); i++; }
             else if (a == "--play") PlayFrom(Reader.TopAyah);
             else if (a == "--size" && int.TryParse(v, out int w) && int.TryParse(i + 2 < args.Length ? args[i + 2] : "", out int h)) { W.Resize(w, h); i += 2; }
         }
@@ -220,6 +237,79 @@ public sealed class QuranApp
 
     public void Toast(string s) => Root?.Toast(s);
 
+    // ---- tafsir -------------------------------------------------------------------------
+
+    public AyahRef TafsirAyah = new AyahRef(1, 1);
+    string[] _tafsirText;
+    int _tafsirSurah, _tafsirGen;
+    public bool TafsirLoading;
+    public string TafsirError = "";
+
+    /// <summary>Open the tafsir of `r` in the sheet (fetching the surah's commentary if needed).</summary>
+    public void ShowTafsir(AyahRef r, bool wait = false)
+    {
+        TafsirAyah = r;
+        Sheet.Open(Sheet.Section.Tafsir);
+        LoadTafsir(wait);
+    }
+
+    public TafsirEdition TafsirEdition => Tafsir.Find(Store.Tafsir);
+
+    /// <summary>The commentary on the ayah in view, null while it loads or after a failure.</summary>
+    public string TafsirText => _tafsirText != null && _tafsirSurah == TafsirAyah.Surah && TafsirAyah.Ayah <= _tafsirText.Length ? _tafsirText[TafsirAyah.Ayah - 1] : null;
+
+    public void LoadTafsir(bool wait = false)
+    {
+        var e = TafsirEdition;
+        int surah = TafsirAyah.Surah;
+        int gen = ++_tafsirGen;
+        var have = Tafsir.Cached(e, surah);
+        if (have != null) { _tafsirText = have; _tafsirSurah = surah; TafsirLoading = false; TafsirError = ""; Sheet.Reset(); return; }
+        _tafsirText = null;
+        TafsirLoading = true;
+        TafsirError = "";
+        void Work()
+        {
+            string[] a = null;
+            string err = "";
+            try { a = Tafsir.Get(e, surah); } catch (Exception x) { err = x.Message; }
+            void Done()
+            {
+                if (gen != _tafsirGen) return; // the reader moved on meanwhile
+                _tafsirText = a;
+                _tafsirSurah = surah;
+                TafsirError = err;
+                TafsirLoading = false;
+                Sheet.Reset();
+            }
+            if (wait) Done(); else Dispatcher.Post(Done);
+        }
+        if (wait) Work(); else new Thread(Work).Start();
+        Sheet.Reset();
+    }
+
+    public void SetTafsirEdition(TafsirEdition e)
+    {
+        if (Store.Tafsir == e.Id) return;
+        Store.Tafsir = e.Id;
+        Store.Save();
+        LoadTafsir();
+    }
+
+    /// <summary>The tafsir of the ayah before / after the one in view (across surahs).</summary>
+    public void TafsirStep(int delta)
+    {
+        var a = TafsirAyah;
+        if (delta > 0) a = a.Ayah < Q.SurahOf(a.Surah).Ayahs ? new AyahRef(a.Surah, a.Ayah + 1) : a.Surah < 114 ? new AyahRef(a.Surah + 1, 1) : a;
+        else a = a.Ayah > 1 ? new AyahRef(a.Surah, a.Ayah - 1) : a.Surah > 1 ? new AyahRef(a.Surah - 1, Q.SurahOf(a.Surah - 1).Ayahs) : a;
+        if (a.Surah == TafsirAyah.Surah && a.Ayah == TafsirAyah.Ayah) return;
+        bool reload = a.Surah != TafsirAyah.Surah;
+        TafsirAyah = a;
+        if (a.Surah != SurahNo) Open(a, false);
+        else if (!Reader.OnPage(a.Ayah)) Reader.Reveal(a.Ayah, true, false);
+        if (reload) LoadTafsir(); else Sheet.Reset();
+    }
+
     // ---- search ------------------------------------------------------------------------
 
     public void SearchChanged(string text)
@@ -313,6 +403,22 @@ public sealed class QuranApp
         return Buitenzorg.Media.Wav.Build(s, 16000, "Uji");
     }
 
+    /// <summary>What api.alquran.cloud answers for /v1/surah/N/EDITION (a test copy).</summary>
+    static string TafsirJson(int surah, int ayahs, string edition)
+    {
+        var sb = new StringBuilder("{\"code\":200,\"status\":\"OK\",\"data\":{\"number\":" + surah + ",\"ayahs\":[");
+        for (int k = 1; k <= ayahs; k++)
+        {
+            string t = edition == "ar.muyassar" ? "\u0627\u0644\u0644\u0647 \u0647\u0648 \u0627\u0644\u062d\u064a " + k
+                : edition == "id.muntakhab" ? "Muntakhab " + surah + ":" + k + " \\u2014 \\\"kutipan\\\"\\nparagraf kedua"
+                : surah == 2 && k == 255 ? "(Allah, tak ada Tuhan) melainkan Dia (Yang Maha Hidup) lagi kekal."
+                : "Tafsir " + surah + ":" + k;
+            if (k > 1) sb.Append(',');
+            sb.Append("{\"number\":").Append(k).Append(",\"text\":\"").Append(t).Append("\",\"numberInSurah\":").Append(k).Append(",\"juz\":1,\"sajda\":false}");
+        }
+        return sb.Append("]}}").ToString();
+    }
+
     static void Serve(TcpServer server, Func<bool> stop, string id, string en)
     {
         var wav = ToneWav(300, 440);
@@ -336,6 +442,15 @@ public sealed class QuranApp
                 if (line.Contains("transID=id.indonesian")) body = Encoding.UTF8.GetBytes(id);
                 else if (line.Contains("transID=en.sahih")) body = Encoding.UTF8.GetBytes(en);
                 else if (line.Contains("/audio/")) body = wav;
+                else if (line.Contains("/v1/surah/"))
+                {
+                    // GET /v1/surah/N/EDITION
+                    int at = line.IndexOf("/v1/surah/") + 10;
+                    int sp = line.IndexOf(' ', at);
+                    var parts = line.Substring(at, sp - at).Split('/');
+                    if (parts.Length == 2 && int.TryParse(parts[0], out int sn) && sn >= 1 && sn <= 3)
+                        body = Encoding.UTF8.GetBytes(TafsirJson(sn, sn == 1 ? 7 : sn == 2 ? 286 : 200, parts[1]));
+                }
                 var h = Encoding.ASCII.GetBytes((body.Length > 0 ? "HTTP/1.1 200 OK" : "HTTP/1.1 404 Not Found") + "\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n");
                 c.Write(h, 0, h.Length);
                 for (int o = 0; o < body.Length; o += 16384) c.Write(body, o, Math.Min(16384, body.Length - o));
@@ -369,9 +484,10 @@ public sealed class QuranApp
         try { server = new TcpServer(TestPort); } catch (Exception e) { c.That(false, "listen on " + TestPort + ": " + e.Message); }
         Thread th = null;
         if (server != null) { th = new Thread(() => Serve(server, () => stop, idText, enText)); th.Start(); }
-        string oldT = TranslationBase, oldA = Reciters.AudioBase;
+        string oldT = TranslationBase, oldA = Reciters.AudioBase, oldF = Tafsir.ApiBase;
         TranslationBase = "http://localhost:" + TestPort + "/trans/?type=txt-2&transID=";
         Reciters.AudioBase = "http://localhost:" + TestPort + "/audio";
+        Tafsir.ApiBase = "http://localhost:" + TestPort + "/v1";
         try
         {
             var app = new QuranApp(true, null, dir);
@@ -456,6 +572,48 @@ public sealed class QuranApp
             c.That(app.Rec.Current.ToString() == "1:2", "the next ayah follows (" + app.Rec.Current + ", " + clock.ElapsedMilliseconds + " ms)");
             c.That(app.Rec.IsCached(new AyahRef(1, 1)) && app.Rec.Fetched >= 2, "recitations are kept for offline listening");
             app.Rec.Stop();
+
+            // a whole surah for offline listening, cancelling another, deleting
+            c.That(!app.Rec.IsOffline(1) && app.Rec.DownloadSurah(1, wait: true) && app.Rec.Download.Done == 7 && app.Rec.IsOffline(1),
+                "Al-Fatihah downloaded whole (" + app.Rec.Download.Done + "/" + app.Rec.Download.Total + ", " + app.Rec.Download.Error + ")");
+            c.That(new Recitation(app.Q, dir + "/AUDIO") { Reciter = app.Rec.Reciter }.IsOffline(1), "the index knows it after a restart");
+            app.Rec.DownloadSurah(2);
+            app.Rec.CancelDownload();
+            var dl = System.Diagnostics.Stopwatch.StartNew();
+            while (app.Rec.Download.Running && dl.ElapsedMilliseconds < 10000) Thread.Sleep(10);
+            c.That(!app.Rec.Download.Running && app.Rec.Download.Done < 286 && !app.Rec.IsOffline(2), "a surah download can be cancelled (" + app.Rec.Download.Done + "/286)");
+            c.That(app.Rec.DeleteSurah(1) == 7 && !app.Rec.IsOffline(1) && !app.Rec.IsCached(new AyahRef(1, 3)), "a surah's recordings can be removed");
+
+            // tafsir: fetched per surah, kept, read offline, three editions
+            app.W.Resize(1060, 660);
+            app.ShowTafsir(new AyahRef(2, 255), wait: true);
+            Motion.Settle();
+            app.W.UpdateLayout();
+            app.W.RenderFrame();
+            c.That(app.Sheet.Mode == Sheet.Section.Tafsir && (app.TafsirText ?? "").Contains("Maha Hidup") && app.Tafsir.Fetched == 1,
+                "the tafsir of 2:255 (Jalalayn) is shown (" + (app.TafsirError.Length > 0 ? app.TafsirError : app.W.LastFrameOps + " ops") + ")");
+            c.That(File.Exists(dir + "/TAFSIR/JALALAYN/002.TXT"), "the surah's tafsir is kept on disk");
+            app.TafsirStep(1);
+            c.That(app.TafsirAyah.ToString() == "2:256" && app.TafsirText == "Tafsir 2:256" && app.Tafsir.Fetched == 1, "the next ayah's tafsir needs no download");
+            app.Store.Tafsir = "id.muntakhab";
+            app.TafsirAyah = new AyahRef(1, 2);
+            app.LoadTafsir(wait: true);
+            app.W.RenderFrame();
+            c.That((app.TafsirText ?? "").Contains("— \"kutipan\"\nparagraf"), "al-Muntakhab, JSON escapes decoded");
+            app.Store.Tafsir = "ar.muyassar";
+            app.LoadTafsir(wait: true);
+            app.W.RenderFrame();
+            c.That((app.TafsirText ?? "").StartsWith("الله هو الحي"), "al-Muyassar in Arabic");
+            Tafsir.ApiBase = "http://localhost:1/v1";
+            var offline = new Tafsir(app.Q, dir + "/TAFSIR");
+            var kept = offline.Get(Tafsir.Find("id.jalalayn"), 2);
+            c.That(kept[254].Contains("Maha Hidup") && offline.FromCache == 1 && offline.Fetched == 0, "read again with no network");
+            app.TafsirAyah = new AyahRef(3, 1);
+            app.LoadTafsir(wait: true);
+            app.W.RenderFrame();
+            c.That(app.TafsirText == null && app.TafsirError.Length > 0, "no network and no copy: the error is shown (" + app.TafsirError + ")");
+            app.Sheet.Close();
+            Motion.Settle();
             app.W.Resize(480, 640);
             app.W.UpdateLayout();
             app.W.RenderFrame();
@@ -469,6 +627,7 @@ public sealed class QuranApp
         {
             TranslationBase = oldT;
             Reciters.AudioBase = oldA;
+            Tafsir.ApiBase = oldF;
             stop = true;
             th?.Join();
         }

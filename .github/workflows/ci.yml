@@ -75,13 +75,18 @@ jobs:
       # user programs in userland/riscv) -> dist/.
       - name: Build x86-64 kernel + boot images
         working-directory: Buitenzorg/kernel
-        run: cargo run --release -p bzimage -- --out ../dist
+        run: |
+          cargo run --release -p bzimage -- --out ../dist
+          # the tool itself, for smoke [phone-bootimg] (bzimage bootimg / phone-dtb)
+          cp target/release/bzimage ../dist/bzimage
 
       - name: Upload boot images
         uses: actions/upload-artifact@v4
         with:
           name: boot-images
-          path: Buitenzorg/dist/*.img
+          path: |
+            Buitenzorg/dist/*.img
+            Buitenzorg/dist/bzimage
           if-no-files-found: error
           retention-days: 3
 

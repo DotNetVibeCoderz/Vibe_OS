@@ -321,9 +321,9 @@ public sealed class Reader : Control
         bool marked = st.IsMarked(r);
         bool hover = row == _hoverRow;
         int ax = chip.Right + 10;
-        for (int k = 0; k < 3; k++)
+        for (int k = 0; k < 4; k++)
         {
-            Glyph g = k == 0 ? (playing && !_app.Rec.Paused ? Glyph.Pause : Glyph.Play) : k == 1 ? (marked ? Glyph.Marked : Glyph.Mark) : Glyph.Copy;
+            Glyph g = k == 0 ? (playing && !_app.Rec.Paused ? Glyph.Pause : Glyph.Play) : k == 1 ? (marked ? Glyph.Marked : Glyph.Mark) : k == 2 ? Glyph.Copy : Glyph.Book;
             bool show = hover || playing || k == 1 && marked;
             if (!show) continue;
             var ar = new Rect(ax + k * 32, ty - 2, 28, 28);
@@ -383,7 +383,7 @@ public sealed class Reader : Control
                 {
                     string key = new AyahRef(_app.SurahNo, i).ToString();
                     int ax = TextX + Txt.Width(key, 12, Txt.Bold) + 18 + 10, ty = (int)y + RowPad - 2;
-                    for (int k = 0; k < 3; k++)
+                    for (int k = 0; k < 4; k++)
                         if (new Rect(ax + k * 32, ty, 28, 28).Contains(x, py)) act = k;
                 }
                 return (i, (int)y, act);
@@ -470,7 +470,7 @@ public sealed class Reader : Control
         InvalidateVisual();
     }
 
-    /// <summary>An ayah's action: 0 play from here, 1 bookmark, 2 copy.</summary>
+    /// <summary>An ayah's action: 0 play from here, 1 bookmark, 2 copy, 3 tafsir.</summary>
     public void Action(int row, int act)
     {
         var r = new AyahRef(_app.SurahNo, row);
@@ -480,7 +480,8 @@ public sealed class Reader : Control
             else _app.PlayFrom(r);
         }
         else if (act == 1) { if (_app.ToggleMark(r)) Pop(row); }
-        else _app.Copy(r);
+        else if (act == 2) _app.Copy(r);
+        else _app.ShowTafsir(r);
         InvalidateVisual();
     }
 
@@ -503,6 +504,7 @@ public sealed class Reader : Control
         else if (k == Keys.Right) _app.Open(new AyahRef(Math.Min(114, _app.SurahNo + 1), 1), false);
         else if (k == Keys.Left) _app.Open(new AyahRef(Math.Max(1, _app.SurahNo - 1), 1), false);
         else if (k == 'b' || k == 'B') { var a = TopAyah; if (_app.ToggleMark(a)) Pop(a.Ayah); }
+        else if (k == 't' || k == 'T') _app.ShowTafsir(TopAyah);
         else { base.OnKeyDown(e); return; }
         e.Handled = true;
     }

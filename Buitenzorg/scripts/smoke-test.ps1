@@ -1,4 +1,4 @@
-# Boot smoke test (Windows): boot the images in dist/ -- x86-64 on every boot
+﻿# Boot smoke test (Windows): boot the images in dist/ -- x86-64 on every boot
 # medium (IDE/AHCI/NVMe/USB/virtio, UEFI, Limine), ARM64 and RISC-V on QEMU
 # `virt` -- and require the milestone markers.
 #
@@ -678,6 +678,53 @@ if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $armDisk)) {
     Write-Host "smoke [phone]: kernel8.img as a Linux arm64 Image on QEMU virt -kernel: ramfb 720x1280 portrait, bz.profile=phone, desktop up, Kebun Saku shell chosen, multi-touch edge swipe handled by the shell"
 } else {
     Skip-Step "smoke [phone]: skipped (needs qemu-system-aarch64, dist\kernel8.img and dist\buitenzorg-arm64.img)"
+}
+# Android phones: the boot.img a phone's bootloader takes with `fastboot boot`
+# (see smoke-test.sh): QEMU's tree + a bootloader simple-framebuffer, packed
+# with bzimage bootimg, unpacked, and booted with no ramfb and no disk.
+$phoneRam = Join-Path $root "dist\buitenzorg-phone-disk.img"
+$bzTool = @((Join-Path $root "dist\bzimage.exe"), (Join-Path $root "kernel\target\release\bzimage.exe")) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $phoneRam) -and $bzTool) {
+    $work = Join-Path $root "dist\phone-bootimg"
+    $log = Join-Path $root "dist\boot-phone-bootimg.log"
+    if (Test-Path $work) { Remove-Item $work -Recurse -Force -Confirm:$false }
+    if (Test-Path $log) { Remove-Item $log -Force -Confirm:$false }
+    New-Item -ItemType Directory -Force $work | Out-Null
+    & $qemuArm -M "virt,gic-version=3,dumpdtb=$work\virt.dtb" -cpu cortex-a72 -smp 2 -m 1G -display none 2>$null | Out-Null
+    & $bzTool phone-dtb "$work\virt.dtb" "$work\phone.dtb" --fb 0x7c000000 720x1280
+    & $bzTool bootimg --preset qemu --kernel $kernel8 --ramdisk $phoneRam --dtb "$work\phone.dtb" -o "$work\boot.img"
+    $unpack = & $bzTool bootimg --unpack "$work\boot.img" "$work\parts"
+    Write-Host $unpack
+    $cmdline = (Get-Content "$work\parts\cmdline.txt" -Raw).Trim()
+    $qargs = @('-M', 'virt,gic-version=3', '-cpu', 'cortex-a72', '-smp', '2', '-m', '1G', '-kernel', "`"$work\parts\Image`"",
+               '-initrd', "`"$work\parts\ramdisk.img`"", '-dtb', "`"$work\parts\board.dtb`"", '-append', "`"$cmdline`"",
+               '-monitor', 'tcp:127.0.0.1:4493,server=on,wait=off', '-display', 'none', '-serial', "`"file:$log`"", '-no-reboot')
+    $p = Start-Process -FilePath $qemuArm -ArgumentList $qargs -PassThru -RedirectStandardError (Join-Path $root "dist\boot-phone-bootimg.err")
+    foreach ($i in 1..100) {
+        Start-Sleep -Seconds 1
+        if ((Test-Path $log) -and (Select-String -Path $log -Pattern "background start-up done" -SimpleMatch -Quiet)) { break }
+    }
+    # the desktop must be in the bootloader's framebuffer: read 64 KiB of it back
+    $fbBin = Join-Path $work "fb.bin"
+    try {
+        $c = New-Object System.Net.Sockets.TcpClient("127.0.0.1", 4493)
+        $w = New-Object System.IO.StreamWriter($c.GetStream())
+        Start-Sleep -Seconds 1
+        $w.Write("pmemsave 0x7c100000 65536 `"$($fbBin -replace '\\','/')`"`n"); $w.Flush()
+        Start-Sleep -Seconds 3
+        $c.Close()
+    } catch { Write-Host "smoke [phone-bootimg]: monitor not reachable ($_)" }
+    Stop-Process -Id $p.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
+    $painted = 0
+    if (Test-Path $fbBin) { $painted = @([System.IO.File]::ReadAllBytes($fbBin) | Where-Object { $_ -ne 0 }).Count }
+    Add-Content -Path $log -Value "smoke [phone-bootimg]: $painted of 65536 framebuffer bytes painted"
+    if ($painted -gt 16384) { Add-Content -Path $log -Value "framebuffer painted" }
+    if (-not ("$unpack" -match "id ok")) { Add-Content -Path $log -Value "boot image id mismatch" }
+    Assert-Markers -Log $log -Markers @("[boot] mode: normal", "loader=image", "the bootloader's simple-framebuffer 720x1280", "ramdisk from the loader", "/disk on initrd",
+        "[device] class phone (override boot", "first desktop frame on screen", "background start-up done", "framebuffer painted")
+    Write-Host "smoke [phone-bootimg]: Android boot.img (bzimage bootimg, header v2, Image.gz) unpacked and booted on QEMU virt: bootloader simple-framebuffer, /disk from the ramdisk, phone profile, desktop painted into the framebuffer"
+} else {
+    Skip-Step "smoke [phone-bootimg]: skipped (needs qemu-system-aarch64, dist\kernel8.img, dist\buitenzorg-phone-disk.img and the bzimage tool)"
 }
 # Sulur S6/S7: a round 454x454 watch (Bezel shell) and a headless HMI box.
 if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $armDisk)) {

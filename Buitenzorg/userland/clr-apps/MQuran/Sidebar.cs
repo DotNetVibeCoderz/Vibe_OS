@@ -228,7 +228,8 @@ public sealed class Sidebar : Control
                     int arw = ar != null ? 90 : 0;
                     if (ar != null) dc.DrawImage(ar, r.Right - 94, r.Y + (r.Height - ar.Height) / 2);
                     Txt.Draw(dc, tx, r.Y + 11, Txt.Fit(s.Latin, tw - arw, 14, Txt.Bold), p.Ink, 14, Txt.Bold);
-                    Txt.Draw(dc, tx, r.Y + 31, Txt.Fit(s.MeaningId + " · " + s.Ayahs + " ayat", tw - arw, 11), p.Muted, 11);
+                    string sub = s.MeaningId + " · " + s.Ayahs + " ayat" + (_app.Rec.IsOffline(s.Number) ? " · offline" : "");
+                    Txt.Draw(dc, tx, r.Y + 31, Txt.Fit(sub, tw - arw, 11), p.Muted, 11);
                     break;
                 }
             case ListMode.Juz:
