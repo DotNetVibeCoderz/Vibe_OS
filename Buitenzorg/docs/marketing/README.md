@@ -1,10 +1,10 @@
 # Buitenzorg OS — marketing images
 
-Fifteen visuals for posts, slides and the project page (1536×1024 PNG; 04 and 05 updated 2026-11-20, 09 and 10 added 2026-11-21, 11 added 2026-12-08, 12 added 2026-12-11, 13-15 added 2026-12-13). 01-11
+Nineteen visuals for posts, slides and the project page (1536×1024 PNG; 04 and 05 updated 2026-11-20, 09 and 10 added 2026-11-21, 11 added 2026-12-08, 12 added 2026-12-11, 13-15 added 2026-12-13, 16-19 added 2026-12-16). 01-11
 were generated with GPT Image (Rodin MCP) from prompts that list only
 features that are finished and verified. **Those are illustrations, not
 screenshots:** the window contents are artistic. 12-15 are different: they are
-composed (PIL) from real screenshots -- 12 in a drawn device frame, 13-15 over backgrounds generated with GPT Image (Rodin MCP) that hold no product content. 13-15 come in English (`13-quran.png`, ...) and Indonesian (`13-quran-id.png`, `14-draw-your-way-id.png`, `15-debug-managed-id.png`); the apps inside are shown in their own language (Indonesian UI). For real screenshots of the
+composed (PIL) from real screenshots -- 12 in a drawn device frame, 13-15 over backgrounds generated with GPT Image (Rodin MCP) that hold no product content. 13-19 are composed the same way, and 16-19 put the art on the left and the screenshot under the text. 13-19 come in English (`13-quran.png`, ...) and Indonesian (`13-quran-id.png`, ..., `19-filesystems-id.png`); the apps inside are shown in their own language (Indonesian UI). For real screenshots of the
 OS, use the images in [`docs/img`](../img).
 
 | Image | Message | What backs it up |
@@ -24,6 +24,10 @@ OS, use the images in [`docs/img`](../img).
 | ![](13-quran.png) `13-quran.png` | **Al-Qur'an, set with care.** | Real screenshots (QEMU x86, `run mquran`): Ayat al-Kursi and 2:257 playing (gold wash, progress line), Ya-Sin in the light *Subuh* theme with its illuminated header and basmala, a 460 px narrow window. Tanzil Uthmani text shaped by rustybuzz in RustBCL's System.Drawing, Indonesian (Kemenag) and English (Saheeh) translations downloaded from tanzil.net, 15 reciters streamed per ayah from the Islamic Network CDN. Guide: [docs/quran.md](../quran.md) |
 | ![](14-draw-your-way.png) `14-draw-your-way.png` | **Draw it your way.** | Real screenshots on the device: Taman Main drawn with SkiaSharp, an unmodified Avalonia 11 app (FluentTheme) through Buitenzorg.Avalonia, the Qur'an reader drawn with System.Drawing. All three run the real .NET libraries on RustCLR ([graphics-2d.md](../graphics-2d.md), [avalonia.md](../avalonia.md)) |
 | ![](15-debug-managed.png) `15-debug-managed.png` | **Stop on any line.** | Real screenshots: MagicAppGen on a PC stopped at a breakpoint in a System.Drawing app (call stack, locals) through `rustnet debug --dap`, and Buitenzorg Studio's debugger on the device. Managed apps debug at source level on the device with `--clrdap` + portable PDBs |
+| ![](16-csharp-compiler.png) `16-csharp-compiler.png` | **Write C#. Compile it right here.** | Real screenshot (QEMU x86): the Terminal writes `/disk/kebun.cs` (a record, LINQ, interpolation) and `csc /disk/kebun.cs --run` compiles it with Roslyn 4.12 on RustCLR and runs it. The compile takes ~160-200 s under QEMU's TCG emulation, which the image does not hide (`164282 ms` is on screen). Guide: [csharp-compiler.md](../csharp-compiler.md) |
+| ![](17-debug-threads.png) `17-debug-threads.png` | **Look inside, on every thread.** | Real screenshot: MagicAppGen on a PC (`--screenshot --scene debug-threads`) stopped at a breakpoint inside a `Thread`'s method, reported as *thread 2*, with `petak` (an object) and `tanaman` (a record) opened in the locals. RustCLR's debug adapter debugs every thread, opens objects and evaluates `a.b[i]` watches; Studio on the device does the same ([debugging.md](../debugging.md)) |
+| ![](18-vp9-video.png) `18-vp9-video.png` | **VP9, frame for frame.** | Real screenshot (QEMU x86): Video playing `/disk/EMBUN.WEB`, an original VP9 + Opus clip (`run mvideo /disk/EMBUN.WEB`). The decoder (oximedia-codec's libvpx port, vendored no_std) matched ffmpeg/libvpx byte for byte on five test streams; VP9 profile 0 only ([entertainment.md](../entertainment.md)) |
+| ![](19-filesystems.png) `19-filesystems.png` | **Plug in your disk. It reads.** | Real screenshot (QEMU x86 with four extra disks made by Linux's tools): `mount` lists UDF, compressed NTFS, an ext4 disk whose journal was replayed in memory (`dmesg ext`), and a disk whose ext2 + exFAT + ext2 partitions sit in an extended partition (`/hd3`, `/hd3-2`, `/hd3-3`). Read-only for all of these ([filesystems.md](../filesystems.md)) |
 
 Suggested one-liners:
 
@@ -63,6 +67,55 @@ ordered.
 **Debugging (EN).** Managed apps debug at source level: breakpoints, stepping,
 pause, call stack and locals -- in Buitenzorg Studio on the device, or in
 MagicAppGen on your PC, attached to the device over DAP.
+
+### Posts for the 2026-12-16 updates
+
+**C# compiler (EN).** Buitenzorg now compiles C# by itself. Roslyn, the real
+C# compiler, runs inside the OS on RustCLR: write a .cs file, type
+`csc kebun.cs --run`, and it is compiled and running -- records, LINQ and
+lambdas included, no PC and no SDK. In Studio, a "C# compiled on the device"
+project builds the same way with F5.
+
+**Kompiler C# (ID).** Buitenzorg kini bisa mengompilasi C# sendiri. Roslyn,
+kompiler C# yang asli, berjalan di dalam OS di atas RustCLR: tulis berkas .cs,
+ketik `csc kebun.cs --run`, dan program langsung jadi dan berjalan -- record,
+LINQ dan lambda pun bisa, tanpa PC dan tanpa SDK.
+
+**Debugger (EN).** The C# debugger now follows every thread: a breakpoint in
+a worker thread stops that thread while the rest keep running. Objects,
+arrays, records and strings open in the variables pane, and watch
+expressions like `petak.Isi[1].Nama` are read straight from the heap -- on the
+device in Studio, or from your PC in MagicAppGen.
+
+**Debugger (ID).** Debugger C# kini mengikuti setiap thread: breakpoint di
+thread pekerja menghentikan thread itu, yang lain tetap berjalan. Objek,
+array, record dan string bisa dibuka di panel variabel, dan ekspresi watch
+seperti `petak.Isi[1].Nama` dibaca langsung dari heap.
+
+**VP9 (EN).** The Video app plays VP9 now -- WebM, MKV and MP4, decoded in pure
+Rust, and checked frame by frame against libvpx until every byte matched.
+
+**VP9 (ID).** Aplikasi Video kini memutar VP9 -- WebM, MKV dan MP4, didekode
+dengan Rust murni dan dicek frame demi frame terhadap libvpx sampai setiap
+byte cocok.
+
+**Filesystems (EN).** Plug in a DVD image, a Windows disk with compressed
+folders, a Linux disk that was pulled out without unmounting, or a disk with
+logical partitions: Buitenzorg reads them all. An unclean ext4 journal is
+replayed in memory, so nothing on the disk changes.
+
+**Sistem berkas (ID).** Colokkan image DVD, disk Windows dengan folder
+terkompresi, disk Linux yang dicabut tanpa unmount, atau disk berpartisi
+logical: Buitenzorg membaca semuanya. Jurnal ext4 yang belum bersih diputar
+ulang di memori, jadi isi disk tidak berubah.
+
+Suggested one-liners:
+
+- *Write C#, compile it on the device, run it -- no PC in the loop.*
+- *Tulis C#, kompilasi di perangkat, jalankan -- tanpa PC.*
+- *Stop one thread, look inside every object, keep the rest running.*
+- *VP9, bit for bit.*
+- *The disks you already have, read as they are.*
 
 ---
 

@@ -134,7 +134,8 @@ Matroska / WebM and MP4 / QuickTime files. Pictures can be:
   with ffmpeg/libvpx, including hidden ALTREF frames and tiles;
 - Motion JPEG.
 
-Sound can be Opus, Vorbis, MP3 or PCM. Three original clips ship on every
+Sound can be Opus, Vorbis, MP3 or PCM. `run mvideo /disk/EMBUN.WEB` opens a
+clip and plays it. Three original clips ship on every
 image: `/disk/KEBUN.WEB` (VP8 + Opus), `/disk/EMBUN.WEB` (VP9 + Opus) and
 `/disk/SENJA.MP4` (Motion JPEG + MP3).
 

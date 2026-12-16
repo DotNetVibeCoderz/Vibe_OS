@@ -192,7 +192,7 @@ public partial class MainWindow
         }
         DebugBox.Text = string.Join("\n", lines);
         string why = d.StopReason switch { "breakpoint" => "breakpoint", "pause" => "dijeda", "step" => "langkah", var x => x };
-        DbgStatus.Text = $"Berhenti ({why}) di {d.Stop.File}:{d.Stop.Line}";
+        DbgStatus.Text = $"Berhenti ({why}) di {d.Stop.File}:{d.Stop.Line}" + (d.Thread > 1 ? $" -- thread {d.Thread}" : "");
         Status(DbgStatus.Text, Tone.Busy);
         BottomTabs.SelectedItem = DebugTab;
         // open the stopped file when it is one of the project's

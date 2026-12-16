@@ -171,6 +171,9 @@ public sealed class ManagedDebugger : IDisposable
         return !Active;
     }
 
+    /// <summary>The thread of the last stop (1 = the program's first).</summary>
+    public int Thread => _dap?.StoppedThread ?? 1;
+
     /// <summary>A watch / the debug console: a name, <c>a.b</c>, <c>a[i]</c> in a frame
     /// of the stopped thread (no code runs).</summary>
     public string Evaluate(string expression, int frame = 0) => _dap != null && !Running ? _dap.Evaluate(expression, frame) : "galat: program sedang berjalan";

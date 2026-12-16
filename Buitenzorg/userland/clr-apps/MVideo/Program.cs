@@ -258,6 +258,18 @@ public sealed class VideoApp
         }
     }
 
+    /// <summary>Selects and opens the clip at <paramref name="path"/> (any case), optionally playing it.</summary>
+    public bool OpenPath(string path, bool play)
+    {
+        int k = -1;
+        for (int i = 0; i < Paths.Count; i++)
+            if (string.Equals(Paths[i], path, StringComparison.OrdinalIgnoreCase) || string.Equals(Names[i], path, StringComparison.OrdinalIgnoreCase)) k = i;
+        if (k < 0) return false;
+        _list.SelectedIndex = k;
+        if (play && Clip != null && !Playing) Toggle();
+        return true;
+    }
+
     public bool Open(int i)
     {
         Subs = LoadSubtitles(Paths[i]);
@@ -506,6 +518,8 @@ public static class Program
             return c.Ok ? 0 : 1;
         }
         var v = new VideoApp(headless: false);
+        // `run mvideo /disk/EMBUN.WEB`: open that file and play it
+        if (args.Length > 0 && !args[0].StartsWith("--")) v.OpenPath(args[0], play: true);
         app.Run(v.W);
         return 0;
     }
