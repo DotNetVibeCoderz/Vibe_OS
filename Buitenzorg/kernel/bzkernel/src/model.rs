@@ -198,6 +198,23 @@ pub fn pull(id: &str) -> Result<(&'static Model, u64), String> {
             let _ = crate::vfs::mkdir(dir);
         }
     }
+    // Room first: an image built to fit its files (the BIOS/UEFI images) has
+    // little left, and a download that stops at "disk full" says less.
+    let have = match state(m) {
+        State::Partial(n) => n,
+        _ => 0,
+    };
+    if let Ok((free, _)) = crate::vfs::free_space(m.file) {
+        let need = m.bytes.saturating_sub(have);
+        if free < need {
+            return Err(format!(
+                "ruang tidak cukup di {}: perlu {} MB, sisa {} MB (pakai media dengan ruang lebih, atau hapus berkas)",
+                m.file.rsplit_once('/').map(|(d, _)| d).unwrap_or("/disk"),
+                need.div_ceil(1 << 20),
+                free >> 20
+            ));
+        }
+    }
     let url = format!("{}{}", HF, m.url);
     let pid = crate::app::spawn_with_args("munduh", &format!("--fetch {} {}", url, m.file)).map_err(|e| format!("pembantu HTTPS (munduh) tidak bisa dijalankan: {}", e))?;
     DOWNLOADS.lock().push((m.id, pid));
