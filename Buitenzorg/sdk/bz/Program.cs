@@ -154,11 +154,18 @@ static bool Is83(string n)
     return parts.Length switch { 1 => Ok(parts[0], 8), 2 => Ok(parts[0], 8) && Ok(parts[1], 3), _ => false };
 }
 
-/// <summary>A file's place in a package: an 8.3 name, or up to 4 of them joined by '/'.</summary>
+/// <summary>A name FAT takes as a long (VFAT) name, without ',' (PKGS.CFG
+/// separates file lists with it). Kernel: bzpkg::valid_file_name.</summary>
+static bool IsPkgName(string n) =>
+    n.Length is >= 1 and <= 255 && n != "." && n != ".." && !n.EndsWith('.') && !n.EndsWith(' ')
+    && !n.Any(c => c < 0x20 || "\"*/:<>?\\|,".Contains(c));
+
+/// <summary>A file's place in a package: a name, or up to 4 of them joined by
+/// '/', 255 UTF-8 bytes in all.</summary>
 static bool IsPkgPath(string n)
 {
     var parts = n.Split('/');
-    return parts.Length <= 4 && parts.All(Is83);
+    return System.Text.Encoding.UTF8.GetByteCount(n) <= 255 && parts.Length <= 4 && parts.All(IsPkgName);
 }
 
 static int Pack(string[] args)
@@ -190,18 +197,22 @@ static int Pack(string[] args)
         return Fail($"package name '{name}' must be 1-23 of a-z 0-9 - (use --name)");
     var payload = Path.Combine(dir, "package");
     if (!Directory.Exists(payload))
-        return Fail($"put the files to ship in {payload} (8.3 names: the ELF/DLL/script and assets)");
+        return Fail($"put the files to ship in {payload} (the ELF/DLL/script and assets)");
     // every file under package/, sub-folders included (up to 4 levels), as
     // the path it gets under /disk on the device
-    string PkgName(string f) => Path.GetRelativePath(payload, f).Replace('\\', '/').ToUpperInvariant();
+    // An 8.3-shaped name is written in upper case (FAT reads it back so);
+    // a long name keeps its case.
+    string PkgName(string f) => string.Join('/', Path.GetRelativePath(payload, f).Replace('\\', '/').Split('/')
+        .Select(p => Is83(p.ToUpperInvariant()) ? p.ToUpperInvariant() : p));
     var files = Directory.GetFiles(payload, "*", SearchOption.AllDirectories).OrderBy(PkgName, StringComparer.Ordinal).ToList();
     if (files.Count is 0 or > 64)
         return Fail($"{payload} must hold 1-64 files");
     foreach (var f in files)
         if (!IsPkgPath(PkgName(f)))
-            return Fail($"{PkgName(f)} is not an 8.3 name, or a path of at most 4 of them (FAT on the device)");
-    entry ??= files.Select(PkgName).FirstOrDefault(f => f.EndsWith(".ELF") || f.EndsWith(".DLL") || f.EndsWith(".SH"));
-    if (entry is not null && !files.Any(f => PkgName(f) == entry))
+            return Fail($"{PkgName(f)} is not a FAT file name without ',', or a path of at most 4 of them (255 bytes)");
+    entry ??= files.Select(PkgName).FirstOrDefault(f => f.EndsWith(".ELF", StringComparison.OrdinalIgnoreCase)
+        || f.EndsWith(".DLL", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".SH", StringComparison.OrdinalIgnoreCase));
+    if (entry is not null && !files.Any(f => string.Equals(PkgName(f), entry, StringComparison.OrdinalIgnoreCase)))
         return Fail($"entry {entry} is not in {payload}");
 
     string category = m.Type switch { "game" => "GAME", "widget" => "UTILITAS", "web" => "INTERNET", _ => "LAINNYA" };
@@ -221,7 +232,7 @@ static int Pack(string[] args)
         w.Write(mb);
         foreach (var f in files)
         {
-            var fname = System.Text.Encoding.ASCII.GetBytes(PkgName(f));
+            var fname = System.Text.Encoding.UTF8.GetBytes(PkgName(f));
             var data = File.ReadAllBytes(f);
             w.Write((byte)fname.Length);
             w.Write(fname);
@@ -302,7 +313,7 @@ static int Inspect(string path)
     for (int i = 0; i < count; i++)
     {
         int n = b[p++];
-        string name = System.Text.Encoding.ASCII.GetString(b, p, n); p += n;
+        string name = System.Text.Encoding.UTF8.GetString(b, p, n); p += n;
         int size = (int)BitConverter.ToUInt32(b, p); p += 4;
         var hash = b.AsSpan(p, 32); p += 32;
         bool ok = System.Security.Cryptography.SHA256.HashData(b.AsSpan(p, size)).AsSpan().SequenceEqual(hash);

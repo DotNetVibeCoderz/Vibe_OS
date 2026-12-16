@@ -638,6 +638,10 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Perbaikan RustCLR** (Vibe_Runtime `6193ca1`, `b67cdb5`): lihat `docs/limitations.md` "Roslyn compiles C# on RustCLR" — antara lain `IEquatable<T>.Equals` di koleksi, `new T[]` di ctor struct generik, `MemoryMarshal.AsBytes`, `Assembly.Load(byte[])`, `GCHandle.AddrOfPinnedObject`, `uint.CompareTo`, `Assembly.EntryPoint`. Conformance 993/993.
 - [ ] **Belum:** build paralel Roslyn (`concurrentBuild`) macet di RustCLR; ARM64/RISC-V belum dicoba; tanpa NuGet/berkas proyek.
 
+## 2026-12-16 — Nama panjang di paket `.bzpkg`
+- [x] Anggota paket boleh bernama panjang (nama VFAT apa pun tanpa `,`, UTF-8, sampai 4 tingkat folder, 255 byte), dicocokkan tanpa membedakan huruf besar/kecil seperti FAT; `entry=` mengikuti ejaan anggotanya; `bz pack`/`bz inspect` ikut. Self-test `BZPKG OK` menguji nama panjang + bentrok beda huruf + koma ditolak.
+- [ ] **Masih 8.3:** skrip `$PATH`, `APPDATA/<NAME8>`, aturan `<FIRST8>.DLL` clrhost (ASMMAP memetakan nama panjang).
+
 ## 2026-12-15 — SMP, JIT C#, teks Al-Qur'an
 - [x] **Syscall tanpa BKL:** HW_BOARD/GPIO/I2C/SPI/UART/LED, AUDIO_READ (klaim mikrofon dengan compare-exchange), DEVICE_INFO, FS_LIST_LONG, SETTING GET. Yang sengaja tetap di bawah BKL tercatat di `syscall::bkl_free`.
 - [x] **NUMA:**

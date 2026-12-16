@@ -8,10 +8,10 @@ image. `bz pack` on your PC makes it; `bz install` on the device installs it.
 ```text
 myapp/
   app.manifest          id, name, type, version (the SDK manifest)
-  package/              everything to ship, 8.3 names (the device's /disk is FAT)
+  package/              everything to ship (long names work: /disk is FAT with VFAT names)
     MYAPP.ELF           a native C# app (bflat), or MYAPP.DLL (managed), or MYAPP.SH
     MYAPP.BMP           assets
-    MYAPP/DATA/LEVEL1.MAP   sub-folders work too (up to 4 levels, each name 8.3)
+    MYAPP/Data/Level 1.map  sub-folders work too (up to 4 levels, 255 bytes in all)
 ```
 
 Files in sub-folders of `package/` go to the same folders under `/disk`
@@ -44,8 +44,10 @@ bz remove my-app              # deletes its files
 Every image carries a sample, `/disk/HALOPKT.BZP` (`sdk/samples/halo-paket`).
 
 **Safety rules:** the archive's own SHA-256 and every file's SHA-256 are
-checked before anything is written; names must be 8.3 (a path: at most 4
-of them, no `..`); a file another package
+checked before anything is written; a name is any FAT long name without
+`,` (a path: at most 4 of them, no `..`, 255 UTF-8 bytes); names are compared
+without regard to case, as FAT does; an 8.3-shaped name is stored upper case,
+a long name keeps its case; a file another package
 owns, a system file (`USERS.CFG`, `PKGS.CFG`, `CLRHOST.ELF`, ...) or a file
 already on `/disk` that is not from this package is refused; a package cannot
 take the name of a built-in registry app.
@@ -171,7 +173,7 @@ accepted, also for `bz install NAME` from a repository and `bz rollback`.
 "BZPK"  u16 version (1)  u16 file count  u32 manifest length
 manifest: UTF-8 key=value lines (name, version, title, kind, category,
           description, entry)
-per file: u8 name length, 8.3 name or DIR/.../NAME path (<= 4 parts), u32 size, 32-byte SHA-256, data
+per file: u8 name length, UTF-8 name or DIR/.../NAME path (<= 4 parts; 8.3 only before 2026-12-16), u32 size, 32-byte SHA-256, data
 trailer:  32-byte SHA-256 of all bytes before it
 ```
 

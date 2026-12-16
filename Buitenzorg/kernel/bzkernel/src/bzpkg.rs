@@ -8,8 +8,10 @@
 //! "BZPK"  u16 version (1)  u16 file count  u32 manifest length
 //! manifest: UTF-8 "key=value" lines -- name, version, title, kind,
 //!           category, description, entry (the file `run <name>` starts)
-//! per file: u8 name length, 8.3 name (A-Z 0-9 _ - .) -- or a path of
-//!           up to 4 such names separated by '/' (sub-folders, 2026-11-19),
+//! per file: u8 name length, UTF-8 name -- any FAT long name without ','
+//!           (8.3 upper-case only until 2026-12-16) -- or a path of up to 4
+//!           such names separated by '/' (sub-folders, 2026-11-19; 255
+//!           bytes in all), matched without regard to case like FAT,
 //!           u32 size,
 //!           32-byte SHA-256 of the data, the data
 //! trailer:  32-byte SHA-256 of every byte before it
@@ -242,20 +244,25 @@ fn valid_pkg_name(n: &str) -> bool {
     !n.is_empty() && n.len() <= 23 && n.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// An 8.3 name: 1-8 characters, optionally '.' and 1-3 more; A-Z 0-9 _ -.
+/// A member's name: anything FAT takes as a long name (VFAT, any case,
+/// UTF-8), except ',' and a tab, which separate the lists in PKGS.CFG.
+/// (Format v1 archives of before 2026-12-16 held 8.3 upper-case names only;
+/// those still pass.)
 pub fn valid_file_name(n: &str) -> bool {
-    let (base, ext) = match n.split_once('.') {
-        Some((b, e)) => (b, Some(e)),
-        None => (n, None),
-    };
-    let ok = |s: &str, max: usize| !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
-    ok(base, 8) && ext.map_or(true, |e| ok(e, 3))
+    crate::fat::valid_name(n) && !n.contains(',') && !n.contains('\t')
 }
 
-/// A file's place in a package: an 8.3 name, or up to 4 of them joined by '/'.
+/// A file's place in a package: a name, or up to 4 of them joined by '/'
+/// (at most 255 bytes: the archive stores the length in one byte).
 pub fn valid_file_path(n: &str) -> bool {
     let parts: Vec<&str> = n.split('/').collect();
-    parts.len() <= 4 && parts.iter().all(|p| valid_file_name(p))
+    n.len() <= 255 && parts.len() <= 4 && parts.iter().all(|p| valid_file_name(p))
+}
+
+/// Two member paths name the same file: FAT matches names without regard to
+/// case (and reads an 8.3-shaped name back in upper case).
+pub fn same_file(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.eq_ignore_ascii_case(b) || a.to_lowercase() == b.to_lowercase()
 }
 
 /// Create the folders above `file` (a /disk-relative path) that are missing.
@@ -297,7 +304,7 @@ fn prune_folders(files: &[String]) {
 
 /// Files the system needs: never replaced by a package.
 fn protected(file: &str) -> bool {
-    matches!(file, "PKGS.CFG" | "USERS.CFG" | "BZDISK.ID" | "SSHHOST.KEY" | "SSHD.CFG" | "REGION.CFG" | "RANDOM.SEE" | "PROFILE.SH" | "HISTORY.TXT" | "CLRHOST.ELF" | "BZAPP.DLL" | "BZUI.DLL")
+    matches!(file.to_uppercase().as_str(), "PKGS.CFG" | "USERS.CFG" | "BZDISK.ID" | "SSHHOST.KEY" | "SSHD.CFG" | "REGION.CFG" | "RANDOM.SEE" | "PROFILE.SH" | "HISTORY.TXT" | "CLRHOST.ELF" | "BZAPP.DLL" | "BZUI.DLL")
 }
 
 struct Reader<'a> {
@@ -373,7 +380,9 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
             "kind" => a.kind = v,
             "category" => a.category = v.to_uppercase(),
             "description" => a.description = v,
-            "entry" => a.entry = v.to_uppercase(),
+            // spelled as the member it names (below): `entry=hello.elf` of an
+            // older archive is its HELLO.ELF
+            "entry" => a.entry = v,
             "permissions" => a.permissions = crate::perm::parse(&v).map_err(|_| "izin tidak dikenal di manifest (permissions=)")?,
             "formFactors" | "formfactors" | "form_factors" => a.forms = crate::pkg::parse_forms(&v).map_err(|_| "perangkat tidak dikenal di manifest (formFactors=: desktop tablet phone tv watch hmi)")?,
             "input" | "inputs" => a.inputs = crate::pkg::parse_inputs(&v).map_err(|_| "masukan tidak dikenal di manifest (input=: keyboard pointer touch remote gamepad pen)")?,
@@ -391,9 +400,9 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
     }
     for _ in 0..count {
         let n = r.u8()? as usize;
-        let name = core::str::from_utf8(r.take(n)?).map_err(|_| "nama berkas bukan ASCII")?;
+        let name = core::str::from_utf8(r.take(n)?).map_err(|_| "nama berkas bukan UTF-8")?;
         if !valid_file_path(name) {
-            return Err("nama berkas bukan 8.3 (A-Z 0-9 _ -; folder: maks 4 tingkat dipisah /)");
+            return Err("nama berkas tidak sah (nama FAT tanpa koma; folder: maks 4 tingkat dipisah /)");
         }
         let size = r.u32()? as usize;
         let hash: [u8; 32] = r.take(32)?.try_into().unwrap();
@@ -402,7 +411,7 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
         if got != hash {
             return Err("SHA-256 sebuah berkas tidak cocok");
         }
-        if a.files.iter().any(|(f, _)| f == name) {
+        if a.files.iter().any(|(f, _)| same_file(f, name)) {
             return Err("berkas ganda di dalam arsip");
         }
         a.files.push((String::from(name), data.to_vec()));
@@ -410,8 +419,11 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
     if r.p != body.len() {
         return Err("data berlebih setelah berkas terakhir");
     }
-    if !a.entry.is_empty() && !a.files.iter().any(|(f, _)| *f == a.entry) {
-        return Err("entry tidak ada di dalam arsip");
+    if !a.entry.is_empty() {
+        match a.files.iter().find(|(f, _)| same_file(f, &a.entry)) {
+            Some((f, _)) => a.entry = f.clone(),
+            None => return Err("entry tidak ada di dalam arsip"),
+        }
     }
     Ok(a)
 }
@@ -517,8 +529,8 @@ pub fn package_of(target: &str) -> Option<(String, u32)> {
     if let Some(p) = find(target) {
         return Some((p.name, p.perms));
     }
-    let rel = target.strip_prefix("/disk/")?.to_uppercase();
-    with_state(|s| s.iter().find(|p| p.files.iter().any(|f| *f == rel)).map(|p| (p.name.clone(), p.perms)))
+    let rel = target.strip_prefix("/disk/")?;
+    with_state(|s| s.iter().find(|p| p.files.iter().any(|f| same_file(f, rel))).map(|p| (p.name.clone(), p.perms)))
 }
 
 /// `bz perm [NAME [+id|-id ...]]`: show or change what packages may do.
@@ -633,11 +645,11 @@ fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), Strin
             if protected(f) {
                 return Err(format!("{} adalah berkas sistem", f));
             }
-            if let Some(owner) = state.iter().find(|p| p.name != a.name && p.files.iter().any(|x| x == f)) {
+            if let Some(owner) = state.iter().find(|p| p.name != a.name && p.files.iter().any(|x| same_file(x, f))) {
                 return Err(format!("{} milik paket '{}'", f, owner.name));
             }
             let target = format!("/disk/{}", f);
-            if !old_files.iter().any(|x| x == f) && crate::vfs::stat(&target).is_ok() {
+            if !old_files.iter().any(|x| same_file(x, f)) && crate::vfs::stat(&target).is_ok() {
                 return Err(format!("{} sudah ada di /disk (bukan dari paket ini)", f));
             }
         }
@@ -648,7 +660,7 @@ fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), Strin
         // files of the old version that the new one no longer has
         let mut gone = Vec::new();
         for f in &old_files {
-            if !a.files.iter().any(|(n, _)| n == f) {
+            if !a.files.iter().any(|(n, _)| same_file(n, f)) {
                 let _ = crate::vfs::remove(&format!("/disk/{}", f));
                 gone.push(f.clone());
             }
@@ -780,6 +792,30 @@ pub fn self_test(dir: &str) -> Result<String, String> {
     let n = remove("bztest")?;
     if n != 1 || crate::vfs::stat("/disk/BZTEST.SH").is_ok() || find("bztest").is_some() {
         return Err(String::from("remove"));
+    }
+    // long names (VFAT): kept as written, in a sub-folder too; another
+    // package's file differing only in case is still a clash; ',' refused
+    let long = build("name=bzlong\nversion=1\nentry=Mulai Uji.sh\n",
+        &[("Mulai Uji.sh", b"echo panjang\n"), ("Data Kebun/Peta Taman Raya.json", b"{}")]);
+    crate::vfs::write(file, &long).map_err(|e| format!("write: {}", e))?;
+    install_file(file)?;
+    if crate::vfs::read("/disk/Data Kebun/Peta Taman Raya.json").ok().as_deref() != Some(b"{}".as_slice())
+        || entry_for("bzlong").as_deref() != Some("Mulai Uji.sh")
+        || package_of("/disk/data kebun/PETA TAMAN RAYA.JSON").map(|p| p.0).as_deref() != Some("bzlong")
+    {
+        return Err(String::from("long names"));
+    }
+    let clash = build("name=bzclash\nversion=1\n", &[("MULAI UJI.SH", b"x")]);
+    crate::vfs::write(file, &clash).map_err(|e| format!("write: {}", e))?;
+    if install_file(file).is_ok() {
+        return Err(String::from("long name of another package overwritten (case)"));
+    }
+    if parse(&build("name=bzcomma\nversion=1\n", &[("a,b.txt", b"x")])).is_ok() {
+        return Err(String::from("a name with ',' accepted"));
+    }
+    remove("bzlong")?;
+    if crate::vfs::stat("/disk/Data Kebun").is_ok() || crate::vfs::stat("/disk/Mulai Uji.sh").is_ok() {
+        return Err(String::from("long names removed"));
     }
     // form factors: the manifest's formFactors= / input= are kept (state file
     // round trip) and an unknown device name is refused

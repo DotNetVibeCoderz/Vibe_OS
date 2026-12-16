@@ -8,10 +8,10 @@ disk. `bz pack` di PC membuatnya; `bz install` di perangkat memasangnya.
 ```text
 myapp/
   app.manifest          id, name, type, version (manifest SDK)
-  package/              semua yang dikirim, nama 8.3 (/disk perangkat memakai FAT)
+  package/              semua yang dikirim (nama panjang bisa: /disk FAT dengan nama VFAT)
     MYAPP.ELF           app C# native (bflat), atau MYAPP.DLL (managed), atau MYAPP.SH
     MYAPP.BMP           aset
-    MYAPP/DATA/LEVEL1.MAP   sub-folder juga bisa (sampai 4 tingkat, tiap nama 8.3)
+    MYAPP/Data/Level 1.map  sub-folder juga bisa (sampai 4 tingkat, total 255 byte)
 ```
 
 Berkas di sub-folder `package/` masuk ke folder yang sama di bawah `/disk`
@@ -46,7 +46,9 @@ bz remove my-app              # menghapus berkasnya
 Setiap image membawa contoh, `/disk/HALOPKT.BZP` (`sdk/samples/halo-paket`).
 
 **Aturan keamanan:** SHA-256 arsip dan setiap berkas dicek sebelum apa pun
-ditulis; nama harus 8.3 (path: paling banyak 4 nama, tanpa `..`); berkas milik paket lain, berkas sistem (`USERS.CFG`,
+ditulis; nama = nama panjang FAT apa pun tanpa `,` (path: paling banyak 4 nama,
+tanpa `..`, 255 byte UTF-8), dibandingkan tanpa membedakan huruf besar/kecil
+seperti FAT; berkas milik paket lain, berkas sistem (`USERS.CFG`,
 `PKGS.CFG`, `CLRHOST.ELF`, ...) atau berkas yang sudah ada di `/disk` tapi bukan
 dari paket ini ditolak; paket tidak boleh memakai nama app registry bawaan.
 
@@ -156,7 +158,7 @@ paket tanpa tanda tangan dan paket dengan kunci tak dikenal tetap terpasang
 "BZPK"  u16 versi (1)  u16 jumlah berkas  u32 panjang manifest
 manifest: baris key=value UTF-8 (name, version, title, kind, category,
           description, entry)
-per berkas: u8 panjang nama, nama 8.3 atau path DIR/.../NAMA (<= 4 bagian), u32 ukuran, SHA-256 32 byte, data
+per berkas: u8 panjang nama, nama UTF-8 atau path DIR/.../NAMA (<= 4 bagian; hanya 8.3 sebelum 2026-12-16), u32 ukuran, SHA-256 32 byte, data
 penutup:  SHA-256 32 byte dari semua byte sebelumnya
 ```
 

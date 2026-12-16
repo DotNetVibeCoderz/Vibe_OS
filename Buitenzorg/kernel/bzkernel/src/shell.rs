@@ -854,7 +854,7 @@ fn exec(argv: &[String], stdin: Option<&[String]>) -> (Vec<String>, Effect, bool
     if !LEGACY_COMMANDS.contains(&name.as_str()) {
         // a package whose entry is a script, a script (path to a .SH, or
         // NAME.SH in $PATH), else a program
-        if let Some(entry) = crate::bzpkg::entry_for(name).filter(|e| e.ends_with(".SH")) {
+        if let Some(entry) = crate::bzpkg::entry_for(name).filter(|e| e.to_ascii_uppercase().ends_with(".SH")) {
             return crate::bzsh::run_file(&format!("/disk/{}", entry), &argv[1..]);
         }
         if let Some(script) = crate::bzsh::find_script(name) {

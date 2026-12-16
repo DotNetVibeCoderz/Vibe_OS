@@ -209,7 +209,7 @@ fn app_file(name: &str) -> Option<alloc::string::String> {
     if let Some(f) = builtin_app_file(name) {
         return Some(alloc::string::String::from(f));
     }
-    crate::bzpkg::entry_for(name).filter(|e| e.ends_with(".ELF"))
+    crate::bzpkg::entry_for(name).filter(|e| e.to_ascii_uppercase().ends_with(".ELF"))
 }
 
 /// Read a named app's ELF from `/disk`.
@@ -330,7 +330,7 @@ pub fn spawn_with_args(target: &str, args: &str) -> Result<u64, &'static str> {
     }
     if app_file(target).is_none() {
         // a package whose entry is a managed app or a UI script
-        if let Some(entry) = crate::bzpkg::entry_for(target).filter(|e| e.ends_with(".DLL") || crate::clr::script_for(&alloc::format!("/{}", e)).is_some()) {
+        if let Some(entry) = crate::bzpkg::entry_for(target).filter(|e| e.to_ascii_uppercase().ends_with(".DLL") || crate::clr::script_for(&alloc::format!("/{}", e)).is_some()) {
             return crate::clr::spawn_granted(&alloc::format!("/disk/{}", entry), args, grant);
         }
         if let Some(dll) = crate::clr::dll_for(target) {
@@ -411,5 +411,5 @@ pub fn is_app(name: &str) -> bool {
         || app_file(name).is_some()
         || crate::clr::dll_for(name).is_some()
         || crate::clr::script_for(name).is_some()
-        || crate::bzpkg::entry_for(name).is_some_and(|e| e.ends_with(".DLL") || crate::clr::script_for(&alloc::format!("/{}", e)).is_some())
+        || crate::bzpkg::entry_for(name).is_some_and(|e| e.to_ascii_uppercase().ends_with(".DLL") || crate::clr::script_for(&alloc::format!("/{}", e)).is_some())
 }
