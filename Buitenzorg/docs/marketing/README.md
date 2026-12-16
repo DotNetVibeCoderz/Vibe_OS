@@ -1,6 +1,6 @@
 # Buitenzorg OS — marketing images
 
-Nineteen visuals for posts, slides and the project page (1536×1024 PNG; 04 and 05 updated 2026-11-20, 09 and 10 added 2026-11-21, 11 added 2026-12-08, 12 added 2026-12-11, 13-15 added 2026-12-13, 16-19 added 2026-12-16). 01-11
+Nineteen visuals for posts, slides and the project page, plus an opener for update posts (`00-updates`) (1536×1024 PNG; 04 and 05 updated 2026-11-20, 09 and 10 added 2026-11-21, 11 added 2026-12-08, 12 added 2026-12-11, 13-15 added 2026-12-13, 16-19 added 2026-12-16). 01-11
 were generated with GPT Image (Rodin MCP) from prompts that list only
 features that are finished and verified. **Those are illustrations, not
 screenshots:** the window contents are artistic. 12-15 are different: they are
@@ -9,6 +9,7 @@ OS, use the images in [`docs/img`](../img).
 
 | Image | Message | What backs it up |
 |---|---|---|
+| ![](00-updates.png) `00-updates.png` (+ `-id`) | **Buitenzorg OS Updates -- growing in every direction** (ID: *Pembaruan Buitenzorg OS -- tumbuh ke segala arah*). The opener for an update thread or carousel | An illustration (GPT Image Flare, Rodin MCP), not a screenshot. A banyan whose roots stand on three stones labelled x86-64, ARM64 and RISC-V, with devices in its branches. The left column lists the architectures, devices (PC, laptop, Raspberry Pi, phone, tablet, TV, watch, kiosk) and languages (C#, JavaScript, TypeScript, Python, C) the OS supports. Phones, tablets, TVs and watches run as QEMU device profiles; physical boots so far are the laptop and the Raspberry Pi 4 |
 | ![](01-hero.png) `01-hero.png` | **Buitenzorg OS 1.0** — a hybrid OS: Rust kernel, C# apps | v1.0 released 2026-11-05; Rust `no_std` kernel, ring-3 C# (NativeAOT + RustCLR) |
 | ![](02-three-architectures.png) `02-three-architectures.png` | **One OS. Three architectures.** | The same kernel and apps on x86-64, ARM64 and RISC-V; CI boots all three |
 | ![](03-developer-workflow.png) `03-developer-workflow.png` | **Build, deploy, debug — live** | Studio IDE, VS Code DAP, `bz deploy --watch`, `bz debug --remote`, hot reload |
