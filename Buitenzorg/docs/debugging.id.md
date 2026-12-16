@@ -305,8 +305,17 @@ lain, *in* masuk ke panggilan yang punya sumber (panggilan ke BCL dilangkahi),
 *out* kembali ke pemanggil dan menyelesaikan pernyataannya. Breakpoint di
 pernyataan pertama `Main` berhenti di sana.
 
-Batasan: hanya thread utama yang di-debug, objek ditampilkan sebagai handle
-(tidak dibuka), dan tidak ada evaluate. Thread yang tertahan di system call
+Semua thread di-debug (sejak 2026-12-16): breakpoint di `Thread` atau task
+menghentikan thread itu dengan `threadId`-nya sendiri, dan thread lain tetap
+berjalan. Objek, array, struct, dan string bisa dibuka di panel variabel
+(auto-property tampil dengan namanya). `evaluate` membaca nilai tanpa
+menjalankan kode: watch atau hover `plant.Neighbour.Leaves[2]` atau
+`names.Length` bisa. Operator dan pemanggilan metode ditolak.
+
+Batasan: tidak ada getter, `ToString`, atau `DebuggerDisplay` yang dijalankan
+saat berhenti, jadi properti hasil hitungan tidak tampil. *Lokal* bool/char
+terbaca sebagai angka (lokal tidak membawa tipe, field membawa). Hanya satu
+thread yang berhenti pada satu waktu. Thread yang tertahan di system call
 berhenti saat panggilannya kembali.
 
 ### Dari Buitenzorg Studio (di perangkat)

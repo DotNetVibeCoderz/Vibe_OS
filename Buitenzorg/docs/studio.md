@@ -122,8 +122,9 @@ the editor marks the line and the Debug tab shows the **call stack** (with the
 toolkit's own frames and lines) and the frame's **arguments and locals**. Then
 **F5** continues, **F10** steps to the next line, **F11** steps into a call,
 and while the app runs **F6** pauses it. The Debug tab's buttons also step out
-and stop. Limits: only the main thread is debugged, objects are not expanded,
-no watch expressions ([Debugging](debugging.md)).
+and stop. A stop on another thread names it in the summary. Objects are shown
+opened one level. `EvaluateLive` reads a watch expression (`a.b`, `a[i]`);
+nothing runs while stopped ([Debugging](debugging.md)).
 
 ## Limits (honest)
 

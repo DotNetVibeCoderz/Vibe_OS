@@ -178,7 +178,8 @@ public sealed partial class Studio
         if (top == null) return;
         LiveStop = (top.Source, top.Line);
         string why = reason == "breakpoint" ? "breakpoint" : reason == "pause" ? "dijeda" : reason == "step" ? "langkah" : reason;
-        _debugSummary.Text = "Berhenti (" + why + ") di " + top.Source + " baris " + top.Line + "  -  F5 lanjut, F10 langkah, F11 masuk, Shift+F11 keluar";
+        string thread = _dap.StoppedThread > 1 ? " (thread " + _dap.StoppedThread + ")" : "";
+        _debugSummary.Text = "Berhenti (" + why + ") di " + top.Source + " baris " + top.Line + thread + "  -  F5 lanjut, F10 langkah, F11 masuk, Shift+F11 keluar";
         // the source, if it is one of the project's files
         string candidate = _dapDir + "/" + top.Source.ToUpperInvariant();
         if (_dapDir.Length > 0 && Files.GetInfo(candidate) != null)
@@ -190,6 +191,10 @@ public sealed partial class Studio
         Bottom.SelectedIndex = 3;
         UpdateStatus();
     }
+
+    /// <summary>A watch while stopped: a name, <c>a.b</c>, <c>a[i]</c> (no code runs).</summary>
+    public string EvaluateLive(string expression, int frame = 0) =>
+        _dap != null && !LiveRunning ? _dap.Evaluate(expression, frame) : "galat: program sedang berjalan";
 
     public void ContinueLive() { if (_dap != null && !LiveRunning) { Editor.ExecLine = 0; LiveRunning = true; _dap.Continue(); } }
     public void StepLive() { if (_dap != null && !LiveRunning) { LiveRunning = true; _dap.Next(); } }
@@ -252,6 +257,10 @@ public sealed partial class Studio
         c.That(st.LiveStop.File == "Program.cs" && st.LiveStop.Line == 44, "managed debugger: stopped at " + st.LiveStop.File + ":" + st.LiveStop.Line);
         c.That(st.LiveFrames.Count >= 2 && st.LiveFrames[0].Name.Contains("Check"), "managed debugger: stack " + string.Join(" <- ", st.LiveFrames.Select(f => f.Name + ":" + f.Line).Take(2)));
         c.That(st.LiveVars.Any(v => v.Var.Name == "what") && st.LiveVars.Any(v => v.Var.Name == "ok"), "managed debugger: arguments " + string.Join(", ", st.LiveVars.Select(v => v.Var.Name + "=" + v.Var.Value)));
+        // evaluate reads the heap: a string argument's text and length
+        string what = st.EvaluateLive("what");
+        string length = st.EvaluateLive("what.Length");
+        c.That(what.StartsWith("\"") && int.TryParse(length, out int n) && n == what.Length - 2, "managed debugger: evaluate what = " + what + ", what.Length = " + length);
         st.SetLiveBreakpoints("Program.cs", new int[0]);
         st.ExtraBreakpoints.Clear();
         st.ContinueLive();

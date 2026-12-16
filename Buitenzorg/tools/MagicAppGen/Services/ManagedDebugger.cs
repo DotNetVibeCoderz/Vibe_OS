@@ -137,7 +137,7 @@ public sealed class ManagedDebugger : IDisposable
                     var top = Frames.FirstOrDefault();
                     Vars = top != null ? _dap.Variables(top.Id) : new();
                     Stop = top != null ? (top.Source, top.Line) : ("", 0);
-                    _log($"[debug] berhenti ({StopReason}) di {Stop.File}:{Stop.Line}");
+                    _log($"[debug] berhenti ({StopReason}) di {Stop.File}:{Stop.Line}" + (_dap.StoppedThread > 1 ? $" (thread {_dap.StoppedThread})" : ""));
                     Stopped?.Invoke();
                     break;
                 case "continued":
@@ -170,6 +170,10 @@ public sealed class ManagedDebugger : IDisposable
         while (Active && Environment.TickCount64 < end) Poll(100);
         return !Active;
     }
+
+    /// <summary>A watch / the debug console: a name, <c>a.b</c>, <c>a[i]</c> in a frame
+    /// of the stopped thread (no code runs).</summary>
+    public string Evaluate(string expression, int frame = 0) => _dap != null && !Running ? _dap.Evaluate(expression, frame) : "galat: program sedang berjalan";
 
     public void Continue() { if (_dap != null && !Running) { Running = true; _dap.Continue(); } }
     public void Next() { if (_dap != null && !Running) { Running = true; _dap.Next(); } }
@@ -235,6 +239,8 @@ public static class ManagedDebugSelfTest
         Check(dbg.Stop.File.Equals("Program.cs", StringComparison.OrdinalIgnoreCase) && dbg.Stop.Line == bp, "at Program.cs:" + bp + " (got " + dbg.Stop.File + ":" + dbg.Stop.Line + ")");
         Check(dbg.Frames.Count >= 1 && dbg.Frames[0].Name.Contains("Main"), "stack top is Main (" + string.Join(" <- ", dbg.Frames.Select(f => f.Name)) + ")");
         Check(dbg.Vars.Any(v => v.Var.Name == "args"), "variables: " + string.Join(", ", dbg.Vars.Select(v => v.Var.Name + "=" + v.Var.Value).Take(4)));
+        string length = dbg.Evaluate("args.Length");
+        Check(length == "0", "evaluate args.Length = " + length);
         dbg.Next();
         Check(dbg.WaitStop(30000) && dbg.Stop.Line > bp, "step over moved to line " + dbg.Stop.Line);
         dbg.SetBreakpoints(Path.GetFileName(main), new int[0]);

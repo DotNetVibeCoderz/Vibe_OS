@@ -124,8 +124,9 @@ barisnya dan tab Debug menampilkan **call stack** (termasuk frame dan baris
 toolkit) serta **argumen dan variabel lokal** frame itu. Lalu **F5**
 melanjutkan, **F10** ke baris berikutnya, **F11** masuk ke panggilan, dan selama
 app berjalan **F6** menjedanya. Tombol tab Debug juga step out dan berhenti.
-Batasan: hanya thread utama yang di-debug, objek tidak dibuka, tidak ada watch
-expression ([Debugging](debugging.id.md)).
+Berhenti di thread lain disebut di ringkasan. Objek ditampilkan terbuka satu
+tingkat. `EvaluateLive` membaca ekspresi watch (`a.b`, `a[i]`); tidak ada kode
+yang dijalankan saat berhenti ([Debugging](debugging.id.md)).
 
 ## Batasan (jujur)
 

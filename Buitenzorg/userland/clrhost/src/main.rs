@@ -288,7 +288,10 @@ extern "C" fn clr_main() -> ! {
         let mut assemblies = LOADED.lock().map(|l| l.clone()).unwrap_or_default();
         assemblies.push((id, path.clone()));
         if let Some(adapter) = dapserver::open(&mut interp, port, &assemblies) {
-            interp.attach_debugger(Box::new(adapter));
+            // every thread the program starts is debugged too
+            let (main, factory) = adapter.into_shared();
+            interp.debugger_factory = Some(factory);
+            interp.attach_debugger(main);
         }
     }
     if prof_top.is_some() {

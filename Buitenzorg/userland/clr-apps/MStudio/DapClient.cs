@@ -187,7 +187,19 @@ public sealed class DapFrame
 public sealed class DapVar
 {
     public string Name = "", Value = "", Type = "";
-    public override string ToString() => Name + " = " + Value;
+    /// <summary>Opens into <see cref="Children"/> (an object, an array, a struct).</summary>
+    public int Ref;
+    /// <summary>What it holds, one level down (filled by <c>Variables</c>).</summary>
+    public List<DapVar> Children = new List<DapVar>();
+    public override string ToString()
+    {
+        if (Children.Count == 0) return Name + " = " + Value;
+        var parts = new List<string>();
+        foreach (var c in Children) parts.Add(c.Name + "=" + c.Value);
+        string inside = string.Join(", ", parts);
+        if (inside.Length > 160) inside = inside.Substring(0, 157) + "...";
+        return Name + " = " + Value + " { " + inside + " }";
+    }
 }
 
 /// <summary>One debug session with an adapter.</summary>
@@ -272,7 +284,12 @@ public sealed class DapClient : IDisposable
                 lock (_lock)
                 {
                     if (msg.S("type") == "response") _responses[msg.I("request_seq")] = msg;
-                    else if (msg.S("type") == "event") _events.Enqueue(msg);
+                    else if (msg.S("type") == "event")
+                    {
+                        // the thread a stop is about: later requests default to it
+                        if (msg.S("event") == "stopped" && msg.O("body")?.I("threadId") is int t && t > 0) StoppedThread = t;
+                        _events.Enqueue(msg);
+                    }
                     Monitor.PulseAll(_lock);
                 }
             }
@@ -366,15 +383,50 @@ public sealed class DapClient : IDisposable
         return ok;
     }
 
-    public bool Continue(int thread = 1) => Request("continue", MiniJson.Obj("threadId", thread))?.B("success") == true;
-    public bool Next(int thread = 1) => Request("next", MiniJson.Obj("threadId", thread))?.B("success") == true;
-    public bool StepIn(int thread = 1) => Request("stepIn", MiniJson.Obj("threadId", thread))?.B("success") == true;
-    public bool StepOut(int thread = 1) => Request("stepOut", MiniJson.Obj("threadId", thread))?.B("success") == true;
-    public bool Pause(int thread = 1) => Request("pause", MiniJson.Obj("threadId", thread))?.B("success") == true;
+    /// <summary>The thread of the last <c>stopped</c> event (1 = the program's
+    /// first): a breakpoint can stop any thread the program started.</summary>
+    public int StoppedThread = 1;
+    int T(int thread) => thread > 0 ? thread : StoppedThread;
 
-    public List<DapFrame> StackTrace(int thread = 1)
+    public bool Continue(int thread = 0) => Request("continue", MiniJson.Obj("threadId", T(thread)))?.B("success") == true;
+    public bool Next(int thread = 0) => Request("next", MiniJson.Obj("threadId", T(thread)))?.B("success") == true;
+    public bool StepIn(int thread = 0) => Request("stepIn", MiniJson.Obj("threadId", T(thread)))?.B("success") == true;
+    public bool StepOut(int thread = 0) => Request("stepOut", MiniJson.Obj("threadId", T(thread)))?.B("success") == true;
+    public bool Pause(int thread = 0) => Request("pause", MiniJson.Obj("threadId", T(thread)))?.B("success") == true;
+
+    /// <summary>The program's threads as (id, name).</summary>
+    public List<(int Id, string Name)> Threads()
     {
-        var r = Request("stackTrace", MiniJson.Obj("threadId", thread, "startFrame", 0, "levels", 30));
+        var list = new List<(int, string)>();
+        var r = Request("threads")?.O("body").L("threads");
+        if (r != null) foreach (var t in r) list.Add((t.I("id"), t.S("name") ?? ""));
+        return list;
+    }
+
+    /// <summary>Evaluates a name, <c>a.b</c>, <c>a[i]</c> in a frame of the stopped
+    /// thread; the answer's text, or "galat: ..." with the adapter's reason.</summary>
+    public string Evaluate(string expression, int frameId = 0)
+    {
+        var r = Request("evaluate", MiniJson.Obj("expression", expression, "frameId", frameId, "context", "watch"));
+        if (r == null) return "galat: tidak ada jawaban";
+        if (r.B("success") != true) return "galat: " + (r.S("message") ?? "?");
+        return r.O("body").S("result") ?? "";
+    }
+
+    /// <summary>What a value holds (its <see cref="DapVar.Ref"/>), one level.</summary>
+    public List<DapVar> Expand(int reference)
+    {
+        var list = new List<DapVar>();
+        var vars = Request("variables", MiniJson.Obj("variablesReference", reference))?.O("body").L("variables");
+        if (vars != null)
+            foreach (var v in vars)
+                list.Add(new DapVar { Name = v.S("name") ?? "", Value = v.S("value") ?? "", Type = v.S("type") ?? "", Ref = v.I("variablesReference") });
+        return list;
+    }
+
+    public List<DapFrame> StackTrace(int thread = 0)
+    {
+        var r = Request("stackTrace", MiniJson.Obj("threadId", T(thread), "startFrame", 0, "levels", 30));
         var frames = new List<DapFrame>();
         var list = r?.O("body").L("stackFrames");
         if (list == null) return frames;
@@ -398,7 +450,13 @@ public sealed class DapClient : IDisposable
             if (refId == 0) continue;
             var vars = Request("variables", MiniJson.Obj("variablesReference", refId))?.O("body").L("variables");
             if (vars == null) continue;
-            foreach (var v in vars) all.Add((sc.S("name") ?? "", new DapVar { Name = v.S("name") ?? "", Value = v.S("value") ?? "", Type = v.S("type") ?? "" }));
+            foreach (var v in vars)
+            {
+                var dv = new DapVar { Name = v.S("name") ?? "", Value = v.S("value") ?? "", Type = v.S("type") ?? "", Ref = v.I("variablesReference") };
+                // objects are opened one level, so a stop shows their fields
+                if (dv.Ref > 0) dv.Children = Expand(dv.Ref);
+                all.Add((sc.S("name") ?? "", dv));
+            }
         }
         return all;
     }
