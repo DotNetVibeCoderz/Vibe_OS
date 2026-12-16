@@ -17,7 +17,7 @@
 //! | `microphone` | AUDIO_READ (recording) |
 //! | `devices` | HW_GPIO, HW_I2C, HW_SPI, HW_UART, HW_LED |
 //! | `system` | SHELL_RUN, USER_OP, PKG_SET, SETTING (set), PROC_KILL of another process |
-//! | `filesystem.write` | FS_WRITE / FS_APPEND / FS_OP outside `/ram` and the package's own `/disk/APPDATA/<NAME>` |
+//! | `filesystem.write` | FS_WRITE / FS_APPEND / FS_OP outside `/ram` and the package's own `/disk/APPDATA/<name>` |
 //!
 //! A refused call returns `syserr::DENIED` and the first refusal per process
 //! and permission is logged with the command that grants it. Reading files,
@@ -124,11 +124,26 @@ pub fn for_launch(pkg: Option<(&str, u32)>) -> Grant {
     combine(&current(), pkg)
 }
 
-/// The folder a package's programs may always write: `/disk/APPDATA/<NAME>`
-/// (letters and digits of the name, upper case, at most 8).
+/// The folder a package's programs may always write: `/disk/APPDATA/<name>`,
+/// the package name itself (a-z 0-9 -, up to 23 -- a long name, since FAT has
+/// them).
 pub fn data_dir(pkg: &str) -> String {
+    format!("/disk/APPDATA/{}", if pkg.is_empty() { "app" } else { pkg })
+}
+
+/// The folder packages had before long names: letters and digits of the
+/// name, upper case, at most 8 (`uji-izin` -> `UJIIZIN`). Still writable, so
+/// data a package saved there stays its own.
+pub fn legacy_data_dir(pkg: &str) -> String {
     let stem: String = pkg.chars().filter(|c| c.is_ascii_alphanumeric()).take(8).collect::<String>().to_uppercase();
     format!("/disk/APPDATA/{}", if stem.is_empty() { "APP" } else { stem.as_str() })
+}
+
+/// Whether `path` is `dir` or inside it, without regard to case (FAT
+/// resolves either spelling to the same folder).
+fn within(path: &str, dir: &str) -> bool {
+    let (p, d) = (path.as_bytes(), dir.as_bytes());
+    p.len() >= d.len() && p[..d.len()].eq_ignore_ascii_case(d) && (p.len() == d.len() || p[d.len()] == b'/')
 }
 
 /// The permission syscall `nr` needs from ring-3 process `me` (0 = none).
@@ -195,8 +210,7 @@ fn may_write_for(me: u64, g: &Grant, path: &str) -> bool {
         return true;
     }
     if !g.pkg.is_empty() {
-        let dir = data_dir(&g.pkg);
-        if path == dir || path.starts_with(&format!("{}/", dir)) || path == "/disk/APPDATA" {
+        if within(path, &data_dir(&g.pkg)) || within(path, &legacy_data_dir(&g.pkg)) || path.eq_ignore_ascii_case("/disk/APPDATA") {
             return true;
         }
     }
@@ -241,7 +255,12 @@ pub fn self_test() -> Result<String, String> {
     let files = may_write_for(pid, &got, "/ram/X.TXT")
         && may_write_for(pid, &got, "/disk/APPDATA/UJIIZIN/SKOR.TXT")
         && !may_write_for(pid, &got, "/disk/PROFILE.SH")
-        && !may_write_for(pid, &got, "/disk/APPDATA/LAIN/X.TXT");
+        && !may_write_for(pid, &got, "/disk/APPDATA/LAIN/X.TXT")
+        // the long-named folder, any case; not a folder that only starts alike
+        && may_write_for(pid, &got, "/disk/APPDATA/uji-izin/Skor Harian.txt")
+        && may_write_for(pid, &got, "/disk/APPDATA/UJI-IZIN/x")
+        && !may_write_for(pid, &got, "/disk/APPDATA/uji-izin-lain/x")
+        && !may_write_for(pid, &got, "/disk/APPDATA/UJIIZINX/x");
     let child = combine(&got, Some(("lain", NETWORK | AUDIO)));
     let narrowed = child.bits == AUDIO && combine(&Grant::system(), Some(("lain", NETWORK))).bits == NETWORK;
     let names_ok = parse("network, audio,ai.llm").ok() == Some(NETWORK | AUDIO | AI)

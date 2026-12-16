@@ -27,7 +27,7 @@ fn cpath(path: &str) -> Vec<u8> {
 }
 
 /// FS_OP stat: (size, is a directory), None when missing.
-fn stat(path: &str) -> Option<(u64, bool)> {
+pub fn stat(path: &str) -> Option<(u64, bool)> {
     let c = cpath(path);
     let mut st = [0u64; 4];
     let r = sys::syscall(FS_OP, 3, c.as_ptr() as u64, st.as_mut_ptr() as u64);

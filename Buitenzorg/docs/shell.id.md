@@ -113,7 +113,8 @@ which lsd cat ls hello    # alias, bawaan, skrip, paket atau program
 
 ## Skrip
 
-Skrip adalah berkas teks berakhiran `.SH` (volume memakai FAT, nama 8.3).
+Skrip adalah berkas teks berakhiran `.sh` (huruf besar atau kecil; nama
+panjang juga bisa, `backup-harian.sh`).
 Jalankan dengan `sh FILE [arg]`, `source FILE` / `. FILE`, atau cukup namanya:
 path (`/disk/BUILD.SH`, `./BUILD.SH`) atau `build` bila `BUILD.SH` ada di
 folder `$PATH`.

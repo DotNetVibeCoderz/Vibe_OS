@@ -57,9 +57,16 @@ huruf besar-kecil (`MiXeD CaSe.TxT` menjadi `mixed case.txt`) ditulis ulang.
 | Shell | Kata dalam tanda kutip tetap utuh dengan spasinya di setiap perintah, termasuk perintah satu baris lama (`ls`, `cat`, `rm`, ...). |
 | App Berkas, Studio | Berkas dan folder baru boleh bernama panjang. |
 
-Arsip paket (`.bzpkg`), skrip `.SH` yang dicari lewat `$PATH`,
-`APPDATA/<NAMA8>`, dan aturan `<8HURUF>.DLL` di clrhost masih memakai nama
-8.3. Semuanya tetap jalan seperti sebelumnya.
+Sejak 2026-12-16 aturan 8.3 yang tersisa juga sudah hilang:
+
+- **Arsip paket** (`.bzpkg`) boleh berisi nama panjang.
+- **Skrip `$PATH`** boleh bernama panjang (`backup-harian.sh`, dipanggil
+  `backup-harian`).
+- **Folder data paket** sekarang `/disk/APPDATA/<nama paket>`. Folder lama
+  8 huruf tetap boleh ditulis, jadi data yang sudah disimpan di sana tetap
+  milik paket itu.
+- **clrhost** memuat assembly rujukan dari `<dir>/<Nama.Assembly>.dll` lebih
+  dulu, lalu pemetaan `ASMMAP.TXT`, lalu nama 8.3 bawaan image.
 
 ## Pengujian
 

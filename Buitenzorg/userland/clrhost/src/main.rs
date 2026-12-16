@@ -368,6 +368,13 @@ fn library_file(dir: &str, name: &str) -> String {
     if let Some(mapped) = mapped_library(name) {
         return mapped;
     }
+    // the assembly under its own name (FAT has long names since 2026-12-15,
+    // and the other filesystems always had them): `Newtonsoft.Json.dll`
+    let long = format!("{}/{}.dll", dir, name);
+    if matches!(fshost::stat(&long), Some((_, false))) {
+        return long;
+    }
+    // else the 8.3 names the images were built with
     match name {
         // Buitenzorg.App -> BZAPP.DLL, Buitenzorg.UI -> BZUI.DLL
         _ if name.starts_with("Buitenzorg.") => {

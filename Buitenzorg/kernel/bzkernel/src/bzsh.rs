@@ -169,7 +169,10 @@ fn exists(path: &str) -> bool {
     crate::vfs::stat(path).is_ok_and(|e| !e.is_dir)
 }
 
-/// The script a command word names: a path ending in .SH, or NAME / NAME.SH
+/// The script a command word names: a path ending in .SH (any case), or
+/// NAME / NAME.SH in a `$PATH` folder -- a long name too (`backup-harian.sh`):
+/// the word as typed first (case matters on ext / NTFS), then upper case
+/// (the 8.3 names the images carry; FAT matches either).
 /// in a `$PATH` folder.
 pub fn find_script(word: &str) -> Option<String> {
     let upper = word.to_ascii_uppercase();
@@ -178,9 +181,11 @@ pub fn find_script(word: &str) -> Option<String> {
         return (upper.ends_with(".SH") && exists(&p)).then_some(p);
     }
     for d in path_dirs() {
-        for cand in [format!("{}/{}.SH", d, upper), format!("{}/{}", d, upper)] {
-            if (cand.ends_with(".SH")) && exists(&cand) {
-                return Some(cand);
+        for base in [word, upper.as_str()] {
+            for cand in [format!("{}/{}.sh", d, base), format!("{}/{}.SH", d, base), format!("{}/{}", d, base)] {
+                if cand.to_ascii_uppercase().ends_with(".SH") && exists(&cand) {
+                    return Some(cand);
+                }
             }
         }
     }

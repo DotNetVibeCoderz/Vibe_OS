@@ -113,7 +113,8 @@ which lsd cat ls hello    # alias, built-in, script, package or program
 
 ## Scripts
 
-A script is a text file ending in `.SH` (the volumes are FAT, 8.3 names). Run
+A script is a text file ending in `.sh` (any case; a long name works too,
+`backup-harian.sh`). Run
 it with `sh FILE [args]`, `source FILE` / `. FILE`, or just by name: a path
 (`/disk/BUILD.SH`, `./BUILD.SH`) or `build` when `BUILD.SH` is in a `$PATH`
 folder.

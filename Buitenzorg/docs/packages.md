@@ -70,7 +70,7 @@ A package says what its programs need in `app.manifest`:
 | `audio` | playing sound, setting the volume |
 | `devices` | GPIO, I2C, SPI, UART and LEDs (Raspberry Pi) |
 | `system` | running shell commands (`Shell.Run`), changing settings, accounts, packages, stopping other programs |
-| `filesystem.write` | writing anywhere; without it a program writes only in `/ram` and in its own folder `/disk/APPDATA/<NAME>` |
+| `filesystem.write` | writing anywhere; without it a program writes only in `/ram` and in its own folder `/disk/APPDATA/<package name>` (and the older 8-letter `/disk/APPDATA/<NAME8>`) |
 | `filesystem.read`, `microphone`, `camera`, `gallery`, `ai.llm`, `ai.vision`, `ai.genai` | recorded and shown; nothing to guard yet |
 
 `bz install` grants what the manifest asks for and says so

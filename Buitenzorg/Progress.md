@@ -640,7 +640,10 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 
 ## 2026-12-16 — Nama panjang di paket `.bzpkg`
 - [x] Anggota paket boleh bernama panjang (nama VFAT apa pun tanpa `,`, UTF-8, sampai 4 tingkat folder, 255 byte), dicocokkan tanpa membedakan huruf besar/kecil seperti FAT; `entry=` mengikuti ejaan anggotanya; `bz pack`/`bz inspect` ikut. Self-test `BZPKG OK` menguji nama panjang + bentrok beda huruf + koma ditolak.
-- [ ] **Masih 8.3:** skrip `$PATH`, `APPDATA/<NAME8>`, aturan `<FIRST8>.DLL` clrhost (ASMMAP memetakan nama panjang).
+- [x] **Sisa 8.3 selesai** (2026-12-16):
+  - skrip `$PATH` bernama panjang (`SHELL SCRIPT OK`);
+  - folder data paket `/disk/APPDATA/<nama paket>`, folder lama 8 huruf tetap boleh ditulis (`PERMISSIONS OK`);
+  - clrhost memuat `<Nama.Assembly>.dll` dengan nama aslinya; teruji di perangkat dengan `Kebun.Alat.Panjang.dll`.
 
 ## 2026-12-16 — Debugger C# managed: semua thread, objek, evaluate
 - [x] **Semua thread** di-debug (RustCLR `c62bf31`): tiap `Thread`/pekerja pool punya `threadId`, breakpoint di thread lain berhenti di thread itu, thread lain tetap jalan.

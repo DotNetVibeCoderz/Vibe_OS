@@ -63,7 +63,8 @@ Paket menyebut kebutuhan programnya di `app.manifest`:
 TCP, DNS), `audio` (memutar suara, volume), `devices` (GPIO/I2C/SPI/UART/LED
 Raspberry Pi), `system` (`Shell.Run`, pengaturan, akun, paket, menghentikan
 program lain), `filesystem.write` (menulis di mana saja; tanpanya hanya di
-`/ram` dan foldernya sendiri `/disk/APPDATA/<NAMA>`); `filesystem.read`,
+`/ram` dan foldernya sendiri `/disk/APPDATA/<nama paket>`, serta folder lama
+8 huruf `/disk/APPDATA/<NAMA8>`); `filesystem.read`,
 `microphone`, `camera`, `gallery`, `ai.*` dicatat dan ditampilkan (belum ada
 yang dijaga).
 

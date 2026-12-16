@@ -2867,12 +2867,23 @@ pub fn script_self_test() -> bool {
         failed += 1;
         crate::println!("[shell] self-test FAILED: clip / paste");
     }
+    // a $PATH script with a long name (FAT long names): found by its name
+    // as typed, run with its argument
+    let long = "/disk/bzt-skrip-panjang.sh";
+    let long_ok = crate::vfs::write(long, b"echo panjang $1\n").is_ok()
+        && run("bzt-skrip-panjang dunia").0.join("|").trim() == "panjang dunia"
+        && crate::bzsh::find_script("bzt-skrip-panjang").is_some_and(|p| p.eq_ignore_ascii_case(long));
+    let _ = crate::vfs::remove(long);
+    if !long_ok {
+        failed += 1;
+        crate::println!("[shell] self-test FAILED: a long-named $PATH script");
+    }
     for f in ["bzt_kuadrat", "bzt_fakt", "bzt_salam"] {
         crate::bzsh::remove_function(f);
     }
     let _ = run("unset BZT_X");
     if failed == 0 {
-        crate::println!("[kernel] MILESTONE: SHELL SCRIPT OK ($((arithmetic)), $(command) substitution + word splitting, functions + recursion + return, case, local, here-documents, clip/paste, echo -e + ANSI colours, free/uptime/top)");
+        crate::println!("[kernel] MILESTONE: SHELL SCRIPT OK ($((arithmetic)), $(command) substitution + word splitting, functions + recursion + return, case, local, here-documents, clip/paste, echo -e + ANSI colours, free/uptime/top, a long-named $PATH script)");
     }
     failed == 0
 }

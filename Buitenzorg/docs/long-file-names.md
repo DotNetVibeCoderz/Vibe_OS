@@ -54,9 +54,17 @@ Creating, renaming, moving and deleting stay one journaled transaction
 | Shell | Quoted words keep their spaces in every command, the old one-line commands (`ls`, `cat`, `rm`, ...) included. |
 | Files app, Studio | New files and folders take long names. |
 
-Package archives (`.bzpkg`), `.SH` scripts found through `$PATH`,
-`APPDATA/<NAME8>` and the `<FIRST8>.DLL` rule of clrhost still use 8.3 names.
-They work as before.
+Since 2026-12-16 the last 8.3 rules are gone too:
+
+- **Package archives** (`.bzpkg`) hold long names.
+- **`$PATH` scripts** may have long names (`backup-harian.sh`, found as
+  `backup-harian`).
+- **A package's data folder** is `/disk/APPDATA/<package name>`. The old
+  8-letter folder stays writable, so data saved there before is still the
+  package's own.
+- **clrhost** loads a referenced assembly from `<dir>/<Assembly.Name>.dll`
+  first, then `ASMMAP.TXT`'s mapping, then the 8.3 names the images were
+  built with.
 
 ## Tests
 
