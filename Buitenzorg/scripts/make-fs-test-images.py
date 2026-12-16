@@ -5,7 +5,7 @@ second disk, take the images back as a tar on a third, and write them as
 sparse files (BZSPARSE, zlib-compressed) to kernel/bzkernel/testdata/fs/*.SPZ,
 which bzimage inflates onto /disk/FSTEST/*.SPI.
 
-    python -I scripts/make-fs-test-images.py
+    python -I scripts/make-fs-test-images.py [NAME ...]   (e.g. NTFSC EXT4J UDF)
 
 Needs QEMU (env QEMU or C:\\Program Files\\qemu) and network access (the ISO,
 then Alpine's package mirror inside the VM). Work files go to
@@ -56,8 +56,10 @@ script = r"""
 ifconfig eth0 up; udhcpc -i eth0 -q
 V=$(cut -d. -f1,2 /etc/alpine-release)
 printf 'http://dl-cdn.alpinelinux.org/alpine/v%s/main\nhttp://dl-cdn.alpinelinux.org/alpine/v%s/community\n' $V $V > /etc/apk/repositories
-apk update -q && apk add -q e2fsprogs exfatprogs ntfs-3g ntfs-3g-progs xorriso fuse
-modprobe ext4; modprobe exfat; modprobe fuse; modprobe loop
+for i in 1 2 3 4 5; do apk update -q && break; sleep 5; done
+apk add -q e2fsprogs exfatprogs ntfs-3g ntfs-3g-progs xorriso fuse attr || apk add -q e2fsprogs exfatprogs ntfs-3g ntfs-3g-progs xorriso fuse attr
+apk add -q udftools || echo NO-UDFTOOLS
+modprobe ext4; modprobe exfat; modprobe fuse; modprobe loop; modprobe udf
 mkdir -p /p /w /m && cd /p && tar xf /dev/vda
 cd /w
 fill() { cp -r /p/. /m/; dd if=/dev/zero of=/m/jarang.bin bs=1 count=0 seek=1048576 2>/dev/null; printf AKHIR >> /m/jarang.bin; sync; }
@@ -65,11 +67,16 @@ truncate -s 2M ext2.img && mkfs.ext2 -q -b 1024 -N 512 -L BZEXT2 ext2.img && mou
 truncate -s 8M ext4.img && mkfs.ext4 -q -b 4096 -L BZEXT4 ext4.img && mount -o loop ext4.img /m && fill && umount /m
 truncate -s 8M exfat.img && mkfs.exfat -L BZEXFAT exfat.img >/dev/null && mount -o loop exfat.img /m && fill && umount /m
 truncate -s 8M ntfs.img && mkntfs -q -F -f -L BZNTFS ntfs.img && ntfs-3g ntfs.img /m && fill && umount /m
+truncate -s 8M ntfsc.img && mkntfs -q -F -f -L BZNTFSC ntfsc.img && ntfs-3g -o compression ntfsc.img /m && setfattr -h -v 0x00000800 -n system.ntfs_attrib_be /m && fill && getfattr -h -e hex -n system.ntfs_attrib_be /m/besar.bin; umount /m
+sync; echo 0 > /proc/sys/vm/dirty_writeback_centisecs; echo 360000 > /proc/sys/vm/dirty_expire_centisecs
+truncate -s 8M ext4j.img && mkfs.ext4 -q -b 4096 -L BZEXT4J ext4j.img && mount -o loop,data=journal,commit=600 ext4j.img /m && cp -r /p/. /m/ && dd if=/dev/zero of=/m/jarang.bin bs=1 count=0 seek=1048576 2>/dev/null && printf AKHIR >> /m/jarang.bin && find /m -exec sync {} + && cp ext4j.img ext4j.snap && umount /m && mv ext4j.snap ext4j.img && echo 500 > /proc/sys/vm/dirty_writeback_centisecs
+debugfs -R "ls /" ext4j.img 2>/dev/null | head -5; dumpe2fs -h ext4j.img 2>/dev/null | grep -i "features"
+truncate -s 8M udf.img && mkudffs --media-type=hd --label=BZUDF udf.img >/dev/null && mount -o loop -t udf udf.img /m && fill && umount /m || echo NO-UDF
 xorriso -as mkisofs -quiet -J -R -V BZISO -o iso.img /p
 xorriso -as mkisofs -quiet -R -V BZRR -o rr.img /p
 fsck.exfat -n exfat.img; e2fsck -fn ext4.img; e2fsck -fn ext2.img
 ls -la /w
-tar cf /dev/vdb ext2.img ext4.img exfat.img ntfs.img iso.img rr.img && sync && echo ALL-IMAGES-DONE
+tar cf /dev/vdb $(ls *.img) && sync && echo ALL-IMAGES-DONE
 poweroff
 """
 
@@ -135,9 +142,17 @@ if not ok:
 out = os.path.join(root, "kernel", "bzkernel", "testdata", "fs")
 os.makedirs(out, exist_ok=True)
 CHUNK = 4096
+# names on the command line (EXT4J UDF ...) write only those images; an
+# image that came back empty (a tool was missing in the VM) is never written
+wanted = [a.upper() for a in sys.argv[1:]]
 with tarfile.open(os.path.join(d, "out.img")) as t:
     for m in t.getmembers():
+        if wanted and m.name.split(".")[0].upper() not in wanted:
+            continue
         img = t.extractfile(m).read()
+        if not any(img):
+            print(m.name, "is empty: not written (see alpine.log)")
+            continue
         chunks = [(i, img[i * CHUNK:(i + 1) * CHUNK]) for i in range(len(img) // CHUNK)]
         chunks = [(i, c) for i, c in chunks if any(c)]
         blob = b"BZSPARSE" + struct.pack("<QII", len(img), CHUNK, len(chunks))

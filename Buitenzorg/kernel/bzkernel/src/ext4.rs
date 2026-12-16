@@ -7,13 +7,17 @@
 //! direct / indirect block map (ext2/3); holes and uninitialized extents read
 //! as zeros. Directories are read linearly -- an htree directory keeps its
 //! entries readable that way -- and inline data (small files and folders in
-//! the inode itself) is understood. A journal needing recovery is not
-//! replayed: what was committed but not yet written home is not seen.
+//! the inode itself) is understood. A journal needing recovery (the disk was
+//! not unmounted cleanly) is replayed **in memory** (since 2026-12-16): the
+//! committed transactions' blocks, minus revoked ones, overlay what is on
+//! disk, so files Linux had committed but not yet written home are seen; the
+//! disk itself is not changed (`replay_journal`).
 //!
 //! Nothing is written: ext4's metadata checksums, journal and extent trees
 //! make a writer a large and risky piece of work for a disk that belongs to
 //! another operating system.
 
+use alloc::collections::BTreeMap;
 use alloc::{string::String, vec, vec::Vec};
 
 use crate::driver::{BlockDevice, SECTOR_SIZE};
@@ -45,6 +49,19 @@ pub struct Ext {
     groups: u64,
     label: String,
     kind: &'static str,
+    /// Blocks a replayed journal holds newer copies of (block -> contents).
+    overlay: BTreeMap<u64, Vec<u8>>,
+    /// How many journal transactions were replayed.
+    pub replayed: usize,
+}
+
+/// The most memory a replayed journal may hold (blocks overlaying the disk);
+/// past it the journal is not replayed and the disk is read as it is.
+const OVERLAY_MAX: usize = 32 << 20;
+
+/// Big-endian u32 (jbd2 is big-endian; ext4 itself little).
+fn be32(b: &[u8], at: usize) -> u32 {
+    u32::from_be_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
 }
 
 struct Inode {
@@ -104,18 +121,225 @@ impl Ext {
         } else {
             "ext2"
         };
-        if incompat & INCOMPAT_RECOVER != 0 {
-            crate::println!("[ext] the journal has unrecovered transactions (the disk was not shut down cleanly in Linux); reading what is on disk");
-        }
         let first_meta_bg = le32(&sb, 0x104) as u64;
-        Ok(Ext { start, block, first_data_block, blocks_count, inodes_per_group, blocks_per_group, inode_size, desc_size, incompat, first_meta_bg, free_blocks, groups, label, kind })
+        let mut ext = Ext {
+            start, block, first_data_block, blocks_count, inodes_per_group, blocks_per_group, inode_size, desc_size, incompat,
+            first_meta_bg, free_blocks, groups, label, kind, overlay: BTreeMap::new(), replayed: 0,
+        };
+        if incompat & INCOMPAT_RECOVER != 0 && compat & 0x4 != 0 {
+            let journal = le32(&sb, 224);
+            match ext.replay_journal(dev, journal) {
+                Ok((transactions, blocks)) => {
+                    ext.replayed = transactions;
+                    crate::println!("[ext] the disk was not unmounted cleanly: {} journal transaction(s) replayed in memory ({} block(s)); the disk is unchanged", transactions, blocks)
+                }
+                Err(e) => {
+                    ext.overlay.clear();
+                    crate::println!("[ext] the journal needs recovery but was not replayed ({}); reading what is on disk", e)
+                }
+            }
+        }
+        Ok(ext)
+    }
+
+    /// Drops the replayed journal: reads see the disk as it is (the
+    /// self-test's negative control).
+    pub fn forget_replay(&mut self) {
+        self.overlay.clear();
+    }
+
+    /// Bytes `len` at byte `pos` of the filesystem, through the replayed
+    /// journal's blocks where it has newer copies.
+    fn read_at(&self, dev: &mut dyn BlockDevice, pos: u64, len: usize) -> Result<Vec<u8>, &'static str> {
+        if self.overlay.is_empty() {
+            return fs::read_bytes(dev, self.start + pos, len);
+        }
+        let mut out = Vec::with_capacity(len);
+        let end = pos + len as u64;
+        let mut at = pos;
+        while at < end {
+            let b = at / self.block;
+            let within = (at % self.block) as usize;
+            let n = ((self.block - within as u64).min(end - at)) as usize;
+            match self.overlay.get(&b) {
+                Some(copy) => out.extend_from_slice(&copy[within..within + n]),
+                None => {
+                    // the disk up to the next overlaid block, in one read
+                    let mut stop = (b + 1) * self.block;
+                    while stop < end && !self.overlay.contains_key(&(stop / self.block)) {
+                        stop += self.block;
+                    }
+                    let stop = stop.min(end);
+                    out.extend_from_slice(&fs::read_bytes(dev, self.start + at, (stop - at) as usize)?);
+                    at = stop;
+                    continue;
+                }
+            }
+            at += n as u64;
+        }
+        Ok(out)
     }
 
     fn read_block_bytes(&self, dev: &mut dyn BlockDevice, block: u64, off: u64, len: usize) -> Result<Vec<u8>, &'static str> {
         if block >= self.blocks_count {
             return Err("ext: block number past the end");
         }
-        fs::read_bytes(dev, self.start + block * self.block + off, len)
+        self.read_at(dev, block * self.block + off, len)
+    }
+
+    /// Replays the jbd2 journal in inode `inum` into `overlay`, as e2fsck's
+    /// recovery does: a scan for the committed transactions from the journal
+    /// superblock's start, a pass collecting revoked blocks, then each
+    /// committed transaction's blocks in order (a later copy wins; a block
+    /// revoked by its own or a later transaction is skipped; an escaped
+    /// block gets its magic number back). Checksums are not verified.
+    /// Returns (transactions, distinct blocks).
+    fn replay_journal(&mut self, dev: &mut dyn BlockDevice, inum: u32) -> Result<(usize, usize), &'static str> {
+        const MAGIC: u32 = 0xC03B_3998;
+        let ino = self.inode(dev, inum)?;
+        let bs = self.block as usize;
+        let jsb = self.read_data(dev, &ino, 0, self.block)?;
+        if jsb.len() < 64 || be32(&jsb, 0) != MAGIC || !matches!(be32(&jsb, 4), 3 | 4) {
+            return Err("no jbd2 superblock");
+        }
+        if be32(&jsb, 12) as usize != bs {
+            return Err("the journal's block size differs");
+        }
+        let maxlen = be32(&jsb, 16) as u64;
+        let first = be32(&jsb, 20) as u64;
+        let mut seq = be32(&jsb, 24);
+        let start = be32(&jsb, 28) as u64;
+        if start == 0 {
+            return Ok((0, 0));
+        }
+        let incompat = if be32(&jsb, 4) == 4 { be32(&jsb, 40) } else { 0 };
+        let (revoke, bit64, csum2, csum3) = (incompat & 1 != 0, incompat & 2 != 0, incompat & 8 != 0, incompat & 0x10 != 0);
+        let tag_bytes = if csum3 { 16 } else { (if bit64 { 12 } else { 8 }) + if csum2 { 2 } else { 0 } };
+        let tail = if csum2 || csum3 { 4 } else { 0 };
+        if first == 0 || first >= maxlen || start >= maxlen || maxlen > ino.size / self.block {
+            return Err("bad journal geometry");
+        }
+        let next = |b: u64| if b + 1 >= maxlen { first } else { b + 1 };
+        let jblock = |me: &Self, dev: &mut dyn BlockDevice, b: u64| me.read_data(dev, &ino, b * me.block, me.block);
+
+        // (blocknr, flags) of a descriptor's tags
+        let tags_of = |d: &[u8]| -> Vec<(u64, u32)> {
+            let mut out = Vec::new();
+            let mut at = 12;
+            while at + tag_bytes <= bs - tail {
+                let low = be32(d, at) as u64;
+                let (flags, high) = if csum3 {
+                    (be32(d, at + 4), if bit64 { be32(d, at + 8) as u64 } else { 0 })
+                } else {
+                    (u16::from_be_bytes([d[at + 6], d[at + 7]]) as u32, if bit64 { be32(d, at + 8) as u64 } else { 0 })
+                };
+                out.push((high << 32 | low, flags));
+                at += tag_bytes;
+                if flags & 2 == 0 {
+                    at += 16; // the UUID of a tag without SAME_UUID
+                }
+                if flags & 8 != 0 {
+                    break; // LAST_TAG
+                }
+            }
+            out
+        };
+
+        // pass 1: how far the committed transactions reach
+        let (first_seq, mut b, mut end_seq, mut steps) = (seq, start, seq, 0u64);
+        loop {
+            if steps > maxlen {
+                break;
+            }
+            let h = jblock(self, dev, b)?;
+            if be32(&h, 0) != MAGIC || be32(&h, 8) != seq {
+                break;
+            }
+            steps += 1;
+            match be32(&h, 4) {
+                1 => {
+                    for _ in tags_of(&h) {
+                        b = next(b);
+                        steps += 1;
+                    }
+                    b = next(b);
+                }
+                2 => {
+                    seq = seq.wrapping_add(1);
+                    end_seq = seq;
+                    b = next(b);
+                }
+                5 => b = next(b),
+                _ => break,
+            }
+        }
+        if end_seq == first_seq {
+            return Ok((0, 0));
+        }
+
+        // pass 2: revoked blocks -> the newest transaction revoking each
+        let mut revoked: BTreeMap<u64, u32> = BTreeMap::new();
+        let walk = |me: &mut Self, dev: &mut dyn BlockDevice, replay: bool, revoked: &mut BTreeMap<u64, u32>| -> Result<usize, &'static str> {
+            let (mut b, mut seq, mut blocks) = (start, first_seq, 0usize);
+            while seq != end_seq {
+                let h = jblock(me, dev, b)?;
+                if be32(&h, 0) != MAGIC || be32(&h, 8) != seq {
+                    return Err("the journal changed under the scan");
+                }
+                match be32(&h, 4) {
+                    1 => {
+                        for (target, flags) in tags_of(&h) {
+                            b = next(b);
+                            if !replay {
+                                continue;
+                            }
+                            if revoked.get(&target).is_some_and(|&r| r.wrapping_sub(seq) as i32 >= 0) {
+                                continue;
+                            }
+                            let mut data = jblock(me, dev, b)?;
+                            if flags & 1 != 0 {
+                                data[..4].copy_from_slice(&MAGIC.to_be_bytes()); // ESCAPE
+                            }
+                            if target < me.blocks_count {
+                                if !me.overlay.contains_key(&target) {
+                                    blocks += 1;
+                                    if blocks * bs > OVERLAY_MAX {
+                                        return Err("more than 32 MiB to replay");
+                                    }
+                                }
+                                me.overlay.insert(target, data);
+                            }
+                        }
+                        b = next(b);
+                    }
+                    2 => {
+                        seq = seq.wrapping_add(1);
+                        b = next(b);
+                    }
+                    5 => {
+                        if !replay && revoke {
+                            let used = (be32(&h, 12) as usize).min(bs);
+                            let width = if bit64 { 8 } else { 4 };
+                            let mut at = 16;
+                            while at + width <= used {
+                                let target = if bit64 { (be32(&h, at) as u64) << 32 | be32(&h, at + 4) as u64 } else { be32(&h, at) as u64 };
+                                let e = revoked.entry(target).or_insert(seq);
+                                if seq.wrapping_sub(*e) as i32 > 0 {
+                                    *e = seq;
+                                }
+                                at += width;
+                            }
+                        }
+                        b = next(b);
+                    }
+                    _ => return Err("an unknown journal block"),
+                }
+            }
+            Ok(blocks)
+        };
+        walk(self, dev, false, &mut revoked)?;
+        let blocks = walk(self, dev, true, &mut revoked)?;
+        Ok((end_seq.wrapping_sub(first_seq) as usize, blocks))
     }
 
     /// Where group `g`'s descriptor lives.
@@ -163,7 +387,7 @@ impl Ext {
             return Err("ext: inode number past the end");
         }
         let idx = ((n - 1) % self.inodes_per_group) as u64;
-        let d = fs::read_bytes(dev, self.start + self.desc_location(g), self.desc_size as usize)?;
+        let d = self.read_at(dev, self.desc_location(g), self.desc_size as usize)?;
         let mut table = le32(&d, 8) as u64;
         if self.desc_size >= 64 {
             table |= (le32(&d, 0x28) as u64) << 32;

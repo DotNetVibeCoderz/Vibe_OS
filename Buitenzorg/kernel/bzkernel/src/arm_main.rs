@@ -40,6 +40,7 @@ mod exfat;
 mod ext4;
 mod ntfs;
 mod iso9660;
+mod udf;
 mod journal;
 mod framebuffer;
 mod gfx;

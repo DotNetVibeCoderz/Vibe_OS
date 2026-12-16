@@ -16,6 +16,7 @@ Setiap sistem berkas di disk itu mendapat satu mount.
 | **exFAT** | Kartu SDXC (64 GB ke atas), flashdisk besar | ya | **ya** |
 | **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | tidak |
 | **ext2 / ext3 / ext4** | Partisi Linux, partisi root kartu Raspberry Pi OS | ya | tidak |
+| **UDF** | DVD, Blu-ray, disk yang diformat agar terbaca semua OS | ya | tidak |
 | **ISO 9660** (Joliet, Rock Ridge) | Image `.iso`, image hybrid yang ditulis ke flashdisk | ya | tidak |
 
 ```sh
@@ -44,8 +45,9 @@ cp "/hd0-2/Users/Kang Fadhil/Documents/Laporan.docx" /disk/
     mana yang mana.
 - Saat disk USB dicabut, semua mount-nya ikut dilepas.
 
-Tabel partisi yang dibaca adalah MBR (hanya partisi primer, partisi
-extended/logical tidak diikuti) dan GPT. Disk tanpa tabel partisi dianggap
+Tabel partisi yang dibaca adalah MBR dan GPT. Untuk MBR, partisi primer dan
+partisi logical di dalam partisi extended dibaca; rantai EBR-nya diikuti
+sejak 2026-12-16. Disk tanpa tabel partisi dianggap
 satu volume, misalnya "superfloppy", stik exFAT atau ext4 polos, atau image
 ISO.
 
@@ -78,7 +80,8 @@ Flashdisk yang tercabut saat sedang ditulis bisa diperbaiki dengan
 - folder, lewat indeks `$I30`.
 
 Alias DOS 8.3 dan file metadata (`$MFT`, `$LogFile`, dan lainnya) tidak
-ditampilkan. **File terkompresi dan file terenkripsi (EFS) tidak bisa
+ditampilkan. **File terkompresi bisa dibaca** sejak 2026-12-16 (LZNT1,
+didekompresi per unit kompresi). **File terenkripsi (EFS) tidak bisa
 dibaca**, dan volume BitLocker sama sekali tidak dikenali. Ukuran file di
 daftar folder diambil dari indeks folder, yang kadang terlambat diperbarui
 Windows. `stat` dan pembacaan file memakai catatan milik file itu sendiri,
@@ -91,9 +94,28 @@ jadi hasilnya selalu akurat.
 - folder htree (dibaca linear) dan inline data.
 
 Nama dicocokkan persis dulu, baru tanpa membedakan huruf besar-kecil.
-Jurnal yang masih menyimpan transaksi belum dipulihkan tidak diputar ulang.
-Akibatnya, apa yang sudah di-commit Linux tetapi belum ditulis ke tempatnya
-tidak terlihat, dan log mencatat hal ini. Folder `lost+found` disembunyikan.
+**Jurnal yang masih menyimpan transaksi belum dipulihkan kini diputar ulang
+di memori** (sejak 2026-12-16), misalnya setelah Linux crash atau disk
+dicabut saat masih ter-mount. Blok dari transaksi yang sudah di-commit, minus
+yang di-revoke, ditumpuk di atas isi disk, dengan tiga lintasan yang sama
+seperti `e2fsck`. Disk sendiri tidak diubah, dan log mencatat berapa
+transaksi yang diputar. Checksum jurnal tidak diverifikasi. Replay yang lebih
+dari 32 MiB tidak dijalankan; disk lalu dibaca apa adanya. Folder
+`lost+found` disembunyikan.
+
+**UDF** (`udf.rs`, sejak 2026-12-16) membaca:
+- urutan pengenal volume;
+- anchor di blok 256 (ukuran blok 512 sampai 4096);
+- deskriptor partisi dan volume logis;
+- file set, beserta file entry dan extended file entry-nya;
+- allocation descriptor pendek dan panjang, serta data yang tertanam di entry;
+- File Identifier Descriptor folder;
+- nama OSTA compressed Unicode.
+
+UDF dicoba sebelum ISO 9660, jadi DVD yang membawa keduanya memakai nama UDF.
+Yang belum dibaca: partisi metadata UDF 2.50+ (misalnya Blu-ray), partisi
+virtual dan sparable (CD-RW packet writing), serta extended allocation
+descriptor.
 
 **ISO 9660** (`iso9660.rs`) memakai nama dengan urutan prioritas:
 1. nama Joliet (Unicode, 64 karakter);
@@ -165,9 +187,7 @@ Penulis exFAT juga diuji dari arah sebaliknya:
 
 Belum dikerjakan:
 - menulis NTFS dan ext4;
-- replay jurnal ext4;
-- kompresi NTFS;
-- UDF (DVD/Blu-ray);
-- HFS+/APFS (disk Mac);
+- HFS+/APFS (disk Mac). Kernel Alpine tidak punya modul `hfsplus`, jadi image
+  ujinya tidak bisa dibuat dengan cara yang sama;
 - Btrfs/XFS;
-- partisi extended.
+- partisi metadata UDF 2.50.

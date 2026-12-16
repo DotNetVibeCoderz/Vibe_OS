@@ -695,7 +695,13 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - `MILESTONE: FILESYSTEMS OK` di ketiga kernel, di semua daftar smoke;
   - image dibuat alat asli Linux di Alpine/QEMU (`scripts/make-fs-test-images.py`, `testdata/fs/*.SPZ`);
   - tulisan exFAT Buitenzorg ke flashdisk USB diperiksa `fsck.exfat` Linux: bersih, isi sama byte demi byte.
-- [ ] **Belum:** menulis NTFS/ext4, replay jurnal ext4, kompresi NTFS, UDF, HFS+/APFS, partisi extended. Belum dicoba di disk fisik.
+- [x] **2026-12-16:**
+  - partisi extended (rantai EBR);
+  - replay jurnal ext4 di memori (jbd2: scan, revoke, replay; disk tidak diubah);
+  - kompresi NTFS (LZNT1);
+  - **UDF** baca (`udf.rs`).
+  - Image uji baru dari alat Linux: `NTFSC`, `EXT4J` (hanya benar setelah replay — kontrol negatif), `UDF`. `FILESYSTEMS OK` di boot self-test x86.
+- [ ] **Belum:** menulis NTFS/ext4, HFS+/APFS (kernel Alpine tanpa modul `hfsplus` untuk membuat image uji), partisi metadata UDF 2.50. Belum dicoba di disk fisik.
 
 ## 2026-12-15 — Nama berkas panjang (VFAT)
 - [x] **`fat.rs` VFAT:** slot nama panjang dibaca dan ditulis, dengan nama pendek `~N` gaya Windows, checksum, dan nama sampai 255 karakter UTF-16.

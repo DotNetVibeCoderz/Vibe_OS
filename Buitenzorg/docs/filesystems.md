@@ -13,6 +13,7 @@ Windows or Linux: each filesystem on it gets a mount.
 | **exFAT** | SDXC cards (64 GB and up), large USB sticks | yes | **yes** |
 | **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | no |
 | **ext2 / ext3 / ext4** | Linux partitions, a Raspberry Pi OS card's root | yes | no |
+| **UDF** | DVDs, Blu-ray discs, disks formatted to be shared by every OS | yes | no |
 | **ISO 9660** (Joliet, Rock Ridge) | `.iso` images, hybrid images written to a stick | yes | no |
 
 ```sh
@@ -38,8 +39,9 @@ cp "/hd0-2/Users/Kang Fadhil/Documents/Laporan.docx" /disk/
   is which.
 - Pulling out a USB disk removes all of its mounts.
 
-Partition tables: MBR (primary partitions; extended/logical ones are not
-followed) and GPT. A disk without a table is one volume (a "superfloppy", a
+Partition tables: MBR, primary partitions and the logical partitions of an
+extended one (its chain of extended boot records, followed since
+2026-12-16), and GPT. A disk without a table is one volume (a "superfloppy", a
 bare exFAT or ext4 stick, an ISO image).
 
 ## What each driver does
@@ -57,17 +59,38 @@ stick that was pulled during a write.
 fix-ups, resident and non-resident attributes, sparse runs and
 `$ATTRIBUTE_LIST` (very fragmented files), and walks folders through their
 `$I30` index. DOS 8.3 aliases and the metadata files (`$MFT`, `$LogFile`, ...)
-are not listed. **Compressed and encrypted (EFS) files cannot be read**, and
-a BitLocker volume is not recognised at all. Listing sizes come from the
+are not listed. **Compressed files are read** (LZNT1, a compression unit at a
+time; since 2026-12-16). **Encrypted (EFS) files cannot be read**, and a
+BitLocker volume is not recognised at all. Listing sizes come from the
 folder index, which Windows sometimes updates late; `stat` and reading use
 the file's own record.
 
 **ext2/3/4** (`ext4.rs`). Reads extent trees and the older block maps,
 64-bit block numbers, flex groups, META_BG, holes and uninitialized extents
 (read as zeros), htree folders (read linearly) and inline data. Names are
-matched exactly first, then without regard to case. A journal with
-unrecovered transactions is not replayed: what Linux committed but had not
-written home yet is not seen (the log says so). `lost+found` is hidden.
+matched exactly first, then without regard to case. **A journal with
+unrecovered transactions is replayed in memory** (since 2026-12-16). This is
+the case when Linux crashed or the disk was pulled out while mounted. The
+committed transactions' blocks, minus revoked ones, are laid over the disk,
+the same three passes `e2fsck` runs. The disk itself is not changed, and the
+log says how many transactions were replayed. Journal checksums are not
+verified. A replay larger than 32 MiB is not done, and the disk is then read
+as it is. `lost+found` is hidden.
+
+**UDF** (`udf.rs`, since 2026-12-16). It reads:
+
+- the volume recognition sequence;
+- the anchor at block 256 (block sizes 512 to 4096);
+- the partition and logical volume descriptors;
+- the file set and its file entries and extended file entries;
+- short and long allocation descriptors, and data embedded in an entry;
+- folders' File Identifier Descriptors;
+- OSTA compressed Unicode names.
+
+It is tried before ISO 9660, so a DVD carrying both shows its UDF names. It
+does not read metadata partitions (UDF 2.50+, e.g. Blu-ray), virtual or
+sparable partitions (packet-written CD-RW) or extended allocation
+descriptors.
 
 **ISO 9660** (`iso9660.rs`). Prefers the Joliet names (Unicode, 64
 characters); without Joliet, Rock Ridge `NM` names; else plain ISO names
@@ -97,7 +120,10 @@ for every disk left at boot.
 `fs::self_test` runs on every self-test boot of all three architectures
 (`MILESTONE: FILESYSTEMS OK`, every smoke list). Its images are made by
 **Linux's own tools** (`mkfs.ext2`, `mkfs.ext4`, `mkfs.exfat`, `mkntfs` with
-`ntfs-3g`, `xorriso`). `scripts/make-fs-test-images.py` boots Alpine Linux in
+`ntfs-3g`, `mkudffs`, `xorriso`). `NTFSC` is an NTFS volume with compression
+on for every file. `EXT4J` is an ext4 volume copied while still mounted,
+with writeback off, so its files exist only in the journal; the test
+requires that it reads *wrong* without the replay. `scripts/make-fs-test-images.py` boots Alpine Linux in
 QEMU, creates them and checks them with `fsck`. They are stored compressed in
 `kernel/bzkernel/testdata/fs/*.SPZ`, and bzimage puts them on
 `/disk/FSTEST`. The test:
@@ -108,13 +134,19 @@ QEMU, creates them and checks them with `fsck`. They are stored compressed in
 - runs a write round on exFAT: overwrite, appends across clusters, a
   41-entry folder, moves, a case-only rename. It then opens the volume again
   and checks that no cluster leaked;
-- mounts a two-partition disk (ext2 + exFAT) through the VFS as `/fstest` and
-  `/fstest-2`.
+- mounts a disk through the VFS as `/fstest`, `/fstest-2` and `/fstest-3`:
+  ext2 as a primary partition, then an extended partition whose EBR chain
+  holds exFAT and ext2.
 
 The exFAT writer was also checked the other way: Buitenzorg wrote to a stick
 over USB (folders, a 1 MB copy, a move, a rename, an append, a delete),
 then Linux's `fsck.exfat` reported it clean and its exFAT driver read every
 file back byte for byte.
 
-Not done: writing NTFS and ext4, ext4 journal replay, NTFS compression,
-UDF (DVDs/Blu-rays), HFS+/APFS (Mac disks), Btrfs/XFS, extended partitions.
+Not done:
+
+- writing NTFS and ext4;
+- HFS+/APFS (Mac disks). Alpine's kernel has no `hfsplus` module, so the
+  test image cannot be made the way the others are;
+- Btrfs/XFS;
+- UDF 2.50 metadata partitions.

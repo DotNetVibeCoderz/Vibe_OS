@@ -9,7 +9,8 @@
 //! INDX blocks of $INDEX_ALLOCATION its entries point to. DOS 8.3 aliases and
 //! the metadata files ($MFT, $Bitmap, ...) are not listed.
 //!
-//! Not read: compressed and encrypted files (an error says so). Nothing is
+//! Compressed files (LZNT1, in compression units of usually 16 clusters) are
+//! read since 2026-12-16. Not read: encrypted files (an error says so). Nothing is
 //! written -- NTFS's log file, security descriptors and B-tree indexes make a
 //! writer unsafe for someone's Windows installation.
 
@@ -48,7 +49,86 @@ struct Attr {
     runs: Vec<(u64, Option<u64>, u64)>,
     size: u64,
     init: u64,
+    /// clusters per compression unit (0 = not compressed)
+    unit: u64,
 }
+
+/// LZNT1 (the NTFS compression): chunks of up to 4096 bytes, each with a
+/// 16-bit header -- bits 0..11 the stored size - 3, bit 15 "compressed". A
+/// compressed chunk is groups of a flag byte and 8 items: a literal byte, or
+/// a 16-bit back-reference whose split between offset and length bits moves
+/// as the chunk's output grows (12 length bits at the start, down to 4).
+/// A chunk that decompresses short leaves zeros up to its 4096-byte slot.
+pub(crate) fn lznt1(input: &[u8], out: &mut [u8]) -> Result<(), &'static str> {
+    let mut ip = 0usize;
+    let mut chunk_start = 0usize;
+    while ip + 2 <= input.len() && chunk_start < out.len() {
+        let header = u16::from_le_bytes([input[ip], input[ip + 1]]);
+        if header == 0 {
+            break;
+        }
+        let size = (header & 0x0FFF) as usize + 1;
+        ip += 2;
+        let chunk = input.get(ip..ip + size).ok_or("NTFS: a compressed chunk runs past its unit")?;
+        ip += size;
+        let limit = (chunk_start + 4096).min(out.len());
+        if header & 0x8000 == 0 {
+            // stored: the 4096 bytes as they are
+            let n = chunk.len().min(limit - chunk_start);
+            out[chunk_start..chunk_start + n].copy_from_slice(&chunk[..n]);
+        } else {
+            let mut op = chunk_start;
+            let mut cp = 0usize;
+            'chunk: while cp < chunk.len() {
+                let flags = chunk[cp];
+                cp += 1;
+                for bit in 0..8 {
+                    if cp >= chunk.len() || op >= limit {
+                        break 'chunk;
+                    }
+                    if flags & (1 << bit) == 0 {
+                        out[op] = chunk[cp];
+                        op += 1;
+                        cp += 1;
+                    } else {
+                        if cp + 2 > chunk.len() {
+                            return Err("NTFS: a compressed chunk ends inside a back-reference");
+                        }
+                        let token = u16::from_le_bytes([chunk[cp], chunk[cp + 1]]) as usize;
+                        cp += 2;
+                        let (mut length_mask, mut offset_shift) = (0x0FFFusize, 12u32);
+                        // as ntfs-3g: i = output so far - 1, one bit moves
+                        // to the offset for each halving while i >= 16
+                        let mut i = (op - chunk_start).saturating_sub(1);
+                        while i >= 0x10 {
+                            length_mask >>= 1;
+                            offset_shift -= 1;
+                            i >>= 1;
+                        }
+                        let back = (token >> offset_shift) + 1;
+                        let length = (token & length_mask) + 3;
+                        if back > op - chunk_start {
+                            return Err("NTFS: a back-reference before its chunk");
+                        }
+                        for _ in 0..length {
+                            if op >= limit {
+                                break;
+                            }
+                            out[op] = out[op - back];
+                            op += 1;
+                        }
+                    }
+                }
+            }
+        }
+        chunk_start += 4096;
+    }
+    Ok(())
+}
+
+/// Compression units decompressed so far (the self-test checks a compressed
+/// volume really went through LZNT1).
+pub static LZNT1_UNITS: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
 fn nt_to_unix(t: u64) -> i64 {
     (t / 10_000_000) as i64 - 11_644_473_600
@@ -216,14 +296,16 @@ impl Ntfs {
                     let vcn0 = le64(a, 16);
                     let roff = le16(a, 32) as usize;
                     let runs = if roff < len { decode_runs(&a[roff..], vcn0) } else { Vec::new() };
-                    out.push(Attr { kind, name, flags, resident: None, runs, size: le64(a, 48), init: le64(a, 56) });
+                    let shift = le16(a, 34) as u32;
+                    let unit = if flags & 0x0001 != 0 && (1..=16).contains(&shift) { 1u64 << shift } else { 0 };
+                    out.push(Attr { kind, name, flags, resident: None, runs, size: le64(a, 48), init: le64(a, 56), unit });
                 }
             } else if len >= 24 {
                 let vlen = le32(a, 16) as usize;
                 let voff = le16(a, 20) as usize;
                 if voff + vlen <= len {
                     let v = a[voff..voff + vlen].to_vec();
-                    out.push(Attr { kind, name, flags, size: vlen as u64, init: vlen as u64, resident: Some(v), runs: Vec::new() });
+                    out.push(Attr { kind, name, flags, size: vlen as u64, init: vlen as u64, resident: Some(v), runs: Vec::new(), unit: 0 });
                 }
             }
             pos += len;
@@ -269,6 +351,7 @@ impl Ntfs {
                         if a.size > 0 && m.size == 0 {
                             m.size = a.size;
                             m.init = a.init;
+                            m.unit = a.unit;
                         }
                         continue;
                     }
@@ -289,15 +372,62 @@ impl Ntfs {
         if let Some(r) = &a.resident {
             return Ok(r[offset as usize..end as usize].to_vec());
         }
-        if a.flags & 0x0001 != 0 {
-            return Err("NTFS: compressed files are not supported");
-        }
         if a.flags & 0x4000 != 0 {
             return Err("NTFS: encrypted files cannot be read");
+        }
+        if a.flags & 0x0001 != 0 {
+            if a.unit == 0 {
+                return Err("NTFS: a compressed file without a compression unit");
+            }
+            return self.compressed_bytes(dev, a, offset, end);
         }
         let init_end = end.min(a.init);
         let mut out = if offset < init_end { self.read_runs(dev, &a.runs, offset, init_end - offset)? } else { Vec::new() };
         out.resize((end - offset) as usize, 0);
+        Ok(out)
+    }
+
+    /// Bytes `offset .. end` of a compressed stream, a compression unit at a
+    /// time: a unit whose clusters are all allocated is stored as it is, one
+    /// with none is zeros (sparse), and any other holds LZNT1 data in its
+    /// first allocated clusters.
+    fn compressed_bytes(&self, dev: &mut dyn BlockDevice, a: &Attr, offset: u64, end: u64) -> Result<Vec<u8>, &'static str> {
+        let unit_bytes = a.unit * self.cluster;
+        let mut out = Vec::with_capacity((end - offset) as usize);
+        let mut u = offset / unit_bytes;
+        while u * unit_bytes < end {
+            let vcn0 = u * a.unit;
+            let mut allocated = 0;
+            for v in vcn0..vcn0 + a.unit {
+                if matches!(Self::lcn_of(&a.runs, v), Some((Some(_), _))) {
+                    allocated += 1;
+                }
+            }
+            let unit = if allocated == 0 {
+                vec![0u8; unit_bytes as usize]
+            } else {
+                let raw = self.read_runs(dev, &a.runs, vcn0 * self.cluster, allocated * self.cluster)?;
+                if allocated == a.unit {
+                    raw
+                } else {
+                    let mut buf = vec![0u8; unit_bytes as usize];
+                    lznt1(&raw, &mut buf)?;
+                    LZNT1_UNITS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+                    buf
+                }
+            };
+            let from = if u * unit_bytes < offset { (offset - u * unit_bytes) as usize } else { 0 };
+            let to = ((end - u * unit_bytes).min(unit_bytes)) as usize;
+            out.extend_from_slice(&unit[from..to]);
+            u += 1;
+        }
+        // past the initialized size the stream reads as zeros
+        if a.init < end {
+            let keep = a.init.saturating_sub(offset) as usize;
+            for b in out.iter_mut().skip(keep) {
+                *b = 0;
+            }
+        }
         Ok(out)
     }
 

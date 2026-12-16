@@ -230,6 +230,32 @@ pub struct Partition {
 /// The partitions of a disk from its MBR (or GPT behind a protective MBR).
 /// Empty when sector 0 holds no partition table -- the whole device is then
 /// one volume (a "superfloppy", an ISO image, a bare ext4 or exFAT stick).
+/// The logical partitions of an extended partition at `base`: a chain of
+/// extended boot records, each with the logical partition (its start counted
+/// from this EBR) in entry 0 and the next EBR (counted from `base`) in entry
+/// 1. At most 128 links, and never back to an EBR already read.
+fn logical_partitions(dev: &mut dyn BlockDevice, base: u64, total: u64, out: &mut Vec<Partition>) {
+    let mut ebr = base;
+    let mut seen: Vec<u64> = Vec::new();
+    let mut sector = [0u8; SECTOR_SIZE];
+    for _ in 0..128 {
+        if ebr >= total || seen.contains(&ebr) || dev.read_sector(ebr, &mut sector).is_err() || sector[510] != 0x55 || sector[511] != 0xAA {
+            return;
+        }
+        seen.push(ebr);
+        let (kind, rel, count) = (sector[0x1BE + 4], le32(&sector, 0x1BE + 8) as u64, le32(&sector, 0x1BE + 12) as u64);
+        if kind != 0 && rel > 0 && ebr + rel < total {
+            let start = ebr + rel;
+            out.push(Partition { start, sectors: count.min(total - start) });
+        }
+        let (next_kind, next) = (sector[0x1CE + 4], le32(&sector, 0x1CE + 8) as u64);
+        if !matches!(next_kind, 0x05 | 0x0F | 0x85) || next == 0 {
+            return;
+        }
+        ebr = base + next;
+    }
+}
+
 pub fn partitions(dev: &mut dyn BlockDevice) -> Vec<Partition> {
     let mut out = Vec::new();
     // an ISO 9660 image (a hybrid one has an MBR too) is one volume
@@ -253,6 +279,7 @@ pub fn partitions(dev: &mut dyn BlockDevice) -> Vec<Partition> {
     }
     let total = dev.sector_count();
     let mut gpt = false;
+    let mut extended = Vec::new();
     for entry in 0..4 {
         let off = 0x1BE + entry * 16;
         let kind = sector[off + 4];
@@ -261,11 +288,16 @@ pub fn partitions(dev: &mut dyn BlockDevice) -> Vec<Partition> {
         match kind {
             0 => {}
             0xEE => gpt = true,
-            // extended partitions hold logical ones; not followed
+            // an extended partition: its logical partitions follow the
+            // primary ones, in chain order (after the table is read)
+            0x05 | 0x0F | 0x85 if start > 0 && start < total => extended.push(start),
             0x05 | 0x0F | 0x85 => {}
             _ if start > 0 && start < total => out.push(Partition { start, sectors: count.min(total - start) }),
             _ => {}
         }
+    }
+    for base in extended {
+        logical_partitions(dev, base, total, &mut out);
     }
     if gpt {
         if dev.read_sector(1, &mut sector).is_ok() && &sector[..8] == b"EFI PART" {
@@ -311,10 +343,14 @@ pub fn probe_at(dev: &mut dyn BlockDevice, start: u64) -> Result<Box<dyn FileSys
     if let Ok(v) = crate::ext4::Ext::open(dev, start) {
         return Ok(Box::new(v));
     }
+    // UDF before ISO 9660: a DVD carries both, and UDF has the long names
+    if let Ok(v) = crate::udf::Udf::open(dev, start) {
+        return Ok(Box::new(v));
+    }
     if let Ok(v) = crate::iso9660::Iso::open(dev, start) {
         return Ok(Box::new(v));
     }
-    Err("no filesystem Buitenzorg knows (FAT, exFAT, NTFS, ext2/3/4, ISO 9660)")
+    Err("no filesystem Buitenzorg knows (FAT, exFAT, NTFS, ext2/3/4, UDF, ISO 9660)")
 }
 
 /// The filesystem of a whole device for a single mount: Buitenzorg's own
@@ -404,11 +440,17 @@ pub fn split(dev: Box<dyn BlockDevice>) -> Vec<(Box<dyn BlockDevice>, Box<dyn Fi
 
 /// The test images on /disk/FSTEST (made by Linux's own mkfs tools, see
 /// scripts/make-fs-test-images.py) and the filesystem each must be.
-const IMAGES: [(&str, &str); 6] = [
+const IMAGES: [(&str, &str); 9] = [
     ("EXT2.SPI", "ext2"),
     ("EXT4.SPI", "ext4"),
+    // ext4 copied while still mounted (data=journal): the journal must be
+    // replayed for the files to be there
+    ("EXT4J.SPI", "ext4"),
     ("EXFAT.SPI", "exFAT"),
     ("NTFS.SPI", "NTFS"),
+    // ntfs-3g with compression on for the whole volume: LZNT1 files
+    ("NTFSC.SPI", "NTFS"),
+    ("UDF.SPI", "UDF"),
     ("ISO.SPI", "ISO 9660 (Joliet)"),
     ("RR.SPI", "ISO 9660"),
 ];
@@ -562,9 +604,26 @@ pub fn self_test() -> Result<String, &'static str> {
             crate::println!("[fs] {} is {} (expected {})", file, fs.kind_name(), kind);
             return Err("an image was taken for the wrong filesystem");
         }
+        let units = crate::ntfs::LZNT1_UNITS.load(core::sync::atomic::Ordering::Relaxed);
         if let Err(e) = check_contents(fs.as_ref(), &mut disk) {
-            crate::println!("[fs] {}: {}", kind, e);
+            crate::println!("[fs] {} ({}): {}", kind, file, e);
             return Err(e);
+        }
+        if file == "NTFSC.SPI" && crate::ntfs::LZNT1_UNITS.load(core::sync::atomic::Ordering::Relaxed) == units {
+            return Err("NTFS: NTFSC was read without decompressing anything (not a compressed volume?)");
+        }
+        if file == "EXT4J.SPI" {
+            // the replay must have been needed: the same disk read as it is,
+            // without the journal, lacks what the contents check found
+            let mut ext = crate::ext4::Ext::open(&mut disk, 0)?;
+            if ext.replayed == 0 {
+                return Err("ext4: the journal of EXT4J was not replayed");
+            }
+            ext.forget_replay();
+            crate::println!("[fs] EXT4J without its journal (a negative control, expected to miss files):");
+            if check_contents(&ext, &mut disk).is_ok() {
+                return Err("ext4: EXT4J reads the same without its journal (the test proves nothing)");
+            }
         }
         if fs.writable() {
             let reopen = |d: &mut dyn BlockDevice| -> Result<Box<dyn FileSystem>, &'static str> { Ok(Box::new(crate::exfat::ExFat::open(d, 0)?)) };
@@ -580,23 +639,40 @@ pub fn self_test() -> Result<String, &'static str> {
         }
         done.push(kind);
     }
-    // one disk, an MBR with two partitions (ext2 at 1 MiB, exFAT after it),
-    // mounted through the VFS as /fstest and /fstest-2
+    // one disk: ext2 as a primary partition at 1 MiB, then an extended
+    // partition whose EBR chain holds two logical ones (exFAT, then ext2
+    // again), mounted through the VFS as /fstest, /fstest-2 and /fstest-3
+    let ext2_len = parts[0].0.len() / SECTOR_SIZE;
+    let exfat_len = parts[1].0.len() / SECTOR_SIZE;
     let first = 2048usize;
-    let second = first + parts[0].0.len() / SECTOR_SIZE;
-    let total = second + parts[1].0.len() / SECTOR_SIZE;
+    let ext_base = first + ext2_len;
+    let logical1 = ext_base + 2048;
+    let ebr2 = logical1 + exfat_len;
+    let logical2 = ebr2 + 2048;
+    let total = logical2 + ext2_len;
     let mut disk = RamDisk::new("mbr", total);
-    let mut mbr = [0u8; SECTOR_SIZE];
-    for (i, (start, len, kind)) in [(first, parts[0].0.len() / SECTOR_SIZE, 0x83u8), (second, parts[1].0.len() / SECTOR_SIZE, 0x07)].iter().enumerate() {
+    let entry = |sector: &mut [u8; SECTOR_SIZE], i: usize, kind: u8, start: usize, len: usize| {
         let e = 0x1BE + i * 16;
-        mbr[e + 4] = *kind;
-        mbr[e + 8..e + 12].copy_from_slice(&(*start as u32).to_le_bytes());
-        mbr[e + 12..e + 16].copy_from_slice(&(*len as u32).to_le_bytes());
-    }
-    mbr[510] = 0x55;
-    mbr[511] = 0xAA;
+        sector[e + 4] = kind;
+        sector[e + 8..e + 12].copy_from_slice(&(start as u32).to_le_bytes());
+        sector[e + 12..e + 16].copy_from_slice(&(len as u32).to_le_bytes());
+        sector[510] = 0x55;
+        sector[511] = 0xAA;
+    };
+    let mut mbr = [0u8; SECTOR_SIZE];
+    entry(&mut mbr, 0, 0x83, first, ext2_len);
+    entry(&mut mbr, 1, 0x0F, ext_base, total - ext_base);
     disk.write_sector(0, &mbr)?;
-    for (base, (bytes, _)) in [(first, &parts[0]), (second, &parts[1])] {
+    // EBR 1: logical exFAT (from this EBR), next EBR (from the extended base)
+    let mut ebr = [0u8; SECTOR_SIZE];
+    entry(&mut ebr, 0, 0x07, logical1 - ext_base, exfat_len);
+    entry(&mut ebr, 1, 0x05, ebr2 - ext_base, total - ebr2);
+    disk.write_sector(ext_base as u64, &ebr)?;
+    // EBR 2: logical ext2, end of the chain
+    let mut ebr = [0u8; SECTOR_SIZE];
+    entry(&mut ebr, 0, 0x83, logical2 - ebr2, ext2_len);
+    disk.write_sector(ebr2 as u64, &ebr)?;
+    for (base, bytes) in [(first, &parts[0].0), (logical1, &parts[1].0), (logical2, &parts[0].0)] {
         for (i, s) in bytes.chunks_exact(SECTOR_SIZE).enumerate() {
             if s.iter().any(|&b| b != 0) {
                 disk.write_sector((base + i) as u64, s.try_into().unwrap())?;
@@ -606,11 +682,18 @@ pub fn self_test() -> Result<String, &'static str> {
     drop(parts);
     let names = crate::vfs::mount_all("fstest", Box::new(disk), false)?;
     let r = (|| {
-        if names.len() != 2 || crate::vfs::kind_of("/fstest") != Some("ext2") || crate::vfs::kind_of("/fstest-2") != Some("exFAT") {
-            return Err("the two partitions were not mounted as /fstest (ext2) and /fstest-2 (exFAT)");
+        if names.len() != 3
+            || crate::vfs::kind_of("/fstest") != Some("ext2")
+            || crate::vfs::kind_of("/fstest-2") != Some("exFAT")
+            || crate::vfs::kind_of("/fstest-3") != Some("ext2")
+        {
+            return Err("the primary and two logical partitions were not mounted as /fstest (ext2), /fstest-2 (exFAT), /fstest-3 (ext2)");
         }
         if crate::vfs::read("/fstest/Dokumen/Catatan Harian.txt")? != b"Catatan dari Linux untuk Buitenzorg.\n" || crate::vfs::write("/fstest/x.txt", b"x").is_ok() {
             return Err("/fstest (ext2) through the VFS is wrong");
+        }
+        if crate::vfs::read("/fstest-3/Dokumen/Sub Folder/dalam.txt")? != b"berkas di dalam folder bersarang\n" {
+            return Err("/fstest-3 (the second logical partition) through the VFS is wrong");
         }
         crate::vfs::write("/fstest-2/Dari VFS.txt", b"lewat VFS")?;
         if crate::vfs::read("/fstest-2/Dari VFS.txt")? != b"lewat VFS" {
@@ -620,11 +703,11 @@ pub fn self_test() -> Result<String, &'static str> {
     })();
     let gone = crate::vfs::unmount("fstest");
     r?;
-    if !gone || crate::vfs::kind_of("/fstest-2").is_some() {
+    if !gone || crate::vfs::kind_of("/fstest-2").is_some() || crate::vfs::kind_of("/fstest-3").is_some() {
         return Err("unmounting the disk left a partition mounted");
     }
     Ok(alloc::format!(
-        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole); exFAT writes survive a remount without leaking; a two-partition disk mounts as /fstest + /fstest-2",
+        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT writes survive a remount without leaking; a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3",
         done.join(", ")
     ))
 }

@@ -60,7 +60,7 @@ pub fn mount_all(name: &str, device: Box<dyn BlockDevice>, read_only: bool) -> R
         names.push(n);
     }
     if names.is_empty() {
-        return Err("no filesystem Buitenzorg knows on the disk (FAT, exFAT, NTFS, ext2/3/4, ISO 9660)");
+        return Err("no filesystem Buitenzorg knows on the disk (FAT, exFAT, NTFS, ext2/3/4, UDF, ISO 9660)");
     }
     Ok(names)
 }
