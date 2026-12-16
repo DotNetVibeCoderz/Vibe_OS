@@ -836,7 +836,7 @@ fn main() {
     }
 
     // Video clips for Buitenzorg.Media.Movie: VP8 + Opus in WebM, Motion JPEG + MP3 in MP4
-    for (asset, name) in [("kebun.web", "kebun.web"), ("senja.mp4", "senja.mp4")] {
+    for (asset, name) in [("kebun.web", "kebun.web"), ("senja.mp4", "senja.mp4"), ("embun.web", "embun.web")] {
         let p = manifest_dir().join("..").join("..").join("assets").join("video").join(asset);
         println!("cargo:rerun-if-changed={}", p.display());
         if let Ok(bytes) = std::fs::read(&p) {

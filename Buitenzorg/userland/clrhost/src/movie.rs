@@ -1,12 +1,13 @@
 //! Video files for managed programs (Video, MVideo): Matroska / WebM and MP4
 //! (ISO BMFF, also QuickTime .mov) are demuxed here, video frames decoded on
-//! request -- VP8 (`vp8.rs`, a port of the RFC 6386 reference decoder) or
-//! Motion JPEG (`imgdecode.rs`) -- and the whole audio track decoded to 16-bit
+//! request -- VP8 (`vp8.rs`, a port of the RFC 6386 reference decoder), VP9
+//! profile 0 (`vendor/oxi-vp9`, oximedia-codec's port of libvpx) or Motion
+//! JPEG (`imgdecode.rs`) -- and the whole audio track decoded to 16-bit
 //! PCM when the file is opened: Opus and Vorbis (repackaged as an Ogg stream
 //! for `ogg.rs`), MP3 (`audiodec.rs`), or uncompressed PCM.
 //!
-//! H.264 / H.265 / AV1 / VP9 video and AAC audio are recognised and reported,
-//! not decoded (H.264 and AAC are patent-encumbered; the others are later work).
+//! H.264 / H.265 / AV1 video, VP9 profiles 1-3 and AAC audio are recognised
+//! and reported, not decoded (H.264 and AAC are patent-encumbered).
 //!
 //! The natives are in `movieapi.rs`: `MovieOpen(byte[] file) -> id` (negative = not a video we read),
 //! `MovieInfo(id) -> string` (`W H FPSx1000 FRAMES MS VCODEC ACODEC RATE CH
@@ -22,6 +23,7 @@ use alloc::vec::Vec;
 pub enum VCodec {
     None,
     Vp8,
+    Vp9,
     Mjpeg,
     Other,
 }
@@ -43,6 +45,9 @@ pub struct Movie {
     pub unsupported: String,
     // VP8 decoding state: the decoder and the last decoded frame index
     dec: Option<crate::vp8::Vp8>,
+    // VP9: the decoder and the last shown picture
+    vp9: Option<oxi_vp9::Decoder>,
+    vp9_pic: Option<oxi_vp9::Picture>,
     decoded: Option<usize>,
     rgb_cache: Option<(usize, usize, usize, Vec<i32>)>,
 }
@@ -64,6 +69,8 @@ impl Movie {
             pcm: Vec::new(),
             unsupported: String::new(),
             dec: None,
+            vp9: None,
+            vp9_pic: None,
             decoded: None,
             rgb_cache: None,
         }
@@ -134,6 +141,47 @@ impl Movie {
                 self.rgb_cache = Some((index, dw, dh, out[..dw * dh].to_vec()));
                 true
             }
+            VCodec::Vp9 => {
+                if self.decoded == Some(index) {
+                    if let Some((ci, cw, ch, px)) = &self.rgb_cache {
+                        if *ci == index && *cw == dw && *ch == dh {
+                            out[..dw * dh].copy_from_slice(px);
+                            return true;
+                        }
+                    }
+                }
+                // sequential, from the closest keyframe at or before `index`
+                let start = match self.decoded {
+                    Some(d) if d < index && self.vp9.is_some() => d + 1,
+                    Some(d) if d == index && self.vp9_pic.is_some() => index + 1,
+                    _ => {
+                        let mut k = index;
+                        while k > 0 && !is_vp9_key(&self.data[self.frames[k].0..]) {
+                            k -= 1;
+                        }
+                        self.vp9 = Some(oxi_vp9::Decoder::new());
+                        self.vp9_pic = None;
+                        k
+                    }
+                };
+                let dec = self.vp9.get_or_insert_with(oxi_vp9::Decoder::new);
+                for i in start..=index {
+                    let (o, n, _) = self.frames[i];
+                    if dec.decode(&self.data[o..o + n]).is_err() {
+                        self.decoded = None;
+                        self.vp9 = None;
+                        return false;
+                    }
+                    while let Some(p) = dec.take() {
+                        self.vp9_pic = Some(p);
+                    }
+                    self.decoded = Some(i);
+                }
+                let Some(p) = &self.vp9_pic else { return false };
+                yuv420_to_rgb(p, out, dw, dh);
+                self.rgb_cache = Some((index, dw, dh, out[..dw * dh].to_vec()));
+                true
+            }
             _ => false,
         }
     }
@@ -141,6 +189,39 @@ impl Movie {
 
 fn is_vp8_key(f: &[u8]) -> bool {
     !f.is_empty() && f[0] & 1 == 0
+}
+
+/// Whether a VP9 packet starts with a key frame (uncompressed header:
+/// frame_marker, profile bits, show_existing_frame, frame_type 0 = key).
+fn is_vp9_key(f: &[u8]) -> bool {
+    let Some(&b) = f.first() else { return false };
+    if b >> 6 != 2 {
+        return false;
+    }
+    let profile = ((b >> 5) & 1) | ((b >> 4) & 1) << 1;
+    let (show_existing, frame_type) = if profile == 3 { ((b >> 2) & 1, (b >> 1) & 1) } else { ((b >> 3) & 1, (b >> 2) & 1) };
+    show_existing == 0 && frame_type == 0
+}
+
+/// A packed 4:2:0 picture as 0xAARRGGBB, scaled (nearest) to dw x dh -- the
+/// same BT.601 limited-range conversion as `vp8::to_rgb`.
+fn yuv420_to_rgb(p: &oxi_vp9::Picture, out: &mut [i32], dw: usize, dh: usize) {
+    let (w, h) = (p.width, p.height);
+    let cw = w.div_ceil(2);
+    for y in 0..dh {
+        let sy = y * h / dh;
+        for x in 0..dw {
+            let sx = x * w / dw;
+            let yy = p.y[sy * w + sx] as i32;
+            let u = p.u[(sy / 2) * cw + sx / 2] as i32 - 128;
+            let v = p.v[(sy / 2) * cw + sx / 2] as i32 - 128;
+            let c = (yy - 16) * 298;
+            let r = ((c + 409 * v + 128) >> 8).clamp(0, 255);
+            let g = ((c - 100 * u - 208 * v + 128) >> 8).clamp(0, 255);
+            let b = ((c + 516 * u + 128) >> 8).clamp(0, 255);
+            out[y * dw + x] = (0xFF00_0000u32 | (r as u32) << 16 | (g as u32) << 8 | b as u32) as i32;
+        }
+    }
 }
 
 // ---- Matroska / WebM ------------------------------------------------------------------
@@ -276,6 +357,7 @@ fn mkv(m: &mut Movie) -> bool {
         m.vname = v.codec.clone();
         m.vcodec = match v.codec.as_str() {
             "V_VP8" => VCodec::Vp8,
+            "V_VP9" => VCodec::Vp9,
             "V_MJPEG" => VCodec::Mjpeg,
             _ => VCodec::Other,
         };
@@ -596,6 +678,7 @@ fn mp4(m: &mut Movie) -> bool {
             b"jpeg" | b"mjpa" | b"mjpb" | b"MJPG" => VCodec::Mjpeg,
             b"mp4v" if v.oti == 0x6C => VCodec::Mjpeg,
             b"vp08" => VCodec::Vp8,
+            b"vp09" => VCodec::Vp9,
             _ => VCodec::Other,
         };
         m.frames = samples(v);

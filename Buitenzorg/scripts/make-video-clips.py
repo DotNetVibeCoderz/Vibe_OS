@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Write assets/video/kebun.web (VP8 + Opus in WebM) and assets/video/senja.mp4
-(Motion JPEG + MP3 in MP4): two original 5-second clips made from ffmpeg's
+"""Write assets/video/kebun.web (VP8 + Opus in WebM), assets/video/senja.mp4
+(Motion JPEG + MP3 in MP4) and assets/video/embun.web (VP9 + Opus in WebM,
+with hidden ALTREF frames): original 5-second clips made from ffmpeg's
 generated sources (a Mandelbrot zoom, moving gradients) and a synthesized
 chord. ffmpeg comes from $FFMPEG, else imageio-ffmpeg's binary, else PATH (it
-needs libvpx, libopus and libmp3lame). bzimage copies both onto /disk, where
-the Video app opens them through Buitenzorg.Media.Movie.
+needs libvpx, libopus and libmp3lame). bzimage copies them onto /disk, where
+the Video app opens them through Buitenzorg.Media.Movie. Names on the command
+line write only those clips (`make-video-clips.py embun.web`).
 """
 import os, shutil, subprocess, sys
 
@@ -32,10 +34,18 @@ CLIPS = [
     ('senja.mp4', ['-f', 'lavfi', '-i', 'gradients=s=320x180:speed=0.03:c0=0x1F4D2E:c1=0xF2B544:c2=0x7CC4A4:c3=0xE5735F:nb_colors=4:rate=10',
                    '-f', 'lavfi', '-i', CHORD, '-t', '5', '-c:v', 'mjpeg', '-q:v', '6', '-pix_fmt', 'yuvj420p',
                    '-c:a', 'libmp3lame', '-b:a', '64k', '-ar', '44100', '-metadata', 'title=Senja di Kebun', '-shortest']),
+    ('embun.web', ['-f', 'lavfi', '-i', 'cellauto=s=320x180:rate=12:rule=110:scroll=1,format=yuv420p,'
+                   'colorchannelmixer=rr=0.12:gg=0.55:bb=0.35,hue=s=1.6,format=yuv420p',
+                   '-f', 'lavfi', '-i', CHORD, '-t', '5', '-c:v', 'libvpx-vp9', '-b:v', '250k', '-auto-alt-ref', '1',
+                   '-lag-in-frames', '16', '-g', '60', '-c:a', 'libopus', '-b:a', '32k',
+                   '-metadata', 'title=Embun Pagi', '-shortest', '-f', 'webm']),
 ]
 
 os.makedirs(OUT, exist_ok=True)
+wanted = sys.argv[1:]
 for name, args in CLIPS:
+    if wanted and name not in wanted:
+        continue
     path = os.path.join(OUT, name)
     subprocess.run([ffmpeg(), '-hide_banner', '-loglevel', 'error', '-y'] + args + [path], check=True)
     print('wrote', path, os.path.getsize(path), 'bytes')

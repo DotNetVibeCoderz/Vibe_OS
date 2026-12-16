@@ -33,7 +33,7 @@
 | Rilis | v0.16 | Panen | Drawing + UI + audio + preloaded suite 8 app + optimization pass | ✅ Selesai |
 | **Rilis** | **v1.0** | **Buitenzorg** | **Stable release x86-64** | ✅ **Rilis 2026-11-05** (PC fisik: Dell Latitude 7290; Hyper-V nyata belum diuji) |
 | DevEx | pra/pasca-v1.0 | — | Developer Workstation: IDE, terminal, package manager, debug & deploy remote | ✅ Selesai (2026-11-08; debugger C# managed tingkat sumber 2026-12-13); sisa: compiler C# di dalam OS |
-| Media | pasca-v1.0 | — | Multimedia, internet, game 2D/3D & hiburan | ✅ Selesai (2026-11-25); sisa: VP9/AV1, webcam UVC |
+| Media | pasca-v1.0 | — | Multimedia, internet, game 2D/3D & hiburan | ✅ Selesai (2026-11-25); VP9 ✓ 2026-12-16; sisa: AV1, webcam UVC |
 | Multi-arch | v1.x | Rimba | ARM64 + RISC-V (QEMU `virt`) + CI matrix | ✅ M0–M5 selesai (2026-11-02) |
 | Raspberry Pi | v1.x | Pucuk | Raspberry Pi 4 & 5 (perangkat keras nyata) | 🟡 R1–R4 + R6 ✓ di Pi 4 fisik (Wi-Fi, audio HDMI/jack, V3D 3D + compute); R5 (Pi 5) menunggu papan |
 | Ragam perangkat | v2.x | Sulur | Ponsel, tablet, TV, jam tangan, HMI/IoT | 🟡 S0–S8 di QEMU (S2, S8 selesai); `boot.img` untuk HP Android siap (2026-12-15); perangkat fisik belum |
@@ -957,7 +957,7 @@ raycaster, **video WebM/MKV/MP4/MOV (VP8, Motion JPEG)**, **DOOM lewat runtime C
 subset SDL2** di ketiga arsitektur, **mikrofon HDA**. Sejak itu juga selesai: suara
 DOOM (2026-11-24), animasi skeletal + glTF skin (2026-11-25), JavaScript + formulir +
 kuki + `localStorage` di Peramban (2026-11-24/26), emulator NES, Radio & Podcast.
-**Belum:** VP9/AV1 (H.264/AAC terikat paten), webcam UVC.
+**VP9** profil 0 ✓ 2026-12-16 (oximedia-codec di-vendor no_std, bit-exact dengan libvpx). **Belum:** AV1 (tidak ada dekoder Rust no_std yang lengkap; oximedia hanya keyframe), webcam UVC (QEMU tanpa model UVC); H.264/AAC terikat paten.
 
 ### Prasyarat bersama (kernel & driver)
 - ✅ **Multi-proses preemptif** *(increment 1 selesai 2026-11-01)* — musik tetap jalan saat bermain game/browsing.

@@ -77,8 +77,9 @@ sound's position (what the mixer has really played), so they stay in step.
 Every image carries an original 12-second clip, *Fajar di Kebun Raya*
 (`FAJAR.AVI`: 320x180, 10 fps, 16 kHz sound), synthesized when the image is
 built (`synth_video` in `kernel/bzimage/build.rs`). Frames are decoded and
-scaled by the host's JPEG decoder (`Picture`). Not supported: other codecs
-(H.264, VP9 ...), MP4/MKV containers, compressed sound.
+scaled by the host's JPEG decoder (`Picture`). WebM/MKV/MP4 with VP8, VP9 or
+Motion JPEG and compressed sound: see [entertainment.md](entertainment.md).
+Not supported: H.264/H.265/AV1.
 
 ## For programs
 

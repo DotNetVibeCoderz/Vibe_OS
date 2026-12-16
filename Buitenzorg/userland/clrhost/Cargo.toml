@@ -48,6 +48,8 @@ nanomp3 = { version = "0.2", default-features = false, features = ["alloc"] }
 rustb-vorbis = { path = "vendor/rustb-vorbis" }
 # Ogg Opus: opus-pure 0.2.3, vendored with a no_std patch (vendor/opus-pure/NOTICE.md)
 opus-pure = { path = "vendor/opus-pure" }
+# VP9 (profile 0): oximedia-codec 0.2.1's decoder, vendored no_std (vendor/oxi-vp9/NOTICE.md)
+oxi-vp9 = { path = "vendor/oxi-vp9" }
 
 [profile.release]
 panic = "abort"

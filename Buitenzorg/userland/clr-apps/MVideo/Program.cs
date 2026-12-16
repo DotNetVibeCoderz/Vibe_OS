@@ -4,7 +4,7 @@
 // (VP8 or Motion JPEG pictures; Opus, Vorbis, MP3 or PCM sound, all decoded by
 // the host). Sound goes to this program's mixer stream (AUDIO_WRITE) and the
 // picture follows the sound's position (A/V sync). Original clips on every
-// image: /disk/FAJAR.AVI (synthesized at build time), /disk/KEBUN.WEB (VP8 +
+// image: /disk/FAJAR.AVI (synthesized at build time), /disk/EMBUN.WEB (VP9 + Opus), /disk/KEBUN.WEB (VP8 +
 // Opus) and /disk/SENJA.MP4 (Motion JPEG + MP3).
 
 using Buitenzorg.App;
@@ -460,10 +460,11 @@ public sealed class VideoApp
             app.Seek(4.0);
             c.That(app.View.Caption != null && app.View.Caption.Lines.Count == 2 && app.View.Caption.Lines[1] == "matahari baru terbit", "subtitle shown at 0:04 (" + app.View.Caption?.Text + ")");
         }
-        // host-read movies (on the device): VP8 + Opus in WebM, Motion JPEG + MP3 in MP4
-        string[] mfiles = { "KEBUN.WEB", "SENJA.MP4" };
-        string[] mcodecs = { "V_VP8", "mp4v" };
-        int[] mrates = { 48000, 44100 };
+        // host-read movies (on the device): VP8 + Opus in WebM, Motion JPEG + MP3 in MP4,
+        // VP9 + Opus in WebM (with hidden ALTREF frames in superframes)
+        string[] mfiles = { "KEBUN.WEB", "SENJA.MP4", "EMBUN.WEB" };
+        string[] mcodecs = { "V_VP8", "mp4v", "V_VP9" };
+        int[] mrates = { 48000, 44100, 48000 };
         for (int mi = 0; mi < mfiles.Length; mi++)
         {
             string file = mfiles[mi], codec = mcodecs[mi];
@@ -487,6 +488,7 @@ public sealed class VideoApp
             }
             c.That(ok == 3 && distinct == 3, file + ": frames 1, 16, 31 decoded and differ (" + ok + " / " + distinct + ")");
             if (file == "KEBUN.WEB") c.That(clip.Title == "Kebun Fraktal", "WebM title: " + clip.Title);
+            if (file == "EMBUN.WEB") c.That(clip.Title == "Embun Pagi", "VP9 WebM title: " + clip.Title);
         }
         return c;
     }

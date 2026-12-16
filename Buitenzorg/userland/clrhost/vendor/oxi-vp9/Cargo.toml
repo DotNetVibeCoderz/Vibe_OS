@@ -1,0 +1,10 @@
+[package]
+name = "oxi-vp9"
+version = "0.2.1"
+edition = "2021"
+license = "Apache-2.0"
+description = "The VP9 decoder of oximedia-codec 0.2.1, vendored as no_std for Buitenzorg's CLR host -- see NOTICE.md"
+
+[lints.rust]
+unexpected_cfgs = "allow"
+dead_code = "allow"

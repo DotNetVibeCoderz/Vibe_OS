@@ -126,13 +126,25 @@ when it ends). `Buitenzorg.Game.GameView` turns it on while its loop runs,
 ## Video files: WebM, MKV, MP4, MOV
 
 Video plays AVI (Motion JPEG + PCM) and, through `Buitenzorg.Media.Movie`,
-Matroska / WebM and MP4 / QuickTime files: **VP8** (a port of the RFC 6386
-reference decoder, bit-exact with ffmpeg) or Motion JPEG pictures, and Opus,
-Vorbis, MP3 or PCM sound. Two original clips ship on every image:
-`/disk/KEBUN.WEB` (VP8 + Opus) and `/disk/SENJA.MP4` (Motion JPEG + MP3).
-H.264 / H.265 / VP9 / AV1 video and AAC sound are recognised and reported as
-not decoded (H.264 and AAC are patent-encumbered; the others are larger
-decoders still to come). FAT keeps 8.3 names: a WebM file is `NAME.WEB`.
+Matroska / WebM and MP4 / QuickTime files. Pictures can be:
+
+- **VP8**, a port of the RFC 6386 reference decoder, bit-exact with ffmpeg;
+- **VP9** profile 0 (8-bit 4:2:0, since 2026-12-16), oximedia-codec's port
+  of libvpx, vendored as `userland/clrhost/vendor/oxi-vp9`. It is bit-exact
+  with ffmpeg/libvpx, including hidden ALTREF frames and tiles;
+- Motion JPEG.
+
+Sound can be Opus, Vorbis, MP3 or PCM. Three original clips ship on every
+image: `/disk/KEBUN.WEB` (VP8 + Opus), `/disk/EMBUN.WEB` (VP9 + Opus) and
+`/disk/SENJA.MP4` (Motion JPEG + MP3).
+
+These are recognised and reported as not decoded:
+
+- H.264 and AAC, which are patent-encumbered;
+- H.265;
+- AV1;
+- VP9 profiles 1-3;
+- VP9 with inter-frame segmentation or reference scaling. FAT keeps 8.3 names: a WebM file is `NAME.WEB`.
 
 ---
 

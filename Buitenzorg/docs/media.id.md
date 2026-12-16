@@ -76,7 +76,8 @@ bilah untuk melompat, **Dari awal** mengulang. Gambar mengikuti posisi suara
 (yang benar-benar sudah diputar mixer), jadi keduanya tetap selaras. Setiap
 image membawa klip orisinal 12 detik, *Fajar di Kebun Raya* (`FAJAR.AVI`:
 320x180, 10 fps, suara 16 kHz), disintesis saat image dibangun. Belum
-didukung: codec lain (H.264, VP9 ...), kontainer MP4/MKV, suara terkompresi.
+didukung: H.264/H.265/AV1. WebM/MKV/MP4 dengan VP8, VP9 atau Motion JPEG dan
+suara terkompresi: lihat [entertainment.id.md](entertainment.id.md).
 
 ## Untuk program
 

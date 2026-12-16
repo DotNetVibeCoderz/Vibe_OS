@@ -157,6 +157,7 @@ dependencies = [
  "miniz_oxide",
  "nanomp3",
  "opus-pure",
+ "oxi-vp9",
  "p256",
  "rsa",
  "rustb-vorbis",
@@ -560,6 +561,10 @@ dependencies = [
  "num-traits",
  "spin",
 ]
+
+[[package]]
+name = "oxi-vp9"
+version = "0.2.1"
 
 [[package]]
 name = "p256"
