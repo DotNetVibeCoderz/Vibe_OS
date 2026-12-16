@@ -721,7 +721,7 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - `MILESTONE: LONG NAMES OK` di ketiga kernel;
   - interoperabilitas dua arah dengan crate `fatfs`;
   - Berkas 25 cek dan Studio 29 cek di .NET.
-- [ ] **Belum (tetap 8.3):** nama di dalam paket `.bzpkg`, skrip `$PATH`, `APPDATA/<NAMA8>`, dan aturan DLL clrhost. (exFAT dan ext2/4: lihat bagian di atas.)
+- [x] **Sisa 8.3 selesai 2026-12-16:** nama di dalam paket `.bzpkg`, skrip `$PATH`, `APPDATA/<nama paket>`, dan aturan DLL clrhost (lihat bagian 2026-12-16).
 
 ## 2026-12-15 — HP Android (boot.img) + tafsir Al-Qur'an
 - [x] **Boot dari bootloader HP (Sulur):** kernel ARM64 di luar Pi kini memakai:

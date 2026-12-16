@@ -32,13 +32,13 @@
 | Runtime | v0.15 | Matang | Managed runtime C#: PAL + heap + model memori GC + Buitenzorg.Bcl | 🟡 Jalur managed (RustCLR) lengkap: GC reklamasi, async/await, EH ✓; jalur native (bflat): async/await ✓, GC reklamasi ✓, EH ✓ (2026-11-21) |
 | Rilis | v0.16 | Panen | Drawing + UI + audio + preloaded suite 8 app + optimization pass | ✅ Selesai |
 | **Rilis** | **v1.0** | **Buitenzorg** | **Stable release x86-64** | ✅ **Rilis 2026-11-05** (PC fisik: Dell Latitude 7290; Hyper-V nyata belum diuji) |
-| DevEx | pra/pasca-v1.0 | — | Developer Workstation: IDE, terminal, package manager, debug & deploy remote | ✅ Selesai (2026-11-08; debugger C# managed tingkat sumber 2026-12-13); sisa: compiler C# di dalam OS |
+| DevEx | pra/pasca-v1.0 | — | Developer Workstation: IDE, terminal, package manager, debug & deploy remote | ✅ Selesai (2026-11-08; debugger C# managed tingkat sumber 2026-12-13, semua thread + objek + evaluate 2026-12-16; compiler C# di dalam OS `csc` 2026-12-16); sisa: build paralel Roslyn, evaluate yang menjalankan kode |
 | Media | pasca-v1.0 | — | Multimedia, internet, game 2D/3D & hiburan | ✅ Selesai (2026-11-25); VP9 ✓ 2026-12-16; sisa: AV1, webcam UVC |
 | Multi-arch | v1.x | Rimba | ARM64 + RISC-V (QEMU `virt`) + CI matrix | ✅ M0–M5 selesai (2026-11-02) |
 | Raspberry Pi | v1.x | Pucuk | Raspberry Pi 4 & 5 (perangkat keras nyata) | 🟡 R1–R4 + R6 ✓ di Pi 4 fisik (Wi-Fi, audio HDMI/jack, V3D 3D + compute); R5 (Pi 5) menunggu papan |
 | Ragam perangkat | v2.x | Sulur | Ponsel, tablet, TV, jam tangan, HMI/IoT | 🟡 S0–S8 di QEMU (S2, S8 selesai); `boot.img` untuk HP Android siap (2026-12-15); perangkat fisik belum |
 | Sistem berkas | pasca-v1.0 | — | Nama panjang VFAT; exFAT baca-tulis; NTFS (termasuk terkompresi), ext2/3/4 (replay jurnal), UDF, ISO 9660 baca; semua partisi MBR (termasuk logical)/GPT di-mount | ✅ 2026-12-15/16; sisa: tulis NTFS/ext4, HFS+/APFS; belum diuji di disk fisik |
-| Grafis C# | pasca-v1.0 | — | System.Drawing, SkiaSharp, Avalonia 11, Al-Qur'an (teks kanan-ke-kiri, tafsir, unduh surah) | ✅ 2026-12-13 (popup Avalonia 2026-12-14, tafsir 2026-12-15); sisa: `LockBits`, `SKPath.Op` |
+| Grafis C# | pasca-v1.0 | — | System.Drawing, SkiaSharp, Avalonia 11, Al-Qur'an (teks kanan-ke-kiri, tafsir, unduh surah) | ✅ 2026-12-13 (popup Avalonia 2026-12-14, tafsir 2026-12-15; `LockBits`, `SKPath.Op`, efek path, SkSL, PDF 2026-12-16); sisa: GPU untuk Skia, `CreateXps` |
 
 Legend: ✅ selesai · 🟡 sebagian · 🔜 sedang/berikutnya · ⏳ direncanakan *(status dirapikan 2026-12-14)*
 
