@@ -34,10 +34,10 @@ $avalonia = @{
     "MicroCom.Runtime" = "MICROCOM.DLL"
 }
 $avOut = Join-Path $apps "MAvalon\bin\Release\net10.0"
+$map = @("# Assembly name = file under /disk (clrhost reads this; FAT names are 8.3)")
 if (Test-Path $avOut) {
     $avDist = Join-Path $dist "AVALONIA"
     New-Item -ItemType Directory -Force $avDist | Out-Null
-    $map = @("# Assembly name = file under /disk (clrhost reads this; FAT names are 8.3)")
     foreach ($dll in (Get-ChildItem $avOut -Filter *.dll | Sort-Object Name)) {
         $n = $dll.BaseName
         if (-not ($n.StartsWith("Avalonia") -or $n -eq "MicroCom.Runtime")) { continue }
@@ -46,8 +46,39 @@ if (Test-Path $avOut) {
         $map += "$n=AVALONIA/$($avalonia[$n])"
     }
     Copy-Item (Join-Path $apps "Buitenzorg.Avalonia\AVALONIA-LICENSE.TXT") (Join-Path $avDist "LICENSE.TXT") -Force
-    Set-Content -Path (Join-Path $dist "ASMMAP.TXT") -Value ($map -join "`n") -Encoding ascii -NoNewline
 }
+# Roslyn (MCSC.DLL, `csc`): Microsoft.CodeAnalysis(.CSharp) from MCsc's output,
+# System.Reflection.Metadata from the NuGet cache (the .NET SDK resolves it to
+# the framework's copy, so it is not in bin\), and the reference assemblies
+# programs compile against, from the .NET 10 targeting pack. REFS.TXT lists
+# those for MCsc. Keep in step with build-clr-apps.sh.
+$csOut = Join-Path $apps "MCsc\bin\Release\net10.0"
+if (Test-Path $csOut) {
+    $rz = Join-Path $dist "ROSLYN"
+    New-Item -ItemType Directory -Force $rz | Out-Null
+    Copy-Item (Join-Path $csOut "Microsoft.CodeAnalysis.dll") (Join-Path $rz "MCA.DLL") -Force
+    Copy-Item (Join-Path $csOut "Microsoft.CodeAnalysis.CSharp.dll") (Join-Path $rz "MCACS.DLL") -Force
+    $nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE ".nuget\packages" }
+    Copy-Item (Join-Path $nuget "system.reflection.metadata\9.0.0\lib\net9.0\System.Reflection.Metadata.dll") (Join-Path $rz "SRM.DLL") -Force
+    $map += "Microsoft.CodeAnalysis=ROSLYN/MCA.DLL"
+    $map += "Microsoft.CodeAnalysis.CSharp=ROSLYN/MCACS.DLL"
+    $map += "System.Reflection.Metadata=ROSLYN/SRM.DLL"
+    $dotnetRoot = Split-Path (Get-Command dotnet).Source
+    $pack = Get-ChildItem (Join-Path $dotnetRoot "packs\Microsoft.NETCore.App.Ref") -Directory | Where-Object { $_.Name -like "10.*" } |
+        Sort-Object { [version]($_.Name -replace '-.*$', '') } | Select-Object -Last 1
+    $refPack = Join-Path $pack.FullName "ref\net10.0"
+    $refs = [ordered]@{ "System.Runtime" = "RRUNTIME.DLL"; "System.Console" = "RCONSOLE.DLL"; "System.Collections" = "RCOLLECT.DLL";
+        "System.Linq" = "RLINQ.DLL"; "System.Text.RegularExpressions" = "RREGEX.DLL"; "System.Threading" = "RTHREAD.DLL";
+        "System.Threading.Thread" = "RTHREADT.DLL"; "System.Runtime.InteropServices" = "RINTEROP.DLL" }
+    $list = @()
+    foreach ($k in $refs.Keys) {
+        Copy-Item (Join-Path $refPack "$k.dll") (Join-Path $rz $refs[$k]) -Force
+        $list += $refs[$k]
+    }
+    Set-Content -Path (Join-Path $rz "REFS.TXT") -Value (($list -join "`n") + "`n") -Encoding ascii -NoNewline
+    Copy-Item (Join-Path $apps "MCsc\ROSLYN-LICENSE.TXT") (Join-Path $rz "LICENSE.TXT") -Force
+}
+Set-Content -Path (Join-Path $dist "ASMMAP.TXT") -Value ($map -join "`n") -Encoding ascii -NoNewline
 $rustnet = if ($env:RUSTNET_ROOT) { $env:RUSTNET_ROOT } else { Join-Path $root "..\..\Vibe_Runtime\RustNetRuntime" }
 # The RustCLR fixtures (CONFORM.DLL, MODERN.DLL) are committed, built from the
 # commit clrhost pins; rebuilding them from a checkout at another commit (or

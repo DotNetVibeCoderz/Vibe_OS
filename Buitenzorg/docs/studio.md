@@ -143,3 +143,11 @@ Implementation: `userland/clr-apps/MStudio` (`Studio.cs`, `CodeEditor.cs`,
 ---
 
 ← [Documentation index](README.md) · *Buitenzorg OS — made by Gravicode Studios, led by Kang Fadhil.*
+
+## C# compiled on the device
+
+The template **C# Dikompilasi di Perangkat** (`cs-csc`) needs no PC. Its
+`BUILD.TXT` names `csc`, so F5 runs `csc <folder> --run`. That is Roslyn
+running inside Buitenzorg (see [csharp-compiler.md](csharp-compiler.md)); its
+errors go to the Problems panel. Under QEMU's TCG one compile takes a few
+minutes.

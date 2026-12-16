@@ -574,6 +574,38 @@ Manual di PC: proyek net10.0 dengan ProjectReference ke Buitenzorg.UI, dotnet bu
 salin DLL ke /disk, lalu 'run NAMA'. Panduan: docs/managed-apps.md.
 """)),
 
+        new Template("cs-csc", "C#", "Managed (RustCLR)", "C# Dikompilasi di Perangkat",
+            "Roslyn di dalam OS: F5 = csc <folder ini> --run, tanpa PC atau build server.", "PROGRAM.CS",
+            ("PROGRAM.CS", """
+// Dikompilasi oleh Roslyn yang berjalan di Buitenzorg sendiri (csc),
+// lalu dijalankan RustCLR. C# lengkap: record, LINQ, lambda, exception.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record Tanaman(string Nama, int Tinggi);
+
+public static class Program
+{
+    public static int Main(string[] args)
+    {
+        var kebun = new List<Tanaman> { new("Anggrek", 40), new("Pakis", 120), new("Bambu", 900) };
+        foreach (var t in kebun.Where(t => t.Tinggi > 100).OrderByDescending(t => t.Tinggi))
+            Console.WriteLine($"{t.Nama,-8} {t.Tinggi,4} cm");
+        Console.WriteLine("Rata-rata: " + kebun.Average(t => t.Tinggi).ToString("0.0") + " cm");
+        return 0;
+    }
+}
+"""),
+            ("BUILD.TXT", """
+Dikompilasi di perangkat (F5 di Studio = csc <folder ini> --run):
+  Roslyn (/disk/MCSC.DLL + /disk/ROSLYN) mengompilasi semua .CS di folder ini menjadi
+  <FOLDER>.DLL di folder yang sama, lalu menjalankannya. Galat muncul di panel Masalah.
+Di Terminal: csc FOLDER [-o KELUAR.DLL] [-r REF.DLL] [--lib] [--run [-- ARG...]]
+Program yang menyebut Buitenzorg.UI / Buitenzorg.App otomatis mereferensikan BZUI/BZAPP.
+Catatan: di QEMU (TCG) satu kompilasi butuh beberapa menit dan ~400 MB memori.
+""")),
+
         // ---------------- packages / data ----------------
         new Template("paket", "Paket", "Distribusi", "Proyek Paket .bzpkg",
             "Struktur proyek yang dikemas 'bz pack': manifest + folder package.", "APP.MAN",

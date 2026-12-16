@@ -1258,15 +1258,20 @@ fn clr_assemblies() -> Vec<(String, Vec<u8>)> {
     if let Ok(bytes) = std::fs::read(&map) {
         out.push(("ASMMAP.TXT".into(), bytes));
     }
-    let sub = dir.join("AVALONIA");
-    println!("cargo:rerun-if-changed={}", sub.display());
-    if let Ok(rd) = std::fs::read_dir(&sub) {
-        let mut paths: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x.eq_ignore_ascii_case("dll") || x.eq_ignore_ascii_case("txt"))).collect();
-        paths.sort();
-        for p in paths {
-            println!("cargo:rerun-if-changed={}", p.display());
-            if let Ok(bytes) = std::fs::read(&p) {
-                out.push((format!("AVALONIA/{}", p.file_name().unwrap().to_string_lossy().to_uppercase()), bytes));
+    // AVALONIA: the Avalonia packages; ROSLYN: the C# compiler (Roslyn +
+    // System.Reflection.Metadata) and the reference assemblies it compiles
+    // against, for MCSC.DLL (`csc`).
+    for folder in ["AVALONIA", "ROSLYN"] {
+        let sub = dir.join(folder);
+        println!("cargo:rerun-if-changed={}", sub.display());
+        if let Ok(rd) = std::fs::read_dir(&sub) {
+            let mut paths: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x.eq_ignore_ascii_case("dll") || x.eq_ignore_ascii_case("txt"))).collect();
+            paths.sort();
+            for p in paths {
+                println!("cargo:rerun-if-changed={}", p.display());
+                if let Ok(bytes) = std::fs::read(&p) {
+                    out.push((format!("{}/{}", folder, p.file_name().unwrap().to_string_lossy().to_uppercase()), bytes));
+                }
             }
         }
     }

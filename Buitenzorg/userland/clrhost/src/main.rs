@@ -390,7 +390,11 @@ fn load_references(interp: &mut Interpreter, image: &Image, dir: &str, depth: u3
         }
     }
     for name in names {
-        let framework = name.starts_with("System") || name.starts_with("Microsoft") || name == "netstandard" || name == "mscorlib";
+        // A System.* / Microsoft.* name ASMMAP.TXT lists is a library on
+        // /disk, not the framework: Roslyn (Microsoft.CodeAnalysis*) and the
+        // System.Reflection.Metadata it reads metadata with.
+        let framework = (name.starts_with("System") || name.starts_with("Microsoft") || name == "netstandard" || name == "mscorlib")
+            && mapped_library(&name).is_none();
         // SkiaSharp (and System.Drawing.Common) are RustBCL's own: the loader
         // claimed the names, so a package DLL beside the app is not loaded.
         if framework || interp.loader.supplies_assembly(&name) || interp.loader.find_assembly(&name).is_some() {

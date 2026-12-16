@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    `csc`: the C# compiler on the device. /disk/MCSC.DLL, `run mcsc FILE.cs`
+    (the shell's `csc` starts it). Roslyn itself (Microsoft.CodeAnalysis.CSharp,
+    unmodified, MIT) and System.Reflection.Metadata go to /disk/ROSLYN under
+    8.3 names that /disk/ASMMAP.TXT maps; the reference assemblies it compiles
+    against are there too (REFS.TXT lists them). On .NET it compiles against the
+    running framework's assemblies: `dotnet MCsc.dll -/-selftest`.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MCsc</AssemblyName>
+    <RootNamespace>MCsc</RootNamespace>
+    <!-- System.Reflection.Metadata is in the framework on .NET, but the device needs the file: keep the package. -->
+    <NoWarn>$(NoWarn);NU1510</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
+    <PackageReference Include="System.Reflection.Metadata" Version="9.0.0" />
+  </ItemGroup>
+</Project>

@@ -38,7 +38,7 @@ public sealed partial class Studio
     /// <summary>F6 on a managed C# project: build with --debug, then attach.</summary>
     public bool DebugManaged()
     {
-        if (Current == null || BuildCommand(Current.Path) == null) return false;
+        if (Current == null || BuildCommand(Current.Path)?.StartsWith("bz build") != true) return false;
         SaveAll();
         string dir = Current.Path.Substring(0, Current.Path.LastIndexOf('/'));
         string cmd = "bz build " + dir + " --debug=" + DebugPort;

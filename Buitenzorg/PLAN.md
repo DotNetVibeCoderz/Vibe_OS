@@ -739,7 +739,7 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
   pertama yang realistis di dalam OS).
 - **C#**: fase awal = **remote build** ✓ (2026-11-08: Studio / `bz build` kirim
   sumber ke `bz build-server` di PC → `dotnet build` → .dll kembali dan jalan di
-  RustCLR); compiler C# di dalam OS (Roslyn/ILC) jangka panjang.
+  RustCLR); compiler C# di dalam OS ✓ (Roslyn, `csc`, 2026-12-16).
 - **Integrasi debugger** (breakpoint di gutter, panel variabel/call stack).
 
 ### D. Debugging & Diagnostik
@@ -823,7 +823,7 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
    job control, paket persisten.
 3. **Setelah NIC + TCP:** bz-link via jaringan, repo paket remote, remote build
    server C#, `BzHttp` jadi klien sungguhan.
-4. **Jangka panjang:** compiler C# di dalam OS (butuh CoreCLR/Roslyn).
+4. ~~**Jangka panjang:** compiler C# di dalam OS~~ ✓ 2026-12-16: `csc` (Roslyn di RustCLR).
 
 **Milestone:** dari VS Code di host, `bz deploy --target serial` mengirim app ke
 Buitenzorg yang sedang berjalan (QEMU) **tanpa build ulang image**, app jalan,
@@ -1644,7 +1644,7 @@ Dijadwalkan **setelah v1.0** karena berisiko & tak boleh menghambat rilis stabil
 Item yang belum tuntas dan dijadwalkan menyusul (lihat anotasi di [Progress.md](Progress.md)):
 
 - [ ] Pi 4 (QEMU raspi4b): `programs done; frames leaked: 1` sejak sebelum 2026-11-22; dugaan dari kode: frame permanen kursor firmware (`rpi_io::cursor_image`), belum dibuktikan; smoke hanya mewajibkan 0 di ARM64 virt
-- **JIT untuk C# managed** — sebagian (2026-12-15, 2026-12-16): JIT RustCLR jalan di perangkat **x86-64** (tier lengkap), dan sejak 2026-12-16 di **ARM64/RISC-V** lewat `LeafTier` (metode daun integer: argumen/lokal/hasil integer, tanpa panggilan atau objek; sisanya diinterpretasi). **`Reflection.Emit`** ✓ 2026-12-16: `DynamicMethod` + `ILGenerator` (semua opcode, label, switch, lokal, blok try/catch/filter/finally/fault, rekursi, panggilan antar metode dinamis). Sisa: cakupan backend x64 masih sempit; backend ARM64/RISC-V hanya metode daun; `AssemblyBuilder`/`TypeBuilder` belum; compiler C# di dalam OS jangka panjang (butuh Roslyn di atas runtime managed).
+- **JIT untuk C# managed** — sebagian (2026-12-15, 2026-12-16): JIT RustCLR jalan di perangkat **x86-64** (tier lengkap), dan sejak 2026-12-16 di **ARM64/RISC-V** lewat `LeafTier` (metode daun integer: argumen/lokal/hasil integer, tanpa panggilan atau objek; sisanya diinterpretasi). **`Reflection.Emit`** ✓ 2026-12-16: `DynamicMethod` + `ILGenerator` (semua opcode, label, switch, lokal, blok try/catch/filter/finally/fault, rekursi, panggilan antar metode dinamis). Sisa: cakupan backend x64 masih sempit; backend ARM64/RISC-V hanya metode daun; `AssemblyBuilder`/`TypeBuilder` belum; compiler C# di dalam OS ✓ 2026-12-16 (`csc` = Roslyn 4.12 di RustCLR, `docs/csharp-compiler.md`; build paralel Roslyn belum).
 - **APIC + SMP** — sebagian (2026-11-01): LAPIC BSP (virtual wire), MADT, AP dibangunkan (`SMP OK`); increment 2: GDT/TSS per-AP, timer LAPIC di AP, IPI ping + TLB shootdown, state per-CPU via ID LAPIC (`SMP PERCPU OK`). Increment 3: proses ring-3 paralel di semua core (`SMP SCHED OK`). Increment 4: kernel SMP simetris dengan Big Kernel Lock — syscall & task kernel di semua core (`SMP KERNEL OK`). Increment 5: lock berbutir halus — syscall memori/scheduler/konsol tanpa BKL (`SMP FINELOCK OK`, ×2,25 di 4 CPU). WM/KEY_READ/registry proses/RTC menyusul. I/O APIC ✓ (`IOAPIC OK`). Lock WM dipecah (kanvas per jendela + komposisi dari snapshot); thread paralel dalam satu proses (`SMP THREADS OK`). FS tanpa BKL; syscall dengan interrupt menyala. Proses (spawn/wait), jaringan, paket, audio kini juga tanpa BKL. Siklus hidup proses/thread tanpa BKL (2026-11-24). 2026-12-15: HW_* papan, AUDIO_READ (klaim mikrofon dengan CAS), DEVICE_INFO, FS_LIST_LONG dan SETTING GET juga tanpa BKL; **NUMA** dari SRAT/SLIT (frame dari node CPU sendiri dulu, `NUMA OK`). Sengaja tetap di bawah BKL: SETTING SET dan SHELL_RUN (keduanya mengubah subsistem yang juga dijalankan desktop), CRASH_REPORT (program sedang mati). 2026-12-16: **penjadwalan sadar-NUMA** (tiap task punya node rumah; CPU memilih task rumahnya dulu) dan **heap kernel per node** (alokasi dari heap node CPU sendiri, tumpah ke heap boot).
 - ~~**Driver native NVMe/AHCI/USB & e1000**~~ — ✓ 2026-11-04 (AHCI, NVMe, USB mass storage, e1000, e1000e I219, Realtek, Wi-Fi Intel 8265 + CYW43 Pi).
 - ~~**Filesystem journaled**~~ — ✓ 2026-11-24 (`JOURNAL.SYS`, subfolder ✓ 2026-11-03, nama panjang VFAT ✓ 2026-12-15). Sistem berkas lain ✓ 2026-12-15: exFAT baca-tulis; NTFS, ext2/3/4, ISO 9660 baca. Sisa: menulis NTFS/ext4, replay jurnal ext4, UDF, HFS+/APFS.

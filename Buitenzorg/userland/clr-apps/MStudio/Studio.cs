@@ -464,8 +464,12 @@ public sealed partial class Studio
         if (slash <= 0) return null;
         string dir = path.Substring(0, slash);
         string build = dir + "/BUILD.TXT";
-        if (Files.GetInfo(build) == null || !Files.ReadAllText(build).Contains("bz build")) return null;
-        return "bz build " + dir + " --run";
+        if (Files.GetInfo(build) == null) return null;
+        string how = Files.ReadAllText(build);
+        if (how.Contains("bz build")) return "bz build " + dir + " --run";
+        // Roslyn on the device itself (the cs-csc template)
+        if (how.Contains("csc ")) return "csc " + dir + " --run";
+        return null;
     }
 
     /// <summary>F5: save everything, run the current file, collect problems.</summary>

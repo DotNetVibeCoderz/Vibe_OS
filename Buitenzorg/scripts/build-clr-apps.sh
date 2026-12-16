@@ -34,9 +34,9 @@ declare -A avalonia=([Avalonia]=AVALONIA.DLL [Avalonia.Base]=AVBASE.DLL [Avaloni
     [Avalonia.Skia]=AVSKIA.DLL [Avalonia.Themes.Fluent]=AVFLUENT.DLL [Avalonia.Vulkan]=AVVULKAN.DLL
     [MicroCom.Runtime]=MICROCOM.DLL)
 av_out="$apps/MAvalon/bin/Release/net10.0"
+map="# Assembly name = file under /disk (clrhost reads this; FAT names are 8.3)"
 if [ -d "$av_out" ]; then
     mkdir -p "$dist/AVALONIA"
-    map="# Assembly name = file under /disk (clrhost reads this; FAT names are 8.3)"
     for dll in $(ls "$av_out"/*.dll | sort); do
         n="$(basename "$dll" .dll)"
         case "$n" in Avalonia*|MicroCom.Runtime) ;; *) continue ;; esac
@@ -46,8 +46,33 @@ if [ -d "$av_out" ]; then
         map="$map"$'\n'"$n=AVALONIA/$f"
     done
     cp "$apps/Buitenzorg.Avalonia/AVALONIA-LICENSE.TXT" "$dist/AVALONIA/LICENSE.TXT"
-    printf '%s' "$map" > "$dist/ASMMAP.TXT"
 fi
+# Roslyn (MCSC.DLL, `csc`): Microsoft.CodeAnalysis(.CSharp) from MCsc's output,
+# System.Reflection.Metadata from the NuGet cache (the .NET SDK resolves it to
+# the framework's copy, so it is not in bin/), and the reference assemblies
+# programs compile against, from the .NET 10 targeting pack. REFS.TXT lists
+# those for MCsc. Keep in step with build-clr-apps.ps1.
+cs_out="$apps/MCsc/bin/Release/net10.0"
+if [ -d "$cs_out" ]; then
+    mkdir -p "$dist/ROSLYN"
+    cp "$cs_out/Microsoft.CodeAnalysis.dll" "$dist/ROSLYN/MCA.DLL"
+    cp "$cs_out/Microsoft.CodeAnalysis.CSharp.dll" "$dist/ROSLYN/MCACS.DLL"
+    nuget="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
+    cp "$nuget/system.reflection.metadata/9.0.0/lib/net9.0/System.Reflection.Metadata.dll" "$dist/ROSLYN/SRM.DLL"
+    map="$map"$'\n'"Microsoft.CodeAnalysis=ROSLYN/MCA.DLL"$'\n'"Microsoft.CodeAnalysis.CSharp=ROSLYN/MCACS.DLL"$'\n'"System.Reflection.Metadata=ROSLYN/SRM.DLL"
+    dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+    refpack="$(ls -d "$dotnet_root"/packs/Microsoft.NETCore.App.Ref/10.* | sort -V | tail -1)/ref/net10.0"
+    refs=""
+    for pair in System.Runtime:RRUNTIME.DLL System.Console:RCONSOLE.DLL System.Collections:RCOLLECT.DLL \
+        System.Linq:RLINQ.DLL System.Text.RegularExpressions:RREGEX.DLL System.Threading:RTHREAD.DLL \
+        System.Threading.Thread:RTHREADT.DLL System.Runtime.InteropServices:RINTEROP.DLL; do
+        cp "$refpack/${pair%%:*}.dll" "$dist/ROSLYN/${pair#*:}"
+        refs="$refs${pair#*:}"$'\n'
+    done
+    printf '%s' "$refs" > "$dist/ROSLYN/REFS.TXT"
+    cp "$apps/MCsc/ROSLYN-LICENSE.TXT" "$dist/ROSLYN/LICENSE.TXT"
+fi
+printf '%s' "$map" > "$dist/ASMMAP.TXT"
 rustnet="${RUSTNET_ROOT:-$root/../../Vibe_Runtime/RustNetRuntime}"
 # The RustCLR fixtures (CONFORM.DLL, MODERN.DLL) are committed, built from the
 # commit clrhost pins; rebuilding them from a checkout that is at another

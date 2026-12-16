@@ -627,7 +627,16 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - `DynamicMethod` + `ILGenerator` (semua opcode, label, switch, lokal, try/catch/filter/finally/fault, rekursi, panggilan antar metode dinamis);
   - `GetMethod` pada tipe framework tanpa metadata;
   - Conformance 974/974 di .NET dan RustCLR.
-- [ ] **Belum:** compiler C# di dalam OS (Roslyn); `AssemblyBuilder`/`TypeBuilder`; backend compute Intel (butuh perangkat keras) dan virgl.
+- [ ] **Belum:** `AssemblyBuilder`/`TypeBuilder`; backend compute Intel (butuh perangkat keras) dan virgl. (Compiler C# di dalam OS ✓ 2026-12-16, lihat di bawah.)
+
+## 2026-12-16 — Compiler C# di dalam OS (Roslyn)
+- [x] **`csc`:** Roslyn asli (`Microsoft.CodeAnalysis.CSharp` 4.12, tanpa diubah) berjalan di RustCLR sebagai app managed `MCSC.DLL` (`userland/clr-apps/MCsc`).
+  - `csc FILE|FOLDER [-o OUT] [-r REF] [--lib] [--run [-- ARG]] [-w]`; galat `error: FILE baris N: CSxxxx: ...`.
+  - Dirujuk ke `/disk/ROSLYN/*.DLL` lewat `ASMMAP.TXT`; clrhost `load_references` kini memuat nama `Microsoft.*`/`System.*` yang ada di peta.
+  - Studio: template `cs-csc`, F5 = `csc <folder> --run`.
+  - Terverifikasi di QEMU x86-64: `csc --selftest` 8/8, `MILESTONE: CSC OK` (~200 s di TCG, ~350 MB heap host). Tidak masuk boot self-test karena lama.
+- [x] **Perbaikan RustCLR** (Vibe_Runtime `6193ca1`, `b67cdb5`): lihat `docs/limitations.md` "Roslyn compiles C# on RustCLR" — antara lain `IEquatable<T>.Equals` di koleksi, `new T[]` di ctor struct generik, `MemoryMarshal.AsBytes`, `Assembly.Load(byte[])`, `GCHandle.AddrOfPinnedObject`, `uint.CompareTo`, `Assembly.EntryPoint`. Conformance 993/993.
+- [ ] **Belum:** build paralel Roslyn (`concurrentBuild`) macet di RustCLR; ARM64/RISC-V belum dicoba; tanpa NuGet/berkas proyek.
 
 ## 2026-12-15 — SMP, JIT C#, teks Al-Qur'an
 - [x] **Syscall tanpa BKL:** HW_BOARD/GPIO/I2C/SPI/UART/LED, AUDIO_READ (klaim mikrofon dengan compare-exchange), DEVICE_INFO, FS_LIST_LONG, SETTING GET. Yang sengaja tetap di bawah BKL tercatat di `syscall::bkl_free`.

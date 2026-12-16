@@ -139,7 +139,7 @@ const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
     "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
-    "settings", "device", "display", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "shutdown", "restart", "sleep", "bz",
+    "settings", "device", "display", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
 ];
 
 // ---- command lines: quoting, variables, globs, pipes, redirection ----------
@@ -1252,6 +1252,24 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
                 _ => ("/disk/STORIES.GGU", &args[..]),
             };
             run_cmd(Some(model), rest)
+        }
+        // csc FILE.cs|FOLDER [-o OUT.DLL] [--run] ...: the C# compiler (Roslyn
+        // on RustCLR, /disk/MCSC.DLL)
+        "csc" => {
+            // paths are the shell's: resolve them against its folder (the
+            // program's own arguments, after `--`, are left alone)
+            let mut owned: Vec<String> = Vec::new();
+            let mut program_args = false;
+            for a in args.iter() {
+                if program_args || a.starts_with('-') {
+                    program_args |= *a == "--";
+                    owned.push(String::from(*a));
+                } else {
+                    owned.push(resolve(Some(a)));
+                }
+            }
+            let refs: Vec<&str> = owned.iter().map(|s| s.as_str()).collect();
+            run_cmd(Some("mcsc"), &refs)
         }
         "ps" => (ps_cmd(), Effect::None),
         "free" => (free_cmd(), Effect::None),
