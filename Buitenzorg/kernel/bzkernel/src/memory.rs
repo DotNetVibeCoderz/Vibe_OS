@@ -545,7 +545,8 @@ impl BootInfoFrameAllocator {
     /// and aspace::create all do). Taken from the running CPU's NUMA node when
     /// there are several (`numa.rs`), else from the nearest node with room.
     pub fn alloc(&mut self) -> Option<u64> {
-        let node = if self.numa { crate::numa::current_node() } else { 0 };
+        // a user task's frames come from its home node wherever it runs
+        let node = if self.numa { crate::task::cpu_home(crate::arch::cpu::id()).unwrap_or_else(crate::numa::current_node) } else { 0 };
         self.alloc_on(node, true)
     }
 

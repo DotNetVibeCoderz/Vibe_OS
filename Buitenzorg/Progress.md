@@ -76,7 +76,7 @@
 - [x] ELF64 loader + ring-3 user-space + lifecycle (load→run→unmap)
 - [x] "Hello from C#" di bare metal
 - [~] **Integrasi GC ↔ memory manager + pinning** — *heap mmap + reserve/commit jalan (v0.15); kolektor mark-sweep jalur native ✓ (2026-11-21, non-moving: objek tak pernah dipindah, jadi pointer `fixed` aman); koleksi dengan thread lain hidup belum*
-- [~] **CoreCLR + JIT (fitur C# lengkap)** — JIT RustCLR di perangkat x86-64 ✓ 2026-12-15; ARM64/RISC-V masih interpreter · [~] reflection/dynamic loading (reflection + `Assembly.Load` di RustCLR ✓; `Reflection.Emit` belum)
+- [~] **CoreCLR + JIT (fitur C# lengkap)** — JIT RustCLR di perangkat x86-64 ✓ 2026-12-15; ARM64/RISC-V metode daun ✓ 2026-12-16 · [x] reflection/dynamic loading (reflection + `Assembly.Load` ✓; `Reflection.Emit` `DynamicMethod` ✓ 2026-12-16)
 - [x] async/await — jalur managed RustCLR (Conformance) + jalur native `bzasync.cs` (`MILESTONE: ASYNC OK`, 2026-11-19) · [x] threading map ke scheduler (thread kooperatif + futex, v0.15) · [~] BCL (Buitenzorg.Bcl tulisan-sendiri; CoreLib resmi = eksperimen pasca-v1.0)
 
 ### 🗂️ System Services
@@ -506,7 +506,7 @@ Rencana lengkap + urutan fase: [PLAN.md §Multimedia, Internet, Game & Hiburan](
 - [x] **M3 — Port ARM64** (QEMU `virt`): PL011, GICv3, generic timer, MMU TTBR0/TTBR1, EL0/EL1 + SVC, PSCI; C# via bflat `linux-arm64` + shim aarch64 — **increment 1 ✓ (2026-11-01):** crate kernel yang sama dikompilasi untuk `aarch64-unknown-none-softfloat` (`main.rs` memilih `pc_main.rs`/`arm_main.rs`), di-boot Limine (`BOOTAA64.EFI`) di QEMU `virt` + edk2; vektor exception EL1, DTB hidup dibaca (PL011, GICv3, 32 slot virtio-mmio), MMIO dipetakan di tabel TTBR1, GICv3 + timer virtual 100 Hz, konsol framebuffer + PL011 (`ARM64 BOOT OK`, smoke `[arm64]`, screenshot `docs/img/arm64-boot.png`). **increment 2 ✓:** `memory.rs` + `allocator.rs` generik berjalan di ARM64 di atas HAL paging AArch64 (TTBR1 kernel, TTBR0 user), heap 32 MiB dipetakan lewat paging, address space per proses = root TTBR0 sendiri (`ARM64 MEMORY OK`, `ARM64 ASPACE OK`, 0 frame bocor). **increment 3 ✓:** context switch thread kernel (state FP/SIMD per task) + program EL0 di address space sendiri, syscall lewat `SVC #0` (x8 = nomor, ABI sama dengan x86), EXIT kembali ke kernel, akses ke memori kernel hanya mengakhiri program itu (`ARM64 CONTEXT OK`, `ARM64 EL0 OK`). **increment 4 ✓:** program ELF (loader `elf.rs` generik) dari modul Limine; app C# pertama di ARM64 — bflat `linux-arm64` + shim `bzstart.rs` versi aarch64 (`svc #0`, write barrier NativeAOT arm64): `Hello from C#!`, `MATANG OK`, `HEAP OK`, `GCMEM OK`, semua keluar 0 tanpa frame bocor (`ARM64 CSHARP OK`). Belum: `bcl.cs` (codegen arm64 butuh `ThrowOverflowException` yang tak ada di zerolib). **increment 5 ✓:** scheduler `task.rs` + registry `process.rs` dipakai tanpa perubahan di ARM64 (shim tipis `usermode`/`gdt`/`smp`/`interrupts`; frame exception kini menyimpan ELR/SPSR/SP_EL0); program jalan sebagai proses preemptive — dua `mproc` berbagi CPU lewat 197 preemption dengan state FP dan memori masing-masing (`ARM64 MULTIPROC OK`, kontrol negatif gagal sesuai harapan), thread ring-3 + futex (`THREAD OK`, `SYNC OK`), 0 frame bocor. **increment 6 ✓:** transport virtio-mmio v2 (slot dari DTB) — driver virtio yang sama jalan di ARM64: `/disk` dari virtio-blk lewat FAT + VFS bersama (baca/tulis, program dimuat dari `/disk`), jam PL031 (`ARM64 RTC OK`), virtio-gpu (`VIRTIO GPU OK`) — `ARM64 DISK OK`. Catatan: dengan virtio-gpu, konsol Limine perlu di-present lewat GPU (menyusul bersama desktop). **increment 7 ✓:** seluruh kode generik kernel PC (syscall, app, window manager, shell, jaringan, paket, VMM, skrip, AI) dikompilasi untuk ARM64 tanpa diubah; platform ARM: PSCI (`ARM64 PSCI OK`), pointer virtio, audio absen; `SECURITY OK`, `NETWORK OK`, `VIRTIO NET OK`; app C# GUI (Kalkulator, 2048, UI, Drawing, XOX) + `BCL OK` + `PROCCTL OK` di ARM64 — zerolib arm64 ditambal (`tools/ZerolibPatch`, `ThrowOverflowException`) — dan frame desktop tersusun (`ARM64 DESKTOP FRAME OK`, `docs/img/arm64-desktop.png`). **increment 8 ✓:** loop desktop dipindah ke modul bersama `desktop.rs`; desktop ARM64 kini interaktif — ketikan virtio-keyboard ke terminal (`ls /disk`), pointer + klik virtio-tablet, tampil lewat virtio-gpu (`VIRTIO INPUT OK`, `docs/img/arm64-desktop-live.png`). **increment 9 ✓ — M3 selesai:** SMP ARM64 — CPU sekunder dinyalakan lewat PSCI CPU_ON (trampolin MMU-mati + identity map sementara), ID CPU di TPIDR_EL1, redistributor GIC + timer per CPU, scheduler bersama; proses berjalan paralel di semua core (4 `mproc` di 4 CPU sekaligus, `ARM64 SMP OK`, `ARM64 SMP SCHED OK`; kontrol negatif gagal sesuai harapan)
 - [x] **M4 — Port RISC-V** (QEMU `virt` + OpenSBI): 16550-MMIO, PLIC + timer SBI, Sv39/48, ECALL, SBI HSM; app awal lewat JS/TS/Python (NativeAOT RISC-V belum resmi di .NET). **Increment 1 ✓ (2026-11-02):** boot OpenSBI → edk2 → Limine → kernel S-mode (`riscv64imac-unknown-none-elf`), konsol SBI lalu NS16550 dari DTB hidup, vektor trap `stvec` (skema `sscratch`), memori generik + heap di atas HAL paging Sv48, address space per proses (setengah kernel dibagi lewat entri top-level), timer SBI 100 Hz — `RISCV MEMORY OK`, `RISCV ASPACE OK`, `RISCV TIMER OK`, `RISCV BOOT OK`. **Increment 2 ✓:** context switch (ra/s0-s11 + f0-f31/fcsr per task) + U-mode + `ECALL` (program U-mode mencetak, ditimer-interrupt di U-mode, memakai FPU, EXIT; baca alamat kernel → page fault → hanya program yang berhenti) — `RISCV CONTEXT OK`, `RISCV UMODE OK`; kontrol negatif (`sie.STIE` mati) gagal sesuai harapan. Smoke `[riscv64]`. **Increment 3 ✓:** program ELF RISC-V (Rust, `userland/riscv/`, dibangun otomatis oleh `bzimage/build.rs`, dimuat sebagai modul Limine) berjalan sebagai proses scheduler bersama (`task.rs`/`process.rs` tanpa perubahan) — preemptif, thread ring-3, futex, mmap/mprotect/munmap: `RISCV ELF OK`, `RISCV USERMEM OK`, `RISCV MULTIPROC OK` (143 preemption U-mode, jumlah FP tepat), `RISCV THREAD OK`, `RISCV SYNC OK`, `RISCV PROCESSES OK` (0 frame bocor). Kontrol negatif: preemption U-mode mati → 0 preemption, tanpa milestone; FP tidak disimpan saat switch → jumlah salah. **Increment 4 ✓:** PLIC (konteks S-mode hart dari `interrupts-extended` DTB; interrupt THRE UART lewat PLIC → `RISCV PLIC OK`, kontrol negatif tanpa bit enable → 0 interrupt), Goldfish RTC (`RISCV RTC OK`), virtio-mmio: `/disk` dari virtio-blk lewat FAT + VFS bersama, baca + tulis + baca ulang (`RISCV DISK OK`, byte-nya ditemukan di file image), program user dimuat dari `/disk`, virtio-gpu (`VIRTIO GPU OK`). **Increment 5 ✓:** seluruh modul generik kernel PC ikut di RISC-V tanpa perubahan kode (`syscall.rs` asli, `app.rs`, window system, shell, net, pkg, VMM, `script.rs`); power lewat SBI SRST (`RISCV POWER OK`), virtio-net (`VIRTIO NET OK`), JS/TS/Python (`RISCV POLYGLOT OK`), app GUI Rust (`RISCV GUI OK`), spawn/wait + file (`RISCV PROCCTL OK`), frame desktop (`RISCV DESKTOP FRAME OK`) dan desktop interaktif lewat virtio keyboard/tablet (`VIRTIO INPUT OK`). Bug laten virtio diperbaiki: used ring 256 entri meluap 6 byte ke frame fisik berikutnya (semua arsitektur). **Increment 6 ✓ — M4 selesai:** SMP lewat SBI HSM (`hart_start` + trampolin paging-mati + root identity sementara), timer SBI + konteks PLIC per hart, TLB shootdown lewat SBI RFENCE, IPI bangun lewat SBI IPI; `RISCV SMP OK` + `RISCV SMP SCHED OK` (paralel 2 hart / 4 hart, hasil FP tepat); kontrol negatif (scheduling AP mati) → paralel 1, tanpa milestone. Smoke `[riscv64]` dengan `-smp 2`.
 - [x] **M5 — CI matrix** x86_64 / aarch64 / riscv64 dengan smoke test marker yang sama — **✓ 2026-11-02:** job `build` (3 kernel + semua image → artifact) lalu matrix `smoke` per arsitektur (QEMU + firmware masing-masing, `SMOKE_ARCH` + `SMOKE_STRICT=1` sehingga langkah yang ter-skip = gagal, log serial di-upload walau gagal); boot UEFI + Limine x86 kini benar-benar jalan di CI (dulu ter-skip). Sekaligus memperbaiki `RISCV UMODE OK` yang flaky di runner GitHub sejak M4 increment 1 (spin berbasis waktu `rdtime`).
-- [~] SMP/NUMA matang (NUMA dari SRAT/SLIT + alokasi frame per node ✓ 2026-12-15; penjadwalan sadar-NUMA belum) · [ ] marketplace · [ ] container lanjut
+- [~] SMP/NUMA matang (NUMA dari SRAT/SLIT + alokasi frame per node ✓ 2026-12-15; penjadwalan sadar-NUMA + heap kernel per node ✓ 2026-12-16) · [ ] marketplace · [ ] container lanjut
 
 ### 🍓 Raspberry Pi 4 & 5 (v1.x "Pucuk") — rencana lengkap: [PLAN.md](PLAN.md)
 Boot lewat UEFI komunitas (edk2) + Limine seperti di QEMU; perbedaan utama dari port ARM64 `virt`: GICv2 (GIC-400), driver perangkat keras nyata (bukan virtio), uji di papan fisik.
@@ -577,7 +577,7 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Debugger app managed di Studio**: F6 menjalankan `bz build DIR --debug` (PDB ikut kembali), lalu klien DAP terhubung. Tersedia breakpoint, tumpukan, variabel, langkah, dan jeda. `run mstudio --selftest debug` lulus 7/7 di perangkat
 - [x] **Debugger di MagicAppGen**: bisa di PC (`rustnet debug --dap`) atau di perangkat (`--clrdap`), dengan tab Debug dan penanda baris. `--dap-selftest` lulus 9/9. Attach ke app System.Drawing di perangkat berhasil berhenti di breakpoint, lengkap dengan tumpukan dan variabel
 - [x] **Perbaikan RustCLR**: langkah debugger kini per baris sumber; breakpoint di statement pertama `Main` berhenti; nama argumen ditampilkan; breakpoint pada baris berisi beberapa statement hanya berhenti sekali; `rustnet debug ... -- args`
-- [ ] Belum: `LockBits`, operasi boolean path (`SKPath.Op`), efek path selain garis putus-putus, Perlin noise, GPU (`GRContext`), `SKRuntimeEffect`, dokumen PDF
+- [x] `LockBits`, `SKPath.Op`, semua efek path, Perlin noise, `SKRuntimeEffect`, PDF — ✓ 2026-12-16 · [ ] Belum: GPU (`GRContext`), PDF vektor
 
 ## 2026-12-13 — Al-Qur'an, teks kanan-ke-kiri
 - [x] **Al-Qur'an** (`mquran`, Mulai > Kantor, Managed Apps):
@@ -598,6 +598,36 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **`DrawImage` memotong gambar sesuai clip** (`WinBlitRgbaAt`).
 - [x] **Marketing:** gambar 13–15 (Al-Qur'an, grafis C#, debugger), disusun dari tangkapan layar asli dengan latar dari Rodin GPT Image Flare.
 - [x] **Bidi campuran dan tajwid berwarna** — selesai 2026-12-15 (lihat entri di bawah).
+
+## 2026-12-16 — Grafis 2D, bidi penuh, AI terkuantisasi, NUMA, JIT ARM64/RISC-V, Reflection.Emit
+- [x] **SkiaSharp / System.Drawing (RustCLR):**
+  - `SKPath.Op`, `Simplify`, `SKPathOpBuilder` (operasi boolean pada poligon hasil perataan kurva);
+  - semua efek path (dash, corner, discrete, path 1D/2D, garis 2D, trim, compose, sum);
+  - Perlin noise (fractal + turbulence), shader campuran, filter warna tabel, morfologi, blender aritmetika;
+  - `SKRuntimeEffect`: SkSL diinterpretasi di CPU (shader, color filter, blender, child, uniform);
+  - `SKDocument.CreatePdf` (halaman raster 2x, FlateDecode);
+  - iterator `SKRegion` yang tepat;
+  - `Bitmap.LockBits`/`UnlockBits` sungguhan (32/24 bpp).
+  - Fixture Graphics2D 99/99 di .NET dan RustCLR.
+- [x] **Bidi UAX #9 penuh** (`unicode-bidi`): teks RTL di dalam satu kata, karakter kontrol arah (LRM/RLM/ALM, embedding, override, isolate); Al-Qur'an tetap 48/48.
+- [x] **LLM terkuantisasi:** bobot Q8_0/Q4_0 disimpan apa adanya dan dikalikan per blok (stories15M Q4_0: ~17,5 MiB, koheren).
+- [x] **Model Manager mengunduh:**
+  - `bz model pull ID` menjalankan `munduh --fetch` di latar;
+  - `bz model list` menampilkan status (siap / mengunduh / sebagian / belum);
+  - SHA-256 diverifikasi, berkas rusak dihapus;
+  - `bz model remove`;
+  - `llm ID` menerima ID galeri;
+  - `MILESTONE: MODEL MANAGER OK`.
+- [x] **NUMA:**
+  - task punya node rumah, CPU memilih task rumahnya dulu (hitungan lokal/jauh di `numa`);
+  - heap kernel per node: alokasi dari heap node CPU sendiri, tumpah ke heap boot;
+  - `NUMA OK` memeriksa asal alokasi.
+- [x] **JIT ARM64/RISC-V:** `LeafTier` di `rustclr-jit` menjalankan backend AArch64/RISC-V untuk metode daun integer; clrhost memasangnya di kernel ARM64/RISC-V.
+- [x] **`Reflection.Emit`:**
+  - `DynamicMethod` + `ILGenerator` (semua opcode, label, switch, lokal, try/catch/filter/finally/fault, rekursi, panggilan antar metode dinamis);
+  - `GetMethod` pada tipe framework tanpa metadata;
+  - Conformance 974/974 di .NET dan RustCLR.
+- [ ] **Belum:** compiler C# di dalam OS (Roslyn); `AssemblyBuilder`/`TypeBuilder`; backend compute Intel (butuh perangkat keras) dan virgl.
 
 ## 2026-12-15 — SMP, JIT C#, teks Al-Qur'an
 - [x] **Syscall tanpa BKL:** HW_BOARD/GPIO/I2C/SPI/UART/LED, AUDIO_READ (klaim mikrofon dengan compare-exchange), DEVICE_INFO, FS_LIST_LONG, SETTING GET. Yang sengaja tetap di bawah BKL tercatat di `syscall::bkl_free`.
@@ -621,7 +651,7 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - 17 aturan dengan warna terang/gelap + legenda di lembar pengaturan;
   - pewarnaan lewat clip region per warna di atas teks tinta;
   - self-test 48 cek.
-- [ ] **Belum:** JIT ARM64/RISC-V, `Reflection.Emit`, compiler C# di dalam OS, penjadwalan sadar-NUMA.
+- [x] JIT ARM64/RISC-V, `Reflection.Emit`, penjadwalan sadar-NUMA — selesai 2026-12-16 (lihat entri di atas). Sisa: compiler C# di dalam OS.
 
 ## 2026-12-15 — Sistem berkas lain: exFAT, NTFS, ext2/3/4, ISO 9660
 - [x] **Lapisan `fs::FileSystem`:**

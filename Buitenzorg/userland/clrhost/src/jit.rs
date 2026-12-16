@@ -7,10 +7,11 @@
 //! in, then MPROTECT read + execute (never writable and executable at once;
 //! the kernel syncs the instruction cache on that call), MUNMAP when dropped.
 //!
-//! x86-64 only: RustCLR's tier (`JitTier`) drives the x86-64 backend, the one
-//! that has run for real. Its AArch64 and RISC-V backends emit code but have
-//! no tier and have never executed, so on those kernels every method stays
-//! interpreted. `--nojit` turns it off.
+//! On x86-64 RustCLR's full tier (`JitTier`: objects, arrays, calls, floats,
+//! safe points). On AArch64 and RISC-V its `LeafTier`: the baseline backends
+//! of those machines compile *leaf* methods (integer arguments, locals and
+//! result, no calls or objects) and the rest stays interpreted. `--nojit`
+//! turns either off.
 
 use crate::sys;
 
@@ -37,10 +38,19 @@ fn release(ptr: *mut u8, len: usize) {
 /// Installs the tier when the platform and the arguments allow it. Returns
 /// whether it is on.
 pub fn install(interp: &mut rustclr_core::Interpreter, forced: Option<bool>) -> bool {
-    if !cfg!(target_arch = "x86_64") || forced == Some(false) {
+    if forced == Some(false) {
         return false;
     }
     rustclr_jit::codepage::set_hooks(rustclr_jit::codepage::Hooks { allocate, make_executable, release });
-    interp.native_tier = Some(alloc::boxed::Box::new(rustclr_jit::JitTier::new()));
-    true
+    if cfg!(target_arch = "x86_64") {
+        interp.native_tier = Some(alloc::boxed::Box::new(rustclr_jit::JitTier::new()));
+        return true;
+    }
+    match rustclr_jit::LeafTier::for_this_machine(32) {
+        Some(t) => {
+            interp.native_tier = Some(alloc::boxed::Box::new(t));
+            true
+        }
+        None => false,
+    }
 }

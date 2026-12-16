@@ -1242,8 +1242,13 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             // llm [MODEL.GGU] [prompt...] [--steps N] [--temp T] [--cpu|--gpu]:
             // the local language model (CLRHOST.ELF llm.rs), default the tiny
             // TinyStories model on every image
+            // (or a Model Manager id: `llm stories15m ...`)
             let (model, rest) = match args.first() {
                 Some(m) if m.to_ascii_lowercase().ends_with(".ggu") || m.to_ascii_lowercase().ends_with(".gguf") => (*m, &args[1..]),
+                Some(m) if model::file_for(m).is_some() => (model::file_for(m).unwrap(), &args[1..]),
+                Some(m) if model::find(m).map(|x| x.task == "text-generation" && !x.url.is_empty()).unwrap_or(false) => {
+                    return (vec![format!("llm: {} belum diunduh -- bz model pull {}", m, m)], Effect::None);
+                }
                 _ => ("/disk/STORIES.GGU", &args[..]),
             };
             run_cmd(Some(model), rest)
@@ -2189,14 +2194,11 @@ pub fn ask_capture(args: &str) -> Result<Vec<String>, String> {
 fn model_cmd(args: &[&str]) -> (Vec<String>, Effect) {
     match args.first().copied() {
         None | Some("list") => {
-            let mut out = vec![String::from("galeri model (Hugging Face-style):")];
+            let mut out = vec![String::from("galeri model (Hugging Face):")];
             for m in model::GALLERY {
-                let mark = if model::is_pulled(m.id) { "[v]" } else { "[ ]" };
-                out.push(format!(
-                    "{} {:<28} {:<15} {}MB {}",
-                    mark, m.id, m.task, m.size_mb, m.format
-                ));
+                out.push(format!("{:<28} {:<15} {:>5} MB {:<11} {}", m.id, m.task, m.size_mb, m.format, model::describe(m)));
             }
+            out.push(String::from("bz model pull ID | info ID | remove ID; llm ID [prompt]"));
             (out, Effect::None)
         }
         Some("pull") | Some("download") => {
@@ -2204,10 +2206,22 @@ fn model_cmd(args: &[&str]) -> (Vec<String>, Effect) {
                 return (vec![String::from("bz model pull <id>")], Effect::None);
             };
             match model::pull(id) {
-                Ok(m) => (
-                    vec![format!("model diunduh: {} ({} MB, {})", m.id, m.size_mb, m.license)],
+                Ok((m, pid)) => (
+                    vec![format!(
+                        "mengunduh {} ({} MB, {}) dari Hugging Face ke {} (pid {}); 'bz model list' menunjukkan kemajuannya",
+                        m.id, m.size_mb, m.license, m.file, pid
+                    )],
                     Effect::None,
                 ),
+                Err(e) => (vec![format!("bz model: {}: {}", id, e)], Effect::None),
+            }
+        }
+        Some("remove") | Some("rm") | Some("hapus") => {
+            let Some(id) = args.get(1) else {
+                return (vec![String::from("bz model remove <id>")], Effect::None);
+            };
+            match model::remove(id) {
+                Ok(m) => (vec![format!("dihapus: {} ({})", m.id, m.file)], Effect::None),
                 Err(e) => (vec![format!("bz model: {}: {}", id, e)], Effect::None),
             }
         }
@@ -2216,20 +2230,26 @@ fn model_cmd(args: &[&str]) -> (Vec<String>, Effect) {
                 return (vec![String::from("bz model info <id>")], Effect::None);
             };
             match model::find(id) {
-                Some(m) => (
-                    vec![
+                Some(m) => {
+                    let mut out = vec![
                         format!("id      : {}", m.id),
                         format!("task    : {}", m.task),
                         format!("size    : {} MB (VRAM ~{} MB)", m.size_mb, m.vram_mb),
                         format!("license : {}   format: {}", m.license, m.format),
-                        format!("status  : {}", if model::is_pulled(m.id) { "tersedia offline" } else { "belum diunduh" }),
-                    ],
-                    Effect::None,
-                ),
+                        format!("status  : {}", model::describe(m)),
+                    ];
+                    if !m.file.is_empty() {
+                        out.push(format!("file    : {}", m.file));
+                    }
+                    if !m.sha256.is_empty() {
+                        out.push(format!("sha256  : {}", m.sha256));
+                    }
+                    (out, Effect::None)
+                }
                 None => (vec![format!("bz model: '{}' tidak ada di galeri", id)], Effect::None),
             }
         }
-        Some(sub) => (vec![format!("bz model {}: list|pull|info", sub)], Effect::None),
+        Some(sub) => (vec![format!("bz model {}: list|pull|info|remove", sub)], Effect::None),
     }
 }
 

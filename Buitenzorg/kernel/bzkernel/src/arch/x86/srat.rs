@@ -88,5 +88,10 @@ pub fn init() -> Option<usize> {
         nodes
     );
     crate::memory::numa_enable();
+    if nodes > 1 {
+        let per = crate::allocator::heap_size() / 2 / nodes as u64;
+        let made = crate::allocator::init_node_heaps(per);
+        crate::println!("[numa] kernel heap: {} node heap(s) of {} MiB, from each node's own frames", made, per >> 20);
+    }
     Some(nodes)
 }

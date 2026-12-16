@@ -98,12 +98,14 @@ their own are synthesised. On a PC the OS fonts are used.
 ## Limits
 
 What cannot work on a managed-only runtime throws `PlatformNotSupportedException`
-with a message naming the alternative: `Bitmap.LockBits` and bitmaps over raw
-memory (use `GetPixel`/`SetPixel`, or SkiaSharp's `Pixels`/`Bytes`), window and
-device-context handles (`Graphics.FromHwnd/FromHdc`, `GetHbitmap`,
-`CopyFromScreen`). Not implemented: `SKPath.Op` (returns `null`), Skia path
-effects other than dashes (accepted, ignored), Perlin noise (a flat grey),
-`GRContext`/GPU drawing, `SKRuntimeEffect`, PDF documents, multi-frame
-`Image.SaveAdd`. Every call is an interpreted call, so draw with a few large
-primitives rather than per-pixel loops in C#. The full list is in RustCLR's
+with a message naming the alternative: window and device-context handles
+(`Graphics.FromHwnd/FromHdc`, `GetHbitmap`, `CopyFromScreen`).
+`Bitmap.LockBits` works (2026-12-16): the bits are copied into unmanaged memory
+and back on `UnlockBits` (32 bpp ARGB/PARGB/RGB and 24 bpp). Also since
+2026-12-16: `SKPath.Op`/`Simplify`/`SKPathOpBuilder` (on the flattened path),
+every path effect, Perlin noise, `SKRuntimeEffect` (SkSL interpreted on the
+CPU), `SKDocument.CreatePdf` (each page is embedded as a picture at 2x) and
+exact region iterators. Not implemented: `GRContext`/GPU drawing, vector PDF,
+multi-frame `Image.SaveAdd`. Every call is an interpreted call, so draw with a
+few large primitives rather than per-pixel loops in C#. The full list is in RustCLR's
 `docs/limitations.md`.

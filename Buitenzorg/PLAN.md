@@ -1185,8 +1185,13 @@ lewat satu API -- `compute.rs` `Backend::Gpu` diisi sungguhan.
     **Asisten AI** (`masisten`), template di Studio (3), MagicAppGen
     (`managed-ai`, `js-ai`) dan VS Code / `bz new` (`ai-csharp`, `ai-js`).
   - `ask` memakai LLM GGUF ini (2026-11-22; `MILESTONE: ASK OK`).
-  - Belum: backend Intel dan virgl, GEMV langsung pada bobot kuantisasi,
-    unduh dari Model Manager.
+  - 2026-12-16: **GEMV langsung pada bobot Q8_0/Q4_0** (bobot disimpan
+    terkuantisasi, dikalikan per blok; stories15M Q4_0 ~17,5 MiB alih-alih
+    ~60 MiB f32) dan **unduh dari Model Manager** (`bz model pull
+    stories15m-q4` -> `munduh --fetch` tanpa memblokir, SHA-256 diverifikasi,
+    `llm stories15m-q4`; `MILESTONE: MODEL MANAGER OK`).
+  - Belum: backend compute Intel (tak bisa diuji tanpa perangkat keras) dan
+    virgl.
 
 ### C. Perbaikan RustNetRuntime (RustCLR)
 
@@ -1639,8 +1644,8 @@ Dijadwalkan **setelah v1.0** karena berisiko & tak boleh menghambat rilis stabil
 Item yang belum tuntas dan dijadwalkan menyusul (lihat anotasi di [Progress.md](Progress.md)):
 
 - [ ] Pi 4 (QEMU raspi4b): `programs done; frames leaked: 1` sejak sebelum 2026-11-22; dugaan dari kode: frame permanen kursor firmware (`rpi_io::cursor_image`), belum dibuktikan; smoke hanya mewajibkan 0 di ARM64 virt
-- **JIT untuk C# managed** — sebagian (2026-12-15): JIT RustCLR jalan di perangkat **x86-64** (metode yang sering dipanggil atau berisi loop dikompilasi ke kode mesin lewat MMAP + MPROTECT eksekusi; yang tak didukung backend tetap diinterpretasi). Sisa: backend ARM64/RISC-V belum pernah dieksekusi dan belum punya tier; cakupan backend x64 masih sempit (sebagian besar metode app UI tetap diinterpretasi); `Reflection.Emit` belum; compiler C# di dalam OS jangka panjang (butuh Roslyn di atas runtime managed).
-- **APIC + SMP** — sebagian (2026-11-01): LAPIC BSP (virtual wire), MADT, AP dibangunkan (`SMP OK`); increment 2: GDT/TSS per-AP, timer LAPIC di AP, IPI ping + TLB shootdown, state per-CPU via ID LAPIC (`SMP PERCPU OK`). Increment 3: proses ring-3 paralel di semua core (`SMP SCHED OK`). Increment 4: kernel SMP simetris dengan Big Kernel Lock — syscall & task kernel di semua core (`SMP KERNEL OK`). Increment 5: lock berbutir halus — syscall memori/scheduler/konsol tanpa BKL (`SMP FINELOCK OK`, ×2,25 di 4 CPU). WM/KEY_READ/registry proses/RTC menyusul. I/O APIC ✓ (`IOAPIC OK`). Lock WM dipecah (kanvas per jendela + komposisi dari snapshot); thread paralel dalam satu proses (`SMP THREADS OK`). FS tanpa BKL; syscall dengan interrupt menyala. Proses (spawn/wait), jaringan, paket, audio kini juga tanpa BKL. Siklus hidup proses/thread tanpa BKL (2026-11-24). 2026-12-15: HW_* papan, AUDIO_READ (klaim mikrofon dengan CAS), DEVICE_INFO, FS_LIST_LONG dan SETTING GET juga tanpa BKL; **NUMA** dari SRAT/SLIT (frame dari node CPU sendiri dulu, `NUMA OK`). Sengaja tetap di bawah BKL: SETTING SET dan SHELL_RUN (keduanya mengubah subsistem yang juga dijalankan desktop), CRASH_REPORT (program sedang mati). Belum: penjadwalan sadar-NUMA (task tetap boleh pindah node) dan heap kernel per node.
+- **JIT untuk C# managed** — sebagian (2026-12-15, 2026-12-16): JIT RustCLR jalan di perangkat **x86-64** (tier lengkap), dan sejak 2026-12-16 di **ARM64/RISC-V** lewat `LeafTier` (metode daun integer: argumen/lokal/hasil integer, tanpa panggilan atau objek; sisanya diinterpretasi). **`Reflection.Emit`** ✓ 2026-12-16: `DynamicMethod` + `ILGenerator` (semua opcode, label, switch, lokal, blok try/catch/filter/finally/fault, rekursi, panggilan antar metode dinamis). Sisa: cakupan backend x64 masih sempit; backend ARM64/RISC-V hanya metode daun; `AssemblyBuilder`/`TypeBuilder` belum; compiler C# di dalam OS jangka panjang (butuh Roslyn di atas runtime managed).
+- **APIC + SMP** — sebagian (2026-11-01): LAPIC BSP (virtual wire), MADT, AP dibangunkan (`SMP OK`); increment 2: GDT/TSS per-AP, timer LAPIC di AP, IPI ping + TLB shootdown, state per-CPU via ID LAPIC (`SMP PERCPU OK`). Increment 3: proses ring-3 paralel di semua core (`SMP SCHED OK`). Increment 4: kernel SMP simetris dengan Big Kernel Lock — syscall & task kernel di semua core (`SMP KERNEL OK`). Increment 5: lock berbutir halus — syscall memori/scheduler/konsol tanpa BKL (`SMP FINELOCK OK`, ×2,25 di 4 CPU). WM/KEY_READ/registry proses/RTC menyusul. I/O APIC ✓ (`IOAPIC OK`). Lock WM dipecah (kanvas per jendela + komposisi dari snapshot); thread paralel dalam satu proses (`SMP THREADS OK`). FS tanpa BKL; syscall dengan interrupt menyala. Proses (spawn/wait), jaringan, paket, audio kini juga tanpa BKL. Siklus hidup proses/thread tanpa BKL (2026-11-24). 2026-12-15: HW_* papan, AUDIO_READ (klaim mikrofon dengan CAS), DEVICE_INFO, FS_LIST_LONG dan SETTING GET juga tanpa BKL; **NUMA** dari SRAT/SLIT (frame dari node CPU sendiri dulu, `NUMA OK`). Sengaja tetap di bawah BKL: SETTING SET dan SHELL_RUN (keduanya mengubah subsistem yang juga dijalankan desktop), CRASH_REPORT (program sedang mati). 2026-12-16: **penjadwalan sadar-NUMA** (tiap task punya node rumah; CPU memilih task rumahnya dulu) dan **heap kernel per node** (alokasi dari heap node CPU sendiri, tumpah ke heap boot).
 - ~~**Driver native NVMe/AHCI/USB & e1000**~~ — ✓ 2026-11-04 (AHCI, NVMe, USB mass storage, e1000, e1000e I219, Realtek, Wi-Fi Intel 8265 + CYW43 Pi).
 - ~~**Filesystem journaled**~~ — ✓ 2026-11-24 (`JOURNAL.SYS`, subfolder ✓ 2026-11-03, nama panjang VFAT ✓ 2026-12-15). Sistem berkas lain ✓ 2026-12-15: exFAT baca-tulis; NTFS, ext2/3/4, ISO 9660 baca. Sisa: menulis NTFS/ext4, replay jurnal ext4, UDF, HFS+/APFS.
 - ~~**TCP**~~ — ✓ 2026-11-03 (IPv4) dan 2026-11-25 (IPv6), plus DNS, TLS 1.3, HTTP, WebSocket.
@@ -1648,8 +1653,8 @@ Item yang belum tuntas dan dijadwalkan menyusul (lihat anotasi di [Progress.md](
 - **Tiling WM** — belum (yang ada: `tile`/susun jendela sekali jalan). Settings ✓, notifikasi ✓, pipe/redirect shell ✓.
 - ~~**VS Code DAP debugging + debug bridge**~~ — ✓ 2026-11-08 (skrip, native) dan 2026-12-13 (C# managed tingkat sumber). Sisa: banyak thread, membuka objek, *evaluate*.
 - ~~**Popup Avalonia**~~ — ✓ 2026-12-14 (overlay layer jendela).
-- **System.Drawing / SkiaSharp** — `LockBits`, `SKPath.Op`, efek path selain garis putus-putus, Perlin noise, PDF, `SKRuntimeEffect`.
-- ~~**Teks bidi campuran**~~ — ✓ 2026-12-15 (arah per kata, potongan UAX #9 di tingkat kata). Sisa: bidi di dalam satu kata dan karakter kontrol arah (LRE/RLE/isolate) belum dibaca.
+- ~~**System.Drawing / SkiaSharp**~~ — ✓ 2026-12-16: `LockBits`/`UnlockBits`, `SKPath.Op`/`Simplify`/`SKPathOpBuilder`, semua efek path, Perlin noise, PDF (`SKDocument.CreatePdf`, halaman raster), `SKRuntimeEffect` (SkSL diinterpretasi CPU), iterator region. Sisa: PDF vektor, GPU.
+- ~~**Teks bidi campuran**~~ — ✓ 2026-12-15, lengkap 2026-12-16: UAX #9 penuh (`unicode-bidi`), termasuk bidi di dalam satu kata dan karakter kontrol arah (LRM/RLM/ALM, embedding, override, isolate).
 
 ---
 

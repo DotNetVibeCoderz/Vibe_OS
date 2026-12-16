@@ -202,6 +202,15 @@ pub fn describe() -> alloc::string::String {
             dist.join("/")
         );
     }
+    let (heaps, spills) = crate::allocator::node_heap_stats();
+    for (k, (used, size, hits)) in heaps.iter().enumerate() {
+        let _ = writeln!(s, "  node {} kernel heap: {} of {} KiB used, {} allocation(s) served", k, used / 1024, size / 1024, hits);
+    }
+    if !heaps.is_empty() {
+        let _ = writeln!(s, "  boot heap took {} allocation(s) a node heap could not", spills);
+    }
+    let (local, remote) = crate::task::numa_picks();
+    let _ = writeln!(s, "  scheduler: user tasks run on their home node {} time(s), elsewhere {}", local, remote);
     s
 }
 
@@ -248,7 +257,32 @@ pub fn self_test() -> Result<alloc::string::String, &'static str> {
             return Err("a CPU names a node that does not exist");
         }
     }
+    // the kernel heap: an allocation made on this CPU comes from this node's
+    // heap, whose pages are this node's frames
+    let heap_note = node_heap_check()?;
     let per: alloc::vec::Vec<alloc::string::String> =
         (0..crate::smp::cpus_online()).map(|c| alloc::format!("CPU{}->{}", c, cpu_node(c))).collect();
-    Ok(alloc::format!("{} nodes from the SRAT, {} checked (64 frames each, local free lists), {}", n, checked, per.join(" ")))
+    Ok(alloc::format!("{} nodes from the SRAT, {} checked (64 frames each, local free lists), {}, {}", n, checked, heap_note, per.join(" ")))
+}
+
+/// The running CPU's allocations come from its node's kernel heap, backed by
+/// that node's frames.
+fn node_heap_check() -> Result<alloc::string::String, &'static str> {
+    if crate::allocator::node_heap_stats().0.is_empty() {
+        return Err("no per-node kernel heaps");
+    }
+    let node = current_node();
+    let v: alloc::vec::Vec<u8> = alloc::vec![7u8; 4096];
+    let va = v.as_ptr() as u64;
+    if crate::allocator::heap_node_of(va) != Some(node) {
+        return Err("a kernel allocation did not come from the CPU's node heap");
+    }
+    #[cfg(target_arch = "x86_64")]
+    {
+        let phys = crate::memory::with_ctx(|ctx| crate::arch::x86::paging::translate(&ctx.mapper, va));
+        if phys.map(node_of) != Some(node) {
+            return Err("a node heap page is another node's memory");
+        }
+    }
+    Ok(alloc::format!("kernel heap per node (node {} served this CPU)", node))
 }

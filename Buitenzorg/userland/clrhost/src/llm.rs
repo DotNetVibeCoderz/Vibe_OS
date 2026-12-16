@@ -2,7 +2,10 @@
 //! format on Hugging Face), run as `CLRHOST.ELF MODEL.GGU [prompt...]`.
 //!
 //! * GGUF v2/v3 reader: metadata, tensor table, F32 / F16 / Q8_0 / Q4_0
-//!   weights (quantized blocks are expanded to f32 when loaded).
+//!   weights. Q8_0 and Q4_0 matrices **stay quantized in memory** (1/4 and
+//!   1/7 of the f32 size) and the CPU's matrix-vector product works on the
+//!   blocks directly: per block, the integer weights times the input summed,
+//!   then one multiply by the block's scale. F16 is expanded to f32.
 //! * Llama forward pass for one token at a time: RMSNorm, rotary position
 //!   embedding on adjacent pairs, grouped-query attention over a KV cache,
 //!   SwiGLU feed-forward, tied or separate output matrix.
@@ -170,6 +173,23 @@ impl<'a> Gguf<'a> {
             Val::Str(s) => Some(s),
             _ => None,
         }
+    }
+
+    /// A matrix: Q8_0 / Q4_0 kept as blocks (rows must be whole blocks),
+    /// anything else expanded to f32.
+    fn mat(&self, name: &str) -> Result<(Mat, Vec<u64>), String> {
+        let t = self.tensors.get(name).ok_or_else(|| format!("tensor {} missing", name))?;
+        let cols = t.dims.first().copied().unwrap_or(1) as usize;
+        if (t.ty == 8 || t.ty == 2) && cols % 32 == 0 {
+            let n = t.dims.iter().product::<u64>() as usize;
+            let at = self.base + t.off as usize;
+            let need = if t.ty == 8 { n / 32 * 34 } else { n / 32 * 18 };
+            let raw = self.data.get(at..at + need).ok_or_else(|| format!("tensor {} past the end of the file", name))?;
+            let m = if t.ty == 8 { Mat::Q8(raw.to_vec(), cols) } else { Mat::Q4(raw.to_vec(), cols) };
+            return Ok((m, t.dims.clone()));
+        }
+        let (v, d) = self.tensor(name)?;
+        Ok((Mat::F32(v), d))
     }
 
     /// A tensor as f32 values (quantized blocks expanded) and its dims.
@@ -357,18 +377,99 @@ fn buf_write(h: u64, off: usize, data: &[u8]) -> bool {
     !sys::is_err(r)
 }
 
+// ---- matrices ---------------------------------------------------------------
+
+/// A weight matrix, row-major, rows of `cols` values. Quantized matrices keep
+/// GGUF's blocks of 32: Q8_0 = f16 scale + 32 x i8 (34 bytes), Q4_0 = f16
+/// scale + 16 bytes of nibbles, value = (nibble - 8) x scale, low nibbles
+/// first (18 bytes).
+pub enum Mat {
+    F32(Vec<f32>),
+    Q8(Vec<u8>, usize),
+    Q4(Vec<u8>, usize),
+}
+
+impl Mat {
+    /// Number of values.
+    pub fn len(&self) -> usize {
+        match self {
+            Mat::F32(v) => v.len(),
+            Mat::Q8(b, _) => b.len() / 34 * 32,
+            Mat::Q4(b, _) => b.len() / 18 * 32,
+        }
+    }
+
+    pub fn bytes(&self) -> usize {
+        match self {
+            Mat::F32(v) => v.len() * 4,
+            Mat::Q8(b, _) | Mat::Q4(b, _) => b.len(),
+        }
+    }
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Mat::F32(_) => "f32",
+            Mat::Q8(..) => "q8_0",
+            Mat::Q4(..) => "q4_0",
+        }
+    }
+
+    /// Row `r` expanded into `out` (an embedding lookup).
+    fn row_into(&self, r: usize, out: &mut [f32]) {
+        let n = out.len();
+        match self {
+            Mat::F32(v) => out.copy_from_slice(&v[r * n..(r + 1) * n]),
+            Mat::Q8(b, _) => {
+                let blocks = &b[r * n / 32 * 34..(r + 1) * n / 32 * 34];
+                for (k, blk) in blocks.chunks_exact(34).enumerate() {
+                    let d = f16(u16::from_le_bytes([blk[0], blk[1]]));
+                    for j in 0..32 {
+                        out[k * 32 + j] = blk[2 + j] as i8 as f32 * d;
+                    }
+                }
+            }
+            Mat::Q4(b, _) => {
+                let blocks = &b[r * n / 32 * 18..(r + 1) * n / 32 * 18];
+                for (k, blk) in blocks.chunks_exact(18).enumerate() {
+                    let d = f16(u16::from_le_bytes([blk[0], blk[1]]));
+                    for j in 0..16 {
+                        let q = blk[2 + j];
+                        out[k * 32 + j] = ((q & 15) as i32 - 8) as f32 * d;
+                        out[k * 32 + 16 + j] = ((q >> 4) as i32 - 8) as f32 * d;
+                    }
+                }
+            }
+        }
+    }
+
+    /// The whole matrix as f32 (what a GPU backend is given).
+    fn to_f32(&self, cols: usize) -> Vec<f32> {
+        match self {
+            Mat::F32(v) => v.clone(),
+            _ => {
+                let rows = self.len() / cols.max(1);
+                let mut v = vec![0.0f32; rows * cols];
+                for r in 0..rows {
+                    self.row_into(r, &mut v[r * cols..(r + 1) * cols]);
+                }
+                v
+            }
+        }
+    }
+}
+
 // ---- the model ---------------------------------------------------------------
 
 struct Layer {
     attn_norm: Vec<f32>,
     ffn_norm: Vec<f32>,
-    wq: Vec<f32>,
-    wk: Vec<f32>,
-    wv: Vec<f32>,
-    wo: Vec<f32>,
-    w1: Vec<f32>, // gate
-    w2: Vec<f32>, // down
-    w3: Vec<f32>, // up
+    wq: Mat,
+    wk: Mat,
+    wv: Mat,
+    wo: Mat,
+    w1: Mat, // gate
+    w2: Mat, // down
+    w3: Mat, // up
     g_qkv: Option<GpuMat>,
     g_o: Option<GpuMat>,
     g_13: Option<GpuMat>,
@@ -387,9 +488,9 @@ pub struct Model {
     rot: usize,
     eps: f32,
     theta: f32,
-    emb: Vec<f32>,
+    emb: Mat,
     out_norm: Vec<f32>,
-    out_w: Option<Vec<f32>>, // None = tied to emb
+    out_w: Option<Mat>, // None = tied to emb
     g_out: Option<GpuMat>,
     layers: Vec<Layer>,
     pub tokens: Vec<Vec<u8>>,
@@ -449,17 +550,18 @@ impl Model {
         for (i, t) in tokens.iter().enumerate() {
             index.entry(t.clone()).or_insert(i as u32);
         }
-        let (emb, ed) = g.tensor("token_embd.weight")?;
+        let (emb, ed) = g.mat("token_embd.weight")?;
         let vocab = rows_of(&ed);
         let (out_norm, _) = g.tensor("output_norm.weight")?;
-        let out_w = if g.tensors.contains_key("output.weight") { Some(g.tensor("output.weight")?.0) } else { None };
+        let out_w = if g.tensors.contains_key("output.weight") { Some(g.mat("output.weight")?.0) } else { None };
         let kvd = kv_heads * head_dim;
         let mut layers = Vec::with_capacity(layers_n);
         for l in 0..layers_n {
-            let t = |n: &str| g.tensor(&format!("blk.{}.{}.weight", l, n)).map(|x| x.0);
+            let t = |n: &str| g.mat(&format!("blk.{}.{}.weight", l, n)).map(|x| x.0);
+            let v = |n: &str| g.tensor(&format!("blk.{}.{}.weight", l, n)).map(|x| x.0);
             let layer = Layer {
-                attn_norm: t("attn_norm")?,
-                ffn_norm: t("ffn_norm")?,
+                attn_norm: v("attn_norm")?,
+                ffn_norm: v("ffn_norm")?,
                 wq: t("attn_q")?,
                 wk: t("attn_k")?,
                 wv: t("attn_v")?,
@@ -522,6 +624,16 @@ impl Model {
         self.emb.len() + self.out_norm.len() + self.out_w.as_ref().map_or(0, |w| w.len()) + self.layers_n * per
     }
 
+    /// Bytes the weight matrices take in memory, and the kind of the largest.
+    pub fn weight_bytes(&self) -> (usize, &'static str) {
+        let mut n = self.emb.bytes() + self.out_w.as_ref().map_or(0, |w| w.bytes());
+        for l in &self.layers {
+            n += l.wq.bytes() + l.wk.bytes() + l.wv.bytes() + l.wo.bytes() + l.w1.bytes() + l.w2.bytes() + l.w3.bytes();
+        }
+        let kind = self.layers.first().map(|l| l.w1.kind()).unwrap_or(self.emb.kind());
+        (n, kind)
+    }
+
     /// Put every matrix on the GPU (Q/K/V and gate/up fused).
     pub fn attach_gpu(&mut self, force: bool) -> Result<(), String> {
         let kvd = self.kv_heads * self.head_dim;
@@ -531,19 +643,19 @@ impl Model {
         let dim = self.dim;
         for l in &mut self.layers {
             let mut qkv = Vec::with_capacity((dim + 2 * kvd) * dim);
-            qkv.extend_from_slice(&l.wq);
-            qkv.extend_from_slice(&l.wk);
-            qkv.extend_from_slice(&l.wv);
+            qkv.extend_from_slice(&l.wq.to_f32(dim));
+            qkv.extend_from_slice(&l.wk.to_f32(dim));
+            qkv.extend_from_slice(&l.wv.to_f32(dim));
             l.g_qkv = Some(gpu.upload(&qkv, dim + 2 * kvd, dim).ok_or("GPU upload failed")?);
-            l.g_o = Some(gpu.upload(&l.wo, dim, dim).ok_or("GPU upload failed")?);
+            l.g_o = Some(gpu.upload(&l.wo.to_f32(dim), dim, dim).ok_or("GPU upload failed")?);
             let mut w13 = Vec::with_capacity(2 * self.hidden * dim);
-            w13.extend_from_slice(&l.w1);
-            w13.extend_from_slice(&l.w3);
+            w13.extend_from_slice(&l.w1.to_f32(dim));
+            w13.extend_from_slice(&l.w3.to_f32(dim));
             l.g_13 = Some(gpu.upload(&w13, 2 * self.hidden, dim).ok_or("GPU upload failed")?);
-            l.g_2 = Some(gpu.upload(&l.w2, dim, self.hidden).ok_or("GPU upload failed")?);
+            l.g_2 = Some(gpu.upload(&l.w2.to_f32(self.hidden), dim, self.hidden).ok_or("GPU upload failed")?);
         }
         let ow = self.out_w.as_ref().unwrap_or(&self.emb);
-        self.g_out = Some(gpu.upload(ow, self.vocab, dim).ok_or("GPU upload failed")?);
+        self.g_out = Some(gpu.upload(&ow.to_f32(dim), self.vocab, dim).ok_or("GPU upload failed")?);
         self.gpu = Some(gpu);
         Ok(())
     }
@@ -562,7 +674,7 @@ impl Model {
             return Err(String::from("context full"));
         }
         let t = (token as usize).min(self.vocab - 1);
-        self.x.copy_from_slice(&self.emb[t * dim..(t + 1) * dim]);
+        self.emb.row_into(t, &mut self.x);
         let group = self.heads / self.kv_heads;
         let scale = 1.0 / libm::sqrtf(hd as f32);
         for l in 0..self.layers_n {
@@ -777,16 +889,52 @@ fn rotate(v: &mut [f32], i: usize, c: f32, s: f32) {
     v[i + 1] = a * s + b * c;
 }
 
-/// out[r] = sum_c w[r][c] x[c]
-fn matvec(out: &mut [f32], w: &[f32], x: &[f32]) {
+/// out[r] = sum_c w[r][c] x[c]. Quantized rows are multiplied block by
+/// block: the integer weights times x summed, then scaled once per block.
+fn matvec(out: &mut [f32], w: &Mat, x: &[f32]) {
     let n = x.len();
-    for (r, o) in out.iter_mut().enumerate() {
-        let row = &w[r * n..(r + 1) * n];
-        let mut s = 0.0;
-        for c in 0..n {
-            s += row[c] * x[c];
+    match w {
+        Mat::F32(w) => {
+            for (r, o) in out.iter_mut().enumerate() {
+                let row = &w[r * n..(r + 1) * n];
+                let mut s = 0.0;
+                for c in 0..n {
+                    s += row[c] * x[c];
+                }
+                *o = s;
+            }
         }
-        *o = s;
+        Mat::Q8(b, _) => {
+            let per = n / 32 * 34;
+            for (r, o) in out.iter_mut().enumerate() {
+                let mut s = 0.0f32;
+                for (k, blk) in b[r * per..(r + 1) * per].chunks_exact(34).enumerate() {
+                    let xs = &x[k * 32..k * 32 + 32];
+                    let mut acc = 0.0f32;
+                    for j in 0..32 {
+                        acc += blk[2 + j] as i8 as f32 * xs[j];
+                    }
+                    s += acc * f16(u16::from_le_bytes([blk[0], blk[1]]));
+                }
+                *o = s;
+            }
+        }
+        Mat::Q4(b, _) => {
+            let per = n / 32 * 18;
+            for (r, o) in out.iter_mut().enumerate() {
+                let mut s = 0.0f32;
+                for (k, blk) in b[r * per..(r + 1) * per].chunks_exact(18).enumerate() {
+                    let xs = &x[k * 32..k * 32 + 32];
+                    let mut acc = 0.0f32;
+                    for j in 0..16 {
+                        let q = blk[2 + j];
+                        acc += ((q & 15) as i32 - 8) as f32 * xs[j] + ((q >> 4) as i32 - 8) as f32 * xs[16 + j];
+                    }
+                    s += acc * f16(u16::from_le_bytes([blk[0], blk[1]]));
+                }
+                *o = s;
+            }
+        }
     }
 }
 
@@ -955,14 +1103,16 @@ pub fn run(path: &str, args: Vec<String>) -> ! {
     };
     drop(g);
     sys::print(&format!(
-        "[llm] {}: llama, {} layers, dim {}, {} heads ({} KV), vocab {}, {} parameters\n",
+        "[llm] {}: llama, {} layers, dim {}, {} heads ({} KV), vocab {}, {} parameters, weights {} KiB {}\n",
         path,
         m.layers_n,
         m.dim,
         m.heads,
         m.kv_heads,
         m.vocab,
-        m.params()
+        m.params(),
+        m.weight_bytes().0 / 1024,
+        m.weight_bytes().1
     ));
     if selftest {
         let ok = self_test(&mut m);

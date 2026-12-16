@@ -29,17 +29,31 @@ known greedy continuation (`MILESTONE: ASK OK`).
 
 `/disk/STORIES.GGU` is stories260K, the 260 000-parameter TinyStories model
 from llama2.c (MIT licence, `assets/models/README.md`). Larger llama models
-work too, for example `stories15M-q4_0.gguf` (19 MB) from
-`huggingface.co/ggml-org/models` (`tinyllamas/`). Download them with Unduhan
-and give them an 8.3 name ending in `.GGU`.
+work too. The Model Manager downloads the ones it knows:
+
+```
+bz model list                    # ready / downloading / partial / absent
+bz model pull stories15m-q4      # stories15M Q4_0 (19 MB) from huggingface.co/ggml-org/models
+llm stories15m-q4 Once upon a time
+bz model remove stories15m-q4
+```
+
+`pull` starts `munduh --fetch URL FILE` in the background (the shell returns at
+once and prints its pid) into `/disk/MODELS/`; the first time the file is used
+its SHA-256 is checked against the gallery and a wrong file is deleted. An id
+matches in full (`ggml-org/stories15M-q4_0`), by its short name, or by a prefix
+of at least four characters. Any other GGUF file works with `llm FILE`; give it
+an 8.3 name ending in `.GGU`.
 
 ## What the engine does
 
 `userland/clrhost/src/llm.rs` (part of `CLRHOST.ELF`, no_std):
 
 - **GGUF v2/v3:** metadata, the tensor table, and **F32, F16, Q8_0 and Q4_0**
-  weights. Quantised blocks are expanded to f32 when the model loads, so a
-  Q4_0 model takes about 8 times its file size in RAM.
+  weights. Q8_0 and Q4_0 matrices stay quantised in memory and are multiplied
+  block by block (stories15M Q4_0: ~17.5 MiB of weights); F16 is expanded to
+  f32. With a compute backend other than the reference, matrices are uploaded
+  as f32.
 - **llama only:** RMSNorm, rotary embedding on adjacent pairs, grouped-query
   attention with a KV cache (up to 512 positions), a SwiGLU feed-forward,
   and a tied or separate output matrix.
@@ -165,6 +179,6 @@ them.
 
 - Compute backends for Intel Gen9 (GPGPU walker on the render engine) and
   virgl (GL 4.3 compute shaders).
-- GEMV directly on quantised weights (Q4_0 / Q8_0 on the GPU).
+- GEMV on quantised weights *on the GPU* (the CPU path is quantised since
+  2026-12-16).
 - Batched prompt processing.
-- Downloading models from the Model Manager (`bz model`) into `/disk`.

@@ -283,6 +283,7 @@ pub fn posix_self_test() {
 /// with every matrix product through COMPUTE_OP -> `MILESTONE: LLM OK`
 /// (printed by the program).
 pub fn llm_self_test() {
+    crate::model::self_test();
     if crate::vfs::stat("/disk/STORIES.GGU").is_err() {
         crate::println!("[llm] /disk/STORIES.GGU not on this image: test skipped");
         return;

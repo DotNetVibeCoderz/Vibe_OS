@@ -249,7 +249,14 @@ struct Task {
     last_cpu: usize,
     /// Servicing a syscall from ring 3 (pointer arguments are untrusted).
     in_user_syscall: bool,
+    /// NUMA node the task's memory comes from ([`NO_HOME`] = kernel task:
+    /// none). The scheduler prefers CPUs of this node, and frames allocated
+    /// while it runs come from it.
+    home: u8,
 }
+
+/// `Task::home` of a task with no NUMA home.
+pub const NO_HOME: u8 = 255;
 
 impl Task {
     fn new(name: &'static str, entry: fn(), rsp: u64, mut stack: Option<Box<[u8]>>) -> Task {
@@ -277,6 +284,7 @@ impl Task {
             bkl: true,
             last_cpu: 0,
             in_user_syscall: false,
+            home: NO_HOME,
         }
     }
 }
@@ -392,21 +400,36 @@ impl Scheduler {
         let frozen = USER_FROZEN.load(Ordering::Relaxed);
         let n = self.tasks.len();
         let start = if cur == NO_TASK { 0 } else { cur };
-        for off in 1..=n {
-            let idx = (start + off) % n;
-            let t = &self.tasks[idx];
-            let allowed = match t.pinned {
-                Some(p) => p == c,
-                None => c == 0 || aps_allowed,
-            };
-            if t.state == State::Runnable
-                && !t.idle
-                && allowed
-                && (!t.running || idx == cur)
-                && !(frozen && t.space.id != 0)
-                && !busy.contains(t.space.id)
-            {
-                return idx;
+        // With NUMA, a first round takes only tasks whose memory is on this
+        // CPU's node (or that have none); a second round any task, so no CPU
+        // idles while another node has work (it is then run remotely).
+        let numa = crate::numa::active();
+        let node = if numa { crate::numa::cpu_node(c) as u8 } else { 0 };
+        for round in if numa { 0..2 } else { 1..2 } {
+            for off in 1..=n {
+                let idx = (start + off) % n;
+                let t = &self.tasks[idx];
+                let allowed = match t.pinned {
+                    Some(p) => p == c,
+                    None => c == 0 || aps_allowed,
+                };
+                if t.state == State::Runnable
+                    && !t.idle
+                    && allowed
+                    && (!t.running || idx == cur)
+                    && !(frozen && t.space.id != 0)
+                    && !busy.contains(t.space.id)
+                    && (round == 1 || t.home == NO_HOME || t.home == node)
+                {
+                    if numa && t.home != NO_HOME && idx != cur {
+                        if t.home == node {
+                            NUMA_LOCAL.fetch_add(1, Ordering::Relaxed);
+                        } else {
+                            NUMA_REMOTE.fetch_add(1, Ordering::Relaxed);
+                        }
+                    }
+                    return idx;
+                }
             }
         }
         if self.idle_of[c] != NO_TASK {
@@ -452,6 +475,23 @@ static RING3_TICKS: [AtomicU64; MAX_CPUS] = [const { AtomicU64::new(0) }; MAX_CP
 static SYSCALLS: [AtomicU64; MAX_CPUS] = [const { AtomicU64::new(0) }; MAX_CPUS];
 static KERNEL_RUNS: [AtomicU64; MAX_CPUS] = [const { AtomicU64::new(0) }; MAX_CPUS];
 static MIGRATIONS: AtomicU64 = AtomicU64::new(0);
+/// NUMA: user tasks picked on a CPU of their home node / of another node.
+static NUMA_LOCAL: AtomicU64 = AtomicU64::new(0);
+static NUMA_REMOTE: AtomicU64 = AtomicU64::new(0);
+/// Home node of the task each CPU runs (the frame allocator reads it).
+static CPU_HOME: [core::sync::atomic::AtomicU8; MAX_CPUS] = [const { core::sync::atomic::AtomicU8::new(NO_HOME) }; MAX_CPUS];
+
+/// NUMA node frames should come from on CPU `c`: the running task's home,
+/// `None` for a kernel task (then the CPU's own node).
+pub fn cpu_home(c: usize) -> Option<usize> {
+    let h = CPU_HOME.get(c)?.load(Ordering::Relaxed);
+    (h != NO_HOME).then_some(h as usize)
+}
+
+/// (user tasks picked on their home node, picked elsewhere).
+pub fn numa_picks() -> (u64, u64) {
+    (NUMA_LOCAL.load(Ordering::Relaxed), NUMA_REMOTE.load(Ordering::Relaxed))
+}
 
 /// Enable or disable timer-driven preemption of kernel code. Cooperative
 /// `yield_now` always works regardless.
@@ -670,13 +710,19 @@ pub fn ensure_main_user_thread() {
 /// Spawn a ring-3 user thread that enters `rip(arg)` on `user_stack_top` in
 /// the current process. Returns its thread id.
 pub fn spawn_user_thread(rip: u64, arg: u64, user_stack_top: u64) -> u64 {
-    let space = with_current(|t| t.space);
-    spawn_ring3("uthread", user_thread_body, (rip, arg, user_stack_top), space)
+    let (space, home) = with_current(|t| (t.space, t.home));
+    spawn_ring3("uthread", user_thread_body, (rip, arg, user_stack_top), space, home)
+}
+
+/// Home node of a new process: the spawning CPU's (its image was just
+/// loaded there, so its first frames are that node's).
+fn new_process_home() -> u8 {
+    if crate::numa::active() { crate::numa::current_node() as u8 } else { NO_HOME }
 }
 
 /// Spawn a task that enters ring 3 at `params` = (rip, arg, user_stack_top) in
 /// `space`, with its own kernel task stack and SYSCALL/interrupt stack.
-fn spawn_ring3(name: &'static str, body: fn(), params: (u64, u64, u64), space: aspace::Space) -> u64 {
+fn spawn_ring3(name: &'static str, body: fn(), params: (u64, u64, u64), space: aspace::Space, home: u8) -> u64 {
     let kstack = alloc::vec![0u8; STACK_SIZE].into_boxed_slice();
     let sys_stack = alloc::vec![0u8; SYS_STACK_SIZE].into_boxed_slice();
     let sys_top = (sys_stack.as_ptr() as u64 + sys_stack.len() as u64) & !0xF;
@@ -685,6 +731,7 @@ fn spawn_ring3(name: &'static str, body: fn(), params: (u64, u64, u64), space: a
     t.user = Some(UserThread { params: Some(params), _sys_stack: Some(sys_stack) });
     t.ctx = CpuCtx { sys_kstack_top: sys_top, kctx: 0, user_active: false };
     t.space = space;
+    t.home = if home == NO_HOME { new_process_home() } else { home };
     let idx = push_task(t);
     crate::smp::wake_others();
     interrupts::without_interrupts(|| SCHEDULER.lock().as_ref().map(|s| s.tasks[idx].id).unwrap_or(0))
@@ -703,7 +750,7 @@ fn process_body() {
 
 /// Start a ring-3 process (its space already loaded). Returns the task id.
 pub fn spawn_process(entry: u64, user_stack_top: u64, space: aspace::Space) -> u64 {
-    spawn_ring3("app", process_body, (entry, 0, user_stack_top), space)
+    spawn_ring3("app", process_body, (entry, 0, user_stack_top), space, new_process_home())
 }
 
 /// Move the current task back to the kernel address space (so its own space
@@ -1326,6 +1373,7 @@ fn switch_with(before: impl FnOnce(&mut Scheduler)) -> bool {
                     gdt::set_rsp0_on(c, n.ctx.sys_kstack_top);
                     aspace::install(n.space);
                     CPU_BKL[c].store(n.bkl, Ordering::Relaxed);
+                    CPU_HOME[c].store(n.home, Ordering::Relaxed);
                     CPU_USER_SYSCALL[c].store(n.in_user_syscall, Ordering::Relaxed);
                     IDLE[c].store(n.idle, Ordering::Relaxed);
                     RUNNING_USER[c].store(n.user.is_some(), Ordering::Relaxed);

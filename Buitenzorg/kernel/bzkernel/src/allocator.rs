@@ -1,5 +1,6 @@
 //! Kernel heap (linked-list allocator) so `alloc` types work in ring 0.
 
+use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use linked_list_allocator::LockedHeap;
 
 use crate::arch::paging::{self, Flags};
@@ -63,7 +64,113 @@ pub fn grow_for_screen(w: usize, h: usize) -> Result<(), &'static str> {
 }
 
 #[global_allocator]
+static GLOBAL: NodeAware = NodeAware;
+
+/// The boot heap: every allocation until the NUMA layout is known, and the
+/// fallback when a node's own heap is full.
 static ALLOCATOR: LockedHeap = LockedHeap::empty();
+
+/// Per-node heaps (NUMA): node `k`'s heap is backed by frames of node `k`
+/// and lives at `NODE_HEAP_BASE + k * NODE_HEAP_STRIDE`, inside the same
+/// top-level page-table entry as the boot heap (so CPUs whose top level was
+/// copied before these existed still see them).
+const MAX_NODE_HEAPS: usize = crate::numa::MAX_NODES;
+const NODE_HEAP_BASE: u64 = HEAP_START + (64 << 30);
+const NODE_HEAP_STRIDE: u64 = 8 << 30;
+static NODE_HEAPS: [LockedHeap; MAX_NODE_HEAPS] = [const { LockedHeap::empty() }; MAX_NODE_HEAPS];
+static NODE_HEAP_SIZE: [AtomicU64; MAX_NODE_HEAPS] = [const { AtomicU64::new(0) }; MAX_NODE_HEAPS];
+static NODE_HEAP_COUNT: AtomicUsize = AtomicUsize::new(0);
+static NODE_HITS: [AtomicU64; MAX_NODE_HEAPS] = [const { AtomicU64::new(0) }; MAX_NODE_HEAPS];
+static NODE_SPILLS: AtomicU64 = AtomicU64::new(0);
+
+struct NodeAware;
+
+fn node_heap_of(addr: u64) -> Option<usize> {
+    let n = NODE_HEAP_COUNT.load(Ordering::Acquire);
+    if addr < NODE_HEAP_BASE || n == 0 {
+        return None;
+    }
+    let k = ((addr - NODE_HEAP_BASE) / NODE_HEAP_STRIDE) as usize;
+    (k < n && addr - (NODE_HEAP_BASE + k as u64 * NODE_HEAP_STRIDE) < NODE_HEAP_SIZE[k].load(Ordering::Relaxed)).then_some(k)
+}
+
+unsafe impl core::alloc::GlobalAlloc for NodeAware {
+    unsafe fn alloc(&self, layout: core::alloc::Layout) -> *mut u8 {
+        let n = NODE_HEAP_COUNT.load(Ordering::Acquire);
+        if n > 0 {
+            let node = crate::numa::current_node();
+            if node < n {
+                if let Ok(p) = NODE_HEAPS[node].lock().allocate_first_fit(layout) {
+                    NODE_HITS[node].fetch_add(1, Ordering::Relaxed);
+                    return p.as_ptr();
+                }
+                NODE_SPILLS.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        unsafe { core::alloc::GlobalAlloc::alloc(&ALLOCATOR, layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: core::alloc::Layout) {
+        match node_heap_of(ptr as u64) {
+            Some(k) => unsafe { NODE_HEAPS[k].lock().deallocate(core::ptr::NonNull::new_unchecked(ptr), layout) },
+            None => unsafe { core::alloc::GlobalAlloc::dealloc(&ALLOCATOR, ptr, layout) },
+        }
+    }
+}
+
+/// Give every NUMA node its own heap (called once, after `numa::install`
+/// found more than one node): `per_node` bytes each, backed by that node's
+/// frames. Allocations then come from the running CPU's node; a full node
+/// heap spills into the boot heap. Returns the number of node heaps.
+pub fn init_node_heaps(per_node: u64) -> usize {
+    let nodes = crate::numa::nodes();
+    if nodes < 2 || NODE_HEAP_COUNT.load(Ordering::Acquire) != 0 {
+        return 0;
+    }
+    const KERNEL_DATA: Flags = Flags { write: true, user: false, exec: false };
+    let pages = (per_node.min(NODE_HEAP_STRIDE) / 4096).max(16);
+    let mut made = 0;
+    for k in 0..nodes.min(MAX_NODE_HEAPS) {
+        let base = NODE_HEAP_BASE + k as u64 * NODE_HEAP_STRIDE;
+        let ok = memory::with_ctx(|ctx| {
+            for p in 0..pages {
+                let Some(frame) = ctx.frames.alloc_on(k, false) else { return false };
+                if paging::map(&mut ctx.mapper, &mut ctx.frames, base + p * 4096, frame, KERNEL_DATA).is_err() {
+                    return false;
+                }
+            }
+            true
+        });
+        if !ok {
+            break;
+        }
+        unsafe { NODE_HEAPS[k].lock().init(base as *mut u8, (pages * 4096) as usize) };
+        NODE_HEAP_SIZE[k].store(pages * 4096, Ordering::Relaxed);
+        made += 1;
+    }
+    // only with a heap on every node: a CPU must find its own at index node
+    if made == nodes {
+        NODE_HEAP_COUNT.store(made, Ordering::Release);
+    }
+    made
+}
+
+/// Per node heap: (used, size, allocations served); and the spill count.
+pub fn node_heap_stats() -> (alloc::vec::Vec<(usize, usize, u64)>, u64) {
+    let n = NODE_HEAP_COUNT.load(Ordering::Acquire);
+    let v = (0..n)
+        .map(|k| {
+            let h = NODE_HEAPS[k].lock();
+            (h.used(), h.size(), NODE_HITS[k].load(Ordering::Relaxed))
+        })
+        .collect();
+    (v, NODE_SPILLS.load(Ordering::Relaxed))
+}
+
+/// The node heap an address lies in (self-test).
+pub fn heap_node_of(addr: u64) -> Option<usize> {
+    node_heap_of(addr)
+}
 
 /// Map the heap's pages (kernel-only, read/write, not executable) through the
 /// paging context and hand the range to the allocator.

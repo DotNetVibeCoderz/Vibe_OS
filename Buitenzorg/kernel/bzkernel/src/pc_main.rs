@@ -1317,11 +1317,6 @@ fn nalar_demo() {
         model::GALLERY.len(),
         model::GALLERY.iter().filter(|m| model::is_pulled(m.id)).count()
     );
-    // Demonstrate pulling a model from the Hugging Face-style gallery.
-    match model::pull("TinyLlama/TinyLlama-1.1B") {
-        Ok(m) => println!("[nalar] pulled {} ({} MB)", m.id, m.size_mb),
-        Err(e) => println!("[nalar] pull: {}", e),
-    }
     if !text.is_empty() && edges > 0 {
         println!("[kernel] MILESTONE: AI OK (LLM lokal + CV + GenAI + Model Manager)");
     }

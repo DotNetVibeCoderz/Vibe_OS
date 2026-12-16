@@ -13,6 +13,35 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Graphics, text, AI, NUMA and the runtime (2026-12-16)
+
+#### Added
+
+- **SkiaSharp and System.Drawing leftovers.** Boolean path operations
+  (`SKPath.Op`, `Simplify`, `SKPathOpBuilder`), every path effect, Perlin
+  noise, `SKRuntimeEffect` (SkSL run on the CPU), PDF documents
+  (`SKDocument.CreatePdf`, pages as pictures), exact region iterators, and
+  `Bitmap.LockBits` / `UnlockBits`.
+- **Full bidirectional text.** Right-to-left text inside a word and the
+  direction-control characters (marks, embeddings, overrides, isolates)
+  follow the Unicode bidi algorithm.
+- **Quantized language models.** Q8_0 and Q4_0 weights stay quantized in
+  memory and are multiplied block by block: stories15M Q4_0 needs ~17.5 MiB.
+- **Downloading models.** `bz model pull ID` downloads a gallery model in the
+  background, `bz model list` shows its state, the SHA-256 is checked, and
+  `llm ID` runs it. `bz model remove` deletes it.
+- **NUMA-aware scheduling and a kernel heap per node.** A task prefers CPUs
+  of its home node; kernel allocations come from the current node's heap.
+- **The C# JIT on ARM64 and RISC-V** for small integer methods (leaf
+  methods); everything else stays interpreted.
+- **`System.Reflection.Emit`.** `DynamicMethod` and `ILGenerator` build and
+  run methods at run time, exception blocks included.
+
+#### Not yet
+
+- A C# compiler inside the OS, `AssemblyBuilder`/`TypeBuilder`, and Intel
+  and virgl compute backends.
+
 ### SMP, the C# JIT and Qur'an text (2026-12-15)
 
 #### Added
