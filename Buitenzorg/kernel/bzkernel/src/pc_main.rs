@@ -42,6 +42,7 @@ mod ext4;
 mod ntfs;
 mod iso9660;
 mod udf;
+mod bootmgr;
 mod journal;
 mod framebuffer;
 mod gfx;
@@ -2154,6 +2155,10 @@ fn dahan_demo() {
     match fs::self_test() {
         Ok(s) => println!("[kernel] MILESTONE: FILESYSTEMS OK ({})", s),
         Err(e) => println!("[kernel] filesystem self-test FAILED: {}", e),
+    }
+    match bootmgr::self_test() {
+        Ok(s) => println!("[kernel] MILESTONE: BOOT MANAGER OK ({})", s),
+        Err(e) => println!("[kernel] boot manager self-test FAILED: {}", e),
     }
     match vfs::folder_self_test("/ram") {
         Ok(s) => println!("[kernel] MILESTONE: FOLDERS OK ({})", s),

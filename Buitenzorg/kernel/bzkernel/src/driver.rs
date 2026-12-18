@@ -35,6 +35,10 @@ pub trait BlockDevice: Send {
     fn write_data(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
         self.write_sector(lba, buf)
     }
+    /// The GPT partition GUID when this device is one partition of a GPT disk.
+    fn partition_guid(&self) -> Option<[u8; 16]> {
+        None
+    }
 }
 
 static BLOCK_DEVICES: Mutex<Vec<Box<dyn BlockDevice>>> = Mutex::new(Vec::new());

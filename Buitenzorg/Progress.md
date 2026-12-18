@@ -50,7 +50,7 @@
 - [x] Load kernel + page table + handoff (BootInfo)
 - [x] Boot dari NVMe / SATA-AHCI / IDE-PATA / USB (teruji QEMU)
 - [x] Boot logo ASCII Art
-- [ ] Boot manager multi-OS · [x] boot hardware nyata — *Raspberry Pi 4 fisik ✓; PC fisik ✓ (Dell Latitude 7290, UEFI dari USB, 2026-11-05); Hyper-V/VirtualBox/VMware nyata belum diuji (panduan `docs/install-hardware.md`)*
+- [x] Boot manager multi-OS *(2026-12-19: `boot scan/apply` → menu Limine, chainload diuji di QEMU+OVMF; hanya image Limine UEFI; belum di PC ber-Windows/Linux — `docs/boot-manager.md`)* · [x] boot hardware nyata — *Raspberry Pi 4 fisik ✓; PC fisik ✓ (Dell Latitude 7290, UEFI dari USB, 2026-11-05); Hyper-V/VirtualBox/VMware nyata belum diuji (panduan `docs/install-hardware.md`)*
 
 ### ⚙️ Kernel Core
 - [x] Serial/VGA + framebuffer console + panic handler

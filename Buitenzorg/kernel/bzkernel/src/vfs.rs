@@ -272,6 +272,12 @@ pub fn mounts() -> Vec<String> {
     MOUNTS.lock().iter().map(|m| format!("/{}", m.name)).collect()
 }
 
+/// The GPT partition GUID of mount `/name` (None: not a GPT partition).
+pub fn partition_guid(name: &str) -> Option<[u8; 16]> {
+    let name = name.trim_start_matches('/');
+    MOUNTS.lock().iter().find(|m| m.name == name).and_then(|m| m.device.partition_guid())
+}
+
 /// Folders end to end on the mount `base` ("/ram", "/disk"): nested
 /// mkdir, a sub-folder that outgrows its first cluster, read-back, move a
 /// file up a level, rename a folder, refuse to delete a non-empty folder,

@@ -980,6 +980,13 @@ fn main() {
         Err(e) => panic!("limine image: {e}"),
     }
 
+    // The boot manager's test disk: "another OS" (userland/efi/otheros.rs,
+    // a tiny UEFI program) where Windows keeps its loader, on a GPT disk.
+    match otheros_disk(&out_dir) {
+        Some(p) => println!("cargo:rustc-env=OTHEROS_IMAGE={}", p.display()),
+        None => println!("cargo:rustc-env=OTHEROS_IMAGE="),
+    }
+
     // Multi-arch M3: the ARM64 kernel (built separately for
     // aarch64-unknown-none-softfloat by scripts/build-arm64.*) on a Limine
     // image for QEMU `virt` + UEFI (AAVMF/edk2). Optional.
@@ -1276,6 +1283,97 @@ fn clr_assemblies() -> Vec<(String, Vec<u8>)> {
         }
     }
     out
+}
+
+/// A 34 MiB GPT disk: protective MBR, primary and backup headers with their
+/// CRCs, one EFI System Partition (FAT, LBA 2048) holding the test program
+/// as `EFI/Microsoft/Boot/bootmgfw.efi`. The partition GUID is fixed
+/// (b2e00000-0000-4000-8000-0000000000b0) so the test knows it. None when
+/// the UEFI target is not installed.
+fn otheros_disk(out_dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    use std::io::{Seek, SeekFrom, Write};
+    let src = manifest_dir().join("..").join("..").join("userland").join("efi").join("otheros.rs");
+    println!("cargo:rerun-if-changed={}", src.display());
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+    let efi = out_dir.join("otheros.efi");
+    let ok = std::process::Command::new(&rustc)
+        .args(["--edition", "2021", "--target", "x86_64-unknown-uefi", "-C", "panic=abort", "-C", "opt-level=s", "-o"])
+        .arg(&efi)
+        .arg(&src)
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .status()
+        .map_or(false, |s| s.success());
+    let Some(app) = ok.then(|| std::fs::read(&efi).ok()).flatten() else {
+        println!("cargo:warning=the boot manager's test program needs the x86_64-unknown-uefi target -- no otheros-gpt.img");
+        return None;
+    };
+    const SECTORS: u64 = 34 * 2048;
+    const FIRST: u64 = 2048;
+    const LAST: u64 = SECTORS - 34; // the backup table + header after it
+    let path = out_dir.join("otheros-gpt.img");
+    let mut f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&path).ok()?;
+    f.set_len(SECTORS * 512).ok()?;
+    // the ESP's FAT volume, made in a file of its own and copied in
+    let part_path = out_dir.join("otheros-esp.part");
+    {
+        let mut part = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&part_path).ok()?;
+        part.set_len((LAST + 1 - FIRST) * 512).ok()?;
+        fatfs::format_volume(&mut part, fatfs::FormatVolumeOptions::new().volume_label(*b"OTHER OS   ")).ok()?;
+        let fs = fatfs::FileSystem::new(&mut part, fatfs::FsOptions::new()).ok()?;
+        let boot = fs.root_dir().create_dir("EFI").ok()?.create_dir("Microsoft").ok()?.create_dir("Boot").ok()?;
+        boot.create_file("bootmgfw.efi").ok()?.write_all(&app).ok()?;
+    }
+    let esp = std::fs::read(&part_path).ok()?;
+    let _ = std::fs::remove_file(&part_path);
+    f.seek(SeekFrom::Start(FIRST * 512)).ok()?;
+    f.write_all(&esp).ok()?;
+    // protective MBR
+    let mut mbr = [0u8; 512];
+    mbr[0x1BE + 4] = 0xEE;
+    mbr[0x1BE + 8..0x1BE + 12].copy_from_slice(&1u32.to_le_bytes());
+    mbr[0x1BE + 12..0x1BE + 16].copy_from_slice(&((SECTORS - 1) as u32).to_le_bytes());
+    mbr[510] = 0x55;
+    mbr[511] = 0xAA;
+    // one entry: type ESP, unique GUID, LBAs
+    let mut entries = vec![0u8; 128 * 128];
+    entries[..16].copy_from_slice(&[0x28, 0x73, 0x2a, 0xc1, 0x1f, 0xf8, 0xd2, 0x11, 0xba, 0x4b, 0x00, 0xa0, 0xc9, 0x3e, 0xc9, 0x3b]);
+    entries[16..32].copy_from_slice(&[0x00, 0x00, 0xe0, 0xb2, 0x00, 0x00, 0x00, 0x40, 0x80, 0, 0, 0, 0, 0, 0, 0xb0]);
+    entries[32..40].copy_from_slice(&FIRST.to_le_bytes());
+    entries[40..48].copy_from_slice(&LAST.to_le_bytes());
+    for (i, c) in "EFI system partition".encode_utf16().enumerate() {
+        entries[56 + 2 * i..58 + 2 * i].copy_from_slice(&c.to_le_bytes());
+    }
+    let entries_crc = crc32(&entries);
+    let header = |me: u64, other: u64, table: u64| -> [u8; 512] {
+        let mut h = [0u8; 512];
+        h[..8].copy_from_slice(b"EFI PART");
+        h[8..12].copy_from_slice(&0x0001_0000u32.to_le_bytes());
+        h[12..16].copy_from_slice(&92u32.to_le_bytes());
+        h[24..32].copy_from_slice(&me.to_le_bytes());
+        h[32..40].copy_from_slice(&other.to_le_bytes());
+        h[40..48].copy_from_slice(&34u64.to_le_bytes());
+        h[48..56].copy_from_slice(&(SECTORS - 34).to_le_bytes());
+        h[56..72].copy_from_slice(&[0x42, 0x5a, 0x4f, 0x54, 0x48, 0x45, 0x52, 0x4f, 0x53, 0x44, 0x49, 0x53, 0x4b, 0x00, 0x00, 0x01]);
+        h[72..80].copy_from_slice(&table.to_le_bytes());
+        h[80..84].copy_from_slice(&128u32.to_le_bytes());
+        h[84..88].copy_from_slice(&128u32.to_le_bytes());
+        h[88..92].copy_from_slice(&entries_crc.to_le_bytes());
+        let c = crc32(&h[..92]);
+        h[16..20].copy_from_slice(&c.to_le_bytes());
+        h
+    };
+    let primary = header(1, SECTORS - 1, 2);
+    let backup = header(SECTORS - 1, 1, SECTORS - 33);
+    let mut put = |lba: u64, bytes: &[u8]| -> Option<()> {
+        f.seek(SeekFrom::Start(lba * 512)).ok()?;
+        f.write_all(bytes).ok()
+    };
+    put(0, &mbr)?;
+    put(1, &primary)?;
+    put(2, &entries)?;
+    put(SECTORS - 33, &entries)?;
+    put(SECTORS - 1, &backup)?;
+    Some(path)
 }
 
 fn crc32(data: &[u8]) -> u32 {

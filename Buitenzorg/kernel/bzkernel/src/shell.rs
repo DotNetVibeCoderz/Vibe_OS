@@ -137,7 +137,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
-    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
 ];
@@ -1291,6 +1291,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             (vec![format!("{} jendela ditutup", n)], Effect::Redraw)
         }
         "tile" | "susun" => (tile_cmd(&args), Effect::Redraw),
+        "boot" => (crate::bootmgr::command(&args), Effect::None),
         "cpu" | "cpus" => (cpu_cmd(args.first().copied()), Effect::None),
         "kill" => (kill_cmd(args.first().copied()), Effect::Redraw),
         "jobs" => (crate::terminal::jobs_cmd(), Effect::None),
@@ -1615,6 +1616,7 @@ fn help_lines() -> Vec<String> {
      "  settings                    tampilkan pengaturan (personalization)",
      "  ws [1-4]          pindah virtual desktop",
      "  tile|susun        susun jendela desktop ini berdampingan",
+     "  boot [scan|apply|clear|timeout N|default N]  menu boot: sistem lain (Windows, Linux) di disk lain",
      "  tile on|off|toggle  mode ubin (tiling) di desktop ini; tile ratio N, tile master",
      "  tutup|closeall    tutup semua jendela desktop ini (kecuali terminal)",
      "  run <app> [arg..] jalankan app sebagai proses (xox, paint, taskmgr)",

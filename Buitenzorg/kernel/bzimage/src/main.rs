@@ -20,6 +20,7 @@ const BIOS_IMAGE: &str = env!("BIOS_IMAGE");
 /// The same kernel booted by Limine under UEFI; empty when the Limine
 /// binaries were not fetched at build time (scripts/fetch-limine.*).
 const LIMINE_IMAGE: &str = env!("LIMINE_IMAGE");
+const OTHEROS_IMAGE: &str = env!("OTHEROS_IMAGE");
 /// The ARM64 kernel on a Limine UEFI image (empty unless it was built).
 const ARM64_IMAGE: &str = env!("ARM64_IMAGE");
 /// The RISC-V kernel on a Limine UEFI image (empty unless it was built).
@@ -53,6 +54,11 @@ fn main() {
             let limine = dir.join("buitenzorg-limine-uefi.img");
             std::fs::copy(LIMINE_IMAGE, &limine).expect("copy limine image");
             println!("Limine (UEFI) image: {}", limine.display());
+        }
+        if !OTHEROS_IMAGE.is_empty() {
+            let other = dir.join("otheros-gpt.img");
+            std::fs::copy(OTHEROS_IMAGE, &other).expect("copy the boot manager test disk");
+            println!("boot manager test disk (another OS on GPT): {}", other.display());
         }
         if !ARM64_IMAGE.is_empty() {
             let arm = dir.join("buitenzorg-arm64.img");

@@ -532,7 +532,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [x] Boot dari **SATA/AHCI** — *teruji QEMU; `/disk` lewat driver native*
 - [x] Boot dari **IDE/PATA** — *teruji QEMU*
 - [x] Boot dari **USB** — *teruji QEMU (usb-storage di xHCI, BIOS dan UEFI); `/disk` lewat driver native*
-- [ ] Boot manager (multi-OS)
+- [x] Boot manager (multi-OS) — *2026-12-19: `boot scan/apply` menulis Windows/Ubuntu/Debian/Fedora/openSUSE/Mint/systemd-boot/GRUB/rEFInd dari partisi GPT disk lain ke menu Limine (`protocol: efi`, `guid(...)`); hanya image UEFI Limine; diuji di QEMU+OVMF (smoke `[bootmgr]` chainload sungguhan), belum di PC dengan Windows/Linux terpasang — `docs/boot-manager.md`*
 - [x] Boot logo ASCII Art 'Buitenzorg OS' yang keren
 
 ### ⚙️ Kernel Core (v0.1–0.2)

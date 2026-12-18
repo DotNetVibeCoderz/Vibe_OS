@@ -225,6 +225,9 @@ pub fn root_entry() -> DirEntry {
 pub struct Partition {
     pub start: u64,
     pub sectors: u64,
+    /// A GPT partition's unique GUID (on-disk byte order), for the boot
+    /// manager's `guid(...)` paths; None on an MBR.
+    pub guid: Option<[u8; 16]>,
 }
 
 /// The partitions of a disk from its MBR (or GPT behind a protective MBR).
@@ -246,7 +249,7 @@ fn logical_partitions(dev: &mut dyn BlockDevice, base: u64, total: u64, out: &mu
         let (kind, rel, count) = (sector[0x1BE + 4], le32(&sector, 0x1BE + 8) as u64, le32(&sector, 0x1BE + 12) as u64);
         if kind != 0 && rel > 0 && ebr + rel < total {
             let start = ebr + rel;
-            out.push(Partition { start, sectors: count.min(total - start) });
+            out.push(Partition { start, sectors: count.min(total - start), guid: None });
         }
         let (next_kind, next) = (sector[0x1CE + 4], le32(&sector, 0x1CE + 8) as u64);
         if !matches!(next_kind, 0x05 | 0x0F | 0x85) || next == 0 {
@@ -292,7 +295,7 @@ pub fn partitions(dev: &mut dyn BlockDevice) -> Vec<Partition> {
             // primary ones, in chain order (after the table is read)
             0x05 | 0x0F | 0x85 if start > 0 && start < total => extended.push(start),
             0x05 | 0x0F | 0x85 => {}
-            _ if start > 0 && start < total => out.push(Partition { start, sectors: count.min(total - start) }),
+            _ if start > 0 && start < total => out.push(Partition { start, sectors: count.min(total - start), guid: None }),
             _ => {}
         }
     }
@@ -318,7 +321,9 @@ pub fn partitions(dev: &mut dyn BlockDevice) -> Vec<Partition> {
                         let first = le64(&sector, off + 32);
                         let end = le64(&sector, off + 40);
                         if first > 0 && first < total && end >= first {
-                            out.push(Partition { start: first, sectors: (end - first + 1).min(total - first) });
+                            let mut guid = [0u8; 16];
+                            guid.copy_from_slice(&sector[off + 16..off + 32]);
+                            out.push(Partition { start: first, sectors: (end - first + 1).min(total - first), guid: Some(guid) });
                         }
                     }
                 }
@@ -377,9 +382,13 @@ pub struct Slice {
     pub start: u64,
     pub sectors: u64,
     pub label: String,
+    pub guid: Option<[u8; 16]>,
 }
 
 impl BlockDevice for Slice {
+    fn partition_guid(&self) -> Option<[u8; 16]> {
+        self.guid
+    }
     fn name(&self) -> String {
         self.label.clone()
     }
@@ -419,7 +428,7 @@ pub fn split(dev: Box<dyn BlockDevice>) -> Vec<(Box<dyn BlockDevice>, Box<dyn Fi
     let total = dev.sector_count();
     let disk = Arc::new(Mutex::new(dev));
     let parts = partitions(disk.lock().as_mut());
-    let parts = if parts.is_empty() { vec![Partition { start: 0, sectors: total }] } else { parts };
+    let parts = if parts.is_empty() { vec![Partition { start: 0, sectors: total, guid: None }] } else { parts };
     let mut out = Vec::new();
     for (i, p) in parts.iter().enumerate() {
         let mut slice: Box<dyn BlockDevice> = Box::new(Slice {
@@ -427,6 +436,7 @@ pub fn split(dev: Box<dyn BlockDevice>) -> Vec<(Box<dyn BlockDevice>, Box<dyn Fi
             start: p.start,
             sectors: p.sectors,
             label: alloc::format!("{} part {}", name, i + 1),
+            guid: p.guid,
         });
         if let Ok(fs) = probe_at(slice.as_mut(), 0) {
             out.push((slice, fs));
