@@ -5,7 +5,7 @@ second disk, take the images back as a tar on a third, and write them as
 sparse files (BZSPARSE, zlib-compressed) to kernel/bzkernel/testdata/fs/*.SPZ,
 which bzimage inflates onto /disk/FSTEST/*.SPI.
 
-    python -I scripts/make-fs-test-images.py [NAME ...]   (e.g. NTFSC EXT4J UDF)
+    python -I scripts/make-fs-test-images.py [NAME ...]   (e.g. NTFSC EXT4J UDF UDFRW UDFVAT UDF250)
 
 Needs QEMU (env QEMU or C:\\Program Files\\qemu) and network access (the ISO,
 then Alpine's package mirror inside the VM). Work files go to
@@ -50,7 +50,7 @@ with tarfile.open(fileobj=payload, mode="w", format=tarfile.GNU_FORMAT) as t:
 raw = payload.getvalue()
 raw += b"\0" * (-len(raw) % (1 << 20) + (1 << 20))
 open(os.path.join(d, "payload.img"), "wb").write(raw)
-open(os.path.join(d, "out.img"), "wb").write(b"\0" * (64 << 20))
+open(os.path.join(d, "out.img"), "wb").write(b"\0" * (160 << 20))
 
 script = r"""
 ifconfig eth0 up; udhcpc -i eth0 -q
@@ -72,6 +72,9 @@ sync; echo 0 > /proc/sys/vm/dirty_writeback_centisecs; echo 360000 > /proc/sys/v
 truncate -s 8M ext4j.img && mkfs.ext4 -q -b 4096 -L BZEXT4J ext4j.img && mount -o loop,data=journal,commit=600 ext4j.img /m && cp -r /p/. /m/ && dd if=/dev/zero of=/m/jarang.bin bs=1 count=0 seek=1048576 2>/dev/null && printf AKHIR >> /m/jarang.bin && find /m -exec sync {} + && cp ext4j.img ext4j.snap && umount /m && mv ext4j.snap ext4j.img && echo 500 > /proc/sys/vm/dirty_writeback_centisecs
 debugfs -R "ls /" ext4j.img 2>/dev/null | head -5; dumpe2fs -h ext4j.img 2>/dev/null | grep -i "features"
 truncate -s 8M udf.img && mkudffs --media-type=hd --label=BZUDF udf.img >/dev/null && mount -o loop -t udf udf.img /m && fill && umount /m || echo NO-UDF
+truncate -s 16M udfrw.img && mkudffs --media-type=cdrw --label=BZUDFRW udfrw.img >/dev/null && mount -o loop -t udf udfrw.img /m && fill && umount /m || echo NO-UDFRW
+truncate -s 16M udfvat.img && mkudffs --media-type=cdr --label=BZUDFVAT udfvat.img > vat.txt && V=$(sed -n 's/vatblock=//p' vat.txt) && truncate -s $(( (V + 1) * 2048 )) udfvat.img || echo NO-UDFVAT
+truncate -s 16M udf250.img && mkudffs --media-type=bdr --udfrev=0x0250 --label=BZUDF250 udf250.img > m.txt && V=$(sed -n 's/vatblock=//p' m.txt) && truncate -s $(( (V + 1) * 2048 )) udf250.img && mount -o loop -t udf udf250.img /m && mount | grep ' /m ' && umount /m || echo NO-UDF250
 xorriso -as mkisofs -quiet -J -R -V BZISO -o iso.img /p
 xorriso -as mkisofs -quiet -R -V BZRR -o rr.img /p
 fsck.exfat -n exfat.img; e2fsck -fn ext4.img; e2fsck -fn ext2.img

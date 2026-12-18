@@ -639,6 +639,46 @@ pub fn self_test() -> Result<String, &'static str> {
         }
         done.push(kind);
     }
+    // UDF partition maps beyond type 1. Linux's mkudffs made UDFRW (CD-RW:
+    // sparable, filled by Linux) and the VAT discs (CD-R; BD-R as UDF 2.50:
+    // empty, Linux cannot write a VAT); scripts/make-udf-test-images.py made
+    // UDFSPR (UDFRW with a packet moved by the sparing table) and UDFMETA
+    // (the UDF image with its entries in a UDF 2.50 metadata partition).
+    for (file, want, label, full) in [
+        ("UDFRW.SPI", "sparable", "BZUDFRW", true),
+        ("UDFSPR.SPI", "sparable", "BZUDFRW", true),
+        ("UDFMETA.SPI", "physical+metadata", "BZUDF", true),
+        ("UDFVAT.SPI", "physical+virtual", "BZUDFVAT", false),
+        ("UDF250.SPI", "physical+virtual", "BZUDF250", false),
+    ] {
+        let raw = crate::vfs::read(&alloc::format!("/disk/FSTEST/{}", file)).map_err(|_| "a test image is missing from /disk/FSTEST")?;
+        let mut disk = RamDisk::from_sparse(file, &raw)?;
+        drop(raw);
+        let udf = crate::udf::Udf::open(&mut disk, 0).map_err(|e| {
+            crate::println!("[fs] {}: {}", file, e);
+            "a UDF image with a sparable / virtual / metadata partition did not open"
+        })?;
+        let (spared, vat) = udf.map_detail();
+        crate::println!("[fs] {}: maps {}, {} packet(s) spared, {} VAT entries", file, udf.maps(), spared, vat);
+        if udf.maps() != want || udf.label().as_deref() != Some(label) {
+            return Err("a UDF image went through the wrong partition maps");
+        }
+        if file == "UDFSPR.SPI" && spared != 1 {
+            return Err("UDF: the sparing table of UDFSPR moves no packet");
+        }
+        if full {
+            if let Err(e) = check_contents(&udf, &mut disk) {
+                crate::println!("[fs] UDF ({}): {}", file, e);
+                return Err(e);
+            }
+        } else if vat == 0 || !udf.list(&mut disk, "")?.is_empty() {
+            return Err("UDF: a VAT disc's root does not read (empty)");
+        }
+        if probe(&mut disk)?.kind_name() != "UDF" {
+            return Err("UDF: the probe does not take a sparable / VAT / metadata volume");
+        }
+    }
+    done.push("UDF sparable/VAT/2.50");
     // one disk: ext2 as a primary partition at 1 MiB, then an extended
     // partition whose EBR chain holds two logical ones (exFAT, then ext2
     // again), mounted through the VFS as /fstest, /fstest-2 and /fstest-3

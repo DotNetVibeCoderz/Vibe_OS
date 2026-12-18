@@ -85,12 +85,23 @@ as it is. `lost+found` is hidden.
 - the file set and its file entries and extended file entries;
 - short and long allocation descriptors, and data embedded in an entry;
 - folders' File Identifier Descriptors;
-- OSTA compressed Unicode names.
+- OSTA compressed Unicode names;
+- every kind of partition map (since 2026-12-19):
+  - **physical** (type 1);
+  - **sparable** (CD-RW, DVD-RW): packets the sparing table moved after a
+    defect are read from their new place;
+  - **virtual** (CD-R, BD-R written once): the Virtual Allocation Table at
+    the end of the written area (UDF 2.00+ file type 248, and the 1.50
+    form) maps each virtual block;
+  - **metadata** (UDF 2.50 / 2.60, Blu-ray): the Metadata File -- or its
+    Mirror when it does not read -- maps the metadata partition where the
+    file entries and folders live.
 
-It is tried before ISO 9660, so a DVD carrying both shows its UDF names. It
-does not read metadata partitions (UDF 2.50+, e.g. Blu-ray), virtual or
-sparable partitions (packet-written CD-RW) or extended allocation
-descriptors.
+Every address is a partition reference plus a block. A short allocation
+descriptor refers to the partition of its entry, and a long one names its
+own. It is tried before ISO 9660, so a DVD carrying both shows its UDF
+names. It does not read extended allocation descriptors or volumes spanning
+several discs.
 
 **ISO 9660** (`iso9660.rs`). Prefers the Joliet names (Unicode, 64
 characters); without Joliet, Rock Ridge `NM` names; else plain ISO names
@@ -123,7 +134,15 @@ for every disk left at boot.
 `ntfs-3g`, `mkudffs`, `xorriso`). `NTFSC` is an NTFS volume with compression
 on for every file. `EXT4J` is an ext4 volume copied while still mounted,
 with writeback off, so its files exist only in the journal; the test
-requires that it reads *wrong* without the replay. `scripts/make-fs-test-images.py` boots Alpine Linux in
+requires that it reads *wrong* without the replay. `UDFRW` is a CD-RW
+(sparable) image Linux filled; `UDFVAT` (CD-R) and `UDF250` (BD-R, UDF 2.50)
+are VAT discs with an empty root, since Linux mounts a VAT read-only.
+`mkudffs` writes no metadata partition, so `scripts/make-udf-test-images.py`
+converts two images on the host: `UDFMETA` is the `UDF` image with every
+file entry moved behind a UDF 2.50 metadata partition (the metadata file's
+mapping is shifted, so a reader that ignores it reads the wrong blocks), and
+`UDFSPR` is `UDFRW` with the packet holding `besar.bin` spared and its old
+place zeroed. `scripts/make-fs-test-images.py` boots Alpine Linux in
 QEMU, creates them and checks them with `fsck`. They are stored compressed in
 `kernel/bzkernel/testdata/fs/*.SPZ`, and bzimage puts them on
 `/disk/FSTEST`. The test:
@@ -149,4 +168,5 @@ Not done:
 - HFS+/APFS (Mac disks). Alpine's kernel has no `hfsplus` module, so the
   test image cannot be made the way the others are;
 - Btrfs/XFS;
-- UDF 2.50 metadata partitions.
+- a UDF 2.50 disc written by another system (the metadata partition is
+  tested on a converted image only).

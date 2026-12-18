@@ -710,7 +710,8 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - kompresi NTFS (LZNT1);
   - **UDF** baca (`udf.rs`).
   - Image uji baru dari alat Linux: `NTFSC`, `EXT4J` (hanya benar setelah replay — kontrol negatif), `UDF`. `FILESYSTEMS OK` di boot self-test x86.
-- [ ] **Belum:** menulis NTFS/ext4, HFS+/APFS (kernel Alpine tanpa modul `hfsplus` untuk membuat image uji), partisi metadata UDF 2.50. Belum dicoba di disk fisik.
+- [x] ~~partisi metadata UDF 2.50~~ — selesai 2026-12-19: UDF kini membaca semua jenis peta partisi -- sparable (CD-RW), virtual/VAT (CD-R, BD-R), metadata (UDF 2.50/2.60). Image uji `UDFRW`/`UDFVAT`/`UDF250` dari `mkudffs`; `UDFMETA` (entri di balik partisi metadata) dan `UDFSPR` (satu paket dipindah tabel sparing) dikonversi di host oleh `scripts/make-udf-test-images.py`.
+- [ ] **Belum:** menulis NTFS/ext4, HFS+/APFS (kernel Alpine tanpa modul `hfsplus` untuk membuat image uji). Belum dicoba di disk fisik.
 
 ## 2026-12-15 — Nama berkas panjang (VFAT)
 - [x] **`fat.rs` VFAT:** slot nama panjang dibaca dan ditulis, dengan nama pendek `~N` gaya Windows, checksum, dan nama sampai 255 karakter UTF-16.
