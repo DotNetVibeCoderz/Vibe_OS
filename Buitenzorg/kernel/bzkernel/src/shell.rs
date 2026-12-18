@@ -1290,10 +1290,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             let n = crate::wm::close_workspace_windows();
             (vec![format!("{} jendela ditutup", n)], Effect::Redraw)
         }
-        "tile" | "susun" => {
-            let n = crate::wm::tile();
-            (vec![format!("{} jendela disusun", n)], Effect::Redraw)
-        }
+        "tile" | "susun" => (tile_cmd(&args), Effect::Redraw),
         "cpu" | "cpus" => (cpu_cmd(args.first().copied()), Effect::None),
         "kill" => (kill_cmd(args.first().copied()), Effect::Redraw),
         "jobs" => (crate::terminal::jobs_cmd(), Effect::None),
@@ -1618,6 +1615,7 @@ fn help_lines() -> Vec<String> {
      "  settings                    tampilkan pengaturan (personalization)",
      "  ws [1-4]          pindah virtual desktop",
      "  tile|susun        susun jendela desktop ini berdampingan",
+     "  tile on|off|toggle  mode ubin (tiling) di desktop ini; tile ratio N, tile master",
      "  tutup|closeall    tutup semua jendela desktop ini (kecuali terminal)",
      "  run <app> [arg..] jalankan app sebagai proses (xox, paint, taskmgr)",
      "  run <app>.dll     app C# managed (RustCLR), mis. 'run hellogui'",
@@ -2007,6 +2005,46 @@ fn top_cmd() -> Vec<String> {
 }
 
 /// `mixer` (the streams), `mixer PID VOLUME`.
+/// `tile` = arrange once; `tile on|off|toggle` = tiling mode for this
+/// workspace; `tile ratio N` = the master column's share; `tile master` =
+/// the focused window becomes the master; `tile status`.
+fn tile_cmd(args: &[&str]) -> Vec<String> {
+    let state = |on: bool, pct: i32| {
+        format!("mode ubin {} (master {} %)", if on { "aktif" } else { "mati" }, pct)
+    };
+    match args.first().copied() {
+        None => vec![format!("{} jendela disusun", crate::wm::tile())],
+        Some("on") | Some("nyala") => {
+            crate::wm::set_tiling(Some(true));
+            let (on, pct) = crate::wm::tiling();
+            vec![state(on, pct)]
+        }
+        Some("off") | Some("mati") => {
+            crate::wm::set_tiling(Some(false));
+            let (on, pct) = crate::wm::tiling();
+            vec![state(on, pct)]
+        }
+        Some("toggle") => {
+            crate::wm::set_tiling(None);
+            let (on, pct) = crate::wm::tiling();
+            vec![state(on, pct)]
+        }
+        Some("status") => {
+            let (on, pct) = crate::wm::tiling();
+            vec![state(on, pct)]
+        }
+        Some("ratio") | Some("rasio") => match args.get(1).and_then(|v| v.trim_end_matches('%').parse::<i32>().ok()) {
+            Some(n) => vec![format!("master {} % dari lebar", crate::wm::set_tile_ratio(n))],
+            None => vec![String::from("tile ratio: angka 20..80 (persen)")],
+        },
+        Some("master") => match crate::wm::tile_master() {
+            Some(t) => vec![format!("'{}' kini master", t)],
+            None => vec![String::from("tile master: tidak ada jendela ubin")],
+        },
+        Some(other) => vec![format!("tile: tidak dikenal '{}' (on|off|toggle|status|ratio N|master)", other)],
+    }
+}
+
 fn mixer_cmd(args: &[&str]) -> Vec<String> {
     if let [pid, vol] = args {
         let (Ok(p), Ok(v)) = (pid.parse::<u64>(), vol.parse::<u32>()) else { return vec![String::from("mixer PID VOLUME (0-100)")] };

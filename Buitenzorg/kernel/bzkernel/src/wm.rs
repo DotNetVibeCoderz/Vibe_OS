@@ -109,7 +109,7 @@ const CATEGORIES: [Category; 6] = [
 ];
 
 /// The desktop's right-click menu, as (launch-name or @action, label).
-const CTX_ITEMS: [(&str, &str); 7] = [
+const CTX_ITEMS: [(&str, &str); 8] = [
     ("msetting", "Pengaturan"),
     ("@wallpaper", "Wallpaper berikutnya"),
     ("@theme", "Ganti tema"),
@@ -117,6 +117,7 @@ const CTX_ITEMS: [(&str, &str); 7] = [
     ("mfiles", "Berkas"),
     ("mtasks", "Task Manager"),
     ("managed", "Semua aplikasi"),
+    ("@tiling", "Mode ubin (tiling)"),
 ];
 const CTX_W: i32 = 230;
 const CTX_ITEM_H: i32 = 30;
@@ -445,6 +446,34 @@ fn pack_event(kind: u64, x: i32, y: i32, buttons: u64) -> u64 {
 
 impl Window {
     /// Queue a pointer event (64 at most; a move replaces a queued move).
+    /// A kernel window with no lines (tests).
+    fn new(id: u32, title: String, x: i32, y: i32, w: i32, h: i32) -> Window {
+        Window {
+            id,
+            title,
+            x,
+            y,
+            w,
+            h,
+            lines: Vec::new(),
+            workspace: 0,
+            canvas: None,
+            state: WinState::Normal,
+            saved: (x, y, w, h),
+            owner: 0,
+            events: alloc::collections::VecDeque::new(),
+            caret: None,
+            resizable: false,
+            close_events: false,
+            reads_events: false,
+            waiting_since: 0,
+            close_pending: false,
+            touch: false,
+            text_input: 0,
+            fitted: false,
+        }
+    }
+
     fn push_event(&mut self, ev: u64) {
         if self.events.is_empty() {
             // the Kios watchdog measures how long events wait unread
@@ -596,6 +625,11 @@ struct Wm {
     mob: mobile::Mobile,
     /// The safe area (top, right, bottom, left) of the logical screen (`display::safe_area`).
     safe: (u32, u32, u32, u32),
+    /// Tiling mode per workspace, the master column's share of the width
+    /// (percent), and each workspace's tile order (window ids, master first).
+    tiling: [bool; WORKSPACES as usize],
+    tile_ratio: i32,
+    tile_order: [Vec<u32>; WORKSPACES as usize],
 }
 
 /// A window ghost moving from one rectangle to another while it fades:
@@ -687,6 +721,9 @@ pub fn init(width: usize, height: usize) {
         anims: Vec::new(),
         ws_anim: None,
         shell_anim: None,
+        tiling: [false; WORKSPACES as usize],
+        tile_ratio: 55,
+        tile_order: Default::default(),
         offer: None,
         offer_seen: 0,
         center_open: false,
@@ -1475,6 +1512,217 @@ pub fn tile() -> usize {
     moved
 }
 
+/// Gap between tiles and around them, in pixels.
+const TILE_GAP: i32 = 8;
+
+impl Wm {
+    /// Does tiling arrange window `w`? Normal windows of the current
+    /// workspace that can take any size: kernel windows, and program windows
+    /// that opted into RESIZABLE. Widgets and fixed-size programs float.
+    fn tiles(&self, w: &Window) -> bool {
+        w.workspace == self.workspace
+            && w.state == WinState::Normal
+            && !w.title.starts_with("widget:")
+            && (w.canvas.is_none() || w.resizable)
+    }
+
+    /// The area tiles share: right of the desktop icons, above the taskbar.
+    fn tile_area(&self) -> (i32, i32, i32, i32) {
+        let left = ICON_W + 2 * TILE_GAP;
+        (left, TILE_GAP, self.width - left - TILE_GAP, self.height - TASKBAR_H - 2 * TILE_GAP)
+    }
+
+    /// Master-stack layout: one window = the whole area; else the master
+    /// takes `tile_ratio` % of the width on the left and the rest share the
+    /// right column top to bottom.
+    fn tile_rects(&self, n: usize) -> Vec<(i32, i32, i32, i32)> {
+        let (x, y, w, h) = self.tile_area();
+        if n == 0 {
+            return Vec::new();
+        }
+        if n == 1 {
+            return alloc::vec![(x, y, w, h)];
+        }
+        let mw = (w - TILE_GAP) * self.tile_ratio.clamp(20, 80) / 100;
+        let mut v = alloc::vec![(x, y, mw, h)];
+        let (sx, sw) = (x + mw + TILE_GAP, w - mw - TILE_GAP);
+        let k = (n - 1) as i32;
+        let each = (h - (k - 1) * TILE_GAP) / k;
+        for i in 0..k {
+            let top = y + i * (each + TILE_GAP);
+            let height = if i == k - 1 { y + h - top } else { each };
+            v.push((sx, top, sw, height));
+        }
+        v
+    }
+
+    /// Bring the current workspace's tiles in line with the layout. Returns
+    /// true when a window moved. The order keeps windows where they were;
+    /// new ones join the end, gone ones drop out. A window found away from
+    /// its slot after a drag (the user moved it) moves to the slot under its
+    /// centre, the others shift.
+    fn retile(&mut self) -> bool {
+        let ws = self.workspace as usize;
+        if !self.tiling[ws] || self.layout() != Layout::Desktop || self.fullscreen.is_some() || !matches!(self.drag, Drag::None) {
+            return false;
+        }
+        let ids: Vec<u32> = self.windows.iter().filter(|w| self.tiles(w)).map(|w| w.id).collect();
+        let mut order: Vec<u32> = self.tile_order[ws].iter().copied().filter(|id| ids.contains(id)).collect();
+        let mut fresh: Vec<u32> = ids.iter().copied().filter(|id| !order.contains(id)).collect();
+        fresh.sort();
+        order.extend(fresh);
+        let rects = self.tile_rects(order.len());
+        // a dragged window: dropped into another slot?
+        if let Some(pos) = order.iter().position(|id| {
+            let w = self.windows.iter().find(|w| w.id == *id).unwrap();
+            let r = rects[order.iter().position(|o| o == id).unwrap()];
+            (w.x, w.y) != (r.0, r.1) && (w.w, w.h) == (r.2, r.3)
+        }) {
+            let id = order[pos];
+            let w = self.windows.iter().find(|w| w.id == id).unwrap();
+            let (cx, cy) = (w.x + w.w / 2, w.y + w.h / 2);
+            if let Some(to) = rects.iter().position(|r| cx >= r.0 && cx < r.0 + r.2 && cy >= r.1 && cy < r.1 + r.3) {
+                let id = order.remove(pos);
+                order.insert(to.min(order.len()), id);
+            }
+        }
+        let mut moved = false;
+        for (i, id) in order.iter().enumerate() {
+            let r = rects[i];
+            let Some(w) = self.windows.iter_mut().find(|w| w.id == *id) else { continue };
+            if (w.x, w.y, w.w, w.h) != r {
+                (w.x, w.y, w.w, w.h) = r;
+                w.saved = r;
+                moved = true;
+                self.sync_client(*id);
+            }
+        }
+        self.tile_order[ws] = order;
+        moved
+    }
+}
+
+/// Tiling on a copy of the live window manager (canvases dropped, so no
+/// program sees a resize): three windows tile master + two stacked without
+/// overlap inside the area, a window dragged onto the master's slot becomes
+/// the master, the ratio moves the split, a fourth window joins the stack,
+/// a minimized one leaves it, and tiling off leaves windows where they are.
+fn tiling_self_test() -> bool {
+    let Some(mut wm) = WM.lock().clone() else { return true };
+    wm.fullscreen = None;
+    wm.drag = Drag::None;
+    wm.workspace = WORKSPACES - 1;
+    wm.windows.retain(|w| w.workspace != wm.workspace);
+    let ws = wm.workspace;
+    let mk = |id: u32, x: i32| {
+        let mut w = Window::new(id, alloc::format!("ubin {}", id), x, 60, 300, 200);
+        w.workspace = ws;
+        w
+    };
+    for (i, id) in [9001u32, 9002, 9003].iter().enumerate() {
+        wm.windows.push(mk(*id, 200 + 40 * i as i32));
+    }
+    let rect = |wm: &Wm, id: u32| wm.windows.iter().find(|w| w.id == id).map(|w| (w.x, w.y, w.w, w.h)).unwrap();
+    let mut fails: Vec<&str> = Vec::new();
+    wm.tiling[ws as usize] = true;
+    wm.retile();
+    let area = wm.tile_area();
+    let r: Vec<_> = [9001, 9002, 9003].iter().map(|&id| rect(&wm, id)).collect();
+    let inside = r.iter().all(|q| q.0 >= area.0 && q.1 >= area.1 && q.0 + q.2 <= area.0 + area.2 && q.1 + q.3 <= area.1 + area.3);
+    let disjoint = (0..3).all(|i| (0..3).all(|j| i == j || r[i].0 + r[i].2 <= r[j].0 || r[j].0 + r[j].2 <= r[i].0 || r[i].1 + r[i].3 <= r[j].1 || r[j].1 + r[j].3 <= r[i].1));
+    if !(inside && disjoint && r[0].3 == area.3 && r[1].0 == r[2].0 && r[0].2 > r[1].2) {
+        fails.push("layout");
+    }
+    // drag the third onto the master's slot
+    if let Some(w) = wm.windows.iter_mut().find(|w| w.id == 9003) {
+        (w.x, w.y) = (area.0 + 10, area.1 + 10);
+    }
+    wm.retile();
+    if wm.tile_order[ws as usize].first() != Some(&9003) || rect(&wm, 9003) != r[0] {
+        fails.push("drag to master");
+    }
+    wm.tile_ratio = 40;
+    wm.retile();
+    let m = rect(&wm, 9003);
+    if m.2 != (area.2 - TILE_GAP) * 40 / 100 {
+        fails.push("ratio");
+    }
+    wm.windows.push(mk(9004, 500));
+    wm.retile();
+    let s4 = rect(&wm, 9004);
+    if s4.0 != m.0 + m.2 + TILE_GAP || wm.tile_order[ws as usize].len() != 4 {
+        fails.push("new window joins the stack");
+    }
+    if let Some(w) = wm.windows.iter_mut().find(|w| w.id == 9001) {
+        w.state = WinState::Minimized;
+    }
+    wm.retile();
+    if wm.tile_order[ws as usize].contains(&9001) {
+        fails.push("minimized leaves");
+    }
+    wm.tiling[ws as usize] = false;
+    let before = rect(&wm, 9002);
+    wm.retile();
+    if rect(&wm, 9002) != before {
+        fails.push("off");
+    }
+    crate::println!(
+        "[wm] tiling: master-stack, drag-to-slot, ratio, join/leave{}",
+        if fails.is_empty() { alloc::string::String::new() } else { alloc::format!(" -- FAILED: {}", fails.join(", ")) }
+    );
+    fails.is_empty()
+}
+
+/// Turn tiling on/off for the current workspace (`Some`), or toggle it
+/// (`None`). Returns the new state. Windows are arranged at once.
+pub fn set_tiling(on: Option<bool>) -> bool {
+    let mut guard = WM.lock();
+    let Some(wm) = guard.as_mut() else { return false };
+    let ws = wm.workspace as usize;
+    let state = on.unwrap_or(!wm.tiling[ws]);
+    wm.tiling[ws] = state;
+    if state {
+        wm.retile();
+    }
+    state
+}
+
+/// Is tiling on for the current workspace? And the master share (percent).
+pub fn tiling() -> (bool, i32) {
+    WM.lock().as_ref().map_or((false, 55), |w| (w.tiling[w.workspace as usize], w.tile_ratio))
+}
+
+/// The master column's share of the width, 20..=80 percent.
+pub fn set_tile_ratio(pct: i32) -> i32 {
+    let mut guard = WM.lock();
+    let Some(wm) = guard.as_mut() else { return 55 };
+    wm.tile_ratio = pct.clamp(20, 80);
+    wm.retile();
+    wm.tile_ratio
+}
+
+/// Make the focused (topmost) tiled window the master. Returns its title.
+pub fn tile_master() -> Option<String> {
+    let mut guard = WM.lock();
+    let wm = guard.as_mut()?;
+    let ws = wm.workspace as usize;
+    let id = wm.windows.iter().rev().find(|w| wm.tiles(w))?.id;
+    let title = wm.windows.iter().find(|w| w.id == id)?.title.clone();
+    wm.tile_order[ws].retain(|&o| o != id);
+    wm.tile_order[ws].insert(0, id);
+    wm.retile();
+    Some(title)
+}
+
+/// From the desktop loop: keep the current workspace's tiles arranged
+/// (windows opened, closed, minimized, restored, dragged). True = moved.
+pub fn tiling_tick() -> bool {
+    match WM.try_lock() {
+        Some(mut g) => g.as_mut().map_or(false, |w| w.retile()),
+        None => false,
+    }
+}
+
 /// Place the first window titled `title` (current workspace) at x, y with
 /// size w x h, restoring it if minimized/maximized. Returns true if found.
 pub fn place_window(title: &str, x: i32, y: i32, w: i32, h: i32) -> bool {
@@ -1611,7 +1859,7 @@ pub fn self_test() -> bool {
         w.apply_shell(crate::shellpack::builtins().into_iter().next().expect("kebun"));
         s
     });
-    let ok = corners_self_test() && self_test_desktop();
+    let ok = corners_self_test() && tiling_self_test() && self_test_desktop();
     if let (Some(s), Some(w)) = (saved, WM.lock().as_mut()) {
         w.apply_shell(s);
     }

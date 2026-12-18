@@ -193,6 +193,10 @@ pub fn run() -> ! {
             input = true;
             other = true;
         }
+        if wm::tiling_tick() {
+            input = true;
+            other = true;
+        }
         if now.saturating_sub(last_kiosk) >= 55 {
             last_kiosk = now;
             kiosk_keepalive(&mut kiosk_pid);
@@ -392,6 +396,10 @@ pub fn run() -> ! {
                         }
                         "tile" => {
                             wm::tile();
+                        }
+                        "tiling" => {
+                            let on = wm::set_tiling(None);
+                            wm::show_osd(if on { "Mode ubin: aktif" } else { "Mode ubin: mati" }, -1);
                         }
                         "notifications" => wm::toggle_center(),
                         _ => {}

@@ -42,6 +42,29 @@ setting opens Pengaturan, a file or folder opens in Berkas
 * Double-click a title bar to maximize or restore the window.
 * Shutdown and restart from the Start menu ask first (Enter confirms, Esc
   cancels).
+* Window corners are rounded and anti-aliased, the title bar and a program's
+  client area included.
+
+### Tiling
+
+Each desktop (workspace) can arrange its windows itself. Turn it on with
+`tile on` in the Terminal, or right-click the desktop and choose **Mode ubin
+(tiling)** (it toggles).
+
+* The first window is the *master* and takes the left part of the screen; the
+  others share the right column from top to bottom. One window gets the whole
+  area.
+* A window that opens joins the end of the column; a window that closes or is
+  minimized leaves it, and the rest close up.
+* Drag a window by its title bar and drop it on another tile: it takes that
+  place. `tile master` makes the focused window the master.
+* `tile ratio 40` gives the master 40 % of the width (20-80, default 55).
+* Widgets, maximized windows and programs that cannot be resized (no
+  `WIN_CTL RESIZABLE`) keep floating. Buitenzorg.UI windows can be resized,
+  so they tile and lay themselves out again.
+* `tile off` stops arranging; the windows stay where they are. Plain `tile`
+  still arranges the windows once, side by side, at their own size.
+* Tiling is not saved: after a restart every desktop floats again.
 
 ### Closing and shutting down safely
 
