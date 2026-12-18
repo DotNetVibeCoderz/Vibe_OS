@@ -650,7 +650,13 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Objek dibuka:** field (auto-property dengan namanya), elemen array, teks string, struct, nilai boxed, pesan exception; bool/char tampil sebagai `true`/`'A'`.
 - [x] **`evaluate`** (watch/hover/konsol): nama, `.member`, `[i]`, `.Length` — tanpa menjalankan kode.
 - [x] Studio + MagicAppGen mengikuti thread yang berhenti, menampilkan objek satu tingkat, dan punya `Evaluate`. Uji perangkat `run mstudio --selftest debug` 8/8; `--dap-selftest` 10/10; tes DAP RustCLR 8/8.
-- [ ] **Belum:** getter/`ToString`/`DebuggerDisplay`/operator di evaluate (butuh menjalankan kode saat berhenti); tipe lokal bool/char.
+- [x] ~~getter/`ToString`/tipe lokal bool/char~~ — selesai 2026-12-18 (lihat bawah).
+- [ ] **Belum:** `DebuggerDisplay`, operator dan panggilan statis di evaluate.
+
+## 2026-12-18 — Build paralel Roslyn, `csc` di ARM64/RISC-V, evaluate menjalankan kode
+- [x] **Build paralel Roslyn tidak macet lagi** (RustCLR `da0b506`): interpreter kini mem-poll safe point GC di setiap cabang mundur; loop tunggu `Task.Wait`/`Parallel` tidak lagi menerbitkan seluruh root di bawah lock statics setiap putaran (`yield_briefly`); kode JIT x86-64 berloop selalu bisa parkir; `Thread.Yield` ditambahkan. Conformance 996/996 (`SafePointChecks`). `csc --parallel` menyalakan `concurrentBuild` (default tetap serial).
+- [x] **`csc --selftest` 8/8 di ARM64 (263 s) dan RISC-V (322 s)** di QEMU, selain x86-64; jumlah instruksi IL identik di ketiganya.
+- [x] **Evaluate debugger menjalankan kode** (RustCLR `15713c0`): getter properti terhitung, `ToString()` (override paling turunan), metode dengan argumen literal/nama di frame, metode framework yang sudah pernah dipanggil program; exception kembali sebagai error dengan pesannya; batas 20 juta instruksi; lokal/argumen bool/char tampil `true`/`'G'`. Tes DAP RustCLR 8/8.
 
 ## 2026-12-16 — Dekoder VP9
 - [x] **VP9 profil 0** (8-bit 4:2:0) di Video/`Buitenzorg.Media.Movie`, dari WebM/MKV (`V_VP9`) dan MP4 (`vp09`). Dekodernya port libvpx milik oximedia-codec 0.2.1 (Apache-2.0), di-vendor sebagai crate `no_std` `userland/clrhost/vendor/oxi-vp9` lewat `scripts/vendor-vp9.py`.

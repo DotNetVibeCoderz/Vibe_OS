@@ -123,8 +123,9 @@ toolkit's own frames and lines) and the frame's **arguments and locals**. Then
 **F5** continues, **F10** steps to the next line, **F11** steps into a call,
 and while the app runs **F6** pauses it. The Debug tab's buttons also step out
 and stop. A stop on another thread names it in the summary. Objects are shown
-opened one level. `EvaluateLive` reads a watch expression (`a.b`, `a[i]`);
-nothing runs while stopped ([Debugging](debugging.md)).
+opened one level. `EvaluateLive` reads a watch expression (`a.b`, `a[i]`,
+a getter, `x.ToString()`, `x.Method(1, "a")`): getters and methods run on the
+stopped thread ([Debugging](debugging.md)).
 
 ## Limits (honest)
 

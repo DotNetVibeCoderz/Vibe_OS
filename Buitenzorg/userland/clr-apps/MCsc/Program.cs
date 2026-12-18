@@ -4,7 +4,7 @@ using System.Reflection;
 namespace MCsc;
 
 // csc on Buitenzorg:
-//   csc FILE.cs|DIR ... [-o OUT.DLL] [-r REF.DLL] [--lib] [--run [-- ARGS]] [-w]
+//   csc FILE.cs|DIR ... [-o OUT.DLL] [-r REF.DLL] [--lib] [--run [-- ARGS]] [-w] [--parallel]
 //   csc --selftest
 // Writes the assembly (default: the first source's folder, its name cut to
 // eight letters, .DLL) and prints Roslyn's messages as
@@ -28,6 +28,7 @@ static class Program
             else if (a == "--lib") library = true;
             else if (a == "--run") run = true;
             else if (a == "-w") warnings = true;
+            else if (a == "-p" || a == "--parallel") Compiler.Parallel = true;
             else if (a == "-h" || a == "--help") { Usage(); return 0; }
             else inputs.Add(a);
         }
@@ -76,7 +77,7 @@ static class Program
 
     static void Usage()
     {
-        Console.WriteLine("csc BERKAS.cs|FOLDER ... [-o KELUAR.DLL] [-r REF.DLL] [--lib] [--run [-- ARG...]] [-w]");
+        Console.WriteLine("csc BERKAS.cs|FOLDER ... [-o KELUAR.DLL] [-r REF.DLL] [--lib] [--run [-- ARG...]] [-w] [--parallel]");
         Console.WriteLine("csc --selftest");
     }
 }

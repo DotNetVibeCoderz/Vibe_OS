@@ -32,7 +32,7 @@
 | Runtime | v0.15 | Matang | Managed runtime C#: PAL + heap + model memori GC + Buitenzorg.Bcl | 🟡 Jalur managed (RustCLR) lengkap: GC reklamasi, async/await, EH ✓; jalur native (bflat): async/await ✓, GC reklamasi ✓, EH ✓ (2026-11-21) |
 | Rilis | v0.16 | Panen | Drawing + UI + audio + preloaded suite 8 app + optimization pass | ✅ Selesai |
 | **Rilis** | **v1.0** | **Buitenzorg** | **Stable release x86-64** | ✅ **Rilis 2026-11-05** (PC fisik: Dell Latitude 7290; Hyper-V nyata belum diuji) |
-| DevEx | pra/pasca-v1.0 | — | Developer Workstation: IDE, terminal, package manager, debug & deploy remote | ✅ Selesai (2026-11-08; debugger C# managed tingkat sumber 2026-12-13, semua thread + objek + evaluate 2026-12-16; compiler C# di dalam OS `csc` 2026-12-16); sisa: build paralel Roslyn, evaluate yang menjalankan kode |
+| DevEx | pra/pasca-v1.0 | — | Developer Workstation: IDE, terminal, package manager, debug & deploy remote | ✅ Selesai (2026-11-08; debugger C# managed tingkat sumber 2026-12-13, semua thread + objek + evaluate 2026-12-16; compiler C# di dalam OS `csc` 2026-12-16; build paralel Roslyn, `csc` di ARM64/RISC-V dan evaluate yang menjalankan getter/metode 2026-12-18); sisa: operator di evaluate |
 | Media | pasca-v1.0 | — | Multimedia, internet, game 2D/3D & hiburan | ✅ Selesai (2026-11-25); VP9 ✓ 2026-12-16; sisa: AV1, webcam UVC |
 | Multi-arch | v1.x | Rimba | ARM64 + RISC-V (QEMU `virt`) + CI matrix | ✅ M0–M5 selesai (2026-11-02) |
 | Raspberry Pi | v1.x | Pucuk | Raspberry Pi 4 & 5 (perangkat keras nyata) | 🟡 R1–R4 + R6 ✓ di Pi 4 fisik (Wi-Fi, audio HDMI/jack, V3D 3D + compute); R5 (Pi 5) menunggu papan |
@@ -1651,7 +1651,7 @@ Item yang belum tuntas dan dijadwalkan menyusul (lihat anotasi di [Progress.md](
 - ~~**TCP**~~ — ✓ 2026-11-03 (IPv4) dan 2026-11-25 (IPv6), plus DNS, TLS 1.3, HTTP, WebSocket.
 - ~~**Multi-proses preemptive di ring 3**~~ — ✓ (argv/`wait`, tutup jendela = proses berakhir, reklamasi frame, SMP).
 - **Tiling WM** — belum (yang ada: `tile`/susun jendela sekali jalan). Settings ✓, notifikasi ✓, pipe/redirect shell ✓.
-- ~~**VS Code DAP debugging + debug bridge**~~ — ✓ 2026-11-08 (skrip, native) dan 2026-12-13 (C# managed tingkat sumber). Sisa: banyak thread, membuka objek, *evaluate*.
+- ~~**VS Code DAP debugging + debug bridge**~~ — ✓ 2026-11-08 (skrip, native) dan 2026-12-13 (C# managed tingkat sumber). Banyak thread, membuka objek, *evaluate* (2026-12-16); evaluate yang menjalankan getter/`ToString`/metode (2026-12-18). Sisa: operator, panggilan statis.
 - ~~**Popup Avalonia**~~ — ✓ 2026-12-14 (overlay layer jendela).
 - ~~**System.Drawing / SkiaSharp**~~ — ✓ 2026-12-16: `LockBits`/`UnlockBits`, `SKPath.Op`/`Simplify`/`SKPathOpBuilder`, semua efek path, Perlin noise, PDF (`SKDocument.CreatePdf`, halaman raster), `SKRuntimeEffect` (SkSL diinterpretasi CPU), iterator region. Sisa: PDF vektor, GPU.
 - ~~**Teks bidi campuran**~~ — ✓ 2026-12-15, lengkap 2026-12-16: UAX #9 penuh (`unicode-bidi`), termasuk bidi di dalam satu kata dan karakter kontrol arah (LRM/RLM/ALM, embedding, override, isolate).

@@ -317,13 +317,19 @@ first statement of `Main` stops there.
 Every thread is debugged (since 2026-12-16): a breakpoint in a `Thread` or a
 task stops that thread with its own `threadId`, while the others keep running.
 Objects, arrays, structs and strings open in the variables pane (an
-auto-property under its own name). `evaluate` reads values without running
-code: a watch or hover of `plant.Neighbour.Leaves[2]` or `names.Length` works.
-Operators and method calls are refused.
+auto-property under its own name). `evaluate` reads fields and elements from
+the heap (`plant.Neighbour.Leaves[2]`, `names.Length`) and, since 2026-12-18,
+runs code where the heap does not hold the answer: a computed property's
+getter (`order.Total`), `ToString()` (the most-derived override), and a method
+with literal or frame-name arguments (`plant.Named("Ang")`,
+`plant.TallerThan(by)`). The call runs nested on the stopped thread with
+breakpoints off and is abandoned after 20 million instructions; an exception
+comes back as the error (`InvalidOperationException: layu`). `bool` and `char`
+locals and arguments read `true` and `'G'`.
 
-Limits: no getter, `ToString` or `DebuggerDisplay` runs while stopped, so a
-computed property is not shown. A bool or char *local* reads as a number;
-locals carry no type, but fields do. Only one thread is stopped at a time. A
+Limits: no operators, static calls, methods of a struct or calls inside
+arguments; `DebuggerDisplay` is not used. A framework method (`ToUpper`) can be
+called only once the program itself has called it somewhere. Only one thread is stopped at a time. A
 thread blocked in a system call pauses when the call returns.
 
 ### From Buitenzorg Studio (on the device)

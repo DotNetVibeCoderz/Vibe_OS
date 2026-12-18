@@ -62,6 +62,11 @@ methods). One small program is about 170 million IL instructions.
 | PC, .NET | ~1.7 s |
 | PC, `rustnet run` | ~13 s |
 | QEMU x86-64 (TCG, 2 CPUs) | ~200 s; about 350 MB of host heap |
+| QEMU ARM64 (TCG, 2 CPUs) | ~263 s |
+| QEMU RISC-V (TCG, 2 CPUs) | ~322 s |
+
+The same 170,272,207 IL instructions on all three architectures; give the VM
+2 GB of RAM.
 
 This is why `csc --selftest` is not part of the self-test boot. A VM with
 KVM/WHPX or real hardware is many times faster than TCG. Give the machine at
@@ -83,8 +88,13 @@ and bzimage puts that folder on every image.
 
 ## Limits
 
-- **One thread only.** Roslyn's parallel build (`concurrentBuild`) hangs on
-  RustCLR, so `csc` always compiles with `concurrentBuild: false`.
+- **One thread by default.** `csc --parallel` turns on Roslyn's concurrent
+  build. It used to hang on RustCLR: a loop that only waited (no `ret`, no
+  allocation) never reached a GC safe point, and a `Task.Wait` loop published
+  every root under the statics lock thousands of times a second while the
+  worker it waited for queued on that lock. Both are fixed in the runtime. It
+  stays off by default because each pool worker starts with a copy of the
+  interpreter, which on the device costs more than a small compile saves.
 - There are no NuGet packages and no project files: `csc` takes sources and
   DLLs.
-- The ARM64 and RISC-V images carry the same files, but only x86-64 was tried.
+- `csc --selftest` passes 8/8 on x86-64, ARM64 and RISC-V (QEMU, 2026-12-18).

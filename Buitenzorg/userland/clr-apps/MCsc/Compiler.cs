@@ -15,8 +15,8 @@ public sealed class Result
     public bool Success => Image != null;
 }
 
-/// <summary>Roslyn, set up for the device: sequential (the parallel build does
-/// not finish on RustCLR yet), deterministic, against the reference assemblies
+/// <summary>Roslyn, set up for the device: sequential unless `--parallel`,
+/// deterministic, against the reference assemblies
 /// in /disk/ROSLYN.</summary>
 public static class Compiler
 {
@@ -110,9 +110,15 @@ public static class Compiler
         return result;
     }
 
+    /// <summary>Roslyn's concurrent build (binding and emitting methods on the
+    /// thread pool). Off by default: on the device every pool worker starts
+    /// with a copy of the interpreter, which costs more than a small program's
+    /// compile saves. It used to hang under RustCLR; fixed in the runtime.</summary>
+    public static bool Parallel;
+
     static CSharpCompilation Create(List<SyntaxTree> trees, List<MetadataReference> refs, string name, OutputKind kind) =>
         CSharpCompilation.Create(name, trees, refs, new CSharpCompilationOptions(kind,
-            concurrentBuild: false, deterministic: true, optimizationLevel: OptimizationLevel.Release,
+            concurrentBuild: Parallel, deterministic: true, optimizationLevel: OptimizationLevel.Release,
             nullableContextOptions: NullableContextOptions.Disable));
 
     /// <summary>`error: FILE baris N: CS0103: message` -- the form Studio's
