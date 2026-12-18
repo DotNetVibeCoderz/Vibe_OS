@@ -89,7 +89,7 @@
 
 ### 🖼️ Graphics & Window System
 - [x] Compositor (double-buffered, present)
-- [x] Window manager floating (title bar, z-order, move, resize) + **tiling** ✓ (2026-12-18): mode ubin master-stack per desktop (`tile on|off|toggle|ratio N|master`, menu klik-kanan "Mode ubin (tiling)"), ditata ulang dari desktop loop (`wm::tiling_tick`) saat jendela dibuka/ditutup/diminimalkan, seret ke petak lain = pindah slot; widget dan program yang tak bisa di-resize tetap mengambang; `wm::tiling_self_test` (salinan WM, dalam `DESKTOP SHELL OK`). Belum: disimpan antar boot, pintasan keyboard
+- [x] Window manager floating (title bar, z-order, move, resize) + **tiling** ✓ (2026-12-18): mode ubin master-stack per desktop (`tile on|off|toggle|ratio N|master`, menu klik-kanan "Mode ubin (tiling)"), ditata ulang dari desktop loop (`wm::tiling_tick`) saat jendela dibuka/ditutup/diminimalkan, seret ke petak lain = pindah slot; widget dan program yang tak bisa di-resize tetap mengambang; `wm::tiling_self_test` (salinan WM, dalam `DESKTOP SHELL OK`); disimpan di DESKTOP.CFG (`tiling=`, `tileratio=`). Belum: pintasan keyboard
 - [x] Event routing (mouse → window; keyboard → terminal)
 - [x] Rendering: rect/outline/gradient/alpha/teks + blit gambar (`BLIT` op) + path (client-side di Buitenzorg.Drawing)
 - [x] Animasi (ripple/hover, v0.11; animasi buka/tutup jendela ✓ 2026-11-22) · [ ] compositor GPU

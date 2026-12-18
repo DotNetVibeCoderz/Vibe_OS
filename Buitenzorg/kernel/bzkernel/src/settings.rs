@@ -90,6 +90,14 @@ fn snapshot() -> String {
     if crate::osk::hand() != 0 {
         s.push_str(&format!("oskhand={}\r\n", crate::osk::hand()));
     }
+    // tiling: which desktops tile (bit per workspace) and the master share
+    let (mask, ratio) = crate::wm::tiling_state();
+    if mask != 0 {
+        s.push_str(&format!("tiling={}\r\n", mask));
+    }
+    if ratio != 55 {
+        s.push_str(&format!("tileratio={}\r\n", ratio));
+    }
     let r = WANTED_RES.load(Ordering::Relaxed);
     if let Some((_, _, n)) = RESOLUTIONS.get(r) {
         s.push_str(&format!("resolution={}\r\n", n));
@@ -152,6 +160,14 @@ pub fn restore() -> usize {
             "touch" => num.is_some_and(|p| crate::handheld::set_touch_mode(p as u32)),
             "osk" => num.is_some_and(|p| crate::osk::set_policy(p.min(255) as u8)),
             "oskhand" => num.is_some_and(|p| crate::osk::set_hand(p.min(255) as u8)),
+            "tiling" => num.is_some_and(|m| m < 256) && {
+                crate::wm::set_tiling_state(Some(num.unwrap_or(0) as u8), None);
+                true
+            },
+            "tileratio" => num.is_some_and(|p| (20..=80).contains(&p)) && {
+                crate::wm::set_tiling_state(None, Some(num.unwrap_or(55) as i32));
+                true
+            },
             "icons" => crate::icons::set_pack(Some(&v)).is_ok(),
             _ => false,
         };

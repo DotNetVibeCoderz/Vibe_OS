@@ -1692,6 +1692,27 @@ pub fn tiling() -> (bool, i32) {
     WM.lock().as_ref().map_or((false, 55), |w| (w.tiling[w.workspace as usize], w.tile_ratio))
 }
 
+/// For DESKTOP.CFG: a bit per workspace that tiles, and the master share.
+pub fn tiling_state() -> (u8, i32) {
+    WM.lock().as_ref().map_or((0, 55), |w| {
+        (w.tiling.iter().enumerate().fold(0u8, |m, (i, on)| m | ((*on as u8) << i)), w.tile_ratio)
+    })
+}
+
+/// Restore what `tiling_state` saved; the desktop loop arranges the windows.
+pub fn set_tiling_state(mask: Option<u8>, ratio: Option<i32>) {
+    if let Some(wm) = WM.lock().as_mut() {
+        if let Some(m) = mask {
+            for i in 0..wm.tiling.len() {
+                wm.tiling[i] = m & (1 << i) != 0;
+            }
+        }
+        if let Some(r) = ratio {
+            wm.tile_ratio = r.clamp(20, 80);
+        }
+    }
+}
+
 /// The master column's share of the width, 20..=80 percent.
 pub fn set_tile_ratio(pct: i32) -> i32 {
     let mut guard = WM.lock();

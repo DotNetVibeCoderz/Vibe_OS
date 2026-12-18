@@ -64,7 +64,8 @@ Each desktop (workspace) can arrange its windows itself. Turn it on with
   so they tile and lay themselves out again.
 * `tile off` stops arranging; the windows stay where they are. Plain `tile`
   still arranges the windows once, side by side, at their own size.
-* Tiling is not saved: after a restart every desktop floats again.
+* Which desktops tile and the master share are saved in `/disk/DESKTOP.CFG`
+  (`tiling=` a bit per desktop, `tileratio=`) and come back after a restart.
 
 ### Closing and shutting down safely
 
