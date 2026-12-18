@@ -207,7 +207,7 @@
 - [x] State window: normal / minimized (ke taskbar) / maximized (isi workspace)
 - [x] Restore/focus dari taskbar (klik tombol window)
 - [x] **Sudut window membulat** (rounded corners, per-theme)
-- [x] Double-click title bar → maximize ✓ (2026-11-22) · [~] anti-alias sudut (AA di kontrol Buitenzorg.UI; sudut window WM belum)
+- [x] Double-click title bar → maximize ✓ (2026-11-22) · [x] anti-alias sudut ✓ (2026-12-18): sudut jendela WM kini AA (`aa_corners`: piksel tepi luar di-blend dengan warna border menurut cakupan lingkaran, 1/16 px); title bar dan kanvas aplikasi dipotong mengikuti lengkung (sebelumnya sudut atas dan bawah jendela aplikasi tetap persegi); `wm::corners_self_test` dalam `DESKTOP SHELL OK`
 - [x] Milestone: **min/max/close + sudut membulat** (`WINDOWCTL OK`)
 
 > Bonus: memperbaiki bug laten sejak v0.4 — IF (interrupt flag) tetap mati

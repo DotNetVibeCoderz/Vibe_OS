@@ -1611,7 +1611,7 @@ pub fn self_test() -> bool {
         w.apply_shell(crate::shellpack::builtins().into_iter().next().expect("kebun"));
         s
     });
-    let ok = self_test_desktop();
+    let ok = corners_self_test() && self_test_desktop();
     if let (Some(s), Some(w)) = (saved, WM.lock().as_mut()) {
         w.apply_shell(s);
     }
@@ -3752,7 +3752,7 @@ impl Wm {
                     canvas.fill_rect(0, 0, self.width, self.height, gfx::rgb(0, 0, 0));
                 }
                 drop(a);
-                Self::blit_app(canvas, win, app);
+                Self::blit_app(canvas, win, app, 0, 0);
             }
             self.draw_osd(canvas, &th);
             self.draw_confirm(canvas, &th);
@@ -3846,7 +3846,7 @@ impl Wm {
             match th.title_style {
                 theme::TitleStyle::Tab => {
                     let tab_w = (win.w / 2).min(180).max(80);
-                    canvas.fill_rect(win.x + bt, win.y + bt, tab_w, TITLE_H, title_bg);
+                    title_fill(canvas, win.x, win.y, tab_w + 2 * bt, radius, bt, title_bg);
                     canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + tab_w);
                 }
                 theme::TitleStyle::Beveled => {
@@ -3858,8 +3858,8 @@ impl Wm {
                     canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + win.w - 8);
                 }
                 theme::TitleStyle::Flat => {
-                    // Rounded top only: fill the title area, corners masked by body.
-                    canvas.fill_rect(win.x + bt, win.y + bt, win.w - 2 * bt, TITLE_H, title_bg);
+                    // Inside the rounded top corners and their border.
+                    title_fill(canvas, win.x, win.y, win.w, radius, bt, title_bg);
                     canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + win.w - 3 * BTN_W - 4);
                 }
             }
@@ -3873,7 +3873,7 @@ impl Wm {
             self.draw_title_buttons(canvas, win, &th, title_color);
 
             if let Some(app) = &win.canvas {
-                Self::blit_app(canvas, win, app);
+                Self::blit_app(canvas, win, app, radius, bt);
             } else {
                 let mut ty = win.y + TITLE_H + 8;
                 let body_bottom = win.y + win.h - 6;
@@ -3902,6 +3902,7 @@ impl Wm {
                 let gy = win.y + win.h - 4;
                 canvas.fill_rect(gx, gy - i * 4, 3, 3, th.win_title_active);
             }
+            aa_corners(canvas, win.x, win.y, win.w, win.h, radius, th.win_border);
         }
 
         self.draw_anims(canvas, &th, radius);
@@ -3991,7 +3992,7 @@ impl Wm {
 
     /// Blit an app window's canvas (or its shared-memory surface) into the
     /// client area, clipped to the window and the screen.
-    fn blit_app(canvas: &mut Canvas, win: &Window, app: &SharedCanvas) {
+    fn blit_app(canvas: &mut Canvas, win: &Window, app: &SharedCanvas, radius: i32, bt: i32) {
         let app = app.lock();
         let shown = app.front.as_ref().unwrap_or(&app.pixels);
         let ox = win.x + BORDER;
@@ -4006,10 +4007,22 @@ impl Wm {
         let y0 = oy.max(canvas.y0 as i32);
         let y1 = (oy + vis_h).min(canvas.y1 as i32);
         if x1 > x0 {
-            let n = (x1 - x0) as usize;
             let src_col = (x0 - ox) as usize;
             for py in y0..y1 {
-                let dst = canvas.at(x0 as usize, py as usize);
+                // The client area reaches into the window's rounded bottom
+                // corners: keep those rows inside the curve and its border.
+                let row = py - win.y;
+                let (mut a, mut b) = (x0, x1);
+                if radius > 0 && row >= win.h - radius {
+                    let cut = corner_inset(win.h - 1 - row, radius) + bt.max(1);
+                    a = a.max(win.x + cut);
+                    b = b.min(win.x + win.w - cut);
+                    if b <= a {
+                        continue;
+                    }
+                }
+                let (n, src_col) = ((b - a) as usize, src_col + (a - x0) as usize);
+                let dst = canvas.at(a as usize, py as usize);
                 match &app.surface {
                     Some(s) => s.copy_row(app.w, (py - oy) as usize, src_col, &mut canvas.pixels[dst..dst + n]),
                     None => {
@@ -4762,6 +4775,73 @@ fn corner_inset(dy: i32, radius: i32) -> i32 {
     let inner = r2 - (d * d) as i64;
     let s = isqrt(inner.max(0) as u64) as i32;
     (radius - s).max(0)
+}
+
+/// A rounded window corner on a 24x24 canvas: the outer corner pixel keeps the
+/// background, the fill and border are solid inside, and the curve's edge has
+/// partial (anti-aliased) pixels -- between background and border.
+fn corners_self_test() -> bool {
+    let (bg, fill, border) = (gfx::rgb(0, 0, 0), gfx::rgb(40, 80, 60), gfx::rgb(200, 200, 200));
+    let mut px = alloc::vec![bg; 24 * 24];
+    let mut c = Canvas::new(&mut px, 24, 24);
+    fill_rounded(&mut c, 0, 0, 24, 24, 8, fill);
+    outline_rounded(&mut c, 0, 0, 24, 24, 8, 1, border);
+    title_fill(&mut c, 0, 0, 24, 8, 1, fill);
+    aa_corners(&mut c, 0, 0, 24, 24, 8, border);
+    drop(c);
+    let at = |x: usize, y: usize| px[y * 24 + x];
+    let partial = (0..8).flat_map(|y| (0..8).map(move |x| (x, y))).filter(|&(x, y)| {
+        let p = at(x, y);
+        p != bg && p != fill && p != border
+    });
+    let edges = partial.count();
+    let ok = at(0, 0) == bg && at(23, 23) == bg && at(12, 12) == fill && at(12, 0) == border && edges >= 4;
+    crate::println!("[wm] rounded corners: {} anti-aliased edge pixels per corner{}", edges, if ok { "" } else { " -- FAILED" });
+    ok
+}
+
+/// The title bar of a window `w` wide at (x, y): rows inside the border,
+/// cut along the rounded top corners so the curve and its border stay.
+fn title_fill(canvas: &mut Canvas, x: i32, y: i32, w: i32, radius: i32, bt: i32, color: Color) {
+    for r in 0..TITLE_H {
+        let row = bt + r;
+        let inset = if row < radius { corner_inset(row, radius) } else { 0 };
+        let cut = inset + bt;
+        canvas.fill_rect(x + cut, y + row, w - 2 * cut, 1, color);
+    }
+}
+
+/// Anti-alias the outside of a rounded rectangle's four corners: every pixel
+/// the row fill left out (left of `corner_inset`) that the circle still
+/// partly covers is blended with `color` (the border) by that coverage.
+/// Coverage = radius - distance from the corner's centre + 1/2, in 1/16 px.
+fn aa_corners(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, radius: i32, color: Color) {
+    if radius <= 1 || w < 2 * radius || h < 2 * radius {
+        return;
+    }
+    for j in 0..radius {
+        let inset = corner_inset(j, radius);
+        let dy = (radius * 16 - (j * 16 + 8)) as i64;
+        for i in 0..inset {
+            let dx = (radius * 16 - (i * 16 + 8)) as i64;
+            let d = isqrt((dx * dx + dy * dy) as u64) as i32;
+            let cov = (radius * 16 + 8 - d).clamp(0, 16);
+            if cov == 0 {
+                continue;
+            }
+            let alpha = (cov * 255 / 16).min(255) as u8;
+            for (px, py) in [
+                (x + i, y + j),
+                (x + w - 1 - i, y + j),
+                (x + i, y + h - 1 - j),
+                (x + w - 1 - i, y + h - 1 - j),
+            ] {
+                if px >= 0 && py >= 0 {
+                    canvas.blend(px as usize, py as usize, color, alpha);
+                }
+            }
+        }
+    }
 }
 
 fn isqrt(n: u64) -> u64 {
