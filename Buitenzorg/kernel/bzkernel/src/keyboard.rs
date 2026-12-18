@@ -202,6 +202,9 @@ pub fn feed_scancode(byte: u8) {
         if let Ok(Some(event)) = kb.add_byte(byte) {
             match kb.process_keyevent(event) {
                 Some(DecodedKey::Unicode(c)) => {
+                    // Ctrl+Space (code completion in editors) has no
+                    // character of its own: U+F715, after the F keys
+                    let c = if c == ' ' && (is_down(0x1D) || is_down(0x11D)) { CTRL_SPACE } else { c };
                     if crate::terminal::is_active() {
                         push(c);
                     } else {
@@ -232,6 +235,8 @@ pub fn feed_scancode(byte: u8) {
 /// down, F702 left, F703 right, F704 home, F705 end, F706 delete, F707 page
 /// up, F708 page down.
 pub const NAV_FIRST: char = '\u{F700}';
+/// Ctrl+Space as KEY_READ delivers it (Buitenzorg.UI `Keys.CtrlSpace`).
+pub const CTRL_SPACE: char = '\u{F715}';
 /// Shift + a navigation key (up .. page down, delete): the same code + 0x20
 /// (U+F720..U+F728), for selecting text.
 pub const SHIFT_OFFSET: u32 = 0x20;

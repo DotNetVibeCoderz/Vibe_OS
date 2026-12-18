@@ -88,6 +88,20 @@ public static class Syntax
     };
     static readonly HashSet<string> JsonKeywords = new HashSet<string> { "true", "false", "null" };
 
+    /// <summary>The keywords (and built-in type names) of a language, for completion.</summary>
+    public static IEnumerable<string> Keywords(string lang)
+    {
+        switch (lang)
+        {
+            case "cs": case "csx": foreach (var k in CsKeywords) yield return k; foreach (var k in CsTypes) if (char.IsLower(k[0])) yield return k; break;
+            case "js": foreach (var k in JsKeywords) yield return k; break;
+            case "ts": foreach (var k in JsKeywords) yield return k; foreach (var k in TsExtra) yield return k; foreach (var k in TsTypes) if (k != "console") yield return k; break;
+            case "py": foreach (var k in PyKeywords) yield return k; break;
+            case "sh": foreach (var k in ShKeywords) yield return k; break;
+            case "json": foreach (var k in JsonKeywords) yield return k; break;
+        }
+    }
+
     static bool IsKeyword(string lang, string w)
     {
         switch (lang)

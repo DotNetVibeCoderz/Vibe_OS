@@ -730,7 +730,12 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
 > dengan kolom teks `input()`, utilitas, game, gambar -- di setiap bahasa) (API immediate-mode `window/button/text/...` di host
 > `CLRHOST.ELF`, `docs/script-ui.md`). Belum: build C# di OS
 > (remote build server), debugger/breakpoint. Seleksi (Shift+panah, seret mouse,
-> Ctrl+A) + Ctrl+C/X/V lewat papan klip sistem ✓ 2026-11-19.
+> Ctrl+A) + Ctrl+C/X/V lewat papan klip sistem ✓ 2026-11-19. **IntelliSense ✓
+> 2026-12-19:** daftar completion (saat mengetik, setelah `.`, Ctrl+Space) dari
+> API nyata tiap bahasa + simbol dokumen (fungsi+parameter, variabel dengan
+> cakupan, tipe variabel C# untuk anggota) + kata kunci + kata; cocok prefix /
+> inisial / substring; bantuan tanda tangan di dalam `f(`. Tanpa compiler
+> (Roslyn terlalu lambat per ketukan): tak ada overload/tipe ekspresi.
 - **Editor kode**: multi-tab, nomor baris, **syntax highlighting** (C#/JS/TS/
   Python/manifest), find/replace, go-to-line, auto-indent, undo/redo.
 - **Explorer proyek** (pohon berkas + template "New Project"), **panel terminal

@@ -38,6 +38,8 @@ read its output and its errors — without leaving the desktop. Open it from the
 | Ctrl+G | go to line |
 | Tab, Enter | indent; a new line keeps the indentation (one level more after `{`, `(`, `[`, a Python `:` or a shell `then`/`do`); `}` on its own line steps back |
 | Home | first non-blank character, then column 0 |
+| Ctrl+Space | code completion (it also opens by itself while typing a name or after a `.`) |
+| Up / Down, Enter / Tab, Esc | in the completion list: choose, insert, close |
 | Ctrl+B / Ctrl+T | project pane / light-dark theme |
 
 ## Project templates (59)
@@ -127,6 +129,32 @@ opened one level. `EvaluateLive` reads a watch expression (`a.b`, `a[i]`,
 a getter, `x.ToString()`, `x.Method(1, "a")`): getters and methods run on the
 stopped thread ([Debugging](debugging.md)).
 
+## Code completion
+
+The list opens while a name is typed (and after a `.`), or with Ctrl+Space;
+inside a call a line above the caret shows the function's parameters with the
+current one underlined. Suggestions come from:
+
+- **what the language really has here**: the UI-script calls (`window`,
+  `button`, `present`, ... -- [script-ui.md](script-ui.md)) and the
+  interpreter's built-ins for JS / TS / Python; `Ui.*`, `Math`, `Console`,
+  string / List / Dictionary members for a C# script -- only what `csx.rs`
+  implements; the common .NET types plus `Buitenzorg.App` / `Buitenzorg.UI`
+  for C# projects; shell commands for `.SH`;
+- **the document**: its functions (with their parameters), classes, variables
+  and parameters -- a local only where it is visible -- and, in C#, a
+  variable's type, so `var xs = new List<int>();` then `xs.` lists List's
+  members;
+- the language's keywords, then every other word in the file.
+
+Matching: a prefix (same case first), the initials of a name (`wl` ->
+`WriteLine`, `gtl` -> `get_text_len`), or a substring. Nothing opens inside a
+string or comment unless asked with Ctrl+Space.
+
+It reads the text, not a compiler: no overloads, no types of expressions
+(`a.b().` offers nothing), no `using` resolution. Roslyn runs on the device
+(`csc`) but takes minutes per call, far too slow per keystroke.
+
 ## Limits (honest)
 
 - C# is not compiled inside the OS: the C# templates explain the build on a PC
@@ -138,8 +166,8 @@ stopped thread ([Debugging](debugging.md)).
   stay usable.
 
 Implementation: `userland/clr-apps/MStudio` (`Studio.cs`, `CodeEditor.cs`,
-`Syntax.cs`, `Templates.cs`, `Debugger.cs`); runs through syscall **`SHELL_RUN` (58)** —
-`Buitenzorg.App.Shell.Run(line)`. Self-test: 35 checks on the device (it runs every runnable template, the UI ones as headless processes, and debugs a UI script), part of
+`Syntax.cs`, `Completion.cs` + `Api.cs`, `Templates.cs`, `Debugger.cs`); runs through syscall **`SHELL_RUN` (58)** —
+`Buitenzorg.App.Shell.Run(line)`. Self-test: 55 checks on the device (11 of them completion and signature help) (it runs every runnable template, the UI ones as headless processes, and debugs a UI script), part of
 `Managed --selftest` at boot.
 
 ---

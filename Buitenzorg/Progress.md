@@ -108,7 +108,7 @@
 - [x] Window syscall ABI (WIN_CREATE/CMD/PRESENT + KEY_READ) + `DrawCmd`
 - [x] Template Console (console-csharp) + Desktop (desktop-csharp + `BzUi`)
 - [x] Template XOX (Tic-Tac-Toe) — desktop app menggambar via syscall
-- [~] VS Code extension — new project (pemilih template)/build-run/deploy/GDB kernel/validasi manifest + **DAP** (`bz dap`, 2026-11-08); IntelliSense belum
+- [~] VS Code extension — new project (pemilih template)/build-run/deploy/GDB kernel/validasi manifest + **DAP** (`bz dap`, 2026-11-08); IntelliSense belum (di VS Code; **Buitenzorg Studio** punya IntelliSense sejak 2026-12-19: completion + bantuan tanda tangan, `docs/studio.md`)
 - [~] UI toolkit (`Buitenzorg.UI`, v0.16; binding/MVVM ✓ -- `ObservableObject`, `RelayCommand`, `Bind`/`BindTwoWay`/`BindPath` + `DataContext`; XAML belum) · [x] template utilitas ✓ (2026-11-26): `bz new minesweeper-csharp` (Buitenzorg.UI Grid, aturan terpisah, 10 cek), `utilities-csharp` (proses/sistem/disk, 5 cek), `notes-web` (Peramban + JS + `localStorage` persisten per situs); juga di daftar template VS Code
 - [~] WebView + web app (mini WebView, v0.9) · [x] widget host (v0.9)
 - [x] Debug bridge + DAP debugging — *GDB kernel via QEMU ✓ (v1.0); bz-link + `bz dap` ✓ (2026-11-08): skrip + program native di perangkat yang berjalan*

@@ -342,7 +342,7 @@ Developer membangun app Buitenzorg langsung dari **Visual Studio Code** memakai 
 - **Preview** — live preview untuk desktop/web/widget UI.
 - **AI-assist** (opsional) — akses AI System API OS untuk generate boilerplate/asset.
 - **Multi-bahasa** — mendukung C#, JS, TypeScript, Python (sesuai polyglot runtime OS).
-- **Snippets & IntelliSense** — definisi API sistem agar autocomplete jalan.
+- **Snippets & IntelliSense** — definisi API sistem agar autocomplete jalan. *(2026-12-19: di Buitenzorg Studio — completion dari API nyata + simbol dokumen, bantuan tanda tangan, Ctrl+Space; `docs/studio.md`. Di ekstensi VS Code belum.)*
 
 ### 13.2 Template Bawaan
 | Template | Varian App | Bahasa contoh | Tujuan belajar |

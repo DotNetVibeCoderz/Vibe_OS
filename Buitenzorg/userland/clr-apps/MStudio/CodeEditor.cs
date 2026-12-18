@@ -2,8 +2,11 @@
 // colors, the current line, a caret, undo/redo, auto-indent, find/replace and
 // go-to-line, a selection (Shift + arrows / Home / End / PgUp / PgDn, a mouse
 // drag, Ctrl+A) and the system clipboard (Ctrl+C / X / V; with nothing
-// selected Ctrl+C / X take the whole line). It draws only the visible lines,
-// each as a few colored text runs (kernel draw ops), never per pixel.
+// selected Ctrl+C / X take the whole line). Code completion (Completion.cs)
+// opens while typing a name or after a '.', or with Ctrl+Space: Up / Down
+// choose, Enter / Tab insert, Esc closes; inside a call the signature shows
+// with the current argument marked. It draws only the visible lines, each as
+// a few colored text runs (kernel draw ops), never per pixel.
 
 using Buitenzorg.UI;
 
@@ -32,6 +35,23 @@ public sealed class CodeEditor : Control
     readonly List<(string, int, int)> _undo = new List<(string, int, int)>();
     readonly List<(string, int, int)> _redo = new List<(string, int, int)>();
     int _lastEdit; // 0 none, 1 insert, 2 delete
+
+    // completion: the open list, the chosen row, the first row shown, whether
+    // Ctrl+Space opened it (then it also works inside strings / with no prefix)
+    CompletionResult? _comp;
+    int _compSel, _compTop;
+    bool _compExplicit;
+    SignatureHelp? _sig;
+    const int CompRows = 8;
+
+    /// <summary>Open the list while typing (Ctrl+Space works either way).</summary>
+    public bool AutoComplete { get; set; } = true;
+    public bool CompletionOpen => _comp != null;
+    public IReadOnlyList<CompletionItem> CompletionItems => _comp?.Items ?? (IReadOnlyList<CompletionItem>)new List<CompletionItem>();
+    public int CompletionIndex => _compSel;
+    public CompletionItem? SelectedCompletion => _comp != null && _compSel < _comp.Items.Count ? _comp.Items[_compSel] : null;
+    /// <summary>The call the caret is in, with its current argument; null = none.</summary>
+    public SignatureHelp? CurrentSignature => _sig;
 
     public event Action<CodeEditor>? TextChanged;
     public event Action<CodeEditor>? CaretMoved;
@@ -455,6 +475,123 @@ public sealed class CodeEditor : Control
         Insert(clip);
     }
 
+    // ---- completion -------------------------------------------------------------------
+
+    /// <summary>Look for suggestions at the caret; the list closes when there are none.</summary>
+    public void ShowCompletion(bool explicitly)
+    {
+        if (HasSelection) { CloseCompletion(); return; }
+        _compExplicit = explicitly || _compExplicit && _comp != null;
+        var r = Completion.At(_lang, _lines, _line, _col, _compExplicit);
+        string keep = SelectedCompletion?.Label ?? "";
+        if (r.Items.Count == 0 || !_compExplicit && r.Items.Count == 1 && r.Items[0].Label == r.Prefix) { CloseCompletion(); return; }
+        _comp = r;
+        // keep the chosen entry while filtering if it still matches as well
+        _compSel = 0;
+        for (int i = 0; i < r.Items.Count && keep.Length > 0; i++) if (r.Items[i].Label == keep && r.Items[i].Score == r.Items[0].Score) { _compSel = i; break; }
+        if (_compSel >= _compTop + CompRows) _compTop = _compSel - CompRows + 1;
+        if (_compSel < _compTop) _compTop = _compSel;
+        _compTop = Math.Max(0, Math.Min(_compTop, Math.Max(0, r.Items.Count - CompRows)));
+        InvalidateVisual();
+    }
+
+    public void CloseCompletion()
+    {
+        if (_comp == null) return;
+        _comp = null;
+        _compSel = _compTop = 0;
+        _compExplicit = false;
+        InvalidateVisual();
+    }
+
+    /// <summary>Move the choice in the open list by `d` rows (wrapping).</summary>
+    public void MoveCompletion(int d)
+    {
+        if (_comp == null || _comp.Items.Count == 0) return;
+        int n = _comp.Items.Count;
+        _compSel = ((_compSel + d) % n + n) % n;
+        if (_compSel < _compTop) _compTop = _compSel;
+        if (_compSel >= _compTop + CompRows) _compTop = _compSel - CompRows + 1;
+        InvalidateVisual();
+    }
+
+    /// <summary>Put the chosen suggestion in place of the word at the caret.</summary>
+    public bool AcceptCompletion()
+    {
+        var it = SelectedCompletion;
+        if (it == null || _comp == null) { CloseCompletion(); return false; }
+        int start = _comp.Start;
+        CloseCompletion();
+        Snapshot(1, true);
+        string cur = _lines[_line];
+        string ins = it.InsertText;
+        // the rest of the word is replaced; a '(' already there is not doubled
+        string rest = cur.Substring(_col);
+        while (rest.Length > 0 && IsWordChar(rest[0])) rest = rest.Substring(1);
+        if (ins.EndsWith("()") && rest.StartsWith("(")) ins = ins.Substring(0, ins.Length - 2);
+        else if (ins.EndsWith("(") && rest.StartsWith("(")) ins = ins.Substring(0, ins.Length - 1);
+        _lines[_line] = cur.Substring(0, start) + ins + rest;
+        _col = start + ins.Length;
+        _lastEdit = 0;
+        Changed();
+        UpdateSignature();
+        return true;
+    }
+
+    /// <summary>Recompute the signature shown for the call at the caret.</summary>
+    public void UpdateSignature()
+    {
+        var s = _lang == "text" || _lang == "json" ? null : Completion.Signature(_lang, _lines, _line, _col);
+        bool changed = (s == null) != (_sig == null) || s != null && _sig != null && (s.Name != _sig.Name || s.Active != _sig.Active);
+        _sig = s;
+        if (changed) InvalidateVisual();
+    }
+
+    static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+    // after a key was handled: open / filter / close the list, follow the call
+    void AfterKey(char k)
+    {
+        if (_lang == "text" || _lang == "json") return;
+        if (k == Keys.Backspace || k == Keys.Delete)
+        {
+            if (_comp != null) ShowCompletion(_compExplicit);
+        }
+        else if (k == '.' && _lang != "sh") { if (AutoComplete || _comp != null) ShowCompletion(false); }
+        else if (k < (char)0xF700 && IsWordChar(k))
+        {
+            if (_comp != null) ShowCompletion(_compExplicit);
+            else if (AutoComplete) ShowCompletion(false);
+        }
+        else CloseCompletion();
+        UpdateSignature();
+    }
+
+    // the list's rows and the detail strip under them, in pixels
+    (Rect List, Rect Detail) CompletionRects()
+    {
+        var r = Bounds;
+        int gw = Gw, lh = Lh;
+        int n = Math.Min(CompRows, _comp!.Items.Count);
+        // wide enough for the names and the detail line of the rows shown (at most 64 columns)
+        int chars = 22;
+        for (int i = _compTop; i < _comp.Items.Count && i < _compTop + CompRows; i++)
+        {
+            var it = _comp.Items[i];
+            chars = Math.Max(chars, Math.Max(it.Label.Length + (it.Callable ? 2 : 0) + 6, Math.Min(64, it.Detail.Length + 2)));
+        }
+        int w = Math.Min(r.Width - 12, chars * gw);
+        int h = n * lh + 4;
+        int dh = lh + 6;
+        int x = r.X + GutterWidth + 6 + (_comp.Start - _left) * gw - 3 * gw;
+        x = Math.Max(r.X + 2, Math.Min(x, r.X + r.Width - w - 4));
+        int caretY = r.Y + 4 + (_line - _top) * lh;
+        int y = caretY + lh + 2;
+        if (y + h + dh > r.Y + r.Height - 2) y = caretY - h - dh - 2;
+        if (y < r.Y + 2) y = r.Y + 2;
+        return (new Rect(x, y, w, h), new Rect(x, y + h, w, dh));
+    }
+
     // ---- input ------------------------------------------------------------------------
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -462,6 +599,17 @@ public sealed class CodeEditor : Control
         _lastKey = Clock.Now;
         _blink?.Start();
         char k = e.Key;
+        if (k == Keys.CtrlSpace) { ShowCompletion(true); UpdateSignature(); e.Handled = true; return; }
+        if (_comp != null)
+        {
+            if (k == Keys.Up) { MoveCompletion(-1); e.Handled = true; return; }
+            if (k == Keys.Down) { MoveCompletion(1); e.Handled = true; return; }
+            if (k == Keys.PageUp) { MoveCompletion(-CompRows); e.Handled = true; return; }
+            if (k == Keys.PageDown) { MoveCompletion(CompRows); e.Handled = true; return; }
+            if (k == Keys.Enter || k == Keys.Tab) { AcceptCompletion(); e.Handled = true; return; }
+            if (k == Keys.Escape) { CloseCompletion(); e.Handled = true; return; }
+        }
+        if (_sig != null && k == Keys.Escape) { _sig = null; InvalidateVisual(); e.Handled = true; return; }
         if (k == Keys.CtrlA) { SelectAll(); e.Handled = true; return; }
         if (k == Keys.CtrlC) { Copy(); e.Handled = true; return; }
         if (k == Keys.CtrlX) { Cut(); e.Handled = true; return; }
@@ -518,12 +666,26 @@ public sealed class CodeEditor : Control
         }
         else { base.OnKeyDown(e); return; }
         e.Handled = true;
+        AfterKey(k);
     }
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
         Focus();
         var r = Bounds;
+        if (_comp != null)
+        {
+            var (list, _) = CompletionRects();
+            if (list.Contains(e.X, e.Y))
+            {
+                int row = _compTop + (e.Y - list.Y - 2) / Lh;
+                if (row >= 0 && row < _comp.Items.Count) { _compSel = row; AcceptCompletion(); }
+                e.Handled = true;
+                return;
+            }
+            CloseCompletion();
+        }
+        _sig = null;
         int line = _top + Math.Max(0, (e.Y - r.Y - 4) / Lh);
         int col = _left + Math.Max(0, (e.X - r.X - GutterWidth - 6 + Gw / 2) / Gw);
         if (line >= _lines.Count) line = _lines.Count - 1;
@@ -586,6 +748,8 @@ public sealed class CodeEditor : Control
     protected override void OnLostFocus()
     {
         base.OnLostFocus();
+        CloseCompletion();
+        _sig = null;
         if (_blink != null) { _blink.Tick -= Blink; _blink.Stop(); }
         InvalidateVisual();
     }
@@ -660,6 +824,108 @@ public sealed class CodeEditor : Control
             int cy = r.Y + 4 + (_line - _top) * lh;
             if (_line >= _top && _line < _top + vis + 1) dc.FillRect(new Rect(cx, cy, 2, lh - 2), Theme.Accent);
         }
+        if (IsFocused && _sig != null) RenderSignature(dc, dark);
+        if (IsFocused && _comp != null) RenderCompletion(dc, dark);
         dc.PopClip();
+    }
+
+    static int KindColor(ItemKind k, bool dark) => k switch
+    {
+        ItemKind.Function or ItemKind.Method => dark ? 0x8A5CB0 : 0x7A3E9D,
+        ItemKind.Variable => dark ? 0x2F7FC1 : 0x1F6FB2,
+        ItemKind.Type => dark ? 0x2E9A84 : 0x16825D,
+        ItemKind.Property => dark ? 0x3B8FA3 : 0x2B7A8C,
+        ItemKind.Keyword => dark ? 0x9A5E98 : 0xAF00DB,
+        _ => dark ? 0x6A6A6A : 0x8A8A8A,
+    };
+
+    static string KindLetter(ItemKind k) => k switch
+    {
+        ItemKind.Function => "f", ItemKind.Method => "m", ItemKind.Variable => "v", ItemKind.Type => "T",
+        ItemKind.Property => "p", ItemKind.Keyword => "k", _ => "w",
+    };
+
+    void RenderCompletion(DrawingContext dc, bool dark)
+    {
+        var (list, detail) = CompletionRects();
+        int gw = Gw, lh = Lh;
+        int panel = dark ? 0x252526 : 0xF3F3F3, border = dark ? 0x454545 : 0xC8C8C8;
+        int selBg = dark ? 0x04395E : 0xCCE4F7;
+        var all = new Rect(list.X, list.Y, list.Width, list.Height + detail.Height);
+        dc.FillRect(new Rect(all.X + 3, all.Y + 3, all.Width, all.Height), dark ? 0x101010 : 0xB8B8B8);
+        dc.FillRect(all, panel);
+        dc.StrokeRoundRect(all, 0, border);
+        int n = Math.Min(CompRows, _comp!.Items.Count - _compTop);
+        string prefix = _comp.Prefix;
+        for (int i = 0; i < n; i++)
+        {
+            var it = _comp.Items[_compTop + i];
+            int y = list.Y + 2 + i * lh;
+            if (_compTop + i == _compSel) dc.FillRect(new Rect(list.X + 1, y, list.Width - 2, lh), selBg);
+            dc.FillRect(new Rect(list.X + 4, y + 2, gw + 4, lh - 5), KindColor(it.Kind, dark));
+            dc.MonoText(list.X + 6, y, KindLetter(it.Kind), 0xFFFFFF, 0);
+            int tx = list.X + 2 * gw + 10;
+            // the typed letters at the start of the name stand out
+            int bold = it.Label.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? prefix.Length : 0;
+            int maxChars = Math.Max(2, (list.Width - (tx - list.X) - 6) / gw);
+            string label = it.Callable ? it.Label + "()" : it.Label;
+            if (label.Length > maxChars) label = label.Substring(0, maxChars - 1) + "~";
+            if (bold > 0 && bold <= label.Length)
+            {
+                dc.MonoText(tx, y, label.Substring(0, bold), dark ? 0x18A3FF : 0x0066BF, 0);
+                dc.MonoText(tx + bold * gw, y, label.Substring(bold), Theme.Text, 0);
+            }
+            else dc.MonoText(tx, y, label, Theme.Text, 0);
+        }
+        if (_comp.Items.Count > CompRows)
+        {
+            int th = Math.Max(8, list.Height * CompRows / _comp.Items.Count);
+            int ty = list.Y + (list.Height - th) * _compTop / Math.Max(1, _comp.Items.Count - CompRows);
+            dc.FillRect(new Rect(list.X + list.Width - 4, ty, 3, th), border);
+        }
+        dc.FillRect(new Rect(detail.X + 1, detail.Y, detail.Width - 2, 1), border);
+        var sel = SelectedCompletion;
+        if (sel != null)
+        {
+            string d = sel.Detail;
+            int max = Math.Max(2, (detail.Width - 8) / gw);
+            if (d.Length > max) d = d.Substring(0, max - 1) + "~";
+            dc.MonoText(detail.X + 4, detail.Y + 3, d, Theme.TextMuted, 0);
+        }
+    }
+
+    void RenderSignature(DrawingContext dc, bool dark)
+    {
+        var r = Bounds;
+        int gw = Gw, lh = Lh;
+        var s = _sig!;
+        var parts = new List<(string Text, bool Active)>();
+        parts.Add((s.Name + "(", false));
+        for (int i = 0; i < s.Parameters.Length; i++)
+        {
+            if (i > 0) parts.Add((", ", false));
+            parts.Add((s.Parameters[i], i == s.Active));
+        }
+        parts.Add((")", false));
+        int len = 0;
+        foreach (var p in parts) len += p.Text.Length;
+        int w = Math.Min(r.Width - 8, (len + 2) * gw);
+        int caretY = r.Y + 4 + (_line - _top) * lh;
+        int y = caretY - lh - 6;
+        if (_comp != null) { var (list, _) = CompletionRects(); if (list.Y < caretY) y = caretY + lh + 2; }
+        if (y < r.Y + 2) y = caretY + lh + 2;
+        int x = r.X + GutterWidth + 6 + Math.Max(0, Math.Min(_col - _left, VisibleCols) - 2) * gw;
+        x = Math.Max(r.X + 2, Math.Min(x, r.X + r.Width - w - 4));
+        var box = new Rect(x, y, w, lh + 4);
+        dc.FillRect(new Rect(box.X + 2, box.Y + 2, box.Width, box.Height), dark ? 0x101010 : 0xB8B8B8);
+        dc.FillRect(box, dark ? 0x252526 : 0xF3F3F3);
+        dc.StrokeRoundRect(box, 0, dark ? 0x454545 : 0xC8C8C8);
+        int tx = box.X + gw;
+        foreach (var p in parts)
+        {
+            if (p.Active) dc.FillRect(new Rect(tx, box.Y + lh + 1, p.Text.Length * gw, 2), Theme.Accent);
+            dc.MonoText(tx, box.Y + 2, p.Text, p.Active ? (dark ? 0x18A3FF : 0x0066BF) : Theme.Text, 0);
+            tx += p.Text.Length * gw;
+        }
     }
 }

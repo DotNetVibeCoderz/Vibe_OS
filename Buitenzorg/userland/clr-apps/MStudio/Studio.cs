@@ -741,6 +741,8 @@ public sealed partial class Studio
         // live debugging of a managed app (HelloClr + its PDB on /disk), on the device
         if (Shell.IsAvailable) SelfTestManagedDebug(st, c);
 
+        SelfTestCompletion(c);
+
         // a second template of another language, closing tabs
         string? d2 = st.CreateProject(Templates.Find("py-kalender")!, "kal");
         c.That(d2 != null && st.Current!.Lang == "py", "Python project opened");
