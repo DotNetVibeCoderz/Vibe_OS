@@ -68,8 +68,17 @@ impl Decoder {
     /// is usually hidden inside one). Shown frames queue for [`Self::take`].
     pub fn decode(&mut self, packet: &[u8]) -> CodecResult<()> {
         let superframe = Superframe::parse(packet)?;
+        let before = self.out.len();
         for frame in &superframe.frames {
             self.decode_frame(frame)?;
+        }
+        // Like libvpx (`decoder_decode` keeps only the last shown frame of a
+        // packet): a spatial-SVC superframe shows every layer, of which only
+        // the top one is the picture.
+        if self.out.len() > before + 1 {
+            let last = self.out.pop().expect("non-empty");
+            self.out.truncate(before);
+            self.out.push(last);
         }
         Ok(())
     }

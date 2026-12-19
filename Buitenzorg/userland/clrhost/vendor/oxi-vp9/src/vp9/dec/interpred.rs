@@ -635,6 +635,7 @@ fn extend_and_predict(
     h: usize,
     avg: bool,
     bd: u32,
+    steps: Option<(i32, i32)>,
 ) {
     let mut mc_buf = vec![0 as Px; b_w * b_h];
     build_mc_border(
@@ -649,6 +650,10 @@ fn extend_and_predict(
         frame_height,
     );
     let dst_stride = dst.stride;
+    if let Some((xs, ys)) = steps {
+        mc::convolve_scaled(&mc_buf, b_w, border_offset, &mut dst.data, dst_stride, dst_origin, kernels, subpel_x as i32, xs, subpel_y as i32, ys, w, h, avg, bd);
+        return;
+    }
     mc::convolve(
         &mc_buf,
         b_w,
@@ -853,6 +858,7 @@ fn dec_build_inter_predictors(
                 h_eff,
                 avg,
                 bd,
+                None,
             );
             return;
         }
@@ -889,6 +895,7 @@ fn dec_build_inter_predictors(
             h_eff,
             avg,
             bd,
+            None,
         );
         return;
     }
@@ -909,6 +916,133 @@ fn dec_build_inter_predictors(
         h_eff,
         avg,
         bd,
+    );
+}
+
+/// libvpx `struct scale_factors` for one reference (`vp9_scale.c`): 14-bit
+/// fixed-point ratios reference/frame and the per-pixel steps in 1/16 pel.
+#[derive(Clone, Copy)]
+pub struct Scale {
+    x_fp: i64,
+    y_fp: i64,
+    xs: i32,
+    ys: i32,
+}
+
+impl Scale {
+    /// `vp9_setup_scale_factors_for_frame`; None when the reference is not
+    /// scaled, Err when its size is outside `valid_ref_frame_size` (at most
+    /// twice as large, at most 16 times smaller).
+    pub fn new(ref_w: usize, ref_h: usize, w: usize, h: usize) -> CodecResult<Option<Scale>> {
+        if !(2 * w >= ref_w && 2 * h >= ref_h && w <= 16 * ref_w && h <= 16 * ref_h) {
+            return Err(CodecError::InvalidBitstream(format!(
+                "VP9: reference frame {ref_w}x{ref_h} has invalid dimensions for a {w}x{h} frame"
+            )));
+        }
+        let x_fp = ((ref_w as i64) << 14) / w as i64;
+        let y_fp = ((ref_h as i64) << 14) / h as i64;
+        if x_fp == 1 << 14 && y_fp == 1 << 14 {
+            return Ok(None);
+        }
+        let s = Scale { x_fp, y_fp, xs: 0, ys: 0 };
+        Ok(Some(Scale { xs: s.sx(16), ys: s.sy(16), ..s }))
+    }
+    fn sx(&self, v: i32) -> i32 {
+        ((v as i64 * self.x_fp) >> 14) as i32
+    }
+    fn sy(&self, v: i32) -> i32 {
+        ((v as i64 * self.y_fp) >> 14) as i32
+    }
+}
+
+/// libvpx `dec_build_inter_predictors`, `is_scaled` branch
+/// (`vp9_decodeframe.c`): the MV clamped to the UMV border, the block's
+/// position and the vector mapped into the reference by the scale factors
+/// (`vp9_scale_mv` -- its offset uses `mi_x + x`, luma units even for a
+/// chroma plane, exactly as libvpx), then a stepped 8-tap prediction; the
+/// border is always considered, as libvpx does for every scaled block.
+#[allow(clippy::too_many_arguments)]
+fn dec_build_scaled(
+    dst: &mut PlaneBuf,
+    ref_plane: &PlaneBuf,
+    frame_width: usize,
+    frame_height: usize,
+    edges: &BlockEdges,
+    sf: &Scale,
+    bw: usize,
+    bh: usize,
+    x: usize,
+    y: usize,
+    w: usize,
+    h: usize,
+    mi_x: usize,
+    mi_y: usize,
+    mv: MotionVector,
+    kernels: &InterpKernels,
+    ss_x: usize,
+    ss_y: usize,
+    avg: bool,
+    bd: u32,
+) {
+    let mv_q4 = clamp_mv_to_umv_border_sb(edges, mv, bw, bh, ss_x, ss_y);
+    let x_start = (-edges.to_left >> (3 + ss_x)) as i32;
+    let y_start = (-edges.to_top >> (3 + ss_y)) as i32;
+    let mut x0_16 = sf.sx((x_start + x as i32) << SUBPEL_BITS);
+    let mut y0_16 = sf.sy((y_start + y as i32) << SUBPEL_BITS);
+    let mut x0 = sf.sx(x_start + x as i32);
+    let mut y0 = sf.sy(y_start + y as i32);
+    // vp9_scale_mv
+    let x_off = sf.sx(((mi_x + x) as i32) << SUBPEL_BITS) & SUBPEL_MASK;
+    let y_off = sf.sy(((mi_y + y) as i32) << SUBPEL_BITS) & SUBPEL_MASK;
+    let mv_row = sf.sy(i32::from(mv_q4.row)) + y_off;
+    let mv_col = sf.sx(i32::from(mv_q4.col)) + x_off;
+    let (xs, ys) = (sf.xs, sf.ys);
+    let subpel_x = mv_col & SUBPEL_MASK;
+    let subpel_y = mv_row & SUBPEL_MASK;
+    x0 += mv_col >> SUBPEL_BITS;
+    y0 += mv_row >> SUBPEL_BITS;
+    x0_16 += mv_col;
+    y0_16 += mv_row;
+    let (direct_x0, direct_y0) = (x0, y0);
+
+    let dst_x = (x_start as usize) + x;
+    let dst_y = (y_start as usize) + y;
+    let w_eff = w.min(dst.width.saturating_sub(dst_x));
+    let h_eff = h.min(dst.height.saturating_sub(dst_y));
+    if w_eff == 0 || h_eff == 0 {
+        return;
+    }
+    let dst_origin = dst_y * dst.stride + dst_x;
+    let (fw, fh) = (frame_width as i32, frame_height as i32);
+
+    let mut y1 = ((y0_16 + (h as i32 - 1) * ys) >> SUBPEL_BITS) + 1;
+    let mut x1 = ((x0_16 + (w as i32 - 1) * xs) >> SUBPEL_BITS) + 1;
+    let (mut x_pad, mut y_pad) = (0usize, 0usize);
+    if subpel_x != 0 || xs != SUBPEL_SHIFTS {
+        x0 -= VP9_INTERP_EXTEND - 1;
+        x1 += VP9_INTERP_EXTEND;
+        x_pad = 1;
+    }
+    if subpel_y != 0 || ys != SUBPEL_SHIFTS {
+        y0 -= VP9_INTERP_EXTEND - 1;
+        y1 += VP9_INTERP_EXTEND;
+        y_pad = 1;
+    }
+    if x0 < 0 || x0 > fw - 1 || x1 < 0 || x1 > fw - 1 || y0 < 0 || y0 > fh - 1 || y1 < 0 || y1 > fh - 1 {
+        let b_w = (x1 - x0 + 1) as usize;
+        let b_h = (y1 - y0 + 1) as usize;
+        let border_offset = y_pad * 3 * b_w + x_pad * 3;
+        extend_and_predict(
+            ref_plane, x0, y0, b_w, b_h, frame_width, frame_height, border_offset, dst, dst_origin,
+            subpel_x as usize, subpel_y as usize, kernels, w_eff, h_eff, avg, bd, Some((xs, ys)),
+        );
+        return;
+    }
+    let src_origin = (direct_y0 * ref_plane.stride as i32 + direct_x0) as usize;
+    let dst_stride = dst.stride;
+    mc::convolve_scaled(
+        &ref_plane.data, ref_plane.stride, src_origin, &mut dst.data, dst_stride, dst_origin, kernels,
+        subpel_x, xs, subpel_y, ys, w_eff, h_eff, avg, bd,
     );
 }
 
@@ -995,12 +1129,7 @@ pub fn dec_build_inter_predictors_sb(
         // `if (!vp9_is_valid_scale(sf)) vpx_internal_error(...)` plus
         // `vp9_is_scaled(sf)`: equal dimensions is the only case this
         // module implements, and it subsumes libvpx's validity check.
-        if slot.width != geom.width || slot.height != geom.height {
-            return Err(CodecError::UnsupportedFeature(format!(
-                "VP9 reference scaling not yet implemented (reference {}x{} vs frame {}x{})",
-                slot.width, slot.height, geom.width, geom.height
-            )));
-        }
+        let scale = Scale::new(slot.width, slot.height, geom.width, geom.height)?;
         // The second reference of a compound block averages into the first
         // one's output (libvpx's `ref` argument to `inter_predictor`).
         let avg = ref_idx == 1;
@@ -1029,6 +1158,10 @@ pub fn dec_build_inter_predictors_sb(
                     for bx in 0..n4_w {
                         let mv = average_split_mvs(ss_x, ss_y, mi, ref_idx, block);
                         block += 1;
+                        if let Some(sf) = &scale {
+                            dec_build_scaled(dst, ref_plane, frame_width, frame_height, &edges, sf, 4 * n4_w, 4 * n4_h, 4 * bx, 4 * by, 4, 4, mi_col * 8, mi_row * 8, mv, kernels, ss_x, ss_y, avg, bd);
+                            continue;
+                        }
                         dec_build_inter_predictors(
                             dst,
                             ref_plane,
@@ -1048,6 +1181,8 @@ pub fn dec_build_inter_predictors_sb(
                         );
                     }
                 }
+            } else if let Some(sf) = &scale {
+                dec_build_scaled(dst, ref_plane, frame_width, frame_height, &edges, sf, 4 * n4_w, 4 * n4_h, 0, 0, 4 * n4_w, 4 * n4_h, mi_col * 8, mi_row * 8, mi.mv[ref_idx], kernels, ss_x, ss_y, avg, bd);
             } else {
                 dec_build_inter_predictors(
                     dst,

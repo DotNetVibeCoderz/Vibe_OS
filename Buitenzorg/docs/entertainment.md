@@ -134,24 +134,27 @@ Matroska / WebM and MP4 / QuickTime files. Pictures can be:
   1-3 since 2026-12-19. The decoder is oximedia-codec's port of libvpx,
   vendored as `userland/clrhost/vendor/oxi-vp9`, with Buitenzorg's
   high-bit-depth patch (`highbd.patch`). It is bit-exact with ffmpeg/libvpx,
-  including hidden ALTREF frames and tiles. A 10/12-bit frame is rounded to
-  8 bits for display;
+  including hidden ALTREF frames, tiles, segmentation maps and references
+  of another size (streams that change resolution, spatial SVC). A
+  10/12-bit frame is rounded to 8 bits for display;
 - Motion JPEG.
 
 Sound can be Opus, Vorbis, MP3 or PCM. `run mvideo /disk/EMBUN.WEB` opens a
-clip and plays it. Four original clips ship on every image:
+clip and plays it. Five original clips ship on every image:
 
 - `/disk/KEBUN.WEB`: VP8 + Opus;
 - `/disk/EMBUN.WEB`: VP9 + Opus;
 - `/disk/TUNAS.WEB`: VP9 profile 3 (10-bit 4:4:4) + Opus;
+- `/disk/TETES.WEB`: VP9 with segmentation on every frame + Opus;
 - `/disk/SENJA.MP4`: Motion JPEG + MP3.
 
 These are recognised and reported as not decoded:
 
 - H.264 and AAC, which are patent-encumbered;
 - H.265;
-- AV1;
-- VP9 with inter-frame segmentation or reference scaling. FAT keeps 8.3 names: a WebM file is `NAME.WEB`.
+- AV1.
+
+FAT keeps 8.3 names: a WebM file is `NAME.WEB`.
 
 ---
 

@@ -574,3 +574,66 @@ pub(crate) fn convolve(
         _ => convolve_bd::<12>(src, src_stride, src_origin, dst, dst_stride, dst_origin, x_kernel, y_kernel, w, h, avg),
     }
 }
+
+/// libvpx `vpx_convolve8_c` / `vpx_highbd_convolve8_c` with steps (the
+/// `vpx_scaled_*` family and every predictor of a scaled reference): a
+/// horizontal 8-tap pass at phase `x0_q4 + c * x_step_q4` into an
+/// intermediate block clipped to the bit depth, then a vertical pass at
+/// `y0_q4 + r * y_step_q4`; `avg` rounds into what `dst` holds
+/// (`vpx_convolve_avg`). An axis that is not scaled and has phase 0 runs the
+/// identity kernel, so this one routine also stands for libvpx's
+/// horizontal-only and vertical-only scaled variants. Taps that fall
+/// outside `src` read 0: they only ever meet a zero coefficient (an
+/// unpadded axis, which libvpx reads from its frame border).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn convolve_scaled(
+    src: &[Px],
+    src_stride: usize,
+    src_origin: usize,
+    dst: &mut [Px],
+    dst_stride: usize,
+    dst_origin: usize,
+    kernels: &[[i16; SUBPEL_TAPS]; 16],
+    x0_q4: i32,
+    x_step_q4: i32,
+    y0_q4: i32,
+    y_step_q4: i32,
+    w: usize,
+    h: usize,
+    avg: bool,
+    bd: u32,
+) {
+    let max = (1i32 << bd) - 1;
+    let ih = ((((h as i32 - 1) * y_step_q4 + y0_q4) >> 4) + SUBPEL_TAPS as i32) as usize;
+    let mut temp = vec![0i32; w * ih];
+    let at = |i: isize| -> i32 { if i < 0 { 0 } else { src.get(i as usize).map_or(0, |&p| i32::from(p)) } };
+    for r in 0..ih {
+        let row = src_origin as isize + (r as isize - 3) * src_stride as isize;
+        let mut xq = x0_q4;
+        for c in 0..w {
+            let base = row + (xq >> 4) as isize - 3;
+            let f = &kernels[(xq & 15) as usize];
+            let mut sum = 0i32;
+            for k in 0..SUBPEL_TAPS {
+                sum += at(base + k as isize) * i32::from(f[k]);
+            }
+            temp[r * w + c] = ((sum + 64) >> 7).clamp(0, max);
+            xq += x_step_q4;
+        }
+    }
+    for c in 0..w {
+        let mut yq = y0_q4;
+        for r in 0..h {
+            let base = (yq >> 4) as usize;
+            let f = &kernels[(yq & 15) as usize];
+            let mut sum = 0i32;
+            for k in 0..SUBPEL_TAPS {
+                sum += temp[(base + k) * w + c] * i32::from(f[k]);
+            }
+            let v = ((sum + 64) >> 7).clamp(0, max);
+            let d = &mut dst[dst_origin + r * dst_stride + c];
+            *d = if avg { ((i32::from(*d) + v + 1) >> 1) as Px } else { v as Px };
+            yq += y_step_q4;
+        }
+    }
+}

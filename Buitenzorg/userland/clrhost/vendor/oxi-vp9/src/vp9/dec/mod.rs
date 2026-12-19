@@ -151,10 +151,12 @@ pub(crate) fn decode_intra_frame_with_state(
                 .into(),
         ));
     }
+    state.prepare_seg_map(hdr.width, hdr.height);
     let Vp9DecState {
         fc,
         counts,
         tx_mode,
+        last_frame_seg_map,
         ..
     } = state;
     let counts = if Vp9DecState::counts_enabled(hdr) {
@@ -162,8 +164,11 @@ pub(crate) fn decode_intra_frame_with_state(
     } else {
         None
     };
-    let decoded = decode_frame(hdr, frame_data, fc, counts, None)?;
+    let mut decoded = decode_frame(hdr, frame_data, fc, counts, None, last_frame_seg_map)?;
     *tx_mode = decoded.tx_mode;
+    if hdr.seg.enabled {
+        *last_frame_seg_map = core::mem::take(&mut decoded.seg_map);
+    }
     Ok(decoded)
 }
 
@@ -187,9 +192,8 @@ pub(crate) fn decode_intra_frame_with_state(
 /// # Errors
 ///
 /// * [`CodecError::InvalidParameter`] when `hdr` is not an inter frame.
-/// * [`CodecError::UnsupportedFeature`] for an unsupported profile, for
-///   inter-frame segmentation, or for a reference whose display dimensions
-///   differ from this frame's (reference scaling).
+/// * [`CodecError::UnsupportedFeature`] for an unsupported profile or a
+///   reference outside the scaling range VP9 allows.
 /// * [`CodecError::InvalidBitstream`] on malformed data.
 pub(crate) fn decode_inter_frame_with_state(
     state: &mut Vp9DecState,
@@ -207,12 +211,14 @@ pub(crate) fn decode_inter_frame_with_state(
     // `cm->use_prev_frame_mvs` reads `last_*`, which the destructure below
     // borrows away, so it is evaluated first.
     let use_prev_mvs = state.use_prev_frame_mvs(hdr);
+    state.prepare_seg_map(hdr.width, hdr.height);
     let Vp9DecState {
         fc,
         counts,
         tx_mode,
         dpb,
         prev_frame,
+        last_frame_seg_map,
         ..
     } = state;
 
@@ -231,14 +237,20 @@ pub(crate) fn decode_inter_frame_with_state(
     } else {
         None
     };
-    let decoded = decode_frame(
+    let mut decoded = decode_frame(
         hdr,
         frame_data,
         fc,
         counts,
         Some(InterRefs { active, prev_mvs }),
+        last_frame_seg_map,
     )?;
     *tx_mode = decoded.tx_mode;
+    // `vp9_swap_current_and_last_seg_map` runs only for frames with
+    // segmentation on; otherwise the previous map stays
+    if hdr.seg.enabled {
+        *last_frame_seg_map = core::mem::take(&mut decoded.seg_map);
+    }
     Ok(decoded)
 }
 

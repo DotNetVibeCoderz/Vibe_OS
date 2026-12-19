@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Write assets/video/kebun.web (VP8 + Opus in WebM), assets/video/senja.mp4
 (Motion JPEG + MP3 in MP4) and assets/video/embun.web (VP9 + Opus in WebM,
-with hidden ALTREF frames): original 5-second clips made from ffmpeg's
+with hidden ALTREF frames), tunas.web (VP9 profile 3) and tetes.web (VP9 with
+inter-frame segmentation): original 5-second clips made from ffmpeg's
 generated sources (a Mandelbrot zoom, moving gradients) and a synthesized
 chord. ffmpeg comes from $FFMPEG, else imageio-ffmpeg's binary, else PATH (it
 needs libvpx, libopus and libmp3lame). bzimage copies them onto /disk, where
@@ -45,6 +46,12 @@ CLIPS = [
                    '-f', 'lavfi', '-i', CHORD, '-t', '4', '-c:v', 'libvpx-vp9', '-b:v', '200k', '-auto-alt-ref', '1',
                    '-lag-in-frames', '16', '-g', '48', '-c:a', 'libopus', '-b:a', '32k',
                    '-metadata', 'title=Tunas 10-bit', '-shortest', '-f', 'webm']),
+    # VP9 with segmentation on inter frames (realtime cyclic refresh: segment
+    # maps with temporal prediction)
+    ('tetes.web', ['-f', 'lavfi', '-i', 'life=s=240x136:rate=12:mold=8:life_color=0x7CC4A4:death_color=0x14301F:mold_color=0x2E6B4A,format=yuv420p',
+                   '-f', 'lavfi', '-i', CHORD, '-t', '4', '-c:v', 'libvpx-vp9', '-deadline', 'realtime', '-cpu-used', '6',
+                   '-aq-mode', '3', '-b:v', '150k', '-g', '48', '-c:a', 'libopus', '-b:a', '32k',
+                   '-metadata', 'title=Tetes Segmen', '-shortest', '-f', 'webm']),
 ]
 
 os.makedirs(OUT, exist_ok=True)

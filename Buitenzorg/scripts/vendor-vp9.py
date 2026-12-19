@@ -13,6 +13,8 @@ Then applies vendor/oxi-vp9/highbd.patch, Buitenzorg's profile 1-3 work on the
 libvpx port (u16 samples, bit depth through prediction / transforms / motion
 compensation / loop filter, 10/12-bit dequant and cat6 tables). Regenerate the
 patch with `git diff --relative -- src/vp9 > highbd.patch` in that folder.
+After it, segscale.patch (inter-frame segmentation maps + scaled reference
+prediction), made the same way against the tree with highbd.patch applied.
 """
 import os, re, sys, shutil, subprocess
 
@@ -92,8 +94,10 @@ for f in files:
         h.write(convert(text, rel))
 print(len(files), "files ->", srcout)
 
-patch = os.path.join(out, "highbd.patch")
-if os.path.exists(patch):
+for name in ("highbd.patch", "segscale.patch"):
+    patch = os.path.join(out, name)
+    if not os.path.exists(patch):
+        continue
     prefix = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=out, capture_output=True, text=True, check=True).stdout.strip()
     subprocess.run(["git", "apply", "--directory=" + prefix.rstrip("/"), patch], cwd=out, check=True)
     print("applied", patch)

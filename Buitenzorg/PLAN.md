@@ -962,7 +962,7 @@ raycaster, **video WebM/MKV/MP4/MOV (VP8, Motion JPEG)**, **DOOM lewat runtime C
 subset SDL2** di ketiga arsitektur, **mikrofon HDA**. Sejak itu juga selesai: suara
 DOOM (2026-11-24), animasi skeletal + glTF skin (2026-11-25), JavaScript + formulir +
 kuki + `localStorage` di Peramban (2026-11-24/26), emulator NES, Radio & Podcast.
-**VP9** profil 0 ✓ 2026-12-16 (oximedia-codec di-vendor no_std, bit-exact dengan libvpx), profil 1-3 ✓ 2026-12-19 (10/12-bit, 4:2:2/4:4:0/4:4:4). **Belum:** AV1 (tidak ada dekoder Rust no_std yang lengkap; oximedia hanya keyframe), webcam UVC (QEMU tanpa model UVC); H.264/AAC terikat paten.
+**VP9** profil 0 ✓ 2026-12-16 (oximedia-codec di-vendor no_std, bit-exact dengan libvpx), profil 1-3 ✓ 2026-12-19 (10/12-bit, 4:2:2/4:4:0/4:4:4), segmentasi antar-frame + penskalaan referensi ✓ 2026-12-20 (vektor resmi libvpx). **Belum:** AV1 (tidak ada dekoder Rust no_std yang lengkap; oximedia hanya keyframe), webcam UVC (QEMU tanpa model UVC); H.264/AAC terikat paten.
 
 ### Prasyarat bersama (kernel & driver)
 - ✅ **Multi-proses preemptif** *(increment 1 selesai 2026-11-01)* — musik tetap jalan saat bermain game/browsing.

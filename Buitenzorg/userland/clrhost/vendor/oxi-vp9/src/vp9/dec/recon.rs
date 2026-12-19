@@ -217,6 +217,10 @@ pub struct DecodedFrame {
     /// transform-size probabilities on it, long after the compressed header
     /// that decided it is gone.
     pub tx_mode: TxMode,
+    /// libvpx `cm->current_frame_seg_map` (`mi_rows * mi_cols`), written by
+    /// every block while segmentation is enabled; the driver keeps it as the
+    /// next frame's `last_frame_seg_map` (`vp9_swap_current_and_last_seg_map`).
+    pub seg_map: Vec<u8>,
 }
 
 /// The frame-level inter inputs the reconstruction driver cannot derive from
@@ -352,6 +356,10 @@ struct FrameState<'h> {
     /// (`vp9_decodeframe.c:1979-1980`) and every `if (counts)` guard in
     /// `vp9_detokenize.c` / `vp9_decodemv.c` keys off exactly that.
     counts: Option<&'h mut FrameCounts>,
+    /// libvpx `cm->last_frame_seg_map` (empty = none: every id predicts 0).
+    last_seg: &'h [u8],
+    /// libvpx `cm->current_frame_seg_map`.
+    seg_map: Vec<u8>,
     tx_mode: TxMode,
     lossless: bool,
     /// The frame-level inter state, `None` for a key / intra-only frame.
@@ -423,6 +431,7 @@ pub fn decode_frame(
     probs: &mut FrameProbs,
     counts: Option<&mut FrameCounts>,
     refs: Option<InterRefs<'_>>,
+    last_seg: &[u8],
 ) -> CodecResult<DecodedFrame> {
     let frame_is_intra_only = hdr.is_intra_only();
     if frame_is_intra_only != refs.is_none() {
@@ -528,6 +537,8 @@ pub fn decode_frame(
         hdr,
         probs,
         counts,
+        last_seg,
+        seg_map: vec![0u8; mi_rows * mi_cols],
         tx_mode,
         lossless,
         inter,
@@ -652,6 +663,7 @@ pub fn decode_frame(
         height,
         mvs: st.mvs,
         tx_mode,
+        seg_map: st.seg_map,
     })
 }
 
@@ -824,10 +836,14 @@ impl FrameState<'_> {
             }
         }
 
+        // `read_intra_segment_id` / `read_inter_segment_id`: the first
+        // symbols of either frame type's mode info.
+        let segment = self.read_segment_id(r, mi_row, mi_col, x_mis, y_mis, above_mi.as_ref(), left_mi.as_ref());
+
         // `vp9_read_mode_info` (`vp9_decodemv.c:826-848`) — the two frame
         // types read entirely different syntax here.
         let mut mi = match self.inter {
-            None => self.read_intra_frame_mode_info(r, above_mi.as_ref(), left_mi.as_ref(), bsize),
+            None => self.read_intra_frame_mode_info(r, above_mi.as_ref(), left_mi.as_ref(), bsize, segment.0),
             Some(inter) => {
                 let cfg = InterFrameCfg {
                     tx_mode: self.tx_mode,
@@ -856,6 +872,7 @@ impl FrameState<'_> {
                         mi_col,
                         bsize,
                     },
+                    segment,
                 )?
             }
         };
@@ -961,19 +978,75 @@ impl FrameState<'_> {
     /// then the Y modes conditioned on the *neighbouring block modes* (which
     /// is what distinguishes it from the inter frame's intra block path in
     /// [`super::modeinfo`], where the Y mode uses `fc->y_mode_prob`).
+    /// `read_intra_segment_id` / `read_inter_segment_id`
+    /// (`vp9_decodemv.c:127-177`): the block's segment id and whether it was
+    /// temporally predicted, written into the current segment map (read,
+    /// predicted, or copied from the previous frame's map when the frame
+    /// does not update it).
+    #[allow(clippy::too_many_arguments)]
+    fn read_segment_id(
+        &mut self,
+        r: &mut BoolReader<'_>,
+        mi_row: usize,
+        mi_col: usize,
+        x_mis: usize,
+        y_mis: usize,
+        above_mi: Option<&MiInfo>,
+        left_mi: Option<&MiInfo>,
+    ) -> (u8, bool) {
+        let seg = &self.hdr.seg;
+        if !seg.enabled {
+            return (0, false);
+        }
+        let cols = self.mi.cols;
+        let off = mi_row * cols + mi_col;
+        let intra = self.inter.is_none();
+        // `dec_get_segment_id`: the smallest id the block covers last frame
+        let predicted = if intra || self.last_seg.is_empty() {
+            0
+        } else {
+            let mut id = u8::MAX;
+            for y in 0..y_mis {
+                for x in 0..x_mis {
+                    id = id.min(self.last_seg.get(off + y * cols + x).copied().unwrap_or(0));
+                }
+            }
+            if id == u8::MAX { 0 } else { id }
+        };
+        if !seg.update_map {
+            for y in 0..y_mis {
+                for x in 0..x_mis {
+                    let i = off + y * cols + x;
+                    self.seg_map[i] = self.last_seg.get(i).copied().unwrap_or(0);
+                }
+            }
+            return (predicted, false);
+        }
+        let (id, temporal) = if !intra && seg.temporal_update {
+            // `vp9_get_pred_context_seg_id`
+            let ctx = usize::from(above_mi.is_some_and(|m| m.seg_id_predicted)) + usize::from(left_mi.is_some_and(|m| m.seg_id_predicted));
+            let flag = r.read_bool(seg.pred_probs[ctx]);
+            (if flag { predicted } else { r.read_tree(&tables::SEGMENT_TREE, &seg.tree_probs) }, flag)
+        } else {
+            (r.read_tree(&tables::SEGMENT_TREE, &seg.tree_probs), false)
+        };
+        for y in 0..y_mis {
+            for x in 0..x_mis {
+                self.seg_map[off + y * cols + x] = id;
+            }
+        }
+        (id, temporal)
+    }
+
     fn read_intra_frame_mode_info(
         &mut self,
         r: &mut BoolReader<'_>,
         above_mi: Option<&MiInfo>,
         left_mi: Option<&MiInfo>,
         bsize: u8,
+        segment_id: u8,
     ) -> MiInfo {
         let seg = &self.hdr.seg;
-        let segment_id: u8 = if seg.enabled && seg.update_map {
-            r.read_tree(&tables::SEGMENT_TREE, &seg.tree_probs)
-        } else {
-            0
-        };
 
         // read_skip
         let skip = if seg.enabled && seg.feature_enabled[segment_id as usize][3] {

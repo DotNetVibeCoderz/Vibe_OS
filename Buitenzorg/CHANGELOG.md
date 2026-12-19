@@ -27,6 +27,10 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **HFS+ (Mac) disks, read-only.** External drives and Time Machine disks
   formatted by macOS before APFS show their files, with the names as macOS
   shows them; hard links are followed.
+- **Every VP9 video plays.** Streams that use segmentation on inter frames
+  or change resolution mid-stream (including spatial SVC from video calls)
+  decode exactly as libvpx does; before, Video refused them. AV1 is still
+  not decoded.
 
 ### Discs, other systems, the IDE and the runtime (2026-12-19)
 

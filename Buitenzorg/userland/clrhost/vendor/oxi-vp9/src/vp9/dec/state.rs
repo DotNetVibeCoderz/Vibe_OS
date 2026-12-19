@@ -152,6 +152,10 @@ pub struct Vp9DecState {
     /// [`Vp9DecState::ensure_seg_map_size`]; the decode pass that writes it
     /// arrives with inter mode info.
     pub last_frame_seg_map: Vec<u8>,
+    /// The frame size `last_frame_seg_map` belongs to: libvpx zeroes the map
+    /// whenever the size changes (`resize_context_buffers` ->
+    /// `vp9_init_context_buffers`).
+    pub seg_map_dims: (u32, u32),
     /// Persistent per-reference loop-filter deltas (libvpx `lf->ref_deltas`).
     pub lf_ref_deltas: [i8; 4],
     /// Persistent per-mode loop-filter deltas (libvpx `lf->mode_deltas`).
@@ -200,6 +204,7 @@ impl Vp9DecState {
             subsampling_x: true,
             subsampling_y: true,
             last_frame_seg_map: Vec::new(),
+            seg_map_dims: (0, 0),
             lf_ref_deltas: DEFAULT_LF_REF_DELTAS,
             lf_mode_deltas: DEFAULT_LF_MODE_DELTAS,
             seg_abs_delta: false,
@@ -619,6 +624,16 @@ impl Vp9DecState {
     /// A no-op when the size already matches, which is the point: the map
     /// persists across frames so temporally-predicted segment ids have
     /// something to predict from.
+    /// Zeroes the previous-frame segment map when the frame size changed
+    /// (and sizes it for the frame).
+    pub fn prepare_seg_map(&mut self, width: u32, height: u32) {
+        let mi = (((width as usize) + 7) >> 3) * (((height as usize) + 7) >> 3);
+        if self.seg_map_dims != (width, height) || self.last_frame_seg_map.len() != mi {
+            self.last_frame_seg_map = vec![0u8; mi];
+            self.seg_map_dims = (width, height);
+        }
+    }
+
     pub fn ensure_seg_map_size(&mut self, mi_count: usize) {
         if self.last_frame_seg_map.len() != mi_count {
             self.last_frame_seg_map = vec![0u8; mi_count];

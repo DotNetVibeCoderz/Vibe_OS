@@ -474,10 +474,11 @@ public sealed class VideoApp
         }
         // host-read movies (on the device): VP8 + Opus in WebM, Motion JPEG + MP3 in MP4,
         // VP9 + Opus in WebM (with hidden ALTREF frames in superframes)
-        // + VP9 profile 3 (10-bit 4:4:4) in TUNAS.WEB
-        string[] mfiles = { "KEBUN.WEB", "SENJA.MP4", "EMBUN.WEB", "TUNAS.WEB" };
-        string[] mcodecs = { "V_VP8", "mp4v", "V_VP9", "V_VP9" };
-        int[] mrates = { 48000, 44100, 48000, 48000 };
+        // + VP9 profile 3 (10-bit 4:4:4) in TUNAS.WEB + VP9 with inter-frame
+        // segmentation (temporally predicted segment maps) in TETES.WEB
+        string[] mfiles = { "KEBUN.WEB", "SENJA.MP4", "EMBUN.WEB", "TUNAS.WEB", "TETES.WEB" };
+        string[] mcodecs = { "V_VP8", "mp4v", "V_VP9", "V_VP9", "V_VP9" };
+        int[] mrates = { 48000, 44100, 48000, 48000, 48000 };
         for (int mi = 0; mi < mfiles.Length; mi++)
         {
             string file = mfiles[mi], codec = mcodecs[mi];
@@ -503,6 +504,7 @@ public sealed class VideoApp
             if (file == "KEBUN.WEB") c.That(clip.Title == "Kebun Fraktal", "WebM title: " + clip.Title);
             if (file == "EMBUN.WEB") c.That(clip.Title == "Embun Pagi", "VP9 WebM title: " + clip.Title);
             if (file == "TUNAS.WEB") c.That(clip.Title == "Tunas 10-bit", "VP9 profile 3 WebM title: " + clip.Title);
+            if (file == "TETES.WEB") c.That(clip.Title == "Tetes Segmen", "VP9 segmentation WebM title: " + clip.Title);
         }
         return c;
     }

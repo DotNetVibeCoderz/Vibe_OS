@@ -324,15 +324,8 @@ pub fn read_inter_frame_mode_info<G: MiGrid + ?Sized>(
     counts: Option<&mut FrameCounts>,
     nb: Neighbours<'_>,
     pos: BlockPos,
+    segment: (u8, bool),
 ) -> CodecResult<MiInfo> {
-    if cfg.seg.enabled {
-        return Err(CodecError::UnsupportedFeature(
-            "VP9 inter frame with segmentation enabled: read_inter_segment_id \
-             needs the previous frame's segment map and the current frame's \
-             map write-back, which the decode driver does not maintain yet"
-                .to_string(),
-        ));
-    }
 
     let mut ctx = Ctx {
         grid,
@@ -345,12 +338,14 @@ pub fn read_inter_frame_mode_info<G: MiGrid + ?Sized>(
         mi_col: pos.mi_col,
     };
 
-    // `read_inter_segment_id` with `!seg->enabled` (`:154`).
-    let segment_id = 0u8;
+    // `read_inter_segment_id` ran in the caller, which owns the segment
+    // maps; it hands over the id and the temporal-prediction flag.
+    let (segment_id, seg_id_predicted) = segment;
 
     let mut mi = MiInfo {
         sb_type: pos.bsize,
         segment_id,
+        seg_id_predicted,
         ..MiInfo::default()
     };
     mi.skip = ctx.read_skip(r, segment_id);
