@@ -627,7 +627,8 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - `DynamicMethod` + `ILGenerator` (semua opcode, label, switch, lokal, try/catch/filter/finally/fault, rekursi, panggilan antar metode dinamis);
   - `GetMethod` pada tipe framework tanpa metadata;
   - Conformance 974/974 di .NET dan RustCLR.
-- [ ] **Belum:** `AssemblyBuilder`/`TypeBuilder`; backend compute Intel (butuh perangkat keras) dan virgl. (Compiler C# di dalam OS ✓ 2026-12-16, lihat di bawah.)
+- [x] **`AssemblyBuilder`/`TypeBuilder`** ✓ 2026-12-19: kelas utuh saat runtime (field, konstruktor, properti, override kelas dasar, interface); Conformance 1015/1015; diuji di perangkat x86.
+- [ ] **Belum:** backend compute Intel (butuh perangkat keras) dan virgl. (Compiler C# di dalam OS ✓ 2026-12-16, lihat di bawah.)
 
 ## 2026-12-16 — Compiler C# di dalam OS (Roslyn)
 - [x] **`csc`:** Roslyn asli (`Microsoft.CodeAnalysis.CSharp` 4.12, tanpa diubah) berjalan di RustCLR sebagai app managed `MCSC.DLL` (`userland/clr-apps/MCsc`).

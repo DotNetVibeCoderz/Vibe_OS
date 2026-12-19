@@ -13,6 +13,27 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Discs, other systems, the IDE and the runtime (2026-12-19)
+
+#### Added
+
+- **UDF partition maps.** Sparable, virtual (VAT, for write-once discs) and
+  metadata (UDF 2.50) partitions are read.
+- **Other operating systems at boot.** `boot scan` finds Windows and Linux
+  loaders on the machine's EFI partitions and `boot apply` lists them in the
+  Limine menu of the UEFI image.
+- **Code completion in Studio.** Suggestions while typing and on Ctrl+Space,
+  and a parameter hint inside a call, for JavaScript, TypeScript, Python,
+  C# and shell scripts.
+- **XAML.** Buitenzorg.UI windows can be written in XAML (names, bindings,
+  styles, resources, events); the app Formulir XAML shows and opens `.xaml`
+  files, and Studio runs them with F5.
+- **VP9 profiles 1-3.** 10- and 12-bit video and 4:2:2, 4:4:0 and 4:4:4
+  colour, matching ffmpeg bit for bit.
+- **`AssemblyBuilder` / `TypeBuilder`.** C# programs can build whole classes
+  at run time: fields, constructors, properties, methods, a base class and
+  interfaces.
+
 ### Graphics, text, AI, NUMA and the runtime (2026-12-16)
 
 #### Added
@@ -39,8 +60,8 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 #### Not yet
 
-- A C# compiler inside the OS, `AssemblyBuilder`/`TypeBuilder`, and Intel
-  and virgl compute backends.
+- A C# compiler inside the OS, `AssemblyBuilder`/`TypeBuilder` (both done
+  since, see later entries), and Intel and virgl compute backends.
 
 ### SMP, the C# JIT and Qur'an text (2026-12-15)
 
