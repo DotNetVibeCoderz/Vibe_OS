@@ -735,7 +735,10 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
 > API nyata tiap bahasa + simbol dokumen (fungsi+parameter, variabel dengan
 > cakupan, tipe variabel C# untuk anggota) + kata kunci + kata; cocok prefix /
 > inisial / substring; bantuan tanda tangan di dalam `f(`. Tanpa compiler
-> (Roslyn terlalu lambat per ketukan): tak ada overload/tipe ekspresi.
+> (Roslyn terlalu lambat per ketukan). **Overload + tipe ekspresi ✓ 2026-12-20:**
+> semua overload di bantuan tanda tangan (dipilih menurut jumlah argumen, ↑/↓
+> berganti), dan anggota setelah ekspresi C# apa pun (`s.Trim().Split(',')[0].`,
+> generik `Dictionary<K, V>`, `var`/`foreach` yang tipenya dari ekspresi).
 - **Editor kode**: multi-tab, nomor baris, **syntax highlighting** (C#/JS/TS/
   Python/manifest), find/replace, go-to-line, auto-indent, undo/redo.
 - **Explorer proyek** (pohon berkas + template "New Project"), **panel terminal

@@ -31,6 +31,10 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   or change resolution mid-stream (including spatial SVC from video calls)
   decode exactly as libvpx does; before, Video refused them. AV1 is still
   not decoded.
+- **Smarter completion in Studio.** Parameter hints list every overload
+  (Up / Down switch between them), and C# suggestions follow expressions:
+  after `name.Trim().Split(',')[0].` or an element of a
+  `Dictionary<string, List<int>>` the right members appear.
 
 ### Discs, other systems, the IDE and the runtime (2026-12-19)
 

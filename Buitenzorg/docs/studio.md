@@ -133,7 +133,9 @@ stopped thread ([Debugging](debugging.md)).
 
 The list opens while a name is typed (and after a `.`), or with Ctrl+Space;
 inside a call a line above the caret shows the function's parameters with the
-current one underlined. Suggestions come from:
+current one underlined. A function with overloads shows `1/3`: the first one
+that takes as many arguments as typed so far, and Up / Down show the others.
+Suggestions come from:
 
 - **what the language really has here**: the UI-script calls (`window`,
   `button`, `present`, ... -- [script-ui.md](script-ui.md)) and the
@@ -145,15 +147,22 @@ current one underlined. Suggestions come from:
   and parameters -- a local only where it is visible -- and, in C#, a
   variable's type, so `var xs = new List<int>();` then `xs.` lists List's
   members;
+- **the type of an expression** in C#: after `s.Trim().Split(',')[0].`,
+  `"abc".ToUpper().`, `new StringBuilder().Append(x).` or
+  `d["key"].` (with `var d = new Dictionary<string, List<int>>()`) the list
+  holds that type's members; `var x = ...` and `foreach (var x in ...)` take
+  their type from the expression, and the document's own methods and fields
+  count with their declared types;
 - the language's keywords, then every other word in the file.
 
 Matching: a prefix (same case first), the initials of a name (`wl` ->
 `WriteLine`, `gtl` -> `get_text_len`), or a substring. Nothing opens inside a
 string or comment unless asked with Ctrl+Space.
 
-It reads the text, not a compiler: no overloads, no types of expressions
-(`a.b().` offers nothing), no `using` resolution. Roslyn runs on the device
-(`csc`) but takes minutes per call, far too slow per keystroke.
+It reads the text, not a compiler: a lambda's parameters have no type, `using`
+directives are not resolved, and extension methods are only the listed LINQ
+ones. Roslyn runs on the device (`csc`) but takes minutes per call, far too
+slow per keystroke.
 
 ## Limits (honest)
 

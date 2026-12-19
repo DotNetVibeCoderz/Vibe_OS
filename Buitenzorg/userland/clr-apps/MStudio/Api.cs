@@ -62,139 +62,150 @@ public static class Api
 
     // ---- C# -------------------------------------------------------------------------------
 
+    // "Name(params): Type|text": Type is what the call (or property) gives, so
+    // completion can follow a chain (`s.Trim().` -> string members); T / K / V
+    // stand for the receiver's generic arguments (List<T>, Dictionary<K, V>,
+    // T[]). A name listed twice is an overload.
     static readonly Dictionary<string, string[]> Cs = new Dictionary<string, string[]>
     {
         ["Console"] = new[]
         {
-            "WriteLine(value)|tulis satu baris", "Write(value)|tulis tanpa baris baru", "ReadLine()|baca satu baris",
+            "WriteLine(): void|baris kosong", "WriteLine(value): void|tulis satu baris", "WriteLine(format, arg0): void|isi {0} lalu tulis",
+            "WriteLine(format, arg0, arg1): void|isi {0} {1} lalu tulis",
+            "Write(value): void|tulis tanpa baris baru", "Write(format, arg0): void|isi {0}, tanpa baris baru",
+            "ReadLine(): string|baca satu baris", "ReadKey(): ConsoleKeyInfo|tunggu satu tombol",
         },
         ["Math"] = new[]
         {
-            "Abs(x)|nilai mutlak", "Max(a, b)|yang terbesar", "Min(a, b)|yang terkecil", "Pow(x, y)|x pangkat y",
-            "Sqrt(x)|akar kuadrat", "Round(x)|pembulatan (ke genap)", "Floor(x)|bulat ke bawah", "Ceiling(x)|bulat ke atas",
-            "Truncate(x)|buang pecahan", "Sign(x)|-1, 0 atau 1", "Clamp(value, min, max)|batasi ke rentang",
-            "Sin(a)|sinus (radian)", "Cos(a)|kosinus", "Tan(a)|tangen", "Atan(x)|arctangen", "Atan2(y, x)|sudut titik",
-            "Exp(x)|e pangkat x", "Log(x)|logaritma natural", "Log10(x)|logaritma basis 10",
-            "PI|3.14159...", "E|2.71828...",
+            "Abs(x): double|nilai mutlak", "Max(a, b): double|yang terbesar", "Min(a, b): double|yang terkecil", "Pow(x, y): double|x pangkat y",
+            "Sqrt(x): double|akar kuadrat", "Round(x): double|pembulatan (ke genap)", "Round(x, digits): double|pembulatan ke n desimal",
+            "Round(x, mode): double|pembulatan dengan MidpointRounding",
+            "Floor(x): double|bulat ke bawah", "Ceiling(x): double|bulat ke atas",
+            "Truncate(x): double|buang pecahan", "Sign(x): int|-1, 0 atau 1", "Clamp(value, min, max): double|batasi ke rentang",
+            "Sin(a): double|sinus (radian)", "Cos(a): double|kosinus", "Tan(a): double|tangen", "Atan(x): double|arctangen", "Atan2(y, x): double|sudut titik",
+            "Exp(x): double|e pangkat x", "Log(x): double|logaritma natural", "Log(x, base): double|logaritma basis apa saja", "Log10(x): double|logaritma basis 10",
+            "PI: double|3.14159...", "E: double|2.71828...",
         },
         ["Convert"] = new[]
         {
-            "ToInt32(value)|ke int", "ToInt64(value)|ke long", "ToDouble(value)|ke double", "ToString(value)|ke teks",
-            "ToBoolean(value)|ke bool", "ToChar(value)|ke char", "ToBase64String(bytes)|byte ke Base64",
-            "FromBase64String(s)|Base64 ke byte",
+            "ToInt32(value): int|ke int", "ToInt32(value, fromBase): int|teks berbasis 2/8/10/16 ke int", "ToInt64(value): long|ke long",
+            "ToDouble(value): double|ke double", "ToString(value): string|ke teks", "ToString(value, toBase): string|ke teks berbasis 2/8/10/16",
+            "ToBoolean(value): bool|ke bool", "ToChar(value): char|ke char", "ToBase64String(bytes): string|byte ke Base64",
+            "FromBase64String(s): byte[]|Base64 ke byte",
         },
         ["Environment"] = new[]
         {
-            "NewLine|akhir baris", "TickCount|milidetik sejak mulai", "TickCount64|milidetik sejak mulai (long)",
-            "ProcessorCount|jumlah CPU", "GetCommandLineArgs()|argumen program", "Exit(code)|akhiri program",
+            "NewLine: string|akhir baris", "TickCount: int|milidetik sejak mulai", "TickCount64: long|milidetik sejak mulai (long)",
+            "ProcessorCount: int|jumlah CPU", "GetCommandLineArgs(): string[]|argumen program", "Exit(code): void|akhiri program",
         },
         ["string"] = new[]
         {
-            "Length|jumlah karakter", "Substring(start, length)|potongan", "IndexOf(value)|posisi pertama (-1 = tidak ada)",
-            "LastIndexOf(value)|posisi terakhir", "Contains(value)|memuat teks itu", "StartsWith(value)|diawali", "EndsWith(value)|diakhiri",
-            "Replace(oldValue, newValue)|ganti semua", "Split(separator)|pecah jadi array", "Trim()|tanpa spasi di tepi",
-            "TrimStart()|tanpa spasi di awal", "TrimEnd()|tanpa spasi di akhir", "ToUpper()|huruf besar", "ToLower()|huruf kecil",
-            "ToUpperInvariant()|huruf besar", "ToLowerInvariant()|huruf kecil", "PadLeft(totalWidth)|rata kanan", "PadRight(totalWidth)|rata kiri",
-            "Insert(index, value)|sisipkan", "Remove(start, count)|hapus potongan", "ToCharArray()|ke char[]",
-            "Equals(value)|sama", "CompareTo(value)|urutan", "ToString()|teks",
-            "Join(separator, values)|gabung dengan pemisah (statis)", "IsNullOrEmpty(value)|null atau kosong (statis)",
-            "IsNullOrWhiteSpace(value)|null atau spasi saja (statis)", "Format(format, args)|isi {0} {1} ... (statis)",
-            "Concat(a, b)|gabung (statis)", "Empty|teks kosong (statis)",
+            "Length: int|jumlah karakter", "Substring(start): string|potongan sampai akhir", "Substring(start, length): string|potongan",
+            "IndexOf(value): int|posisi pertama (-1 = tidak ada)", "IndexOf(value, startIndex): int|posisi pertama mulai dari startIndex",
+            "LastIndexOf(value): int|posisi terakhir", "Contains(value): bool|memuat teks itu", "StartsWith(value): bool|diawali", "EndsWith(value): bool|diakhiri",
+            "Replace(oldValue, newValue): string|ganti semua", "Split(separator): string[]|pecah jadi array",
+            "Split(separator, options): string[]|pecah, mis. StringSplitOptions.RemoveEmptyEntries",
+            "Trim(): string|tanpa spasi di tepi", "Trim(chars): string|tanpa karakter itu di tepi",
+            "TrimStart(): string|tanpa spasi di awal", "TrimEnd(): string|tanpa spasi di akhir", "ToUpper(): string|huruf besar", "ToLower(): string|huruf kecil",
+            "ToUpperInvariant(): string|huruf besar", "ToLowerInvariant(): string|huruf kecil",
+            "PadLeft(totalWidth): string|rata kanan", "PadLeft(totalWidth, paddingChar): string|rata kanan dengan karakter itu",
+            "PadRight(totalWidth): string|rata kiri", "PadRight(totalWidth, paddingChar): string|rata kiri dengan karakter itu",
+            "Insert(index, value): string|sisipkan", "Remove(start): string|hapus sampai akhir", "Remove(start, count): string|hapus potongan",
+            "ToCharArray(): char[]|ke char[]", "Equals(value): bool|sama", "CompareTo(value): int|urutan", "ToString(): string|teks",
+            "Join(separator, values): string|gabung dengan pemisah (statis)", "IsNullOrEmpty(value): bool|null atau kosong (statis)",
+            "IsNullOrWhiteSpace(value): bool|null atau spasi saja (statis)", "Format(format, arg0): string|isi {0} (statis)",
+            "Format(format, arg0, arg1): string|isi {0} {1} (statis)", "Concat(a, b): string|gabung (statis)", "Empty: string|teks kosong (statis)",
         },
         ["List"] = new[]
         {
-            ".ctor()|daftar kosong", "Count|jumlah elemen", "Add(item)|tambah di akhir", "AddRange(items)|tambah banyak",
-            "Insert(index, item)|sisipkan", "Remove(item)|hapus yang pertama", "RemoveAt(index)|hapus di posisi",
-            "Clear()|kosongkan", "Contains(item)|memuat", "IndexOf(item)|posisi", "Sort()|urutkan", "Reverse()|balik urutan",
-            "ToArray()|ke array", "Find(match)|yang pertama cocok", "FindAll(match)|semua yang cocok", "Exists(match)|ada yang cocok",
-            "ForEach(action)|jalankan untuk tiap elemen", "RemoveAll(match)|hapus yang cocok",
-            "Where(predicate)|LINQ: saring", "Select(selector)|LINQ: petakan", "OrderBy(key)|LINQ: urutkan", "First()|LINQ: yang pertama",
-            "FirstOrDefault()|LINQ: yang pertama atau default", "Any()|LINQ: ada isinya", "Sum()|LINQ: jumlah", "Max()|LINQ: terbesar",
-            "Min()|LINQ: terkecil", "Average()|LINQ: rata-rata", "ToList()|LINQ: ke List",
+            ".ctor()|daftar kosong", ".ctor(capacity)|daftar kosong dengan kapasitas awal", ".ctor(collection)|salinan isi koleksi",
+            "Count: int|jumlah elemen", "Add(item): void|tambah di akhir", "AddRange(items): void|tambah banyak",
+            "Insert(index, item): void|sisipkan", "Remove(item): bool|hapus yang pertama", "RemoveAt(index): void|hapus di posisi",
+            "Clear(): void|kosongkan", "Contains(item): bool|memuat", "IndexOf(item): int|posisi", "Sort(): void|urutkan",
+            "Sort(comparison): void|urutkan dengan pembanding (a, b) => ...", "Reverse(): void|balik urutan",
+            "ToArray(): T[]|ke array", "Find(match): T|yang pertama cocok", "FindAll(match): List<T>|semua yang cocok", "Exists(match): bool|ada yang cocok",
+            "ForEach(action): void|jalankan untuk tiap elemen", "RemoveAll(match): int|hapus yang cocok",
+            "Where(predicate): IEnumerable<T>|LINQ: saring", "Select(selector): IEnumerable<T>|LINQ: petakan", "OrderBy(key): IEnumerable<T>|LINQ: urutkan",
+            "First(): T|LINQ: yang pertama", "First(predicate): T|LINQ: yang pertama cocok",
+            "FirstOrDefault(): T|LINQ: yang pertama atau default", "Last(): T|LINQ: yang terakhir", "Any(): bool|LINQ: ada isinya",
+            "Any(predicate): bool|LINQ: ada yang cocok", "Sum(): T|LINQ: jumlah", "Max(): T|LINQ: terbesar",
+            "Min(): T|LINQ: terkecil", "Average(): double|LINQ: rata-rata", "ToList(): List<T>|LINQ: ke List",
         },
-        ["Dictionary"] = new[]
+        ["IEnumerable"] = new[]
         {
-            ".ctor()|kamus kosong", "Count|jumlah pasangan", "Add(key, value)|tambah", "ContainsKey(key)|ada kunci itu",
-            "ContainsValue(value)|ada nilai itu", "Remove(key)|hapus", "TryGetValue(key, out value)|ambil bila ada",
-            "GetValueOrDefault(key)|nilai atau default", "Clear()|kosongkan", "Keys|semua kunci", "Values|semua nilai",
-        },
-        ["StringBuilder"] = new[]
-        {
-            ".ctor()|teks yang bisa ditambah", "Append(value)|tambah", "AppendLine(value)|tambah satu baris", "Insert(index, value)|sisipkan",
-            "Remove(start, length)|hapus", "Replace(oldValue, newValue)|ganti", "Clear()|kosongkan", "Length|panjang", "ToString()|hasil teks",
+            "Where(predicate): IEnumerable<T>|LINQ: saring", "Select(selector): IEnumerable<T>|LINQ: petakan", "OrderBy(key): IEnumerable<T>|LINQ: urutkan",
+            "OrderByDescending(key): IEnumerable<T>|LINQ: urutkan menurun", "First(): T|LINQ: yang pertama", "FirstOrDefault(): T|LINQ: yang pertama atau default",
+            "Last(): T|LINQ: yang terakhir", "Count(): int|LINQ: jumlah elemen", "Any(): bool|LINQ: ada isinya", "Sum(): T|LINQ: jumlah",
+            "Max(): T|LINQ: terbesar", "Min(): T|LINQ: terkecil", "Distinct(): IEnumerable<T>|LINQ: tanpa duplikat", "Take(count): IEnumerable<T>|LINQ: n pertama",
+            "Skip(count): IEnumerable<T>|LINQ: lewati n", "ToList(): List<T>|LINQ: ke List", "ToArray(): T[]|LINQ: ke array",
         },
         ["Array"] = new[]
         {
-            "Length|jumlah elemen", "Sort(array)|urutkan (statis)", "Reverse(array)|balik (statis)", "IndexOf(array, value)|posisi (statis)",
-            "Resize(ref array, size)|ubah ukuran (statis)", "Fill(array, value)|isi semua (statis)", "Clone()|salinan",
-            "Sum()|LINQ: jumlah", "Max()|LINQ: terbesar", "Min()|LINQ: terkecil", "ToList()|LINQ: ke List", "Contains(value)|LINQ: memuat",
+            "Length: int|jumlah elemen", "Contains(item): bool|LINQ: memuat", "Sum(): T|LINQ: jumlah", "Max(): T|LINQ: terbesar",
+            "Min(): T|LINQ: terkecil", "First(): T|LINQ: yang pertama", "ToList(): List<T>|LINQ: ke List",
+            "Where(predicate): IEnumerable<T>|LINQ: saring", "Select(selector): IEnumerable<T>|LINQ: petakan",
+        },
+        ["Dictionary"] = new[]
+        {
+            ".ctor()|kamus kosong", "Count: int|jumlah pasangan", "Add(key, value): void|tambah", "ContainsKey(key): bool|ada kunci itu",
+            "ContainsValue(value): bool|ada nilai itu", "Remove(key): bool|hapus", "TryGetValue(key, out value): bool|ambil bila ada",
+            "GetValueOrDefault(key): V|nilai atau default", "GetValueOrDefault(key, defaultValue): V|nilai atau defaultValue",
+            "Clear(): void|kosongkan", "Keys: IEnumerable<K>|semua kunci", "Values: IEnumerable<V>|semua nilai",
+        },
+        ["HashSet"] = new[]
+        {
+            ".ctor()|himpunan kosong", "Count: int|jumlah elemen", "Add(item): bool|tambah (false bila sudah ada)", "Remove(item): bool|hapus",
+            "Contains(item): bool|memuat", "Clear(): void|kosongkan", "UnionWith(other): void|gabung", "IntersectWith(other): void|irisan",
+        },
+        ["StringBuilder"] = new[]
+        {
+            ".ctor()|penyusun teks kosong", ".ctor(value)|mulai dengan teks itu",
+            "Append(value): StringBuilder|tambah di akhir", "AppendLine(): StringBuilder|tambah akhir baris", "AppendLine(value): StringBuilder|tambah satu baris",
+            "Insert(index, value): StringBuilder|sisipkan", "Remove(start, length): StringBuilder|hapus potongan",
+            "Replace(oldValue, newValue): StringBuilder|ganti semua", "Clear(): StringBuilder|kosongkan", "Length: int|jumlah karakter",
+            "ToString(): string|teks hasilnya",
         },
         ["Random"] = new[]
         {
-            ".ctor(seed)|pembangkit acak", "Next(max)|0 .. max-1", "Next(min, max)|min .. max-1", "NextDouble()|0.0 .. 1.0",
-            "Shared|pembangkit bersama (statis)",
+            ".ctor()|pembangkit acak", ".ctor(seed)|pembangkit acak dengan benih tetap", "Next(): int|bilangan acak >= 0",
+            "Next(maxValue): int|0 .. maxValue-1", "Next(minValue, maxValue): int|minValue .. maxValue-1", "NextDouble(): double|0.0 .. 1.0",
         },
         ["DateTime"] = new[]
         {
-            "Now|waktu lokal sekarang (statis)", "UtcNow|waktu UTC (statis)", "Today|tanggal hari ini (statis)",
-            "Year|tahun", "Month|bulan", "Day|tanggal", "Hour|jam", "Minute|menit", "Second|detik", "DayOfWeek|hari",
-            "AddDays(days)|tambah hari", "AddHours(hours)|tambah jam", "AddMinutes(minutes)|tambah menit", "ToString(format)|teks: \"HH:mm\"",
+            "Now: DateTime|waktu lokal sekarang (statis)", "Today: DateTime|tanggal hari ini (statis)", "UtcNow: DateTime|waktu UTC (statis)",
+            "Year: int|tahun", "Month: int|bulan", "Day: int|tanggal", "Hour: int|jam", "Minute: int|menit", "Second: int|detik",
+            "DayOfWeek: DayOfWeek|hari", "AddDays(value): DateTime|tambah hari", "AddHours(value): DateTime|tambah jam",
+            "AddMinutes(value): DateTime|tambah menit", "ToString(): string|teks", "ToString(format): string|teks berformat, mis. \"HH:mm\"",
+        },
+        ["TimeSpan"] = new[]
+        {
+            "TotalSeconds: double|lamanya dalam detik", "TotalMilliseconds: double|lamanya dalam milidetik", "Days: int|hari",
+            "Hours: int|jam", "Minutes: int|menit", "Seconds: int|detik", "FromSeconds(value): TimeSpan|dari detik (statis)",
+            "FromMilliseconds(value): TimeSpan|dari milidetik (statis)",
         },
         ["File"] = new[]
         {
-            "ReadAllText(path)|baca seluruh teks", "WriteAllText(path, contents)|tulis teks", "AppendAllText(path, contents)|tambah teks",
-            "ReadAllBytes(path)|baca byte", "WriteAllBytes(path, bytes)|tulis byte", "ReadAllLines(path)|baris-baris",
-            "Exists(path)|berkas ada", "Delete(path)|hapus", "Copy(source, dest)|salin", "Move(source, dest)|pindah",
-        },
-        ["Directory"] = new[]
-        {
-            "GetFiles(path)|berkas di folder", "GetDirectories(path)|subfolder", "CreateDirectory(path)|buat folder",
-            "Exists(path)|folder ada", "Delete(path)|hapus folder",
+            "ReadAllText(path): string|isi berkas sebagai teks", "ReadAllLines(path): string[]|baris-baris berkas", "ReadAllBytes(path): byte[]|isi berkas",
+            "WriteAllText(path, contents): void|tulis teks", "WriteAllLines(path, contents): void|tulis baris-baris", "WriteAllBytes(path, bytes): void|tulis byte",
+            "AppendAllText(path, contents): void|tambah teks di akhir", "Exists(path): bool|berkas ada", "Delete(path): void|hapus berkas",
+            "Copy(source, dest): void|salin", "Move(source, dest): void|pindah",
         },
         ["Path"] = new[]
         {
-            "Combine(a, b)|gabung jalur", "GetFileName(path)|nama berkas", "GetFileNameWithoutExtension(path)|nama tanpa ekstensi",
-            "GetExtension(path)|ekstensi", "GetDirectoryName(path)|folder", "GetTempPath()|folder sementara",
+            "Combine(a, b): string|gabung jalur", "GetFileName(path): string|nama berkas", "GetFileNameWithoutExtension(path): string|nama tanpa ekstensi",
+            "GetExtension(path): string|ekstensi", "GetDirectoryName(path): string|folder", "ChangeExtension(path, ext): string|ganti ekstensi",
         },
-        ["Thread"] = new[]
+        ["char"] = new[]
         {
-            ".ctor(start)|utas baru", "Start()|mulai", "Join()|tunggu selesai", "Sleep(ms)|tidur (statis)", "IsBackground|utas latar",
+            "IsDigit(c): bool|angka (statis)", "IsLetter(c): bool|huruf (statis)", "IsLetterOrDigit(c): bool|huruf atau angka (statis)",
+            "IsWhiteSpace(c): bool|spasi (statis)", "IsUpper(c): bool|huruf besar (statis)", "ToUpper(c): char|ke huruf besar (statis)",
+            "ToLower(c): char|ke huruf kecil (statis)", "ToString(): string|teks",
         },
-        ["Task"] = new[]
-        {
-            "Run(action)|jalankan di thread pool (statis)", "Delay(ms)|tunggu tanpa memblok (statis)", "WhenAll(tasks)|tunggu semua (statis)",
-            "Wait()|tunggu selesai", "Result|hasilnya",
-        },
-        // Buitenzorg.App
-        ["Files"] = new[]
-        {
-            "List(path)|isi folder", "ReadAllText(path)|baca teks", "WriteAllText(path, text)|tulis teks", "ReadAllBytes(path)|baca byte",
-            "WriteAllBytes(path, data)|tulis byte", "AppendAllBytes(path, data)|tambah byte", "CreateDirectory(path)|buat folder",
-            "Delete(path)|hapus", "Move(from, to)|pindah / ganti nama", "GetInfo(path)|ukuran, jenis, waktu", "Size(path)|ukuran",
-            "IsValidName(name)|nama berkas sah",
-        },
-        ["Shell"] = new[] { "Run(line)|jalankan perintah shell; Output + Failed" },
-        ["Notifications"] = new[] { "Show(title, body)|notifikasi desktop" },
-        ["Clipboard"] = new[] { "GetText()|isi papan klip", "SetText(text)|isi papan klip", "ContainsText|ada teks" },
-        ["Programs"] = new[] { "Start(path, args)|jalankan program; pid", "WaitForExit(pid)|tunggu; kode keluar" },
-        ["Processes"] = new[] { "List()|proses yang berjalan", "Kill(pid)|hentikan" },
-        ["Session"] = new[] { "IsInteractive|desktop sudah aktif", "KeepAwake(on)|tahan layar tetap menyala" },
-        ["Screen"] = new[] { "Width|lebar layar", "Height|tinggi layar" },
-        ["Keyboard"] = new[] { "Read()|tombol berikut" },
-        ["Display"] = new[] { "WaitVsync()|tunggu vblank", "RefreshHz|laju layar" },
-        // Buitenzorg.UI
-        ["Window"] = new[]
-        {
-            ".ctor(title, width, height)|jendela", "Content|isi jendela", "Title|judul", "Close()|tutup",
-            "Resize(width, height)|ubah ukuran", "SetFullscreen(on)|layar penuh",
-        },
-        ["Application"] = new[] { ".ctor()|aplikasi", "Run(window)|jalankan sampai jendela ditutup", "Current|aplikasi ini (statis)" },
-        ["Button"] = new[] { ".ctor(content, click)|tombol", "Content|isi", "Click|peristiwa klik", "IsEnabled|aktif" },
-        ["TextBlock"] = new[] { ".ctor(text)|teks", "Text|isi teks", "FontSize|ukuran", "Foreground|warna" },
-        ["TextBox"] = new[] { ".ctor()|kolom teks", "Text|isi", "Watermark|petunjuk", "AcceptsReturn|banyak baris", "TextChanged|peristiwa ubah" },
-        ["StackPanel"] = new[] { ".ctor()|tumpukan", "Children|anak-anak", "Orientation|arah", "Spacing|jarak" },
-        ["Grid"] = new[] { ".ctor()|kisi", "Children|anak-anak", "RowDefinitions|baris", "ColumnDefinitions|kolom" },
-        ["DispatcherTimer"] = new[] { ".ctor(intervalMs)|pewaktu di utas UI", "Tick|peristiwa", "Start()|mulai", "Stop()|berhenti" },
+        ["int"] = new[] { "Parse(s): int|teks ke int (statis)", "TryParse(s, out result): bool|teks ke int bila bisa (statis)", "MaxValue: int|2147483647", "MinValue: int|-2147483648", "ToString(): string|teks", "ToString(format): string|teks berformat, mis. \"D3\"", "CompareTo(value): int|urutan" },
+        ["double"] = new[] { "Parse(s): double|teks ke double (statis)", "TryParse(s, out result): bool|teks ke double bila bisa (statis)", "ToString(): string|teks", "ToString(format): string|teks berformat, mis. \"0.00\"", "IsNaN(d): bool|bukan angka (statis)" },
+        ["StackPanel"] = new[] { ".ctor()|tumpukan", "Children: Controls|anak-anak", "Orientation: Orientation|arah", "Spacing: int|jarak" },
+        ["Grid"] = new[] { ".ctor()|kisi", "Children: Controls|anak-anak", "RowDefinitions: string|baris", "ColumnDefinitions: string|kolom" },
+        ["DispatcherTimer"] = new[] { ".ctor(intervalMs)|pewaktu di utas UI", "Tick|peristiwa", "Start(): void|mulai", "Stop(): void|berhenti" },
     };
 
     static readonly string[] CsTypeNames =
@@ -235,12 +246,27 @@ public static class Api
         int bar = entry.IndexOf('|');
         string head = bar < 0 ? entry : entry.Substring(0, bar);
         string detail = bar < 0 ? "" : entry.Substring(bar + 1);
+        // "Name(params): Type" / "Name: Type": what it gives
+        string returns = "";
+        int close = head.LastIndexOf(')');
+        int colon = head.IndexOf(": ", close < 0 ? 0 : close, StringComparison.Ordinal);
+        if (colon > 0) { returns = head.Substring(colon + 2).Trim(); head = head.Substring(0, colon); }
         int open = head.IndexOf('(');
-        var it = new CompletionItem { Detail = detail };
+        var it = new CompletionItem { Detail = detail, Returns = returns };
         if (open < 0) { it.Label = head; it.Kind = plain; }
         else { it.Label = head.Substring(0, open); it.Params = head.Substring(open); it.Kind = callable; }
-        if (it.Callable) it.Detail = it.Label + it.Params + "  -- " + detail;
+        string ret = returns.Length > 0 && returns != "void" ? ": " + returns : "";
+        if (it.Callable) it.Detail = it.Label + it.Params + ret + "  -- " + detail;
+        else if (ret.Length > 0) it.Detail = it.Label + ret + "  -- " + detail;
         return it;
+    }
+
+    /// <summary>Whether `name` is a type the C# API table knows (for `Type.` static access).</summary>
+    public static bool IsKnownType(string lang, string name)
+    {
+        string key = name == "String" ? "string" : name;
+        if (lang == "csx") return Array.IndexOf(CsxTypeNames, name) >= 0 || key == "string";
+        return Cs.ContainsKey(key) || Array.IndexOf(CsTypeNames, name) >= 0;
     }
 
     /// <summary>Global names of a language: functions and types.</summary>
@@ -282,7 +308,7 @@ public static class Api
             yield break;
         }
         if (lang != "cs" && lang != "csx") yield break;
-        string key = type == "String" ? "string" : type;
+        string key = type == "String" ? "string" : type == "Char" ? "char" : type == "Int32" ? "int" : type == "Double" ? "double" : type;
         if (lang == "csx" && key == "Ui")
         {
             // Ui.Window(...) = window(...) of the UI scripts, Pascal-cased

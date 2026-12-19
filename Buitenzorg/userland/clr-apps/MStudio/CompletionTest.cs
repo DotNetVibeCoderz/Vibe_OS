@@ -44,6 +44,30 @@ public sealed partial class Studio
         var ui = CompleteAtEnd("csx", "Ui.Te");
         c.That(!Labels(r).Contains("Atan2") && Labels(r2).Contains("Atan2") && Labels(ui).Contains("Text") && Labels(ui).Contains("TextWidth"), "completion: a C# script gets only what csx implements (Ui.Te -> Text, TextWidth)");
 
+        // expression types: a chain of calls / indexes / literals, generics, the document's own members
+        r = CompleteAtEnd("cs", "string s = \"a,b\";\nvar t = s.Trim().Split(',');\nt[0].Sub");
+        r2 = CompleteAtEnd("cs", "\"abc\".ToUpper().");
+        c.That(Labels(r).Contains("Substring") && Labels(r2).Contains("Length") && !Labels(r2).Contains("Add"),
+            "expression types: s.Trim().Split(',') -> string[], t[0]. -> string; \"abc\".ToUpper(). -> string");
+        r = CompleteAtEnd("cs", "var d = new Dictionary<string, List<int>>();\nd[\"a\"].");
+        r2 = CompleteAtEnd("cs", "var d = new Dictionary<string, List<int>>();\nforeach (var n in d[\"a\"])\n    n.");
+        var r3 = CompleteAtEnd("cs", "var xs = new List<string>();\nxs.First().Pad");
+        c.That(Labels(r).Contains("Add") && Labels(r2).Contains("CompareTo") && Labels(r3).Contains("PadLeft"),
+            "expression types: generics -- d[\"a\"] -> List<int>, foreach over it -> int, List<string>.First() -> string");
+        r = CompleteAtEnd("cs", "class Kebun {\n    public string Nama() { return \"\"; }\n    public List<int> Pohon = new List<int>();\n}\nvar k = new Kebun();\nk.Nama().");
+        r2 = CompleteAtEnd("cs", "class Kebun {\n    public string Nama() { return \"\"; }\n    public List<int> Pohon = new List<int>();\n}\nvar k = new Kebun();\nvar p = k.Pohon;\np.");
+        c.That(Labels(r).Contains("Length") && Labels(r2).Contains("Add"), "expression types: the document's method / field types (k.Nama(). -> string, var p = k.Pohon -> List<int>)");
+        // overloads
+        r = CompleteAtEnd("cs", "Math.Rou");
+        var round = r.Items.FirstOrDefault(i => i.Label == "Round");
+        lines = "double x = Math.Round(2.567, ".Split('\n').ToList();
+        sig = Completion.Signature("cs", lines, 0, lines[0].Length);
+        var sig1 = Completion.Signature("cs", new List<string> { "\"abc\".Substring(" }, 0, 16);
+        c.That(round != null && round.Overloads.Count == 2 && round.Detail.Contains("+2 overload")
+            && sig != null && sig.Count == 3 && sig.Parameters.Length == 2 && sig.Active == 1
+            && sig1 != null && sig1.Name == "Substring" && sig1.Count == 2,
+            "overloads: Math.Round has 3, the 2nd argument picks Round(x, digits); \"abc\".Substring( finds string's 2 (" + (sig == null ? "none" : sig.Index + "/" + sig.Count) + ")");
+
         // a real editor: typing opens, filters and inserts
         var w = new Window("uji", 640, 400, headless: true);
         var ed = new CodeEditor { Language = "cs", Text = "using System;\n" };
@@ -77,5 +101,18 @@ public sealed partial class Studio
         w.RenderFrame();
         c.That(closed && open2 && esc && ctrlSpace && down && !ed.CompletionOpen && ed.LineAt(1) != "ju",
             "editor: ')' ends the signature, Esc closes, Ctrl+Space reopens, Down + Tab accept ('" + ed.LineAt(1) + "')");
+        // Up / Down walk a call's overloads while its signature shows
+        ed.Text = "";
+        ed.MoveTo(0, 0);
+        w.SimulateKeys("Math.Round(");
+        if (ed.CompletionOpen) w.SimulateKeys(((char)27).ToString());
+        var s0 = ed.CurrentSignature;
+        int first = s0?.Index ?? -1;
+        w.SimulateKeys(Keys.Down.ToString());
+        var s1 = ed.CurrentSignature;
+        w.SimulateKeys("1");
+        var s2 = ed.CurrentSignature;
+        c.That(s0 != null && s0.Count == 3 && s1 != null && s1.Index == (first + 1) % 3 && s2 != null && s2.Index == s1.Index && ed.LineAt(0) == "Math.Round(1",
+            "editor: Down shows the next overload of Math.Round, and it stays while typing (" + (s1 == null ? "none" : s1.Index + 1 + "/" + s1.Count) + ")");
     }
 }

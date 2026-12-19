@@ -42,6 +42,7 @@ public sealed class CodeEditor : Control
     int _compSel, _compTop;
     bool _compExplicit;
     SignatureHelp? _sig;
+    bool _sigPicked; // the shown overload was chosen with Up/Down
     const int CompRows = 8;
 
     /// <summary>Open the list while typing (Ctrl+Space works either way).</summary>
@@ -542,7 +543,11 @@ public sealed class CodeEditor : Control
     public void UpdateSignature()
     {
         var s = _lang == "text" || _lang == "json" ? null : Completion.Signature(_lang, _lines, _line, _col);
-        bool changed = (s == null) != (_sig == null) || s != null && _sig != null && (s.Name != _sig.Name || s.Active != _sig.Active);
+        // an overload picked with Up/Down stays while the caret is in the same call
+        if (s != null && _sig != null && _sigPicked && s.Name == _sig.Name && s.Count == _sig.Count && s.Index != _sig.Index)
+            Completion.Choose(s, _sig.Index, s.Active);
+        else if (s == null || _sig == null || s.Name != _sig.Name) _sigPicked = false;
+        bool changed = (s == null) != (_sig == null) || s != null && _sig != null && (s.Name != _sig.Name || s.Active != _sig.Active || s.Index != _sig.Index);
         _sig = s;
         if (changed) InvalidateVisual();
     }
@@ -610,6 +615,15 @@ public sealed class CodeEditor : Control
             if (k == Keys.Escape) { CloseCompletion(); e.Handled = true; return; }
         }
         if (_sig != null && k == Keys.Escape) { _sig = null; InvalidateVisual(); e.Handled = true; return; }
+        if (_sig != null && _sig.Count > 1 && (k == Keys.Up || k == Keys.Down))
+        {
+            // Up / Down walk through the call's overloads
+            Completion.Choose(_sig, _sig.Index + (k == Keys.Down ? 1 : -1), _sig.Active);
+            _sigPicked = true;
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
         if (k == Keys.CtrlA) { SelectAll(); e.Handled = true; return; }
         if (k == Keys.CtrlC) { Copy(); e.Handled = true; return; }
         if (k == Keys.CtrlX) { Cut(); e.Handled = true; return; }
@@ -900,6 +914,7 @@ public sealed class CodeEditor : Control
         int gw = Gw, lh = Lh;
         var s = _sig!;
         var parts = new List<(string Text, bool Active)>();
+        if (s.Count > 1) parts.Add(((s.Index + 1) + "/" + s.Count + " ", false));
         parts.Add((s.Name + "(", false));
         for (int i = 0; i < s.Parameters.Length; i++)
         {

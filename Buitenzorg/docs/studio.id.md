@@ -128,6 +128,26 @@ Berhenti di thread lain disebut di ringkasan. Objek ditampilkan terbuka satu
 tingkat. `EvaluateLive` membaca ekspresi watch (`a.b`, `a[i]`); tidak ada kode
 yang dijalankan saat berhenti ([Debugging](debugging.id.md)).
 
+## Pelengkapan kode
+
+Daftar saran muncul saat mengetik nama (dan setelah `.`), atau dengan
+Ctrl+Space. Di dalam panggilan, sebuah baris di atas kursor menampilkan
+parameter fungsi dengan parameter saat ini digarisbawahi. Fungsi yang punya
+overload menampilkan `1/3`: overload pertama yang menerima argumen sebanyak yang
+sudah diketik, dan ↑/↓ menampilkan yang lain.
+
+Sarannya berasal dari API nyata tiap bahasa, simbol dokumen (fungsi dengan
+parameternya, kelas, variabel yang terlihat di baris itu), kata kunci, lalu
+kata lain di berkas. Di C#, anggota setelah **ekspresi** apa pun ikut dikenali:
+`s.Trim().Split(',')[0].`, `"abc".ToUpper().`, `d["kunci"].` untuk
+`var d = new Dictionary<string, List<int>>()`, serta `var x = ...` dan
+`foreach (var x in ...)` yang tipenya diambil dari ekspresinya.
+
+Pelengkapan membaca teks, bukan compiler: parameter lambda tidak bertipe,
+`using` tidak diselesaikan, dan metode ekstensi hanya himpunan LINQ yang
+didaftar. Roslyn memang jalan di perangkat (`csc`), tetapi butuh menit per
+panggilan, terlalu lambat untuk tiap ketukan.
+
 ## Batasan (jujur)
 
 - C# belum dikompilasi di dalam OS: template C# menjelaskan build di PC

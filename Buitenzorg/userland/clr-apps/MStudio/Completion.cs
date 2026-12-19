@@ -26,6 +26,10 @@ public sealed class CompletionItem
     public string Params = "";
     /// <summary>A short line shown for the selected item.</summary>
     public string Detail = "";
+    /// <summary>What a call / property gives ("string", "List<T>", ...; "" = unknown).</summary>
+    public string Returns = "";
+    /// <summary>Further signatures of the same name (overloads), after this one.</summary>
+    public List<CompletionItem> Overloads = new List<CompletionItem>();
     internal int Score;
     internal int Rank; // by where it came from: document 0, API 1, keyword 2, word 3
 
@@ -33,7 +37,7 @@ public sealed class CompletionItem
     public string Signature => Label + Params;
     /// <summary>What accepting it inserts: a callable without parameters
     /// gets its "()", one with parameters an open "(".</summary>
-    public string InsertText => !Callable ? Label : Params == "()" ? Label + "()" : Label + "(";
+    public string InsertText => !Callable ? Label : Params == "()" && Overloads.TrueForAll(o => o.Params == "()") ? Label + "()" : Label + "(";
 }
 
 public sealed class CompletionResult
@@ -52,6 +56,11 @@ public sealed class SignatureHelp
     public string[] Parameters = new string[0];
     public int Active;
     public string Detail = "";
+    /// <summary>Every overload's parameter list; `Index` is the one shown.</summary>
+    public List<string[]> Overloads = new List<string[]>();
+    public List<string> Details = new List<string>();
+    public int Index;
+    public int Count => Overloads.Count;
 }
 
 public static class Completion
@@ -77,26 +86,42 @@ public static class Completion
         if (r.Prefix.Length > 0 && char.IsDigit(r.Prefix[0])) return r; // a number
         if (!explicitly && InStringOrComment(lang, lines, line, start)) return r;
         bool member = start > 0 && text[start - 1] == '.';
+        string receiverType = "";
         if (member)
         {
             r.Receiver = ReceiverBefore(text, start - 1);
+            if (lang == "cs" || lang == "csx")
+            {
+                string expr = ExpressionBefore(text, start - 1);
+                if (expr.Length > 0 && expr != r.Receiver) receiverType = ExprType(lang, Symbols.Of(lang, lines), expr, line, 0) ?? "";
+                if (r.Receiver.Length == 0) r.Receiver = expr;
+            }
             if (r.Receiver.Length == 0) return r;
         }
         else if (!explicitly && r.Prefix.Length == 0) return r;
 
         var seen = new HashSet<string>();
         var all = new List<CompletionItem>();
+        var byLabel = new Dictionary<string, CompletionItem>();
         void Add(CompletionItem it)
         {
-            if (it.Label.Length == 0 || !seen.Add(it.Label)) return;
+            if (it.Label.Length == 0) return;
+            if (!seen.Add(it.Label))
+            {
+                // a second signature of the same name = an overload of the first
+                if (it.Callable && byLabel.TryGetValue(it.Label, out var first) && first.Callable && first.Params != it.Params) first.Overloads.Add(it);
+                return;
+            }
+            byLabel[it.Label] = it;
             all.Add(it);
         }
         if (member)
         {
             var doc = Symbols.Of(lang, lines);
-            string type = doc.TypeOf(r.Receiver, line) ?? r.Receiver;
-            foreach (var it in Api.Members(lang, type)) { it.Rank = 1; Add(it); }
-            foreach (var it in doc.MembersOf(type)) { it.Rank = 0; Add(it); }
+            string type = receiverType.Length > 0 ? receiverType : doc.TypeOf(r.Receiver, line) ?? r.Receiver;
+            string key = TypeKey(type);
+            foreach (var it in doc.MembersOf(key)) { it.Rank = 0; it.Returns = Subst(it.Returns, type); Add(it); }
+            foreach (var it in Api.Members(lang, key)) { it.Rank = 1; it.Returns = Subst(it.Returns, type); Add(it); }
         }
         else
         {
@@ -109,6 +134,7 @@ public static class Completion
         }
         foreach (var it in all)
         {
+            if (it.Overloads.Count > 0) it.Detail += "  (+" + it.Overloads.Count + " overload)";
             it.Score = Match(it.Label, r.Prefix);
             if (it.Score >= 0 && !(it.Label == r.Prefix && it.Kind == ItemKind.Word)) r.Items.Add(it);
         }
@@ -203,12 +229,34 @@ public static class Completion
                 while (s > 0 && IsWordChar(text[s - 1])) s--;
                 if (s == e) return null;
                 string name = text.Substring(s, e - s);
-                string receiver = s > 0 && text[s - 1] == '.' ? ReceiverBefore(text, s - 1) : "";
-                var item = Find(lang, lines, line, name, receiver);
-                if (item == null || !item.Callable) return null;
-                string inner = item.Params.Substring(1, item.Params.Length - 2);
-                var ps = inner.Length == 0 ? new string[0] : SplitParams(inner);
-                return new SignatureHelp { Name = item.Label, Parameters = ps, Active = Math.Min(commas, Math.Max(0, ps.Length - 1)), Detail = item.Detail };
+                string receiver = "";
+                if (s > 0 && text[s - 1] == '.')
+                {
+                    receiver = ReceiverBefore(text, s - 1);
+                    if (lang == "cs" || lang == "csx")
+                    {
+                        string expr = ExpressionBefore(text, s - 1);
+                        if (expr.Length > 0 && expr != receiver) receiver = "\u0002" + expr;
+                        else if (receiver.Length == 0) receiver = expr;
+                    }
+                }
+                var all = FindAll(lang, lines, line, name, receiver);
+                all.RemoveAll(it => !it.Callable);
+                if (all.Count == 0) return null;
+                var help = new SignatureHelp { Name = all[0].Label };
+                foreach (var it in all)
+                {
+                    string inner = it.Params.Substring(1, it.Params.Length - 2);
+                    help.Overloads.Add(inner.Length == 0 ? new string[0] : SplitParams(inner));
+                    help.Details.Add(it.Detail);
+                }
+                // the first overload that takes as many arguments as typed so far
+                int pick = -1;
+                for (int k = 0; k < help.Overloads.Count; k++)
+                    if (help.Overloads[k].Length > commas || help.Overloads[k].Length > 0 && help.Overloads[k][help.Overloads[k].Length - 1].StartsWith("params ")) { pick = k; break; }
+                help.Index = pick < 0 ? help.Overloads.Count - 1 : pick;
+                Choose(help, help.Index, commas);
+                return help;
             }
             else if (c == ',' && depth == 0) commas++;
         }
@@ -230,21 +278,286 @@ public static class Completion
         return list.ToArray();
     }
 
-    static CompletionItem? Find(string lang, IReadOnlyList<string> lines, int line, string name, string receiver)
+    /// <summary>Shows overload `index` of `help` with the argument the caret is at.</summary>
+    public static void Choose(SignatureHelp help, int index, int arg)
+    {
+        if (help.Overloads.Count == 0) return;
+        index = ((index % help.Count) + help.Count) % help.Count;
+        help.Index = index;
+        help.Parameters = help.Overloads[index];
+        help.Detail = help.Details[index];
+        help.Active = Math.Min(arg, Math.Max(0, help.Parameters.Length - 1));
+    }
+
+    /// <summary>Every signature named `name` at the caret: the document's
+    /// first, then the API's (overloads in the order they are listed).
+    /// `receiver` is a variable or type name, or U+0002 + an expression.</summary>
+    static List<CompletionItem> FindAll(string lang, IReadOnlyList<string> lines, int line, string name, string receiver)
     {
         var doc = Symbols.Of(lang, lines);
+        var found = new List<CompletionItem>();
         if (receiver.Length > 0)
         {
-            string type = doc.TypeOf(receiver, line) ?? receiver;
-            foreach (var it in doc.MembersOf(type)) if (it.Label == name) return it;
-            foreach (var it in Api.Members(lang, type)) if (it.Label == name) return it;
+            string type = receiver[0] == '\u0002' ? ExprType(lang, doc, receiver.Substring(1), line, 0) ?? "" : doc.TypeOf(receiver, line) ?? receiver;
+            string key = TypeKey(type);
+            foreach (var it in doc.MembersOf(key)) if (it.Label == name) found.Add(it);
+            foreach (var it in Api.Members(lang, key)) if (it.Label == name) found.Add(it);
+            return found;
+        }
+        foreach (var it in doc.Visible(line)) if (it.Label == name && it.Callable) found.Add(it);
+        if (found.Count > 0) return found;
+        foreach (var it in Api.Globals(lang)) if (it.Label == name) found.Add(it);
+        if (found.Count > 0) return found;
+        if (lang == "cs" || lang == "csx")
+        {
+            foreach (var it in doc.MembersOf(name)) if (it.Label == name && it.Callable) found.Add(it); // the document's constructors
+            foreach (var it in Api.Members(lang, name))
+                if (it.Label == ".ctor") found.Add(new CompletionItem { Label = name, Kind = ItemKind.Type, Params = it.Params, Detail = name + it.Params + "  -- " + it.Detail });
+        }
+        return found;
+    }
+
+    // ---- expression types (C#) ---------------------------------------------------------------
+
+    /// <summary>The lookup key of a type: "List<int>" -> "List", "int[]" -> "Array".</summary>
+    public static string TypeKey(string t)
+    {
+        t = t.Trim().TrimEnd('?');
+        if (t.EndsWith("]")) return "Array";
+        int lt = t.IndexOf('<');
+        if (lt > 0) t = t.Substring(0, lt);
+        int dot = t.LastIndexOf('.');
+        if (dot >= 0) t = t.Substring(dot + 1);
+        return t switch { "String" => "string", "Int32" => "int", "Double" => "double", "Char" => "char", _ => t };
+    }
+
+    /// <summary>The generic arguments of a type ("Dictionary<string, int>" -> [string, int]; "int[]" -> [int]).</summary>
+    public static List<string> TypeArgs(string t)
+    {
+        var args = new List<string>();
+        t = t.Trim().TrimEnd('?');
+        if (t.EndsWith("[]")) { args.Add(t.Substring(0, t.Length - 2)); return args; }
+        int lt = t.IndexOf('<');
+        if (lt < 0 || !t.EndsWith(">")) return args;
+        string inner = t.Substring(lt + 1, t.Length - lt - 2);
+        int depth = 0, start = 0;
+        for (int i = 0; i < inner.Length; i++)
+        {
+            if (inner[i] == '<') depth++;
+            else if (inner[i] == '>') depth--;
+            else if (inner[i] == ',' && depth == 0) { args.Add(inner.Substring(start, i - start).Trim()); start = i + 1; }
+        }
+        args.Add(inner.Substring(start).Trim());
+        return args;
+    }
+
+    /// <summary>A member's declared type with the receiver's generic
+    /// arguments put in: T (first), K / V (a dictionary's key / value).</summary>
+    public static string Subst(string declared, string receiver)
+    {
+        if (declared.Length == 0) return declared;
+        var args = TypeArgs(receiver);
+        if (args.Count == 0) return declared;
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < declared.Length;)
+        {
+            if (IsWordChar(declared[i]))
+            {
+                int s = i;
+                while (i < declared.Length && IsWordChar(declared[i])) i++;
+                string word = declared.Substring(s, i - s);
+                sb.Append(word == "T" || word == "K" ? args[0] : word == "V" ? args[args.Count > 1 ? 1 : 0] : word);
+            }
+            else sb.Append(declared[i++]);
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>The whole expression that ends just before `dot`: a chain of
+    /// names, calls `f(..)`, indexes `[..]`, string / char literals and
+    /// `new T(..)` ("s.Trim()", "\"x\"", "new List<int>()", "xs[0].Name").</summary>
+    public static string ExpressionBefore(string text, int dot)
+    {
+        int i = dot;
+        while (i > 0)
+        {
+            char c = text[i - 1];
+            if (c == ')' || c == ']')
+            {
+                char open = c == ')' ? '(' : '[';
+                int depth = 0, j = i - 1;
+                for (; j >= 0; j--)
+                {
+                    if (text[j] == c) depth++;
+                    else if (text[j] == open) { depth--; if (depth == 0) break; }
+                }
+                if (j < 0) return "";
+                i = j;
+                continue; // the name of the call / indexed thing comes next
+            }
+            if (c == '"' || c == '\'')
+            {
+                int j = i - 2;
+                while (j >= 0 && !(text[j] == c && (j == 0 || text[j - 1] != '\\'))) j--;
+                if (j < 0) return "";
+                i = j;
+                if (i > 0 && (text[i - 1] == '$' || text[i - 1] == '@')) i--;
+                break;
+            }
+            if (IsWordChar(c) || c == '>')
+            {
+                int j = i;
+                if (c == '>')
+                {
+                    // generic arguments of `new List<int>(`
+                    int depth = 0;
+                    for (j = i - 1; j >= 0; j--)
+                    {
+                        if (text[j] == '>') depth++;
+                        else if (text[j] == '<') { depth--; if (depth == 0) break; }
+                    }
+                    if (j < 0) return "";
+                }
+                while (j > 0 && IsWordChar(text[j - 1])) j--;
+                if (j == i) break;
+                i = j;
+                if (i >= 4 && text.Substring(i - 4, 4) == "new ") { i -= 4; break; }
+                if (i > 0 && text[i - 1] == '.') { i--; if (i > 0 && text[i - 1] == '?') i--; continue; }
+                break;
+            }
+            break;
+        }
+        return text.Substring(i, dot - i).Trim();
+    }
+
+    /// <summary>The type of a C# expression (see `ExpressionBefore`), or null.</summary>
+    public static string? ExprType(string lang, Symbols doc, string expr, int line, int depth)
+    {
+        if (depth > 4 || expr.Length == 0) return null;
+        int i = 0;
+        string? type;
+        string Word()
+        {
+            int s = i;
+            while (i < expr.Length && IsWordChar(expr[i])) i++;
+            return expr.Substring(s, i - s);
+        }
+        // skips a balanced group starting at expr[i]; returns how many arguments it held
+        int Group()
+        {
+            int d = 0, args = 0;
+            bool any = false;
+            char q = '\0';
+            for (; i < expr.Length; i++)
+            {
+                char ch = expr[i];
+                if (q != '\0') { if (ch == '\\') i++; else if (ch == q) q = '\0'; continue; }
+                if (ch == '"' || ch == '\'') { q = ch; any = true; continue; }
+                if (ch == '(' || ch == '[' || ch == '<') { d++; if (d == 1) continue; }
+                else if (ch == ')' || ch == ']' || ch == '>') { d--; if (d == 0) { i++; return any ? args + 1 : 0; } }
+                else if (ch == ',' && d == 1) args++;
+                if (ch != ' ') any = true;
+            }
+            return any ? args + 1 : 0;
+        }
+        char h = expr[0];
+        if (h == '"' || h == '$' || h == '@')
+        {
+            type = "string";
+            int j = expr.IndexOf('"') + 1;
+            while (j < expr.Length && !(expr[j] == '"' && expr[j - 1] != '\\')) j++;
+            i = j + 1;
+        }
+        else if (h == '\'')
+        {
+            type = "char";
+            int j = 1;
+            while (j < expr.Length && !(expr[j] == '\'' && expr[j - 1] != '\\')) j++;
+            i = j + 1;
+        }
+        else if (char.IsDigit(h))
+        {
+            int s = i;
+            while (i < expr.Length && (char.IsLetterOrDigit(expr[i]) || expr[i] == '.' && i + 1 < expr.Length && char.IsDigit(expr[i + 1]))) i++;
+            string num = expr.Substring(s, i - s);
+            type = num.Contains('.') || num.EndsWith("d") ? "double" : num.EndsWith("L") ? "long" : "int";
+        }
+        else if (expr.StartsWith("new "))
+        {
+            i = 4;
+            int s = i;
+            Word();
+            if (i < expr.Length && expr[i] == '<') Group();
+            string name = expr.Substring(s, i - s);
+            if (i < expr.Length && expr[i] == '[') { Group(); type = name + "[]"; }
+            else { if (i < expr.Length && expr[i] == '(') Group(); type = name; }
+        }
+        else if (IsWordChar(h))
+        {
+            string name = Word();
+            if (i < expr.Length && expr[i] == '(') type = ReturnOf(lang, doc, null, name, Group(), line);
+            else
+            {
+                type = doc.TypeOf(name, line, depth);
+                if (type == null && (Api.IsKnownType(lang, name) || doc.IsType(name))) type = name; // static access: Type.Member
+            }
+        }
+        else return null;
+        // the chain
+        while (type != null && i < expr.Length)
+        {
+            char c = expr[i];
+            if (c == '?' || c == '!' || c == ' ') { i++; continue; }
+            if (c == '.')
+            {
+                i++;
+                string name = Word();
+                if (name.Length == 0) return null;
+                int argc = -1;
+                if (i < expr.Length && expr[i] == '(') argc = Group();
+                type = ReturnOf(lang, doc, type, name, argc, line);
+                continue;
+            }
+            if (c == '[')
+            {
+                Group();
+                string key = TypeKey(type);
+                var args = TypeArgs(type);
+                type = key == "string" ? "char"
+                    : (key == "Array" || key == "List") && args.Count > 0 ? args[0]
+                    : key == "Dictionary" && args.Count > 1 ? args[1] : null;
+                continue;
+            }
             return null;
         }
-        foreach (var it in doc.Visible(line)) if (it.Label == name && it.Callable) return it;
-        foreach (var it in Api.Globals(lang)) if (it.Label == name) return it;
-        if (lang == "cs" || lang == "csx")
-            foreach (var it in Api.Members(lang, name)) if (it.Label == ".ctor") return new CompletionItem { Label = name, Kind = ItemKind.Type, Params = it.Params, Detail = it.Detail };
-        return null;
+        return type;
+    }
+
+    /// <summary>What member `name` of `type` (null = a function of the
+    /// document) gives; among overloads, the one taking `argc` arguments
+    /// (-1 = a property, no call).</summary>
+    static string? ReturnOf(string lang, Symbols doc, string? type, string name, int argc, int line)
+    {
+        var cands = new List<CompletionItem>();
+        if (type == null)
+        {
+            foreach (var it in doc.Visible(line)) if (it.Label == name && it.Callable) cands.Add(it);
+        }
+        else
+        {
+            string key = TypeKey(type);
+            foreach (var it in doc.MembersOf(key)) if (it.Label == name) cands.Add(it);
+            foreach (var it in Api.Members(lang, key)) if (it.Label == name) cands.Add(it);
+        }
+        if (cands.Count == 0) return null;
+        var best = cands[0];
+        foreach (var it in cands)
+        {
+            int n = !it.Callable ? -1 : it.Params == "()" ? 0 : SplitParams(it.Params.Substring(1, it.Params.Length - 2)).Length;
+            if (n == argc) { best = it; break; }
+        }
+        if (best.Returns.Length == 0 || best.Returns == "void") return null;
+        return type == null ? best.Returns : Subst(best.Returns, type);
     }
 }
 
@@ -261,6 +574,8 @@ public sealed class Symbols
     sealed class Decl
     {
         public string Name = "", Type = "", Params = "", Owner = "";
+        /// <summary>`var x = EXPR` (type from the expression when asked); U+0003 + EXPR = `foreach (var x in EXPR)`.</summary>
+        public string Init = "";
         public ItemKind Kind;
         public int Line, EndLine = int.MaxValue; // visible from Line (a local) to EndLine
     }
@@ -278,7 +593,7 @@ public sealed class Symbols
         foreach (var l in lines) sb.Append('\n').Append(l);
         string key = sb.ToString();
         if (_last != null && key == _lastKey) return _last;
-        var s = new Symbols();
+        var s = new Symbols { _lang = lang };
         s.Scan(lang, lines);
         _lastKey = key;
         _last = s;
@@ -398,7 +713,7 @@ public sealed class Symbols
             if (name.Length == 0 || !IsWordChar(name[0])) continue;
             foreach (var m in Modifiers) if (type.StartsWith(m + " ")) type = type.Substring(m.Length + 1);
             if (type.StartsWith("ref ") || type.StartsWith("out ") || type.StartsWith("in ")) type = type.Substring(type.IndexOf(' ') + 1);
-            _decls.Add(new Decl { Name = name, Type = BaseType(type), Kind = ItemKind.Variable, Line = fn.Line, Owner = "\u0001" + fn.Name + fn.Line });
+            _decls.Add(new Decl { Name = name, Type = FullType(type), Kind = ItemKind.Variable, Line = fn.Line, Owner = "\u0001" + fn.Name + fn.Line });
         }
     }
 
@@ -411,6 +726,19 @@ public sealed class Symbols
         int dot = t.LastIndexOf('.');
         if (dot >= 0) t = t.Substring(dot + 1);
         return t;
+    }
+
+    /// <summary>A declared type kept with its generic arguments / array
+    /// rank ("List<int>", "string[]"), without `?` and namespace qualifiers.</summary>
+    static string FullType(string t)
+    {
+        t = t.Trim().TrimEnd('?');
+        int lt = t.IndexOf('<');
+        string head = lt > 0 ? t.Substring(0, lt) : t, tail = lt > 0 ? t.Substring(lt) : "";
+        if (lt < 0 && head.EndsWith("[]")) { tail = head.Substring(head.IndexOf('[')); head = head.Substring(0, head.IndexOf('[')); }
+        int dot = head.LastIndexOf('.');
+        if (dot >= 0) head = head.Substring(dot + 1);
+        return head + tail;
     }
 
     static string ParamText(string c, int open, out int close)
@@ -621,8 +949,15 @@ public sealed class Symbols
         // foreach (TYPE NAME in EXPR)
         if (toks[k] == "foreach" && k + 4 < toks.Count && toks[k + 1] == "(" && toks[k + 4] == "in")
         {
-            string type = toks[k + 2] == "var" ? "" : BaseType(toks[k + 2]);
-            _decls.Add(new Decl { Name = toks[k + 3], Type = type, Kind = ItemKind.Variable, Line = li });
+            string type = toks[k + 2] == "var" ? "" : FullType(toks[k + 2]);
+            string init = "";
+            if (type.Length == 0 && k + 5 < toks.Count)
+            {
+                // foreach (var x in EXPR): the element type of EXPR, worked out when asked
+                int from = cols[k + 5], close = c.LastIndexOf(')');
+                if (close > from) init = "\u0003" + text.Substring(from, close - from).Trim();
+            }
+            _decls.Add(new Decl { Name = toks[k + 3], Type = type, Init = init, Kind = ItemKind.Variable, Line = li });
             return;
         }
         // for (TYPE NAME = ...
@@ -638,7 +973,7 @@ public sealed class Symbols
             if (next == "(")
             {
                 string ps = ParamText(c, cols[k + 2], out _);
-                var fn = new Decl { Name = name, Type = BaseType(type), Kind = owner.Length > 0 ? ItemKind.Method : ItemKind.Function, Params = Norm(ps), Line = 0, Owner = owner };
+                var fn = new Decl { Name = name, Type = FullType(type), Kind = owner.Length > 0 ? ItemKind.Method : ItemKind.Function, Params = Norm(ps), Line = 0, Owner = owner };
                 _decls.Add(fn);
                 var scope = new Decl { Name = name, Line = li };
                 AddParams(scope, ps, true);
@@ -647,17 +982,22 @@ public sealed class Symbols
             }
             if (next == "=" || next == ";" || next == "{" || next == "=>" || next == ",")
             {
-                string t = BaseType(type);
+                string t = FullType(type), init = "";
                 if (type == "var" && next == "=")
                 {
-                    // var x = new T(...) / "text" / 12
+                    // var x = new T(...) / "text" / 12 / any other expression (typed when asked)
                     string lit = LiteralAt(text, cols[k + 2] + 1);
                     t = lit == "string" ? "string" : lit == "number" ? "int"
-                        : k + 4 < toks.Count && toks[k + 3] == "new" ? BaseType(toks[k + 4]) : "";
+                        : k + 4 < toks.Count && toks[k + 3] == "new" && toks.Count > k + 5 && toks[k + 5] != "[" ? FullType(toks[k + 4]) : "";
+                    if (t.Length == 0)
+                    {
+                        int from = cols[k + 2] + 1, semi = text.IndexOf(';', from);
+                        init = (semi > from ? text.Substring(from, semi - from) : text.Substring(from)).Trim();
+                    }
                 }
                 bool field = owner.Length > 0 && next != "=>" && next != "{" && IsMemberLevel(c);
                 var kind = next == "{" || next == "=>" ? ItemKind.Property : ItemKind.Variable;
-                _decls.Add(new Decl { Name = name, Type = t, Kind = kind, Line = field || kind == ItemKind.Property ? 0 : li, Owner = field || kind == ItemKind.Property ? owner : "" });
+                _decls.Add(new Decl { Name = name, Type = t, Init = init, Kind = kind, Line = field || kind == ItemKind.Property ? 0 : li, Owner = field || kind == ItemKind.Property ? owner : "" });
             }
         }
     }
@@ -680,17 +1020,41 @@ public sealed class Symbols
         Label = d.Name,
         Kind = d.Kind,
         Params = d.Params,
+        Returns = d.Kind == ItemKind.Type ? "" : d.Type,
         Detail = (d.Kind == ItemKind.Type ? "tipe" : d.Kind == ItemKind.Function || d.Kind == ItemKind.Method ? (d.Type.Length > 0 ? d.Type + " " : "") + d.Name + d.Params : d.Type.Length > 0 ? d.Type + " " + d.Name : d.Name)
             + (d.Owner.Length > 0 && !d.Owner.StartsWith("\u0001") ? "  (" + d.Owner + ")" : "") + "  -- di dokumen ini",
     };
 
-    /// <summary>The type of a variable (the nearest declaration at or before `line`), else null.</summary>
-    public string? TypeOf(string name, int line)
+    string _lang = "cs";
+
+    /// <summary>The type of a variable (the nearest declaration at or before
+    /// `line`), with generic arguments ("List<int>"); a `var` takes its
+    /// initializer's type, a `foreach (var x in xs)` the element type of xs. Null = unknown.</summary>
+    public string? TypeOf(string name, int line, int depth = 0)
     {
         Decl? best = null;
         foreach (var d in _decls)
-            if (d.Name == name && d.Type.Length > 0 && d.Line <= line && line <= d.EndLine && (best == null || d.Line >= best.Line)) best = d;
-        return best?.Type;
+            if (d.Name == name && (d.Type.Length > 0 || d.Init.Length > 0) && d.Kind != ItemKind.Function && d.Kind != ItemKind.Method && d.Kind != ItemKind.Type
+                && d.Line <= line && line <= d.EndLine && (best == null || d.Line >= best.Line)) best = d;
+        if (best == null) return null;
+        if (best.Type.Length > 0) return best.Type;
+        if (depth > 4) return null;
+        if (best.Init[0] == '\u0003')
+        {
+            string? coll = Completion.ExprType(_lang, this, best.Init.Substring(1), best.Line, depth + 1);
+            if (coll == null) return null;
+            string key = Completion.TypeKey(coll);
+            var args = Completion.TypeArgs(coll);
+            return key == "string" ? "char" : key == "Dictionary" && args.Count == 2 ? "KeyValuePair<" + args[0] + ", " + args[1] + ">" : args.Count > 0 ? args[0] : null;
+        }
+        return Completion.ExprType(_lang, this, best.Init, best.Line, depth + 1);
+    }
+
+    /// <summary>Whether the document declares a type (class / struct / ...) named `name`.</summary>
+    public bool IsType(string name)
+    {
+        foreach (var d in _decls) if (d.Kind == ItemKind.Type && d.Name == name) return true;
+        return false;
     }
 
     /// <summary>Members the document declares in class `type`.</summary>
