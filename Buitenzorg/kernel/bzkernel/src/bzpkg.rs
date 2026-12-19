@@ -588,6 +588,7 @@ pub fn install_file(path: &str) -> Result<(String, String, Option<String>), Stri
     let r = install_bytes(&bytes);
     if let Ok((name, _, _)) = &r {
         keep_history(name, &bytes);
+        crate::pkg::changed();
     }
     r
 }

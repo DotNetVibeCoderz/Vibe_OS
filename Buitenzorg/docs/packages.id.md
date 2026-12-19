@@ -40,10 +40,31 @@ bz install /disk/MYAPP.BZP    # berkas ke /disk, pemasangan dicatat
 my-app arg1 arg2              # atau: run my-app
 bz list                       # registry bawaan + "terpasang dari berkas .bzpkg"
 bz install /disk/MYAPP.BZP    # versi lebih baru: pembaruan (berkas lama dihapus)
-bz remove my-app              # menghapus berkasnya
+bz remove my-app              # menghapus berkasnya (datanya tetap)
+bz remove my-app --data hapus # ... beserta folder /disk/APPDATA-nya
+bz apps                       # yang terpasang: ukuran, data, tanda
 ```
 
 Setiap image membawa contoh, `/disk/HALOPKT.BZP` (`sdk/samples/halo-paket`).
+
+### Menghapus aplikasi
+
+**Pengaturan > Aplikasi** menampilkan aplikasi yang terpasang (nama,
+kategori, versi, ukuran, data di `/disk/APPDATA`, izin). **Hapus** bertanya
+dulu dan menawarkan untuk ikut menghapus datanya; `bz remove` melakukan hal
+yang sama dari Terminal. Aturannya dijaga kernel (`pkg::uninstall`):
+
+* **Aplikasi sistem** (Pengaturan, Berkas, Konsol, Task Manager, Studio, Toko
+  Aplikasi, ... -- `pkg::SYSTEM` dan kategori SISTEM) tidak bisa dihapus.
+* Aplikasi **bawaan** hanya ditandai dihapus: hilang dari menu Mulai,
+  peluncur ponsel dan pencarian, dan Toko Aplikasi bisa memasangnya lagi.
+  Paket dari berkas kehilangan berkasnya.
+* **Program aplikasi yang sedang berjalan** dihentikan dulu.
+* Folder datanya (`/disk/APPDATA/<nama>`, dan yang lama 8 huruf) **disimpan
+  kecuali diminta** (`--data hapus` / kotak centang di dialog).
+
+Aplikasi membaca daftarnya lewat `Buitenzorg.App.Packages` (`List`,
+`Install`, `Remove(nama, hapusData)`; di bawahnya `bz apps --raw`).
 
 **Aturan keamanan:** SHA-256 arsip dan setiap berkas dicek sebelum apa pun
 ditulis; nama = nama panjang FAT apa pun tanpa `,` (path: paling banyak 4 nama,

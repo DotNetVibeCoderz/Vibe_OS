@@ -339,7 +339,7 @@ impl Wm {
             let style = if sel { gfx::TextStyle::Strong } else { gfx::TextStyle::Body };
             canvas.draw_text_styled(rx + 16, ry + (rh - 16) / 2, cat.name, if sel { text } else { muted }, rx + rw - 22, style);
             // How many apps the category holds.
-            let n = [b'0' + cat.apps.len() as u8];
+            let n = [b'0' + cat_apps(i).len() as u8];
             let ns = core::str::from_utf8(&n).unwrap();
             canvas.draw_text_styled(rx + rw - 14, ry + (rh - 16) / 2, ns, muted, rx + rw, gfx::TextStyle::Body);
         }
@@ -354,7 +354,7 @@ impl Wm {
         canvas.draw_text_styled(px, y + SM_HDR + 18, cat.name, text, x + SM_W - 16, gfx::TextStyle::Heading);
         canvas.fill_rect(px + 1, y + SM_HDR + 50, 36, 3, cat.leaf);
 
-        for (j, (name, label)) in cat.apps.iter().enumerate() {
+        for (j, (name, label)) in cat_apps(self.start_cat).iter().enumerate() {
             let (cx, cy, cw, ch) = card_rect(self.height, j);
             let pad = self.pad_card == Some(j);
             let hot = hit(mx, my, (cx, cy, cw, ch)) || pad;

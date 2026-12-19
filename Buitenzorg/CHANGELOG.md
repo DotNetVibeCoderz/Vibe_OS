@@ -33,6 +33,11 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **`AssemblyBuilder` / `TypeBuilder`.** C# programs can build whole classes
   at run time: fields, constructors, properties, methods, a base class and
   interfaces.
+- **Removing apps from Pengaturan.** The new Aplikasi page lists installed
+  apps with their size, data and permissions; Hapus asks first, stops the
+  app if it runs and offers to delete its data. System apps cannot be
+  removed; preloaded ones leave the Start menu and search and can be
+  installed again from the App Store.
 - **XPS documents from SkiaSharp.** `SKDocument.CreateXps` writes XPS files
   (each page as a picture) that Windows' XPS viewer opens.
 - **Tiling from the keyboard.** Super+T turns tiling on or off, Super+Enter

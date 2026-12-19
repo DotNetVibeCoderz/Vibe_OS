@@ -739,16 +739,32 @@ pub fn init(width: usize, height: usize) {
     });
 }
 
+/// An app the user removed (Pengaturan > Aplikasi, `bz remove`): a
+/// package that is not installed. The Start menu, the mobile launchers and
+/// the search leave it out until it is installed again.
+pub fn app_removed(name: &str) -> bool {
+    !name.starts_with('@') && crate::pkg::find(name).is_some() && !crate::pkg::is_installed(name)
+}
+
+/// Start-menu category `i`'s entries, without removed apps.
+fn cat_apps(i: usize) -> Vec<(&'static str, &'static str)> {
+    CATEGORIES[i].apps.iter().copied().filter(|a| !app_removed(a.0)).collect()
+}
+
+/// The label the Start menu / desktop shows for a launch name ("" if none).
+pub fn app_label(name: &str) -> &'static str {
+    mobile::label_of(name)
+}
+
 /// Every Start-menu and desktop entry as (launch name or @action, label):
-/// what the global search looks through.
+/// what the global search looks through. Removed apps are left out.
 pub fn app_catalog() -> Vec<(&'static str, &'static str)> {
     let mut v: Vec<(&'static str, &'static str)> = Vec::new();
     for i in 0..CATEGORIES.len() {
-        let apps: &'static [(&'static str, &'static str)] = CATEGORIES[i].apps;
-        v.extend_from_slice(apps);
+        v.extend(cat_apps(i));
     }
-    v.extend_from_slice(&DESKTOP);
-    v.extend_from_slice(&CTX_ITEMS);
+    v.extend(DESKTOP.iter().copied().filter(|a| !app_removed(a.0)));
+    v.extend(CTX_ITEMS.iter().copied().filter(|a| !app_removed(a.0)));
     v
 }
 
@@ -895,12 +911,14 @@ pub fn pad_button(b: u8, app_focused: bool, select_held: bool) -> bool {
         return true;
     }
     let k = CATEGORIES.len();
-    let n = CATEGORIES[wm.start_cat].apps.len();
+    let apps = cat_apps(wm.start_cat);
+    let n = apps.len();
     let cur = wm.pad_card.unwrap_or(0).min(n.saturating_sub(1));
     match b {
         0 => {
-            let name = CATEGORIES[wm.start_cat].apps[cur].0;
-            wm.pending = Some(String::from(name));
+            if let Some(a) = apps.get(cur) {
+                wm.pending = Some(String::from(a.0));
+            }
             wm.close_start();
         }
         1 | 7 => wm.close_start(),
@@ -956,11 +974,12 @@ pub fn pad_self_test() -> bool {
     pad_button(19, false, false); // card 1
     pad_button(17, false, false); // card 4 when there is one, else 1
     let card = state().2.unwrap_or(99);
-    let n = CATEGORIES[cat1].apps.len();
+    let apps1 = cat_apps(cat1);
+    let n = apps1.len();
     ok &= card == if n > 4 { 4 } else { 1 };
     pad_button(0, false, false);
     let (open, _, _, launched) = state();
-    ok &= !open && card < n && launched.as_deref() == Some(CATEGORIES[cat1].apps[card.min(n - 1)].0);
+    ok &= !open && card < n && launched.as_deref() == Some(apps1[card.min(n - 1)].0);
     let launched = launched.unwrap_or_default();
     pad_button(7, false, false);
     pad_button(1, false, false);
@@ -3831,8 +3850,7 @@ impl Wm {
                         }
                     }
                 }
-                let cat = &CATEGORIES[self.start_cat];
-                for (j, (name, _)) in cat.apps.iter().enumerate() {
+                for (j, (name, _)) in cat_apps(self.start_cat).iter().enumerate() {
                     if self.search.is_empty() && hit(cx, cy, card_rect(self.height, j)) {
                         self.pending = Some(String::from(*name));
                         self.close_start();
@@ -5330,6 +5348,7 @@ fn theme_key(th: &theme::Theme) -> u64 {
         k = gfx::mix(k, c as u64);
     }
     k = gfx::mix(k, crate::font::generation());
+    k = gfx::mix(k, crate::pkg::generation());
     gfx::mix(gfx::mix(k, th.glass as u64), th.dark as u64)
 }
 

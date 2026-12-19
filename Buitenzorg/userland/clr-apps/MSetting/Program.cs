@@ -9,6 +9,9 @@ using AppSettings = Buitenzorg.App.Settings;
 using AppAudio = Buitenzorg.App.Audio;
 using Users = Buitenzorg.App.Users;
 using UserAccount = Buitenzorg.App.UserAccount;
+using AppPackage = Buitenzorg.App.AppPackage;
+using Packages = Buitenzorg.App.Packages;
+using RemoveResult = Buitenzorg.App.RemoveResult;
 using AppFiles = Buitenzorg.App.Files;
 using Buitenzorg.Text;
 using Buitenzorg.Net;
@@ -56,6 +59,14 @@ public static class SettingsApp
         public ToggleSwitch Animations = null!, Cursor = null!;
         public ComboBox Resolution = null!, Scale = null!, Icons = null!;
         public TextBlock DelayText = null!, SoundStatus = null!;
+        // Aplikasi
+        public ListBox Apps = null!;
+        public TextBlock AppStatus = null!, AppDetail = null!;
+        public Button RemoveApp = null!;
+        public Action ReloadApps = null!;
+        public Func<AppPackage, bool, RemoveResult> Uninstall = null!;
+        /// <summary>The open "Hapus ...?" dialog's data check box (null: no data, or no dialog).</summary>
+        public CheckBox? RemoveData;
         // Pengguna
         public ListBox Accounts = null!;
         public TextBox AdminName = null!, AdminPassword = null!;
@@ -350,6 +361,87 @@ public static class SettingsApp
             creds, parts.Accounts, buttons, parts.UserStatus);
     }
 
+    /// <summary>Aplikasi: the installed apps with their size, data and
+    /// permissions; Hapus removes one after a confirmation that offers to
+    /// delete its data too. System apps cannot be removed; a preloaded app
+    /// is only hidden (the App Store installs it again).</summary>
+    static Control AppsPage(Window w, Parts parts)
+    {
+        var apps = new ObservableCollection<AppPackage>();
+        parts.AppStatus = new TextBlock("Pilih aplikasi, lalu Hapus.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint");
+        parts.AppDetail = new TextBlock("") { TextWrapping = TextWrapping.Wrap };
+        parts.Apps = new ListBox { ItemsSource = apps, Height = 200 };
+        parts.Apps.ItemTemplate = o =>
+        {
+            var a = (AppPackage)o;
+            var row = new DockPanel();
+            var badge = a.IsSystem ? "Sistem" : a.IsRunning ? "Berjalan" : a.IsPreloaded ? "Bawaan" : a.IsFromFile ? "Berkas" : "";
+            if (badge.Length > 0) row.Children.Add(new TextBlock(badge) { VerticalAlignment = VerticalAlignment.Center }.WithClass("faint").DockTo(Dock.Right));
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock(a.Title).WithClass("strong"));
+            string info = a.Category.ToLowerInvariant() + " · v" + a.Version + " · " + Packages.SizeText(a.Size);
+            if (a.DataSize > 0) info += " · data " + Packages.SizeText(a.DataSize);
+            text.Children.Add(new TextBlock(info).WithClass("faint"));
+            row.Children.Add(text);
+            return row;
+        };
+        AppPackage? Selected() => parts.Apps.SelectedItem as AppPackage;
+        void Describe()
+        {
+            var a = Selected();
+            parts.RemoveApp.IsEnabled = a != null && a.CanRemove;
+            parts.AppDetail.Text = a == null ? "" : a.Name + " -- izin: " + a.Permissions
+                + (a.IsSystem ? ". Aplikasi sistem: tidak bisa dihapus."
+                : a.IsPreloaded ? ". Bawaan: setelah dihapus bisa dipasang lagi dari Toko Aplikasi."
+                : a.IsFromFile ? ". Dipasang dari berkas: berkasnya ikut dihapus." : ".");
+        }
+        void Reload(string? select = null)
+        {
+            var list = Packages.List();
+            list.Sort((x, y) => string.Compare(x.Title, y.Title, StringComparison.OrdinalIgnoreCase));
+            apps.ResetWith(list);
+            for (int i = 0; i < apps.Count; i++) if (apps[i].Name == select) parts.Apps.SelectedIndex = i;
+            Describe();
+        }
+        parts.ReloadApps = () => Reload(Selected()?.Name);
+        parts.Uninstall = (a, deleteData) =>
+        {
+            var r = Packages.Remove(a.Name, deleteData);
+            parts.AppStatus.Text = r.Ok
+                ? a.Title + " dihapus." + (r.StoppedPrograms ? " Programnya dihentikan dulu." : "")
+                    + (r.DataDeleted ? " Datanya ikut dihapus." : a.DataSize > 0 ? " Datanya disimpan." : "")
+                : "Tidak bisa menghapus " + a.Title + ": " + r.Message;
+            if (r.Ok) Reload();
+            return r;
+        };
+        void RemoveDialog()
+        {
+            if (Selected() is not AppPackage a || !a.CanRemove) return;
+            var body = new StackPanel { Spacing = 8 };
+            string what = a.IsPreloaded ? a.Title + " hilang dari menu Mulai dan pencarian; Toko Aplikasi bisa memasangnya lagi."
+                : a.Title + " beserta berkas programnya (" + Packages.SizeText(a.Size) + ") dihapus.";
+            body.Children.Add(new TextBlock(what) { TextWrapping = TextWrapping.Wrap }.WithClass("muted"));
+            if (a.IsRunning) body.Children.Add(new TextBlock("Aplikasi ini sedang berjalan dan akan dihentikan; yang belum disimpan hilang.") { TextWrapping = TextWrapping.Wrap });
+            parts.RemoveData = null;
+            if (a.DataSize > 0)
+            {
+                parts.RemoveData = new CheckBox("Hapus juga datanya (" + Packages.SizeText(a.DataSize) + " di /disk/APPDATA)") { Tag = "Hapus data" };
+                body.Children.Add(parts.RemoveData);
+            }
+            var data = parts.RemoveData;
+            Dialog.Show(w, "Hapus " + a.Title + "?", body, "Hapus", "Batal", go => { if (go) parts.Uninstall(a, data?.IsChecked ?? false); });
+        }
+        parts.Apps.SelectionChanged += _ => Describe();
+        parts.RemoveApp = new Button("Hapus", _ => RemoveDialog()) { Margin = new Thickness(0, 0, 6, 0), Tag = "Hapus aplikasi", IsEnabled = false };
+        var refresh = new Button("Segarkan", _ => parts.ReloadApps()) { Tag = "Segarkan" }.WithClass("subtle");
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
+        buttons.Children.Add(parts.RemoveApp);
+        buttons.Children.Add(refresh);
+        Reload();
+        return Page("Aplikasi", "Aplikasi yang terpasang. Aplikasi sistem tidak bisa dihapus; aplikasi bawaan bisa dipasang lagi dari Toko Aplikasi.",
+            parts.Apps, parts.AppDetail, buttons, parts.AppStatus);
+    }
+
     /// <summary>Perangkat: the device profile, the on-screen keyboard and the shell
     /// (automatic from the profile, or one package chosen by hand).</summary>
     static StackPanel DevicePage(Parts parts)
@@ -495,6 +587,7 @@ public static class SettingsApp
         var sound = Page("Suara", "Volume utama sistem.", parts.SoundStatus, volText, parts.Volume, beep);
 
         var users = UsersPage(w, parts);
+        var appsPage = AppsPage(w, parts);
         var fonts = FontsPage(parts);
         // Jaringan: the same panel as the Jaringan app (tray network icon)
         parts.Network = new MJaring.NetworkPanel(headless);
@@ -510,6 +603,7 @@ public static class SettingsApp
             ("Pengguna", IconKind.Home, users),
             ("Jaringan", IconKind.Refresh, network),
             ("Perangkat", IconKind.Grid, device),
+            ("Aplikasi", IconKind.Folder, appsPage),
         };
         var host = new Border { Padding = new Thickness(16, 0, 0, 0) };
         var nav = new ListBox { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(6), Width = 168 };
@@ -556,6 +650,7 @@ public static class SettingsApp
         {
             if (l.SelectedIndex < 0) return;
             host.Child = pages[l.SelectedIndex].Item3;
+            if (pages[l.SelectedIndex].Item1 == "Aplikasi") parts.ReloadApps();
             if (compact && !showingPage) { showingPage = true; Arrange(); }
         };
         nav.SelectedIndex = 0;
@@ -698,7 +793,76 @@ public static class SettingsApp
         c.That(big >= 48, "large touch targets: a button is " + big + " px tall");
         var dev = Buitenzorg.App.DeviceInfo.Current;
         c.That(dev.Width > 0 && dev.Height > 0 && dev.Brightness >= 5, "device: " + dev.ClassName + " " + dev.Width + "x" + dev.Height + (dev.HasBattery ? ", battery " + dev.Battery + " %" : ", mains power"));
+        AppsTest(c, w, p);
         return c;
+    }
+
+    /// <summary>Aplikasi: the sample package (/disk/HALOPKT.BZP) is installed
+    /// with some data, then removed through the page -- Hapus, the dialog,
+    /// its data check box, the dialog's Hapus -- and must be gone from the
+    /// list, PKGS.CFG, /disk and APPDATA. System apps refuse; on the device a
+    /// preloaded app leaves the search when removed and comes back when
+    /// installed again.</summary>
+    static void AppsTest(Checks c, Window w, Parts p)
+    {
+        bool device = Buitenzorg.App.Shell.IsAvailable;
+        string name = device ? "halo-paket" : "halopkt";
+        const string data = "/disk/APPDATA/halo-paket";
+        if (Packages.Find(name) != null) Packages.Remove(name, true);
+        var inst = Packages.Install(device ? "/disk/HALOPKT.BZP" : "HALOPKT.BZP");
+        c.That(inst.Ok && Packages.Find(name) != null, "sample package installed: " + inst.Message.Split('\n')[0]);
+        if (device)
+        {
+            AppFiles.CreateDirectory("/disk/APPDATA");
+            AppFiles.CreateDirectory(data);
+            AppFiles.WriteAllText(data + "/NILAI.TXT", "42");
+        }
+        int page = -1;
+        for (int i = 0; i < p.Nav.ItemCount; i++) if ((p.Nav.Items[i] as string) == "Aplikasi") page = i;
+        p.Nav.SelectedIndex = page;
+        w.UpdateLayout();
+        int at = -1;
+        for (int i = 0; i < p.Apps.ItemCount; i++) if ((p.Apps.Items[i] as AppPackage)?.Name == name) at = i;
+        p.Apps.SelectedIndex = at;
+        var target = p.Apps.SelectedItem as AppPackage;
+        c.That(target != null && p.RemoveApp.IsEnabled && (!device || target.DataSize > 0),
+            "listed with its data, Hapus enabled (" + p.Apps.ItemCount + " apps" + (target != null ? ", data " + target.DataSize + " B" : "") + ")");
+        w.RenderFrame();
+        c.That(w.LastFrameOps > 20, "Aplikasi page drew " + w.LastFrameOps + " ops");
+        w.SimulateClick(p.RemoveApp);
+        w.UpdateLayout();
+        bool asked = w.Popups.Count == 1;
+        if (p.RemoveData != null) p.RemoveData.IsChecked = true;
+        Button? confirm = null;
+        if (asked) foreach (var d in w.Popups[0].Child.Descendants()) if (d is Button b && b.IsDefault) confirm = b;
+        if (confirm != null) w.SimulateClick(confirm);
+        w.UpdateLayout();
+        c.That(asked && confirm != null && w.Popups.Count == 0 && Packages.Find(name) == null, "removed through the dialog: " + p.AppStatus.Text);
+        bool listed = false;
+        for (int i = 0; i < p.Apps.ItemCount; i++) if ((p.Apps.Items[i] as AppPackage)?.Name == name) listed = true;
+        c.That(!listed, "gone from the list");
+        if (device)
+        {
+            string cfg = AppFiles.ReadAllText("/disk/PKGS.CFG");
+            c.That(!cfg.Contains("pkg\t" + name + "\t") && AppFiles.GetInfo("/disk/HALOPKT.SH") == null && AppFiles.GetInfo(data) == null,
+                "PKGS.CFG, /disk/HALOPKT.SH and its APPDATA folder are gone");
+        }
+        // a system app cannot be removed: refused, and its Hapus is disabled
+        var sys = Packages.Remove("msetting", false);
+        int sysAt = -1;
+        for (int i = 0; i < p.Apps.ItemCount; i++) if ((p.Apps.Items[i] as AppPackage)?.IsSystem == true) sysAt = i;
+        if (sysAt >= 0) p.Apps.SelectedIndex = sysAt;
+        c.That(!sys.Ok && sys.Message.Contains("sistem") && (sysAt < 0 || !p.RemoveApp.IsEnabled), "system apps refuse: " + sys.Message);
+        if (device && Packages.Find("mchip8") != null)
+        {
+            bool Found() { foreach (var l in Buitenzorg.App.Shell.Run("cari CHIP-8").Lines) if (l.TrimEnd().EndsWith(" mchip8")) return true; return false; }
+            bool before = Found();
+            var r = Packages.Remove("mchip8", false);
+            bool hidden = !Found() && Packages.Find("mchip8") == null;
+            var again = Buitenzorg.App.Shell.Run("bz install mchip8");
+            c.That(before && r.Ok && hidden && again.Ok && Packages.Find("mchip8") != null && Found(),
+                "a preloaded app leaves the search when removed and comes back when installed again");
+        }
     }
 
     const int FontTestPort = 8093;

@@ -159,7 +159,7 @@
 
 ### 📦 Package Manager
 - [x] Registry paket (nama, versi, deskripsi, ELF, kind) — `pkg.rs`
-- [x] `bz install`/`remove`/`list`/`search` — install/uninstall dari registry
+- [x] `bz install`/`remove`/`list`/`search` — install/uninstall dari registry · **hapus aplikasi dari Pengaturan ✓ 2026-12-19:** halaman **Aplikasi** (nama, kategori, versi, ukuran, data, izin; Hapus + dialog konfirmasi dengan pilihan hapus data); `pkg::uninstall`: aplikasi sistem menolak (`pkg::SYSTEM` + kategori SISTEM), program yang berjalan dihentikan dulu, aplikasi bawaan hanya ditandai dihapus (bisa dipasang lagi dari Toko), data `/disk/APPDATA/<nama>` disimpan kecuali diminta; `bz remove NAMA --data hapus|simpan`, `bz apps [--raw]`; aplikasi yang dihapus hilang dari menu Mulai, peluncur ponsel dan pencarian (`wm::app_removed`, `pkg::generation`); managed `Buitenzorg.App.Packages`. Self-test Pengaturan 48 cek di perangkat (pasang `HALOPKT.BZP` + data, hapus lewat UI, `PKGS.CFG`/berkas/APPDATA hilang; `mchip8` hilang dari pencarian lalu kembali)
 - [x] `run` di-gate oleh status terpasang (app registry harus di-install dulu)
 - [ ] Sandbox per-app · [x] dependency resolution (`depends=`, `repo.rs` depth-first + tolak siklus) · [x] app store GUI (`store.cs`, v0.16) · [x] update (`bz update`/`bz upgrade`, riwayat + `rollback`)
 - [x] Milestone: **install app dari registry** (`PACKAGE OK`)

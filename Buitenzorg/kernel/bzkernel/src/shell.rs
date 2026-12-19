@@ -2730,7 +2730,8 @@ fn bz_cmd(args: &[&str]) -> (Vec<String>, Effect) {
             (crate::rbuild::command(&a), Effect::Redraw)
         }
         Some("install") | Some("add") => (pkg_install(args.get(1).copied()), Effect::None),
-        Some("remove") | Some("uninstall") => (pkg_remove(args.get(1).copied()), Effect::None),
+        Some("remove") | Some("uninstall") => (pkg_remove(&args[1..]), Effect::Redraw),
+        Some("apps") | Some("aplikasi") => (apps_cmd(&args[1..]), Effect::None),
         Some("info") => (pkg_info(args.get(1).copied()), Effect::None),
         Some("run") => run_cmd(args.get(1).copied(), &args[args.len().min(2)..]),
         Some("model") => model_cmd(&args[1..]),
@@ -2818,20 +2819,56 @@ fn pkg_install(name: Option<&str>) -> Vec<String> {
     }
 }
 
-fn pkg_remove(name: Option<&str>) -> Vec<String> {
-    let Some(name) = name else {
-        return vec![String::from("bz remove: butuh nama paket")];
+/// `bz remove NAME [--data hapus|simpan]` (also `--purge` / `--keep-data`):
+/// stops the app's programs, removes it (a preloaded app is only marked
+/// removed, the App Store installs it again), and deletes or keeps its
+/// /disk/APPDATA folder (kept unless asked).
+fn pkg_remove(args: &[&str]) -> Vec<String> {
+    let Some(name) = args.iter().copied().find(|a| !a.starts_with("--")) else {
+        return vec![String::from("bz remove: butuh nama paket  (bz remove NAMA [--data hapus|simpan])")];
     };
-    if crate::bzpkg::find(name).is_some() {
-        return match crate::bzpkg::remove(name) {
-            Ok(n) => vec![format!("dihapus: {} ({} berkas)", name, n)],
-            Err(e) => vec![format!("bz remove: {}", e)],
-        };
+    let mut delete_data = false;
+    for (i, a) in args.iter().enumerate() {
+        match *a {
+            "--purge" | "--hapus-data" => delete_data = true,
+            "--keep-data" | "--simpan-data" => delete_data = false,
+            "--data" => delete_data = matches!(args.get(i + 1).copied(), Some("hapus") | Some("delete") | Some("ya")),
+            _ => {}
+        }
     }
-    match pkg::remove(name) {
-        Ok(()) => vec![format!("dihapus: {}", name)],
-        Err(e) => vec![format!("bz remove: {}: {}", name, e)],
+    let had_data = !pkg::data_dirs(name).is_empty();
+    match pkg::uninstall(name, delete_data) {
+        Ok(u) => {
+            let mut out = vec![if u.files > 0 { format!("dihapus: {} ({} berkas)", name, u.files) } else { format!("dihapus: {}", name) }];
+            if u.stopped > 0 {
+                out.push(format!("  {} program dihentikan", u.stopped));
+            }
+            if u.data_deleted {
+                out.push(String::from("  data aplikasi dihapus"));
+            } else if had_data {
+                out.push(format!("  data aplikasi disimpan di {} (hapus dengan --data hapus)", pkg::data_dirs(name).join(", ")));
+            }
+            out
+        }
+        Err(e) => vec![format!("bz remove: {}", e)],
     }
+}
+
+/// `bz apps [--raw]`: the installed apps (Pengaturan > Aplikasi reads the
+/// raw form, see `pkg::apps_raw`).
+fn apps_cmd(args: &[&str]) -> Vec<String> {
+    let raw = pkg::apps_raw();
+    if args.contains(&"--raw") {
+        return raw;
+    }
+    let mut out = vec![String::from("aplikasi terpasang (nama, ukuran, data, tanda: s sistem, p bawaan, f dari berkas, r berjalan):")];
+    for l in raw {
+        let f: Vec<&str> = l.split('\t').collect();
+        if f.len() >= 9 {
+            out.push(format!("  {:<12} {:<28} {:>9} B  data {:>8} B  [{}]", f[1], f[2], f[5], f[8], f[7]));
+        }
+    }
+    out
 }
 
 /// Shell language self-test (self-test boot, every kernel): `$((...))`,

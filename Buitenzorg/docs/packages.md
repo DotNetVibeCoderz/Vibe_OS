@@ -38,10 +38,31 @@ bz install /disk/MYAPP.BZP    # files go to /disk, the install is recorded
 my-app arg1 arg2              # or: run my-app
 bz list                       # built-in registry + "installed from .bzpkg files"
 bz install /disk/MYAPP.BZP    # a newer version: an upgrade (old files removed)
-bz remove my-app              # deletes its files
+bz remove my-app              # deletes its files (its data stays)
+bz remove my-app --data hapus # ... and its /disk/APPDATA folder
+bz apps                       # what is installed: size, data, flags
 ```
 
 Every image carries a sample, `/disk/HALOPKT.BZP` (`sdk/samples/halo-paket`).
+
+### Removing apps
+
+**Pengaturan > Aplikasi** lists the installed apps (name, category, version,
+size, the data they keep in `/disk/APPDATA`, permissions). **Hapus** asks
+first and offers to delete the app's data too; `bz remove` does the same
+from the Terminal. The rules, enforced by the kernel (`pkg::uninstall`):
+
+* **System apps** (Pengaturan, Berkas, Konsol, Task Manager, Studio, the
+  App Store, ... -- `pkg::SYSTEM` and the SISTEM category) cannot be removed.
+* A **preloaded** app is only marked removed: it leaves the Start menu, the
+  mobile launchers and the search, and the App Store installs it again.
+  A package installed from a file loses its files.
+* The app's **running programs** are stopped first.
+* Its data folder (`/disk/APPDATA/<name>`, and the old 8-letter one) is
+  **kept unless asked** (`--data hapus` / the dialog's check box).
+
+Apps read the list through `Buitenzorg.App.Packages` (`List`, `Install`,
+`Remove(name, deleteData)`; `bz apps --raw` underneath, tab-separated).
 
 **Safety rules:** the archive's own SHA-256 and every file's SHA-256 are
 checked before anything is written; a name is any FAT long name without

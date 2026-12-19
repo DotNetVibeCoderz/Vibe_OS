@@ -73,10 +73,10 @@ pub(super) fn label_of(name: &str) -> &'static str {
 /// Every launchable app in Start-menu order (no system @actions, no duplicates).
 pub(super) fn launcher_apps() -> Vec<(&'static str, &'static str)> {
     let mut v: Vec<(&'static str, &'static str)> = Vec::new();
-    for c in CATEGORIES.iter() {
-        for a in c.apps.iter() {
+    for i in 0..CATEGORIES.len() {
+        for a in cat_apps(i) {
             if !a.0.starts_with('@') && !v.iter().any(|x| x.0 == a.0) {
-                v.push(*a);
+                v.push(a);
             }
         }
     }

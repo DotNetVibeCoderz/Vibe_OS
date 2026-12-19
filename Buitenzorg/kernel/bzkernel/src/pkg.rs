@@ -129,6 +129,26 @@ pub fn is_installed(name: &str) -> bool {
     find(name).is_some_and(|p| p.pre) && !REMOVED.lock().iter().any(|x| x == name)
 }
 
+/// Changes whenever a package is installed or removed: the Start menu,
+/// drawer and search redraw (they leave out removed apps).
+static GENERATION: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(1);
+
+pub fn generation() -> u64 {
+    GENERATION.load(core::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn changed() {
+    GENERATION.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+}
+
+/// System tools: never removed (`bz remove` and Pengaturan > Aplikasi refuse).
+/// The registry's SISTEM category counts too.
+pub const SYSTEM: &[&str] = &["store", "taskmgr", "msetting", "mfiles", "mkonsol", "mtasks", "mjaring", "mwaktu", "managed", "mstudio"];
+
+pub fn is_system(name: &str) -> bool {
+    SYSTEM.contains(&name) || find(name).is_some_and(|p| p.category == "SISTEM")
+}
+
 /// Install a package from the registry. Returns Ok(version) or an error.
 pub fn install(name: &str) -> Result<&'static str, &'static str> {
     let pkg = find(name).ok_or("package not in registry")?;
@@ -144,11 +164,16 @@ pub fn install(name: &str) -> Result<&'static str, &'static str> {
         INSTALLED.lock().push(String::from(pkg.name));
     }
     crate::bzpkg::note_registry(pkg.name, true);
+    changed();
     Ok(pkg.version)
 }
 
 /// Remove an installed package.
 pub fn remove(name: &str) -> Result<(), &'static str> {
+    if is_system(name) {
+        return Err("aplikasi sistem tidak bisa dihapus");
+    }
+    changed();
     if find(name).is_some_and(|p| p.pre) {
         if !is_installed(name) {
             return Err("not installed");
@@ -166,6 +191,151 @@ pub fn remove(name: &str) -> Result<(), &'static str> {
     } else {
         Err("not installed")
     }
+}
+
+// ---------------------------------------------------------------- uninstalling
+
+/// What [`uninstall`] did.
+pub struct Uninstalled {
+    /// Processes of the app it stopped first.
+    pub stopped: usize,
+    /// Files removed (a package installed from a file; 0 for a built-in one,
+    /// whose payload stays on /disk so the App Store can install it again).
+    pub files: usize,
+    /// Its data folder under /disk/APPDATA was deleted.
+    pub data_deleted: bool,
+}
+
+/// The file a package runs: a built-in's payload, a file package's entry.
+fn entry_of(name: &str) -> Option<String> {
+    if let Some(p) = crate::bzpkg::find(name) {
+        return Some(p.entry);
+    }
+    find(name).map(|p| String::from(p.elf))
+}
+
+/// Process names a package's programs run under: its own name, and the
+/// lower-case stem of its entry (`/disk/MTAMAN.DLL` -> `mtaman`).
+fn process_names(name: &str) -> Vec<String> {
+    let mut v = alloc::vec![name.to_ascii_lowercase()];
+    if let Some(e) = entry_of(name) {
+        let file = e.rsplit('/').next().unwrap_or(&e);
+        let stem = file.split('.').next().unwrap_or(file).to_ascii_lowercase();
+        if !v.contains(&stem) {
+            v.push(stem);
+        }
+    }
+    v
+}
+
+/// Running programs of a package (pids).
+pub fn running(name: &str) -> Vec<u64> {
+    let names = process_names(name);
+    let mut buf = alloc::vec![bz_abi::ProcInfo { pid: 0, state: 0, cpu_ticks: 0, kind: 0, name: [0; 32] }; 256];
+    let n = crate::process::list(&mut buf);
+    buf[..n]
+        .iter()
+        .filter(|p| p.kind == 1)
+        .filter(|p| {
+            let len = p.name.iter().position(|&b| b == 0).unwrap_or(p.name.len());
+            let pn = core::str::from_utf8(&p.name[..len]).unwrap_or("").to_ascii_lowercase();
+            names.contains(&pn)
+        })
+        .map(|p| p.pid)
+        .collect()
+}
+
+/// The data folders a package may have written (/disk/APPDATA/<name> and
+/// the old 8-letter one) that exist.
+pub fn data_dirs(name: &str) -> Vec<String> {
+    let mut v = alloc::vec![crate::perm::data_dir(name)];
+    let legacy = crate::perm::legacy_data_dir(name);
+    if !v[0].eq_ignore_ascii_case(&legacy) {
+        v.push(legacy);
+    }
+    v.retain(|d| crate::vfs::stat(d).is_ok_and(|e| e.is_dir));
+    v
+}
+
+/// Bytes below `path` (a file's size, or a folder's contents).
+pub fn tree_size(path: &str) -> u64 {
+    match crate::vfs::stat(path) {
+        Ok(e) if e.is_dir => crate::vfs::list_entries(path)
+            .map(|es| es.iter().map(|c| tree_size(&alloc::format!("{}/{}", path, c.name))).sum())
+            .unwrap_or(0),
+        Ok(e) => e.size,
+        Err(_) => 0,
+    }
+}
+
+/// Remove an app the way Pengaturan > Aplikasi does: system apps refuse; its
+/// running programs are stopped first; a preloaded app is only marked
+/// removed (the App Store installs it again), a file package loses its
+/// files; its data folder goes too when `delete_data`, else it stays.
+pub fn uninstall(name: &str, delete_data: bool) -> Result<Uninstalled, String> {
+    if is_system(name) {
+        return Err(alloc::format!("{}: aplikasi sistem tidak bisa dihapus", name));
+    }
+    let file_pkg = crate::bzpkg::find(name).is_some();
+    if !file_pkg && !(find(name).is_some() && is_installed(name)) {
+        return Err(alloc::format!("{}: tidak terpasang", name));
+    }
+    let pids = running(name);
+    for &pid in &pids {
+        crate::process::kill(pid);
+    }
+    let files = if file_pkg {
+        crate::bzpkg::remove(name)?
+    } else {
+        remove(name).map_err(|e| alloc::format!("{}: {}", name, e))?;
+        0
+    };
+    changed();
+    let mut data_deleted = false;
+    if delete_data {
+        for d in data_dirs(name) {
+            if crate::vfs::remove_tree(&d).is_ok() {
+                data_deleted = true;
+            }
+        }
+    }
+    Ok(Uninstalled { stopped: pids.len(), files, data_deleted })
+}
+
+/// `bz apps --raw`: one line per installed app for Pengaturan > Aplikasi,
+/// tab-separated: `@app name title version category size permissions flags
+/// data-size`, flags = s system, p preloaded, f from a file, r running.
+pub fn apps_raw() -> Vec<String> {
+    let mut out = Vec::new();
+    let line = |name: &str, title: &str, version: &str, category: &str, size: u64, perms: &str, mut flags: String| {
+        if !running(name).is_empty() {
+            flags.push('r');
+        }
+        let data: u64 = data_dirs(name).iter().map(|d| tree_size(d)).sum();
+        let clean = |s: &str| s.replace(['\t', '\n'], " ");
+        alloc::format!("@app\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", name, clean(title), version, category, size, perms, if flags.is_empty() { String::from("-") } else { flags }, data)
+    };
+    for p in REGISTRY.iter().filter(|p| is_installed(p.name)) {
+        let mut flags = String::new();
+        if is_system(p.name) {
+            flags.push('s');
+        }
+        if p.pre {
+            flags.push('p');
+        }
+        let label = crate::wm::app_label(p.name);
+        let title = if label.is_empty() { p.description } else { label };
+        let size = crate::vfs::stat(&alloc::format!("/disk/{}", p.elf)).map_or(0, |e| e.size);
+        out.push(line(p.name, title, p.version, p.category, size, "semua (bawaan)", flags));
+    }
+    for p in crate::bzpkg::installed() {
+        let size: u64 = p.files.iter().map(|f| tree_size(&alloc::format!("/disk/{}", f))).sum();
+        let perms = crate::perm::names(p.perms);
+        let title = if p.title.is_empty() { p.name.clone() } else { p.title.clone() };
+        let flags = if is_system(&p.name) { String::from("sf") } else { String::from("f") };
+        out.push(line(&p.name, &title, &p.version, &p.category, size, &perms, flags));
+    }
+    out
 }
 
 // ---------------------------------------------------------------- form factors (Sulur S8)
