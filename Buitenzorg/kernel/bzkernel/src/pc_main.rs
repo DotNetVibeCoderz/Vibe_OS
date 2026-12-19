@@ -118,6 +118,7 @@ mod gfx3d;
 mod bootmode;
 mod dhcp;
 mod wpa;
+mod sae;
 
 use core::panic::PanicInfo;
 
@@ -2268,6 +2269,8 @@ fn dahan_demo() {
         println!("[kernel] dns self-test FAILED: {}", e);
     }
     wpa::self_test();
+    sae::self_test();
+    wifi::roam_self_test();
     virtio_net_demo();
 
     // --- C# service running as a ring-3 process ---------------------------

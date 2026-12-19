@@ -13,6 +13,25 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Wi-Fi: WPA3, roaming, power save, 802.11n/ac (2026-12-20)
+
+#### Added
+
+- **WPA3-Personal.** A WPA3-only network is joined with SAE, written in
+  Buitenzorg (`sae.rs`, both password-to-element methods) and checked against
+  the IEEE 802.11 test vectors, followed by the WPA3 handshake with protected
+  management frames. On the Intel 8265 the whole exchange runs in Buitenzorg;
+  on the Raspberry Pi 4 it needs firmware with SAE, which the stock firmware
+  lacks (`wifi connect` says so).
+- **Roaming** on the Intel 8265: the strongest access point first, a refusing
+  one skipped for a minute, a rejoin after a drop, and a move to a clearly
+  stronger access point when the signal is weak; `wifi roam` by hand.
+- **`wifi hemat on|off`** (power save) and **`wifi ht on|off`** (802.11n/ac
+  rates on the Intel 8265). Both are off by default.
+
+Tested without the chips (self-tests `WPA3 SAE OK`, `WIFI ROAM OK`, and the
+WPA3 handshake inside `WPA2 OK`); not yet tried on hardware.
+
 ### Writing Linux disks (2026-12-20)
 
 #### Added

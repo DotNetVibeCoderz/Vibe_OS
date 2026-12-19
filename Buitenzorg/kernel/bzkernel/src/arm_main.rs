@@ -80,6 +80,7 @@ mod theme;
 mod vfs;
 mod dhcp;
 mod wpa;
+mod sae;
 mod hwio;
 mod settings;
 mod sntp;
@@ -430,6 +431,8 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         wm::close_event_self_test();
         platform::virt::cyw43::self_test();
         wpa::self_test(); // the host supplicant the Pi's Wi-Fi uses
+        sae::self_test();
+        wifi::roam_self_test();
         usb::hid::pad_self_test();
         wm::pad_self_test();
         virtio::snd::stream_self_test();

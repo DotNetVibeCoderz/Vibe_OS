@@ -345,6 +345,8 @@ pub struct Bss {
     pub secured: bool,
     /// group cipher suite of its RSN element (4 = CCMP, 2 = TKIP)
     pub group: u8,
+    /// WPA3-only (AKM SAE without PSK)
+    pub sae_only: bool,
 }
 
 /// What the firmware said about the join.
@@ -828,7 +830,7 @@ impl Cyw43 {
         c.set_var("event_msgs", &mask)?;
         let _ = c.set_var_u32("mpc", 0);
         c.ioctl(WLC_UP, true, &mut [])?;
-        let _ = c.set_u32(WLC_SET_PM, 0);
+        let _ = c.set_u32(WLC_SET_PM, if crate::wifi::power_save() { 2 } else { 0 });
         Ok(c)
     }
 
@@ -1037,6 +1039,7 @@ impl Cyw43 {
         }
         // RSN element among the IEs (brcmf_bss_info_le: ie_offset @116, ie_length @120)
         let mut group = 4;
+        let mut sae_only = false;
         if b.len() >= 124 {
             let off = u16::from_le_bytes([b[116], b[117]]) as usize;
             let len = le32(b, 120) as usize;
@@ -1047,6 +1050,7 @@ impl Cyw43 {
                     if id == 0x30 {
                         if let Some(r) = ies.get(p + 2..p + 2 + l).and_then(crate::wpa::parse_rsn) {
                             group = r.group;
+                            sae_only = r.sae_only;
                         }
                         break;
                     }
@@ -1054,7 +1058,7 @@ impl Cyw43 {
                 }
             }
         }
-        self.scan.push(Bss { ssid, bssid, channel: (chanspec & 0xFF) as u8, rssi, secured: cap & 0x10 != 0, group });
+        self.scan.push(Bss { ssid, bssid, channel: (chanspec & 0xFF) as u8, rssi, secured: cap & 0x10 != 0, group, sae_only });
     }
 
     // -- ioctls ------------------------------------------------------------------
@@ -1158,6 +1162,13 @@ impl Cyw43 {
         self.join = JoinState::default();
         self.host_sup = false;
         let _ = self.ioctl(WLC_DISASSOC, true, &mut []);
+        // power save (`wifi hemat on`): PM_FAST (2), the firmware wakes for
+        // traffic; else always awake (the configuration verified on the board)
+        let _ = self.set_u32(WLC_SET_PM, if crate::wifi::power_save() { 2 } else { 0 });
+        let wpa3 = !pass.is_empty() && self.scan.iter().filter(|b| b.ssid == ssid).max_by_key(|b| b.rssi).is_some_and(|b| b.sae_only);
+        if wpa3 {
+            return self.join_sae(ssid, pass, ms);
+        }
         self.set_u32(WLC_SET_INFRA, 1)?;
         self.set_u32(WLC_SET_AUTH, 0)?;
         if pass.is_empty() {
@@ -1220,6 +1231,62 @@ impl Cyw43 {
                     "no association within {} s (ssid {:?}, link {:?}, keyed {:?})",
                     ms / 1000, j.ssid_set, j.link, j.keyed
                 ));
+            }
+            delay_us(5_000);
+        }
+    }
+
+    /// WPA3-only network: SAE in the firmware (brcmfmac's in-firmware SAE:
+    /// "sae_password", wpa_auth SAE, MFP required), when the firmware says
+    /// it can (" sae" in the "cap" iovar) and has its own supplicant. The
+    /// Pi 4's Cypress 7.45 firmware has neither, so there this refuses with
+    /// the reason. Not tried on hardware with an SAE-capable firmware.
+    fn join_sae(&mut self, ssid: &str, pass: &str, ms: u64) -> Result<(), String> {
+        let mut cap = [0u8; 512];
+        let n = self.get_var("cap", &mut cap).unwrap_or(0).min(cap.len());
+        let caps = String::from_utf8_lossy(&cap[..n]).into_owned();
+        if !caps.split(|c: char| c == ' ' || c == '\0').any(|w| w == "sae") {
+            return Err(format!("{:?} is WPA3-only (SAE) and this Wi-Fi firmware has no SAE (cap: {})", ssid, caps.trim_matches('\0').trim()));
+        }
+        if pass.len() > 128 {
+            return Err("a WPA3 password has at most 128 characters".into());
+        }
+        self.set_u32(WLC_SET_INFRA, 1)?;
+        self.set_u32(WLC_SET_AUTH, 0)?;
+        self.set_u32(WLC_SET_WSEC, 4)?; // AES
+        self.set_var_u32("mfp", 2).map_err(|e| format!("mfp required: {}", e))?;
+        self.set_u32(WLC_SET_WPA_AUTH, 0x40000)?; // WPA3_AUTH_SAE_PSK
+        self.set_var_u32("sup_wpa", 1).map_err(|e| format!("SAE needs the firmware supplicant: {}", e))?;
+        let mut pw = [0u8; 130]; // brcmf_wsec_sae_pwd_le: u16 length + 128 bytes
+        pw[..2].copy_from_slice(&(pass.len() as u16).to_le_bytes());
+        pw[2..2 + pass.len()].copy_from_slice(pass.as_bytes());
+        self.set_var("sae_password", &pw).map_err(|e| format!("sae_password: {}", e))?;
+        let mut s = [0u8; 36];
+        s[0..4].copy_from_slice(&(ssid.len() as u32).to_le_bytes());
+        s[4..4 + ssid.len()].copy_from_slice(ssid.as_bytes());
+        self.ioctl(WLC_SET_SSID, true, &mut s)?;
+        crate::println!("[wifi] joining {:?} (WPA3-SAE in the firmware)", ssid);
+        let hz = crate::arch::cpu::counter_hz().max(1);
+        let t0 = crate::arch::cpu::timestamp();
+        loop {
+            self.poll();
+            let j = self.join;
+            if let Some(st) = j.ssid_set {
+                if st != 0 {
+                    return Err(format!("WPA3 join failed (SET_SSID status {})", st));
+                }
+            }
+            if j.link == Some(true) && j.keyed == Some(6) {
+                self.join.dropped = false;
+                return Ok(());
+            }
+            if let Some(k) = j.keyed {
+                if k != 6 && k != 0 {
+                    return Err(format!("WPA3 handshake failed (supplicant status {}): wrong password?", k));
+                }
+            }
+            if (crate::arch::cpu::timestamp() - t0) * 1000 / hz > ms {
+                return Err(format!("no WPA3 association within {} s", ms / 1000));
             }
             delay_us(5_000);
         }
@@ -1675,7 +1742,7 @@ pub fn command(args: &[&str]) -> Vec<String> {
                                     "  {:>4} dBm  ch {:>3}  {}  {}",
                                     b.rssi,
                                     b.channel,
-                                    if b.secured { "WPA " } else { "open" },
+                                    if b.sae_only { "WPA3" } else if b.secured { "WPA " } else { "open" },
                                     if b.ssid.is_empty() { "(hidden)" } else { b.ssid.as_str() }
                                 ));
                             }
@@ -1690,11 +1757,18 @@ pub fn command(args: &[&str]) -> Vec<String> {
                 return out;
             };
             let pass = args.get(2).copied().unwrap_or("");
-            let key = if pass.is_empty() { String::new() } else { psk_hex(ssid, pass) };
+            // WPA3 (SAE) needs the password itself, WPA2 the derived key
+            let wpa3 = !pass.is_empty()
+                && WIFI.lock().as_ref().is_some_and(|c| c.scan.iter().filter(|b| b.ssid == *ssid).max_by_key(|b| b.rssi).is_some_and(|b| b.sae_only));
+            let key = if pass.is_empty() { String::new() } else if wpa3 { String::from(pass) } else { psk_hex(ssid, pass) };
             match connect(ssid, &key) {
                 Ok(m) => {
                     out.push(format!("wifi: {}", m));
-                    let cfg = format!("ssid={}\npsk={}\n", ssid, key);
+                    let cfg = if wpa3 {
+                        format!("ssid={}\npsk=\nsae={}\n", ssid, crate::wifi::sae_hex(pass))
+                    } else {
+                        format!("ssid={}\npsk={}\n", ssid, key)
+                    };
                     match crate::vfs::write(CONFIG, cfg.as_bytes()) {
                         Ok(()) => out.push(format!("saved in {} (the derived key, not the password); joins at every start", CONFIG)),
                         Err(e) => out.push(format!("not saved: {}", e)),
@@ -1726,9 +1800,19 @@ pub fn autostart() {
     }
     let text = String::from_utf8_lossy(&cfg).into_owned();
     let get = |k: &str| text.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").trim().to_string();
-    let (ssid, psk) = (get("ssid="), get("psk="));
+    let (ssid, mut psk) = (get("ssid="), get("psk="));
     if ssid.is_empty() {
         return;
+    }
+    let sae = crate::wifi::sae_unhex(&get("sae="));
+    if !sae.is_empty() {
+        // a WPA3 network: `join` recognises it from a scan, so scan first
+        psk = sae;
+        if start().is_ok() {
+            if let Some(c) = WIFI.lock().as_mut() {
+                let _ = c.scan(6_000);
+            }
+        }
     }
     if let Err(e) = connect(&ssid, &psk) {
         set_status(format!("autostart: {}", e));

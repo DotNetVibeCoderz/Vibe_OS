@@ -16,11 +16,23 @@
 //! by the firmware (CCMP header built here, key in each TX command) and
 //! decrypted by it (keys installed with ADD_STA_KEY).
 //!
-//! Not done: HT/VHT (11n/ac rates, aggregation), power save, roaming,
-//! background scans while connected, WPA3/SAE, 802.11w, TKIP, enterprise.
+//! Added 2026-12-20, **not yet tried on the laptop**: WPA3-Personal (SAE
+//! authentication frames, algorithm 3, from `sae.rs`; AKM 8 handshake with
+//! a CMAC MIC; management frame protection: STA_KEY_MFP on every key, the
+//! IGTK through MGMT_MCAST_KEY, protected deauthentication both ways),
+//! opt-in 802.11n/ac (`wifi ht on`: HT/VHT capabilities + an operating-mode
+//! notification pinning 20 MHz, fixed MCS with a simple up/down ladder),
+//! opt-in power save (`wifi hemat on`: device + MAC power tables like
+//! Linux's defaults) and roaming (`wifi::Roamer`: the strongest access point
+//! first, a refused one avoided, a `wifi-keep` task that rejoins after a
+//! drop and moves to a clearly stronger AP of the same network when the
+//! signal is weak -- from the scan list of before the join, since there are
+//! no background scans while connected).
+//!
+//! Not done: aggregation, 40/80 MHz, background scans, TKIP, enterprise.
 //! There is no QEMU model of this chip: everything here was written against
-//! the Linux sources and the firmware's API bits, and is verified only on
-//! the laptop (`wifi scan`, `wifi connect`, `dmesg iwl`).
+//! the Linux sources and the firmware's API bits; WPA2 scan/join is verified
+//! on the laptop (`wifi scan`, `wifi connect`, `dmesg iwl`).
 
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;
@@ -38,6 +50,8 @@ const SCAN_CFG_CMD: u8 = 0x0c;
 const SCAN_REQ_UMAC: u8 = 0x0d;
 const SCAN_COMPLETE_UMAC: u8 = 0x0f;
 const ADD_STA_KEY: u8 = 0x17;
+/// IGTK (BIP-CMAC-128) for management frame protection.
+const MGMT_MCAST_KEY: u8 = 0x1f;
 const ADD_STA: u8 = 0x18;
 const REMOVE_STA: u8 = 0x19;
 const TX_CMD: u8 = 0x1c;
@@ -113,6 +127,11 @@ struct Bss {
     rates: Vec<u8>,
     rsn: Option<crate::wpa::Rsn>,
     wpa1: bool,
+    /// HT / VHT capabilities elements seen
+    ht: bool,
+    vht: bool,
+    /// RSNXE: SAE hash-to-element supported
+    h2e: bool,
 }
 
 impl Bss {
@@ -152,6 +171,9 @@ impl DataQ {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Mgmt,
+    /// a robust management frame (deauthentication / disassociation):
+    /// protected like data once MFP keys exist
+    Robust,
     Assoc,
     Eapol,
     Data,
@@ -188,6 +210,19 @@ pub(super) struct Mvm {
     beacon: Option<(u64, u32, u8, u8)>,
     sup: Option<crate::wpa::Supplicant>,
     eapol_error: Option<String>,
+    /// SAE authentication frames from the AP: (sequence, status, body)
+    sae_rx: VecDeque<(u16, u16, Vec<u8>)>,
+    /// this association: AKM, management frame protection, HT / VHT rates
+    akm: u8,
+    mfp: bool,
+    ht_on: bool,
+    vht_on: bool,
+    /// data MCS and the ladder's counters
+    mcs: u8,
+    mcs_ok: u32,
+    mcs_fail: u32,
+    /// ADD_STA station_flags / station_flags_msk
+    sta_flags: (u32, u32),
     tk: Option<[u8; 16]>,
     pn: u64,
     /// Ethernet frames for the IP stack.
@@ -308,6 +343,15 @@ fn start_once(dev: &PciDevice, nic: &mut Nic) -> Result<Mvm, String> {
         beacon: None,
         sup: None,
         eapol_error: None,
+        sae_rx: VecDeque::new(),
+        akm: crate::wpa::AKM_PSK,
+        mfp: false,
+        ht_on: false,
+        vht_on: false,
+        mcs: 0,
+        mcs_ok: 0,
+        mcs_fail: 0,
+        sta_flags: (0, 0),
         tk: None,
         pn: 0,
         frames: VecDeque::new(),
@@ -489,6 +533,10 @@ impl Mvm {
         c[8..14].copy_from_slice(&addr);
         c[16] = sta;
         c[17] = mask;
+        if sta == AP_STA {
+            w32(&mut c, 20, self.sta_flags.0);
+            w32(&mut c, 24, self.sta_flags.1);
+        }
         c[35] = ty;
         w16(&mut c, 36, aid);
         w32(&mut c, 40, queues);
@@ -740,8 +788,10 @@ impl Mvm {
                 let st = d.get(36).copied().unwrap_or(0);
                 if st == 1 || st == 2 {
                     self.tx_ok += 1;
+                    self.mcs_step(true);
                 } else {
                     self.tx_fail += 1;
+                    self.mcs_step(false);
                     if self.tx_fail <= 10 {
                         self.log(format!("TX failed: status {:#06x}, rts {} retries {}", r16(d, 36), d[2], d[3]));
                     }
@@ -774,6 +824,15 @@ impl Mvm {
         let fc = r16(f, 0);
         match (fc >> 2) & 3 {
             0 if fc & 0x4000 == 0 => self.on_mgmt((fc >> 4) & 0xF, f),
+            0 if self.mfp => {
+                // a robust management frame the firmware decrypted (CCM, MIC
+                // ok): drop the CCMP header and the MIC
+                if (status >> 8) & 7 == 2 && status & (1 << 6) != 0 && f.len() >= 24 + 16 {
+                    let mut g = f[..24].to_vec();
+                    g.extend_from_slice(&f[32..f.len() - 8]);
+                    self.on_mgmt((fc >> 4) & 0xF, &g);
+                }
+            }
             2 => self.on_data(fc, f, status),
             _ => {}
         }
@@ -785,7 +844,15 @@ impl Mvm {
         let ours = self.bss.as_ref().map_or(false, |b| b.bssid == a2) && a1 == self.mac;
         match sub {
             8 | 5 => self.on_beacon(a3, body, sub == 8),
-            11 if ours && body.len() >= 6 && r16(body, 2) == 2 => self.auth_status = Some(r16(body, 4)),
+            11 if ours && body.len() >= 6 => {
+                if r16(body, 0) == 3 {
+                    if self.sae_rx.len() < 8 {
+                        self.sae_rx.push_back((r16(body, 2), r16(body, 4), body[6..].to_vec()));
+                    }
+                } else if r16(body, 2) == 2 {
+                    self.auth_status = Some(r16(body, 4));
+                }
+            }
             1 | 3 if ours && body.len() >= 6 => self.assoc_status = Some((r16(body, 2), r16(body, 4) & 0x3FFF)),
             10 | 12 if ours && self.connected => {
                 let reason = r16(body, 0);
@@ -813,6 +880,9 @@ impl Mvm {
             rates: Vec::new(),
             rsn: None,
             wpa1: false,
+            ht: false,
+            vht: false,
+            h2e: false,
         };
         let (mut dtim_count, mut dtim_period) = (0u8, 1u8);
         let mut p = 12;
@@ -828,6 +898,9 @@ impl Mvm {
                     dtim_period = v[1];
                 }
                 48 => bss.rsn = crate::wpa::parse_rsn(v),
+                45 => bss.ht = true,
+                191 => bss.vht = true,
+                244 if len >= 1 => bss.h2e = v[0] & (1 << 5) != 0,
                 221 if len >= 4 && v[..4] == [0x00, 0x50, 0xF2, 0x01] => bss.wpa1 = true,
                 _ => {}
             }
@@ -835,6 +908,11 @@ impl Mvm {
         }
         if beacon && self.bss.as_ref().map_or(false, |x| x.bssid == bssid) {
             self.beacon = Some((tsf, self.phy_gp2, dtim_count, dtim_period));
+        }
+        if let Some(cur) = self.bss.as_mut() {
+            if cur.bssid == bssid && bss.rssi > -127 {
+                cur.rssi = bss.rssi; // the signal the roaming check reads
+            }
         }
         let full = self.scan.len() >= 128;
         match self.scan.iter_mut().find(|x| x.bssid == bssid) {
@@ -939,6 +1017,12 @@ impl Mvm {
                 self.eapol_error = Some(e);
             }
         }
+        if let (Some((id, ipn, k)), true) = (st.igtk, self.mfp) {
+            if let Err(e) = self.install_igtk(&k, id, ipn) {
+                self.log(format!("integrity group key: {}", e));
+                self.eapol_error = Some(e);
+            }
+        }
         if st.done && self.eapol_error.is_none() {
             self.keyed = true;
         }
@@ -952,7 +1036,7 @@ impl Mvm {
         let mut c = [0u8; 64];
         c[0] = AP_STA;
         c[1] = offset;
-        let flags: u16 = 2 | (1 << 3) | (((keyidx & 3) as u16) << 8) | if group { 1 << 14 } else { 0 };
+        let flags: u16 = 2 | (1 << 3) | (((keyidx & 3) as u16) << 8) | if group { 1 << 14 } else { 0 } | if self.mfp { 1 << 15 } else { 0 };
         w16(&mut c, 2, flags);
         c[4..20].copy_from_slice(&key[..16]);
         let r = self.cmd(ADD_STA_KEY, &c)?;
@@ -961,6 +1045,25 @@ impl Mvm {
             return Err(format!("ADD_STA_KEY refused (status {:#x})", st));
         }
         self.log(format!("{} key {} installed", if group { "group" } else { "pairwise" }, keyidx));
+        Ok(())
+    }
+
+    /// MGMT_MCAST_KEY (API v1, 68 bytes): the IGTK (BIP-CMAC-128, key id
+    /// 4 or 5) with its IPN as the receive counter.
+    fn install_igtk(&mut self, key: &[u8], keyidx: u16, ipn: [u8; 6]) -> Result<(), String> {
+        if key.len() < 16 || !(4..=5).contains(&keyidx) {
+            return Err(format!("IGTK id {} of {} bytes", keyidx, key.len()));
+        }
+        let mut c = [0u8; 68];
+        w32(&mut c, 0, 2); // STA_KEY_FLG_CCM, as Linux sends it for AES-CMAC
+        c[4..20].copy_from_slice(&key[..16]);
+        w32(&mut c, 52, keyidx as u32);
+        w32(&mut c, 56, AP_STA as u32);
+        let mut pn = [0u8; 8];
+        pn[..6].copy_from_slice(&ipn);
+        c[60..68].copy_from_slice(&pn);
+        self.cmd(MGMT_MCAST_KEY, &c)?;
+        self.log(format!("integrity group key {} installed", keyidx));
         Ok(())
     }
 
@@ -985,6 +1088,12 @@ impl Mvm {
         if kind != Kind::Data {
             return if band24 && (rates.is_empty() || has(2)) { 10 | cck | ant } else { 13 | ant };
         }
+        if self.vht_on {
+            return (1 << 26) | self.mcs as u32 | ant; // VHT, 1 stream, 20 MHz
+        }
+        if self.ht_on {
+            return (1 << 8) | self.mcs as u32 | ant; // HT, 1 stream, 20 MHz
+        }
         if has(24) || !band24 {
             5 | ant // 12 Mbps OFDM
         } else if has(22) {
@@ -994,13 +1103,45 @@ impl Mvm {
         }
     }
 
+    /// The fixed-rate ladder for HT/VHT data: down one MCS after 3 failures
+    /// in a row, up one after 64 successes; at MCS 0 failing again the
+    /// association falls back to legacy rates.
+    fn mcs_step(&mut self, ok: bool) {
+        if !self.ht_on && !self.vht_on {
+            return;
+        }
+        let top = if self.vht_on { 8 } else { 7 };
+        if ok {
+            self.mcs_fail = 0;
+            self.mcs_ok += 1;
+            if self.mcs_ok >= 64 && self.mcs < top {
+                self.mcs += 1;
+                self.mcs_ok = 0;
+            }
+            return;
+        }
+        self.mcs_ok = 0;
+        self.mcs_fail += 1;
+        if self.mcs_fail < 3 {
+            return;
+        }
+        self.mcs_fail = 0;
+        if self.mcs > 0 {
+            self.mcs -= 1;
+        } else {
+            self.ht_on = false;
+            self.vht_on = false;
+            self.log(String::from("HT/VHT data keeps failing at MCS 0: legacy rates from now on"));
+        }
+    }
+
     /// Queue one 802.11 frame (24-byte header + body) on the BSS queue.
     /// Data frames are protected with CCMP once a pairwise key exists.
     fn tx_frame(&mut self, hdr: &[u8; 24], body: &[u8], kind: Kind) -> bool {
         if self.dead.is_some() || !self.sta {
             return false;
         }
-        let protect = matches!(kind, Kind::Data | Kind::Eapol) && self.tk.is_some();
+        let protect = (matches!(kind, Kind::Data | Kind::Eapol) || (kind == Kind::Robust && self.mfp)) && self.tk.is_some();
         let tail = if protect { 8 } else { 0 } + body.len();
         if 84 + tail > 4096 {
             self.tx_drop += 1;
@@ -1037,7 +1178,7 @@ impl Mvm {
         v[t + 51] = TID_NON_QOS;
         w16(&mut v, t + 52, match kind {
             Kind::Assoc => 3,
-            Kind::Mgmt | Kind::Eapol => 2,
+            Kind::Mgmt | Kind::Robust | Kind::Eapol => 2,
             Kind::Data => 0,
         });
         v[60..84].copy_from_slice(hdr);
@@ -1189,45 +1330,83 @@ impl Mvm {
     }
 
     /// Join `ssid` (WPA2-PSK with `pmk`, or open when `pmk` is None).
-    fn join(&mut self, ssid: &str, pmk: Option<[u8; 32]>) -> Result<String, String> {
+    /// The access points of `ssid` the last scan saw.
+    fn candidates(&self, ssid: &str) -> Vec<crate::wifi::Candidate> {
+        self.scan
+            .iter()
+            .filter(|b| b.ssid == ssid)
+            .map(|b| crate::wifi::Candidate { bssid: b.bssid, rssi: b.rssi, channel: b.channel })
+            .collect()
+    }
+
+    fn join(&mut self, ssid: &str, pmk: Option<[u8; 32]>, password: &str) -> Result<String, String> {
         self.leave();
-        let pick = |m: &Mvm| m.scan.iter().filter(|b| b.ssid == ssid).max_by_key(|b| b.rssi).cloned();
+        let target = TARGET.lock().take();
+        let pick = |m: &Mvm| -> Option<Bss> {
+            let want = match target {
+                Some(t) => Some(t),
+                None => ROAMER.lock().first(&m.candidates(ssid), now_ms()).map(|c| c.bssid),
+            };
+            want.and_then(|w| m.scan.iter().find(|b| b.bssid == w && b.ssid == ssid).cloned())
+        };
         let mut cand = pick(self);
         if cand.is_none() {
             self.do_scan()?;
             cand = pick(self);
         }
-        let bss = cand.ok_or_else(|| format!("network {:?} not found", ssid))?;
+        let bss = cand.ok_or_else(|| format!("network {:?} not found (or every access point of it refused us in the last minute)", ssid))?;
         let mut group = crate::wpa::CIPHER_CCMP;
+        let mut akm = crate::wpa::AKM_PSK;
+        let mut mfp_required = false;
         if bss.privacy() {
-            if pmk.is_none() {
+            if pmk.is_none() && password.is_empty() {
                 return Err(String::from("this network needs a password"));
             }
             let Some(r) = bss.rsn else {
                 return Err(String::from(if bss.wpa1 { "WPA (version 1) only: needs WPA2" } else { "WEP is not supported" }));
             };
-            if r.sae_only || !r.psk {
-                return Err(String::from("not WPA2-Personal (WPA3 / Enterprise are not supported yet)"));
+            if !r.psk && !r.sae {
+                return Err(String::from("not WPA2/WPA3-Personal (Enterprise is not supported)"));
+            }
+            // a transition network (PSK + SAE) is joined with WPA2, the
+            // path verified on hardware; a WPA3-only one with SAE
+            akm = r.akm(false);
+            if akm == crate::wpa::AKM_SAE && password.is_empty() {
+                return Err(String::from("WPA3 (SAE) needs the password itself; connect again with `wifi connect SSID PASSWORD`"));
             }
             if !r.ccmp {
                 return Err(String::from("pairwise cipher is TKIP only (needs AES-CCMP)"));
             }
-            if r.mfp_required {
-                return Err(String::from("requires management frame protection (802.11w, not supported yet)"));
+            if akm == crate::wpa::AKM_PSK && r.mfp_required {
+                return Err(String::from("WPA2 with management frame protection required (AKM PSK-SHA256) is not supported"));
             }
             if r.group != crate::wpa::CIPHER_CCMP {
                 return Err(String::from("group cipher TKIP is not supported"));
             }
             group = r.group;
+            mfp_required = r.mfp_required;
         }
+        let sae = akm == crate::wpa::AKM_SAE;
+        let ht = crate::wifi::high_throughput() && bss.ht;
+        let vht = ht && bss.vht && !bss.band24();
         self.log(format!(
-            "joining {:?} {} channel {} ({} dBm, {})",
+            "joining {:?} {} channel {} ({} dBm, {}{})",
             bss.ssid,
             iwl::mac_str(&bss.bssid),
             bss.channel,
             bss.rssi,
-            if bss.privacy() { "WPA2" } else { "open" }
+            if !bss.privacy() { "open" } else if sae { "WPA3-SAE" } else { "WPA2" },
+            if vht { ", VHT" } else if ht { ", HT" } else { "" }
         ));
+        self.akm = akm;
+        self.mfp = sae;
+        self.ht_on = ht;
+        self.vht_on = vht;
+        self.mcs = if vht { 5 } else if ht { 4 } else { 0 };
+        self.mcs_ok = 0;
+        self.mcs_fail = 0;
+        // HT station: 20 MHz, one stream, A-MPDU up to 64 KiB (we send none)
+        self.sta_flags = if ht { (3 << 19, (3 << 26) | (3 << 28) | (0xF << 19) | (7 << 23)) } else { (0, 0) };
         self.bss = Some(bss.clone());
         self.beacon = None;
         // channel, binding, time quota, MAC context with the BSSID
@@ -1245,22 +1424,28 @@ impl Mvm {
         self.enable_queue(DATA_QUEUE, ring, FIFO_VO, AP_STA, TID_NON_QOS)?;
         self.add_sta(true, AP_STA, 0, bss.bssid, 0, 1 << DATA_QUEUE, 0, 1 << 7)?;
         self.protect_session(3000);
-        // open-system authentication
-        for _ in 0..3 {
-            self.auth_status = None;
-            let h = self.mgmt_header(0xB);
-            self.tx_frame(&h, &[0, 0, 1, 0, 0, 0], Kind::Mgmt);
-            if self.wait(500, |m| m.auth_status.is_some()) {
-                break;
+        let mut pmk = pmk;
+        if sae {
+            pmk = Some(self.sae_auth(&bss, password)?);
+        } else {
+            // open-system authentication
+            for _ in 0..3 {
+                self.auth_status = None;
+                let h = self.mgmt_header(0xB);
+                self.tx_frame(&h, &[0, 0, 1, 0, 0, 0], Kind::Mgmt);
+                if self.wait(500, |m| m.auth_status.is_some()) {
+                    break;
+                }
+            }
+            match self.auth_status {
+                Some(0) => {}
+                Some(s) => return Err(format!("authentication refused (status {})", s)),
+                None => return Err(format!("no answer to authentication (TX ok {}, failed {})", self.tx_ok, self.tx_fail)),
             }
         }
-        match self.auth_status {
-            Some(0) => {}
-            Some(s) => return Err(format!("authentication refused (status {})", s)),
-            None => return Err(format!("no answer to authentication (TX ok {}, failed {})", self.tx_ok, self.tx_fail)),
-        }
+        let ie = crate::wpa::rsn_ie_for(group, akm, mfp_required);
         // the handshake may start right after the association response
-        self.sup = pmk.map(|k| crate::wpa::Supplicant::new(k, bss.bssid, self.mac, group));
+        self.sup = pmk.filter(|_| bss.privacy()).map(|k| crate::wpa::Supplicant::new_akm(k, bss.bssid, self.mac, group, akm, ie.clone()));
         self.eapol_error = None;
         self.keyed = false;
         let mut cap: u16 = 0x0001 | (bss.cap & 0x0420); // ESS + the AP's short preamble / slot
@@ -1288,7 +1473,35 @@ impl Mvm {
             body.extend_from_slice(&rates[8..]);
         }
         if bss.privacy() {
-            body.extend_from_slice(&crate::wpa::rsn_ie(group));
+            body.extend_from_slice(&ie);
+        }
+        if ht {
+            let two = self.rx_ant.count_ones() >= 2;
+            // HT capabilities: SM power save off, short GI 20 MHz, 20 MHz only,
+            // A-MPDU 64 KiB; RX MCS 0-7 (0-15 with two chains)
+            let mut e = alloc::vec![45, 26, 0x2C, 0x00, 0x03];
+            let mut mcs = [0u8; 16];
+            mcs[0] = 0xFF;
+            mcs[1] = if two { 0xFF } else { 0 };
+            mcs[12] = 1; // TX MCS set defined (= RX set)
+            e.extend_from_slice(&mcs);
+            e.extend_from_slice(&[0; 7]);
+            body.extend_from_slice(&e);
+        }
+        if vht {
+            let two = self.rx_ant.count_ones() >= 2;
+            let map: u16 = if two { 0xFFFA } else { 0xFFFE }; // MCS 0-9 per stream we have
+            let mut e = alloc::vec![191, 12, 0, 0, 0, 0];
+            e.extend_from_slice(&map.to_le_bytes());
+            e.extend_from_slice(&[0, 0]);
+            e.extend_from_slice(&map.to_le_bytes());
+            e.extend_from_slice(&[0, 0]);
+            body.extend_from_slice(&e);
+        }
+        if ht {
+            // operating mode notification: 20 MHz, one receive stream -- our
+            // PHY context is 20 MHz wide
+            body.extend_from_slice(&[199, 1, 0]);
         }
         for _ in 0..3 {
             self.assoc_status = None;
@@ -1313,35 +1526,128 @@ impl Mvm {
             let ok = self.wait(8000, |m| m.keyed || m.eapol_error.is_some() || m.lost.is_some());
             if !ok || !self.keyed {
                 let why = self.eapol_error.clone().unwrap_or_else(|| String::from("the access point did not complete it (wrong password?)"));
-                return Err(format!("WPA2 handshake failed: {}", why));
+                return Err(format!("{} handshake failed: {}", if sae { "WPA3" } else { "WPA2" }, why));
             }
-            self.log(String::from("WPA2 handshake complete"));
+            self.log(format!("{} handshake complete{}", if sae { "WPA3" } else { "WPA2" }, if self.mfp { " (management frames protected)" } else { "" }));
         }
         // DTIM timing from a beacon, then the MAC context as associated
         self.wait(400, |m| m.beacon.is_some());
         if let Err(e) = self.mac_ctx(ACTION_MODIFY) {
             self.log(format!("MAC context (associated): {}", e));
         }
-        // MAC power: constantly awake (no POWER_MANAGEMENT_ENA), keep-alive 25 s
-        let mut pm = [0u8; 40];
-        w16(&mut pm, 6, 25);
-        if let Err(e) = self.cmd(MAC_PM_POWER_TABLE, &pm) {
-            self.log(format!("MAC power: {}", e));
-        }
+        self.apply_power();
         Ok(format!(
-            "{} channel {}, {} dBm{}",
+            "{} channel {}, {} dBm{}{}{}",
             iwl::mac_str(&bss.bssid),
             bss.channel,
             bss.rssi,
-            if bss.privacy() { ", WPA2-PSK CCMP" } else { ", open" }
+            if !bss.privacy() { ", open" } else if sae { ", WPA3-SAE CCMP + MFP" } else { ", WPA2-PSK CCMP" },
+            if vht { ", 802.11ac" } else if ht { ", 802.11n" } else { "" },
+            if crate::wifi::power_save() { ", power save" } else { "" }
         ))
+    }
+
+    /// Device + MAC power tables. Off (default): constantly awake, keep-alive
+    /// 25 s -- the configuration verified on the laptop. On (`wifi hemat on`):
+    /// POWER_SAVE_ENA on the device, POWER_SAVE + POWER_MANAGEMENT on the
+    /// MAC with Linux's default 100 ms RX/TX data timeouts.
+    fn apply_power(&mut self) {
+        let on = crate::wifi::power_save();
+        if let Err(e) = self.cmd(POWER_TABLE_CMD, &[on as u8, 0, 0, 0]) {
+            self.log(format!("device power: {}", e));
+        }
+        let mut pm = [0u8; 40];
+        w16(&mut pm, 6, 25);
+        if on {
+            w16(&mut pm, 4, 0x3); // POWER_SAVE_ENA | POWER_MANAGEMENT_ENA
+            w32(&mut pm, 8, 100_000);
+            w32(&mut pm, 12, 100_000);
+        }
+        if let Err(e) = self.cmd(MAC_PM_POWER_TABLE, &pm) {
+            self.log(format!("MAC power: {}", e));
+        }
+    }
+
+    /// One authentication frame with algorithm 3 (SAE).
+    fn sae_send(&mut self, seq: u16, status: u16, body: &[u8]) {
+        let mut b = Vec::with_capacity(6 + body.len());
+        b.extend_from_slice(&3u16.to_le_bytes());
+        b.extend_from_slice(&seq.to_le_bytes());
+        b.extend_from_slice(&status.to_le_bytes());
+        b.extend_from_slice(body);
+        let h = self.mgmt_header(0xB);
+        self.tx_frame(&h, &b, Kind::Mgmt);
+    }
+
+    /// The next SAE frame from the AP with sequence `seq` (within `ms`).
+    fn sae_wait(&mut self, seq: u16, ms: u64) -> Option<(u16, Vec<u8>)> {
+        let t0 = now_ms();
+        loop {
+            while let Some((s, st, b)) = self.sae_rx.pop_front() {
+                if s == seq {
+                    return Some((st, b));
+                }
+            }
+            if now_ms() - t0 >= ms {
+                return None;
+            }
+            self.wait(50, |m| !m.sae_rx.is_empty());
+        }
+    }
+
+    /// SAE (IEEE 802.11-2020 12.4) as the station: commit, the AP's commit
+    /// (an anti-clogging token makes us commit again), confirm both ways.
+    /// Returns the PMK for the 4-way handshake.
+    fn sae_auth(&mut self, bss: &Bss, password: &str) -> Result<[u8; 32], String> {
+        let h2e = bss.h2e;
+        let pwe = if h2e {
+            crate::sae::pt(bss.ssid.as_bytes(), password.as_bytes(), None).and_then(|pt| crate::sae::pwe_from_pt(&pt, &self.mac, &bss.bssid))
+        } else {
+            crate::sae::pwe_hnp(&self.mac, &bss.bssid, password.as_bytes())
+        }
+        .ok_or("SAE: no password element")?;
+        let mut sae = crate::sae::Sae::new(pwe, h2e);
+        let status = if h2e { crate::sae::STATUS_H2E } else { 0 };
+        self.sae_rx.clear();
+        let mut token: Option<Vec<u8>> = None;
+        let mut peer = None;
+        for _ in 0..4 {
+            let commit = sae.commit(token.as_deref());
+            self.sae_send(1, status, &commit);
+            let Some((st, body)) = self.sae_wait(1, 1000) else { continue };
+            if st == crate::sae::STATUS_TOKEN && body.len() > 2 {
+                // anti-clogging: plain token, or (H2E) inside container 255/93
+                let t = &body[2..];
+                token = Some(if h2e && t.len() > 3 && t[0] == 255 && t[2] == 93 { t[3..].to_vec() } else { t.to_vec() });
+                self.log(String::from("SAE: anti-clogging token, committing again"));
+                continue;
+            }
+            if st != 0 && st != crate::sae::STATUS_H2E {
+                return Err(format!("SAE commit refused (status {}{})", st, if st == 77 { ": group not supported" } else { "" }));
+            }
+            peer = Some(body);
+            break;
+        }
+        let body = peer.ok_or("SAE: no commit from the access point")?;
+        sae.peer_commit(&body).map_err(String::from)?;
+        let confirm = sae.confirm();
+        self.sae_send(2, 0, &confirm);
+        let (st, body) = self.sae_wait(2, 1500).ok_or("SAE: no confirm from the access point (wrong password?)")?;
+        if st != 0 {
+            return Err(format!("SAE confirm refused (status {})", st));
+        }
+        if !sae.check_confirm(&body) {
+            return Err(String::from("SAE: the access point's confirm does not verify (wrong password)"));
+        }
+        self.log(format!("SAE complete ({})", if h2e { "hash-to-element" } else { "hunting-and-pecking" }));
+        Ok(sae.pmk)
     }
 
     /// Undo a join (best effort): deauthenticate, station, queue, binding.
     fn leave(&mut self) {
         if self.connected {
             let h = self.mgmt_header(0xC);
-            self.tx_frame(&h, &3u16.to_le_bytes(), Kind::Mgmt);
+            self.tx_frame(&h, &3u16.to_le_bytes(), Kind::Robust);
             self.drain(100);
         }
         if self.sta {
@@ -1485,22 +1791,44 @@ fn psk_hex(ssid: &str, pass: &str) -> String {
 }
 
 /// Join, take a DHCP lease and make Wi-Fi the network device.
-pub fn connect(ssid: &str, key_hex: &str) -> Result<String, String> {
+pub fn connect(ssid: &str, key_hex: &str, password: &str) -> Result<String, String> {
     ensure_up()?;
     let pmk = if key_hex.is_empty() {
         None
     } else {
         Some(parse_hex32(key_hex).ok_or("the saved key is not 64 hex digits")?)
     };
-    let info = {
+    // up to three access points of the network: one that refuses is left
+    // out for a minute (`wifi::Roamer`) and the next strongest is tried
+    let mut last = String::new();
+    let mut info = None;
+    for _ in 0..3 {
         let mut g = DEV.lock();
         let m = g.as_mut().ok_or("Wi-Fi is not up")?;
-        let r = m.join(ssid, pmk);
-        if r.is_err() {
-            m.leave();
+        match m.join(ssid, pmk, password) {
+            Ok(i) => {
+                info = Some(i);
+                break;
+            }
+            Err(e) => {
+                let tried = m.bss.as_ref().map(|b| b.bssid);
+                m.leave();
+                let more = match tried {
+                    Some(b) => {
+                        ROAMER.lock().failed(b, now_ms());
+                        m.candidates(ssid).len() > 1
+                    }
+                    None => false,
+                };
+                last = e;
+                if !more || last.contains("password") {
+                    break;
+                }
+                m.log(format!("{}; trying another access point of {:?}", last, ssid));
+            }
         }
-        r?
-    };
+    }
+    let info = info.ok_or(last)?;
     let mut dev = IwlNet;
     let lease = crate::dhcp::lease(&mut dev, 15).ok_or_else(|| format!("joined ({}), but no DHCP answer", info))?;
     crate::net::attach(Box::new(IwlNet), lease.ip);
@@ -1513,8 +1841,80 @@ pub fn connect(ssid: &str, key_hex: &str) -> Result<String, String> {
     );
     set_status(msg.clone());
     crate::net::set_status(format!("Wi-Fi {:?}", ssid));
-    crate::println!("[kernel] MILESTONE: WIFI OK (Intel 8265, host WPA2, DHCP {}.{}.{}.{})", ip[0], ip[1], ip[2], ip[3]);
+    crate::println!("[kernel] MILESTONE: WIFI OK (Intel 8265, host WPA2/3, DHCP {}.{}.{}.{})", ip[0], ip[1], ip[2], ip[3]);
+    keep(ssid, key_hex, password);
     Ok(msg)
+}
+
+/// Roaming state of this adapter, and the access point the next join must
+/// take (a roam).
+static ROAMER: spin::Mutex<crate::wifi::Roamer> = spin::Mutex::new(crate::wifi::Roamer::new());
+static TARGET: spin::Mutex<Option<[u8; 6]>> = spin::Mutex::new(None);
+/// What the keeper rejoins: (SSID, derived key, WPA3 password).
+static LAST_JOIN: spin::Mutex<Option<(String, String, String)>> = spin::Mutex::new(None);
+static KEEPER_STARTED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+static KEEPER_WORD: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+
+fn keep(ssid: &str, key: &str, password: &str) {
+    *LAST_JOIN.lock() = Some((String::from(ssid), String::from(key), String::from(password)));
+    if !KEEPER_STARTED.swap(true, core::sync::atomic::Ordering::SeqCst) {
+        crate::task::spawn_unlocked("wifi-keep", keeper);
+    }
+}
+
+/// Every 3 s: after a deauthentication / disassociation join again (the
+/// access point that dropped us is avoided for a minute, so another one of
+/// the network is tried first); while connected with a weak signal, move to
+/// a clearly stronger access point of the same network (`Roamer::better`).
+fn keeper() {
+    let mut backoff_s = 3u64;
+    let mut next = 0u64;
+    loop {
+        let seen = KEEPER_WORD.load(core::sync::atomic::Ordering::Acquire);
+        crate::task::futex_wait_timeout_if(&KEEPER_WORD as *const _ as u64, seen, crate::arch::cpu::nanos() + 3_000_000_000);
+        let Some((ssid, key, pass)) = LAST_JOIN.lock().clone() else { continue };
+        // (dropped, a roam target)
+        let state = DEV.try_lock().and_then(|mut g| {
+            let m = g.as_mut()?;
+            let cur = m.bss.as_ref().map(|b| (b.bssid, b.rssi));
+            if m.lost.is_some() {
+                if let Some((b, _)) = cur {
+                    ROAMER.lock().failed(b, now_ms());
+                }
+                return Some((true, None));
+            }
+            let (b, rssi) = cur.filter(|_| m.connected)?;
+            let cands = m.candidates(&ssid);
+            Some((false, ROAMER.lock().better(b, rssi, &cands, now_ms()).map(|c| (b, rssi, c))))
+        });
+        let Some((dropped, roam)) = state else { continue };
+        if let Some((from, rssi, to)) = roam {
+            set_status(format!(
+                "signal {} dBm from {}: moving to {} ({} dBm, channel {})",
+                rssi,
+                iwl::mac_str(&from),
+                iwl::mac_str(&to.bssid),
+                to.rssi,
+                to.channel
+            ));
+            *TARGET.lock() = Some(to.bssid);
+        } else if !dropped {
+            backoff_s = 3;
+            continue;
+        } else if crate::arch::cpu::nanos() < next {
+            continue;
+        } else {
+            set_status(format!("connection to {:?} lost; joining again", ssid));
+        }
+        match connect(&ssid, &key, &pass) {
+            Ok(_) => backoff_s = 3,
+            Err(e) => {
+                set_status(format!("rejoin {:?} failed: {} (next try in {} s)", ssid, e, backoff_s));
+                next = crate::arch::cpu::nanos() + backoff_s * 1_000_000_000;
+                backoff_s = (backoff_s * 2).min(60);
+            }
+        }
+    }
 }
 
 /// The network saved in WIFI.CFG ("" = none).
@@ -1574,6 +1974,7 @@ fn command_inner(args: &[&str]) -> Vec<String> {
                     for b in m.scan.iter().take(30) {
                         let sec = match (&b.rsn, b.privacy(), b.wpa1) {
                             (Some(r), _, _) if r.sae_only => "WPA3",
+                            (Some(r), _, _) if r.sae => "WPA2/3",
                             (Some(_), _, _) => "WPA2",
                             (None, true, true) => "WPA ",
                             (None, true, false) => "WEP ",
@@ -1601,10 +2002,15 @@ fn command_inner(args: &[&str]) -> Vec<String> {
                 return out;
             }
             let key = if pass.is_empty() { String::new() } else { psk_hex(ssid, pass) };
-            match connect(ssid, &key) {
+            match connect(ssid, &key, pass) {
                 Ok(m) => {
                     out.push(format!("wifi: {}", m));
-                    let cfg = format!("ssid={}\npsk={}\n", ssid, key);
+                    let sae = DEV.lock().as_ref().is_some_and(|d| d.akm == crate::wpa::AKM_SAE);
+                    let mut cfg = format!("ssid={}\npsk={}\n", ssid, key);
+                    if sae {
+                        // WPA3 cannot rejoin from the derived key alone
+                        cfg.push_str(&format!("sae={}\n", crate::wifi::sae_hex(pass)));
+                    }
                     match crate::vfs::write(CONFIG, cfg.as_bytes()) {
                         Ok(()) => out.push(format!("saved in {} (the derived key, not the password); joins at every start", CONFIG)),
                         Err(e) => out.push(format!("not saved: {}", e)),
@@ -1616,7 +2022,26 @@ fn command_inner(args: &[&str]) -> Vec<String> {
                 }
             }
         }
+        "roam" => {
+            // manual roam: scan again (this leaves the network), then join the
+            // strongest access point of the same SSID
+            let Some((ssid, key, pass)) = LAST_JOIN.lock().clone() else {
+                out.push(String::from("wifi roam: not connected"));
+                return out;
+            };
+            if let Some(m) = DEV.lock().as_mut() {
+                m.leave();
+                if let Err(e) = m.do_scan() {
+                    out.push(format!("wifi roam: scan: {}", e));
+                }
+            }
+            match connect(&ssid, &key, &pass) {
+                Ok(msg) => out.push(format!("wifi: {}", msg)),
+                Err(e) => out.push(format!("wifi roam: {}", e)),
+            }
+        }
         "disconnect" => {
+            *LAST_JOIN.lock() = None; // the keeper stops rejoining
             if let Some(m) = DEV.lock().as_mut() {
                 m.leave();
             }
@@ -1624,10 +2049,11 @@ fn command_inner(args: &[&str]) -> Vec<String> {
             out.push(String::from("wifi: disconnected"));
         }
         "forget" => {
+            *LAST_JOIN.lock() = None;
             let _ = crate::vfs::remove(CONFIG);
             out.push(format!("wifi: {} removed", CONFIG));
         }
-        _ => out.push(String::from("usage: wifi [status | up | scan [--raw] | connect SSID [PASSWORD] | disconnect | forget | pci]")),
+        _ => out.push(String::from("usage: wifi [status | up | scan [--raw] | connect SSID [PASSWORD] | roam | disconnect | forget | hemat on|off | ht on|off | pci]")),
     }
     out
 }
@@ -1646,10 +2072,11 @@ pub fn autostart() {
     let text = String::from_utf8_lossy(&cfg).into_owned();
     let get = |k: &str| -> String { text.lines().find_map(|l| l.strip_prefix(k)).unwrap_or("").trim().into() };
     let (ssid, psk) = (get("ssid="), get("psk="));
+    let sae = crate::wifi::sae_unhex(&get("sae="));
     if ssid.is_empty() {
         return;
     }
-    if let Err(e) = connect(&ssid, &psk) {
+    if let Err(e) = connect(&ssid, &psk, &sae) {
         set_status(format!("autostart: {}", e));
     }
     iwl::save_log();

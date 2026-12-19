@@ -51,7 +51,41 @@ arrives through the new **`FS_APPEND`** syscall, so nothing is held in memory.
 
 Ethernet cards: virtio-net, Intel e1000 / e1000e (I217-I219), Realtek RTL8139
 and RTL8169/8168/8111/8101 (the latter untested on hardware), GENET on the
-Pi 4. Wi-Fi is not supported.
+Pi 4.
+
+## Wi-Fi
+
+Two adapters have drivers: the Raspberry Pi 4's CYW43455 and the Intel
+Wireless 8260/8265 found in many laptops. WPA2-Personal (scan, join, DHCP,
+rejoin after a drop) is verified on both.
+
+| Command | What it does |
+|---|---|
+| `wifi scan` | networks around, with WPA2 / WPA2/3 / WPA3 / open |
+| `wifi connect SSID PASSWORD` | join; saved in `/disk/WIFI.CFG` and joined at every start |
+| `wifi roam` | (Intel) scan again and join the strongest access point of the network |
+| `wifi hemat on/off` | power save while connected (off by default) |
+| `wifi ht on/off` | (Intel) 802.11n/ac rates (off by default) |
+| `wifi disconnect`, `wifi forget` | leave / delete the saved network |
+
+Added 2026-12-20 and **not yet tried on hardware**:
+
+- **WPA3-Personal (SAE).** A WPA3-only network is joined with SAE: on the
+  Intel adapter by Buitenzorg itself (`sae.rs`: hunting-and-pecking and
+  hash-to-element on P-256, checked against the IEEE 802.11 test vectors),
+  then the WPA3 4-way handshake with protected management frames. A network
+  offering both WPA2 and WPA3 is joined with WPA2, the verified path. SAE
+  needs the password at every join, so for a WPA3 network `WIFI.CFG` also
+  holds the password (hex-encoded, not encrypted). The Pi 4's stock firmware
+  has no SAE; `wifi connect` then says so.
+- **Roaming** (Intel). The strongest access point of the network is joined
+  first; one that refuses is left out for a minute and the next one is tried.
+  After a drop the connection comes back by itself, and with a weak signal
+  (below -70 dBm) it moves to an access point at least 8 dB stronger. The
+  adapter does not scan while connected, so that choice uses the list from
+  the last scan. The Pi's firmware roams on its own.
+- **Power save** follows Linux's defaults; **802.11n/ac** uses 20 MHz, one
+  stream and a fixed rate that steps down after failures (no aggregation).
 
 IPv6 sits next to IPv4: every card gets a link-local address (fe80::, from
 its MAC), and a router advertisement adds a global one (SLAAC). In the

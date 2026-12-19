@@ -54,7 +54,41 @@ datang, lewat syscall baru **`FS_APPEND`** (68). Untuk program:
 
 Kartu Ethernet: virtio-net, Intel e1000 / e1000e (I217-I219), Realtek RTL8139
 dan RTL8169/8168/8111/8101 (yang terakhir belum diuji di perangkat keras),
-GENET di Pi 4. Wi-Fi belum didukung.
+GENET di Pi 4.
+
+## Wi-Fi
+
+Dua adaptor punya driver: CYW43455 di Raspberry Pi 4 dan Intel Wireless
+8260/8265 yang ada di banyak laptop. WPA2-Personal (pindai, sambung, DHCP,
+sambung ulang setelah putus) sudah terbukti di keduanya.
+
+| Perintah | Gunanya |
+|---|---|
+| `wifi scan` | jaringan di sekitar, dengan WPA2 / WPA2/3 / WPA3 / open |
+| `wifi connect SSID SANDI` | sambung; disimpan di `/disk/WIFI.CFG` dan disambung tiap mulai |
+| `wifi roam` | (Intel) pindai lagi lalu sambung ke access point terkuat jaringan itu |
+| `wifi hemat on/off` | hemat daya selama tersambung (bawaan mati) |
+| `wifi ht on/off` | (Intel) kecepatan 802.11n/ac (bawaan mati) |
+| `wifi disconnect`, `wifi forget` | putus / hapus jaringan tersimpan |
+
+Ditambahkan 2026-12-20 dan **belum dicoba di perangkat keras**:
+
+- **WPA3-Personal (SAE).** Jaringan khusus WPA3 disambung dengan SAE: di
+  adaptor Intel oleh Buitenzorg sendiri (`sae.rs`: hunting-and-pecking dan
+  hash-to-element di P-256, dicek dengan vektor uji IEEE 802.11), lalu
+  4-way handshake WPA3 dengan bingkai manajemen terlindung. Jaringan yang
+  menawarkan WPA2 dan WPA3 sekaligus disambung dengan WPA2, jalur yang sudah
+  terbukti. SAE butuh sandinya di setiap sambungan, jadi untuk jaringan WPA3
+  `WIFI.CFG` juga menyimpan sandi (dalam hex, tidak dienkripsi). Firmware
+  bawaan Pi 4 tidak punya SAE; `wifi connect` lalu mengatakannya.
+- **Roaming** (Intel). Access point terkuat disambung dulu; yang menolak
+  dilewati semenit dan yang berikutnya dicoba. Setelah putus sambungan pulih
+  sendiri, dan saat sinyal lemah (di bawah -70 dBm) pindah ke access point
+  yang minimal 8 dB lebih kuat. Adaptor tidak memindai selama tersambung,
+  jadi pilihan itu memakai daftar pindaian terakhir. Firmware Pi melakukan
+  roaming sendiri.
+- **Hemat daya** mengikuti bawaan Linux; **802.11n/ac** memakai 20 MHz, satu
+  stream dan kecepatan tetap yang turun setelah gagal (tanpa agregasi).
 
 IPv6 berjalan di samping IPv4: setiap kartu mendapat alamat link-local
 (fe80::, dari MAC-nya), dan iklan router menambah alamat global (SLAAC). Di

@@ -23,6 +23,8 @@ aes = { version = "0.8", default-features = false }
 x25519-dalek = { version = "2", default-features = false, features = ["static_secrets"] }
 ed25519-dalek = { version = "2", default-features = false }
 chacha20 = { version = "0.9", default-features = false }
+# WPA3-Personal (sae.rs): SAE on NIST P-256 (group 19)
+p256 = { version = "0.13", default-features = false, features = ["arithmetic", "expose-field"] }
 poly1305 = { version = "0.8", default-features = false }
 # TrueType / OpenType fonts (font.rs): outlines, metrics, kerning (kern + GPOS
 # pair adjustment), variable-font axes; coverage rasterizer
