@@ -17,6 +17,11 @@ mod kebun;
 mod mobile;
 #[path = "wm_shells.rs"]
 mod shells;
+#[path = "wm_displays.rs"]
+mod extra;
+pub use extra::ExtraDisplay;
+/// Height of the bar along the bottom of a desktop-layout extra display.
+pub const EXTRA_BAR_H: i32 = extra::BAR_H;
 #[path = "wm_big.rs"]
 mod big;
 pub use big::ticks_every_second;
@@ -632,6 +637,8 @@ struct Wm {
     tile_layout: [TileLayout; WORKSPACES as usize],
     tile_ratio: i32,
     tile_order: [Vec<u32>; WORKSPACES as usize],
+    /// Displays beyond the main screen (`displays.rs`; drawn by `wm_displays.rs`).
+    extras: Vec<ExtraDisplay>,
 }
 
 /// A window ghost moving from one rectangle to another while it fades:
@@ -727,6 +734,7 @@ pub fn init(width: usize, height: usize) {
         tile_layout: [TileLayout::MasterStack; WORKSPACES as usize],
         tile_ratio: 55,
         tile_order: Default::default(),
+        extras: Vec::new(),
         offer: None,
         offer_seen: 0,
         center_open: false,
@@ -1543,6 +1551,7 @@ impl Wm {
     /// that opted into RESIZABLE. Widgets and fixed-size programs float.
     fn tiles(&self, w: &Window) -> bool {
         w.workspace == self.workspace
+            && w.x + w.w / 2 < self.width
             && w.state == WinState::Normal
             && !w.title.starts_with("widget:")
             && (w.canvas.is_none() || w.resizable)
@@ -3675,7 +3684,14 @@ pub fn handle_mouse(x: i32, y: i32, left: bool) {
     let mut guard = WM.lock();
     let Some(wm) = guard.as_mut() else { return };
     let (px, py) = wm.cursor;
-    wm.cursor = (x.clamp(0, wm.width - 1), y.clamp(0, wm.height - 1));
+    let (sw, sh) = wm.span();
+    let (x, y) = (x.clamp(0, sw - 1), y.clamp(0, sh - 1));
+    // each display keeps the pointer inside its own height
+    let y = match wm.extra_at(x) {
+        Some(i) => y.min(wm.extras[i].h - 1),
+        None => y.min(wm.height - 1),
+    };
+    wm.cursor = (x, y);
     let (cx, cy) = wm.cursor;
     let (mdx, mdy) = (cx - px, cy - py);
 
@@ -3697,6 +3713,24 @@ pub fn handle_mouse(x: i32, y: i32, left: bool) {
         return; // exclusive full screen: no shell, no window frames
     }
 
+    if let Some(i) = wm.extra_at(cx) {
+        // an extended display: its own bar, window frames; no main-screen shell
+        if pressed {
+            wm.start_open = false;
+            wm.ctx_menu = None;
+            if wm.extra_bar_click(i, cx, cy) {
+            } else if let Some((id, btn)) = wm.title_button_at(cx, cy) {
+                wm.press_button(id, btn);
+            } else {
+                wm.begin_drag(cx, cy);
+            }
+        } else if released {
+            wm.drag = Drag::None;
+        } else if left {
+            wm.continue_drag(mdx, mdy);
+        }
+        return;
+    }
     if pressed {
         let frame = wm.frame;
         wm.ripple = Some((cx, cy, frame)); // click ripple
@@ -3828,14 +3862,16 @@ impl Wm {
         let (cx, cy) = self.cursor;
         match self.drag {
             Drag::Move { id, dx, dy } => {
+                let (span_w, span_h) = self.span();
                 if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
-                    w.x = (cx - dx).clamp(0, self.width - 40);
-                    w.y = (cy - dy).clamp(0, self.height - TASKBAR_H - 20);
+                    w.x = (cx - dx).clamp(0, span_w - 40);
+                    w.y = (cy - dy).clamp(0, span_h.max(self.height) - TASKBAR_H.min(extra::BAR_H) - 20);
                 }
             }
             Drag::Resize { id } => {
+                let span_w = self.span().0;
                 if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
-                    w.w = (w.w + mdx).max(MIN_W).min(self.width - w.x);
+                    w.w = (w.w + mdx).max(MIN_W).min(span_w - w.x);
                     w.h = (w.h + mdy).max(MIN_H).min(self.height - TASKBAR_H - w.y);
                 }
             }
@@ -4176,7 +4212,8 @@ impl Wm {
     }
 
     fn toggle_maximize(&mut self, id: u32) {
-        let (width, height) = (self.width, self.height);
+        let at = self.windows.iter().find(|w| w.id == id).map_or(0, |w| w.x + w.w / 2);
+        let (ax, ay, aw, ah) = self.work_area_at(at);
         if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
             match w.state {
                 WinState::Maximized => {
@@ -4191,10 +4228,10 @@ impl Wm {
                     if w.state == WinState::Normal {
                         w.saved = (w.x, w.y, w.w, w.h);
                     }
-                    w.x = 0;
-                    w.y = 0;
-                    w.w = width;
-                    w.h = height - TASKBAR_H;
+                    w.x = ax;
+                    w.y = ay;
+                    w.w = aw;
+                    w.h = ah;
                     w.state = WinState::Maximized;
                 }
             }
@@ -4235,6 +4272,114 @@ impl Wm {
             self.windows.push(win);
             self.fit_window(id);
         }
+    }
+
+    /// One window with its frame, shadow and contents, where it is.
+    fn draw_window(&self, canvas: &mut Canvas, win: &Window, active: bool, th: &theme::Theme, radius: i32) {
+        let bt = th.border_thickness;
+
+        // Drop shadow per theme style.
+        match th.shadow_style {
+            theme::ShadowStyle::None => {}
+            theme::ShadowStyle::Soft => {
+                // Only where the window does not cover it (G1: the body
+                // used to be painted over a full-size shadow).
+                shadow_rounded(canvas, win.x, win.y, win.w, win.h, 4, 5, radius, th.shadow);
+            }
+            theme::ShadowStyle::HardOffset => {
+                canvas.fill_rect(win.x + win.w, win.y + 8, 8, win.h, th.shadow);
+                canvas.fill_rect(win.x + 8, win.y + win.h, win.w - 8, 8, th.shadow);
+            }
+        }
+
+        // Body + border (rounded). An app window's client area is about
+        // to be covered by its canvas: paint only around it.
+        match &win.canvas {
+            Some(app) => {
+                let (aw, ah) = {
+                    let a = app.lock();
+                    (a.w, a.h)
+                };
+                let top = BORDER + TITLE_H;
+                let vis_w = aw.min(win.w - 2 * BORDER).max(0);
+                let vis_h = ah.min(win.h - TITLE_H - 2 * BORDER).max(0);
+                fill_rounded_rows(canvas, win.x, win.y, win.w, win.h, radius, th.win_body, 0, top);
+                fill_rounded_rows(canvas, win.x, win.y, win.w, win.h, radius, th.win_body, top + vis_h, win.h);
+                canvas.fill_rect(win.x, win.y + top, BORDER, vis_h, th.win_body);
+                canvas.fill_rect(win.x + BORDER + vis_w, win.y + top, win.w - BORDER - vis_w, vis_h, th.win_body);
+            }
+            None => fill_rounded(canvas, win.x, win.y, win.w, win.h, radius, th.win_body),
+        }
+        outline_rounded(canvas, win.x, win.y, win.w, win.h, radius, bt, th.win_border);
+
+        let title_bg = if active { th.win_title_active } else { th.win_title_inactive };
+        let title_color = if active {
+            th.title_text
+        } else if th.glass > 0 {
+            crate::theme::LICHEN
+        } else {
+            th.text
+        };
+        match th.title_style {
+            theme::TitleStyle::Tab => {
+                let tab_w = (win.w / 2).min(180).max(80);
+                title_fill(canvas, win.x, win.y, tab_w + 2 * bt, radius, bt, title_bg);
+                canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + tab_w);
+            }
+            theme::TitleStyle::Beveled => {
+                canvas.fill_rect(win.x + bt, win.y + bt, win.w - 2 * bt, TITLE_H, title_bg);
+                let light = shift(title_bg, 60);
+                canvas.fill_rect(win.x + bt, win.y + bt, win.w - 2 * bt, 2, light);
+                canvas.fill_rect(win.x + bt, win.y + bt, 2, TITLE_H, light);
+                canvas.fill_rect(win.x + bt, win.y + bt + TITLE_H - 2, win.w - 2 * bt, 2, th.win_border);
+                canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + win.w - 8);
+            }
+            theme::TitleStyle::Flat => {
+                // Inside the rounded top corners and their border.
+                title_fill(canvas, win.x, win.y, win.w, radius, bt, title_bg);
+                canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + win.w - 3 * BTN_W - 4);
+            }
+        }
+
+        // Glass themes mark the focused window with a lotus hairline.
+        if active && th.glass > 0 {
+            canvas.fill_rect(win.x + radius, win.y, win.w - 2 * radius, 2, th.accent);
+        }
+
+        // Title-bar control buttons (minimize / maximize / close).
+        self.draw_title_buttons(canvas, win, &th, title_color);
+
+        if let Some(app) = &win.canvas {
+            Self::blit_app(canvas, win, app, radius, bt);
+        } else {
+            let mut ty = win.y + TITLE_H + 8;
+            let body_bottom = win.y + win.h - 6;
+            for line in &win.lines {
+                if ty > body_bottom {
+                    break;
+                }
+                if line.contains('\u{1b}') {
+                    Self::draw_ansi_line(canvas, win.x + 8, ty, line, th.text, win.x + win.w - 6);
+                } else {
+                    canvas.draw_text(win.x + 8, ty, line, th.text, win.x + win.w - 6);
+                }
+                ty += gfx::glyph_height() as i32 + 3;
+            }
+            if let Some((row, col)) = win.caret {
+                let gh = gfx::glyph_height() as i32;
+                let cx = win.x + 8 + col as i32 * gfx::glyph_width() as i32;
+                let cy = win.y + TITLE_H + 8 + row as i32 * (gh + 3);
+                if cy + gh <= body_bottom && cx + 2 < win.x + win.w - 6 {
+                    canvas.fill_rect(cx, cy, 2, gh, th.text);
+                }
+            }
+        }
+        for i in 0..3 {
+            let gx = win.x + win.w - 4 - i * 4;
+            let gy = win.y + win.h - 4;
+            canvas.fill_rect(gx, gy - i * 4, 3, 3, th.win_title_active);
+        }
+        aa_corners(canvas, win.x, win.y, win.w, win.h, radius, th.win_border);
     }
 
     fn compose(&self, canvas: &mut Canvas) {
@@ -4282,7 +4427,6 @@ impl Wm {
             .filter(|w| w.workspace == self.workspace && w.state != WinState::Minimized && !self.opening(w.id))
             .collect();
         let top_id = visible.last().map(|w| w.id);
-        let bt = th.border_thickness;
         let radius = if self.rounded && th.title_style != theme::TitleStyle::Beveled {
             8
         } else {
@@ -4295,110 +4439,7 @@ impl Wm {
             if !canvas.rows_visible(win.y - 10, win.h + 20) {
                 continue;
             }
-            let active = Some(win.id) == top_id;
-
-            // Drop shadow per theme style.
-            match th.shadow_style {
-                theme::ShadowStyle::None => {}
-                theme::ShadowStyle::Soft => {
-                    // Only where the window does not cover it (G1: the body
-                    // used to be painted over a full-size shadow).
-                    shadow_rounded(canvas, win.x, win.y, win.w, win.h, 4, 5, radius, th.shadow);
-                }
-                theme::ShadowStyle::HardOffset => {
-                    canvas.fill_rect(win.x + win.w, win.y + 8, 8, win.h, th.shadow);
-                    canvas.fill_rect(win.x + 8, win.y + win.h, win.w - 8, 8, th.shadow);
-                }
-            }
-
-            // Body + border (rounded). An app window's client area is about
-            // to be covered by its canvas: paint only around it.
-            match &win.canvas {
-                Some(app) => {
-                    let (aw, ah) = {
-                        let a = app.lock();
-                        (a.w, a.h)
-                    };
-                    let top = BORDER + TITLE_H;
-                    let vis_w = aw.min(win.w - 2 * BORDER).max(0);
-                    let vis_h = ah.min(win.h - TITLE_H - 2 * BORDER).max(0);
-                    fill_rounded_rows(canvas, win.x, win.y, win.w, win.h, radius, th.win_body, 0, top);
-                    fill_rounded_rows(canvas, win.x, win.y, win.w, win.h, radius, th.win_body, top + vis_h, win.h);
-                    canvas.fill_rect(win.x, win.y + top, BORDER, vis_h, th.win_body);
-                    canvas.fill_rect(win.x + BORDER + vis_w, win.y + top, win.w - BORDER - vis_w, vis_h, th.win_body);
-                }
-                None => fill_rounded(canvas, win.x, win.y, win.w, win.h, radius, th.win_body),
-            }
-            outline_rounded(canvas, win.x, win.y, win.w, win.h, radius, bt, th.win_border);
-
-            let title_bg = if active { th.win_title_active } else { th.win_title_inactive };
-            let title_color = if active {
-                th.title_text
-            } else if th.glass > 0 {
-                crate::theme::LICHEN
-            } else {
-                th.text
-            };
-            match th.title_style {
-                theme::TitleStyle::Tab => {
-                    let tab_w = (win.w / 2).min(180).max(80);
-                    title_fill(canvas, win.x, win.y, tab_w + 2 * bt, radius, bt, title_bg);
-                    canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + tab_w);
-                }
-                theme::TitleStyle::Beveled => {
-                    canvas.fill_rect(win.x + bt, win.y + bt, win.w - 2 * bt, TITLE_H, title_bg);
-                    let light = shift(title_bg, 60);
-                    canvas.fill_rect(win.x + bt, win.y + bt, win.w - 2 * bt, 2, light);
-                    canvas.fill_rect(win.x + bt, win.y + bt, 2, TITLE_H, light);
-                    canvas.fill_rect(win.x + bt, win.y + bt + TITLE_H - 2, win.w - 2 * bt, 2, th.win_border);
-                    canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + win.w - 8);
-                }
-                theme::TitleStyle::Flat => {
-                    // Inside the rounded top corners and their border.
-                    title_fill(canvas, win.x, win.y, win.w, radius, bt, title_bg);
-                    canvas.draw_text(win.x + 8, win.y + 5, &win.title, title_color, win.x + win.w - 3 * BTN_W - 4);
-                }
-            }
-
-            // Glass themes mark the focused window with a lotus hairline.
-            if active && th.glass > 0 {
-                canvas.fill_rect(win.x + radius, win.y, win.w - 2 * radius, 2, th.accent);
-            }
-
-            // Title-bar control buttons (minimize / maximize / close).
-            self.draw_title_buttons(canvas, win, &th, title_color);
-
-            if let Some(app) = &win.canvas {
-                Self::blit_app(canvas, win, app, radius, bt);
-            } else {
-                let mut ty = win.y + TITLE_H + 8;
-                let body_bottom = win.y + win.h - 6;
-                for line in &win.lines {
-                    if ty > body_bottom {
-                        break;
-                    }
-                    if line.contains('\u{1b}') {
-                        Self::draw_ansi_line(canvas, win.x + 8, ty, line, th.text, win.x + win.w - 6);
-                    } else {
-                        canvas.draw_text(win.x + 8, ty, line, th.text, win.x + win.w - 6);
-                    }
-                    ty += gfx::glyph_height() as i32 + 3;
-                }
-                if let Some((row, col)) = win.caret {
-                    let gh = gfx::glyph_height() as i32;
-                    let cx = win.x + 8 + col as i32 * gfx::glyph_width() as i32;
-                    let cy = win.y + TITLE_H + 8 + row as i32 * (gh + 3);
-                    if cy + gh <= body_bottom && cx + 2 < win.x + win.w - 6 {
-                        canvas.fill_rect(cx, cy, 2, gh, th.text);
-                    }
-                }
-            }
-            for i in 0..3 {
-                let gx = win.x + win.w - 4 - i * 4;
-                let gy = win.y + win.h - 4;
-                canvas.fill_rect(gx, gy - i * 4, 3, 3, th.win_title_active);
-            }
-            aa_corners(canvas, win.x, win.y, win.w, win.h, radius, th.win_border);
+            self.draw_window(canvas, win, Some(win.id) == top_id, &th, radius);
         }
 
         self.draw_anims(canvas, &th, radius);
@@ -5871,4 +5912,87 @@ pub fn take_event(id: u32, owner: u64) -> Option<u64> {
 /// `cw` x `ch` (WIN_CREATE with `win_flags::CLIENT_SIZE`).
 pub fn outer_size(cw: i32, ch: i32) -> (i32, i32) {
     (cw + 2 * BORDER, ch + TITLE_H + 2 * BORDER)
+}
+
+// ---- displays beyond the main screen (wm_displays.rs) -------------------------
+
+/// Set the displays beyond the main screen; returns the area a relative
+/// pointer may roam (every extended display beside the main one).
+pub fn set_extras(list: Vec<ExtraDisplay>) -> (i32, i32) {
+    let mut guard = WM.lock();
+    let Some(wm) = guard.as_mut() else { return (0, 0) };
+    // windows left on a display that is gone come back to the main screen
+    let gone: Vec<u32> = wm
+        .windows
+        .iter()
+        .filter(|w| w.x + w.w / 2 >= wm.width && !list.iter().any(|d| !d.mirror && w.x + w.w / 2 >= d.x && w.x + w.w / 2 < d.x + d.w))
+        .map(|w| w.id)
+        .collect();
+    wm.extras = list;
+    for id in gone {
+        wm.move_to_display(id, 0);
+    }
+    let (w, h) = wm.span();
+    let (cx, cy) = wm.cursor;
+    wm.cursor = (cx.min(w - 1), cy.min(h - 1));
+    (w, h)
+}
+
+/// The displays beyond the main screen, as last set.
+pub fn extras() -> Vec<ExtraDisplay> {
+    WM.lock().as_ref().map(|wm| wm.extras.clone()).unwrap_or_default()
+}
+
+/// Redraw key of extra display `i` (None = no such display).
+pub fn extra_key(i: usize) -> Option<u64> {
+    let guard = WM.lock();
+    let wm = guard.as_ref()?;
+    (i < wm.extras.len()).then(|| wm.extra_key(i))
+}
+
+/// Compose extra display `i` into `back` (resized to the display).
+pub fn compose_extra_frame(i: usize, back: &mut Vec<u32>) -> bool {
+    let snapshot = {
+        let guard = WM.lock();
+        match guard.as_ref() {
+            Some(wm) if i < wm.extras.len() => wm.clone(),
+            _ => return false,
+        }
+    };
+    let (w, h) = (snapshot.extras[i].w as usize, snapshot.extras[i].h as usize);
+    if back.len() != w * h {
+        *back = vec![0u32; w * h];
+    }
+    snapshot.compose_extra(i, &mut Canvas::new(back, w, h));
+    true
+}
+
+/// Move window `id` to display `n` (0 = the main screen).
+pub fn move_window_to_display(id: u32, n: u32) -> bool {
+    let mut guard = WM.lock();
+    guard.as_mut().is_some_and(|wm| wm.move_to_display(id, n))
+}
+
+/// Desktop loop: keep windows on fitted displays filling them.
+pub fn extras_tick() -> bool {
+    let Some(mut guard) = WM.try_lock() else { return false };
+    let Some(wm) = guard.as_mut() else { return false };
+    !wm.extras.is_empty() && wm.fit_extras()
+}
+
+/// Every window of the current workspace: (id, title, display -- 0 main, else
+/// the extra display's number).
+pub fn window_displays() -> Vec<(u32, String, u32)> {
+    let guard = WM.lock();
+    let Some(wm) = guard.as_ref() else { return Vec::new() };
+    wm.windows
+        .iter()
+        .filter(|w| w.workspace == wm.workspace)
+        .map(|w| (w.id, w.title.clone(), wm.extra_of(w).map_or(0, |i| wm.extras[i].id)))
+        .collect()
+}
+
+/// The pointer's position in the shared coordinate space.
+pub fn cursor_pos() -> (i32, i32) {
+    WM.lock().as_ref().map_or((0, 0), |wm| wm.cursor)
 }

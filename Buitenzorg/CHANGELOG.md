@@ -46,6 +46,22 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   the address is not used.
 - **The C# compiler is tested automatically.** A boot of its own compiles and
   runs programs with Roslyn on the device on every test run.
+- **Reflection.Emit, complete.** Emitted types can now be generic (and have
+  generic methods), nested, structs or enums, and carry events, custom
+  attributes, constants and parameter names; `PersistedAssemblyBuilder`
+  saves an assembly to a file or stream, which .NET can load too.
+- **The managed debugger evaluates C# expressions.** Watches, hovers and the
+  debug console take operators, `?:`, casts, string concatenation, static
+  members and calls (`Math.Max(a, b)`), struct methods and user-defined
+  operators.
+- **A shell for each display.** A second screen extends the desktop to the
+  right (or mirrors it) and runs a shell chosen for its size: the Kebun
+  desktop on a monitor, the TV shell on a large screen, or any shell you pick
+  (`monitor shell 2 kios` for a customer display). Drag windows across, or
+  `monitor pindah ID 2`. Works with virtio-gpu screens (QEMU `max_outputs`).
+- **.NET zip, gzip and tar in managed apps.** `ZipArchive`, `ZipFile`,
+  `GZipStream`, `DeflateStream`, `ZLibStream` and `System.Formats.Tar` work in
+  plain .NET code on the device.
 - **Archives built in.** zip, 7z, tar, tar.gz, tar.xz, gz, xz and cab are
   created and opened; tar.bz2 and bz2 are opened; RAR archives are listed
   and their uncompressed members opened. Use them from the Terminal (`arsip`,
@@ -70,6 +86,12 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   .NET, shift counts above 31 and `>>>` on a negative `int` give .NET's
   answer, and dividing by zero throws `DivideByZeroException` instead of
   ending the program (x86-64) or answering 0 (ARM64 / RISC-V).
+- **Less memory for threads in managed apps.** Each worker thread of a
+  managed program copied the whole type registry (~8 MiB, up to ~25 MiB after
+  a while); the copies now share it (under 1 MiB per thread).
+- **`(int)(object)someEnum` in managed apps** threw `InvalidCastException`.
+- **`Convert.ToString(value, 8)` for a `long`** gave decimal digits in managed
+  apps, and `short` / `byte` in base 16 or 2 lost their two's complement form.
 - **Avalonia apps start again.** A comparison between two different brush
   types inside Avalonia's property store stopped every Avalonia app on
   start-up since 2026-12-16.

@@ -61,7 +61,26 @@ pub struct VirtioGpu {
     /// Physically contiguous buffer for SUBMIT_3D command streams.
     pub(super) cbuf_phys: u64,
     pub(super) cbuf: *mut u32,
+    /// `num_scanouts` from the device config (QEMU `max_outputs`).
+    pub scanouts: u32,
+    /// Every scanout's (enabled, width, height) from GET_DISPLAY_INFO.
+    pub modes: alloc::vec::Vec<(bool, u32, u32)>,
+    /// Scanouts beyond 0 brought up as displays of their own.
+    extra: alloc::vec::Vec<Extra>,
 }
+
+/// A second (third, ...) scanout: its own resource and backing.
+struct Extra {
+    scanout: u32,
+    resource: u32,
+    width: u32,
+    height: u32,
+    fb: *mut u32,
+    presents: u64,
+}
+
+/// Resource ids of extra scanouts: `EXTRA_RESOURCE + scanout`.
+const EXTRA_RESOURCE: u32 = 0x40;
 
 /// VIRTIO_GPU_F_VIRGL.
 const F_VIRGL: u64 = 1 << 0;
@@ -168,7 +187,12 @@ impl VirtioGpu {
             virgl: false,
             cbuf_phys: 0,
             cbuf: core::ptr::null_mut(),
+            scanouts: 1,
+            modes: alloc::vec::Vec::new(),
+            extra: alloc::vec::Vec::new(),
         };
+        // virtio_gpu_config: events_read, events_clear, num_scanouts, num_capsets
+        g.scanouts = g.t.config_read32(8).clamp(1, 16);
         if features & F_VIRGL != 0 {
             if let Some((p, v)) = crate::memory::alloc_dma_contiguous(CBUF_BYTES / 4096) {
                 g.cbuf_phys = p;
@@ -184,6 +208,12 @@ impl VirtioGpu {
         }
         let d = unsafe { g.cmd.add(2048 + 24) as *const u32 };
         g.display = unsafe { (d.add(2).read_volatile(), d.add(3).read_volatile()) };
+        // pmodes[16]: rect (x, y, w, h), enabled, flags -- 24 bytes each
+        for i in 0..g.scanouts as usize {
+            let m = unsafe { d.add(i * 6) };
+            let (w, h, on) = unsafe { (m.add(2).read_volatile(), m.add(3).read_volatile(), m.add(4).read_volatile()) };
+            g.modes.push((on != 0, w, h));
+        }
 
         g.ok(RESOURCE_CREATE_2D, &[RESOURCE, FORMAT_B8G8R8X8, width, height])?;
         // One backing entry: { addr u64, length u32, padding u32 }.
@@ -252,6 +282,33 @@ impl VirtioGpu {
         let r = cq.submit_wait(self.t.as_ref(), &[req]).map(|_| ());
         self.cq = Some(cq);
         r
+    }
+
+    /// Bring up scanout `n` (> 0) as a `w` x `h` display of its own.
+    fn add_scanout(&mut self, n: u32, w: u32, h: u32) -> Result<(), &'static str> {
+        if n == 0 || n >= self.scanouts || self.extra.iter().any(|e| e.scanout == n) {
+            return Err("virtio-gpu: no such scanout");
+        }
+        let pages = (w as usize * h as usize * 4).div_ceil(4096);
+        let (phys, va) = crate::memory::alloc_dma_contiguous(pages).ok_or("virtio-gpu: no contiguous memory for a second display")?;
+        let res = EXTRA_RESOURCE + n;
+        self.ok(RESOURCE_CREATE_2D, &[res, FORMAT_B8G8R8X8, w, h])?;
+        self.ok(RESOURCE_ATTACH_BACKING, &[res, 1, phys as u32, (phys >> 32) as u32, w * h * 4, 0])?;
+        self.ok(SET_SCANOUT, &[0, 0, w, h, n, res])?;
+        self.extra.push(Extra { scanout: n, resource: res, width: w, height: h, fb: va as *mut u32, presents: 0 });
+        crate::println!("[virtio] gpu: scanout {} = {}x{} display (resource {:#x})", n, w, h, res);
+        Ok(())
+    }
+
+    fn present_extra(&mut self, n: u32, px: &[u32]) -> Result<(), &'static str> {
+        let Some(i) = self.extra.iter().position(|e| e.scanout == n) else { return Err("virtio-gpu: scanout not set up") };
+        let (res, w, h, fb) = (self.extra[i].resource, self.extra[i].width, self.extra[i].height, self.extra[i].fb);
+        let count = (w as usize * h as usize).min(px.len());
+        unsafe { core::ptr::copy_nonoverlapping(px.as_ptr(), fb, count) };
+        self.ok(TRANSFER_TO_HOST_2D, &[0, 0, w, h, 0, 0, res, 0])?;
+        self.ok(RESOURCE_FLUSH, &[0, 0, w, h, res, 0])?;
+        self.extra[i].presents += 1;
+        Ok(())
     }
 
     fn present(&mut self, back: &[u32]) -> Result<(), &'static str> {
@@ -379,4 +436,36 @@ pub fn stats() -> (u64, u64) {
 #[allow(dead_code)]
 pub fn presents() -> u64 {
     GPU.lock().as_ref().map(|g| g.presents).unwrap_or(0)
+}
+
+/// The GPU's scanouts beyond the first: (scanout, enabled by the host, width,
+/// height as the host prefers it -- 0 when it has no preference).
+pub fn extra_scanouts() -> alloc::vec::Vec<(u32, bool, u32, u32)> {
+    let guard = GPU.lock();
+    let Some(g) = guard.as_ref() else { return alloc::vec::Vec::new() };
+    (1..g.scanouts).map(|n| {
+        let (on, w, h) = g.modes.get(n as usize).copied().unwrap_or((false, 0, 0));
+        (n, on, w, h)
+    }).collect()
+}
+
+/// Bring scanout `n` up as a `w` x `h` display.
+pub fn add_scanout(n: u32, w: u32, h: u32) -> Result<(), &'static str> {
+    let mut guard = GPU.lock();
+    let g = guard.as_mut().ok_or("virtio-gpu: not up")?;
+    g.add_scanout(n, w, h)
+}
+
+/// Show a whole frame (`0x00RRGGBB`, the size given to [`add_scanout`]) on
+/// scanout `n`.
+pub fn present_scanout(n: u32, px: &[u32]) -> bool {
+    let mut guard = GPU.lock();
+    let Some(g) = guard.as_mut() else { return false };
+    match g.present_extra(n, px) {
+        Ok(()) => true,
+        Err(e) => {
+            crate::println!("[virtio] gpu scanout {}: {}", n, e);
+            false
+        }
+    }
 }

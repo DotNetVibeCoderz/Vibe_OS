@@ -139,7 +139,7 @@ const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
     "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
-    "settings", "device", "display", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
+    "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
 ];
 
@@ -1237,6 +1237,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "cari" | "search" => (crate::search::command(&args), Effect::None),
         "device" | "perangkat" => (crate::device::command(&args), Effect::None),
         "display" | "rotasi" => (crate::display::command(&args), Effect::None),
+        "monitor" | "displays" => (crate::displays::command(&args), Effect::None),
         "beranda" | "home" => (alloc::vec![String::from(if crate::wm::go_home_now() { "beranda" } else { "tidak ada sistem jendela" })], Effect::None),
         "baterai" | "battery" | "kecerahan" | "brightness" => (crate::handheld::command(&(if matches!(cmd, "kecerahan" | "brightness") { [&["kecerahan"][..], &args[..]].concat() } else { args.clone() })), Effect::None),
         "touch" | "sentuh" => (alloc::vec![crate::touch::status()], Effect::None),

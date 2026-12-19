@@ -24,9 +24,23 @@ static MAX_Y: AtomicI64 = AtomicI64::new(0);
 /// Confine the pointer to a `w` x `h` screen and center it. Without bounds the
 /// position kept accumulating past the edges, so after pushing the mouse far
 /// off-screen it took the same distance back before the cursor moved again.
+/// Largest x / y a *relative* pointer may reach: the main screen, or every
+/// display side by side when the desktop is extended (`displays.rs`). An
+/// absolute device (tablet, touch) keeps addressing the main screen.
+static SPAN_X: AtomicI64 = AtomicI64::new(0);
+static SPAN_Y: AtomicI64 = AtomicI64::new(0);
+
+/// Let relative motion roam a `w` x `h` area (all displays); the position is kept.
+pub fn set_span(w: usize, h: usize) {
+    SPAN_X.store(w.saturating_sub(1) as i64, Ordering::Relaxed);
+    SPAN_Y.store(h.saturating_sub(1) as i64, Ordering::Relaxed);
+}
+
 pub fn set_bounds(w: usize, h: usize) {
     MAX_X.store(w.saturating_sub(1) as i64, Ordering::Relaxed);
     MAX_Y.store(h.saturating_sub(1) as i64, Ordering::Relaxed);
+    SPAN_X.store(w.saturating_sub(1) as i64, Ordering::Relaxed);
+    SPAN_Y.store(h.saturating_sub(1) as i64, Ordering::Relaxed);
     X.store(w as i64 / 2, Ordering::Relaxed);
     Y.store(h as i64 / 2, Ordering::Relaxed);
 }
@@ -179,8 +193,8 @@ pub fn handle_byte(byte: u8) {
             }
             let (dx, dy) = crate::display::map_rel(dx, -dy); // screen y grows downward
             let dy = -dy;
-            move_axis(&X, dx, &MAX_X);
-            move_axis(&Y, -dy, &MAX_Y);
+            move_axis(&X, dx, &SPAN_X);
+            move_axis(&Y, -dy, &SPAN_Y);
             note_raw(dx, -dy);
             set_buttons(flags);
             PACKETS.fetch_add(1, Ordering::Relaxed);
@@ -194,8 +208,8 @@ pub fn inject_relative(dx: i64, dy: i64, buttons: u8) {
     crate::device::note_input(crate::device::input::POINTER);
     let (dx, dy) = crate::display::map_rel(dx, dy);
     note_raw(dx, dy);
-    move_axis(&X, dx, &MAX_X);
-    move_axis(&Y, dy, &MAX_Y);
+    move_axis(&X, dx, &SPAN_X);
+    move_axis(&Y, dy, &SPAN_Y);
     set_buttons(buttons);
     PACKETS.fetch_add(1, Ordering::Relaxed);
 }

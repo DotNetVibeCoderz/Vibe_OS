@@ -115,6 +115,9 @@ pub fn run() -> ! {
     }
     mouse::set_bounds(w, h);
     crate::touch::set_screen(w, h);
+    // displays beyond the main one (virtio-gpu scanouts), each with its shell
+    crate::displays::init();
+    crate::displays::reapply();
     // a phone / watch / TV shell starts on its home screen, not on the
     // session's terminal (which stays one tap away in recent apps)
     if !matches!(crate::shellpack::active().layout, crate::shellpack::Layout::Desktop | crate::shellpack::Layout::Tablet | crate::shellpack::Layout::Kiosk) {
@@ -201,6 +204,7 @@ pub fn run() -> ! {
         if crate::display::poll() {
             (w, h) = framebuffer::dimensions().unwrap_or((w, h));
             back = alloc::vec![0u32; w * h];
+            crate::displays::reapply();
             input = true;
             other = true;
         }
@@ -508,6 +512,7 @@ pub fn run() -> ! {
             if input || animating || term_changed || core::mem::take(&mut clock_changed) {
                 wm::render_frame_hint(&mut back, w, h, input && !other && !animating);
             }
+            crate::displays::tick(&back, w, h, crate::arch::cpu::nanos() / 1_000_000);
         }
     }
 }

@@ -177,6 +177,31 @@ pub fn paint(canvas: &mut Canvas, th: &Theme, workspace: u8) {
     }
 }
 
+/// The picture resampled for a second display: (image identity, w, h, pixels).
+static OTHER: Mutex<Option<(usize, i32, i32, Vec<u32>)>> = Mutex::new(None);
+
+/// [`paint`] for a display other than the main screen: an image wallpaper is
+/// resampled into a cache of its own, so the main screen's stays put.
+pub fn paint_other(canvas: &mut Canvas, th: &Theme, workspace: u8) {
+    ensure();
+    let (cw, ch) = (canvas.width as i32, canvas.height as i32);
+    {
+        let guard = STATE.lock();
+        if let Kind::Image { w, h, pixels, .. } = &guard.as_ref().unwrap().kind {
+            let id = pixels.as_ptr() as usize ^ pixels.len();
+            let mut other = OTHER.lock();
+            if !matches!(&*other, Some((i, ow, oh, _)) if *i == id && *ow == cw && *oh == ch) {
+                *other = Some((id, cw, ch, resample_cover(pixels, *w, *h, cw, ch)));
+            }
+            let img = &other.as_ref().unwrap().3;
+            let n = canvas.pixels.len().min(img.len());
+            canvas.pixels[..n].copy_from_slice(&img[..n]);
+            return;
+        }
+    }
+    paint(canvas, th, workspace);
+}
+
 /// Scale `src` to fill `dw` x `dh` without distortion: the centre of the
 /// image with the screen's aspect ratio is cut out, then resampled (a 16:9
 /// picture on a portrait phone keeps its proportions instead of being

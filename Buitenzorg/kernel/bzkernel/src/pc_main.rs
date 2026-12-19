@@ -111,6 +111,7 @@ mod handheld;
 mod touch;
 mod osk;
 mod shellpack;
+mod displays;
 mod vsync;
 mod gfx3d;
 mod bootmode;
@@ -315,6 +316,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     touch::self_test();
     osk::self_test();
     shellpack::self_test();
+    displays::self_test();
     display::boot_check();
     vsync::self_test();
     settings::self_test();

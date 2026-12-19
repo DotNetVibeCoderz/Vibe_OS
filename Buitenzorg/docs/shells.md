@@ -99,6 +99,46 @@ The image ships one sample, `/disk/SHELLS/SAKUGEST.SHL` (Kebun Saku with
 gesture navigation; `assets/shells/sakugest.shl`). Its weight is below the
 built-in's, so automatic mode keeps `kebun-saku`; pick it by hand.
 
+## More than one display
+
+A virtio GPU with several outputs (QEMU `-device virtio-gpu-pci,max_outputs=2`)
+gives Buitenzorg a second display, and each display runs a shell of its own.
+
+- **Extended** (the default): the second display sits to the right of the
+  main one. The mouse moves onto it and windows are dragged across. A touch
+  screen or a tablet device stays on the main display.
+- **Mirrored**: the second display shows the main one, scaled.
+
+The shell of a second display is chosen like the main one, from its size.
+Its physical size is unknown, so it is guessed at 96 dpi: a 1080p screen is a
+desktop and gets **Kebun**, and a 4K screen comes out at about 46" and gets
+**Layar Lebar**. You can also pick the shell yourself, including **Kios** for
+a customer display or signage.
+
+- With the Kebun desktop, a display shows its windows with frames, plus a bar
+  listing them, with the display's name and the clock.
+- With any other shell, the top window on the display fills it edge to edge.
+
+| Command | Does |
+|---|---|
+| `monitor` | List the displays, their shells and why each was chosen |
+| `monitor mode perluas` / `cermin` | Extend or mirror |
+| `monitor shell 2 NAME` / `auto` | Set display 2's shell, or let the size decide |
+| `monitor jendela` | Which display each window is on |
+| `monitor pindah ID 2` | Move a window to display 2 (`1` = back) |
+
+The settings are kept in `/disk/DISPLAYS.CFG`:
+
+- `mode=extend` or `mode=mirror`
+- `2.shell=NAME` for display 2
+- `2.size=WxH` to set display 2's size; by default it takes the host's mode,
+  or 1280x720
+
+The display numbers here are scanout numbers: the file's `1` is display 2.
+
+Only virtio-gpu outputs are driven: the Intel and Raspberry Pi GPU drivers
+show one display. EDID is not read yet.
+
 ## Tests
 
 The self-test boot prints `SHELL PACKAGES OK` (parsing, refusals, a package
@@ -107,6 +147,9 @@ manual / per-class / boot / Kios / recovery precedence, PIN hashing, the
 settle delay) and `SHELL LAYOUTS OK` (each shell drives the live window
 manager: fitting, home, drawer, shade, recent apps, edge swipes, the PIN
 dialog, and the desktop geometry restored afterwards).
+`DISPLAY SHELLS OK` checks the per-display choice (sizes, the user's pick,
+the config file) and, with a second display, moves a window onto it, draws
+it there with the bar, and brings it back.
 
 ## Screenshots
 
@@ -115,3 +158,6 @@ Kebun Saku: `docs/img/shell-saku-home.png`, `shell-saku-drawer.png`,
 `shell-taman-switcher.png` (QEMU virt, 720x1280, `bz.profile=phone bz.shell=...`).
 The offer after a device change: `docs/img/formfactors/shell-offer.png`
 (a 1280x720 desktop after `device set tablet`).
+Two displays: `docs/img/displays/display2-kebun.png` (the Calculator dragged
+onto display 2, its bar below) and `display2-tv.png` (after
+`monitor shell 2 layar-lebar`: the same window edge to edge).
