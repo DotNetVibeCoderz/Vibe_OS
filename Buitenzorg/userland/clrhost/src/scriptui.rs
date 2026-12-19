@@ -94,6 +94,8 @@ struct DrawCmd {
 }
 
 struct Ui {
+    /// The last archive call's error (`arcerror()`).
+    arc_error: String,
     win: u64,
     w: i64,
     h: i64,
@@ -646,6 +648,74 @@ impl Host for Ui {
                     Value::Int(self.w)
                 }
             }
+            // archives (archcmd.rs, the same code as the shell's `arsip`):
+            // arccreate(archive, source [, source...]) -> 1 / 0, the format
+            // from the name; arcextract(archive [, dest [, overwrite]]) ->
+            // files written or -1; arclist(archive) -> "name<TAB>size" lines;
+            // arctest(archive) -> 1 / 0; arcerror() -> why the last one failed
+            "arccreate" => {
+                let arc = text_of(a, 0);
+                let mut srcs: Vec<String> = Vec::new();
+                for v in a.iter().skip(1) {
+                    if matches!(v, Value::Int(_)) {
+                        continue; // the level (below)
+                    }
+                    srcs.extend(v.display().lines().filter(|l| !l.trim().is_empty()).map(String::from));
+                }
+                let level = match a.last() {
+                    Some(Value::Int(n)) if a.len() > 2 => (*n).clamp(0, 9) as u8,
+                    _ => 6,
+                };
+                match crate::archcmd::create(&arc, &srcs, level, None) {
+                    Ok(_) => {
+                        self.arc_error.clear();
+                        Value::Int(1)
+                    }
+                    Err(e) => {
+                        self.arc_error = e;
+                        Value::Int(0)
+                    }
+                }
+            }
+            "arcextract" => {
+                let dest = text_of(a, 1);
+                let over = a.get(2).is_some_and(|v| v.truthy());
+                match crate::archcmd::extract(&text_of(a, 0), if dest.is_empty() { None } else { Some(dest.as_str()) }, over) {
+                    Ok(r) => {
+                        self.arc_error.clear();
+                        Value::Int(r.files as i64)
+                    }
+                    Err(e) => {
+                        self.arc_error = e;
+                        Value::Int(-1)
+                    }
+                }
+            }
+            "arclist" => match crate::archcmd::list(&text_of(a, 0)) {
+                Ok((_, entries)) => {
+                    self.arc_error.clear();
+                    let mut s = String::new();
+                    for e in entries {
+                        s.push_str(&format!("{}{}\t{}\n", e.name, if e.dir { "/" } else { "" }, e.size));
+                    }
+                    Value::Str(s)
+                }
+                Err(e) => {
+                    self.arc_error = e;
+                    Value::Str(String::new())
+                }
+            },
+            "arctest" => match crate::archcmd::test(&text_of(a, 0)) {
+                Ok(_) => {
+                    self.arc_error.clear();
+                    Value::Int(1)
+                }
+                Err(e) => {
+                    self.arc_error = e;
+                    Value::Int(0)
+                }
+            },
+            "arcerror" => Value::Str(self.arc_error.clone()),
             "arg" => Value::Str(self.args.get(int(a, 0).max(0) as usize).cloned().unwrap_or_default()),
             "argcount" => Value::Int(self.args.len() as i64),
             _ => return None,
@@ -694,6 +764,9 @@ impl crate::csx::Host for CsUi<'_> {
         } else if let Some(m) = name.strip_prefix("Ai.") {
             // `Ai.Generate(...)` -> `aigenerate`
             alloc::format!("ai{}", m.to_ascii_lowercase())
+        } else if let Some(m) = name.strip_prefix("Archive.") {
+            // `Archive.Create(...)` -> `arccreate`
+            alloc::format!("arc{}", m.to_ascii_lowercase())
         } else if name == "Environment.TickCount" {
             String::from("ticks")
         } else {
@@ -756,6 +829,7 @@ pub fn run(path: &str, mut args: Vec<String>) -> ! {
         args,
         fields: BTreeMap::new(),
         ai: 0,
+        arc_error: String::new(),
         focus: None,
         debug: debug.is_some(),
         watch: if watch { Some((String::from(path), file_hash(path), t0)) } else { None },

@@ -273,6 +273,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     app::doom_self_test();
     app::posix_self_test();
     app::llm_self_test();
+    app::archive_self_test();
 
     // v1.0 hardening: syscalls must refuse user pointers the caller does not
     // own (kernel addresses, unmapped pages, ranges that overflow the user

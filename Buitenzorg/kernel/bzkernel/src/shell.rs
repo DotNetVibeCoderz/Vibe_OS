@@ -140,6 +140,7 @@ const LEGACY_COMMANDS: &[&str] = &[
     "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
+    "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
 ];
 
 // ---- command lines: quoting, variables, globs, pipes, redirection ----------
@@ -1255,6 +1256,9 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         }
         // csc FILE.cs|FOLDER [-o OUT.DLL] [--run] ...: the C# compiler (Roslyn
         // on RustCLR, /disk/MCSC.DLL)
+        "arsip" | "archive" | "zip" | "unzip" | "tar" | "gzip" | "gunzip" | "xz" | "unxz" | "bunzip2" | "7z" | "unrar" => {
+            (archive_cmd(cmd, &args), Effect::Redraw)
+        }
         "csc" => {
             // paths are the shell's: resolve them against its folder (the
             // program's own arguments, after `--`, are left alone)
@@ -1643,6 +1647,7 @@ fn help_lines() -> Vec<String> {
      "  ping <ip> [n]     uji koneksi (ICMP echo)",
      "  arp, route, netstat, hostname   tabel ARP, rute, koneksi",
      "  ask <prompt>      AI: lengkapi teks (LLM lokal)",
+     "  arsip buat|buka|daftar|uji ...  arsip zip/7z/tar.gz/tar.xz/cab (juga zip, unzip, tar, gzip, 7z)",
      "  vm <sub>          virtualisasi (list/create/start/snapshot/restore)",
      "  script <lang> [f] polyglot: js|ts|py (jalankan demo/file)",
      "  csx [FILE] [arg]  C# script (.csx) lewat engine bytecode; UI: run FILE.CSX",
@@ -1656,6 +1661,215 @@ fn help_lines() -> Vec<String> {
         .iter()
         .map(|s| s.to_string())
         .collect()
+}
+
+// ---- archives -------------------------------------------------------------
+//
+// The formats live in clrhost (userland/clrhost/src/archive): every command
+// below becomes one `CLRHOST.ELF --archive OP ARGS` run (words separated by
+// U+001F so paths keep their spaces), waited for so `&&`, `$?` and scripts
+// see the result. Paths are resolved here, against the shell's folder.
+
+const ARCHIVE_HELP: &[&str] = &[
+    "arsip buat ARSIP BERKAS|FOLDER... [-1..-9]  buat zip 7z tar tar.gz tgz tar.xz gz xz cab",
+    "arsip buka ARSIP [FOLDER] [--timpa]         buka (juga tar.bz2 bz2; rar: anggota 'store' saja)",
+    "arsip daftar ARSIP | arsip uji ARSIP        isi arsip | periksa CRC tanpa menulis",
+    "juga: zip ARSIP BERKAS.. | unzip ARSIP [-d DIR] [-o] [-l] | tar -czf/-xf/-tf ARSIP [-C DIR]",
+    "      gzip/xz BERKAS (asli tetap ada) | gunzip/unxz/bunzip2 BERKAS | 7z a/x/l/t | unrar x/l",
+];
+
+fn archive_run(cmd: &str, op: &str, words: &[String]) -> Vec<String> {
+    let mut joined = String::from("--archive\u{1f}");
+    joined.push_str(op);
+    for w in words {
+        joined.push('\u{1f}');
+        joined.push_str(w);
+    }
+    let pid = match app::spawn_with_args(crate::clr::HOST, &joined) {
+        Ok(p) => p,
+        Err(e) => return vec![format!("{}: {} tidak bisa dijalankan: {}", cmd, crate::clr::HOST, e)],
+    };
+    let code = app::wait(pid);
+    let text = crate::applog::text_of(pid).unwrap_or_default();
+    let mut lines: Vec<String> = text.lines().map(|l| String::from(l.trim_end())).filter(|l| !l.is_empty()).collect();
+    if code != 0 && code != 3 {
+        // a failure: the first line names the command (the shell's `$?`)
+        let why = lines.iter().find(|l| l.starts_with("arsip: ")).map(|l| String::from(&l[7..])).unwrap_or_else(|| format!("gagal (kode {})", code));
+        lines.retain(|l| !l.starts_with("arsip: "));
+        lines.insert(0, format!("{}: {}", cmd, why));
+    }
+    lines
+}
+
+fn archive_cmd(cmd: &str, args: &[&str]) -> Vec<String> {
+    let path = |a: &str| resolve(Some(a));
+    let flag = |a: &str| a.starts_with('-') && a.len() > 1;
+    let mut out: Vec<String> = Vec::new();
+    match cmd {
+        "arsip" | "archive" => {
+            let Some(op) = args.first() else { return ARCHIVE_HELP.iter().map(|s| String::from(*s)).collect() };
+            let op = match *op {
+                "buat" | "create" | "c" | "a" => "create",
+                "buka" | "extract" | "x" | "e" => "extract",
+                "daftar" | "list" | "l" | "ls" => "list",
+                "uji" | "test" | "t" => "test",
+                "selftest" | "--selftest" => "--selftest",
+                _ => return ARCHIVE_HELP.iter().map(|s| String::from(*s)).collect(),
+            };
+            let mut words = Vec::new();
+            let mut i = 1;
+            while i < args.len() {
+                let a = args[i];
+                if a == "-t" || a == "--format" {
+                    words.push(String::from(a));
+                    if let Some(v) = args.get(i + 1) {
+                        words.push(String::from(*v));
+                    }
+                    i += 2;
+                    continue;
+                }
+                words.push(if flag(a) { String::from(a) } else { path(a) });
+                i += 1;
+            }
+            return archive_run(cmd, op, &words);
+        }
+        "zip" => {
+            let mut words: Vec<String> = args.iter().filter(|a| matches!(a.len(), 2) && a.starts_with('-') && a.as_bytes()[1].is_ascii_digit()).map(|a| String::from(*a)).collect();
+            let rest: Vec<&str> = args.iter().copied().filter(|a| !flag(a)).collect();
+            let Some((arc, srcs)) = rest.split_first() else { return vec![String::from("zip: pakai zip ARSIP.zip BERKAS|FOLDER...")] };
+            let mut arc = path(arc);
+            if !arc.rsplit('/').next().unwrap_or("").contains('.') {
+                arc.push_str(".zip");
+            }
+            words.insert(0, arc);
+            words.extend(srcs.iter().map(|s| path(s)));
+            return archive_run(cmd, "create", &words);
+        }
+        "unzip" | "unrar" | "7z" => {
+            // unzip [-l|-t] [-o] [-d DIR] ARC; unrar x|l|t ARC [DIR]; 7z a|x|e|l|t ARC [...] [-oDIR] [-y]
+            let mut op = "extract";
+            let mut over = false;
+            let mut dest: Option<String> = None;
+            let mut plain: Vec<&str> = Vec::new();
+            let mut i = 0;
+            let mut level: Option<String> = None;
+            while i < args.len() {
+                let a = args[i];
+                match a {
+                    "-l" | "-v" if cmd == "unzip" => op = "list",
+                    "-t" if cmd == "unzip" => op = "test",
+                    "-o" | "-y" | "-u" => over = true,
+                    "-d" if i + 1 < args.len() => {
+                        dest = Some(path(args[i + 1]));
+                        i += 1;
+                    }
+                    _ if cmd == "7z" && a.starts_with("-o") && a.len() > 2 => dest = Some(path(&a[2..])),
+                    _ if cmd == "7z" && a.starts_with("-mx") => level = Some(format!("-{}", &a[a.len() - 1..])),
+                    _ if flag(a) => {}
+                    _ => plain.push(a),
+                }
+                i += 1;
+            }
+            if cmd != "unzip" {
+                let Some((verb, rest)) = plain.split_first() else { return vec![format!("{}: butuh perintah (a/x/l/t) dan arsip", cmd)] };
+                op = match *verb {
+                    "a" if cmd == "7z" => "create",
+                    "x" | "e" => "extract",
+                    "l" | "v" => "list",
+                    "t" => "test",
+                    _ => return vec![format!("{}: perintah '{}' tidak dikenal (a/x/l/t)", cmd, verb)],
+                };
+                plain = rest.to_vec();
+            }
+            let Some((arc, rest)) = plain.split_first() else { return vec![format!("{}: butuh nama arsip", cmd)] };
+            let mut words = vec![path(arc)];
+            if op == "create" {
+                words.extend(rest.iter().map(|s| path(s)));
+                if let Some(l) = level {
+                    words.push(l);
+                }
+            } else if op == "extract" {
+                if let Some(d) = dest.or_else(|| rest.first().map(|d| path(d))) {
+                    words.push(d);
+                }
+                if over {
+                    words.push(String::from("--timpa"));
+                }
+            }
+            return archive_run(cmd, op, &words);
+        }
+        "tar" => {
+            // tar -czf ARC SRC... | tar -xf ARC [-C DIR] | tar -tf ARC (z/J/j, v accepted)
+            let Some(first) = args.first() else { return vec![String::from("tar: pakai tar -czf ARSIP.tar.gz FOLDER | tar -xf ARSIP [-C DIR] | tar -tf ARSIP")] };
+            let flags = first.trim_start_matches('-');
+            let mut rest: Vec<&str> = args[1..].to_vec();
+            let mut arc: Option<String> = None;
+            if flags.contains('f') {
+                if rest.is_empty() {
+                    return vec![String::from("tar: -f butuh nama arsip")];
+                }
+                arc = Some(path(rest.remove(0)));
+            }
+            let mut dest: Option<String> = None;
+            if let Some(i) = rest.iter().position(|a| *a == "-C") {
+                if i + 1 < rest.len() {
+                    dest = Some(path(rest[i + 1]));
+                    rest.drain(i..i + 2);
+                }
+            }
+            let Some(arc) = arc else { return vec![String::from("tar: arsip harus disebut dengan -f")] };
+            let op = if flags.contains('c') {
+                "create"
+            } else if flags.contains('x') {
+                "extract"
+            } else if flags.contains('t') {
+                "list"
+            } else {
+                return vec![String::from("tar: pilih salah satu: c (buat), x (buka), t (daftar)")];
+            };
+            let mut words = vec![arc.clone()];
+            if op == "create" {
+                let lower = arc.to_ascii_lowercase();
+                let named = lower.ends_with(".tar") || lower.ends_with(".tgz") || lower.ends_with(".gz") || lower.ends_with(".txz") || lower.ends_with(".xz");
+                if !named || flags.contains('z') || flags.contains('J') {
+                    words.push(String::from("--format"));
+                    words.push(String::from(if flags.contains('z') { "tar.gz" } else if flags.contains('J') { "tar.xz" } else { "tar" }));
+                }
+                if flags.contains('j') {
+                    return vec![String::from("tar: bzip2 hanya bisa dibuka; buat dengan -z (gzip) atau -J (xz)")];
+                }
+                words.extend(rest.iter().map(|s| path(s)));
+            } else if op == "extract" {
+                if let Some(d) = dest {
+                    words.push(d);
+                }
+                words.push(String::from("--timpa"));
+            }
+            return archive_run(cmd, op, &words);
+        }
+        _ => {
+            // gzip / xz FILE... (keep the original), gunzip / unxz / bunzip2 FILE...
+            let unpack = matches!(cmd, "gunzip" | "unxz" | "bunzip2") || args.contains(&"-d");
+            let ext = if cmd.contains("xz") { ".xz" } else { ".gz" };
+            let level: Vec<String> = args.iter().filter(|a| a.len() == 2 && a.starts_with('-') && a.as_bytes()[1].is_ascii_digit()).map(|a| String::from(*a)).collect();
+            let files: Vec<&str> = args.iter().copied().filter(|a| !flag(a)).collect();
+            if files.is_empty() {
+                return vec![format!("{}: butuh nama berkas", cmd)];
+            }
+            for f in files {
+                let p = path(f);
+                let mut lines = if unpack {
+                    archive_run(cmd, "extract", &[p, String::from("--timpa")])
+                } else {
+                    let mut w = vec![format!("{}{}", p, ext), p];
+                    w.extend(level.iter().cloned());
+                    archive_run(cmd, "create", &w)
+                };
+                out.append(&mut lines);
+            }
+        }
+    }
+    out
 }
 
 /// Resolve `arg` (optional) against the cwd into an absolute VFS path, with

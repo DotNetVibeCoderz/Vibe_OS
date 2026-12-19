@@ -125,9 +125,18 @@ pub fn unix_millis() -> i64 {
 /// This process's argument string (PROC_ARGS).
 pub fn args() -> String {
     let mut buf = alloc::vec![0u8; 1024];
-    let n = syscall(PROC_ARGS, buf.as_mut_ptr() as u64, buf.len() as u64, 0);
+    let mut n = syscall(PROC_ARGS, buf.as_mut_ptr() as u64, buf.len() as u64, 0);
     if is_err(n) {
         return String::new();
+    }
+    // PROC_ARGS returns the whole length: ask again when it did not fit
+    // (`arsip buat X.ZIP *` can name many files)
+    if n as usize >= buf.len() && n < 1 << 20 {
+        buf = alloc::vec![0u8; n as usize + 1];
+        n = syscall(PROC_ARGS, buf.as_mut_ptr() as u64, buf.len() as u64, 0);
+        if is_err(n) {
+            return String::new();
+        }
     }
     buf.truncate((n as usize).min(buf.len() - 1));
     String::from_utf8_lossy(&buf).into_owned()

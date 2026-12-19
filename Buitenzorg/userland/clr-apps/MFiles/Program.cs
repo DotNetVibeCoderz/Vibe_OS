@@ -8,6 +8,8 @@ using Buitenzorg.UI;
 using FileEntry = Buitenzorg.App.FileEntry;
 using Files = Buitenzorg.App.Files;
 using Programs = Buitenzorg.App.Programs;
+using Archive = Buitenzorg.IO.Compression.Archive;
+using ArchiveException = Buitenzorg.IO.Compression.ArchiveException;
 
 namespace MFiles;
 
@@ -27,6 +29,12 @@ public static class Kinds
         "ELF" => "Program native",
         "DLL" => "Program .NET",
         "BIN" => "Data",
+        "ZIP" => "Arsip zip",
+        "7Z" => "Arsip 7-Zip",
+        "TAR" or "TGZ" => "Arsip tar",
+        "GZ" or "XZ" or "BZ2" => "Berkas termampat",
+        "CAB" => "Arsip CAB",
+        "RAR" => "Arsip RAR",
         "" => "Berkas",
         var e => "Berkas " + e,
     };
@@ -146,6 +154,39 @@ public sealed class FilesViewModel : ObservableObject
         return null;
     }
 
+    /// <summary>Pack `f` (a file or a folder with everything inside) into
+    /// `name` in this folder; the format follows the name (.zip .7z .tar.gz
+    /// .tar.xz .tar .cab). Null on success, else the reason.</summary>
+    public string? Compress(FileEntry f, string name)
+    {
+        var why = Check(name);
+        if (why != null) return why;
+        name = name.Trim();
+        if (!name.Contains('.')) name += ".zip";
+        if (Files.GetInfo(Child(name)) != null) return "Sudah ada berkas bernama " + name + ".";
+        try { Archive.Create(Child(name), f.Path); }
+        catch (ArchiveException e) { return e.Message; }
+        Open(Path);
+        return null;
+    }
+
+    /// <summary>Unpack the archive `f` into a folder next to it named after it
+    /// (a .gz / .xz: the file next to it). Existing files are kept. Returns
+    /// (error or null, what happened).</summary>
+    public (string?, string) Extract(FileEntry f)
+    {
+        try
+        {
+            var r = Archive.Extract(f.Path);
+            Open(Path);
+            string what = r.Files + " berkas, " + r.Folders + " folder";
+            if (r.Skipped > 0) what += ", " + r.Skipped + " sudah ada";
+            if (r.Unsupported > 0) what += ", " + r.Unsupported + " tidak bisa dibuka";
+            return (null, what);
+        }
+        catch (ArchiveException e) { return (e.Message, ""); }
+    }
+
     /// <summary>The properties of an entry, as label / value rows.</summary>
     public List<(string, string)> Properties(FileEntry f)
     {
@@ -243,6 +284,18 @@ public static class FilesApp
             Dialog.Show(w, "Hapus " + (f.IsDirectory ? "folder" : "berkas") + "?", f.Path + (f.IsDirectory ? " (harus kosong)" : "") + " akan dihapus permanen.", "Hapus", "Batal",
                 go => { if (go) Toast(vm.Delete(f), "Dihapus"); grid.Focus(); });
         }
+        void Compress()
+        {
+            if (Selected() is not FileEntry f) return;
+            string stem = f.IsDirectory ? f.Name : (f.Name.LastIndexOf('.') > 0 ? f.Name.Substring(0, f.Name.LastIndexOf('.')) : f.Name);
+            Ask("Kompres " + f.Name, "Nama arsip. Jenisnya mengikuti akhiran: .zip .7z .tar.gz .tar.xz .tar .cab.", stem + ".zip", "Kompres", n => vm.Compress(f, n), "Arsip dibuat");
+        }
+        void Extract()
+        {
+            if (Selected() is not FileEntry f || f.IsDirectory || !Archive.IsArchive(f.Name)) return;
+            var (err, what) = vm.Extract(f);
+            Toast(err, "Diekstrak: " + what);
+        }
         void Properties()
         {
             if (Selected() is not FileEntry f) return;
@@ -263,6 +316,7 @@ public static class FilesApp
         {
             if (grid.SelectedItem is not FileEntry f) return;
             if (f.IsDirectory) { vm.Open(f.Path); return; }
+            if (Archive.IsArchive(f.Name)) { Extract(); return; }
             if (Kinds.IsProgram(f))
             {
                 try
@@ -288,6 +342,9 @@ public static class FilesApp
             .Add(new MenuItem("Ganti nama", _ => Rename(), "F2", IconKind.File))
             .Add(new MenuItem("Pindahkan...", _ => Move(), "", IconKind.ChevronRight))
             .Add(new MenuItem("Hapus", _ => Delete(), "Del", IconKind.Trash))
+            .Add(MenuItem.Separator())
+            .Add(new MenuItem("Kompres...", _ => Compress(), "", IconKind.Folder))
+            .Add(new MenuItem("Ekstrak di sini", _ => Extract(), "", IconKind.ChevronRight))
             .Add(MenuItem.Separator())
             .Add(new MenuItem("Properti", _ => Properties(), "", IconKind.Info))
             .Add(new MenuItem("Muat ulang", _ => vm.Open(vm.Path), "F5", IconKind.Refresh));
@@ -320,6 +377,8 @@ public static class FilesApp
         tools.Children.Add(Tool(IconKind.File, "Ganti nama", Rename, "Ganti nama yang dipilih (F2)"));
         tools.Children.Add(Tool(IconKind.ChevronRight, "Pindahkan", Move, "Pindahkan ke folder lain"));
         tools.Children.Add(Tool(IconKind.Trash, "Hapus", Delete, "Hapus yang dipilih (Del)"));
+        tools.Children.Add(Tool(IconKind.Folder, "Kompres", Compress, "Kemas yang dipilih ke arsip zip / 7z / tar.gz / ..."));
+        tools.Children.Add(Tool(IconKind.ChevronRight, "Ekstrak", Extract, "Buka arsip yang dipilih ke folder di sebelahnya"));
         tools.Children.Add(Tool(IconKind.Info, "Properti", Properties, "Ukuran, jenis, tanggal"));
 
         var preview = new TextBlock { TextWrapping = TextWrapping.Wrap }.WithClass("muted")
@@ -426,7 +485,7 @@ public static class FilesApp
         c.That(vm.NewFolder("a:b") != null && vm.NewFolder("titik.") != null, "an invalid name is refused");
         c.That(vm.NewFolder("Foto Liburan 2026") == null && Files.GetInfo(dir + "/Foto Liburan 2026")?.IsDirectory == true
             && vm.Delete(Find("Foto Liburan 2026")!) == null, "a long folder name is made and deleted");
-        FileEntry? Find(string n) { foreach (var e in vm.Entries) if (e.Name == n) return e; return null; }
+        FileEntry? Find(string n) { foreach (var e in vm.Entries) if (string.Equals(e.Name, n, StringComparison.OrdinalIgnoreCase)) return e; return null; }
         c.That(vm.Rename(Find("BACA.TXT")!, "BACA2.TXT") == null && Find("BACA2.TXT") != null && Find("BACA.TXT") == null, "rename BACA.TXT -> BACA2.TXT");
         c.That(vm.MoveTo(Find("BACA2.TXT")!, dir + "/ARSIP") == null && Files.ReadAllText(dir + "/ARSIP/BACA2.TXT").Contains("Kebun"), "move into ARSIP keeps the content");
         c.That(Find("ARSIP")!.IsDirectory && vm.Entries.IndexOf(Find("ARSIP")!) == 0, "folders are listed first");
@@ -438,6 +497,33 @@ public static class FilesApp
         c.That(vm.Delete(Find("BACA2.TXT")!) == null, "delete a file");
         vm.Open(dir);
         c.That(vm.Delete(Find("ARSIP")!) == null && Files.GetInfo(dir + "/ARSIP") == null, "delete the empty folder");
+        // archives: compress a folder through the toolbar's form, extract it back
+        foreach (var leftover in new[] { "/KEMAS/A.TXT", "/KEMAS/SUB/B.TXT", "/KEMAS/SUB", "/KEMAS", "/KEMAS.ZIP", "/KEMAS.zip" }) Files.Delete(dir + leftover);
+        Files.CreateDirectory(dir + "/KEMAS");
+        Files.CreateDirectory(dir + "/KEMAS/SUB");
+        Files.WriteAllText(dir + "/KEMAS/A.TXT", "Daun pertama.");
+        Files.WriteAllText(dir + "/KEMAS/SUB/B.TXT", "Daun kedua, di subfolder.");
+        vm.Open(dir);
+        // the grid may be sorted differently from vm.Entries: select the row showing KEMAS
+        for (int i = 0; i < vm.Entries.Count; i++)
+        {
+            grid.Select(i);
+            if (grid.SelectedItem is FileEntry k && k.Name == "KEMAS") break;
+        }
+        c.That(grid.SelectedItem is FileEntry { Name: "KEMAS" }, "KEMAS selected");
+        Control? compress = null;
+        foreach (var d in w.Descendants()) if (d is Button b && (b.Tag as string) == "Kompres") compress = d;
+        if (compress != null) w.SimulateClick(compress);
+        Control? ok = null;
+        if (w.Popups.Count == 1) foreach (var d in w.Popups[0].Child.Descendants()) if (d is Button b && b.IsDefault) ok = d;
+        if (ok != null) w.SimulateClick(ok);
+        c.That(Find("KEMAS.ZIP") != null && Kinds.Describe(Find("KEMAS.ZIP")!) == "Arsip zip", "Kompres made KEMAS.ZIP");
+        Files.Delete(dir + "/KEMAS/SUB/B.TXT"); Files.Delete(dir + "/KEMAS/SUB"); Files.Delete(dir + "/KEMAS/A.TXT"); Files.Delete(dir + "/KEMAS");
+        vm.Open(dir);
+        var (xerr, xwhat) = Find("KEMAS.ZIP") is FileEntry z ? vm.Extract(z) : ((string?)"no archive", "");
+        c.That(xerr == null && Files.ReadAllText(dir + "/KEMAS/KEMAS/SUB/B.TXT").Contains("subfolder"), "Ekstrak brought back KEMAS/SUB/B.TXT (" + (xerr ?? xwhat) + ")");
+        foreach (var leftover in new[] { "/KEMAS/KEMAS/A.TXT", "/KEMAS/KEMAS/SUB/B.TXT", "/KEMAS/KEMAS/SUB", "/KEMAS/KEMAS", "/KEMAS", "/KEMAS.ZIP", "/KEMAS.zip" }) Files.Delete(dir + leftover);
+        vm.Open(dir);
         Control? newFolder = null;
         foreach (var d in w.Descendants()) if (d is Button b && (b.Tag as string) == "Folder baru") newFolder = d;
         if (newFolder != null) w.SimulateClick(newFolder);

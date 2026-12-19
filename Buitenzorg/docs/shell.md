@@ -187,6 +187,14 @@ most 20,000 statements and a `while` loop at most 5,000 rounds; a runaway
 script stops with a message instead of freezing the desktop. Scripts may call
 scripts 8 levels deep.
 
+## Archives
+
+`arsip buat X.ZIP folder`, `arsip buka X.7Z`, `arsip daftar`, `arsip uji`,
+and the familiar `zip`, `unzip`, `tar -czf/-xf/-tf`, `gzip`, `gunzip`, `xz`,
+`7z a/x/l/t` and `unrar` work on zip, 7z, tar, tar.gz, tar.xz, gz, xz and
+cab (tar.bz2, bz2 and RAR open only). They set `$?` like other commands.
+See [archives.md](archives.md).
+
 ## The startup profile
 
 `/disk/PROFILE.SH` runs every time the Terminal starts — the place for your

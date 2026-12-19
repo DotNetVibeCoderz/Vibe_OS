@@ -23,6 +23,9 @@
 
 extern crate alloc;
 
+mod archive;
+mod archcmd;
+mod archapi;
 mod bzapi;
 mod jit;
 mod g3d;
@@ -195,6 +198,16 @@ impl Host for BzHost {
 
 extern "C" fn clr_main() -> ! {
     let line = sys::args();
+    // `--archive OP ARGS`: the shell's archive commands (archcmd.rs); the
+    // shell separates the words with U+001F so paths may hold spaces
+    if let Some(rest) = line.strip_prefix("--archive") {
+        let words: Vec<String> = if rest.starts_with('\u{1f}') {
+            rest[1..].split('\u{1f}').map(String::from).collect()
+        } else {
+            rest.split_whitespace().map(String::from).collect()
+        };
+        archcmd::run(&words);
+    }
     let mut words = line.split_whitespace();
     let Some(path) = words.next().map(String::from) else {
         sys::print("usage: clrhost <assembly.dll> [args...]\n");

@@ -282,6 +282,46 @@ pub fn posix_self_test() {
 /// tokenizer and greedy text against a numpy reference, then the same text
 /// with every matrix product through COMPUTE_OP -> `MILESTONE: LLM OK`
 /// (printed by the program).
+/// Self-test boot: clrhost's archive formats (`CLRHOST.ELF --archive
+/// --selftest` prints `MILESTONE: ARCHIVE OK`), then the shell's commands
+/// on real files: `zip` a folder, `unzip` it elsewhere, `arsip daftar`.
+pub fn archive_self_test() {
+    if crate::vfs::stat(crate::clr::HOST).is_err() {
+        crate::println!("[arsip] {} not on this image: test skipped", crate::clr::HOST);
+        return;
+    }
+    let t0 = crate::arch::cpu::nanos();
+    // the program's own lines (the milestone) already went to the log
+    let (out, _) = crate::shell::run("arsip selftest");
+    if !out.iter().any(|l| l.contains("ARCHIVE OK")) {
+        for l in &out {
+            crate::println!("[arsip] {}", l);
+        }
+    }
+    // the shell side: paths resolved, words with spaces kept, `&&` sees the result
+    let base = if crate::vfs::stat("/ram").is_ok() { "/ram" } else { "/disk" };
+    let line = alloc::format!(
+        "mkdir {b}/ZIPUJI; echo halo arsip > \"{b}/ZIPUJI/isi satu.txt\"; zip {b}/ZIPUJI.ZIP {b}/ZIPUJI && unzip -o -d {b}/ZIPKELUAR {b}/ZIPUJI.ZIP && cat \"{b}/ZIPKELUAR/ZIPUJI/isi satu.txt\"; arsip daftar {b}/ZIPUJI.ZIP",
+        b = base
+    );
+    let (out, _) = crate::shell::run(&line);
+    let text = out.join("\n");
+    let ok = text.contains("halo arsip") && text.contains("isi satu.txt") && text.contains("zip, ");
+    let _ = crate::shell::run(&alloc::format!(
+        "rm \"{b}/ZIPUJI/isi satu.txt\"; rmdir {b}/ZIPUJI; rm \"{b}/ZIPKELUAR/ZIPUJI/isi satu.txt\"; rmdir {b}/ZIPKELUAR/ZIPUJI; rmdir {b}/ZIPKELUAR; rm {b}/ZIPUJI.ZIP",
+        b = base
+    ));
+    let ms = (crate::arch::cpu::nanos() - t0) / 1_000_000;
+    if ok {
+        crate::println!("MILESTONE: ARCHIVE SHELL OK (zip + unzip + arsip daftar on {}, {} ms)", base, ms);
+    } else {
+        crate::println!("[arsip] shell test FAILED:");
+        for l in out {
+            crate::println!("  {}", l);
+        }
+    }
+}
+
 pub fn llm_self_test() {
     crate::model::self_test();
     if crate::vfs::stat("/disk/STORIES.GGU").is_err() {

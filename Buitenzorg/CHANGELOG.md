@@ -38,6 +38,11 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   app if it runs and offers to delete its data. System apps cannot be
   removed; preloaded ones leave the Start menu and search and can be
   installed again from the App Store.
+- **Archives built in.** zip, 7z, tar, tar.gz, tar.xz, gz, xz and cab are
+  created and opened; tar.bz2 and bz2 are opened; RAR archives are listed
+  and their uncompressed members opened. Use them from the Terminal (`arsip`,
+  `zip`, `unzip`, `tar`, `gzip`, `7z`, ...), from Berkas (Kompres /
+  Ekstrak), from C# (`Buitenzorg.IO.Compression`) and from UI scripts.
 - **XPS documents from SkiaSharp.** `SKDocument.CreateXps` writes XPS files
   (each page as a picture) that Windows' XPS viewer opens.
 - **Tiling from the keyboard.** Super+T turns tiling on or off, Super+Enter
