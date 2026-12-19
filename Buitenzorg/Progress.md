@@ -723,6 +723,8 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] ~~partisi metadata UDF 2.50~~ — selesai 2026-12-19: UDF kini membaca semua jenis peta partisi -- sparable (CD-RW), virtual/VAT (CD-R, BD-R), metadata (UDF 2.50/2.60). Image uji `UDFRW`/`UDFVAT`/`UDF250` dari `mkudffs`; `UDFMETA` (entri di balik partisi metadata) dan `UDFSPR` (satu paket dipindah tabel sparing) dikonversi di host oleh `scripts/make-udf-test-images.py`.
 - [x] **Menulis ext2/3/4** — selesai 2026-12-20 (`ext4_write.rs`): buat/timpa/tambah/hapus/folder/ganti nama, bitmap + hitungan + semua checksum (`metadata_csum`, `gdt_csum`), extent (sampai 4 blok leaf) atau block map; hanya saat jurnal bersih dan fitur dikenal; folder htree hanya bisa dihapusi. `FILESYSTEMS OK` menjalankan putaran tulis di EXT2/EXT4 (dan EXT4J harus menolak); image hasil tulis harness host lolos `e2fsck -fn` di Alpine.
 - [x] **HFS+/HFSX baca** — selesai 2026-12-20 (`hfsplus.rs`): B-tree catalog + extents overflow, hard link, nama NFC; image uji `HFS` dari `scripts/make-hfs-test-images.py` (ISO standard Alpine, `fsck_hfs` bersih), bagian dari `FILESYSTEMS OK`. Belum: decmpfs, resource fork, replay jurnal HFS+.
+- [x] **Menulis NTFS, terbatas** — selesai 2026-12-20 (`ntfs_write.rs`): menulis ulang/memendekkan/menambah isi file yang sudah ada dalam ruangnya (rekaman MFT atau cluster miliknya), ukuran + waktu di rekaman dan entri indeks folder ($INDEX_ROOT atau blok INDX); file baru, hapus, ganti nama, folder, memperbesar ditolak; volume kotor / `$LogFile` belum bersih (Fast Startup) / hibernasi ditolak seluruhnya. Bagian dari `FILESYSTEMS OK` (termasuk kontrol negatif volume kotor); image hasil harness host lolos `ntfsfix -n` dan dibaca benar oleh ntfs-3g di Alpine.
+- [ ] **Belum:** NTFS umum (alokasi, file baru), APFS. Belum dicoba di disk fisik.
 
 ## 2026-12-20 — Wi-Fi: WPA3, roaming, hemat daya, 802.11n/ac
 - [x] **WPA3-Personal (SAE)** `sae.rs`: grup 19 (P-256), hunting-and-pecking dan hash-to-element, token anti-clogging; vektor IEEE 802.11-2020 J.10 + pertukaran penuh + sandi salah → `MILESTONE: WPA3 SAE OK`.
@@ -737,7 +739,6 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] Diuji dengan vektor konformansi resmi libvpx: `resize_inter_*` (4 klip), `05-resize`, `13-largescaling`, `15-segkey`, `15-segkey_adpq` (150 frame), `22-svc_1280x720_3` — MD5 setiap frame cocok. Satu paket SVC kini hanya mengeluarkan frame terakhirnya, seperti libvpx.
 - [x] Klip orisinal `TETES.WEB` (segmentasi temporal dari `-aq-mode 3`), identik dengan ffmpeg; self-test Video 27/27 di QEMU x86.
 - [ ] AV1 — tetap belum: tidak ada dekoder AV1 Rust `no_std` yang lengkap.
-- [ ] **Belum:** menulis NTFS, APFS (kernel Alpine tanpa modul `hfsplus` untuk membuat image uji). Belum dicoba di disk fisik.
 
 ## 2026-12-15 — Nama berkas panjang (VFAT)
 - [x] **`fat.rs` VFAT:** slot nama panjang dibaca dan ditulis, dengan nama pendek `~N` gaya Windows, checksum, dan nama sampai 255 karakter UTF-16.

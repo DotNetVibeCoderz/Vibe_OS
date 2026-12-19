@@ -601,6 +601,86 @@ fn check_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, reopen: &dyn Fn(
     check_contents(again.as_ref(), dev)
 }
 
+/// NTFS's narrow writer: rewrite / shorten / append existing files within
+/// their space (non-resident `besar.bin`, resident files, an entry in an INDX
+/// block), refuse everything else, survive a remount, restore the image so
+/// the contents check passes again, and refuse all writes on a dirty volume.
+fn check_ntfs_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, full: bool) -> Result<(), &'static str> {
+    // never a new name, a folder, a deletion or a rename
+    if fs.write_file(dev, "baru.txt", b"x").is_ok()
+        || fs.mkdir(dev, "Folder Baru").is_ok()
+        || fs.delete_file(dev, "kosong.txt").is_ok()
+        || fs.rename(dev, "kosong.txt", "kosong2.txt").is_ok()
+    {
+        return Err("NTFS took a write that creates, deletes or renames");
+    }
+    if !full {
+        return Ok(());
+    }
+    if !fs.writable() {
+        return Err("NTFS.SPI (a clean volume) is not writable");
+    }
+    let big = big_pattern(200_000);
+    let new: Vec<u8> = (0..199_999usize).map(|i| (i * 13 + 5) as u8).collect();
+    fs.write_file(dev, "besar.bin", &new)?;
+    if fs.read_file(dev, "besar.bin")? != new || fs.stat(dev, "besar.bin")?.size != 199_999 {
+        return Err("the rewritten besar.bin reads wrong");
+    }
+    if fs.list(dev, "")?.iter().find(|e| e.name == "besar.bin").map(|e| e.size) != Some(199_999) {
+        return Err("the root index still has besar.bin's old size");
+    }
+    if fs.write_file(dev, "besar.bin", &vec![1u8; 300_000]).is_ok() {
+        return Err("besar.bin grew past its clusters");
+    }
+    if fs.write_file(dev, "jarang.bin", b"x").is_ok() {
+        return Err("a sparse file was rewritten");
+    }
+    let note = "Catatan dari Linux untuk Buitenzorg, ditulis ulang oleh Buitenzorg: sekarang lebih panjang dari aslinya.
+";
+    fs.write_file(dev, "Dokumen/Catatan Harian.txt", note.as_bytes())?;
+    fs.append_file(dev, "Dokumen/Catatan Harian.txt", b"baris tambahan
+")?;
+    let want_note = alloc::format!("{}baris tambahan
+", note);
+    if fs.read_file(dev, "Dokumen/Catatan Harian.txt")? != want_note.as_bytes() {
+        return Err("the rewritten resident file reads wrong");
+    }
+    let many = "Banyak/berkas nomor 149 dengan nama panjang.txt";
+    fs.write_file(dev, many, b"seratus empat puluh sembilan
+")?;
+    if fs.list(dev, "Banyak")?.iter().find(|e| e.name == "berkas nomor 149 dengan nama panjang.txt").map(|e| e.size) != Some(29) {
+        return Err("Banyak's index (INDX blocks) still has the old size");
+    }
+    // everything survives opening the volume again
+    let again = crate::ntfs::Ntfs::open(dev, 0)?;
+    if again.read_file(dev, "besar.bin")? != new
+        || again.read_file(dev, "Dokumen/Catatan Harian.txt")? != want_note.as_bytes()
+        || again.read_file(dev, many)? != b"seratus empat puluh sembilan
+"
+    {
+        return Err("the NTFS rewrites did not survive opening the volume again");
+    }
+    // put the image back as Linux made it
+    again.write_file(dev, "besar.bin", &big)?;
+    again.write_file(dev, "Dokumen/Catatan Harian.txt", b"Catatan dari Linux untuk Buitenzorg.
+")?;
+    again.write_file(dev, many, b"149
+")?;
+    let again = crate::ntfs::Ntfs::open(dev, 0)?;
+    check_contents(&again, dev)?;
+    // a dirty volume takes nothing (negative control)
+    again.set_dirty_for_test(dev, true)?;
+    let dirty = crate::ntfs::Ntfs::open(dev, 0)?;
+    if dirty.writable() || dirty.write_file(dev, "besar.bin", &big).is_ok() {
+        return Err("a volume marked dirty was written");
+    }
+    dirty.set_dirty_for_test(dev, false)?;
+    if !crate::ntfs::Ntfs::open(dev, 0)?.writable() {
+        return Err("clearing the dirty flag did not make the volume writable again");
+    }
+    Ok(())
+}
+
 /// Every filesystem driver against images Linux's own tools made, the
 /// exFAT writer through a remount, a two-partition disk through the VFS.
 pub fn self_test() -> Result<String, &'static str> {
@@ -640,7 +720,13 @@ pub fn self_test() -> Result<String, &'static str> {
                 return Err("ext4: EXT4J reads the same without its journal (the test proves nothing)");
             }
         }
-        if fs.writable() {
+        if kind == "NTFS" {
+            // rewrites of existing files only; NTFSC (all compressed) refuses them
+            if let Err(e) = check_ntfs_writes(fs.as_ref(), &mut disk, file == "NTFS.SPI") {
+                crate::println!("[fs] NTFS ({}) writes: {}", file, e);
+                return Err(e);
+            }
+        } else if fs.writable() {
             // exFAT, ext2 and ext4 write; each is opened again from the device
             let reopen = |d: &mut dyn BlockDevice| -> Result<Box<dyn FileSystem>, &'static str> { probe(d) };
             if let Err(e) = check_writes(fs.as_ref(), &mut disk, &reopen) {
@@ -769,7 +855,7 @@ pub fn self_test() -> Result<String, &'static str> {
         return Err("unmounting the disk left a partition mounted");
     }
     Ok(alloc::format!(
-        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT, ext2 and ext4 writes survive a remount without leaking (a journal needing recovery refuses them); a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3",
+        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT, ext2 and ext4 writes survive a remount without leaking (a journal needing recovery refuses them); NTFS rewrites existing files in place (index sizes too) and refuses new names, growth and a dirty volume; a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3",
         done.join(", ")
     ))
 }

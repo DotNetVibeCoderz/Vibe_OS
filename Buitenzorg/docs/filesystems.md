@@ -11,7 +11,7 @@ Windows or Linux: each filesystem on it gets a mount.
 |---|---|---|---|
 | FAT12/16/32 + long names | `/disk`, `/ram`, small sticks and cards, EFI partitions | yes | yes (journaled on `/disk`) |
 | **exFAT** | SDXC cards (64 GB and up), large USB sticks | yes | **yes** |
-| **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | no |
+| **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | **existing files only**, within their size on disk (see below) |
 | **ext2 / ext3 / ext4** | Linux partitions, a Raspberry Pi OS card's root | yes | **yes** (journal clean, known features) |
 | **HFS+ / HFSX** | Mac disks from before APFS, Time Machine disks | yes | no |
 | **UDF** | DVDs, Blu-ray discs, disks formatted to be shared by every OS | yes | no |
@@ -133,10 +133,25 @@ several discs.
 characters); without Joliet, Rock Ridge `NM` names; else plain ISO names
 without their `;1`.
 
-**Why NTFS is read-only.** A writer has to keep `$LogFile`, the MFT, the
-B-tree folder indexes and the update sequence arrays consistent with what
-Windows expects. A mistake there damages someone's Windows. Copy files to
-`/disk` or to a FAT/exFAT/ext stick instead.
+**How far NTFS writes go.** A general writer has to keep `$LogFile`, the
+MFT, the B-tree folder indexes and the update sequence arrays consistent with
+what Windows expects, and a mistake there damages someone's Windows. So
+Buitenzorg (`ntfs_write.rs`, since 2026-12-20) only **rewrites existing
+files** -- replace, shorten or append -- as long as the new contents fit in
+the space the file already has: inside its MFT record for small files, in
+its clusters for larger ones. Nothing is allocated or freed and no folder
+index changes shape; the file's sizes and times are updated in its record
+and in its folder's index entry. Creating, deleting, renaming, making
+folders and growing a file past its clusters are refused with a message, as
+are compressed, encrypted and sparse files.
+
+Writes are also refused for a whole volume that Windows did not shut down
+cleanly: marked dirty, `$LogFile` still in use (Fast Startup, a crash) or
+hibernated (`hiberfil.sys` holding an image). Internal disks (`/hdN`) are
+mounted read-only anyway; this is for USB disks. Checked with ntfs-3g: a
+volume rewritten by Buitenzorg passes `ntfsfix -n` and Linux reads every
+file back. Not yet tried on a disk Windows itself made. For new files, copy
+to `/disk` or to a FAT/exFAT/ext stick.
 
 ## For programs
 
@@ -201,9 +216,9 @@ file back byte for byte.
 
 Not done:
 
-- writing NTFS and ext4;
-- HFS+/APFS (Mac disks). Alpine's kernel has no `hfsplus` module, so the
-  test image cannot be made the way the others are;
+- writing NTFS beyond rewrites of existing files (new files, deletions,
+  growth);
+- APFS, HFS+ writes, decmpfs (HFS+ compression);
 - Btrfs/XFS;
 - a UDF 2.50 disc written by another system (the metadata partition is
   tested on a converted image only).

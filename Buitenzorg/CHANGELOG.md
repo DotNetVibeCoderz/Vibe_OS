@@ -13,6 +13,18 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Rewriting files on NTFS disks (2026-12-20)
+
+#### Added
+
+- **Existing files on an NTFS disk can be rewritten**: replaced, shortened
+  or appended to, as long as the new contents fit the space the file already
+  has. Sizes and times are updated in the file and in its folder's listing.
+  New files, deletions, renames, folders and growing a file are refused with
+  a message; so is any write to a volume Windows did not shut down cleanly
+  (marked dirty, Fast Startup, hibernation). Internal disks stay read-only.
+  Checked with Linux's ntfs-3g; not yet tried on a disk made by Windows.
+
 ### Wi-Fi: WPA3, roaming, power save, 802.11n/ac (2026-12-20)
 
 #### Added

@@ -1,4 +1,4 @@
-//! NTFS, read-only: a Windows disk (a laptop's C: drive, an external disk
+//! NTFS: a Windows disk (a laptop's C: drive, an external disk
 //! formatted by Windows).
 //!
 //! Boot sector ("NTFS    "), the Master File Table (its own $DATA runs say
@@ -10,15 +10,22 @@
 //! the metadata files ($MFT, $Bitmap, ...) are not listed.
 //!
 //! Compressed files (LZNT1, in compression units of usually 16 clusters) are
-//! read since 2026-12-16. Not read: encrypted files (an error says so). Nothing is
-//! written -- NTFS's log file, security descriptors and B-tree indexes make a
-//! writer unsafe for someone's Windows installation.
+//! read since 2026-12-16. Not read: encrypted files (an error says so).
+//!
+//! Writes (2026-12-20, `ntfs_write.rs`) are narrow on purpose: an existing
+//! file may be rewritten / appended within the space it already has, on a
+//! cleanly shut down volume. No allocation, no new names: NTFS's log file,
+//! security descriptors and B-tree indexes make a general writer unsafe for
+//! someone's Windows installation.
 
 use alloc::{string::String, vec, vec::Vec};
 
 use crate::driver::{BlockDevice, SECTOR_SIZE};
 use crate::fat::DirEntry;
 use crate::fs::{self, le16, le32, le64, FileSystem};
+
+#[path = "ntfs_write.rs"]
+mod write;
 
 const ATTR_LIST: u32 = 0x20;
 const ATTR_FILE_NAME: u32 = 0x30;
@@ -36,6 +43,8 @@ pub struct Ntfs {
     /// $MFT's data runs: (vcn, lcn, clusters); lcn None = sparse
     mft_runs: Vec<(u64, Option<u64>, u64)>,
     label: Option<String>,
+    /// why writes are refused (None = existing files may be rewritten)
+    refusal: Option<&'static str>,
 }
 
 /// One attribute of a file record.
@@ -189,7 +198,7 @@ impl Ntfs {
         if !(512..=65536).contains(&record_size) {
             return Err("NTFS: bad record size");
         }
-        let mut v = Ntfs { start, cluster, record_size, mft_runs: vec![(0, Some(mft_lcn), 1 + record_size * 16 / cluster)], label: None };
+        let mut v = Ntfs { start, cluster, record_size, mft_runs: vec![(0, Some(mft_lcn), 1 + record_size * 16 / cluster)], label: None, refusal: None };
         // record 0 = $MFT itself: its $DATA runs map every other record
         let mft = v.attributes(dev, 0)?;
         let data = mft.iter().filter(|a| a.kind == ATTR_DATA && a.name.is_empty()).flat_map(|a| a.runs.clone()).collect::<Vec<_>>();
@@ -204,6 +213,10 @@ impl Ntfs {
                     v.label = Some(fs::utf16(&units));
                 }
             }
+        }
+        v.refusal = v.write_refusal(dev);
+        if let Some(why) = v.refusal {
+            crate::println!("[ntfs] read-only: {}", why);
         }
         Ok(v)
     }
@@ -537,6 +550,24 @@ impl FileSystem for Ntfs {
     }
     fn label(&self) -> Option<String> {
         self.label.clone().filter(|l| !l.is_empty())
+    }
+    fn writable(&self) -> bool {
+        self.refusal.is_none()
+    }
+    fn write_file(&self, dev: &mut dyn BlockDevice, path: &str, data: &[u8]) -> Result<(), &'static str> {
+        self.w_write(dev, path, data)
+    }
+    fn append_file(&self, dev: &mut dyn BlockDevice, path: &str, data: &[u8]) -> Result<(), &'static str> {
+        self.w_append(dev, path, data)
+    }
+    fn delete_file(&self, _dev: &mut dyn BlockDevice, _path: &str) -> Result<(), &'static str> {
+        Err(self.refusal.unwrap_or(Self::not_supported()))
+    }
+    fn mkdir(&self, _dev: &mut dyn BlockDevice, _path: &str) -> Result<(), &'static str> {
+        Err(self.refusal.unwrap_or(Self::not_supported()))
+    }
+    fn rename(&self, _dev: &mut dyn BlockDevice, _from: &str, _to: &str) -> Result<(), &'static str> {
+        Err(self.refusal.unwrap_or(Self::not_supported()))
     }
 
     fn list(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<Vec<DirEntry>, &'static str> {

@@ -14,7 +14,7 @@ Setiap sistem berkas di disk itu mendapat satu mount.
 |---|---|---|---|
 | FAT12/16/32 + nama panjang | `/disk`, `/ram`, flashdisk dan kartu kecil, partisi EFI | ya | ya (berjurnal di `/disk`) |
 | **exFAT** | Kartu SDXC (64 GB ke atas), flashdisk besar | ya | **ya** |
-| **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | tidak |
+| **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | **hanya file yang sudah ada**, dalam ukurannya di disk (lihat di bawah) |
 | **ext2 / ext3 / ext4** | Partisi Linux, partisi root kartu Raspberry Pi OS | ya | **ya** (jurnal bersih, fitur dikenal) |
 | **HFS+ / HFSX** | Disk Mac sebelum APFS, disk Time Machine | ya | tidak |
 | **UDF** | DVD, Blu-ray, disk yang diformat agar terbaca semua OS | ya | tidak |
@@ -148,10 +148,26 @@ descriptor.
 2. tanpa Joliet, nama `NM` Rock Ridge;
 3. tanpa keduanya, nama ISO polos tanpa akhiran `;1`.
 
-**Kenapa NTFS baca-saja.** Penulisnya harus menjaga `$LogFile`, MFT, indeks
-B-tree folder dan update sequence array agar konsisten dengan yang
-diharapkan Windows. Satu kesalahan di situ bisa merusak Windows orang lain.
-Sebagai gantinya, salin file ke `/disk` atau ke flashdisk FAT/exFAT/ext.
+**Sejauh mana NTFS ditulis.** Penulis umum harus menjaga `$LogFile`, MFT,
+indeks B-tree folder dan update sequence array agar konsisten dengan yang
+diharapkan Windows, dan satu kesalahan di situ bisa merusak Windows orang
+lain. Karena itu Buitenzorg (`ntfs_write.rs`, sejak 2026-12-20) hanya
+**menulis ulang file yang sudah ada** -- mengganti, memendekkan atau
+menambah isi -- selama isi barunya muat di ruang yang sudah dimiliki file
+itu: di dalam rekaman MFT-nya untuk file kecil, di cluster-nya untuk file
+besar. Tidak ada cluster yang dialokasikan atau dibebaskan dan indeks folder
+tidak berubah bentuk; ukuran dan waktu file diperbarui di rekamannya dan di
+entri indeks foldernya. Membuat, menghapus, mengganti nama, membuat folder
+dan memperbesar file melewati cluster-nya ditolak dengan pesan, begitu juga
+file terkompresi, terenkripsi dan sparse.
+
+Penulisan juga ditolak untuk seluruh volume yang tidak dimatikan Windows
+dengan bersih: ditandai kotor, `$LogFile` masih dipakai (Fast Startup,
+crash) atau sedang hibernasi (`hiberfil.sys` berisi image). Disk internal
+(`/hdN`) tetap di-mount baca-saja; ini untuk disk USB. Dicek dengan ntfs-3g:
+volume yang ditulis Buitenzorg lolos `ntfsfix -n` dan Linux membaca kembali
+setiap file. Belum dicoba di disk buatan Windows sendiri. Untuk file baru,
+salin ke `/disk` atau ke flashdisk FAT/exFAT/ext.
 
 ## Untuk program
 
@@ -218,8 +234,8 @@ Penulis exFAT juga diuji dari arah sebaliknya:
    byte.
 
 Belum dikerjakan:
-- menulis NTFS dan ext4;
-- HFS+/APFS (disk Mac). Kernel Alpine tidak punya modul `hfsplus`, jadi image
-  ujinya tidak bisa dibuat dengan cara yang sama;
+- menulis NTFS di luar menulis ulang file yang sudah ada (file baru,
+  menghapus, memperbesar);
+- APFS, menulis HFS+, decmpfs (kompresi HFS+);
 - Btrfs/XFS;
 - partisi metadata UDF 2.50.
