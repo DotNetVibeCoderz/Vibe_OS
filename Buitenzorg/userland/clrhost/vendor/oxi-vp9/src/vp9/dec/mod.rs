@@ -98,7 +98,7 @@ use crate::vp9::uncompressed::UncompressedHeader;
 fn check_frame_scope(hdr: &UncompressedHeader) -> CodecResult<()> {
     // TODO(0.2.x): profiles 1-3 — 4:2:2 / 4:4:4 subsampling and 10/12-bit
     // depths (highbd transform/predictor/loop-filter variants).
-    if hdr.bit_depth != 8 || !hdr.subsampling_x || !hdr.subsampling_y {
+    if !matches!(hdr.bit_depth, 8 | 10 | 12) {
         return Err(CodecError::UnsupportedFeature(format!(
             "VP9 decode supports 8-bit 4:2:0 (profile 0); \
              got {}-bit ss_x={} ss_y={} (profile {})",

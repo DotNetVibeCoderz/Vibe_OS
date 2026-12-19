@@ -83,10 +83,13 @@ use crate::vp9::uncompressed::UncompressedHeader;
 /// buffers built by tests use the tight `stride == width`, `data.len() ==
 /// stride * height` shape; every consumer must address rows through `stride`
 /// and bound itself by `width` / `height` rather than by `data.len()`.
+/// One reconstructed sample: 8, 10 or 12 bits (profiles 0-3) in a u16.
+pub type Px = u16;
+
 #[derive(Clone)]
 pub struct PlaneBuf {
-    /// Pixel data, at least `stride * height` bytes.
-    pub data: Vec<u8>,
+    /// Pixel data, at least `stride * height` samples.
+    pub data: Vec<Px>,
     /// Row stride, `>= width`.
     pub stride: usize,
     /// Aligned width in pixels.
@@ -274,12 +277,14 @@ struct Dequant {
     uv: [[i64; 2]; 8],
 }
 
-/// `vp9_dc_quant` / `vp9_ac_quant` (8-bit).
-fn dc_q(qindex: i32) -> i64 {
-    i64::from(tables::DC_QLOOKUP[qindex.clamp(0, 255) as usize])
+/// `vp9_dc_quant` / `vp9_ac_quant` at the frame's bit depth.
+fn dc_q(qindex: i32, bd: u8) -> i64 {
+    let q = qindex.clamp(0, 255) as usize;
+    i64::from(match bd { 8 => tables::DC_QLOOKUP[q], 10 => tables::DC_QLOOKUP_10[q], _ => tables::DC_QLOOKUP_12[q] })
 }
-fn ac_q(qindex: i32) -> i64 {
-    i64::from(tables::AC_QLOOKUP[qindex.clamp(0, 255) as usize])
+fn ac_q(qindex: i32, bd: u8) -> i64 {
+    let q = qindex.clamp(0, 255) as usize;
+    i64::from(match bd { 8 => tables::AC_QLOOKUP[q], 10 => tables::AC_QLOOKUP_10[q], _ => tables::AC_QLOOKUP_12[q] })
 }
 
 /// `vp9_get_qindex`.
@@ -483,6 +488,7 @@ pub fn decode_frame(
             height,
             ss_x,
             ss_y,
+            bd: u32::from(hdr.bit_depth),
         },
     });
 
@@ -493,10 +499,11 @@ pub fn decode_frame(
     };
     for seg in 0..8 {
         let q = seg_qindex(hdr, seg);
-        dequant.y[seg][0] = dc_q(q + hdr.quant.y_dc_delta);
-        dequant.y[seg][1] = ac_q(q);
-        dequant.uv[seg][0] = dc_q(q + hdr.quant.uv_dc_delta);
-        dequant.uv[seg][1] = ac_q(q + hdr.quant.uv_ac_delta);
+        let bd = hdr.bit_depth;
+        dequant.y[seg][0] = dc_q(q + hdr.quant.y_dc_delta, bd);
+        dequant.y[seg][1] = ac_q(q, bd);
+        dequant.uv[seg][0] = dc_q(q + hdr.quant.uv_dc_delta, bd);
+        dequant.uv[seg][1] = ac_q(q + hdr.quant.uv_ac_delta, bd);
     }
 
     let y_w = mi_cols * 8;
@@ -506,7 +513,7 @@ pub fn decode_frame(
         // border (`vpx_realloc_frame_buffer`'s `VP9_DEC_BORDER_IN_PIXELS`),
         // and a transform block is allowed to *write* past the MI-aligned
         // picture into it. See [`PLANE_OVERHANG`].
-        data: vec![0u8; (w + PLANE_OVERHANG) * (h + PLANE_OVERHANG)],
+        data: vec![0 as Px; (w + PLANE_OVERHANG) * (h + PLANE_OVERHANG)],
         stride: w + PLANE_OVERHANG,
         width: w,
         height: h,
@@ -636,7 +643,7 @@ pub fn decode_frame(
             hdr.seg.abs_delta,
             &seg_lf,
         );
-        loop_filter_frame(&mut st.planes, (ss_x, ss_y), &st.mi, &lfi);
+        loop_filter_frame(&mut st.planes, (ss_x, ss_y), &st.mi, &lfi, u32::from(hdr.bit_depth));
     }
 
     Ok(DecodedFrame {
@@ -1227,6 +1234,7 @@ impl FrameState<'_> {
                 &mut plane_buf.data,
                 off,
                 plane_buf.stride,
+                u32::from(self.hdr.bit_depth),
             );
             let n = (4usize << tx) * (4usize << tx);
             self.dqcoeff[..n].fill(0);
@@ -1299,6 +1307,7 @@ impl FrameState<'_> {
                 edge_slow_y,
                 plane_buf.width,
                 plane_buf.height,
+                u32::from(self.hdr.bit_depth),
             );
         }
 
@@ -1335,6 +1344,7 @@ impl FrameState<'_> {
                     &mut plane_buf.data,
                     off,
                     plane_buf.stride,
+                    u32::from(self.hdr.bit_depth),
                 );
                 // Clear the used coefficients (libvpx zeroes eob-dependent
                 // spans; clearing the whole tx block is equivalent).
@@ -1396,6 +1406,7 @@ impl FrameState<'_> {
             nb_tbl,
             &mut self.dqcoeff,
             self.counts.as_deref_mut(),
+            self.hdr.bit_depth,
         );
 
         // Context update with edge truncation (get_ctx_shift semantics: the
@@ -1506,7 +1517,14 @@ fn decode_coefs(
     nb_tbl: &[i16],
     dqcoeff: &mut [i64],
     mut counts: Option<&mut FrameCounts>,
+    bd: u8,
 ) -> usize {
+    // cat6 carries 14 + (bd - 8) extra bits (vp9_cat6_prob_high12)
+    let cat6: &[u8] = match bd {
+        8 => &tables::CAT6_PROB,
+        10 => &tables::CAT6_PROB_HIGH12[2..],
+        _ => &tables::CAT6_PROB_HIGH12[..],
+    };
     let max_eob = 16usize << (tx << 1);
     let coef_probs = &probs.coef[tx][plane_type][ref_idx];
     let band_translate: &[u8] = if tx == 0 {
@@ -1566,7 +1584,7 @@ fn decode_coefs(
                     token_cache[scan_tbl[c] as usize] = 5;
                     let val: i64 = if r.read_bool(p[5]) {
                         if r.read_bool(p[7]) {
-                            67 + read_coeff(r, &tables::CAT6_PROB)
+                            67 + read_coeff(r, cat6)
                         } else {
                             35 + read_coeff(r, &tables::CAT5_PROB)
                         }
@@ -1602,7 +1620,8 @@ fn decode_coefs(
 
         // Sign; store with libvpx's (tran_low_t) int16 truncation.
         let signed = if r.read_bool(128) { -v } else { v };
-        dqcoeff[scan_tbl[c] as usize] = i64::from(signed as i16);
+        // (tran_low_t is int32 in a high-bit-depth decode)
+        dqcoeff[scan_tbl[c] as usize] = if bd == 8 { i64::from(signed as i16) } else { i64::from(signed as i32) };
         c += 1;
         ctx = coef_context(nb_tbl, &token_cache, c);
         dqv = dq[1];

@@ -39,6 +39,12 @@ CLIPS = [
                    '-f', 'lavfi', '-i', CHORD, '-t', '5', '-c:v', 'libvpx-vp9', '-b:v', '250k', '-auto-alt-ref', '1',
                    '-lag-in-frames', '16', '-g', '60', '-c:a', 'libopus', '-b:a', '32k',
                    '-metadata', 'title=Embun Pagi', '-shortest', '-f', 'webm']),
+    # VP9 profile 3: 10-bit 4:4:4 (what the decoder's high-bit-depth path is checked on)
+    ('tunas.web', ['-f', 'lavfi', '-i', 'sierpinski=s=240x136:rate=12:type=carpet,'
+                   'colorchannelmixer=rr=0.30:gg=0.75:bb=0.40,format=yuv444p10le',
+                   '-f', 'lavfi', '-i', CHORD, '-t', '4', '-c:v', 'libvpx-vp9', '-b:v', '200k', '-auto-alt-ref', '1',
+                   '-lag-in-frames', '16', '-g', '48', '-c:a', 'libopus', '-b:a', '32k',
+                   '-metadata', 'title=Tunas 10-bit', '-shortest', '-f', 'webm']),
 ]
 
 os.makedirs(OUT, exist_ok=True)

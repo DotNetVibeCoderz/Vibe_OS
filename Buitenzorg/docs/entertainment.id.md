@@ -79,17 +79,20 @@ berkas Matroska / WebM dan MP4 / QuickTime: gambar **VP8** (port decoder
 referensi RFC 6386, bit-exact dengan ffmpeg) atau Motion JPEG, dan suara Opus,
 Vorbis, MP3 atau PCM. Dua klip orisinal ada di setiap image:
 `/disk/KEBUN.WEB` (VP8 + Opus) dan `/disk/SENJA.MP4` (Motion JPEG + MP3),
-ditambah `/disk/EMBUN.WEB` (**VP9** + Opus). VP9 profil 0 (8-bit 4:2:0)
-didekode sejak 2026-12-16 oleh port libvpx milik oximedia-codec, yang
-di-vendor di `userland/clrhost/vendor/oxi-vp9`. Hasilnya bit-exact dengan
-ffmpeg/libvpx, termasuk frame ALTREF tersembunyi dan tile.
+ditambah `/disk/EMBUN.WEB` (**VP9** + Opus) dan `/disk/TUNAS.WEB` (VP9
+profil 3: 10-bit 4:4:4 + Opus). Keempat profil VP9 didekode: 8, 10 dan 12 bit
+dengan chroma 4:2:0, 4:2:2, 4:4:0 atau 4:4:4. Profil 0 sejak 2026-12-16 dan
+profil 1-3 sejak 2026-12-19. Dekodernya port libvpx milik oximedia-codec, yang
+di-vendor di `userland/clrhost/vendor/oxi-vp9` ditambah patch kedalaman bit
+tinggi milik Buitenzorg (`highbd.patch`). Hasilnya bit-exact dengan
+ffmpeg/libvpx, termasuk frame ALTREF tersembunyi dan tile. Frame 10/12-bit
+dibulatkan ke 8 bit untuk ditampilkan.
 
 Yang dikenali tetapi dilaporkan tidak didekode:
 
 - H.264 dan AAC (terikat paten);
 - H.265;
 - AV1;
-- VP9 profil 1-3;
 - VP9 dengan segmentasi antar-frame atau penskalaan referensi.
 FAT memakai nama 8.3: berkas WebM bernama `NAMA.WEB`.
 

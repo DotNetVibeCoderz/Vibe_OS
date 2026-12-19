@@ -8,8 +8,13 @@ Takes src/vp9/dec/* (the libvpx port), uncompressed.rs, superframe.rs, mv.rs;
 drops every #[cfg(test)] item and the test-only bool encoder; std:: -> core::;
 oximedia_io::BitReader -> a local MSB-first reader; a thiserror-free CodecError.
 The decoder wrapper (src/lib.rs) is ours.
+
+Then applies vendor/oxi-vp9/highbd.patch, Buitenzorg's profile 1-3 work on the
+libvpx port (u16 samples, bit depth through prediction / transforms / motion
+compensation / loop filter, 10/12-bit dequant and cat6 tables). Regenerate the
+patch with `git diff --relative -- src/vp9 > highbd.patch` in that folder.
 """
-import os, re, sys, shutil
+import os, re, sys, shutil, subprocess
 
 src = sys.argv[1]
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,3 +91,9 @@ for f in files:
     with open(dst, "w", encoding="utf-8", newline="\n") as h:
         h.write(convert(text, rel))
 print(len(files), "files ->", srcout)
+
+patch = os.path.join(out, "highbd.patch")
+if os.path.exists(patch):
+    prefix = subprocess.run(["git", "rev-parse", "--show-prefix"], cwd=out, capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run(["git", "apply", "--directory=" + prefix.rstrip("/"), patch], cwd=out, check=True)
+    print("applied", patch)

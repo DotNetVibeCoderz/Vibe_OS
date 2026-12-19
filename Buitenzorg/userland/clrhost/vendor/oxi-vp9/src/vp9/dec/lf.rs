@@ -14,7 +14,7 @@
 use crate::prelude::*;
 
 
-use super::recon::{FrameMi, MiInfo, PlaneBuf};
+use super::recon::{FrameMi, MiInfo, PlaneBuf, Px};
 use super::tables;
 use super::tables_inter;
 
@@ -211,70 +211,72 @@ impl MiGrid for FrameMi {
 }
 
 #[inline]
-fn schar_clamp(t: i32) -> i32 {
-    t.clamp(-128, 127)
+fn schar_clamp<const BD: u32>(t: i32) -> i32 {
+    // signed_char_clamp_high: the signed range scaled to the bit depth
+    t.clamp(-(128 << (BD - 8)), (128 << (BD - 8)) - 1)
 }
 
 #[inline]
-fn round2(v: u32, n: u32) -> u8 {
-    ((v + (1 << (n - 1))) >> n) as u8
+fn round2(v: u32, n: u32) -> Px {
+    ((v + (1 << (n - 1))) >> n) as Px
 }
 
 #[inline]
-fn ad(a: u8, b: u8) -> i32 {
+fn ad(a: Px, b: Px) -> i32 {
     (i32::from(a) - i32::from(b)).abs()
 }
 
 /// `filter_mask` (vpx_dsp/loopfilter.c): true = apply filter.
 #[inline]
 #[allow(clippy::too_many_arguments)]
-fn filter_mask(
+fn filter_mask<const BD: u32>(
     limit: u8,
     blimit: u8,
-    p3: u8,
-    p2: u8,
-    p1: u8,
-    p0: u8,
-    q0: u8,
-    q1: u8,
-    q2: u8,
-    q3: u8,
+    p3: Px,
+    p2: Px,
+    p1: Px,
+    p0: Px,
+    q0: Px,
+    q1: Px,
+    q2: Px,
+    q3: Px,
 ) -> bool {
-    let l = i32::from(limit);
+    let l = i32::from(limit) << (BD - 8);
     let mut fail = ad(p3, p2) > l;
     fail |= ad(p2, p1) > l;
     fail |= ad(p1, p0) > l;
     fail |= ad(q1, q0) > l;
     fail |= ad(q2, q1) > l;
     fail |= ad(q3, q2) > l;
-    fail |= ad(p0, q0) * 2 + ad(p1, q1) / 2 > i32::from(blimit);
+    fail |= ad(p0, q0) * 2 + ad(p1, q1) / 2 > (i32::from(blimit) << (BD - 8));
     !fail
 }
 
 /// `flat_mask4` with thresh 1.
 #[inline]
 #[allow(clippy::too_many_arguments)]
-fn flat_mask4(p3: u8, p2: u8, p1: u8, p0: u8, q0: u8, q1: u8, q2: u8, q3: u8) -> bool {
-    let mut fail = ad(p1, p0) > 1;
-    fail |= ad(q1, q0) > 1;
-    fail |= ad(p2, p0) > 1;
-    fail |= ad(q2, q0) > 1;
-    fail |= ad(p3, p0) > 1;
-    fail |= ad(q3, q0) > 1;
+fn flat_mask4<const BD: u32>(p3: Px, p2: Px, p1: Px, p0: Px, q0: Px, q1: Px, q2: Px, q3: Px) -> bool {
+    let one = 1 << (BD - 8);
+    let mut fail = ad(p1, p0) > one;
+    fail |= ad(q1, q0) > one;
+    fail |= ad(p2, p0) > one;
+    fail |= ad(q2, q0) > one;
+    fail |= ad(p3, p0) > one;
+    fail |= ad(q3, q0) > one;
     !fail
 }
 
 /// `hev_mask`.
 #[inline]
-fn hev_mask(thresh: u8, p1: u8, p0: u8, q0: u8, q1: u8) -> bool {
-    let t = i32::from(thresh);
+fn hev_mask<const BD: u32>(thresh: u8, p1: Px, p0: Px, q0: Px, q1: Px) -> bool {
+    let t = i32::from(thresh) << (BD - 8);
     i32::from(p1).abs_diff(i32::from(p0)) as i32 > t
         || i32::from(q1).abs_diff(i32::from(q0)) as i32 > t
 }
 
 /// `filter4` on four pixels addressed via (buf, idx, step).
 #[inline]
-fn filter4(buf: &mut [u8], pos: usize, step: usize, mask: bool, thresh: u8) {
+fn filter4<const BD: u32>(buf: &mut [Px], pos: usize, step: usize, mask: bool, thresh: u8) {
     if !mask {
         return;
     }
@@ -283,39 +285,39 @@ fn filter4(buf: &mut [u8], pos: usize, step: usize, mask: bool, thresh: u8) {
     let iq0 = pos;
     let iq1 = pos + step;
 
-    let hev = hev_mask(thresh, buf[ip1], buf[ip0], buf[iq0], buf[iq1]);
+    let hev = hev_mask::<BD>(thresh, buf[ip1], buf[ip0], buf[iq0], buf[iq1]);
     // The reference XORs with 0x80 to reinterpret pixels as signed chars;
     // subtracting 128 is the same conversion.
-    let ps1 = i32::from(buf[ip1]) - 128;
-    let ps0 = i32::from(buf[ip0]) - 128;
-    let qs0 = i32::from(buf[iq0]) - 128;
-    let qs1 = i32::from(buf[iq1]) - 128;
+    let ps1 = i32::from(buf[ip1]) - (128 << (BD - 8));
+    let ps0 = i32::from(buf[ip0]) - (128 << (BD - 8));
+    let qs0 = i32::from(buf[iq0]) - (128 << (BD - 8));
+    let qs1 = i32::from(buf[iq1]) - (128 << (BD - 8));
 
     // add outer taps if we have high edge variance
-    let mut filter = if hev { schar_clamp(ps1 - qs1) } else { 0 };
+    let mut filter = if hev { schar_clamp::<BD>(ps1 - qs1) } else { 0 };
     // inner taps
-    filter = schar_clamp(filter + 3 * (qs0 - ps0));
+    filter = schar_clamp::<BD>(filter + 3 * (qs0 - ps0));
 
-    let filter1 = schar_clamp(filter + 4) >> 3;
-    let filter2 = schar_clamp(filter + 3) >> 3;
+    let filter1 = schar_clamp::<BD>(filter + 4) >> 3;
+    let filter2 = schar_clamp::<BD>(filter + 3) >> 3;
 
-    buf[iq0] = (schar_clamp(qs0 - filter1) + 128) as u8;
-    buf[ip0] = (schar_clamp(ps0 + filter2) + 128) as u8;
+    buf[iq0] = (schar_clamp::<BD>(qs0 - filter1) + (128 << (BD - 8))) as Px;
+    buf[ip0] = (schar_clamp::<BD>(ps0 + filter2) + (128 << (BD - 8))) as Px;
 
     // outer tap adjustments
     let filter = if hev { 0 } else { (filter1 + 1) >> 1 };
-    buf[iq1] = (schar_clamp(qs1 - filter) + 128) as u8;
-    buf[ip1] = (schar_clamp(ps1 + filter) + 128) as u8;
+    buf[iq1] = (schar_clamp::<BD>(qs1 - filter) + (128 << (BD - 8))) as Px;
+    buf[ip1] = (schar_clamp::<BD>(ps1 + filter) + (128 << (BD - 8))) as Px;
 }
 
 /// `filter8`.
 #[inline]
-fn filter8(buf: &mut [u8], pos: usize, step: usize, mask: bool, thresh: u8, flat: bool) {
+fn filter8<const BD: u32>(buf: &mut [Px], pos: usize, step: usize, mask: bool, thresh: u8, flat: bool) {
     if flat && mask {
         let g = |i: i32| u32::from(buf[(pos as i64 + i64::from(i) * step as i64) as usize]);
         let (p3, p2, p1, p0) = (g(-4), g(-3), g(-2), g(-1));
         let (q0, q1, q2, q3) = (g(0), g(1), g(2), g(3));
-        let mut s = |i: i32, v: u8| {
+        let mut s = |i: i32, v: Px| {
             buf[(pos as i64 + i64::from(i) * step as i64) as usize] = v;
         };
         s(-3, round2(p3 + p3 + p3 + 2 * p2 + p1 + p0 + q0, 3));
@@ -325,14 +327,14 @@ fn filter8(buf: &mut [u8], pos: usize, step: usize, mask: bool, thresh: u8, flat
         s(1, round2(p1 + p0 + q0 + 2 * q1 + q2 + q3 + q3, 3));
         s(2, round2(p0 + q0 + q1 + 2 * q2 + q3 + q3 + q3, 3));
     } else {
-        filter4(buf, pos, step, mask, thresh);
+        filter4::<BD>(buf, pos, step, mask, thresh);
     }
 }
 
 /// `filter16` (15-tap wide filter).
 #[inline]
-fn filter16(
-    buf: &mut [u8],
+fn filter16<const BD: u32>(
+    buf: &mut [Px],
     pos: usize,
     step: usize,
     mask: bool,
@@ -346,7 +348,7 @@ fn filter16(
         let (p3, p2, p1, p0) = (g(-4), g(-3), g(-2), g(-1));
         let (q0, q1, q2, q3) = (g(0), g(1), g(2), g(3));
         let (q4, q5, q6, q7) = (g(4), g(5), g(6), g(7));
-        let mut out = [0u8; 14];
+        let mut out = [0 as Px; 14];
         out[0] = round2(p7 * 7 + p6 * 2 + p5 + p4 + p3 + p2 + p1 + p0 + q0, 4);
         out[1] = round2(p7 * 6 + p6 + p5 * 2 + p4 + p3 + p2 + p1 + p0 + q0 + q1, 4);
         out[2] = round2(
@@ -391,19 +393,19 @@ fn filter16(
         );
         out[12] = round2(p1 + p0 + q0 + q1 + q2 + q3 + q4 + q5 * 2 + q6 + q7 * 6, 4);
         out[13] = round2(p0 + q0 + q1 + q2 + q3 + q4 + q5 + q6 * 2 + q7 * 7, 4);
-        let s = |b: &mut [u8], i: i32, v: u8| {
+        let s = |b: &mut [Px], i: i32, v: Px| {
             b[(pos as i64 + i64::from(i) * step as i64) as usize] = v;
         };
         for (k, i) in (-7..=6).enumerate() {
             s(buf, i, out[k]);
         }
     } else {
-        filter8(buf, pos, step, mask, thresh, flat);
+        filter8::<BD>(buf, pos, step, mask, thresh, flat);
     }
 }
 
 /// One 8-pixel-wide horizontal edge with the given kernel size.
-fn lpf_horizontal(buf: &mut [u8], pos: usize, pitch: usize, t: &LfThresh, size: u8, count: usize) {
+fn lpf_horizontal<const BD: u32>(buf: &mut [Px], pos: usize, pitch: usize, t: &LfThresh, size: u8, count: usize) {
     for i in 0..8 * count {
         let s = pos + i;
         let (p3, p2, p1, p0) = (
@@ -418,16 +420,16 @@ fn lpf_horizontal(buf: &mut [u8], pos: usize, pitch: usize, t: &LfThresh, size: 
             buf[s + 2 * pitch],
             buf[s + 3 * pitch],
         );
-        let mask = filter_mask(t.lim, t.mblim, p3, p2, p1, p0, q0, q1, q2, q3);
+        let mask = filter_mask::<BD>(t.lim, t.mblim, p3, p2, p1, p0, q0, q1, q2, q3);
         match size {
-            4 => filter4(buf, s, pitch, mask, t.hev_thr),
+            4 => filter4::<BD>(buf, s, pitch, mask, t.hev_thr),
             8 => {
-                let flat = flat_mask4(p3, p2, p1, p0, q0, q1, q2, q3);
-                filter8(buf, s, pitch, mask, t.hev_thr, flat);
+                let flat = flat_mask4::<BD>(p3, p2, p1, p0, q0, q1, q2, q3);
+                filter8::<BD>(buf, s, pitch, mask, t.hev_thr, flat);
             }
             _ => {
-                let flat = flat_mask4(p3, p2, p1, p0, q0, q1, q2, q3);
-                let flat2 = flat_mask5(
+                let flat = flat_mask4::<BD>(p3, p2, p1, p0, q0, q1, q2, q3);
+                let flat2 = flat_mask5::<BD>(
                     buf[s - 8 * pitch],
                     buf[s - 7 * pitch],
                     buf[s - 6 * pitch],
@@ -439,29 +441,29 @@ fn lpf_horizontal(buf: &mut [u8], pos: usize, pitch: usize, t: &LfThresh, size: 
                     buf[s + 6 * pitch],
                     buf[s + 7 * pitch],
                 );
-                filter16(buf, s, pitch, mask, t.hev_thr, flat, flat2);
+                filter16::<BD>(buf, s, pitch, mask, t.hev_thr, flat, flat2);
             }
         }
     }
 }
 
 /// One 8-pixel-tall vertical edge (`count` rows for the 16-wide kernel).
-fn lpf_vertical(buf: &mut [u8], pos: usize, pitch: usize, t: &LfThresh, size: u8, count: usize) {
+fn lpf_vertical<const BD: u32>(buf: &mut [Px], pos: usize, pitch: usize, t: &LfThresh, size: u8, count: usize) {
     let rows = if size == 16 { count } else { 8 };
     for i in 0..rows {
         let s = pos + i * pitch;
         let (p3, p2, p1, p0) = (buf[s - 4], buf[s - 3], buf[s - 2], buf[s - 1]);
         let (q0, q1, q2, q3) = (buf[s], buf[s + 1], buf[s + 2], buf[s + 3]);
-        let mask = filter_mask(t.lim, t.mblim, p3, p2, p1, p0, q0, q1, q2, q3);
+        let mask = filter_mask::<BD>(t.lim, t.mblim, p3, p2, p1, p0, q0, q1, q2, q3);
         match size {
-            4 => filter4(buf, s, 1, mask, t.hev_thr),
+            4 => filter4::<BD>(buf, s, 1, mask, t.hev_thr),
             8 => {
-                let flat = flat_mask4(p3, p2, p1, p0, q0, q1, q2, q3);
-                filter8(buf, s, 1, mask, t.hev_thr, flat);
+                let flat = flat_mask4::<BD>(p3, p2, p1, p0, q0, q1, q2, q3);
+                filter8::<BD>(buf, s, 1, mask, t.hev_thr, flat);
             }
             _ => {
-                let flat = flat_mask4(p3, p2, p1, p0, q0, q1, q2, q3);
-                let flat2 = flat_mask5(
+                let flat = flat_mask4::<BD>(p3, p2, p1, p0, q0, q1, q2, q3);
+                let flat2 = flat_mask5::<BD>(
                     buf[s - 8],
                     buf[s - 7],
                     buf[s - 6],
@@ -473,7 +475,7 @@ fn lpf_vertical(buf: &mut [u8], pos: usize, pitch: usize, t: &LfThresh, size: u8
                     buf[s + 6],
                     buf[s + 7],
                 );
-                filter16(buf, s, 1, mask, t.hev_thr, flat, flat2);
+                filter16::<BD>(buf, s, 1, mask, t.hev_thr, flat, flat2);
             }
         }
     }
@@ -483,25 +485,25 @@ fn lpf_vertical(buf: &mut [u8], pos: usize, pitch: usize, t: &LfThresh, size: u8
 /// ring p7..p4 / q4..q7 plays the role of p4..p1 / q1..q4).
 #[inline]
 #[allow(clippy::too_many_arguments)]
-fn flat_mask5(
-    p4: u8,
-    p3: u8,
-    p2: u8,
-    p1: u8,
-    p0: u8,
-    q0: u8,
-    q1: u8,
-    q2: u8,
-    q3: u8,
-    q4: u8,
+fn flat_mask5<const BD: u32>(
+    p4: Px,
+    p3: Px,
+    p2: Px,
+    p1: Px,
+    p0: Px,
+    q0: Px,
+    q1: Px,
+    q2: Px,
+    q3: Px,
+    q4: Px,
 ) -> bool {
-    let flat4 = flat_mask4(p3, p2, p1, p0, q0, q1, q2, q3);
-    flat4 && ad(p4, p0) <= 1 && ad(q4, q0) <= 1
+    let flat4 = flat_mask4::<BD>(p3, p2, p1, p0, q0, q1, q2, q3);
+    flat4 && ad(p4, p0) <= (1 << (BD - 8)) && ad(q4, q0) <= (1 << (BD - 8))
 }
 
 /// `filter_selectively_vert` (non-dual path used by the non420 filter).
-fn filter_selectively_vert(
-    buf: &mut [u8],
+fn filter_selectively_vert<const BD: u32>(
+    buf: &mut [Px],
     row_pos: usize,
     pitch: usize,
     mut mask_16x16: u32,
@@ -518,15 +520,15 @@ fn filter_selectively_vert(
         let t = &lfi.thr[lfl[li] as usize];
         if mask & 1 != 0 {
             if mask_16x16 & 1 != 0 {
-                lpf_vertical(buf, s, pitch, t, 16, 8);
+                lpf_vertical::<BD>(buf, s, pitch, t, 16, 8);
             } else if mask_8x8 & 1 != 0 {
-                lpf_vertical(buf, s, pitch, t, 8, 8);
+                lpf_vertical::<BD>(buf, s, pitch, t, 8, 8);
             } else if mask_4x4 & 1 != 0 {
-                lpf_vertical(buf, s, pitch, t, 4, 8);
+                lpf_vertical::<BD>(buf, s, pitch, t, 4, 8);
             }
         }
         if mask_4x4_int & 1 != 0 {
-            lpf_vertical(buf, s + 4, pitch, t, 4, 8);
+            lpf_vertical::<BD>(buf, s + 4, pitch, t, 4, 8);
         }
         s += 8;
         li += 1;
@@ -539,8 +541,8 @@ fn filter_selectively_vert(
 }
 
 /// `filter_selectively_horiz`, including the shared-threshold 16-wide dual.
-fn filter_selectively_horiz(
-    buf: &mut [u8],
+fn filter_selectively_horiz<const BD: u32>(
+    buf: &mut [Px],
     row_pos: usize,
     pitch: usize,
     mut mask_16x16: u32,
@@ -560,57 +562,57 @@ fn filter_selectively_horiz(
             if mask_16x16 & 1 != 0 {
                 if mask_16x16 & 3 == 3 {
                     // 16-wide with the FIRST block's thresholds (dual).
-                    lpf_horizontal(buf, s, pitch, lfi, 16, 2);
+                    lpf_horizontal::<BD>(buf, s, pitch, lfi, 16, 2);
                     count = 2;
                 } else {
-                    lpf_horizontal(buf, s, pitch, lfi, 16, 1);
+                    lpf_horizontal::<BD>(buf, s, pitch, lfi, 16, 1);
                 }
             } else if mask_8x8 & 1 != 0 {
                 if mask_8x8 & 3 == 3 {
                     let lfin = &lfi_info.thr[lfl[li + 1] as usize];
-                    lpf_horizontal(buf, s, pitch, lfi, 8, 1);
-                    lpf_horizontal(buf, s + 8, pitch, lfin, 8, 1);
+                    lpf_horizontal::<BD>(buf, s, pitch, lfi, 8, 1);
+                    lpf_horizontal::<BD>(buf, s + 8, pitch, lfin, 8, 1);
                     if mask_4x4_int & 3 == 3 {
-                        lpf_horizontal(buf, s + 4 * pitch, pitch, lfi, 4, 1);
-                        lpf_horizontal(buf, s + 8 + 4 * pitch, pitch, lfin, 4, 1);
+                        lpf_horizontal::<BD>(buf, s + 4 * pitch, pitch, lfi, 4, 1);
+                        lpf_horizontal::<BD>(buf, s + 8 + 4 * pitch, pitch, lfin, 4, 1);
                     } else {
                         if mask_4x4_int & 1 != 0 {
-                            lpf_horizontal(buf, s + 4 * pitch, pitch, lfi, 4, 1);
+                            lpf_horizontal::<BD>(buf, s + 4 * pitch, pitch, lfi, 4, 1);
                         } else if mask_4x4_int & 2 != 0 {
-                            lpf_horizontal(buf, s + 8 + 4 * pitch, pitch, lfin, 4, 1);
+                            lpf_horizontal::<BD>(buf, s + 8 + 4 * pitch, pitch, lfin, 4, 1);
                         }
                     }
                     count = 2;
                 } else {
-                    lpf_horizontal(buf, s, pitch, lfi, 8, 1);
+                    lpf_horizontal::<BD>(buf, s, pitch, lfi, 8, 1);
                     if mask_4x4_int & 1 != 0 {
-                        lpf_horizontal(buf, s + 4 * pitch, pitch, lfi, 4, 1);
+                        lpf_horizontal::<BD>(buf, s + 4 * pitch, pitch, lfi, 4, 1);
                     }
                 }
             } else if mask_4x4 & 1 != 0 {
                 if mask_4x4 & 3 == 3 {
                     let lfin = &lfi_info.thr[lfl[li + 1] as usize];
-                    lpf_horizontal(buf, s, pitch, lfi, 4, 1);
-                    lpf_horizontal(buf, s + 8, pitch, lfin, 4, 1);
+                    lpf_horizontal::<BD>(buf, s, pitch, lfi, 4, 1);
+                    lpf_horizontal::<BD>(buf, s + 8, pitch, lfin, 4, 1);
                     if mask_4x4_int & 3 == 3 {
-                        lpf_horizontal(buf, s + 4 * pitch, pitch, lfi, 4, 1);
-                        lpf_horizontal(buf, s + 8 + 4 * pitch, pitch, lfin, 4, 1);
+                        lpf_horizontal::<BD>(buf, s + 4 * pitch, pitch, lfi, 4, 1);
+                        lpf_horizontal::<BD>(buf, s + 8 + 4 * pitch, pitch, lfin, 4, 1);
                     } else {
                         if mask_4x4_int & 1 != 0 {
-                            lpf_horizontal(buf, s + 4 * pitch, pitch, lfi, 4, 1);
+                            lpf_horizontal::<BD>(buf, s + 4 * pitch, pitch, lfi, 4, 1);
                         } else if mask_4x4_int & 2 != 0 {
-                            lpf_horizontal(buf, s + 8 + 4 * pitch, pitch, lfin, 4, 1);
+                            lpf_horizontal::<BD>(buf, s + 8 + 4 * pitch, pitch, lfin, 4, 1);
                         }
                     }
                     count = 2;
                 } else {
-                    lpf_horizontal(buf, s, pitch, lfi, 4, 1);
+                    lpf_horizontal::<BD>(buf, s, pitch, lfi, 4, 1);
                     if mask_4x4_int & 1 != 0 {
-                        lpf_horizontal(buf, s + 4 * pitch, pitch, lfi, 4, 1);
+                        lpf_horizontal::<BD>(buf, s + 4 * pitch, pitch, lfi, 4, 1);
                     }
                 }
             } else {
-                lpf_horizontal(buf, s + 4 * pitch, pitch, lfi, 4, 1);
+                lpf_horizontal::<BD>(buf, s + 4 * pitch, pitch, lfi, 4, 1);
             }
         }
         s += 8 * count;
@@ -624,7 +626,7 @@ fn filter_selectively_horiz(
 }
 
 /// `vp9_filter_block_plane_non420` for one 64x64 superblock of one plane.
-fn filter_block_plane<M: MiGrid>(
+fn filter_block_plane<const BD: u32, M: MiGrid>(
     plane: &mut PlaneBuf,
     ss_x: usize,
     ss_y: usize,
@@ -755,7 +757,7 @@ fn filter_block_plane<M: MiGrid>(
         // Disable filtering on the leftmost column.
         let border_mask: u32 = if mi_col == 0 { !1u32 } else { !0u32 };
         let row_pos = sb_off + (r >> ss_y) * 8 * stride;
-        filter_selectively_vert(
+        filter_selectively_vert::<BD>(
             &mut plane.data,
             row_pos,
             stride,
@@ -789,7 +791,7 @@ fn filter_block_plane<M: MiGrid>(
             m4 = mask_4x4[r];
         }
         let row_pos = sb_off + (r >> ss_y) * 8 * stride;
-        filter_selectively_horiz(
+        filter_selectively_horiz::<BD>(
             &mut plane.data,
             row_pos,
             stride,
@@ -812,6 +814,21 @@ pub fn loop_filter_frame(
     subsampling: (usize, usize),
     mi: &FrameMi,
     lfi: &LoopFilterInfo,
+    bd: u32,
+) {
+    // highbd: thresholds and the signed range scale by 1 << (bd - 8)
+    match bd {
+        8 => loop_filter_frame_bd::<8>(planes, subsampling, mi, lfi),
+        10 => loop_filter_frame_bd::<10>(planes, subsampling, mi, lfi),
+        _ => loop_filter_frame_bd::<12>(planes, subsampling, mi, lfi),
+    }
+}
+
+fn loop_filter_frame_bd<const BD: u32>(
+    planes: &mut [PlaneBuf; 3],
+    subsampling: (usize, usize),
+    mi: &FrameMi,
+    lfi: &LoopFilterInfo,
 ) {
     let (ss_x, ss_y) = subsampling;
     let mut mi_row = 0;
@@ -820,7 +837,7 @@ pub fn loop_filter_frame(
         while mi_col < mi.cols {
             for (p, plane) in planes.iter_mut().enumerate() {
                 let (px, py) = if p == 0 { (0, 0) } else { (ss_x, ss_y) };
-                filter_block_plane(plane, px, py, mi, mi_row, mi_col, lfi);
+                filter_block_plane::<BD, _>(plane, px, py, mi, mi_row, mi_col, lfi);
             }
             mi_col += 8;
         }

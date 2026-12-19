@@ -79,22 +79,24 @@ const EXTEND_MODES: [u8; 10] = [
     NEED_LEFT | NEED_ABOVE, // TM
 ];
 
+use super::recon::Px;
+
 #[inline]
-fn avg2(a: u8, b: u8) -> u8 {
-    ((u16::from(a) + u16::from(b) + 1) >> 1) as u8
+fn avg2(a: Px, b: Px) -> Px {
+    ((u32::from(a) + u32::from(b) + 1) >> 1) as Px
 }
 
 #[inline]
-fn avg3(a: u8, b: u8, c: u8) -> u8 {
-    ((u16::from(a) + 2 * u16::from(b) + u16::from(c) + 2) >> 2) as u8
+fn avg3(a: Px, b: Px, c: Px) -> Px {
+    ((u32::from(a) + 2 * u32::from(b) + u32::from(c) + 2) >> 2) as Px
 }
 
 /// Neighbor data for one tx block: `corner` = `above_row[-1]`,
 /// `above[0..2*bs]`, `left[0..bs]`.
 struct Border {
-    corner: u8,
-    above: [u8; 64],
-    left: [u8; 32],
+    corner: Px,
+    above: [Px; 64],
+    left: [Px; 32],
 }
 
 /// Builds the above/left borders exactly as libvpx `build_intra_predictors`.
@@ -109,7 +111,7 @@ struct Border {
 /// * `frame_w` / `frame_h`: plane dimensions of the MI-aligned frame
 ///   (libvpx `cur_buf->y_width` is the 8-aligned width).
 fn build_border(
-    buf: &[u8],
+    buf: &[Px],
     stride: usize,
     x0: usize,
     y0: usize,
@@ -122,9 +124,12 @@ fn build_border(
     edge_slow_y: bool,
     frame_w: usize,
     frame_h: usize,
+    bd: u32,
 ) -> Border {
+    // 127 / 128 / 129 at 8 bits: the mid value and one either side
+    let base: Px = 1 << (bd - 1);
     let mut b = Border {
-        corner: 129,
+        corner: base + 1,
         above: [0; 64],
         left: [0; 32],
     };
@@ -155,7 +160,7 @@ fn build_border(
                 }
             }
         } else {
-            b.left[..bs].fill(129);
+            b.left[..bs].fill(base + 1);
         }
     }
 
@@ -175,10 +180,10 @@ fn build_border(
             } else {
                 b.above[..bs].copy_from_slice(&buf[a..a + bs]);
             }
-            b.corner = if left_available { buf[a - 1] } else { 129 };
+            b.corner = if left_available { buf[a - 1] } else { base + 1 };
         } else {
-            b.above[..bs].fill(127);
-            b.corner = 127;
+            b.above[..bs].fill(base - 1);
+            b.corner = base - 1;
         }
     }
 
@@ -212,7 +217,7 @@ fn build_border(
                     let last = b.above[r - 1];
                     b.above[r..2 * bs].fill(last);
                 }
-                b.corner = if left_available { buf[a - 1] } else { 129 };
+                b.corner = if left_available { buf[a - 1] } else { base + 1 };
             } else {
                 // Fast path: the libvpx aliasing branches read the same
                 // pixels this copy captures (predictors only touch
@@ -224,11 +229,11 @@ fn build_border(
                     let last = b.above[bs - 1];
                     b.above[bs..2 * bs].fill(last);
                 }
-                b.corner = if left_available { buf[a - 1] } else { 129 };
+                b.corner = if left_available { buf[a - 1] } else { base + 1 };
             }
         } else {
-            b.above[..2 * bs].fill(127);
-            b.corner = 127;
+            b.above[..2 * bs].fill(base - 1);
+            b.corner = base - 1;
         }
     }
 
@@ -238,7 +243,7 @@ fn build_border(
 /// Predicts one intra tx block in place (`vp9_predict_intra_block` +
 /// `build_intra_predictors` + kernel dispatch).
 pub fn predict_intra(
-    buf: &mut [u8],
+    buf: &mut [Px],
     stride: usize,
     x0: usize,
     y0: usize,
@@ -251,6 +256,7 @@ pub fn predict_intra(
     edge_slow_y: bool,
     frame_w: usize,
     frame_h: usize,
+    bd: u32,
 ) {
     let border = build_border(
         buf,
@@ -266,21 +272,22 @@ pub fn predict_intra(
         edge_slow_y,
         frame_w,
         frame_h,
+        bd,
     );
     let o = y0 * stride + x0;
     let (corner, above, left) = (border.corner, &border.above, &border.left);
 
     match mode {
         PredMode::Dc => match (left_available, up_available) {
-            (false, false) => fill_block(buf, o, stride, bs, 128),
+            (false, false) => fill_block(buf, o, stride, bs, 1 << (bd - 1)),
             (false, true) => {
                 let sum: u32 = above[..bs].iter().map(|&v| u32::from(v)).sum();
-                let dc = ((sum + (bs as u32 >> 1)) / bs as u32) as u8;
+                let dc = ((sum + (bs as u32 >> 1)) / bs as u32) as Px;
                 fill_block(buf, o, stride, bs, dc);
             }
             (true, false) => {
                 let sum: u32 = left[..bs].iter().map(|&v| u32::from(v)).sum();
-                let dc = ((sum + (bs as u32 >> 1)) / bs as u32) as u8;
+                let dc = ((sum + (bs as u32 >> 1)) / bs as u32) as Px;
                 fill_block(buf, o, stride, bs, dc);
             }
             (true, true) => {
@@ -290,7 +297,7 @@ pub fn predict_intra(
                     .map(|&v| u32::from(v))
                     .sum();
                 let count = 2 * bs as u32;
-                let dc = ((sum + (count >> 1)) / count) as u8;
+                let dc = ((sum + (count >> 1)) / count) as Px;
                 fill_block(buf, o, stride, bs, dc);
             }
         },
@@ -309,7 +316,7 @@ pub fn predict_intra(
             for r in 0..bs {
                 let l = i32::from(left[r]);
                 for c in 0..bs {
-                    let v = (l + i32::from(above[c]) - tl).clamp(0, 255) as u8;
+                    let v = (l + i32::from(above[c]) - tl).clamp(0, (1i32 << bd) - 1) as Px;
                     buf[o + r * stride + c] = v;
                 }
             }
@@ -359,7 +366,7 @@ pub fn predict_intra(
     }
 }
 
-fn fill_block(buf: &mut [u8], o: usize, stride: usize, bs: usize, v: u8) {
+fn fill_block(buf: &mut [Px], o: usize, stride: usize, bs: usize, v: Px) {
     for r in 0..bs {
         buf[o + r * stride..o + r * stride + bs].fill(v);
     }
@@ -370,7 +377,7 @@ fn fill_block(buf: &mut [u8], o: usize, stride: usize, bs: usize, v: u8) {
 // ---------------------------------------------------------------------------
 
 /// `d207_predictor`.
-fn d207(buf: &mut [u8], o: usize, stride: usize, bs: usize, left: &[u8]) {
+fn d207(buf: &mut [Px], o: usize, stride: usize, bs: usize, left: &[Px]) {
     // first column
     for r in 0..bs - 1 {
         buf[o + r * stride] = avg2(left[r], left[r + 1]);
@@ -395,7 +402,7 @@ fn d207(buf: &mut [u8], o: usize, stride: usize, bs: usize, left: &[u8]) {
 }
 
 /// `d63_predictor`.
-fn d63(buf: &mut [u8], o: usize, stride: usize, bs: usize, above: &[u8]) {
+fn d63(buf: &mut [Px], o: usize, stride: usize, bs: usize, above: &[Px]) {
     for c in 0..bs {
         buf[o + c] = avg2(above[c], above[c + 1]);
         buf[o + stride + c] = avg3(above[c], above[c + 1], above[c + 2]);
@@ -421,7 +428,7 @@ fn d63(buf: &mut [u8], o: usize, stride: usize, bs: usize, above: &[u8]) {
 }
 
 /// `d45_predictor`.
-fn d45(buf: &mut [u8], o: usize, stride: usize, bs: usize, above: &[u8]) {
+fn d45(buf: &mut [Px], o: usize, stride: usize, bs: usize, above: &[Px]) {
     let above_right = above[bs - 1];
     for x in 0..bs - 1 {
         buf[o + x] = avg3(above[x], above[x + 1], above[x + 2]);
@@ -440,7 +447,7 @@ fn d45(buf: &mut [u8], o: usize, stride: usize, bs: usize, above: &[u8]) {
 }
 
 /// `d117_predictor`.
-fn d117(buf: &mut [u8], o: usize, stride: usize, bs: usize, corner: u8, above: &[u8], left: &[u8]) {
+fn d117(buf: &mut [Px], o: usize, stride: usize, bs: usize, corner: Px, above: &[Px], left: &[Px]) {
     // first row
     buf[o] = avg2(corner, above[0]);
     for c in 1..bs {
@@ -466,8 +473,8 @@ fn d117(buf: &mut [u8], o: usize, stride: usize, bs: usize, corner: u8, above: &
 }
 
 /// `d135_predictor` (border array from bottom-left to top-right).
-fn d135(buf: &mut [u8], o: usize, stride: usize, bs: usize, corner: u8, above: &[u8], left: &[u8]) {
-    let mut border = [0u8; 32 + 32 - 1];
+fn d135(buf: &mut [Px], o: usize, stride: usize, bs: usize, corner: Px, above: &[Px], left: &[Px]) {
+    let mut border = [0 as Px; 32 + 32 - 1];
     for i in 0..bs - 2 {
         border[i] = avg3(left[bs - 3 - i], left[bs - 2 - i], left[bs - 1 - i]);
     }
@@ -484,7 +491,7 @@ fn d135(buf: &mut [u8], o: usize, stride: usize, bs: usize, corner: u8, above: &
 }
 
 /// `d153_predictor`.
-fn d153(buf: &mut [u8], o: usize, stride: usize, bs: usize, corner: u8, above: &[u8], left: &[u8]) {
+fn d153(buf: &mut [Px], o: usize, stride: usize, bs: usize, corner: Px, above: &[Px], left: &[Px]) {
     // column 0
     buf[o] = avg2(corner, left[0]);
     for r in 1..bs {
@@ -513,9 +520,9 @@ fn d153(buf: &mut [u8], o: usize, stride: usize, bs: usize, corner: u8, above: &
 // Special 4x4 kernels (`vpx_*_predictor_4x4_c`) — VP8-style formulas.
 // ---------------------------------------------------------------------------
 
-fn d207_4x4(buf: &mut [u8], o: usize, stride: usize, left: &[u8]) {
+fn d207_4x4(buf: &mut [Px], o: usize, stride: usize, left: &[Px]) {
     let (i, j, k, l) = (left[0], left[1], left[2], left[3]);
-    let mut set = |x: usize, y: usize, v: u8| buf[o + y * stride + x] = v;
+    let mut set = |x: usize, y: usize, v: Px| buf[o + y * stride + x] = v;
     set(0, 0, avg2(i, j));
     let v = avg2(j, k);
     set(2, 0, v);
@@ -538,11 +545,11 @@ fn d207_4x4(buf: &mut [u8], o: usize, stride: usize, left: &[u8]) {
     set(3, 3, l);
 }
 
-fn d63_4x4(buf: &mut [u8], o: usize, stride: usize, above: &[u8]) {
+fn d63_4x4(buf: &mut [Px], o: usize, stride: usize, above: &[Px]) {
     let (a, b, c, d, e, f, g) = (
         above[0], above[1], above[2], above[3], above[4], above[5], above[6],
     );
-    let mut set = |x: usize, y: usize, v: u8| buf[o + y * stride + x] = v;
+    let mut set = |x: usize, y: usize, v: Px| buf[o + y * stride + x] = v;
     set(0, 0, avg2(a, b));
     let v = avg2(b, c);
     set(1, 0, v);
@@ -567,11 +574,11 @@ fn d63_4x4(buf: &mut [u8], o: usize, stride: usize, above: &[u8]) {
     set(3, 3, avg3(e, f, g)); // differs from vp8
 }
 
-fn d45_4x4(buf: &mut [u8], o: usize, stride: usize, above: &[u8]) {
+fn d45_4x4(buf: &mut [Px], o: usize, stride: usize, above: &[Px]) {
     let (a, b, c, d, e, f, g, h) = (
         above[0], above[1], above[2], above[3], above[4], above[5], above[6], above[7],
     );
-    let mut set = |x: usize, y: usize, v: u8| buf[o + y * stride + x] = v;
+    let mut set = |x: usize, y: usize, v: Px| buf[o + y * stride + x] = v;
     set(0, 0, avg3(a, b, c));
     let v = avg3(b, c, d);
     set(1, 0, v);
@@ -595,11 +602,11 @@ fn d45_4x4(buf: &mut [u8], o: usize, stride: usize, above: &[u8]) {
     set(3, 3, h); // differs from vp8
 }
 
-fn d117_4x4(buf: &mut [u8], o: usize, stride: usize, corner: u8, above: &[u8], left: &[u8]) {
+fn d117_4x4(buf: &mut [Px], o: usize, stride: usize, corner: Px, above: &[Px], left: &[Px]) {
     let (i, j, k) = (left[0], left[1], left[2]);
     let x = corner;
     let (a, b, c, d) = (above[0], above[1], above[2], above[3]);
-    let mut set = |px: usize, py: usize, v: u8| buf[o + py * stride + px] = v;
+    let mut set = |px: usize, py: usize, v: Px| buf[o + py * stride + px] = v;
     let v = avg2(x, a);
     set(0, 0, v);
     set(1, 2, v);
@@ -624,11 +631,11 @@ fn d117_4x4(buf: &mut [u8], o: usize, stride: usize, corner: u8, above: &[u8], l
     set(3, 1, avg3(b, c, d));
 }
 
-fn d135_4x4(buf: &mut [u8], o: usize, stride: usize, corner: u8, above: &[u8], left: &[u8]) {
+fn d135_4x4(buf: &mut [Px], o: usize, stride: usize, corner: Px, above: &[Px], left: &[Px]) {
     let (i, j, k, l) = (left[0], left[1], left[2], left[3]);
     let x = corner;
     let (a, b, c, d) = (above[0], above[1], above[2], above[3]);
-    let mut set = |px: usize, py: usize, v: u8| buf[o + py * stride + px] = v;
+    let mut set = |px: usize, py: usize, v: Px| buf[o + py * stride + px] = v;
     set(0, 3, avg3(j, k, l));
     let v = avg3(i, j, k);
     set(1, 3, v);
@@ -652,11 +659,11 @@ fn d135_4x4(buf: &mut [u8], o: usize, stride: usize, corner: u8, above: &[u8], l
     set(3, 0, avg3(d, c, b));
 }
 
-fn d153_4x4(buf: &mut [u8], o: usize, stride: usize, corner: u8, above: &[u8], left: &[u8]) {
+fn d153_4x4(buf: &mut [Px], o: usize, stride: usize, corner: Px, above: &[Px], left: &[Px]) {
     let (i, j, k, l) = (left[0], left[1], left[2], left[3]);
     let x = corner;
     let (a, b, c) = (above[0], above[1], above[2]);
-    let mut set = |px: usize, py: usize, v: u8| buf[o + py * stride + px] = v;
+    let mut set = |px: usize, py: usize, v: Px| buf[o + py * stride + px] = v;
     let v = avg2(i, x);
     set(0, 0, v);
     set(2, 1, v);

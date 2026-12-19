@@ -12,6 +12,7 @@
 
 #![allow(clippy::needless_range_loop)]
 #[allow(unused_imports)]
+use super::recon::Px;
 use crate::prelude::*;
 
 
@@ -51,10 +52,11 @@ const SINPI_2_9: i64 = 9929;
 const SINPI_3_9: i64 = 13377;
 const SINPI_4_9: i64 = 15212;
 
-/// libvpx `WRAPLOW` for the 8-bit build: truncate to `int16_t` range.
+/// libvpx `WRAPLOW` / `HIGHBD_WRAPLOW`: keep the low `8 + bd` bits, sign
+/// extended (`int16_t` at 8 bits). `W` is that width.
 #[inline]
-fn wraplow(x: i64) -> i64 {
-    i64::from(x as i16)
+fn wraplow<const W: u32>(x: i64) -> i64 {
+    (x << (64 - W)) >> (64 - W)
 }
 
 /// libvpx `dct_const_round_shift` (round-shift by `DCT_CONST_BITS` = 14).
@@ -71,31 +73,31 @@ fn round_pow2(x: i64, n: u32) -> i64 {
 
 /// libvpx `clip_pixel_add`.
 #[inline]
-fn clip_pixel_add(dest: u8, trans: i64) -> u8 {
-    (i64::from(dest) + trans).clamp(0, 255) as u8
+fn clip_pixel_add<const W: u32>(dest: Px, trans: i64) -> Px {
+    (i64::from(dest) + trans).clamp(0, (1i64 << (W - 8)) - 1) as Px
 }
 
 /// Exact port of libvpx `idct4_c`.
-fn idct4(input: &[i64], output: &mut [i64]) {
+fn idct4<const W: u32>(input: &[i64], output: &mut [i64]) {
     let mut step = [0i64; 4];
     // stage 1
     let temp1 = (input[0] + input[2]) * COSPI_16_64;
     let temp2 = (input[0] - input[2]) * COSPI_16_64;
-    step[0] = wraplow(dct_round_shift(temp1));
-    step[1] = wraplow(dct_round_shift(temp2));
+    step[0] = wraplow::<W>(dct_round_shift(temp1));
+    step[1] = wraplow::<W>(dct_round_shift(temp2));
     let temp1 = input[1] * COSPI_24_64 - input[3] * COSPI_8_64;
     let temp2 = input[1] * COSPI_8_64 + input[3] * COSPI_24_64;
-    step[2] = wraplow(dct_round_shift(temp1));
-    step[3] = wraplow(dct_round_shift(temp2));
+    step[2] = wraplow::<W>(dct_round_shift(temp1));
+    step[3] = wraplow::<W>(dct_round_shift(temp2));
     // stage 2
-    output[0] = wraplow(step[0] + step[3]);
-    output[1] = wraplow(step[1] + step[2]);
-    output[2] = wraplow(step[1] - step[2]);
-    output[3] = wraplow(step[0] - step[3]);
+    output[0] = wraplow::<W>(step[0] + step[3]);
+    output[1] = wraplow::<W>(step[1] + step[2]);
+    output[2] = wraplow::<W>(step[1] - step[2]);
+    output[3] = wraplow::<W>(step[0] - step[3]);
 }
 
 /// Exact port of libvpx `iadst4_c`.
-fn iadst4(input: &[i64], output: &mut [i64]) {
+fn iadst4<const W: u32>(input: &[i64], output: &mut [i64]) {
     let x0 = input[0];
     let x1 = input[1];
     let x2 = input[2];
@@ -111,21 +113,21 @@ fn iadst4(input: &[i64], output: &mut [i64]) {
     let s4 = SINPI_1_9 * x2;
     let s5 = SINPI_2_9 * x3;
     let s6 = SINPI_4_9 * x3;
-    let s7 = wraplow(x0 - x2 + x3);
+    let s7 = wraplow::<W>(x0 - x2 + x3);
 
     s0 = s0 + s3 + s5;
     s1 = s1 - s4 - s6;
     s3 = s2;
     s2 = SINPI_3_9 * s7;
 
-    output[0] = wraplow(dct_round_shift(s0 + s3));
-    output[1] = wraplow(dct_round_shift(s1 + s3));
-    output[2] = wraplow(dct_round_shift(s2));
-    output[3] = wraplow(dct_round_shift(s0 + s1 - s3));
+    output[0] = wraplow::<W>(dct_round_shift(s0 + s3));
+    output[1] = wraplow::<W>(dct_round_shift(s1 + s3));
+    output[2] = wraplow::<W>(dct_round_shift(s2));
+    output[3] = wraplow::<W>(dct_round_shift(s0 + s1 - s3));
 }
 
 /// Exact port of libvpx `idct8_c`.
-fn idct8(input: &[i64], output: &mut [i64]) {
+fn idct8<const W: u32>(input: &[i64], output: &mut [i64]) {
     let mut step1 = [0i64; 8];
     let mut step2 = [0i64; 8];
     // stage 1
@@ -135,52 +137,52 @@ fn idct8(input: &[i64], output: &mut [i64]) {
     step1[3] = input[6];
     let temp1 = input[1] * COSPI_28_64 - input[7] * COSPI_4_64;
     let temp2 = input[1] * COSPI_4_64 + input[7] * COSPI_28_64;
-    step1[4] = wraplow(dct_round_shift(temp1));
-    step1[7] = wraplow(dct_round_shift(temp2));
+    step1[4] = wraplow::<W>(dct_round_shift(temp1));
+    step1[7] = wraplow::<W>(dct_round_shift(temp2));
     let temp1 = input[5] * COSPI_12_64 - input[3] * COSPI_20_64;
     let temp2 = input[5] * COSPI_20_64 + input[3] * COSPI_12_64;
-    step1[5] = wraplow(dct_round_shift(temp1));
-    step1[6] = wraplow(dct_round_shift(temp2));
+    step1[5] = wraplow::<W>(dct_round_shift(temp1));
+    step1[6] = wraplow::<W>(dct_round_shift(temp2));
 
     // stage 2
     let temp1 = (step1[0] + step1[2]) * COSPI_16_64;
     let temp2 = (step1[0] - step1[2]) * COSPI_16_64;
-    step2[0] = wraplow(dct_round_shift(temp1));
-    step2[1] = wraplow(dct_round_shift(temp2));
+    step2[0] = wraplow::<W>(dct_round_shift(temp1));
+    step2[1] = wraplow::<W>(dct_round_shift(temp2));
     let temp1 = step1[1] * COSPI_24_64 - step1[3] * COSPI_8_64;
     let temp2 = step1[1] * COSPI_8_64 + step1[3] * COSPI_24_64;
-    step2[2] = wraplow(dct_round_shift(temp1));
-    step2[3] = wraplow(dct_round_shift(temp2));
-    step2[4] = wraplow(step1[4] + step1[5]);
-    step2[5] = wraplow(step1[4] - step1[5]);
-    step2[6] = wraplow(-step1[6] + step1[7]);
-    step2[7] = wraplow(step1[6] + step1[7]);
+    step2[2] = wraplow::<W>(dct_round_shift(temp1));
+    step2[3] = wraplow::<W>(dct_round_shift(temp2));
+    step2[4] = wraplow::<W>(step1[4] + step1[5]);
+    step2[5] = wraplow::<W>(step1[4] - step1[5]);
+    step2[6] = wraplow::<W>(-step1[6] + step1[7]);
+    step2[7] = wraplow::<W>(step1[6] + step1[7]);
 
     // stage 3
-    step1[0] = wraplow(step2[0] + step2[3]);
-    step1[1] = wraplow(step2[1] + step2[2]);
-    step1[2] = wraplow(step2[1] - step2[2]);
-    step1[3] = wraplow(step2[0] - step2[3]);
+    step1[0] = wraplow::<W>(step2[0] + step2[3]);
+    step1[1] = wraplow::<W>(step2[1] + step2[2]);
+    step1[2] = wraplow::<W>(step2[1] - step2[2]);
+    step1[3] = wraplow::<W>(step2[0] - step2[3]);
     step1[4] = step2[4];
     let temp1 = (step2[6] - step2[5]) * COSPI_16_64;
     let temp2 = (step2[5] + step2[6]) * COSPI_16_64;
-    step1[5] = wraplow(dct_round_shift(temp1));
-    step1[6] = wraplow(dct_round_shift(temp2));
+    step1[5] = wraplow::<W>(dct_round_shift(temp1));
+    step1[6] = wraplow::<W>(dct_round_shift(temp2));
     step1[7] = step2[7];
 
     // stage 4
-    output[0] = wraplow(step1[0] + step1[7]);
-    output[1] = wraplow(step1[1] + step1[6]);
-    output[2] = wraplow(step1[2] + step1[5]);
-    output[3] = wraplow(step1[3] + step1[4]);
-    output[4] = wraplow(step1[3] - step1[4]);
-    output[5] = wraplow(step1[2] - step1[5]);
-    output[6] = wraplow(step1[1] - step1[6]);
-    output[7] = wraplow(step1[0] - step1[7]);
+    output[0] = wraplow::<W>(step1[0] + step1[7]);
+    output[1] = wraplow::<W>(step1[1] + step1[6]);
+    output[2] = wraplow::<W>(step1[2] + step1[5]);
+    output[3] = wraplow::<W>(step1[3] + step1[4]);
+    output[4] = wraplow::<W>(step1[3] - step1[4]);
+    output[5] = wraplow::<W>(step1[2] - step1[5]);
+    output[6] = wraplow::<W>(step1[1] - step1[6]);
+    output[7] = wraplow::<W>(step1[0] - step1[7]);
 }
 
 /// Exact port of libvpx `iadst8_c`.
-fn iadst8(input: &[i64], output: &mut [i64]) {
+fn iadst8<const W: u32>(input: &[i64], output: &mut [i64]) {
     let mut x0 = input[7];
     let mut x1 = input[0];
     let mut x2 = input[5];
@@ -204,14 +206,14 @@ fn iadst8(input: &[i64], output: &mut [i64]) {
     let mut s6 = COSPI_26_64 * x6 + COSPI_6_64 * x7;
     let mut s7 = COSPI_6_64 * x6 - COSPI_26_64 * x7;
 
-    x0 = wraplow(dct_round_shift(s0 + s4));
-    x1 = wraplow(dct_round_shift(s1 + s5));
-    x2 = wraplow(dct_round_shift(s2 + s6));
-    x3 = wraplow(dct_round_shift(s3 + s7));
-    x4 = wraplow(dct_round_shift(s0 - s4));
-    x5 = wraplow(dct_round_shift(s1 - s5));
-    x6 = wraplow(dct_round_shift(s2 - s6));
-    x7 = wraplow(dct_round_shift(s3 - s7));
+    x0 = wraplow::<W>(dct_round_shift(s0 + s4));
+    x1 = wraplow::<W>(dct_round_shift(s1 + s5));
+    x2 = wraplow::<W>(dct_round_shift(s2 + s6));
+    x3 = wraplow::<W>(dct_round_shift(s3 + s7));
+    x4 = wraplow::<W>(dct_round_shift(s0 - s4));
+    x5 = wraplow::<W>(dct_round_shift(s1 - s5));
+    x6 = wraplow::<W>(dct_round_shift(s2 - s6));
+    x7 = wraplow::<W>(dct_round_shift(s3 - s7));
 
     // stage 2
     s0 = x0;
@@ -223,14 +225,14 @@ fn iadst8(input: &[i64], output: &mut [i64]) {
     s6 = -COSPI_24_64 * x6 + COSPI_8_64 * x7;
     s7 = COSPI_8_64 * x6 + COSPI_24_64 * x7;
 
-    x0 = wraplow(s0 + s2);
-    x1 = wraplow(s1 + s3);
-    x2 = wraplow(s0 - s2);
-    x3 = wraplow(s1 - s3);
-    x4 = wraplow(dct_round_shift(s4 + s6));
-    x5 = wraplow(dct_round_shift(s5 + s7));
-    x6 = wraplow(dct_round_shift(s4 - s6));
-    x7 = wraplow(dct_round_shift(s5 - s7));
+    x0 = wraplow::<W>(s0 + s2);
+    x1 = wraplow::<W>(s1 + s3);
+    x2 = wraplow::<W>(s0 - s2);
+    x3 = wraplow::<W>(s1 - s3);
+    x4 = wraplow::<W>(dct_round_shift(s4 + s6));
+    x5 = wraplow::<W>(dct_round_shift(s5 + s7));
+    x6 = wraplow::<W>(dct_round_shift(s4 - s6));
+    x7 = wraplow::<W>(dct_round_shift(s5 - s7));
 
     // stage 3
     s2 = COSPI_16_64 * (x2 + x3);
@@ -238,23 +240,23 @@ fn iadst8(input: &[i64], output: &mut [i64]) {
     s6 = COSPI_16_64 * (x6 + x7);
     s7 = COSPI_16_64 * (x6 - x7);
 
-    x2 = wraplow(dct_round_shift(s2));
-    x3 = wraplow(dct_round_shift(s3));
-    x6 = wraplow(dct_round_shift(s6));
-    x7 = wraplow(dct_round_shift(s7));
+    x2 = wraplow::<W>(dct_round_shift(s2));
+    x3 = wraplow::<W>(dct_round_shift(s3));
+    x6 = wraplow::<W>(dct_round_shift(s6));
+    x7 = wraplow::<W>(dct_round_shift(s7));
 
-    output[0] = wraplow(x0);
-    output[1] = wraplow(-x4);
-    output[2] = wraplow(x6);
-    output[3] = wraplow(-x2);
-    output[4] = wraplow(x3);
-    output[5] = wraplow(-x7);
-    output[6] = wraplow(x5);
-    output[7] = wraplow(-x1);
+    output[0] = wraplow::<W>(x0);
+    output[1] = wraplow::<W>(-x4);
+    output[2] = wraplow::<W>(x6);
+    output[3] = wraplow::<W>(-x2);
+    output[4] = wraplow::<W>(x3);
+    output[5] = wraplow::<W>(-x7);
+    output[6] = wraplow::<W>(x5);
+    output[7] = wraplow::<W>(-x1);
 }
 /// Exact port of libvpx `idct16_c` (vpx_dsp/inv_txfm.c), 8-bit build.
 #[allow(clippy::too_many_lines)]
-fn idct16(input: &[i64], output: &mut [i64]) {
+fn idct16<const W: u32>(input: &[i64], output: &mut [i64]) {
     let mut step1 = [0i64; 16];
     let mut step2 = [0i64; 16];
     let mut temp1: i64;
@@ -287,20 +289,20 @@ fn idct16(input: &[i64], output: &mut [i64]) {
     step2[7] = step1[7];
     temp1 = step1[8] * COSPI_30_64 - step1[15] * COSPI_2_64;
     temp2 = step1[8] * COSPI_2_64 + step1[15] * COSPI_30_64;
-    step2[8] = wraplow(dct_round_shift(temp1));
-    step2[15] = wraplow(dct_round_shift(temp2));
+    step2[8] = wraplow::<W>(dct_round_shift(temp1));
+    step2[15] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step1[9] * COSPI_14_64 - step1[14] * COSPI_18_64;
     temp2 = step1[9] * COSPI_18_64 + step1[14] * COSPI_14_64;
-    step2[9] = wraplow(dct_round_shift(temp1));
-    step2[14] = wraplow(dct_round_shift(temp2));
+    step2[9] = wraplow::<W>(dct_round_shift(temp1));
+    step2[14] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step1[10] * COSPI_22_64 - step1[13] * COSPI_10_64;
     temp2 = step1[10] * COSPI_10_64 + step1[13] * COSPI_22_64;
-    step2[10] = wraplow(dct_round_shift(temp1));
-    step2[13] = wraplow(dct_round_shift(temp2));
+    step2[10] = wraplow::<W>(dct_round_shift(temp1));
+    step2[13] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step1[11] * COSPI_6_64 - step1[12] * COSPI_26_64;
     temp2 = step1[11] * COSPI_26_64 + step1[12] * COSPI_6_64;
-    step2[11] = wraplow(dct_round_shift(temp1));
-    step2[12] = wraplow(dct_round_shift(temp2));
+    step2[11] = wraplow::<W>(dct_round_shift(temp1));
+    step2[12] = wraplow::<W>(dct_round_shift(temp2));
     // stage 3
     step1[0] = step2[0];
     step1[1] = step2[1];
@@ -308,107 +310,107 @@ fn idct16(input: &[i64], output: &mut [i64]) {
     step1[3] = step2[3];
     temp1 = step2[4] * COSPI_28_64 - step2[7] * COSPI_4_64;
     temp2 = step2[4] * COSPI_4_64 + step2[7] * COSPI_28_64;
-    step1[4] = wraplow(dct_round_shift(temp1));
-    step1[7] = wraplow(dct_round_shift(temp2));
+    step1[4] = wraplow::<W>(dct_round_shift(temp1));
+    step1[7] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step2[5] * COSPI_12_64 - step2[6] * COSPI_20_64;
     temp2 = step2[5] * COSPI_20_64 + step2[6] * COSPI_12_64;
-    step1[5] = wraplow(dct_round_shift(temp1));
-    step1[6] = wraplow(dct_round_shift(temp2));
-    step1[8] = wraplow(step2[8] + step2[9]);
-    step1[9] = wraplow(step2[8] - step2[9]);
-    step1[10] = wraplow(-step2[10] + step2[11]);
-    step1[11] = wraplow(step2[10] + step2[11]);
-    step1[12] = wraplow(step2[12] + step2[13]);
-    step1[13] = wraplow(step2[12] - step2[13]);
-    step1[14] = wraplow(-step2[14] + step2[15]);
-    step1[15] = wraplow(step2[14] + step2[15]);
+    step1[5] = wraplow::<W>(dct_round_shift(temp1));
+    step1[6] = wraplow::<W>(dct_round_shift(temp2));
+    step1[8] = wraplow::<W>(step2[8] + step2[9]);
+    step1[9] = wraplow::<W>(step2[8] - step2[9]);
+    step1[10] = wraplow::<W>(-step2[10] + step2[11]);
+    step1[11] = wraplow::<W>(step2[10] + step2[11]);
+    step1[12] = wraplow::<W>(step2[12] + step2[13]);
+    step1[13] = wraplow::<W>(step2[12] - step2[13]);
+    step1[14] = wraplow::<W>(-step2[14] + step2[15]);
+    step1[15] = wraplow::<W>(step2[14] + step2[15]);
     // stage 4
     temp1 = (step1[0] + step1[1]) * COSPI_16_64;
     temp2 = (step1[0] - step1[1]) * COSPI_16_64;
-    step2[0] = wraplow(dct_round_shift(temp1));
-    step2[1] = wraplow(dct_round_shift(temp2));
+    step2[0] = wraplow::<W>(dct_round_shift(temp1));
+    step2[1] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step1[2] * COSPI_24_64 - step1[3] * COSPI_8_64;
     temp2 = step1[2] * COSPI_8_64 + step1[3] * COSPI_24_64;
-    step2[2] = wraplow(dct_round_shift(temp1));
-    step2[3] = wraplow(dct_round_shift(temp2));
-    step2[4] = wraplow(step1[4] + step1[5]);
-    step2[5] = wraplow(step1[4] - step1[5]);
-    step2[6] = wraplow(-step1[6] + step1[7]);
-    step2[7] = wraplow(step1[6] + step1[7]);
+    step2[2] = wraplow::<W>(dct_round_shift(temp1));
+    step2[3] = wraplow::<W>(dct_round_shift(temp2));
+    step2[4] = wraplow::<W>(step1[4] + step1[5]);
+    step2[5] = wraplow::<W>(step1[4] - step1[5]);
+    step2[6] = wraplow::<W>(-step1[6] + step1[7]);
+    step2[7] = wraplow::<W>(step1[6] + step1[7]);
     step2[8] = step1[8];
     step2[15] = step1[15];
     temp1 = -step1[9] * COSPI_8_64 + step1[14] * COSPI_24_64;
     temp2 = step1[9] * COSPI_24_64 + step1[14] * COSPI_8_64;
-    step2[9] = wraplow(dct_round_shift(temp1));
-    step2[14] = wraplow(dct_round_shift(temp2));
+    step2[9] = wraplow::<W>(dct_round_shift(temp1));
+    step2[14] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = -step1[10] * COSPI_24_64 - step1[13] * COSPI_8_64;
     temp2 = -step1[10] * COSPI_8_64 + step1[13] * COSPI_24_64;
-    step2[10] = wraplow(dct_round_shift(temp1));
-    step2[13] = wraplow(dct_round_shift(temp2));
+    step2[10] = wraplow::<W>(dct_round_shift(temp1));
+    step2[13] = wraplow::<W>(dct_round_shift(temp2));
     step2[11] = step1[11];
     step2[12] = step1[12];
     // stage 5
-    step1[0] = wraplow(step2[0] + step2[3]);
-    step1[1] = wraplow(step2[1] + step2[2]);
-    step1[2] = wraplow(step2[1] - step2[2]);
-    step1[3] = wraplow(step2[0] - step2[3]);
+    step1[0] = wraplow::<W>(step2[0] + step2[3]);
+    step1[1] = wraplow::<W>(step2[1] + step2[2]);
+    step1[2] = wraplow::<W>(step2[1] - step2[2]);
+    step1[3] = wraplow::<W>(step2[0] - step2[3]);
     step1[4] = step2[4];
     temp1 = (step2[6] - step2[5]) * COSPI_16_64;
     temp2 = (step2[5] + step2[6]) * COSPI_16_64;
-    step1[5] = wraplow(dct_round_shift(temp1));
-    step1[6] = wraplow(dct_round_shift(temp2));
+    step1[5] = wraplow::<W>(dct_round_shift(temp1));
+    step1[6] = wraplow::<W>(dct_round_shift(temp2));
     step1[7] = step2[7];
-    step1[8] = wraplow(step2[8] + step2[11]);
-    step1[9] = wraplow(step2[9] + step2[10]);
-    step1[10] = wraplow(step2[9] - step2[10]);
-    step1[11] = wraplow(step2[8] - step2[11]);
-    step1[12] = wraplow(-step2[12] + step2[15]);
-    step1[13] = wraplow(-step2[13] + step2[14]);
-    step1[14] = wraplow(step2[13] + step2[14]);
-    step1[15] = wraplow(step2[12] + step2[15]);
+    step1[8] = wraplow::<W>(step2[8] + step2[11]);
+    step1[9] = wraplow::<W>(step2[9] + step2[10]);
+    step1[10] = wraplow::<W>(step2[9] - step2[10]);
+    step1[11] = wraplow::<W>(step2[8] - step2[11]);
+    step1[12] = wraplow::<W>(-step2[12] + step2[15]);
+    step1[13] = wraplow::<W>(-step2[13] + step2[14]);
+    step1[14] = wraplow::<W>(step2[13] + step2[14]);
+    step1[15] = wraplow::<W>(step2[12] + step2[15]);
     // stage 6
-    step2[0] = wraplow(step1[0] + step1[7]);
-    step2[1] = wraplow(step1[1] + step1[6]);
-    step2[2] = wraplow(step1[2] + step1[5]);
-    step2[3] = wraplow(step1[3] + step1[4]);
-    step2[4] = wraplow(step1[3] - step1[4]);
-    step2[5] = wraplow(step1[2] - step1[5]);
-    step2[6] = wraplow(step1[1] - step1[6]);
-    step2[7] = wraplow(step1[0] - step1[7]);
+    step2[0] = wraplow::<W>(step1[0] + step1[7]);
+    step2[1] = wraplow::<W>(step1[1] + step1[6]);
+    step2[2] = wraplow::<W>(step1[2] + step1[5]);
+    step2[3] = wraplow::<W>(step1[3] + step1[4]);
+    step2[4] = wraplow::<W>(step1[3] - step1[4]);
+    step2[5] = wraplow::<W>(step1[2] - step1[5]);
+    step2[6] = wraplow::<W>(step1[1] - step1[6]);
+    step2[7] = wraplow::<W>(step1[0] - step1[7]);
     step2[8] = step1[8];
     step2[9] = step1[9];
     temp1 = (-step1[10] + step1[13]) * COSPI_16_64;
     temp2 = (step1[10] + step1[13]) * COSPI_16_64;
-    step2[10] = wraplow(dct_round_shift(temp1));
-    step2[13] = wraplow(dct_round_shift(temp2));
+    step2[10] = wraplow::<W>(dct_round_shift(temp1));
+    step2[13] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = (-step1[11] + step1[12]) * COSPI_16_64;
     temp2 = (step1[11] + step1[12]) * COSPI_16_64;
-    step2[11] = wraplow(dct_round_shift(temp1));
-    step2[12] = wraplow(dct_round_shift(temp2));
+    step2[11] = wraplow::<W>(dct_round_shift(temp1));
+    step2[12] = wraplow::<W>(dct_round_shift(temp2));
     step2[14] = step1[14];
     step2[15] = step1[15];
     // stage 7
-    output[0] = wraplow(step2[0] + step2[15]);
-    output[1] = wraplow(step2[1] + step2[14]);
-    output[2] = wraplow(step2[2] + step2[13]);
-    output[3] = wraplow(step2[3] + step2[12]);
-    output[4] = wraplow(step2[4] + step2[11]);
-    output[5] = wraplow(step2[5] + step2[10]);
-    output[6] = wraplow(step2[6] + step2[9]);
-    output[7] = wraplow(step2[7] + step2[8]);
-    output[8] = wraplow(step2[7] - step2[8]);
-    output[9] = wraplow(step2[6] - step2[9]);
-    output[10] = wraplow(step2[5] - step2[10]);
-    output[11] = wraplow(step2[4] - step2[11]);
-    output[12] = wraplow(step2[3] - step2[12]);
-    output[13] = wraplow(step2[2] - step2[13]);
-    output[14] = wraplow(step2[1] - step2[14]);
-    output[15] = wraplow(step2[0] - step2[15]);
+    output[0] = wraplow::<W>(step2[0] + step2[15]);
+    output[1] = wraplow::<W>(step2[1] + step2[14]);
+    output[2] = wraplow::<W>(step2[2] + step2[13]);
+    output[3] = wraplow::<W>(step2[3] + step2[12]);
+    output[4] = wraplow::<W>(step2[4] + step2[11]);
+    output[5] = wraplow::<W>(step2[5] + step2[10]);
+    output[6] = wraplow::<W>(step2[6] + step2[9]);
+    output[7] = wraplow::<W>(step2[7] + step2[8]);
+    output[8] = wraplow::<W>(step2[7] - step2[8]);
+    output[9] = wraplow::<W>(step2[6] - step2[9]);
+    output[10] = wraplow::<W>(step2[5] - step2[10]);
+    output[11] = wraplow::<W>(step2[4] - step2[11]);
+    output[12] = wraplow::<W>(step2[3] - step2[12]);
+    output[13] = wraplow::<W>(step2[2] - step2[13]);
+    output[14] = wraplow::<W>(step2[1] - step2[14]);
+    output[15] = wraplow::<W>(step2[0] - step2[15]);
 }
 
 /// Exact port of libvpx `iadst16_c` (vpx_dsp/inv_txfm.c), 8-bit build.
 #[allow(clippy::too_many_lines)]
-fn iadst16(input: &[i64], output: &mut [i64]) {
+fn iadst16<const W: u32>(input: &[i64], output: &mut [i64]) {
     let mut s0: i64;
     let mut s1: i64;
     let mut s2: i64;
@@ -462,22 +464,22 @@ fn iadst16(input: &[i64], output: &mut [i64]) {
     s13 = x12 * COSPI_7_64 - x13 * COSPI_25_64;
     s14 = x14 * COSPI_29_64 + x15 * COSPI_3_64;
     s15 = x14 * COSPI_3_64 - x15 * COSPI_29_64;
-    x0 = wraplow(dct_round_shift(s0 + s8));
-    x1 = wraplow(dct_round_shift(s1 + s9));
-    x2 = wraplow(dct_round_shift(s2 + s10));
-    x3 = wraplow(dct_round_shift(s3 + s11));
-    x4 = wraplow(dct_round_shift(s4 + s12));
-    x5 = wraplow(dct_round_shift(s5 + s13));
-    x6 = wraplow(dct_round_shift(s6 + s14));
-    x7 = wraplow(dct_round_shift(s7 + s15));
-    x8 = wraplow(dct_round_shift(s0 - s8));
-    x9 = wraplow(dct_round_shift(s1 - s9));
-    x10 = wraplow(dct_round_shift(s2 - s10));
-    x11 = wraplow(dct_round_shift(s3 - s11));
-    x12 = wraplow(dct_round_shift(s4 - s12));
-    x13 = wraplow(dct_round_shift(s5 - s13));
-    x14 = wraplow(dct_round_shift(s6 - s14));
-    x15 = wraplow(dct_round_shift(s7 - s15));
+    x0 = wraplow::<W>(dct_round_shift(s0 + s8));
+    x1 = wraplow::<W>(dct_round_shift(s1 + s9));
+    x2 = wraplow::<W>(dct_round_shift(s2 + s10));
+    x3 = wraplow::<W>(dct_round_shift(s3 + s11));
+    x4 = wraplow::<W>(dct_round_shift(s4 + s12));
+    x5 = wraplow::<W>(dct_round_shift(s5 + s13));
+    x6 = wraplow::<W>(dct_round_shift(s6 + s14));
+    x7 = wraplow::<W>(dct_round_shift(s7 + s15));
+    x8 = wraplow::<W>(dct_round_shift(s0 - s8));
+    x9 = wraplow::<W>(dct_round_shift(s1 - s9));
+    x10 = wraplow::<W>(dct_round_shift(s2 - s10));
+    x11 = wraplow::<W>(dct_round_shift(s3 - s11));
+    x12 = wraplow::<W>(dct_round_shift(s4 - s12));
+    x13 = wraplow::<W>(dct_round_shift(s5 - s13));
+    x14 = wraplow::<W>(dct_round_shift(s6 - s14));
+    x15 = wraplow::<W>(dct_round_shift(s7 - s15));
     // stage 2
     s0 = x0;
     s1 = x1;
@@ -495,22 +497,22 @@ fn iadst16(input: &[i64], output: &mut [i64]) {
     s13 = x12 * COSPI_4_64 + x13 * COSPI_28_64;
     s14 = -x14 * COSPI_12_64 + x15 * COSPI_20_64;
     s15 = x14 * COSPI_20_64 + x15 * COSPI_12_64;
-    x0 = wraplow(s0 + s4);
-    x1 = wraplow(s1 + s5);
-    x2 = wraplow(s2 + s6);
-    x3 = wraplow(s3 + s7);
-    x4 = wraplow(s0 - s4);
-    x5 = wraplow(s1 - s5);
-    x6 = wraplow(s2 - s6);
-    x7 = wraplow(s3 - s7);
-    x8 = wraplow(dct_round_shift(s8 + s12));
-    x9 = wraplow(dct_round_shift(s9 + s13));
-    x10 = wraplow(dct_round_shift(s10 + s14));
-    x11 = wraplow(dct_round_shift(s11 + s15));
-    x12 = wraplow(dct_round_shift(s8 - s12));
-    x13 = wraplow(dct_round_shift(s9 - s13));
-    x14 = wraplow(dct_round_shift(s10 - s14));
-    x15 = wraplow(dct_round_shift(s11 - s15));
+    x0 = wraplow::<W>(s0 + s4);
+    x1 = wraplow::<W>(s1 + s5);
+    x2 = wraplow::<W>(s2 + s6);
+    x3 = wraplow::<W>(s3 + s7);
+    x4 = wraplow::<W>(s0 - s4);
+    x5 = wraplow::<W>(s1 - s5);
+    x6 = wraplow::<W>(s2 - s6);
+    x7 = wraplow::<W>(s3 - s7);
+    x8 = wraplow::<W>(dct_round_shift(s8 + s12));
+    x9 = wraplow::<W>(dct_round_shift(s9 + s13));
+    x10 = wraplow::<W>(dct_round_shift(s10 + s14));
+    x11 = wraplow::<W>(dct_round_shift(s11 + s15));
+    x12 = wraplow::<W>(dct_round_shift(s8 - s12));
+    x13 = wraplow::<W>(dct_round_shift(s9 - s13));
+    x14 = wraplow::<W>(dct_round_shift(s10 - s14));
+    x15 = wraplow::<W>(dct_round_shift(s11 - s15));
     // stage 3
     s0 = x0;
     s1 = x1;
@@ -528,22 +530,22 @@ fn iadst16(input: &[i64], output: &mut [i64]) {
     s13 = x12 * COSPI_24_64 - x13 * COSPI_8_64;
     s14 = -x14 * COSPI_24_64 + x15 * COSPI_8_64;
     s15 = x14 * COSPI_8_64 + x15 * COSPI_24_64;
-    x0 = wraplow(s0 + s2);
-    x1 = wraplow(s1 + s3);
-    x2 = wraplow(s0 - s2);
-    x3 = wraplow(s1 - s3);
-    x4 = wraplow(dct_round_shift(s4 + s6));
-    x5 = wraplow(dct_round_shift(s5 + s7));
-    x6 = wraplow(dct_round_shift(s4 - s6));
-    x7 = wraplow(dct_round_shift(s5 - s7));
-    x8 = wraplow(s8 + s10);
-    x9 = wraplow(s9 + s11);
-    x10 = wraplow(s8 - s10);
-    x11 = wraplow(s9 - s11);
-    x12 = wraplow(dct_round_shift(s12 + s14));
-    x13 = wraplow(dct_round_shift(s13 + s15));
-    x14 = wraplow(dct_round_shift(s12 - s14));
-    x15 = wraplow(dct_round_shift(s13 - s15));
+    x0 = wraplow::<W>(s0 + s2);
+    x1 = wraplow::<W>(s1 + s3);
+    x2 = wraplow::<W>(s0 - s2);
+    x3 = wraplow::<W>(s1 - s3);
+    x4 = wraplow::<W>(dct_round_shift(s4 + s6));
+    x5 = wraplow::<W>(dct_round_shift(s5 + s7));
+    x6 = wraplow::<W>(dct_round_shift(s4 - s6));
+    x7 = wraplow::<W>(dct_round_shift(s5 - s7));
+    x8 = wraplow::<W>(s8 + s10);
+    x9 = wraplow::<W>(s9 + s11);
+    x10 = wraplow::<W>(s8 - s10);
+    x11 = wraplow::<W>(s9 - s11);
+    x12 = wraplow::<W>(dct_round_shift(s12 + s14));
+    x13 = wraplow::<W>(dct_round_shift(s13 + s15));
+    x14 = wraplow::<W>(dct_round_shift(s12 - s14));
+    x15 = wraplow::<W>(dct_round_shift(s13 - s15));
     // stage 4
     s2 = (-COSPI_16_64) * (x2 + x3);
     s3 = COSPI_16_64 * (x2 - x3);
@@ -553,35 +555,35 @@ fn iadst16(input: &[i64], output: &mut [i64]) {
     s11 = COSPI_16_64 * (-x10 + x11);
     s14 = (-COSPI_16_64) * (x14 + x15);
     s15 = COSPI_16_64 * (x14 - x15);
-    x2 = wraplow(dct_round_shift(s2));
-    x3 = wraplow(dct_round_shift(s3));
-    x6 = wraplow(dct_round_shift(s6));
-    x7 = wraplow(dct_round_shift(s7));
-    x10 = wraplow(dct_round_shift(s10));
-    x11 = wraplow(dct_round_shift(s11));
-    x14 = wraplow(dct_round_shift(s14));
-    x15 = wraplow(dct_round_shift(s15));
-    output[0] = wraplow(x0);
-    output[1] = wraplow(-x8);
-    output[2] = wraplow(x12);
-    output[3] = wraplow(-x4);
-    output[4] = wraplow(x6);
-    output[5] = wraplow(x14);
-    output[6] = wraplow(x10);
-    output[7] = wraplow(x2);
-    output[8] = wraplow(x3);
-    output[9] = wraplow(x11);
-    output[10] = wraplow(x15);
-    output[11] = wraplow(x7);
-    output[12] = wraplow(x5);
-    output[13] = wraplow(-x13);
-    output[14] = wraplow(x9);
-    output[15] = wraplow(-x1);
+    x2 = wraplow::<W>(dct_round_shift(s2));
+    x3 = wraplow::<W>(dct_round_shift(s3));
+    x6 = wraplow::<W>(dct_round_shift(s6));
+    x7 = wraplow::<W>(dct_round_shift(s7));
+    x10 = wraplow::<W>(dct_round_shift(s10));
+    x11 = wraplow::<W>(dct_round_shift(s11));
+    x14 = wraplow::<W>(dct_round_shift(s14));
+    x15 = wraplow::<W>(dct_round_shift(s15));
+    output[0] = wraplow::<W>(x0);
+    output[1] = wraplow::<W>(-x8);
+    output[2] = wraplow::<W>(x12);
+    output[3] = wraplow::<W>(-x4);
+    output[4] = wraplow::<W>(x6);
+    output[5] = wraplow::<W>(x14);
+    output[6] = wraplow::<W>(x10);
+    output[7] = wraplow::<W>(x2);
+    output[8] = wraplow::<W>(x3);
+    output[9] = wraplow::<W>(x11);
+    output[10] = wraplow::<W>(x15);
+    output[11] = wraplow::<W>(x7);
+    output[12] = wraplow::<W>(x5);
+    output[13] = wraplow::<W>(-x13);
+    output[14] = wraplow::<W>(x9);
+    output[15] = wraplow::<W>(-x1);
 }
 
 /// Exact port of libvpx `idct32_c` (vpx_dsp/inv_txfm.c), 8-bit build.
 #[allow(clippy::too_many_lines)]
-fn idct32(input: &[i64], output: &mut [i64]) {
+fn idct32<const W: u32>(input: &[i64], output: &mut [i64]) {
     let mut step1 = [0i64; 32];
     let mut step2 = [0i64; 32];
     let mut temp1: i64;
@@ -605,36 +607,36 @@ fn idct32(input: &[i64], output: &mut [i64]) {
     step1[15] = input[30];
     temp1 = input[1] * COSPI_31_64 - input[31] * COSPI_1_64;
     temp2 = input[1] * COSPI_1_64 + input[31] * COSPI_31_64;
-    step1[16] = wraplow(dct_round_shift(temp1));
-    step1[31] = wraplow(dct_round_shift(temp2));
+    step1[16] = wraplow::<W>(dct_round_shift(temp1));
+    step1[31] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = input[17] * COSPI_15_64 - input[15] * COSPI_17_64;
     temp2 = input[17] * COSPI_17_64 + input[15] * COSPI_15_64;
-    step1[17] = wraplow(dct_round_shift(temp1));
-    step1[30] = wraplow(dct_round_shift(temp2));
+    step1[17] = wraplow::<W>(dct_round_shift(temp1));
+    step1[30] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = input[9] * COSPI_23_64 - input[23] * COSPI_9_64;
     temp2 = input[9] * COSPI_9_64 + input[23] * COSPI_23_64;
-    step1[18] = wraplow(dct_round_shift(temp1));
-    step1[29] = wraplow(dct_round_shift(temp2));
+    step1[18] = wraplow::<W>(dct_round_shift(temp1));
+    step1[29] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = input[25] * COSPI_7_64 - input[7] * COSPI_25_64;
     temp2 = input[25] * COSPI_25_64 + input[7] * COSPI_7_64;
-    step1[19] = wraplow(dct_round_shift(temp1));
-    step1[28] = wraplow(dct_round_shift(temp2));
+    step1[19] = wraplow::<W>(dct_round_shift(temp1));
+    step1[28] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = input[5] * COSPI_27_64 - input[27] * COSPI_5_64;
     temp2 = input[5] * COSPI_5_64 + input[27] * COSPI_27_64;
-    step1[20] = wraplow(dct_round_shift(temp1));
-    step1[27] = wraplow(dct_round_shift(temp2));
+    step1[20] = wraplow::<W>(dct_round_shift(temp1));
+    step1[27] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = input[21] * COSPI_11_64 - input[11] * COSPI_21_64;
     temp2 = input[21] * COSPI_21_64 + input[11] * COSPI_11_64;
-    step1[21] = wraplow(dct_round_shift(temp1));
-    step1[26] = wraplow(dct_round_shift(temp2));
+    step1[21] = wraplow::<W>(dct_round_shift(temp1));
+    step1[26] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = input[13] * COSPI_19_64 - input[19] * COSPI_13_64;
     temp2 = input[13] * COSPI_13_64 + input[19] * COSPI_19_64;
-    step1[22] = wraplow(dct_round_shift(temp1));
-    step1[25] = wraplow(dct_round_shift(temp2));
+    step1[22] = wraplow::<W>(dct_round_shift(temp1));
+    step1[25] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = input[29] * COSPI_3_64 - input[3] * COSPI_29_64;
     temp2 = input[29] * COSPI_29_64 + input[3] * COSPI_3_64;
-    step1[23] = wraplow(dct_round_shift(temp1));
-    step1[24] = wraplow(dct_round_shift(temp2));
+    step1[23] = wraplow::<W>(dct_round_shift(temp1));
+    step1[24] = wraplow::<W>(dct_round_shift(temp2));
     // stage 2
     step2[0] = step1[0];
     step2[1] = step1[1];
@@ -646,36 +648,36 @@ fn idct32(input: &[i64], output: &mut [i64]) {
     step2[7] = step1[7];
     temp1 = step1[8] * COSPI_30_64 - step1[15] * COSPI_2_64;
     temp2 = step1[8] * COSPI_2_64 + step1[15] * COSPI_30_64;
-    step2[8] = wraplow(dct_round_shift(temp1));
-    step2[15] = wraplow(dct_round_shift(temp2));
+    step2[8] = wraplow::<W>(dct_round_shift(temp1));
+    step2[15] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step1[9] * COSPI_14_64 - step1[14] * COSPI_18_64;
     temp2 = step1[9] * COSPI_18_64 + step1[14] * COSPI_14_64;
-    step2[9] = wraplow(dct_round_shift(temp1));
-    step2[14] = wraplow(dct_round_shift(temp2));
+    step2[9] = wraplow::<W>(dct_round_shift(temp1));
+    step2[14] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step1[10] * COSPI_22_64 - step1[13] * COSPI_10_64;
     temp2 = step1[10] * COSPI_10_64 + step1[13] * COSPI_22_64;
-    step2[10] = wraplow(dct_round_shift(temp1));
-    step2[13] = wraplow(dct_round_shift(temp2));
+    step2[10] = wraplow::<W>(dct_round_shift(temp1));
+    step2[13] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step1[11] * COSPI_6_64 - step1[12] * COSPI_26_64;
     temp2 = step1[11] * COSPI_26_64 + step1[12] * COSPI_6_64;
-    step2[11] = wraplow(dct_round_shift(temp1));
-    step2[12] = wraplow(dct_round_shift(temp2));
-    step2[16] = wraplow(step1[16] + step1[17]);
-    step2[17] = wraplow(step1[16] - step1[17]);
-    step2[18] = wraplow(-step1[18] + step1[19]);
-    step2[19] = wraplow(step1[18] + step1[19]);
-    step2[20] = wraplow(step1[20] + step1[21]);
-    step2[21] = wraplow(step1[20] - step1[21]);
-    step2[22] = wraplow(-step1[22] + step1[23]);
-    step2[23] = wraplow(step1[22] + step1[23]);
-    step2[24] = wraplow(step1[24] + step1[25]);
-    step2[25] = wraplow(step1[24] - step1[25]);
-    step2[26] = wraplow(-step1[26] + step1[27]);
-    step2[27] = wraplow(step1[26] + step1[27]);
-    step2[28] = wraplow(step1[28] + step1[29]);
-    step2[29] = wraplow(step1[28] - step1[29]);
-    step2[30] = wraplow(-step1[30] + step1[31]);
-    step2[31] = wraplow(step1[30] + step1[31]);
+    step2[11] = wraplow::<W>(dct_round_shift(temp1));
+    step2[12] = wraplow::<W>(dct_round_shift(temp2));
+    step2[16] = wraplow::<W>(step1[16] + step1[17]);
+    step2[17] = wraplow::<W>(step1[16] - step1[17]);
+    step2[18] = wraplow::<W>(-step1[18] + step1[19]);
+    step2[19] = wraplow::<W>(step1[18] + step1[19]);
+    step2[20] = wraplow::<W>(step1[20] + step1[21]);
+    step2[21] = wraplow::<W>(step1[20] - step1[21]);
+    step2[22] = wraplow::<W>(-step1[22] + step1[23]);
+    step2[23] = wraplow::<W>(step1[22] + step1[23]);
+    step2[24] = wraplow::<W>(step1[24] + step1[25]);
+    step2[25] = wraplow::<W>(step1[24] - step1[25]);
+    step2[26] = wraplow::<W>(-step1[26] + step1[27]);
+    step2[27] = wraplow::<W>(step1[26] + step1[27]);
+    step2[28] = wraplow::<W>(step1[28] + step1[29]);
+    step2[29] = wraplow::<W>(step1[28] - step1[29]);
+    step2[30] = wraplow::<W>(-step1[30] + step1[31]);
+    step2[31] = wraplow::<W>(step1[30] + step1[31]);
     // stage 3
     step1[0] = step2[0];
     step1[1] = step2[1];
@@ -683,40 +685,40 @@ fn idct32(input: &[i64], output: &mut [i64]) {
     step1[3] = step2[3];
     temp1 = step2[4] * COSPI_28_64 - step2[7] * COSPI_4_64;
     temp2 = step2[4] * COSPI_4_64 + step2[7] * COSPI_28_64;
-    step1[4] = wraplow(dct_round_shift(temp1));
-    step1[7] = wraplow(dct_round_shift(temp2));
+    step1[4] = wraplow::<W>(dct_round_shift(temp1));
+    step1[7] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step2[5] * COSPI_12_64 - step2[6] * COSPI_20_64;
     temp2 = step2[5] * COSPI_20_64 + step2[6] * COSPI_12_64;
-    step1[5] = wraplow(dct_round_shift(temp1));
-    step1[6] = wraplow(dct_round_shift(temp2));
-    step1[8] = wraplow(step2[8] + step2[9]);
-    step1[9] = wraplow(step2[8] - step2[9]);
-    step1[10] = wraplow(-step2[10] + step2[11]);
-    step1[11] = wraplow(step2[10] + step2[11]);
-    step1[12] = wraplow(step2[12] + step2[13]);
-    step1[13] = wraplow(step2[12] - step2[13]);
-    step1[14] = wraplow(-step2[14] + step2[15]);
-    step1[15] = wraplow(step2[14] + step2[15]);
+    step1[5] = wraplow::<W>(dct_round_shift(temp1));
+    step1[6] = wraplow::<W>(dct_round_shift(temp2));
+    step1[8] = wraplow::<W>(step2[8] + step2[9]);
+    step1[9] = wraplow::<W>(step2[8] - step2[9]);
+    step1[10] = wraplow::<W>(-step2[10] + step2[11]);
+    step1[11] = wraplow::<W>(step2[10] + step2[11]);
+    step1[12] = wraplow::<W>(step2[12] + step2[13]);
+    step1[13] = wraplow::<W>(step2[12] - step2[13]);
+    step1[14] = wraplow::<W>(-step2[14] + step2[15]);
+    step1[15] = wraplow::<W>(step2[14] + step2[15]);
     step1[16] = step2[16];
     step1[31] = step2[31];
     temp1 = -step2[17] * COSPI_4_64 + step2[30] * COSPI_28_64;
     temp2 = step2[17] * COSPI_28_64 + step2[30] * COSPI_4_64;
-    step1[17] = wraplow(dct_round_shift(temp1));
-    step1[30] = wraplow(dct_round_shift(temp2));
+    step1[17] = wraplow::<W>(dct_round_shift(temp1));
+    step1[30] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = -step2[18] * COSPI_28_64 - step2[29] * COSPI_4_64;
     temp2 = -step2[18] * COSPI_4_64 + step2[29] * COSPI_28_64;
-    step1[18] = wraplow(dct_round_shift(temp1));
-    step1[29] = wraplow(dct_round_shift(temp2));
+    step1[18] = wraplow::<W>(dct_round_shift(temp1));
+    step1[29] = wraplow::<W>(dct_round_shift(temp2));
     step1[19] = step2[19];
     step1[20] = step2[20];
     temp1 = -step2[21] * COSPI_20_64 + step2[26] * COSPI_12_64;
     temp2 = step2[21] * COSPI_12_64 + step2[26] * COSPI_20_64;
-    step1[21] = wraplow(dct_round_shift(temp1));
-    step1[26] = wraplow(dct_round_shift(temp2));
+    step1[21] = wraplow::<W>(dct_round_shift(temp1));
+    step1[26] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = -step2[22] * COSPI_12_64 - step2[25] * COSPI_20_64;
     temp2 = -step2[22] * COSPI_20_64 + step2[25] * COSPI_12_64;
-    step1[22] = wraplow(dct_round_shift(temp1));
-    step1[25] = wraplow(dct_round_shift(temp2));
+    step1[22] = wraplow::<W>(dct_round_shift(temp1));
+    step1[25] = wraplow::<W>(dct_round_shift(temp2));
     step1[23] = step2[23];
     step1[24] = step2[24];
     step1[27] = step2[27];
@@ -724,81 +726,81 @@ fn idct32(input: &[i64], output: &mut [i64]) {
     // stage 4
     temp1 = (step1[0] + step1[1]) * COSPI_16_64;
     temp2 = (step1[0] - step1[1]) * COSPI_16_64;
-    step2[0] = wraplow(dct_round_shift(temp1));
-    step2[1] = wraplow(dct_round_shift(temp2));
+    step2[0] = wraplow::<W>(dct_round_shift(temp1));
+    step2[1] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = step1[2] * COSPI_24_64 - step1[3] * COSPI_8_64;
     temp2 = step1[2] * COSPI_8_64 + step1[3] * COSPI_24_64;
-    step2[2] = wraplow(dct_round_shift(temp1));
-    step2[3] = wraplow(dct_round_shift(temp2));
-    step2[4] = wraplow(step1[4] + step1[5]);
-    step2[5] = wraplow(step1[4] - step1[5]);
-    step2[6] = wraplow(-step1[6] + step1[7]);
-    step2[7] = wraplow(step1[6] + step1[7]);
+    step2[2] = wraplow::<W>(dct_round_shift(temp1));
+    step2[3] = wraplow::<W>(dct_round_shift(temp2));
+    step2[4] = wraplow::<W>(step1[4] + step1[5]);
+    step2[5] = wraplow::<W>(step1[4] - step1[5]);
+    step2[6] = wraplow::<W>(-step1[6] + step1[7]);
+    step2[7] = wraplow::<W>(step1[6] + step1[7]);
     step2[8] = step1[8];
     step2[15] = step1[15];
     temp1 = -step1[9] * COSPI_8_64 + step1[14] * COSPI_24_64;
     temp2 = step1[9] * COSPI_24_64 + step1[14] * COSPI_8_64;
-    step2[9] = wraplow(dct_round_shift(temp1));
-    step2[14] = wraplow(dct_round_shift(temp2));
+    step2[9] = wraplow::<W>(dct_round_shift(temp1));
+    step2[14] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = -step1[10] * COSPI_24_64 - step1[13] * COSPI_8_64;
     temp2 = -step1[10] * COSPI_8_64 + step1[13] * COSPI_24_64;
-    step2[10] = wraplow(dct_round_shift(temp1));
-    step2[13] = wraplow(dct_round_shift(temp2));
+    step2[10] = wraplow::<W>(dct_round_shift(temp1));
+    step2[13] = wraplow::<W>(dct_round_shift(temp2));
     step2[11] = step1[11];
     step2[12] = step1[12];
-    step2[16] = wraplow(step1[16] + step1[19]);
-    step2[17] = wraplow(step1[17] + step1[18]);
-    step2[18] = wraplow(step1[17] - step1[18]);
-    step2[19] = wraplow(step1[16] - step1[19]);
-    step2[20] = wraplow(-step1[20] + step1[23]);
-    step2[21] = wraplow(-step1[21] + step1[22]);
-    step2[22] = wraplow(step1[21] + step1[22]);
-    step2[23] = wraplow(step1[20] + step1[23]);
-    step2[24] = wraplow(step1[24] + step1[27]);
-    step2[25] = wraplow(step1[25] + step1[26]);
-    step2[26] = wraplow(step1[25] - step1[26]);
-    step2[27] = wraplow(step1[24] - step1[27]);
-    step2[28] = wraplow(-step1[28] + step1[31]);
-    step2[29] = wraplow(-step1[29] + step1[30]);
-    step2[30] = wraplow(step1[29] + step1[30]);
-    step2[31] = wraplow(step1[28] + step1[31]);
+    step2[16] = wraplow::<W>(step1[16] + step1[19]);
+    step2[17] = wraplow::<W>(step1[17] + step1[18]);
+    step2[18] = wraplow::<W>(step1[17] - step1[18]);
+    step2[19] = wraplow::<W>(step1[16] - step1[19]);
+    step2[20] = wraplow::<W>(-step1[20] + step1[23]);
+    step2[21] = wraplow::<W>(-step1[21] + step1[22]);
+    step2[22] = wraplow::<W>(step1[21] + step1[22]);
+    step2[23] = wraplow::<W>(step1[20] + step1[23]);
+    step2[24] = wraplow::<W>(step1[24] + step1[27]);
+    step2[25] = wraplow::<W>(step1[25] + step1[26]);
+    step2[26] = wraplow::<W>(step1[25] - step1[26]);
+    step2[27] = wraplow::<W>(step1[24] - step1[27]);
+    step2[28] = wraplow::<W>(-step1[28] + step1[31]);
+    step2[29] = wraplow::<W>(-step1[29] + step1[30]);
+    step2[30] = wraplow::<W>(step1[29] + step1[30]);
+    step2[31] = wraplow::<W>(step1[28] + step1[31]);
     // stage 5
-    step1[0] = wraplow(step2[0] + step2[3]);
-    step1[1] = wraplow(step2[1] + step2[2]);
-    step1[2] = wraplow(step2[1] - step2[2]);
-    step1[3] = wraplow(step2[0] - step2[3]);
+    step1[0] = wraplow::<W>(step2[0] + step2[3]);
+    step1[1] = wraplow::<W>(step2[1] + step2[2]);
+    step1[2] = wraplow::<W>(step2[1] - step2[2]);
+    step1[3] = wraplow::<W>(step2[0] - step2[3]);
     step1[4] = step2[4];
     temp1 = (step2[6] - step2[5]) * COSPI_16_64;
     temp2 = (step2[5] + step2[6]) * COSPI_16_64;
-    step1[5] = wraplow(dct_round_shift(temp1));
-    step1[6] = wraplow(dct_round_shift(temp2));
+    step1[5] = wraplow::<W>(dct_round_shift(temp1));
+    step1[6] = wraplow::<W>(dct_round_shift(temp2));
     step1[7] = step2[7];
-    step1[8] = wraplow(step2[8] + step2[11]);
-    step1[9] = wraplow(step2[9] + step2[10]);
-    step1[10] = wraplow(step2[9] - step2[10]);
-    step1[11] = wraplow(step2[8] - step2[11]);
-    step1[12] = wraplow(-step2[12] + step2[15]);
-    step1[13] = wraplow(-step2[13] + step2[14]);
-    step1[14] = wraplow(step2[13] + step2[14]);
-    step1[15] = wraplow(step2[12] + step2[15]);
+    step1[8] = wraplow::<W>(step2[8] + step2[11]);
+    step1[9] = wraplow::<W>(step2[9] + step2[10]);
+    step1[10] = wraplow::<W>(step2[9] - step2[10]);
+    step1[11] = wraplow::<W>(step2[8] - step2[11]);
+    step1[12] = wraplow::<W>(-step2[12] + step2[15]);
+    step1[13] = wraplow::<W>(-step2[13] + step2[14]);
+    step1[14] = wraplow::<W>(step2[13] + step2[14]);
+    step1[15] = wraplow::<W>(step2[12] + step2[15]);
     step1[16] = step2[16];
     step1[17] = step2[17];
     temp1 = -step2[18] * COSPI_8_64 + step2[29] * COSPI_24_64;
     temp2 = step2[18] * COSPI_24_64 + step2[29] * COSPI_8_64;
-    step1[18] = wraplow(dct_round_shift(temp1));
-    step1[29] = wraplow(dct_round_shift(temp2));
+    step1[18] = wraplow::<W>(dct_round_shift(temp1));
+    step1[29] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = -step2[19] * COSPI_8_64 + step2[28] * COSPI_24_64;
     temp2 = step2[19] * COSPI_24_64 + step2[28] * COSPI_8_64;
-    step1[19] = wraplow(dct_round_shift(temp1));
-    step1[28] = wraplow(dct_round_shift(temp2));
+    step1[19] = wraplow::<W>(dct_round_shift(temp1));
+    step1[28] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = -step2[20] * COSPI_24_64 - step2[27] * COSPI_8_64;
     temp2 = -step2[20] * COSPI_8_64 + step2[27] * COSPI_24_64;
-    step1[20] = wraplow(dct_round_shift(temp1));
-    step1[27] = wraplow(dct_round_shift(temp2));
+    step1[20] = wraplow::<W>(dct_round_shift(temp1));
+    step1[27] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = -step2[21] * COSPI_24_64 - step2[26] * COSPI_8_64;
     temp2 = -step2[21] * COSPI_8_64 + step2[26] * COSPI_24_64;
-    step1[21] = wraplow(dct_round_shift(temp1));
-    step1[26] = wraplow(dct_round_shift(temp2));
+    step1[21] = wraplow::<W>(dct_round_shift(temp1));
+    step1[26] = wraplow::<W>(dct_round_shift(temp2));
     step1[22] = step2[22];
     step1[23] = step2[23];
     step1[24] = step2[24];
@@ -806,116 +808,116 @@ fn idct32(input: &[i64], output: &mut [i64]) {
     step1[30] = step2[30];
     step1[31] = step2[31];
     // stage 6
-    step2[0] = wraplow(step1[0] + step1[7]);
-    step2[1] = wraplow(step1[1] + step1[6]);
-    step2[2] = wraplow(step1[2] + step1[5]);
-    step2[3] = wraplow(step1[3] + step1[4]);
-    step2[4] = wraplow(step1[3] - step1[4]);
-    step2[5] = wraplow(step1[2] - step1[5]);
-    step2[6] = wraplow(step1[1] - step1[6]);
-    step2[7] = wraplow(step1[0] - step1[7]);
+    step2[0] = wraplow::<W>(step1[0] + step1[7]);
+    step2[1] = wraplow::<W>(step1[1] + step1[6]);
+    step2[2] = wraplow::<W>(step1[2] + step1[5]);
+    step2[3] = wraplow::<W>(step1[3] + step1[4]);
+    step2[4] = wraplow::<W>(step1[3] - step1[4]);
+    step2[5] = wraplow::<W>(step1[2] - step1[5]);
+    step2[6] = wraplow::<W>(step1[1] - step1[6]);
+    step2[7] = wraplow::<W>(step1[0] - step1[7]);
     step2[8] = step1[8];
     step2[9] = step1[9];
     temp1 = (-step1[10] + step1[13]) * COSPI_16_64;
     temp2 = (step1[10] + step1[13]) * COSPI_16_64;
-    step2[10] = wraplow(dct_round_shift(temp1));
-    step2[13] = wraplow(dct_round_shift(temp2));
+    step2[10] = wraplow::<W>(dct_round_shift(temp1));
+    step2[13] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = (-step1[11] + step1[12]) * COSPI_16_64;
     temp2 = (step1[11] + step1[12]) * COSPI_16_64;
-    step2[11] = wraplow(dct_round_shift(temp1));
-    step2[12] = wraplow(dct_round_shift(temp2));
+    step2[11] = wraplow::<W>(dct_round_shift(temp1));
+    step2[12] = wraplow::<W>(dct_round_shift(temp2));
     step2[14] = step1[14];
     step2[15] = step1[15];
-    step2[16] = wraplow(step1[16] + step1[23]);
-    step2[17] = wraplow(step1[17] + step1[22]);
-    step2[18] = wraplow(step1[18] + step1[21]);
-    step2[19] = wraplow(step1[19] + step1[20]);
-    step2[20] = wraplow(step1[19] - step1[20]);
-    step2[21] = wraplow(step1[18] - step1[21]);
-    step2[22] = wraplow(step1[17] - step1[22]);
-    step2[23] = wraplow(step1[16] - step1[23]);
-    step2[24] = wraplow(-step1[24] + step1[31]);
-    step2[25] = wraplow(-step1[25] + step1[30]);
-    step2[26] = wraplow(-step1[26] + step1[29]);
-    step2[27] = wraplow(-step1[27] + step1[28]);
-    step2[28] = wraplow(step1[27] + step1[28]);
-    step2[29] = wraplow(step1[26] + step1[29]);
-    step2[30] = wraplow(step1[25] + step1[30]);
-    step2[31] = wraplow(step1[24] + step1[31]);
+    step2[16] = wraplow::<W>(step1[16] + step1[23]);
+    step2[17] = wraplow::<W>(step1[17] + step1[22]);
+    step2[18] = wraplow::<W>(step1[18] + step1[21]);
+    step2[19] = wraplow::<W>(step1[19] + step1[20]);
+    step2[20] = wraplow::<W>(step1[19] - step1[20]);
+    step2[21] = wraplow::<W>(step1[18] - step1[21]);
+    step2[22] = wraplow::<W>(step1[17] - step1[22]);
+    step2[23] = wraplow::<W>(step1[16] - step1[23]);
+    step2[24] = wraplow::<W>(-step1[24] + step1[31]);
+    step2[25] = wraplow::<W>(-step1[25] + step1[30]);
+    step2[26] = wraplow::<W>(-step1[26] + step1[29]);
+    step2[27] = wraplow::<W>(-step1[27] + step1[28]);
+    step2[28] = wraplow::<W>(step1[27] + step1[28]);
+    step2[29] = wraplow::<W>(step1[26] + step1[29]);
+    step2[30] = wraplow::<W>(step1[25] + step1[30]);
+    step2[31] = wraplow::<W>(step1[24] + step1[31]);
     // stage 7
-    step1[0] = wraplow(step2[0] + step2[15]);
-    step1[1] = wraplow(step2[1] + step2[14]);
-    step1[2] = wraplow(step2[2] + step2[13]);
-    step1[3] = wraplow(step2[3] + step2[12]);
-    step1[4] = wraplow(step2[4] + step2[11]);
-    step1[5] = wraplow(step2[5] + step2[10]);
-    step1[6] = wraplow(step2[6] + step2[9]);
-    step1[7] = wraplow(step2[7] + step2[8]);
-    step1[8] = wraplow(step2[7] - step2[8]);
-    step1[9] = wraplow(step2[6] - step2[9]);
-    step1[10] = wraplow(step2[5] - step2[10]);
-    step1[11] = wraplow(step2[4] - step2[11]);
-    step1[12] = wraplow(step2[3] - step2[12]);
-    step1[13] = wraplow(step2[2] - step2[13]);
-    step1[14] = wraplow(step2[1] - step2[14]);
-    step1[15] = wraplow(step2[0] - step2[15]);
+    step1[0] = wraplow::<W>(step2[0] + step2[15]);
+    step1[1] = wraplow::<W>(step2[1] + step2[14]);
+    step1[2] = wraplow::<W>(step2[2] + step2[13]);
+    step1[3] = wraplow::<W>(step2[3] + step2[12]);
+    step1[4] = wraplow::<W>(step2[4] + step2[11]);
+    step1[5] = wraplow::<W>(step2[5] + step2[10]);
+    step1[6] = wraplow::<W>(step2[6] + step2[9]);
+    step1[7] = wraplow::<W>(step2[7] + step2[8]);
+    step1[8] = wraplow::<W>(step2[7] - step2[8]);
+    step1[9] = wraplow::<W>(step2[6] - step2[9]);
+    step1[10] = wraplow::<W>(step2[5] - step2[10]);
+    step1[11] = wraplow::<W>(step2[4] - step2[11]);
+    step1[12] = wraplow::<W>(step2[3] - step2[12]);
+    step1[13] = wraplow::<W>(step2[2] - step2[13]);
+    step1[14] = wraplow::<W>(step2[1] - step2[14]);
+    step1[15] = wraplow::<W>(step2[0] - step2[15]);
     step1[16] = step2[16];
     step1[17] = step2[17];
     step1[18] = step2[18];
     step1[19] = step2[19];
     temp1 = (-step2[20] + step2[27]) * COSPI_16_64;
     temp2 = (step2[20] + step2[27]) * COSPI_16_64;
-    step1[20] = wraplow(dct_round_shift(temp1));
-    step1[27] = wraplow(dct_round_shift(temp2));
+    step1[20] = wraplow::<W>(dct_round_shift(temp1));
+    step1[27] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = (-step2[21] + step2[26]) * COSPI_16_64;
     temp2 = (step2[21] + step2[26]) * COSPI_16_64;
-    step1[21] = wraplow(dct_round_shift(temp1));
-    step1[26] = wraplow(dct_round_shift(temp2));
+    step1[21] = wraplow::<W>(dct_round_shift(temp1));
+    step1[26] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = (-step2[22] + step2[25]) * COSPI_16_64;
     temp2 = (step2[22] + step2[25]) * COSPI_16_64;
-    step1[22] = wraplow(dct_round_shift(temp1));
-    step1[25] = wraplow(dct_round_shift(temp2));
+    step1[22] = wraplow::<W>(dct_round_shift(temp1));
+    step1[25] = wraplow::<W>(dct_round_shift(temp2));
     temp1 = (-step2[23] + step2[24]) * COSPI_16_64;
     temp2 = (step2[23] + step2[24]) * COSPI_16_64;
-    step1[23] = wraplow(dct_round_shift(temp1));
-    step1[24] = wraplow(dct_round_shift(temp2));
+    step1[23] = wraplow::<W>(dct_round_shift(temp1));
+    step1[24] = wraplow::<W>(dct_round_shift(temp2));
     step1[28] = step2[28];
     step1[29] = step2[29];
     step1[30] = step2[30];
     step1[31] = step2[31];
     // final stage
-    output[0] = wraplow(step1[0] + step1[31]);
-    output[1] = wraplow(step1[1] + step1[30]);
-    output[2] = wraplow(step1[2] + step1[29]);
-    output[3] = wraplow(step1[3] + step1[28]);
-    output[4] = wraplow(step1[4] + step1[27]);
-    output[5] = wraplow(step1[5] + step1[26]);
-    output[6] = wraplow(step1[6] + step1[25]);
-    output[7] = wraplow(step1[7] + step1[24]);
-    output[8] = wraplow(step1[8] + step1[23]);
-    output[9] = wraplow(step1[9] + step1[22]);
-    output[10] = wraplow(step1[10] + step1[21]);
-    output[11] = wraplow(step1[11] + step1[20]);
-    output[12] = wraplow(step1[12] + step1[19]);
-    output[13] = wraplow(step1[13] + step1[18]);
-    output[14] = wraplow(step1[14] + step1[17]);
-    output[15] = wraplow(step1[15] + step1[16]);
-    output[16] = wraplow(step1[15] - step1[16]);
-    output[17] = wraplow(step1[14] - step1[17]);
-    output[18] = wraplow(step1[13] - step1[18]);
-    output[19] = wraplow(step1[12] - step1[19]);
-    output[20] = wraplow(step1[11] - step1[20]);
-    output[21] = wraplow(step1[10] - step1[21]);
-    output[22] = wraplow(step1[9] - step1[22]);
-    output[23] = wraplow(step1[8] - step1[23]);
-    output[24] = wraplow(step1[7] - step1[24]);
-    output[25] = wraplow(step1[6] - step1[25]);
-    output[26] = wraplow(step1[5] - step1[26]);
-    output[27] = wraplow(step1[4] - step1[27]);
-    output[28] = wraplow(step1[3] - step1[28]);
-    output[29] = wraplow(step1[2] - step1[29]);
-    output[30] = wraplow(step1[1] - step1[30]);
-    output[31] = wraplow(step1[0] - step1[31]);
+    output[0] = wraplow::<W>(step1[0] + step1[31]);
+    output[1] = wraplow::<W>(step1[1] + step1[30]);
+    output[2] = wraplow::<W>(step1[2] + step1[29]);
+    output[3] = wraplow::<W>(step1[3] + step1[28]);
+    output[4] = wraplow::<W>(step1[4] + step1[27]);
+    output[5] = wraplow::<W>(step1[5] + step1[26]);
+    output[6] = wraplow::<W>(step1[6] + step1[25]);
+    output[7] = wraplow::<W>(step1[7] + step1[24]);
+    output[8] = wraplow::<W>(step1[8] + step1[23]);
+    output[9] = wraplow::<W>(step1[9] + step1[22]);
+    output[10] = wraplow::<W>(step1[10] + step1[21]);
+    output[11] = wraplow::<W>(step1[11] + step1[20]);
+    output[12] = wraplow::<W>(step1[12] + step1[19]);
+    output[13] = wraplow::<W>(step1[13] + step1[18]);
+    output[14] = wraplow::<W>(step1[14] + step1[17]);
+    output[15] = wraplow::<W>(step1[15] + step1[16]);
+    output[16] = wraplow::<W>(step1[15] - step1[16]);
+    output[17] = wraplow::<W>(step1[14] - step1[17]);
+    output[18] = wraplow::<W>(step1[13] - step1[18]);
+    output[19] = wraplow::<W>(step1[12] - step1[19]);
+    output[20] = wraplow::<W>(step1[11] - step1[20]);
+    output[21] = wraplow::<W>(step1[10] - step1[21]);
+    output[22] = wraplow::<W>(step1[9] - step1[22]);
+    output[23] = wraplow::<W>(step1[8] - step1[23]);
+    output[24] = wraplow::<W>(step1[7] - step1[24]);
+    output[25] = wraplow::<W>(step1[6] - step1[25]);
+    output[26] = wraplow::<W>(step1[5] - step1[26]);
+    output[27] = wraplow::<W>(step1[4] - step1[27]);
+    output[28] = wraplow::<W>(step1[3] - step1[28]);
+    output[29] = wraplow::<W>(step1[2] - step1[29]);
+    output[30] = wraplow::<W>(step1[1] - step1[30]);
+    output[31] = wraplow::<W>(step1[0] - step1[31]);
 }
 /// Transform type for the 2-D inverse transform (VP9 TX_TYPE order).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -947,9 +949,9 @@ fn select_1d(kind: TxKind, dct: Xfm1d, adst: Xfm1d) -> (Xfm1d, Xfm1d) {
 /// Generic 2-D inverse transform + add (ports of `vp9_iht*_add_c` /
 /// `vpx_idct*_add_c`): rows first into a temp, then columns, then
 /// round-shift and add to `dest`.
-fn iht2d_add(
+fn iht2d_add<const W: u32>(
     input: &[i64],
-    dest: &mut [u8],
+    dest: &mut [Px],
     dest_off: usize,
     stride: usize,
     n: usize,
@@ -971,13 +973,13 @@ fn iht2d_add(
         cols(&temp_in, &mut temp_out);
         for j in 0..n {
             let p = dest_off + j * stride + i;
-            dest[p] = clip_pixel_add(dest[p], round_pow2(temp_out[j], shift));
+            dest[p] = clip_pixel_add::<W>(dest[p], round_pow2(temp_out[j], shift));
         }
     }
 }
 
 /// Exact port of `vpx_iwht4x4_16_add_c` (lossless 4x4 Walsh-Hadamard).
-pub fn iwht4x4_add(input: &[i64], dest: &mut [u8], dest_off: usize, stride: usize) {
+fn iwht4x4_add<const W: u32>(input: &[i64], dest: &mut [Px], dest_off: usize, stride: usize) {
     let mut output = [0i64; 16];
     let mut a1;
     let mut b1;
@@ -998,10 +1000,10 @@ pub fn iwht4x4_add(input: &[i64], dest: &mut [u8], dest_off: usize, stride: usiz
         c1 = e1 - c1;
         a1 -= b1;
         d1 += c1;
-        output[i * 4] = wraplow(a1);
-        output[i * 4 + 1] = wraplow(b1);
-        output[i * 4 + 2] = wraplow(c1);
-        output[i * 4 + 3] = wraplow(d1);
+        output[i * 4] = wraplow::<W>(a1);
+        output[i * 4 + 1] = wraplow::<W>(b1);
+        output[i * 4 + 2] = wraplow::<W>(c1);
+        output[i * 4 + 3] = wraplow::<W>(d1);
     }
 
     for i in 0..4 {
@@ -1017,45 +1019,63 @@ pub fn iwht4x4_add(input: &[i64], dest: &mut [u8], dest_off: usize, stride: usiz
         a1 -= b1;
         d1 += c1;
         let p = dest_off + i;
-        dest[p] = clip_pixel_add(dest[p], wraplow(a1));
-        dest[p + stride] = clip_pixel_add(dest[p + stride], wraplow(b1));
-        dest[p + 2 * stride] = clip_pixel_add(dest[p + 2 * stride], wraplow(c1));
-        dest[p + 3 * stride] = clip_pixel_add(dest[p + 3 * stride], wraplow(d1));
+        dest[p] = clip_pixel_add::<W>(dest[p], wraplow::<W>(a1));
+        dest[p + stride] = clip_pixel_add::<W>(dest[p + stride], wraplow::<W>(b1));
+        dest[p + 2 * stride] = clip_pixel_add::<W>(dest[p + 2 * stride], wraplow::<W>(c1));
+        dest[p + 3 * stride] = clip_pixel_add::<W>(dest[p + 3 * stride], wraplow::<W>(d1));
     }
 }
 
 /// Inverse transform + add for one tx block (`inverse_transform_block_intra`
 /// dispatch): `tx_size_log2` is 0..=3 for 4x4..32x32. 32x32 is always
 /// DCT_DCT per the VP9 spec.
+fn inverse_transform_add_w<const W: u32>(
+    tx_size_log2: usize,
+    kind: TxKind,
+    lossless: bool,
+    input: &[i64],
+    dest: &mut [Px],
+    dest_off: usize,
+    stride: usize,
+) {
+    if lossless {
+        iwht4x4_add::<W>(input, dest, dest_off, stride);
+        return;
+    }
+    match tx_size_log2 {
+        0 => {
+            let (c, r) = select_1d(kind, idct4::<W>, iadst4::<W>);
+            iht2d_add::<W>(input, dest, dest_off, stride, 4, 4, c, r);
+        }
+        1 => {
+            let (c, r) = select_1d(kind, idct8::<W>, iadst8::<W>);
+            iht2d_add::<W>(input, dest, dest_off, stride, 8, 5, c, r);
+        }
+        2 => {
+            let (c, r) = select_1d(kind, idct16::<W>, iadst16::<W>);
+            iht2d_add::<W>(input, dest, dest_off, stride, 16, 6, c, r);
+        }
+        _ => {
+            iht2d_add::<W>(input, dest, dest_off, stride, 32, 6, idct32::<W>, idct32::<W>);
+        }
+    }
+}
+
+/// [`inverse_transform_add_w`] at the frame's bit depth: intermediates wrap
+/// to `8 + bd` bits and the result clips to `(1 << bd) - 1`.
 pub fn inverse_transform_add(
     tx_size_log2: usize,
     kind: TxKind,
     lossless: bool,
     input: &[i64],
-    dest: &mut [u8],
+    dest: &mut [Px],
     dest_off: usize,
     stride: usize,
+    bd: u32,
 ) {
-    if lossless {
-        iwht4x4_add(input, dest, dest_off, stride);
-        return;
-    }
-    match tx_size_log2 {
-        0 => {
-            let (c, r) = select_1d(kind, idct4, iadst4);
-            iht2d_add(input, dest, dest_off, stride, 4, 4, c, r);
-        }
-        1 => {
-            let (c, r) = select_1d(kind, idct8, iadst8);
-            iht2d_add(input, dest, dest_off, stride, 8, 5, c, r);
-        }
-        2 => {
-            let (c, r) = select_1d(kind, idct16, iadst16);
-            iht2d_add(input, dest, dest_off, stride, 16, 6, c, r);
-        }
-        _ => {
-            iht2d_add(input, dest, dest_off, stride, 32, 6, idct32, idct32);
-        }
+    match bd {
+        8 => inverse_transform_add_w::<16>(tx_size_log2, kind, lossless, input, dest, dest_off, stride),
+        10 => inverse_transform_add_w::<18>(tx_size_log2, kind, lossless, input, dest, dest_off, stride),
+        _ => inverse_transform_add_w::<20>(tx_size_log2, kind, lossless, input, dest, dest_off, stride),
     }
 }
-

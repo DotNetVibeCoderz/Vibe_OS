@@ -1,12 +1,13 @@
 //! Video files for managed programs (Video, MVideo): Matroska / WebM and MP4
 //! (ISO BMFF, also QuickTime .mov) are demuxed here, video frames decoded on
 //! request -- VP8 (`vp8.rs`, a port of the RFC 6386 reference decoder), VP9
-//! profile 0 (`vendor/oxi-vp9`, oximedia-codec's port of libvpx) or Motion
+//! profiles 0-3 (`vendor/oxi-vp9`, oximedia-codec's port of libvpx: 8/10/12-bit,
+//! 4:2:0 / 4:2:2 / 4:4:0 / 4:4:4) or Motion
 //! JPEG (`imgdecode.rs`) -- and the whole audio track decoded to 16-bit
 //! PCM when the file is opened: Opus and Vorbis (repackaged as an Ogg stream
 //! for `ogg.rs`), MP3 (`audiodec.rs`), or uncompressed PCM.
 //!
-//! H.264 / H.265 / AV1 video, VP9 profiles 1-3 and AAC audio are recognised
+//! H.264 / H.265 / AV1 video and AAC audio are recognised
 //! and reported, not decoded (H.264 and AAC are patent-encumbered).
 //!
 //! The natives are in `movieapi.rs`: `MovieOpen(byte[] file) -> id` (negative = not a video we read),
@@ -178,7 +179,7 @@ impl Movie {
                     self.decoded = Some(i);
                 }
                 let Some(p) = &self.vp9_pic else { return false };
-                yuv420_to_rgb(p, out, dw, dh);
+                yuv_to_rgb(p, out, dw, dh);
                 self.rgb_cache = Some((index, dw, dh, out[..dw * dh].to_vec()));
                 true
             }
@@ -203,18 +204,21 @@ fn is_vp9_key(f: &[u8]) -> bool {
     show_existing == 0 && frame_type == 0
 }
 
-/// A packed 4:2:0 picture as 0xAARRGGBB, scaled (nearest) to dw x dh -- the
-/// same BT.601 limited-range conversion as `vp8::to_rgb`.
-fn yuv420_to_rgb(p: &oxi_vp9::Picture, out: &mut [i32], dw: usize, dh: usize) {
+/// A packed picture (any chroma subsampling; 10/12-bit frames arrive rounded
+/// to 8 bits) as 0xAARRGGBB, scaled (nearest) to dw x dh -- the same BT.601
+/// limited-range conversion as `vp8::to_rgb`.
+fn yuv_to_rgb(p: &oxi_vp9::Picture, out: &mut [i32], dw: usize, dh: usize) {
     let (w, h) = (p.width, p.height);
-    let cw = w.div_ceil(2);
+    let (ssx, ssy) = (p.ss_x, p.ss_y);
+    let cw = (w + ssx) >> ssx;
     for y in 0..dh {
         let sy = y * h / dh;
         for x in 0..dw {
             let sx = x * w / dw;
             let yy = p.y[sy * w + sx] as i32;
-            let u = p.u[(sy / 2) * cw + sx / 2] as i32 - 128;
-            let v = p.v[(sy / 2) * cw + sx / 2] as i32 - 128;
+            let ci = (sy >> ssy) * cw + (sx >> ssx);
+            let u = p.u[ci] as i32 - 128;
+            let v = p.v[ci] as i32 - 128;
             let c = (yy - 16) * 298;
             let r = ((c + 409 * v + 128) >> 8).clamp(0, 255);
             let g = ((c - 100 * u - 208 * v + 128) >> 8).clamp(0, 255);

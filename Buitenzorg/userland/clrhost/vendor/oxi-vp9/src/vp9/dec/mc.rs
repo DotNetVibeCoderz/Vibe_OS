@@ -100,6 +100,7 @@
 
 #[allow(unused_imports)]
 use crate::prelude::*;
+use super::recon::Px;
 
 /// Number of taps in an interpolation kernel.
 ///
@@ -148,8 +149,8 @@ fn round_pow2(value: i32, n: u32) -> i32 {
 /// libvpx `clip_pixel` (`vpx_dsp/vpx_dsp_common.h`): clamp to the 8-bit
 /// pixel range.
 #[inline]
-fn clip_pixel(value: i32) -> u8 {
-    value.clamp(0, 255) as u8
+fn clip_pixel<const BD: u32>(value: i32) -> Px {
+    value.clamp(0, (1 << BD) - 1) as Px
 }
 
 /// libvpx's shared compound-averaging step,
@@ -160,8 +161,8 @@ fn clip_pixel(value: i32) -> u8 {
 /// fact when it assigns the `ROUND_POWER_OF_TWO(...)` result straight into
 /// a `uint8_t` with no explicit clamp.
 #[inline]
-fn avg_pixel(a: u8, b: u8) -> u8 {
-    round_pow2(i32::from(a) + i32::from(b), 1) as u8
+fn avg_pixel(a: Px, b: Px) -> Px {
+    round_pow2(i32::from(a) + i32::from(b), 1) as Px
 }
 
 /// The 8-tap dot product shared by every filtered pass: `Σ src[base + k *
@@ -172,7 +173,7 @@ fn avg_pixel(a: u8, b: u8) -> u8 {
 /// repeats this loop four times verbatim — but the arithmetic is identical
 /// in every occurrence, so factoring it out cannot introduce a divergence.
 #[inline]
-fn tap_sum(src: &[u8], base: usize, step: usize, kernel: &[i16; SUBPEL_TAPS]) -> i32 {
+fn tap_sum(src: &[Px], base: usize, step: usize, kernel: &[i16; SUBPEL_TAPS]) -> i32 {
     let mut sum = 0i32;
     for (k, &tap) in kernel.iter().enumerate() {
         sum += i32::from(src[base + k * step]) * i32::from(tap);
@@ -182,11 +183,11 @@ fn tap_sum(src: &[u8], base: usize, step: usize, kernel: &[i16; SUBPEL_TAPS]) ->
 
 /// libvpx `vpx_convolve_copy_c`: row-wise copy, no filtering
 /// (`subpel_x == 0 && subpel_y == 0`, `ref == 0`).
-fn convolve_copy(
-    src: &[u8],
+fn convolve_copy<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     w: usize,
@@ -204,11 +205,11 @@ fn convolve_copy(
 /// 1`). Also the second half of [`convolve_2d_avg`] (`vpx_convolve8_avg_c`
 /// averages its own fully-filtered temp buffer against `dst` with exactly
 /// this function).
-fn convolve_avg(
-    src: &[u8],
+fn convolve_avg<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     w: usize,
@@ -236,11 +237,11 @@ fn convolve_avg(
 /// discards the vertical phase/step this crate's simplified API does not
 /// even carry) calls it with exactly `h` rows and the unshifted block
 /// origin.
-fn convolve_horiz(
-    src: &[u8],
+fn convolve_horiz<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     kernel: &[i16; SUBPEL_TAPS],
@@ -253,7 +254,7 @@ fn convolve_horiz(
         for col in 0..w {
             let base = row_start + col - TAP_OFFSET;
             let sum = tap_sum(src, base, 1, kernel);
-            dst[d_row + col] = clip_pixel(round_pow2(sum, FILTER_BITS));
+            dst[d_row + col] = clip_pixel::<BD>(round_pow2(sum, FILTER_BITS));
         }
     }
 }
@@ -269,11 +270,11 @@ fn convolve_horiz(
 /// so this function is only ever reached directly — always with exactly
 /// `h` rows, never the padded `intermediate_height` [`convolve_horiz`] can
 /// take.
-fn convolve_avg_horiz(
-    src: &[u8],
+fn convolve_avg_horiz<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     kernel: &[i16; SUBPEL_TAPS],
@@ -286,7 +287,7 @@ fn convolve_avg_horiz(
         for col in 0..w {
             let base = row_start + col - TAP_OFFSET;
             let sum = tap_sum(src, base, 1, kernel);
-            let filtered = clip_pixel(round_pow2(sum, FILTER_BITS));
+            let filtered = clip_pixel::<BD>(round_pow2(sum, FILTER_BITS));
             dst[d_row + col] = avg_pixel(dst[d_row + col], filtered);
         }
     }
@@ -303,11 +304,11 @@ fn convolve_avg_horiz(
 /// vertical-only dispatch both call this with `h`; what differs between
 /// them is `src_origin`/`src_stride` (the intermediate buffer's
 /// [`TEMP_STRIDE`] vs. the real plane geometry).
-fn convolve_vert(
-    src: &[u8],
+fn convolve_vert<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     kernel: &[i16; SUBPEL_TAPS],
@@ -320,7 +321,7 @@ fn convolve_vert(
         for row in 0..h {
             let base = col_start + row * src_stride - TAP_OFFSET * src_stride;
             let sum = tap_sum(src, base, src_stride, kernel);
-            dst[d_col + row * dst_stride] = clip_pixel(round_pow2(sum, FILTER_BITS));
+            dst[d_col + row * dst_stride] = clip_pixel::<BD>(round_pow2(sum, FILTER_BITS));
         }
     }
 }
@@ -330,11 +331,11 @@ fn convolve_vert(
 /// `dst` via [`avg_pixel`] instead of overwriting it. As with
 /// [`convolve_avg_horiz`], never composed into the 2-D path — see
 /// [`convolve_avg_horiz`]'s doc for why.
-fn convolve_avg_vert(
-    src: &[u8],
+fn convolve_avg_vert<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     kernel: &[i16; SUBPEL_TAPS],
@@ -347,7 +348,7 @@ fn convolve_avg_vert(
         for row in 0..h {
             let base = col_start + row * src_stride - TAP_OFFSET * src_stride;
             let sum = tap_sum(src, base, src_stride, kernel);
-            let filtered = clip_pixel(round_pow2(sum, FILTER_BITS));
+            let filtered = clip_pixel::<BD>(round_pow2(sum, FILTER_BITS));
             dst[d_col + row * dst_stride] = avg_pixel(dst[d_col + row * dst_stride], filtered);
         }
     }
@@ -364,7 +365,7 @@ fn convolve_avg_vert(
 /// that function's own unconditional `-TAP_OFFSET` row shift net back to
 /// `temp` row 0 — a shift-then-unshift that looks redundant written out,
 /// but is exactly what the reference does, so it is kept rather than
-/// "simplified" to a direct `convolve_vert(&temp, ..., 0, ...)` call: the
+/// "simplified" to a direct `convolve_vert::<BD>(&temp, ..., 0, ...)` call: the
 /// two are numerically identical, but the point of a verified port is that
 /// there is nothing left to verify they agree.
 ///
@@ -376,11 +377,11 @@ fn convolve_avg_vert(
 /// libvpx's own `NDEBUG` builds) skip the check and silently corrupt
 /// adjacent `temp` rows instead of panicking — callers must uphold this
 /// precondition themselves, exactly as libvpx's callers do.
-fn convolve_2d(
-    src: &[u8],
+fn convolve_2d<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     x_kernel: &[i16; SUBPEL_TAPS],
@@ -393,9 +394,9 @@ fn convolve_2d(
         "libvpx vpx_convolve8_c: assert(w <= 64); assert(h <= 64); (got {w}x{h})"
     );
     let intermediate_height = h + SUBPEL_TAPS - 1;
-    let mut temp = vec![0u8; TEMP_STRIDE * intermediate_height];
+    let mut temp = vec![0 as Px; TEMP_STRIDE * intermediate_height];
     let horiz_origin = src_origin - TAP_OFFSET * src_stride;
-    convolve_horiz(
+    convolve_horiz::<BD>(
         src,
         src_stride,
         horiz_origin,
@@ -407,7 +408,7 @@ fn convolve_2d(
         intermediate_height,
     );
     let vert_origin = TAP_OFFSET * TEMP_STRIDE;
-    convolve_vert(
+    convolve_vert::<BD>(
         &temp,
         TEMP_STRIDE,
         vert_origin,
@@ -433,11 +434,11 @@ fn convolve_2d(
 ///
 /// Same precondition as [`convolve_2d`] (`w <= 64 && h <= 64` in debug
 /// builds), mirroring `vpx_convolve8_avg_c`'s own `assert`s.
-fn convolve_2d_avg(
-    src: &[u8],
+fn convolve_2d_avg<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     x_kernel: &[i16; SUBPEL_TAPS],
@@ -449,8 +450,8 @@ fn convolve_2d_avg(
         w <= 64 && h <= 64,
         "libvpx vpx_convolve8_avg_c: assert(w <= 64); assert(h <= 64); (got {w}x{h})"
     );
-    let mut temp = vec![0u8; TEMP_STRIDE * h];
-    convolve_2d(
+    let mut temp = vec![0 as Px; TEMP_STRIDE * h];
+    convolve_2d::<BD>(
         src,
         src_stride,
         src_origin,
@@ -462,7 +463,7 @@ fn convolve_2d_avg(
         w,
         h,
     );
-    convolve_avg(&temp, TEMP_STRIDE, 0, dst, dst_stride, dst_origin, w, h);
+    convolve_avg::<BD>(&temp, TEMP_STRIDE, 0, dst, dst_stride, dst_origin, w, h);
 }
 
 /// Unified VP9 motion-compensation convolution — dispatches to one of the
@@ -488,11 +489,11 @@ fn convolve_2d_avg(
 ///   filtered sample is averaged into `dst`'s existing contents instead of
 ///   overwriting it; `false` selects `ref == 0` (overwrite).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn convolve(
-    src: &[u8],
+fn convolve_bd<const BD: u32>(
+    src: &[Px],
     src_stride: usize,
     src_origin: usize,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     dst_origin: usize,
     x_kernel: Option<&[i16; SUBPEL_TAPS]>,
@@ -504,44 +505,44 @@ pub(crate) fn convolve(
     match (x_kernel, y_kernel) {
         (None, None) => {
             if avg {
-                convolve_avg(
+                convolve_avg::<BD>(
                     src, src_stride, src_origin, dst, dst_stride, dst_origin, w, h,
                 );
             } else {
-                convolve_copy(
+                convolve_copy::<BD>(
                     src, src_stride, src_origin, dst, dst_stride, dst_origin, w, h,
                 );
             }
         }
         (None, Some(yk)) => {
             if avg {
-                convolve_avg_vert(
+                convolve_avg_vert::<BD>(
                     src, src_stride, src_origin, dst, dst_stride, dst_origin, yk, w, h,
                 );
             } else {
-                convolve_vert(
+                convolve_vert::<BD>(
                     src, src_stride, src_origin, dst, dst_stride, dst_origin, yk, w, h,
                 );
             }
         }
         (Some(xk), None) => {
             if avg {
-                convolve_avg_horiz(
+                convolve_avg_horiz::<BD>(
                     src, src_stride, src_origin, dst, dst_stride, dst_origin, xk, w, h,
                 );
             } else {
-                convolve_horiz(
+                convolve_horiz::<BD>(
                     src, src_stride, src_origin, dst, dst_stride, dst_origin, xk, w, h,
                 );
             }
         }
         (Some(xk), Some(yk)) => {
             if avg {
-                convolve_2d_avg(
+                convolve_2d_avg::<BD>(
                     src, src_stride, src_origin, dst, dst_stride, dst_origin, xk, yk, w, h,
                 );
             } else {
-                convolve_2d(
+                convolve_2d::<BD>(
                     src, src_stride, src_origin, dst, dst_stride, dst_origin, xk, yk, w, h,
                 );
             }
@@ -549,3 +550,27 @@ pub(crate) fn convolve(
     }
 }
 
+/// [`convolve_bd`] at the frame's bit depth (8, 10 or 12): the clip in every
+/// filtered pass, the intermediate included, is to `(1 << bd) - 1`
+/// (`vpx_highbd_convolve8_c`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn convolve(
+    src: &[Px],
+    src_stride: usize,
+    src_origin: usize,
+    dst: &mut [Px],
+    dst_stride: usize,
+    dst_origin: usize,
+    x_kernel: Option<&[i16; SUBPEL_TAPS]>,
+    y_kernel: Option<&[i16; SUBPEL_TAPS]>,
+    w: usize,
+    h: usize,
+    avg: bool,
+    bd: u32,
+) {
+    match bd {
+        8 => convolve_bd::<8>(src, src_stride, src_origin, dst, dst_stride, dst_origin, x_kernel, y_kernel, w, h, avg),
+        10 => convolve_bd::<10>(src, src_stride, src_origin, dst, dst_stride, dst_origin, x_kernel, y_kernel, w, h, avg),
+        _ => convolve_bd::<12>(src, src_stride, src_origin, dst, dst_stride, dst_origin, x_kernel, y_kernel, w, h, avg),
+    }
+}

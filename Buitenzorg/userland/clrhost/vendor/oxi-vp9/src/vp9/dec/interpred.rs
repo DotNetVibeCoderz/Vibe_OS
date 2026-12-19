@@ -202,7 +202,7 @@ use crate::prelude::*;
 
 use super::mc;
 use super::mvref::BlockEdges;
-use super::recon::{MiInfo, PlaneBuf};
+use super::recon::{MiInfo, PlaneBuf, Px};
 use super::refs::Vp9RefSlot;
 use super::tables::{NUM_8X8_BLOCKS_HIGH, NUM_8X8_BLOCKS_WIDE};
 use super::tables_inter::{InterpKernels, FILTER_KERNELS, SUBPEL_TAPS};
@@ -265,6 +265,8 @@ pub struct FrameGeometry {
     pub ss_x: usize,
     /// Chroma vertical subsampling (`1` for 4:2:0).
     pub ss_y: usize,
+    /// Bit depth: 8, 10 or 12 (the clip of every filtered sample).
+    pub bd: u32,
 }
 
 impl FrameGeometry {
@@ -555,7 +557,7 @@ pub fn clamp_mv_to_umv_border_sb(
 /// reference frame has no valid pixels outside them (see the module docs).
 fn build_mc_border(
     src: &PlaneBuf,
-    dst: &mut [u8],
+    dst: &mut [Px],
     dst_stride: usize,
     x: i32,
     y: i32,
@@ -632,8 +634,9 @@ fn extend_and_predict(
     w: usize,
     h: usize,
     avg: bool,
+    bd: u32,
 ) {
-    let mut mc_buf = vec![0u8; b_w * b_h];
+    let mut mc_buf = vec![0 as Px; b_w * b_h];
     build_mc_border(
         ref_plane,
         &mut mc_buf,
@@ -658,6 +661,7 @@ fn extend_and_predict(
         w,
         h,
         avg,
+        bd,
     );
 }
 
@@ -716,6 +720,7 @@ fn dec_build_inter_predictors(
     ss_x: usize,
     ss_y: usize,
     avg: bool,
+    bd: u32,
 ) {
     // libvpx's unscaled `else` branch, verbatim:
     //
@@ -847,6 +852,7 @@ fn dec_build_inter_predictors(
                 w_eff,
                 h_eff,
                 avg,
+                bd,
             );
             return;
         }
@@ -882,6 +888,7 @@ fn dec_build_inter_predictors(
             w_eff,
             h_eff,
             avg,
+            bd,
         );
         return;
     }
@@ -901,6 +908,7 @@ fn dec_build_inter_predictors(
         w_eff,
         h_eff,
         avg,
+        bd,
     );
 }
 
@@ -957,6 +965,7 @@ pub fn dec_build_inter_predictors_sb(
     mi_row: usize,
     mi_col: usize,
 ) -> CodecResult<()> {
+    let bd = geom.bd;
     // `const InterpKernel *kernel = vp9_filter_kernels[mi->interp_filter];`
     // — libvpx's table has a fifth (4-tap) entry a VP9 block never selects;
     // `SWITCHABLE` (4) must have been resolved to a concrete filter by the
@@ -1035,6 +1044,7 @@ pub fn dec_build_inter_predictors_sb(
                             ss_x,
                             ss_y,
                             avg,
+                            bd,
                         );
                     }
                 }
@@ -1054,6 +1064,7 @@ pub fn dec_build_inter_predictors_sb(
                     ss_x,
                     ss_y,
                     avg,
+                    bd,
                 );
             }
         }
