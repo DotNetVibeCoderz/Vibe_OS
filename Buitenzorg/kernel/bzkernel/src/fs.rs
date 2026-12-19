@@ -636,7 +636,8 @@ pub fn self_test() -> Result<String, &'static str> {
             }
         }
         if fs.writable() {
-            let reopen = |d: &mut dyn BlockDevice| -> Result<Box<dyn FileSystem>, &'static str> { Ok(Box::new(crate::exfat::ExFat::open(d, 0)?)) };
+            // exFAT, ext2 and ext4 write; each is opened again from the device
+            let reopen = |d: &mut dyn BlockDevice| -> Result<Box<dyn FileSystem>, &'static str> { probe(d) };
             if let Err(e) = check_writes(fs.as_ref(), &mut disk, &reopen) {
                 crate::println!("[fs] {} writes: {}", kind, e);
                 return Err(e);
@@ -739,9 +740,15 @@ pub fn self_test() -> Result<String, &'static str> {
         {
             return Err("the primary and two logical partitions were not mounted as /fstest (ext2), /fstest-2 (exFAT), /fstest-3 (ext2)");
         }
-        if crate::vfs::read("/fstest/Dokumen/Catatan Harian.txt")? != b"Catatan dari Linux untuk Buitenzorg.\n" || crate::vfs::write("/fstest/x.txt", b"x").is_ok() {
+        if crate::vfs::read("/fstest/Dokumen/Catatan Harian.txt")? != b"Catatan dari Linux untuk Buitenzorg.\n" {
             return Err("/fstest (ext2) through the VFS is wrong");
         }
+        // ext2 is written through the VFS too (since 2026-12-20)
+        crate::vfs::write("/fstest/Dokumen/Dari VFS.txt", b"lewat VFS ke ext2")?;
+        if crate::vfs::read("/fstest/Dokumen/Dari VFS.txt")? != b"lewat VFS ke ext2" {
+            return Err("/fstest (ext2) write through the VFS read back wrong");
+        }
+        crate::vfs::remove("/fstest/Dokumen/Dari VFS.txt")?;
         if crate::vfs::read("/fstest-3/Dokumen/Sub Folder/dalam.txt")? != b"berkas di dalam folder bersarang\n" {
             return Err("/fstest-3 (the second logical partition) through the VFS is wrong");
         }
@@ -757,7 +764,7 @@ pub fn self_test() -> Result<String, &'static str> {
         return Err("unmounting the disk left a partition mounted");
     }
     Ok(alloc::format!(
-        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT writes survive a remount without leaking; a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3",
+        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT, ext2 and ext4 writes survive a remount without leaking (a journal needing recovery refuses them); a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3",
         done.join(", ")
     ))
 }

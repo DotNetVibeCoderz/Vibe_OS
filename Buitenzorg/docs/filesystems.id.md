@@ -15,7 +15,7 @@ Setiap sistem berkas di disk itu mendapat satu mount.
 | FAT12/16/32 + nama panjang | `/disk`, `/ram`, flashdisk dan kartu kecil, partisi EFI | ya | ya (berjurnal di `/disk`) |
 | **exFAT** | Kartu SDXC (64 GB ke atas), flashdisk besar | ya | **ya** |
 | **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | tidak |
-| **ext2 / ext3 / ext4** | Partisi Linux, partisi root kartu Raspberry Pi OS | ya | tidak |
+| **ext2 / ext3 / ext4** | Partisi Linux, partisi root kartu Raspberry Pi OS | ya | **ya** (jurnal bersih, fitur dikenal) |
 | **UDF** | DVD, Blu-ray, disk yang diformat agar terbaca semua OS | ya | tidak |
 | **ISO 9660** (Joliet, Rock Ridge) | Image `.iso`, image hybrid yang ditulis ke flashdisk | ya | tidak |
 
@@ -31,7 +31,7 @@ cp "/hd0-2/Users/Kang Fadhil/Documents/Laporan.docx" /disk/
 - **`/disk`** selalu volume FAT Buitenzorg sendiri (yang berisi
   `BZDISK.ID`). Tidak ada disk lain yang di-mount di sana.
 - **`/usbN`** adalah disk USB, baik yang terpasang saat boot maupun yang
-  dicolok belakangan. FAT dan exFAT di dalamnya bisa ditulisi.
+  dicolok belakangan. FAT, exFAT dan ext2/3/4 di dalamnya bisa ditulisi.
 - **`/hdN`** adalah disk internal lain (SATA, NVMe, disk virtual kedua).
   **Selalu baca-saja**, karena isinya instalasi Windows atau Linux milik
   seseorang.
@@ -103,6 +103,22 @@ transaksi yang diputar. Checksum jurnal tidak diverifikasi. Replay yang lebih
 dari 32 MiB tidak dijalankan; disk lalu dibaca apa adanya. Folder
 `lost+found` disembunyikan.
 
+**Menulis ext2/3/4** (`ext4_write.rs`, sejak 2026-12-20): membuat, menimpa,
+menambah, menghapus, folder dan ganti nama (`..` dan jumlah link ikut saat
+folder dipindah). Bitmap blok dan inode, hitungan tiap grup dan superblock,
+serta semua checksum dijaga tepat: dengan `metadata_csum` itu superblock,
+deskriptor grup, bitmap, inode, blok extent dan blok folder; dengan
+`gdt_csum` lama itu deskriptornya. File baru memakai extent tree di ext4 (di
+inode, atau sampai empat blok leaf) dan block map di ext2/3 (sampai double
+indirect). Data ditulis dulu, lalu inode, lalu entri folder; blok lama
+dibebaskan paling akhir. Penulisan melewati jurnal, jadi **hanya dilakukan
+saat jurnal bersih**. Volume yang perlu pemulihan, tidak di-unmount dengan
+bersih, punya error, atau memakai fitur yang belum dikenal penulis (inline
+data, bigalloc, quota, enkripsi, casefold, orphan tertunda) tetap baca-saja.
+**Folder ber-indeks htree** (folder besar buatan Linux) tidak menerima entri
+baru, sebab entri di leaf yang salah tidak akan terlihat oleh Linux; namun
+file di dalamnya tetap bisa dihapus.
+
 **UDF** (`udf.rs`, sejak 2026-12-16) membaca:
 - urutan pengenal volume;
 - anchor di blok 256 (ukuran blok 512 sampai 4096);
@@ -122,11 +138,10 @@ descriptor.
 2. tanpa Joliet, nama `NM` Rock Ridge;
 3. tanpa keduanya, nama ISO polos tanpa akhiran `;1`.
 
-**Kenapa NTFS dan ext4 baca-saja.** Penulis untuk keduanya harus menjaga
-jurnal atau log, indeks B-tree dan checksum agar tetap konsisten dengan yang
-diharapkan Windows atau Linux. Satu kesalahan di situ bisa merusak sistem
-operasi orang lain. Sebagai gantinya, salin file ke `/disk` atau ke
-flashdisk FAT/exFAT.
+**Kenapa NTFS baca-saja.** Penulisnya harus menjaga `$LogFile`, MFT, indeks
+B-tree folder dan update sequence array agar konsisten dengan yang
+diharapkan Windows. Satu kesalahan di situ bisa merusak Windows orang lain.
+Sebagai gantinya, salin file ke `/disk` atau ke flashdisk FAT/exFAT/ext.
 
 ## Untuk program
 
@@ -168,7 +183,7 @@ Yang diuji:
   - file 200000 byte beserta sebagian rentangnya;
   - file kosong dan file ber-hole.
 - **Baca-saja:** penulisan ke driver baca-saja harus ditolak.
-- **Tulis exFAT:**
+- **Tulis exFAT, ext2 dan ext4** (`EXT4J`, yang jurnalnya perlu pemulihan, harus menolak tulis):
   - menimpa file;
   - menambah data melewati batas cluster;
   - folder berisi 41 entri;
@@ -177,6 +192,13 @@ Yang diuji:
   - volume dibuka ulang, lalu dicek bahwa tidak ada cluster yang bocor.
 - **Dua partisi:** disk berisi ext2 + exFAT di-mount lewat VFS sebagai
   `/fstest` dan `/fstest-2`.
+
+Penulis ext juga diperiksa oleh Linux: build host dari `ext4.rs` menulis ke
+`EXT2` dan `EXT4` (file baru, file Linux yang ditimpa dan dihapus, hapus di
+folder htree, pemindahan, file 1 MB di 15 fragmen = blok leaf extent, file
+400 KB lewat blok double indirect di ext2), lalu `e2fsck -fn` 1.47.4 di
+Alpine tidak menemukan apa pun dan Linux membaca setiap file dengan MD5 yang
+benar.
 
 Penulis exFAT juga diuji dari arah sebaliknya:
 1. Buitenzorg menulis ke flashdisk lewat USB: membuat folder, menyalin file

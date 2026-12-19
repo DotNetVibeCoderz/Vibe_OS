@@ -13,9 +13,9 @@
 //! disk, so files Linux had committed but not yet written home are seen; the
 //! disk itself is not changed (`replay_journal`).
 //!
-//! Nothing is written: ext4's metadata checksums, journal and extent trees
-//! make a writer a large and risky piece of work for a disk that belongs to
-//! another operating system.
+//! Writing (since 2026-12-20) lives in `ext4_write.rs`: files, folders and
+//! renames with every bitmap, count and checksum kept, while the journal is
+//! clean and the volume uses only features the writer knows.
 
 use alloc::collections::BTreeMap;
 use alloc::{string::String, vec, vec::Vec};
@@ -23,6 +23,9 @@ use alloc::{string::String, vec, vec::Vec};
 use crate::driver::{BlockDevice, SECTOR_SIZE};
 use crate::fat::DirEntry;
 use crate::fs::{self, le16, le32, FileSystem};
+
+#[path = "ext4_write.rs"]
+mod write;
 
 const INCOMPAT_FILETYPE: u32 = 0x2;
 const INCOMPAT_RECOVER: u32 = 0x4;
@@ -53,6 +56,13 @@ pub struct Ext {
     overlay: BTreeMap<u64, Vec<u8>>,
     /// How many journal transactions were replayed.
     pub replayed: usize,
+    ro_compat: u32,
+    /// The metadata checksum seed (CRC-32C of the UUID, or the stored one).
+    seed: u32,
+    uuid: [u8; 16],
+    first_ino: u32,
+    /// Why the volume stays read-only (None = writable).
+    refusal: Option<&'static str>,
 }
 
 /// The most memory a replayed journal may hold (blocks overlaying the disk);
@@ -122,9 +132,15 @@ impl Ext {
             "ext2"
         };
         let first_meta_bg = le32(&sb, 0x104) as u64;
+        let mut uuid = [0u8; 16];
+        uuid.copy_from_slice(&sb[0x68..0x78]);
+        let seed = if incompat & 0x2000 != 0 { le32(&sb, 0x270) } else { write::crc32c(!0, &uuid) };
+        let first_ino = if rev == 0 { 11 } else { le32(&sb, 84) };
+        let refusal = write::write_refusal(&sb, incompat, block);
         let mut ext = Ext {
             start, block, first_data_block, blocks_count, inodes_per_group, blocks_per_group, inode_size, desc_size, incompat,
             first_meta_bg, free_blocks, groups, label, kind, overlay: BTreeMap::new(), replayed: 0,
+            ro_compat, seed, uuid, first_ino, refusal,
         };
         if incompat & INCOMPAT_RECOVER != 0 && compat & 0x4 != 0 {
             let journal = le32(&sb, 224);
@@ -606,6 +622,24 @@ impl FileSystem for Ext {
     fn label(&self) -> Option<String> {
         Some(self.label.clone()).filter(|l| !l.is_empty())
     }
+    fn writable(&self) -> bool {
+        self.refusal.is_none()
+    }
+    fn write_file(&self, dev: &mut dyn BlockDevice, path: &str, data: &[u8]) -> Result<(), &'static str> {
+        self.w_write(dev, path, data)
+    }
+    fn append_file(&self, dev: &mut dyn BlockDevice, path: &str, data: &[u8]) -> Result<(), &'static str> {
+        self.w_append(dev, path, data)
+    }
+    fn delete_file(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(), &'static str> {
+        self.w_delete(dev, path)
+    }
+    fn mkdir(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(), &'static str> {
+        self.w_mkdir(dev, path)
+    }
+    fn rename(&self, dev: &mut dyn BlockDevice, from: &str, to: &str) -> Result<(), &'static str> {
+        self.w_rename(dev, from, to)
+    }
 
     fn list(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<Vec<DirEntry>, &'static str> {
         let n = self.walk(dev, path)?;
@@ -644,7 +678,10 @@ impl FileSystem for Ext {
         self.read_data(dev, &ino, offset, len as u64)
     }
 
-    fn free_bytes(&self, _dev: &mut dyn BlockDevice) -> Result<u64, &'static str> {
+    fn free_bytes(&self, dev: &mut dyn BlockDevice) -> Result<u64, &'static str> {
+        if self.refusal.is_none() {
+            return self.w_free(dev);
+        }
         Ok(self.free_blocks * self.block)
     }
 }

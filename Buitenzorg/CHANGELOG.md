@@ -13,6 +13,18 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Writing Linux disks (2026-12-20)
+
+#### Added
+
+- **ext2, ext3 and ext4 are read-write.** Files and folders can be created,
+  overwritten, appended to, deleted, moved and renamed on a Linux USB disk.
+  Bitmaps, counts and every checksum are kept exactly as Linux expects;
+  `e2fsck` finds nothing wrong afterwards. A volume whose journal needs
+  recovery, that was not unmounted cleanly, or that uses features the writer
+  does not know stays read-only. Large folders Linux indexed accept
+  deletions but no new entries.
+
 ### Discs, other systems, the IDE and the runtime (2026-12-19)
 
 #### Added

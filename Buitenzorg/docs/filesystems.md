@@ -12,7 +12,7 @@ Windows or Linux: each filesystem on it gets a mount.
 | FAT12/16/32 + long names | `/disk`, `/ram`, small sticks and cards, EFI partitions | yes | yes (journaled on `/disk`) |
 | **exFAT** | SDXC cards (64 GB and up), large USB sticks | yes | **yes** |
 | **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | no |
-| **ext2 / ext3 / ext4** | Linux partitions, a Raspberry Pi OS card's root | yes | no |
+| **ext2 / ext3 / ext4** | Linux partitions, a Raspberry Pi OS card's root | yes | **yes** (journal clean, known features) |
 | **UDF** | DVDs, Blu-ray discs, disks formatted to be shared by every OS | yes | no |
 | **ISO 9660** (Joliet, Rock Ridge) | `.iso` images, hybrid images written to a stick | yes | no |
 
@@ -27,8 +27,8 @@ cp "/hd0-2/Users/Kang Fadhil/Documents/Laporan.docx" /disk/
 
 - **`/disk`** is always Buitenzorg's own FAT volume (the one with
   `BZDISK.ID`). Nothing else is ever mounted there.
-- **`/usbN`** is a USB disk, plugged in at boot or later. FAT and exFAT on it
-  are read-write.
+- **`/usbN`** is a USB disk, plugged in at boot or later. FAT, exFAT and
+  ext2/3/4 on it are read-write.
 - **`/hdN`** is another internal disk (SATA, NVMe, a second virtual disk).
   It is **always read-only**: it is somebody's Windows or Linux installation.
 - A disk with several filesystems gets one mount each: the first is
@@ -77,6 +77,22 @@ log says how many transactions were replayed. Journal checksums are not
 verified. A replay larger than 32 MiB is not done, and the disk is then read
 as it is. `lost+found` is hidden.
 
+**Writing ext2/3/4** (`ext4_write.rs`, since 2026-12-20): create, overwrite,
+append, delete, folders and renames (a moved folder's `..` and link counts
+follow it). It keeps the block and inode bitmaps, every group's and the
+superblock's counts and all checksums exact: with `metadata_csum` the
+superblock, group descriptors, bitmaps, inodes, extent blocks and folder
+blocks; with the older `gdt_csum` the descriptors. New files get an extent
+tree on ext4 (in the inode, or up to four leaf blocks) and the block map on
+ext2/3 (up to double indirect). Data are written first, then the inode,
+then the folder entry, and old blocks are freed last. It writes around the
+journal, so it **only writes while the journal is clean** -- a volume that
+needs recovery, was not unmounted cleanly, has errors, or uses a feature the
+writer does not know (inline data, bigalloc, quota, encryption, casefold,
+pending orphans) stays read-only. An **htree-indexed folder** (a big one
+Linux made) takes no new entries -- an entry in the wrong leaf would be
+invisible to Linux -- but files can be deleted from it.
+
 **UDF** (`udf.rs`, since 2026-12-16). It reads:
 
 - the volume recognition sequence;
@@ -107,10 +123,10 @@ several discs.
 characters); without Joliet, Rock Ridge `NM` names; else plain ISO names
 without their `;1`.
 
-**Why NTFS and ext4 are read-only.** A writer for either has to keep a
-journal or log, B-tree indexes and checksums consistent with what Windows or
-Linux expect. A mistake there damages someone's operating system. Copy files
-to `/disk` or to a FAT/exFAT stick instead.
+**Why NTFS is read-only.** A writer has to keep `$LogFile`, the MFT, the
+B-tree folder indexes and the update sequence arrays consistent with what
+Windows expects. A mistake there damages someone's Windows. Copy files to
+`/disk` or to a FAT/exFAT/ext stick instead.
 
 ## For programs
 
@@ -150,12 +166,20 @@ QEMU, creates them and checks them with `fsck`. They are stored compressed in
 - reads a nested folder, long and Unicode names, a 150-file folder, a
   200000-byte file and a range of it, an empty file and a file with a hole;
 - refuses writes on the read-only drivers;
-- runs a write round on exFAT: overwrite, appends across clusters, a
-  41-entry folder, moves, a case-only rename. It then opens the volume again
-  and checks that no cluster leaked;
+- runs a write round on exFAT, ext2 and ext4: overwrite, appends across
+  clusters, a 41-entry folder, moves, a case-only rename. It then opens the
+  volume again and checks that no cluster / block leaked (`EXT4J`, whose
+  journal needs recovery, must refuse writes);
 - mounts a disk through the VFS as `/fstest`, `/fstest-2` and `/fstest-3`:
   ext2 as a primary partition, then an extended partition whose EBR chain
   holds exFAT and ext2.
+
+The ext writer was checked by Linux too: a host build of `ext4.rs` wrote
+to `EXT2` and `EXT4` (new files, an overwritten and a deleted Linux file, a
+deletion in an htree folder, moves, a 1 MB file across 15 fragments = extent
+leaf blocks, a 400 KB file through double indirect blocks on ext2), and
+`e2fsck -fn` 1.47.4 in Alpine found nothing; Linux read every file back
+with the expected MD5.
 
 The exFAT writer was also checked the other way: Buitenzorg wrote to a stick
 over USB (folders, a 1 MB copy, a move, a rename, an append, a delete),
