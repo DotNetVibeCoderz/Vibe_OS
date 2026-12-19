@@ -59,6 +59,19 @@ Each desktop (workspace) can arrange its windows itself. Turn it on with
 * Drag a window by its title bar and drop it on another tile: it takes that
   place. `tile master` makes the focused window the master.
 * `tile ratio 40` gives the master 40 % of the width (20-80, default 55).
+* Keyboard, with the Super (Windows) key held -- the keys a program would
+  otherwise receive are kept from it:
+
+  | Keys | Does |
+  |---|---|
+  | Super+T | tiling on / off for this desktop |
+  | Super+Enter | the focused window becomes the master |
+  | Super+H / Super+L | master narrower / wider (5 % steps) |
+  | Super+J / Super+K | focus the next / previous tile |
+  | Super+Shift+J / Super+Shift+K | move the focused window down / up the order |
+
+  Each shows a short note at the top of the screen. Super pressed and
+  released on its own still opens the Start menu.
 * Widgets, maximized windows and programs that cannot be resized (no
   `WIN_CTL RESIZABLE`) keep floating. Buitenzorg.UI windows can be resized,
   so they tile and lay themselves out again.

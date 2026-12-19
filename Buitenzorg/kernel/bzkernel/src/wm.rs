@@ -1660,6 +1660,24 @@ fn tiling_self_test() -> bool {
     if wm.tile_order[ws as usize].contains(&9001) {
         fails.push("minimized leaves");
     }
+    // keyboard: focus walks the order, a move swaps with the neighbour
+    let order = wm.tile_order[ws as usize].clone();
+    let top = |wm: &Wm| wm.windows.iter().rev().find(|w| wm.tiles(w)).map(|w| w.id);
+    let first = top(&wm);
+    let next = wm.tile_focus_step(1);
+    let i = first.and_then(|f| order.iter().position(|&o| o == f)).unwrap_or(0);
+    if next != Some(order[(i + 1) % order.len()]) || top(&wm) != next {
+        fails.push("focus next");
+    }
+    let back = wm.tile_focus_step(-1);
+    if back != first {
+        fails.push("focus previous");
+    }
+    let moved = wm.tile_move_step(1);
+    let after = wm.tile_order[ws as usize].clone();
+    if moved != first || after.get((i + 1) % order.len()) != first.as_ref() || after.len() != order.len() {
+        fails.push("move");
+    }
     wm.tiling[ws as usize] = false;
     let before = rect(&wm, 9002);
     wm.retile();
@@ -1667,7 +1685,7 @@ fn tiling_self_test() -> bool {
         fails.push("off");
     }
     crate::println!(
-        "[wm] tiling: master-stack, drag-to-slot, ratio, join/leave{}",
+        "[wm] tiling: master-stack, drag-to-slot, ratio, join/leave, keyboard focus/move{}",
         if fails.is_empty() { alloc::string::String::new() } else { alloc::format!(" -- FAILED: {}", fails.join(", ")) }
     );
     fails.is_empty()
@@ -1733,6 +1751,60 @@ pub fn tile_master() -> Option<String> {
     wm.tile_order[ws].insert(0, id);
     wm.retile();
     Some(title)
+}
+
+impl Wm {
+    /// The focused tiled window of this workspace and the tile order, after
+    /// bringing the order up to date. None when tiling is off or nothing tiles.
+    fn tiled_focus(&mut self) -> Option<(u32, Vec<u32>)> {
+        let ws = self.workspace as usize;
+        if !self.tiling[ws] {
+            return None;
+        }
+        self.retile();
+        let order = self.tile_order[ws].clone();
+        let cur = self.windows.iter().rev().find(|w| self.tiles(w))?.id;
+        order.contains(&cur).then_some((cur, order))
+    }
+
+    /// Super+J / Super+K: focus the tile `step` places on (wrapping).
+    fn tile_focus_step(&mut self, step: i32) -> Option<u32> {
+        let (cur, order) = self.tiled_focus()?;
+        let n = order.len() as i32;
+        let i = order.iter().position(|&o| o == cur)? as i32;
+        let id = order[(i + step).rem_euclid(n) as usize];
+        self.focus(id);
+        Some(id)
+    }
+
+    /// Super+Shift+J / K: swap the focused tile with its neighbour `step`
+    /// places on (wrapping); it keeps the focus.
+    fn tile_move_step(&mut self, step: i32) -> Option<u32> {
+        let (cur, mut order) = self.tiled_focus()?;
+        let n = order.len() as i32;
+        let i = order.iter().position(|&o| o == cur)? as i32;
+        order.swap(i as usize, (i + step).rem_euclid(n) as usize);
+        self.tile_order[self.workspace as usize] = order;
+        self.retile();
+        Some(cur)
+    }
+}
+
+/// Focus the next (`step` 1) / previous (-1) tiled window. Its title, or
+/// None when tiling is off on this workspace.
+pub fn tile_focus(step: i32) -> Option<String> {
+    let mut guard = WM.lock();
+    let wm = guard.as_mut()?;
+    let id = wm.tile_focus_step(step)?;
+    wm.windows.iter().find(|w| w.id == id).map(|w| w.title.clone())
+}
+
+/// Move the focused tiled window down (`step` 1) / up (-1) the order.
+pub fn tile_move(step: i32) -> Option<String> {
+    let mut guard = WM.lock();
+    let wm = guard.as_mut()?;
+    let id = wm.tile_move_step(step)?;
+    wm.windows.iter().find(|w| w.id == id).map(|w| w.title.clone())
 }
 
 /// From the desktop loop: keep the current workspace's tiles arranged

@@ -33,6 +33,10 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **`AssemblyBuilder` / `TypeBuilder`.** C# programs can build whole classes
   at run time: fields, constructors, properties, methods, a base class and
   interfaces.
+- **Tiling from the keyboard.** Super+T turns tiling on or off, Super+Enter
+  makes the focused window the main one, Super+H / Super+L narrow or widen
+  it, Super+J / Super+K move the focus between tiles and Super+Shift+J / K
+  move a window along.
 - **Faster managed code on ARM64 and RISC-V.** Integer methods that call
   each other, or themselves, now run compiled, not only methods that call
   nothing.

@@ -55,6 +55,44 @@ pub enum Hotkey {
     /// 16..19 = Up Down Left Right (the desktop's pad launcher; programs get
     /// the raw events too).
     Pad(u8),
+    /// Super + a key: arrange tiled windows (see [`TileKey`]).
+    Tile(TileKey),
+}
+
+/// The tiling shortcuts, Super held: T on/off for this workspace, Enter =
+/// the focused window becomes the master, H / L = master narrower / wider,
+/// J / K = focus the next / previous tile, Shift+J / Shift+K = move the
+/// focused window down / up the order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TileKey {
+    Toggle,
+    Master,
+    Narrower,
+    Wider,
+    FocusNext,
+    FocusPrev,
+    MoveNext,
+    MovePrev,
+}
+
+/// Super + `code`: the tiling shortcut it stands for (`shift` held or not).
+fn tile_key(code: u32, shift: bool) -> Option<TileKey> {
+    Some(match (code, shift) {
+        (0x14, _) => TileKey::Toggle,
+        (0x1C | 0x11C, _) => TileKey::Master,
+        (0x23, _) => TileKey::Narrower,
+        (0x26, _) => TileKey::Wider,
+        (0x24, false) => TileKey::FocusNext,
+        (0x25, false) => TileKey::FocusPrev,
+        (0x24, true) => TileKey::MoveNext,
+        (0x25, true) => TileKey::MovePrev,
+        _ => return None,
+    })
+}
+
+/// Either Super key held (characters typed meanwhile are a shortcut, not text).
+fn super_held() -> bool {
+    is_down(0x15B) || is_down(0x15C)
 }
 
 static HOTKEYS: Mutex<VecDeque<Hotkey>> = Mutex::new(VecDeque::new());
@@ -142,6 +180,11 @@ fn key_change_locked(code: u32, pressed: bool) {
         }
     } else if pressed {
         SUPER_ALONE.store(false, Relaxed);
+        if !was && super_held() {
+            if let Some(t) = tile_key(code, is_down(0x2A) || is_down(0x36)) {
+                hot = Some(Hotkey::Tile(t));
+            }
+        }
     }
     if let Some(h) = hot {
         let mut q = HOTKEYS.lock();
@@ -200,7 +243,12 @@ pub fn feed_scancode(byte: u8) {
             b => b,
         };
         if let Ok(Some(event)) = kb.add_byte(byte) {
-            match kb.process_keyevent(event) {
+            let decoded = kb.process_keyevent(event);
+            // Super + a key is a shortcut (tiling, Start): no character
+            if super_held() {
+                return;
+            }
+            match decoded {
                 Some(DecodedKey::Unicode(c)) => {
                     // Ctrl+Space (code completion in editors) has no
                     // character of its own: U+F715, after the F keys
@@ -402,20 +450,32 @@ pub fn self_test() -> bool {
     feed(&[0xE0, 0x30, 0xE0, 0x30, 0xE0, 0xB0, 0xE0, 0x2A, 0xE0, 0x37, 0xE0, 0xB7, 0xE0, 0xAA, 0xE0, 0x20, 0xE0, 0xA0]);
     // Super alone opens the Start menu; Super + R is a combination
     feed(&[0xE0, 0x5B, 0xE0, 0x5B, 0xE0, 0xDB, 0xE0, 0x5B, 0x13, 0x93, 0xE0, 0xDB]);
+    // Super + T / Shift+J / Enter = tiling shortcuts (and not "Super alone")
+    feed(&[0xE0, 0x5B, 0x14, 0x94, 0x2A, 0x24, 0xA4, 0xAA, 0x1C, 0x9C, 0xE0, 0xDB]);
     // Ctrl+Alt+Backspace = the shell recovery key; Backspace alone is not
     feed(&[0x0E, 0x8E, 0x1D, 0x38, 0x0E, 0x8E, 0xB8, 0x9D]);
     let mut hot = alloc::vec::Vec::new();
     while let Some(h) = take_hotkey() {
         hot.push(h);
     }
-    let hot_ok = hot == [Hotkey::VolumeUp, Hotkey::Screenshot, Hotkey::Mute, Hotkey::Start, Hotkey::ShellRecovery];
+    let hot_ok = hot
+        == [
+            Hotkey::VolumeUp,
+            Hotkey::Screenshot,
+            Hotkey::Mute,
+            Hotkey::Start,
+            Hotkey::Tile(TileKey::Toggle),
+            Hotkey::Tile(TileKey::MoveNext),
+            Hotkey::Tile(TileKey::Master),
+            Hotkey::ShellRecovery,
+        ];
     clear_events();
     let ok = a_down && up_down && released && got == want && hot_ok;
     if !hot_ok {
         crate::println!("[keyboard] hotkeys: {:?}", hot);
     }
     if ok {
-        crate::println!("[kernel] MILESTONE: KEY EVENTS OK (press/release + state for A and E0 up-arrow, repeat ignored; volume/mute/Print Screen/Super/Ctrl+Alt+Backspace hotkeys)");
+        crate::println!("[kernel] MILESTONE: KEY EVENTS OK (press/release + state for A and E0 up-arrow, repeat ignored; volume/mute/Print Screen/Super/Super+tiling/Ctrl+Alt+Backspace hotkeys)");
     } else {
         crate::println!("[keyboard] self-test failed: down {} {} released {} events {:x?}", a_down, up_down, released, got);
     }

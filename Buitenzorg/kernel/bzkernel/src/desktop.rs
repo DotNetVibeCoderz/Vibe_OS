@@ -616,6 +616,7 @@ pub fn hotkey(h: keyboard::Hotkey) {
         Hotkey::Start => {
             wm::toggle_start();
         }
+        Hotkey::Tile(t) => tile_key(t),
         Hotkey::Power => crate::handheld::power_key(),
         Hotkey::ShellRecovery => {
             // Kebun for this session; a locked Kios with a PIN asks for it
@@ -661,6 +662,34 @@ pub fn hotkey(h: keyboard::Hotkey) {
                 alloc::format!("Volume: {}%", v)
             };
             wm::show_osd(&text, if ok { v as i32 } else { -1 });
+        }
+    }
+}
+
+/// Super + a key: the tiling shortcuts, each confirmed on the display.
+fn tile_key(t: keyboard::TileKey) {
+    use keyboard::TileKey as T;
+    let (on, ratio) = wm::tiling();
+    let off = || wm::show_osd("Tiling mati -- Super+T menyalakannya", -1);
+    match t {
+        T::Toggle => {
+            let now = wm::set_tiling(None);
+            wm::show_osd(if now { "Tiling: hidup" } else { "Tiling: mati" }, -1);
+        }
+        _ if !on => off(),
+        T::Master => match wm::tile_master() {
+            Some(title) => wm::show_osd(&alloc::format!("Jendela utama: {}", title), -1),
+            None => off(),
+        },
+        T::Narrower | T::Wider => {
+            let r = wm::set_tile_ratio(ratio + if t == T::Wider { 5 } else { -5 });
+            wm::show_osd(&alloc::format!("Lebar jendela utama: {}%", r), r);
+        }
+        T::FocusNext | T::FocusPrev => {
+            let _ = wm::tile_focus(if t == T::FocusNext { 1 } else { -1 });
+        }
+        T::MoveNext | T::MovePrev => {
+            let _ = wm::tile_move(if t == T::MoveNext { 1 } else { -1 });
         }
     }
 }
