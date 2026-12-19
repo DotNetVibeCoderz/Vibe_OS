@@ -629,6 +629,7 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - Conformance 974/974 di .NET dan RustCLR.
 - [x] **`AssemblyBuilder`/`TypeBuilder`** ✓ 2026-12-19: kelas utuh saat runtime (field, konstruktor, properti, override kelas dasar, interface); Conformance 1015/1015; diuji di perangkat x86.
 - [x] **JIT ARM64/RISC-V dengan panggilan** ✓ 2026-12-19 (RustCLR `8a3cc4c`): rekursi, rekursi bersama, dan panggilan ke metode statis integer lain dikompilasi bersama pemanggilnya; batas tumpukan 256 KiB → `StackOverflowException`. Semantik `int` .NET di ketiga backend (`widths.rs`: hasil dipersempit ke 32 bit, hitungan geser mod 32) dan trap pembagian (`DivideByZeroException`, `int.MinValue / -1` → `OverflowException`) -- sebelumnya JIT x86-64 salah pada overflow `int` dan bagi nol mematikan proses. Diuji di image QEMU ARM64 dan RISC-V. Conformance 1038/1038.
+- [x] **`SKDocument.CreateXps`** ✓ 2026-12-19 (RustCLR `3d9e490`): tiap halaman sebagai PNG 2x di FixedPage XPS, paket OPC (ZIP tersimpan + CRC-32); dibuka oleh pembaca XPS Windows (WPF `XpsDocument`: 2 halaman, piksel sesuai). Graphics2D 101/101 di .NET dan RustCLR.
 - [x] **Regresi Avalonia diperbaiki:** sejak 2026-12-16 aplikasi Avalonia berhenti saat mulai (`EqualityComparer<IBrush>` memanggil `Equals(X)` bertipe dengan implementasi lain); ditemukan dengan `managed --selftest all` di rustnet, 45 aplikasi lulus lagi.
 - [ ] **Belum:** backend compute Intel (butuh perangkat keras) dan virgl. (Compiler C# di dalam OS ✓ 2026-12-16, lihat di bawah.)
 

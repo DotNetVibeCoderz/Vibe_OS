@@ -105,7 +105,9 @@ and back on `UnlockBits` (32 bpp ARGB/PARGB/RGB and 24 bpp). Also since
 2026-12-16: `SKPath.Op`/`Simplify`/`SKPathOpBuilder` (on the flattened path),
 every path effect, Perlin noise, `SKRuntimeEffect` (SkSL interpreted on the
 CPU), `SKDocument.CreatePdf` (each page is embedded as a picture at 2x) and
-exact region iterators. Not implemented: `GRContext`/GPU drawing, vector PDF,
+exact region iterators; since 2026-12-19 `SKDocument.CreateXps` (each page a
+PNG at 2x on an XPS fixed page; Windows' XPS reader opens it). Not
+implemented: `GRContext`/GPU drawing, vector PDF / XPS,
 multi-frame `Image.SaveAdd`. Every call is an interpreted call, so draw with a
 few large primitives rather than per-pixel loops in C#. The full list is in RustCLR's
 `docs/limitations.md`.

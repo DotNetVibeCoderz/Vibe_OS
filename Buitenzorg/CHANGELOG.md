@@ -33,6 +33,8 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **`AssemblyBuilder` / `TypeBuilder`.** C# programs can build whole classes
   at run time: fields, constructors, properties, methods, a base class and
   interfaces.
+- **XPS documents from SkiaSharp.** `SKDocument.CreateXps` writes XPS files
+  (each page as a picture) that Windows' XPS viewer opens.
 - **Tiling from the keyboard.** Super+T turns tiling on or off, Super+Enter
   makes the focused window the main one, Super+H / Super+L narrow or widen
   it, Super+J / Super+K move the focus between tiles and Super+Shift+J / K
