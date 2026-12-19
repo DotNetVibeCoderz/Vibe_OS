@@ -76,7 +76,7 @@
 - [x] ELF64 loader + ring-3 user-space + lifecycle (load→run→unmap)
 - [x] "Hello from C#" di bare metal
 - [~] **Integrasi GC ↔ memory manager + pinning** — *heap mmap + reserve/commit jalan (v0.15); kolektor mark-sweep jalur native ✓ (2026-11-21, non-moving: objek tak pernah dipindah, jadi pointer `fixed` aman); koleksi dengan thread lain hidup belum*
-- [~] **CoreCLR + JIT (fitur C# lengkap)** — JIT RustCLR di perangkat x86-64 ✓ 2026-12-15; ARM64/RISC-V metode daun ✓ 2026-12-16 · [x] reflection/dynamic loading (reflection + `Assembly.Load` ✓; `Reflection.Emit` `DynamicMethod` ✓ 2026-12-16)
+- [~] **CoreCLR + JIT (fitur C# lengkap)** — JIT RustCLR di perangkat x86-64 ✓ 2026-12-15; ARM64/RISC-V metode daun ✓ 2026-12-16, dengan panggilan/rekursi ✓ 2026-12-19 · [x] reflection/dynamic loading (reflection + `Assembly.Load` ✓; `Reflection.Emit` `DynamicMethod` ✓ 2026-12-16)
 - [x] async/await — jalur managed RustCLR (Conformance) + jalur native `bzasync.cs` (`MILESTONE: ASYNC OK`, 2026-11-19) · [x] threading map ke scheduler (thread kooperatif + futex, v0.15) · [~] BCL (Buitenzorg.Bcl tulisan-sendiri; CoreLib resmi = eksperimen pasca-v1.0)
 
 ### 🗂️ System Services
@@ -628,6 +628,8 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - `GetMethod` pada tipe framework tanpa metadata;
   - Conformance 974/974 di .NET dan RustCLR.
 - [x] **`AssemblyBuilder`/`TypeBuilder`** ✓ 2026-12-19: kelas utuh saat runtime (field, konstruktor, properti, override kelas dasar, interface); Conformance 1015/1015; diuji di perangkat x86.
+- [x] **JIT ARM64/RISC-V dengan panggilan** ✓ 2026-12-19 (RustCLR `8a3cc4c`): rekursi, rekursi bersama, dan panggilan ke metode statis integer lain dikompilasi bersama pemanggilnya; batas tumpukan 256 KiB → `StackOverflowException`. Semantik `int` .NET di ketiga backend (`widths.rs`: hasil dipersempit ke 32 bit, hitungan geser mod 32) dan trap pembagian (`DivideByZeroException`, `int.MinValue / -1` → `OverflowException`) -- sebelumnya JIT x86-64 salah pada overflow `int` dan bagi nol mematikan proses. Diuji di image QEMU ARM64 dan RISC-V. Conformance 1038/1038.
+- [x] **Regresi Avalonia diperbaiki:** sejak 2026-12-16 aplikasi Avalonia berhenti saat mulai (`EqualityComparer<IBrush>` memanggil `Equals(X)` bertipe dengan implementasi lain); ditemukan dengan `managed --selftest all` di rustnet, 45 aplikasi lulus lagi.
 - [ ] **Belum:** backend compute Intel (butuh perangkat keras) dan virgl. (Compiler C# di dalam OS ✓ 2026-12-16, lihat di bawah.)
 
 ## 2026-12-16 — Compiler C# di dalam OS (Roslyn)

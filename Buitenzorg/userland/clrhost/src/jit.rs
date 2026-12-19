@@ -9,9 +9,16 @@
 //!
 //! On x86-64 RustCLR's full tier (`JitTier`: objects, arrays, calls, floats,
 //! safe points). On AArch64 and RISC-V its `LeafTier`: the baseline backends
-//! of those machines compile *leaf* methods (integer arguments, locals and
-//! result, no calls or objects) and the rest stays interpreted. `--nojit`
-//! turns either off.
+//! of those machines compile integer methods (integer arguments, locals and
+//! result, no objects; calls to themselves or other such methods) and the
+//! rest stays interpreted. `--nojit` turns either off.
+//!
+//! Compiled recursion runs on the machine stack: the main interpreter stack
+//! is 16 MiB and a worker thread's 2 MiB, so the x86-64 tier gets a 1 MiB
+//! budget per entry (`set_stack_budget`; RustCLR's default of 16 MiB would
+//! run off a worker's stack -- or the main one, below the interpreter's own
+//! frames -- before raising StackOverflowException). `LeafTier` keeps its own
+//! 256 KiB limit.
 
 use crate::sys;
 
@@ -43,6 +50,7 @@ pub fn install(interp: &mut rustclr_core::Interpreter, forced: Option<bool>) -> 
     }
     rustclr_jit::codepage::set_hooks(rustclr_jit::codepage::Hooks { allocate, make_executable, release });
     if cfg!(target_arch = "x86_64") {
+        rustclr_jit::set_stack_budget(1 << 20);
         interp.native_tier = Some(alloc::boxed::Box::new(rustclr_jit::JitTier::new()));
         return true;
     }

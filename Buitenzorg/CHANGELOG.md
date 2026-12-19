@@ -33,6 +33,19 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **`AssemblyBuilder` / `TypeBuilder`.** C# programs can build whole classes
   at run time: fields, constructors, properties, methods, a base class and
   interfaces.
+- **Faster managed code on ARM64 and RISC-V.** Integer methods that call
+  each other, or themselves, now run compiled, not only methods that call
+  nothing.
+
+#### Fixed
+
+- **Integer arithmetic in compiled C# code.** `int` overflow wraps as in
+  .NET, shift counts above 31 and `>>>` on a negative `int` give .NET's
+  answer, and dividing by zero throws `DivideByZeroException` instead of
+  ending the program (x86-64) or answering 0 (ARM64 / RISC-V).
+- **Avalonia apps start again.** A comparison between two different brush
+  types inside Avalonia's property store stopped every Avalonia app on
+  start-up since 2026-12-16.
 
 ### Graphics, text, AI, NUMA and the runtime (2026-12-16)
 
