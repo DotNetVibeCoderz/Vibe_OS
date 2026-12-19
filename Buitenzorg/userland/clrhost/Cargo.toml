@@ -15,7 +15,7 @@ publish = false
 rustclr-metadata = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "3d9e490abdc8885601bca98874c8841061b4b912", default-features = false }
 rustclr-gc = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "3d9e490abdc8885601bca98874c8841061b4b912", default-features = false, features = ["threads"] }
 rustclr-core = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "3d9e490abdc8885601bca98874c8841061b4b912", default-features = false, features = ["threads"] }
-rustclr-bcl = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "3d9e490abdc8885601bca98874c8841061b4b912", default-features = false, features = ["libm-math", "threads", "managed", "drawing", "cultures", "sockets", "crypto"] }
+rustclr-bcl = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "3d9e490abdc8885601bca98874c8841061b4b912", default-features = false, features = ["libm-math", "threads", "managed", "drawing", "cultures", "net11", "sockets", "crypto"] }
 rustclr-thread = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "3d9e490abdc8885601bca98874c8841061b4b912", default-features = false }
 rustclr-jit = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "3d9e490abdc8885601bca98874c8841061b4b912", default-features = false }
 rustclr-dap = { git = "https://github.com/DotNetVibeCoderz/Vibe_Runtime", rev = "3d9e490abdc8885601bca98874c8841061b4b912", default-features = false }

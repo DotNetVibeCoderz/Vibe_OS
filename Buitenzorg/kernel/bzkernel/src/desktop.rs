@@ -39,6 +39,21 @@ pub fn ensure_session_windows() {
     }
 }
 
+/// `bz.test=csc` (QEMU fw_cfg `opt/buitenzorg/test`): a test too long for
+/// the self-test boot, started once the desktop is up on a *normal* boot --
+/// the C# compiler compiling and running programs (`csc --selftest`, ~200 s
+/// under x86 TCG; it prints `MILESTONE: CSC OK`). Smoke step `[csc]`.
+fn long_test() {
+    match crate::bootmode::arg("test").as_deref() {
+        Some("csc") => match crate::app::spawn_with_args("mcsc", "--selftest") {
+            Ok(pid) => crate::println!("[test] csc --selftest running (pid {})", pid),
+            Err(e) => crate::println!("[test] csc --selftest could not start: {}", e),
+        },
+        Some(other) => crate::println!("[test] unknown bz.test={}", other),
+        None => {}
+    }
+}
+
 /// Interactive desktop: route the real PS/2 mouse to the window manager and
 /// keyboard input to the terminal, drive animations, and blank to the
 /// screensaver after an idle timeout (v0.11).
@@ -47,6 +62,7 @@ pub fn run() -> ! {
     crate::splash::finish();
     crate::ssh::autostart();
     crate::deploy::autostart();
+    long_test();
     crate::boot::phase("ssh");
     ensure_session_windows();
     crate::boot::phase("windows");
@@ -690,6 +706,10 @@ fn tile_key(t: keyboard::TileKey) {
         }
         T::MoveNext | T::MovePrev => {
             let _ = wm::tile_move(if t == T::MoveNext { 1 } else { -1 });
+        }
+        T::NextLayout => {
+            let l = wm::set_tile_layout(None);
+            wm::show_osd(&alloc::format!("Tata letak: {}", l.label()), -1);
         }
     }
 }

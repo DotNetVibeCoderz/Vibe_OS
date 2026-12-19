@@ -183,6 +183,26 @@ if [ "$frame_ms" -gt 8000 ]; then
 fi
 echo "smoke [fastboot]: normal boot -- desktop on screen $frame_ms ms after kernel start, $wall ms after QEMU start (BIOS + loader included)"
 
+# The C# compiler on the device (Roslyn on RustCLR): too long for the
+# self-test boot, so a normal boot with bz.test=csc starts `csc --selftest`
+# once the desktop is up (8 checks: compile, run, errors with line numbers,
+# references, Buitenzorg.UI). Needs MCSC.DLL + the ROSLYN folder on the image.
+csclog="$root/dist/boot-csc.log"
+rm -f "$csclog"
+cp "$img" "$root/dist/csc-test.img"
+timeout --foreground 1200 "$qemu" -smp 2 -drive "format=raw,file=$root/dist/csc-test.img" -m 2048M \
+  -fw_cfg name=opt/buitenzorg/test,string=csc -display none -serial "file:$csclog" -no-reboot &
+cpid=$!
+for _ in $(seq 1100); do
+  sleep 1
+  grep -qE "MILESTONE: CSC OK|Csc: [0-9]+ checks|could not start" "$csclog" 2>/dev/null && break
+done
+kill "$cpid" 2>/dev/null || true
+wait "$cpid" 2>/dev/null || true
+rm -f "$root/dist/csc-test.img"
+require "$csclog" "[test] csc --selftest running" "Csc: 8 checks, 0 failed" "MILESTONE: CSC OK"
+echo "smoke [csc]: $(grep -o 'MILESTONE: CSC OK.*' "$csclog" | head -1)"
+
 # USB hot-plug: a normal boot with an xHCI and an empty hub, then -- through
 # the QEMU monitor -- a keyboard on a root port, a mouse behind the hub and a
 # stick are plugged in (the stick must be mounted at /usb0), then all three

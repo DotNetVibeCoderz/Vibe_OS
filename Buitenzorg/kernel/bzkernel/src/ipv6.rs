@@ -5,8 +5,16 @@
 //! `net::handle_frame` hands over ethertype 0x86DD, and frames go out through
 //! `net::send_frame`.
 //!
-//! Not done: duplicate address detection, UDP/TCP over IPv6, DNS AAAA,
-//! extension headers (a packet with any is ignored), fragmentation, DHCPv6.
+//! Duplicate address detection (RFC 4862 5.4): an address is *tentative*
+//! until a neighbour solicitation from `::` for it went unanswered for
+//! `DAD_MS`; a tentative address receives no traffic and is not used as a
+//! source. The probe carries a nonce option (RFC 7527), so our own probe
+//! coming back (the loopback, a reflecting switch) is not taken for a
+//! conflict. A conflicting link-local address switches IPv6 off on the
+//! interface (the RFC's advice); a conflicting SLAAC address is dropped.
+//!
+//! Not done: extension headers (a packet with any is ignored),
+//! fragmentation, DHCPv6, privacy addresses.
 //!
 //! Locking: `STATE` is never held while calling into `net` (which takes its
 //! own `STACK` lock); frames are built under `STATE` and sent after it drops.
@@ -36,7 +44,50 @@ const ALL_NODES: Ipv6Addr = [0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
 const ALL_ROUTERS: Ipv6Addr = [0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
 const UNSPECIFIED: Ipv6Addr = [0; 16];
 
+/// How long a probe waits for a conflict (RFC 4861 RetransTimer, one
+/// transmission: DupAddrDetectTransmits = 1).
+const DAD_MS: u64 = 1000;
+/// The nonce option (RFC 7527).
+const OPT_NONCE: u8 = 14;
+
+/// Where an address stands in duplicate address detection.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AddrState {
+    /// Not probed yet (the probe goes out at the next `net::poll`).
+    Unchecked,
+    /// Probed; usable once the time passes without a conflict.
+    Tentative,
+    /// In use.
+    Preferred,
+    /// Someone else has it: not used.
+    Duplicate,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Purpose {
+    LinkLocal,
+    Global,
+    /// `self_test`: an address nothing else uses.
+    Test,
+}
+
+struct Probe {
+    addr: Ipv6Addr,
+    nonce: [u8; 6],
+    until_ns: u64,
+    purpose: Purpose,
+    done: bool,
+    /// The MAC that answered for it (a conflict).
+    conflict: Option<MacAddr>,
+}
+
 struct State {
+    ll_state: AddrState,
+    global_state: AddrState,
+    probes: Vec<Probe>,
+    /// Probes that ended unique / with a conflict, since boot.
+    dad_unique: u64,
+    dad_conflicts: u64,
     /// A global address from SLAAC, with its prefix length.
     global: Option<(Ipv6Addr, u8)>,
     /// The router that advertised it (link-local address).
@@ -49,7 +100,13 @@ struct State {
     na_sent: u64,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { global: None, router: None, neighbours: Vec::new(), echo_replies: 0, last_reply_seq: 0, adverts: 0, na_sent: 0 });
+static STATE: Mutex<State> = Mutex::new(State {
+    ll_state: AddrState::Unchecked,
+    global_state: AddrState::Unchecked,
+    probes: Vec::new(),
+    dad_unique: 0,
+    dad_conflicts: 0,
+    global: None, router: None, neighbours: Vec::new(), echo_replies: 0, last_reply_seq: 0, adverts: 0, na_sent: 0 });
 
 /// Forget everything learned on the previous device (`net::attach`).
 pub fn reset() {
@@ -57,6 +114,108 @@ pub fn reset() {
     s.global = None;
     s.router = None;
     s.neighbours.clear();
+    s.ll_state = AddrState::Unchecked;
+    s.global_state = AddrState::Unchecked;
+    s.probes.retain(|p| p.purpose == Purpose::Test);
+}
+
+// ---- duplicate address detection --------------------------------------------
+
+/// The neighbour solicitation that probes `addr`: from `::` to its
+/// solicited-node group, no source link-layer option (RFC 4862 5.4.2), our
+/// nonce.
+fn probe_frame(mac: MacAddr, addr: &Ipv6Addr, nonce: &[u8; 6]) -> Vec<u8> {
+    let mut m = alloc::vec![NEIGHBOR_SOLICIT, 0, 0, 0, 0, 0, 0, 0];
+    m.extend_from_slice(addr);
+    m.extend_from_slice(&[OPT_NONCE, 1]);
+    m.extend_from_slice(nonce);
+    let dst = solicited_node(addr);
+    frame(mac, multicast_mac(&dst), &UNSPECIFIED, &dst, 255, m)
+}
+
+fn start_probe(s: &mut State, mac: MacAddr, addr: Ipv6Addr, purpose: Purpose, ms: u64) -> Vec<u8> {
+    let nonce = crate::rng::bytes::<6>();
+    s.probes.retain(|p| p.addr != addr);
+    s.probes.push(Probe { addr, nonce, until_ns: crate::arch::cpu::nanos() + ms * 1_000_000, purpose, done: false, conflict: None });
+    probe_frame(mac, &addr, &nonce)
+}
+
+/// From `net::poll`: start the link-local probe after (re)attaching, and
+/// turn probes whose time passed without a conflict into usable addresses.
+pub fn dad_poll() {
+    let Some(mac) = crate::net::device_mac() else { return };
+    let mut out = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    {
+        let Some(mut s) = STATE.try_lock() else { return };
+        if s.ll_state == AddrState::Unchecked {
+            s.ll_state = AddrState::Tentative;
+            out.push(start_probe(&mut s, mac, link_local_of(mac), Purpose::LinkLocal, DAD_MS));
+        }
+        let now = crate::arch::cpu::nanos();
+        let mut finished = Vec::new();
+        for p in s.probes.iter_mut() {
+            if !p.done && now >= p.until_ns {
+                p.done = true;
+                finished.push((p.addr, p.purpose));
+            }
+        }
+        for (addr, purpose) in finished {
+            s.dad_unique += 1;
+            match purpose {
+                Purpose::LinkLocal => {
+                    s.ll_state = AddrState::Preferred;
+                    lines.push(alloc::format!("[ipv6] DAD: {} unik, dipakai", fmt(&addr)));
+                }
+                Purpose::Global if s.global.is_some_and(|(g, _)| g == addr) => {
+                    s.global_state = AddrState::Preferred;
+                    lines.push(alloc::format!("[ipv6] DAD: {} unik, dipakai", fmt(&addr)));
+                }
+                _ => {}
+            }
+        }
+        s.probes.retain(|p| !p.done || p.purpose == Purpose::Test);
+    }
+    for f in out {
+        crate::net::send_frame(&f);
+    }
+    for l in lines {
+        crate::println!("{}", l);
+    }
+}
+
+/// A conflict for a tentative address (under `STATE`). Returns a log line.
+fn conflict(s: &mut State, target: &Ipv6Addr, by: MacAddr) -> Option<String> {
+    let p = s.probes.iter_mut().find(|p| !p.done && p.addr == *target)?;
+    p.done = true;
+    p.conflict = Some(by);
+    let purpose = p.purpose;
+    s.dad_conflicts += 1;
+    match purpose {
+        Purpose::LinkLocal => {
+            s.ll_state = AddrState::Duplicate;
+            Some(alloc::format!("[ipv6] DAD: {} sudah dipakai oleh {} -- IPv6 dimatikan di antarmuka ini", fmt(target), crate::net::fmt_mac(by)))
+        }
+        Purpose::Global => {
+            s.global = None;
+            s.global_state = AddrState::Duplicate;
+            Some(alloc::format!("[ipv6] DAD: {} sudah dipakai oleh {} -- alamat global tidak dipakai", fmt(target), crate::net::fmt_mac(by)))
+        }
+        Purpose::Test => None,
+    }
+}
+
+/// The DAD state of our link-local and global address, and the probe
+/// counts (unique, conflicts) since boot. For `ipconfig`.
+pub fn dad_status() -> (AddrState, AddrState, u64, u64) {
+    let s = STATE.lock();
+    (s.ll_state, s.global_state, s.dad_unique, s.dad_conflicts)
+}
+
+/// Wait until the link-local address finished its probe (true = usable).
+pub fn wait_ready(ms: u64) -> bool {
+    wait(ms, &|| matches!(STATE.lock().ll_state, AddrState::Preferred | AddrState::Duplicate));
+    STATE.lock().ll_state == AddrState::Preferred
 }
 
 /// fe80::/64 with the modified EUI-64 identifier of `mac`.
@@ -77,13 +236,19 @@ pub fn link_local() -> Option<Ipv6Addr> {
 }
 
 /// Our addresses: link-local first, then the global one (with prefix length).
+/// Tentative and duplicate addresses are left out.
 pub fn addresses() -> Vec<(Ipv6Addr, u8)> {
     let mut v = Vec::new();
+    let s = STATE.lock();
     if let Some(ll) = link_local() {
-        v.push((ll, 64));
+        if s.ll_state == AddrState::Preferred {
+            v.push((ll, 64));
+        }
     }
-    if let Some(g) = STATE.lock().global {
-        v.push(g);
+    if let Some(g) = s.global {
+        if s.global_state == AddrState::Preferred {
+            v.push(g);
+        }
     }
     v
 }
@@ -96,8 +261,10 @@ pub fn neighbours() -> Vec<(Ipv6Addr, MacAddr)> {
     STATE.lock().neighbours.clone()
 }
 
+/// One of our addresses that passed duplicate address detection.
 fn is_ours(a: &Ipv6Addr, mac: MacAddr, s: &State) -> bool {
-    *a == link_local_of(mac) || s.global.is_some_and(|(g, _)| g == *a)
+    *a == link_local_of(mac) && s.ll_state == AddrState::Preferred
+        || s.global_state == AddrState::Preferred && s.global.is_some_and(|(g, _)| g == *a)
 }
 
 fn solicited_node(a: &Ipv6Addr) -> Ipv6Addr {
@@ -113,7 +280,9 @@ fn accepts(dst: &Ipv6Addr, mac: MacAddr, s: &State) -> bool {
         return true;
     }
     let ll = link_local_of(mac);
-    *dst == solicited_node(&ll) || s.global.is_some_and(|(g, _)| *dst == solicited_node(&g))
+    *dst == solicited_node(&ll)
+        || s.global.is_some_and(|(g, _)| *dst == solicited_node(&g))
+        || s.probes.iter().any(|p| *dst == solicited_node(&p.addr))
 }
 
 // ---- packets --------------------------------------------------------------
@@ -379,7 +548,7 @@ fn same_prefix(a: &Ipv6Addr, b: &Ipv6Addr, len: u8) -> bool {
 fn source_for(dst: &Ipv6Addr, mac: MacAddr, s: &State) -> Ipv6Addr {
     let link_scope = dst[0] == 0xfe && dst[1] & 0xc0 == 0x80 || dst[0] == 0xff && dst[1] & 0x0f <= 2;
     match s.global {
-        Some((g, _)) if !link_scope => g,
+        Some((g, _)) if !link_scope && s.global_state == AddrState::Preferred => g,
         _ => link_local_of(mac),
     }
 }
@@ -397,6 +566,24 @@ fn learn(s: &mut State, a: Ipv6Addr, m: MacAddr) {
             s.neighbours.push((a, m));
         }
     }
+}
+
+/// The nonce option of a neighbour solicitation (RFC 7527), first 6 bytes.
+fn nonce_option(msg: &[u8]) -> Option<[u8; 6]> {
+    let mut at = 24;
+    while at + 2 <= msg.len() {
+        let (t, len) = (msg[at], msg[at + 1] as usize * 8);
+        if len == 0 || at + len > msg.len() {
+            return None;
+        }
+        if t == OPT_NONCE && len >= 8 {
+            let mut n = [0u8; 6];
+            n.copy_from_slice(&msg[at + 2..at + 8]);
+            return Some(n);
+        }
+        at += len;
+    }
+    None
 }
 
 /// The link-layer address option (`kind` 1 = source, 2 = target) of a
@@ -450,10 +637,32 @@ pub fn input(f: &[u8]) {
         return;
     }
     let mut out: Vec<Vec<u8>> = Vec::new();
+    let mut note: Option<String> = None;
     {
         let mut s = STATE.lock();
         if !accepts(&dst, mac, &s) {
             return;
+        }
+        // duplicate address detection: someone answers for, or probes, an
+        // address we are probing (our own probe has our nonce)
+        if hop == 255 && msg.len() >= 24 && (msg[0] == NEIGHBOR_ADVERT || msg[0] == NEIGHBOR_SOLICIT) {
+            let mut target = [0u8; 16];
+            target.copy_from_slice(&msg[8..24]);
+            if let Some(p) = s.probes.iter().find(|p| !p.done && p.addr == target) {
+                let ours = nonce_option(msg).is_some_and(|n| n == p.nonce);
+                let clash = msg[0] == NEIGHBOR_ADVERT || src == UNSPECIFIED && !ours;
+                if clash {
+                    let by = lladdr_option(msg, 24, 2).unwrap_or(src_mac);
+                    note = conflict(&mut s, &target, by);
+                }
+                // a probe (ours or not) and an answer for a tentative address
+                // go no further: it is not ours yet
+                drop(s);
+                if let Some(l) = note {
+                    crate::println!("{}", l);
+                }
+                return;
+            }
         }
         match msg[0] {
             ECHO_REQUEST if is_ours(&dst, mac, &s) && msg.len() >= 8 => {
@@ -519,7 +728,9 @@ pub fn input(f: &[u8]) {
                             g[..8].copy_from_slice(&msg[at + 16..at + 24]);
                             g[8..].copy_from_slice(&eui64(mac));
                             s.global = Some((g, plen));
-                            crate::println!("[ipv6] SLAAC: {}/{} from router {}", fmt(&g), plen, fmt(&src));
+                            s.global_state = AddrState::Tentative;
+                            out.push(start_probe(&mut s, mac, g, Purpose::Global, DAD_MS));
+                            crate::println!("[ipv6] SLAAC: {}/{} from router {} (tentative until DAD)", fmt(&g), plen, fmt(&src));
                         }
                     }
                     at += len;
@@ -560,12 +771,20 @@ fn wait(ms: u64, done: &dyn Fn() -> bool) -> bool {
 
 /// Solicit routers and wait up to `ms` for an advertisement; true if a
 /// global address was configured.
+/// The address then has to pass duplicate address detection (`DAD_MS`
+/// more).
 pub fn autoconfigure(ms: u64) -> bool {
-    if STATE.lock().global.is_some() {
+    let ready = || {
+        let s = STATE.lock();
+        s.global.is_some() && s.global_state == AddrState::Preferred
+    };
+    if ready() {
         return true;
     }
-    solicit_routers();
-    wait(ms, &|| STATE.lock().global.is_some())
+    if STATE.lock().global.is_none() {
+        solicit_routers();
+    }
+    wait(ms + DAD_MS + 200, &ready)
 }
 
 /// One ICMPv6 echo to `dst`; the round trip in microseconds, or None after
@@ -693,6 +912,13 @@ pub fn self_test() -> Result<String, String> {
     if ll[8] != mac[0] ^ 2 || ll[11] != 0xff || ll[12] != 0xfe {
         return Err(String::from("wrong EUI-64 identifier"));
     }
+    // DAD: the link-local address becomes usable after its probe -- the
+    // probe loops back through the loopback with our nonce, which must not
+    // count as a conflict
+    if !wait_ready(DAD_MS + 1500) {
+        return Err(alloc::format!("link-local address not usable after DAD ({:?})", STATE.lock().ll_state));
+    }
+    let dad = dad_self_test(mac)?;
     // the checksum of a message carrying its own checksum is 0
     let mut m = alloc::vec![ECHO_REQUEST, 0, 0, 0, 1, 2, 3, 4, 5];
     let c = icmp_checksum(&ll, &ALL_NODES, &m);
@@ -738,5 +964,46 @@ pub fn self_test() -> Result<String, String> {
     })();
     udp_unbind(5353);
     r?;
-    Ok(alloc::format!("link-local {}, echo to self in {} us, NS -> NA, UDP datagram to self (bad checksum dropped), text form", fmt(&ll), rtt))
+    Ok(alloc::format!("link-local {}, {}, echo to self in {} us, NS -> NA, UDP datagram to self (bad checksum dropped), text form", fmt(&ll), dad, rtt))
+}
+
+/// Three probes for addresses nobody has: one meets a neighbour
+/// advertisement from another MAC, one another node's probe (no nonce of
+/// ours), one nothing -- only the last may end unique. A probe answered for
+/// is never usable (`is_ours`).
+fn dad_self_test(mac: MacAddr) -> Result<String, String> {
+    let stranger: MacAddr = [0x02, 0, 0x5e, 0x10, 0x0d, 0xad];
+    let a1 = parse("fe80::dad:1").unwrap();
+    let a2 = parse("fe80::dad:2").unwrap();
+    let a3 = parse("fe80::dad:3").unwrap();
+    let frames = {
+        let mut s = STATE.lock();
+        [start_probe(&mut s, mac, a1, Purpose::Test, 400), start_probe(&mut s, mac, a2, Purpose::Test, 400), start_probe(&mut s, mac, a3, Purpose::Test, 400)]
+    };
+    for f in &frames {
+        crate::net::send_frame(f);
+    }
+    // a1: someone advertises it
+    let mut na = alloc::vec![NEIGHBOR_ADVERT, 0, 0, 0, 0x20, 0, 0, 0];
+    na.extend_from_slice(&a1);
+    na.extend_from_slice(&[2, 1]);
+    na.extend_from_slice(&stranger);
+    crate::net::send_frame(&frame(stranger, multicast_mac(&ALL_NODES), &parse("fe80::5e:10ff:fe0d:ad").unwrap(), &ALL_NODES, 255, na));
+    // a2: another node probes it at the same time (its own nonce)
+    crate::net::send_frame(&probe_frame(stranger, &a2, &[9, 8, 7, 6, 5, 4]));
+    let finished = || STATE.lock().probes.iter().filter(|p| p.purpose == Purpose::Test).all(|p| p.done);
+    wait(1500, &finished);
+    let result = |a: &Ipv6Addr| STATE.lock().probes.iter().find(|p| p.addr == *a).map(|p| (p.done, p.conflict));
+    let (r1, r2, r3) = (result(&a1), result(&a2), result(&a3));
+    STATE.lock().probes.retain(|p| p.purpose != Purpose::Test);
+    if r1 != Some((true, Some(stranger))) {
+        return Err(alloc::format!("DAD: an advertisement for a tentative address was not a conflict ({:?})", r1));
+    }
+    if r2 != Some((true, Some(stranger))) {
+        return Err(alloc::format!("DAD: another node's probe was not a conflict ({:?})", r2));
+    }
+    if r3 != Some((true, None)) {
+        return Err(alloc::format!("DAD: an unanswered probe did not end unique ({:?})", r3));
+    }
+    Ok(String::from("DAD (own probe ignored by nonce; conflict by NA and by a foreign probe; unanswered = unique)"))
 }

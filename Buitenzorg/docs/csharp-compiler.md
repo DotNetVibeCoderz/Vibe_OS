@@ -68,7 +68,11 @@ methods). One small program is about 170 million IL instructions.
 The same 170,272,207 IL instructions on all three architectures; give the VM
 2 GB of RAM.
 
-This is why `csc --selftest` is not part of the self-test boot. A VM with
+This is why `csc --selftest` is not part of the self-test boot. It has a
+boot of its own instead: a normal boot with `bz.test=csc` (QEMU:
+`-fw_cfg name=opt/buitenzorg/test,string=csc`, 2 GB of RAM) starts it once
+the desktop is up, and the smoke test's `[csc]` step (x86-64, both scripts,
+CI included) requires `Csc: 8 checks, 0 failed` and `MILESTONE: CSC OK`. A VM with
 KVM/WHPX or real hardware is many times faster than TCG. Give the machine at
 least 1 GB of RAM.
 

@@ -192,6 +192,27 @@ if ($frameMs -gt $budgetMs) {
 }
 Write-Host ("smoke [fastboot]: normal boot -- desktop on screen {0} ms after kernel start, {1:N1} s after QEMU start (BIOS + loader included)" -f $frameMs, $wall)
 
+# The C# compiler on the device (Roslyn on RustCLR): too long for the
+# self-test boot, so a normal boot with bz.test=csc starts `csc --selftest`
+# once the desktop is up (see smoke-test.sh).
+$cscLog = Join-Path $root "dist\boot-csc.log"
+if (Test-Path $cscLog) { Remove-Item $cscLog -Force -Confirm:$false }
+$cscImg = Join-Path $root "dist\csc-test.img"
+Copy-Item $image $cscImg -Force
+$cargs = @('-smp', '2', '-drive', "format=raw,file=$cscImg", '-m', '2048M', '-fw_cfg', 'name=opt/buitenzorg/test,string=csc',
+           '-display', 'none', '-serial', "file:$cscLog", '-no-reboot')
+$p = Start-Process -FilePath $qemu -ArgumentList $cargs -PassThru
+foreach ($i in 1..1100) {
+    Start-Sleep -Seconds 1
+    if ((Test-Path $cscLog) -and (Select-String -Path $cscLog -Pattern "MILESTONE: CSC OK|Csc: \d+ checks|could not start" -Quiet)) { break }
+}
+Start-Sleep -Seconds 1
+Stop-Process -Id $p.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 500
+Remove-Item $cscImg -Force -ErrorAction SilentlyContinue
+Assert-Markers -Log $cscLog -Markers @("[test] csc --selftest running", "Csc: 8 checks, 0 failed", "MILESTONE: CSC OK")
+Write-Host ("smoke [csc]: " + (Select-String -Path $cscLog -Pattern "MILESTONE: CSC OK.*").Matches[0].Value)
+
 # USB hot-plug: a normal boot with an xHCI and an empty hub, then -- through
 # the QEMU monitor -- a keyboard on a root port, a mouse behind the hub and a
 # stick are plugged in (the stick must be mounted at /usb0), then all three

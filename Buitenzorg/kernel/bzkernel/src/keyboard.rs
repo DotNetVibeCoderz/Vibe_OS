@@ -62,7 +62,7 @@ pub enum Hotkey {
 /// The tiling shortcuts, Super held: T on/off for this workspace, Enter =
 /// the focused window becomes the master, H / L = master narrower / wider,
 /// J / K = focus the next / previous tile, Shift+J / Shift+K = move the
-/// focused window down / up the order.
+/// focused window down / up the order, Space = the next layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TileKey {
     Toggle,
@@ -73,6 +73,8 @@ pub enum TileKey {
     FocusPrev,
     MoveNext,
     MovePrev,
+    /// Super+Space: the next layout (master-stack, grid, monocle).
+    NextLayout,
 }
 
 /// Super + `code`: the tiling shortcut it stands for (`shift` held or not).
@@ -86,6 +88,7 @@ fn tile_key(code: u32, shift: bool) -> Option<TileKey> {
         (0x25, false) => TileKey::FocusPrev,
         (0x24, true) => TileKey::MoveNext,
         (0x25, true) => TileKey::MovePrev,
+        (0x39, _) => TileKey::NextLayout,
         _ => return None,
     })
 }

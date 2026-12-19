@@ -98,6 +98,10 @@ fn snapshot() -> String {
     if ratio != 55 {
         s.push_str(&format!("tileratio={}\r\n", ratio));
     }
+    let layouts = crate::wm::tile_layouts_state();
+    if layouts != 0 {
+        s.push_str(&format!("tilelayout={}\r\n", layouts));
+    }
     let r = WANTED_RES.load(Ordering::Relaxed);
     if let Some((_, _, n)) = RESOLUTIONS.get(r) {
         s.push_str(&format!("resolution={}\r\n", n));
@@ -166,6 +170,10 @@ pub fn restore() -> usize {
             },
             "tileratio" => num.is_some_and(|p| (20..=80).contains(&p)) && {
                 crate::wm::set_tiling_state(None, Some(num.unwrap_or(55) as i32));
+                true
+            },
+            "tilelayout" => num.is_some_and(|m| m < 1 << 16) && {
+                crate::wm::set_tile_layouts_state(num.unwrap_or(0) as u32);
                 true
             },
             "icons" => crate::icons::set_pack(Some(&v)).is_ok(),

@@ -38,6 +38,14 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   app if it runs and offers to delete its data. System apps cannot be
   removed; preloaded ones leave the Start menu and search and can be
   installed again from the App Store.
+- **Grid and monocle tiling.** Besides master + stack, a desktop can tile
+  its windows as a grid of equal cells or one at a time, full size
+  (`tile layout grid|monocle`, Super+Space to switch).
+- **Duplicate address detection for IPv6.** An address is used only after a
+  probe found nobody else using it; a conflict is reported in `ipconfig` and
+  the address is not used.
+- **The C# compiler is tested automatically.** A boot of its own compiles and
+  runs programs with Roslyn on the device on every test run.
 - **Archives built in.** zip, 7z, tar, tar.gz, tar.xz, gz, xz and cab are
   created and opened; tar.bz2 and bz2 are opened; RAR archives are listed
   and their uncompressed members opened. Use them from the Terminal (`arsip`,
@@ -55,6 +63,9 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 #### Fixed
 
+- **Generic math in managed apps on the device.** `T.Zero`, `+` and the rest
+  of `INumber<T>` on `int`, `double` and the other primitives stopped with
+  "could not resolve token" on Buitenzorg (they worked off the device).
 - **Integer arithmetic in compiled C# code.** `int` overflow wraps as in
   .NET, shift counts above 31 and `>>>` on a negative `int` give .NET's
   answer, and dividing by zero throws `DivideByZeroException` instead of

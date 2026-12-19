@@ -942,6 +942,16 @@ fn ipconfig() -> Vec<String> {
             "      IPv6         {}",
             crate::ipv6::addresses().iter().map(|(a, l)| format!("{}/{}", crate::ipv6::fmt(a), l)).collect::<Vec<_>>().join(", ")
         ),
+        {
+            let (ll, g, unique, clash) = crate::ipv6::dad_status();
+            let word = |st: crate::ipv6::AddrState| match st {
+                crate::ipv6::AddrState::Unchecked => "belum diperiksa",
+                crate::ipv6::AddrState::Tentative => "sedang diperiksa",
+                crate::ipv6::AddrState::Preferred => "unik",
+                crate::ipv6::AddrState::Duplicate => "BENTROK (dipakai perangkat lain)",
+            };
+            format!("      DAD IPv6     link-local {}, global {}; {} unik, {} bentrok", word(ll), word(g), unique, clash)
+        },
         format!("      router IPv6  {}", crate::ipv6::router().map(|r| crate::ipv6::fmt(&r)).unwrap_or_else(|| String::from("- (ketik 'ping6 -r' untuk meminta)"))),
         format!("      UDP          {} terkirim, {} diterima; ICMP balasan {}", i.udp_tx, i.udp_rx, i.icmp_replies),
     ];
@@ -2226,7 +2236,8 @@ fn top_cmd() -> Vec<String> {
 /// the focused window becomes the master; `tile status`.
 fn tile_cmd(args: &[&str]) -> Vec<String> {
     let state = |on: bool, pct: i32| {
-        format!("mode ubin {} (master {} %)", if on { "aktif" } else { "mati" }, pct)
+        let l = crate::wm::tile_layout();
+        format!("mode ubin {} (tata letak {} '{}', master {} %)", if on { "aktif" } else { "mati" }, l.name(), l.label(), pct)
     };
     match args.first().copied() {
         None => vec![format!("{} jendela disusun", crate::wm::tile())],
@@ -2253,11 +2264,24 @@ fn tile_cmd(args: &[&str]) -> Vec<String> {
             Some(n) => vec![format!("master {} % dari lebar", crate::wm::set_tile_ratio(n))],
             None => vec![String::from("tile ratio: angka 20..80 (persen)")],
         },
+        Some("layout") | Some("tata") => match args.get(1) {
+            None => {
+                let l = crate::wm::set_tile_layout(None);
+                vec![format!("tata letak: {} ({})", l.name(), l.label())]
+            }
+            Some(v) => match crate::wm::TileLayout::parse(v) {
+                Some(l) => {
+                    let l = crate::wm::set_tile_layout(Some(l));
+                    vec![format!("tata letak: {} ({})", l.name(), l.label())]
+                }
+                None => vec![String::from("tile layout: master | grid | monocle (tanpa nama = berikutnya)")],
+            },
+        },
         Some("master") => match crate::wm::tile_master() {
             Some(t) => vec![format!("'{}' kini master", t)],
             None => vec![String::from("tile master: tidak ada jendela ubin")],
         },
-        Some(other) => vec![format!("tile: tidak dikenal '{}' (on|off|toggle|status|ratio N|master)", other)],
+        Some(other) => vec![format!("tile: tidak dikenal '{}' (on|off|toggle|status|ratio N|master|layout [master|grid|monocle])", other)],
     }
 }
 

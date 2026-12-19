@@ -59,6 +59,11 @@ Each desktop (workspace) can arrange its windows itself. Turn it on with
 * Drag a window by its title bar and drop it on another tile: it takes that
   place. `tile master` makes the focused window the master.
 * `tile ratio 40` gives the master 40 % of the width (20-80, default 55).
+* Three layouts, per desktop: `tile layout master` (above), `tile layout grid`
+  (equal cells, as square as the count allows; the last row's cells widen to
+  fill it) and `tile layout monocle` (every window fills the area, the
+  focused one shows; Super+J / Super+K flip through them). `tile layout`
+  alone, or Super+Space, moves to the next one.
 * Keyboard, with the Super (Windows) key held -- the keys a program would
   otherwise receive are kept from it:
 
@@ -69,6 +74,7 @@ Each desktop (workspace) can arrange its windows itself. Turn it on with
   | Super+H / Super+L | master narrower / wider (5 % steps) |
   | Super+J / Super+K | focus the next / previous tile |
   | Super+Shift+J / Super+Shift+K | move the focused window down / up the order |
+  | Super+Space | next layout (master + stack, grid, monocle) |
 
   Each shows a short note at the top of the screen. Super pressed and
   released on its own still opens the Start menu.
@@ -78,7 +84,8 @@ Each desktop (workspace) can arrange its windows itself. Turn it on with
 * `tile off` stops arranging; the windows stay where they are. Plain `tile`
   still arranges the windows once, side by side, at their own size.
 * Which desktops tile and the master share are saved in `/disk/DESKTOP.CFG`
-  (`tiling=` a bit per desktop, `tileratio=`) and come back after a restart.
+  (`tiling=` a bit per desktop, `tileratio=`, `tilelayout=` two bits per
+  desktop) and come back after a restart.
 
 ### Closing and shutting down safely
 

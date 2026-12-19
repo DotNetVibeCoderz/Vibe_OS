@@ -628,6 +628,8 @@ struct Wm {
     /// Tiling mode per workspace, the master column's share of the width
     /// (percent), and each workspace's tile order (window ids, master first).
     tiling: [bool; WORKSPACES as usize],
+    /// Per workspace: how tiles are arranged ([`TileLayout`]).
+    tile_layout: [TileLayout; WORKSPACES as usize],
     tile_ratio: i32,
     tile_order: [Vec<u32>; WORKSPACES as usize],
 }
@@ -722,6 +724,7 @@ pub fn init(width: usize, height: usize) {
         ws_anim: None,
         shell_anim: None,
         tiling: [false; WORKSPACES as usize],
+        tile_layout: [TileLayout::MasterStack; WORKSPACES as usize],
         tile_ratio: 55,
         tile_order: Default::default(),
         offer: None,
@@ -1551,16 +1554,41 @@ impl Wm {
         (left, TILE_GAP, self.width - left - TILE_GAP, self.height - TASKBAR_H - 2 * TILE_GAP)
     }
 
-    /// Master-stack layout: one window = the whole area; else the master
-    /// takes `tile_ratio` % of the width on the left and the rest share the
-    /// right column top to bottom.
+    /// The slots of `n` tiles in the workspace's layout. Master-stack: one
+    /// window = the whole area; else the master takes `tile_ratio` % of the
+    /// width on the left and the rest share the right column top to bottom.
+    /// Grid: columns = ceil(sqrt(n)), rows filled left to right, the last
+    /// row's cells widened to fill it. Monocle: every tile fills the area
+    /// (the focused one is on top).
     fn tile_rects(&self, n: usize) -> Vec<(i32, i32, i32, i32)> {
         let (x, y, w, h) = self.tile_area();
         if n == 0 {
             return Vec::new();
         }
-        if n == 1 {
-            return alloc::vec![(x, y, w, h)];
+        let layout = self.tile_layout[self.workspace as usize];
+        if n == 1 || layout == TileLayout::Monocle {
+            return alloc::vec![(x, y, w, h); n];
+        }
+        if layout == TileLayout::Grid {
+            let mut cols = 1i32;
+            while cols * cols < n as i32 {
+                cols += 1;
+            }
+            let rows = (n as i32 + cols - 1) / cols;
+            let rh = (h - (rows - 1) * TILE_GAP) / rows;
+            let mut v = Vec::with_capacity(n);
+            for r in 0..rows {
+                let in_row = (n as i32 - r * cols).min(cols);
+                let cw = (w - (in_row - 1) * TILE_GAP) / in_row;
+                let top = y + r * (rh + TILE_GAP);
+                let height = if r == rows - 1 { y + h - top } else { rh };
+                for c in 0..in_row {
+                    let left = x + c * (cw + TILE_GAP);
+                    let width = if c == in_row - 1 { x + w - left } else { cw };
+                    v.push((left, top, width, height));
+                }
+            }
+            return v;
         }
         let mw = (w - TILE_GAP) * self.tile_ratio.clamp(20, 80) / 100;
         let mut v = alloc::vec![(x, y, mw, h)];
@@ -1591,8 +1619,12 @@ impl Wm {
         fresh.sort();
         order.extend(fresh);
         let rects = self.tile_rects(order.len());
-        // a dragged window: dropped into another slot?
+        // a dragged window: dropped into another slot? (monocle has one slot)
+        let monocle = self.tile_layout[ws] == TileLayout::Monocle;
         if let Some(pos) = order.iter().position(|id| {
+            if monocle {
+                return false;
+            }
             let w = self.windows.iter().find(|w| w.id == *id).unwrap();
             let r = rects[order.iter().position(|o| o == id).unwrap()];
             (w.x, w.y) != (r.0, r.1) && (w.w, w.h) == (r.2, r.3)
@@ -1618,6 +1650,80 @@ impl Wm {
         }
         self.tile_order[ws] = order;
         moved
+    }
+}
+
+/// How the tiles of a workspace are arranged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TileLayout {
+    /// One main window on the left, the others stacked on the right.
+    MasterStack,
+    /// Equal cells, as square as the count allows.
+    Grid,
+    /// Every window fills the area; the focused one shows.
+    Monocle,
+}
+
+impl TileLayout {
+    pub const ALL: [TileLayout; 3] = [TileLayout::MasterStack, TileLayout::Grid, TileLayout::Monocle];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            TileLayout::MasterStack => "master",
+            TileLayout::Grid => "grid",
+            TileLayout::Monocle => "monocle",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TileLayout::MasterStack => "utama + tumpukan",
+            TileLayout::Grid => "kisi",
+            TileLayout::Monocle => "satu penuh",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<TileLayout> {
+        Some(match s {
+            "master" | "master-stack" | "utama" | "tumpuk" => TileLayout::MasterStack,
+            "grid" | "kisi" => TileLayout::Grid,
+            "monocle" | "penuh" | "max" => TileLayout::Monocle,
+            _ => return None,
+        })
+    }
+
+    fn index(self) -> u8 {
+        TileLayout::ALL.iter().position(|l| *l == self).unwrap_or(0) as u8
+    }
+}
+
+/// The current workspace's tile layout.
+pub fn tile_layout() -> TileLayout {
+    WM.lock().as_ref().map_or(TileLayout::MasterStack, |w| w.tile_layout[w.workspace as usize])
+}
+
+/// Set the current workspace's tile layout (`None` = the next one) and
+/// arrange its windows. Returns the layout now in force.
+pub fn set_tile_layout(l: Option<TileLayout>) -> TileLayout {
+    let mut guard = WM.lock();
+    let Some(wm) = guard.as_mut() else { return TileLayout::MasterStack };
+    let ws = wm.workspace as usize;
+    let next = l.unwrap_or_else(|| TileLayout::ALL[(wm.tile_layout[ws].index() as usize + 1) % TileLayout::ALL.len()]);
+    wm.tile_layout[ws] = next;
+    wm.retile();
+    next
+}
+
+/// For DESKTOP.CFG: two bits per workspace (the layout index).
+pub fn tile_layouts_state() -> u32 {
+    WM.lock().as_ref().map_or(0, |w| w.tile_layout.iter().enumerate().fold(0u32, |m, (i, l)| m | (l.index() as u32) << (2 * i)))
+}
+
+pub fn set_tile_layouts_state(bits: u32) {
+    if let Some(wm) = WM.lock().as_mut() {
+        for i in 0..wm.tile_layout.len() {
+            wm.tile_layout[i] = TileLayout::ALL.get((bits >> (2 * i) & 3) as usize).copied().unwrap_or(TileLayout::MasterStack);
+        }
     }
 }
 
@@ -1697,6 +1803,37 @@ fn tiling_self_test() -> bool {
     if moved != first || after.get((i + 1) % order.len()) != first.as_ref() || after.len() != order.len() {
         fails.push("move");
     }
+    // grid: four tiles in 2 x 2 equal cells, five = 3 + 2 with the last row widened
+    wm.tile_layout[ws as usize] = TileLayout::Grid;
+    if let Some(w) = wm.windows.iter_mut().find(|w| w.id == 9001) {
+        w.state = WinState::Normal;
+    }
+    wm.retile();
+    let g: Vec<_> = wm.tile_order[ws as usize].clone().iter().map(|&id| rect(&wm, id)).collect();
+    let grid_ok = g.len() == 4
+        && g[0].1 == g[1].1
+        && g[2].1 == g[3].1
+        && g[0].0 == g[2].0
+        && g[0].2 == g[2].2
+        && g[2].1 > g[0].1
+        && (0..4).all(|i| (0..4).all(|j| i == j || g[i].0 + g[i].2 <= g[j].0 || g[j].0 + g[j].2 <= g[i].0 || g[i].1 + g[i].3 <= g[j].1 || g[j].1 + g[j].3 <= g[i].1));
+    wm.windows.push(mk(9005, 520));
+    wm.retile();
+    let g5: Vec<_> = wm.tile_order[ws as usize].clone().iter().map(|&id| rect(&wm, id)).collect();
+    let five_ok = g5.len() == 5 && g5[3].1 == g5[4].1 && g5[3].2 > g5[0].2 && g5[4].0 + g5[4].2 == area.0 + area.2;
+    if !(grid_ok && five_ok) {
+        fails.push("grid");
+    }
+    // monocle: every tile is the whole area; focus moves the top window
+    wm.tile_layout[ws as usize] = TileLayout::Monocle;
+    wm.retile();
+    let all_full = wm.tile_order[ws as usize].clone().iter().all(|&id| rect(&wm, id) == area);
+    let shown = wm.tile_focus_step(1);
+    let on_top = wm.windows.iter().rev().find(|w| wm.tiles(w)).map(|w| w.id);
+    if !(all_full && shown.is_some() && on_top == shown) {
+        fails.push("monocle");
+    }
+    wm.tile_layout[ws as usize] = TileLayout::MasterStack;
     wm.tiling[ws as usize] = false;
     let before = rect(&wm, 9002);
     wm.retile();
@@ -1704,7 +1841,7 @@ fn tiling_self_test() -> bool {
         fails.push("off");
     }
     crate::println!(
-        "[wm] tiling: master-stack, drag-to-slot, ratio, join/leave, keyboard focus/move{}",
+        "[wm] tiling: master-stack, drag-to-slot, ratio, join/leave, keyboard focus/move, grid, monocle{}",
         if fails.is_empty() { alloc::string::String::new() } else { alloc::format!(" -- FAILED: {}", fails.join(", ")) }
     );
     fails.is_empty()

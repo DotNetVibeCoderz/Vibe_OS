@@ -603,6 +603,7 @@ pub fn send_ipv4(dest: Ipv4Addr, proto: u8, payload: &[u8]) {
 /// number of frames handled.
 pub fn poll() -> usize {
     crate::tcp::timers();
+    crate::ipv6::dad_poll();
     let mut handled = 0;
     loop {
         let frame = {
