@@ -1,4 +1,4 @@
-# Sistem berkas: FAT, exFAT, NTFS, ext2/3/4, ISO 9660
+# Sistem berkas: FAT, exFAT, NTFS, ext2/3/4, HFS+, UDF, ISO 9660
 
 *English: [filesystems.md](filesystems.md)*
 
@@ -16,6 +16,7 @@ Setiap sistem berkas di disk itu mendapat satu mount.
 | **exFAT** | Kartu SDXC (64 GB ke atas), flashdisk besar | ya | **ya** |
 | **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | tidak |
 | **ext2 / ext3 / ext4** | Partisi Linux, partisi root kartu Raspberry Pi OS | ya | **ya** (jurnal bersih, fitur dikenal) |
+| **HFS+ / HFSX** | Disk Mac sebelum APFS, disk Time Machine | ya | tidak |
 | **UDF** | DVD, Blu-ray, disk yang diformat agar terbaca semua OS | ya | tidak |
 | **ISO 9660** (Joliet, Rock Ridge) | Image `.iso`, image hybrid yang ditulis ke flashdisk | ya | tidak |
 
@@ -118,6 +119,15 @@ data, bigalloc, quota, enkripsi, casefold, orphan tertunda) tetap baca-saja.
 **Folder ber-indeks htree** (folder besar buatan Linux) tidak menerima entri
 baru, sebab entri di leaf yang salah tidak akan terlihat oleh Linux; namun
 file di dalamnya tetap bisa dihapus.
+
+**HFS+ dan HFSX** (`hfsplus.rs`, sejak 2026-12-20), baca-saja: disk Mac
+yang diformat sebelum APFS (drive eksternal, disk Time Machine, Mac lama).
+Membaca B-tree catalog dan extents-overflow, fork seberapa pun
+terfragmentasinya, hard link (diikuti ke inode-nya; folder privat dan file
+jurnal disembunyikan), dan menyusun kembali nama terdekomposisi (NFD) yang
+disimpan macOS. Belum dibaca: file yang dikompres macOS (decmpfs), resource
+fork, pembungkus HFS lama, dan transaksi jurnal yang belum diputar (volume
+berjurnal dibaca apa adanya). APFS belum didukung.
 
 **UDF** (`udf.rs`, sejak 2026-12-16) membaca:
 - urutan pengenal volume;

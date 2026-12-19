@@ -37,7 +37,7 @@
 | Multi-arch | v1.x | Rimba | ARM64 + RISC-V (QEMU `virt`) + CI matrix | ✅ M0–M5 selesai (2026-11-02) |
 | Raspberry Pi | v1.x | Pucuk | Raspberry Pi 4 & 5 (perangkat keras nyata) | 🟡 R1–R4 + R6 ✓ di Pi 4 fisik (Wi-Fi, audio HDMI/jack, V3D 3D + compute); R5 (Pi 5) menunggu papan |
 | Ragam perangkat | v2.x | Sulur | Ponsel, tablet, TV, jam tangan, HMI/IoT | 🟡 S0–S8 di QEMU (S2, S8 selesai); `boot.img` untuk HP Android siap (2026-12-15); perangkat fisik belum |
-| Sistem berkas | pasca-v1.0 | — | Nama panjang VFAT; exFAT baca-tulis; NTFS (termasuk terkompresi), ext2/3/4 (replay jurnal), UDF, ISO 9660 baca; semua partisi MBR (termasuk logical)/GPT di-mount | ✅ 2026-12-15/16; tulis ext2/3/4 ✅ 2026-12-20; sisa: tulis NTFS, HFS+/APFS; belum diuji di disk fisik |
+| Sistem berkas | pasca-v1.0 | — | Nama panjang VFAT; exFAT baca-tulis; NTFS (termasuk terkompresi), ext2/3/4 (replay jurnal), UDF, ISO 9660 baca; semua partisi MBR (termasuk logical)/GPT di-mount | ✅ 2026-12-15/16; tulis ext2/3/4 + HFS+ baca ✅ 2026-12-20; sisa: tulis NTFS, APFS; belum diuji di disk fisik |
 | Grafis C# | pasca-v1.0 | — | System.Drawing, SkiaSharp, Avalonia 11, Al-Qur'an (teks kanan-ke-kiri, tafsir, unduh surah) | ✅ 2026-12-13 (popup Avalonia 2026-12-14, tafsir 2026-12-15; `LockBits`, `SKPath.Op`, efek path, SkSL, PDF 2026-12-16); `CreateXps` 2026-12-19; sisa: GPU untuk Skia |
 
 Legend: ✅ selesai · 🟡 sebagian · 🔜 sedang/berikutnya · ⏳ direncanakan *(status dirapikan 2026-12-14)*

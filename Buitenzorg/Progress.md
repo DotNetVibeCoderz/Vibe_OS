@@ -722,7 +722,8 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - Image uji baru dari alat Linux: `NTFSC`, `EXT4J` (hanya benar setelah replay — kontrol negatif), `UDF`. `FILESYSTEMS OK` di boot self-test x86.
 - [x] ~~partisi metadata UDF 2.50~~ — selesai 2026-12-19: UDF kini membaca semua jenis peta partisi -- sparable (CD-RW), virtual/VAT (CD-R, BD-R), metadata (UDF 2.50/2.60). Image uji `UDFRW`/`UDFVAT`/`UDF250` dari `mkudffs`; `UDFMETA` (entri di balik partisi metadata) dan `UDFSPR` (satu paket dipindah tabel sparing) dikonversi di host oleh `scripts/make-udf-test-images.py`.
 - [x] **Menulis ext2/3/4** — selesai 2026-12-20 (`ext4_write.rs`): buat/timpa/tambah/hapus/folder/ganti nama, bitmap + hitungan + semua checksum (`metadata_csum`, `gdt_csum`), extent (sampai 4 blok leaf) atau block map; hanya saat jurnal bersih dan fitur dikenal; folder htree hanya bisa dihapusi. `FILESYSTEMS OK` menjalankan putaran tulis di EXT2/EXT4 (dan EXT4J harus menolak); image hasil tulis harness host lolos `e2fsck -fn` di Alpine.
-- [ ] **Belum:** menulis NTFS, HFS+/APFS (kernel Alpine tanpa modul `hfsplus` untuk membuat image uji). Belum dicoba di disk fisik.
+- [x] **HFS+/HFSX baca** — selesai 2026-12-20 (`hfsplus.rs`): B-tree catalog + extents overflow, hard link, nama NFC; image uji `HFS` dari `scripts/make-hfs-test-images.py` (ISO standard Alpine, `fsck_hfs` bersih), bagian dari `FILESYSTEMS OK`. Belum: decmpfs, resource fork, replay jurnal HFS+.
+- [ ] **Belum:** menulis NTFS, APFS (kernel Alpine tanpa modul `hfsplus` untuk membuat image uji). Belum dicoba di disk fisik.
 
 ## 2026-12-15 — Nama berkas panjang (VFAT)
 - [x] **`fat.rs` VFAT:** slot nama panjang dibaca dan ditulis, dengan nama pendek `~N` gaya Windows, checksum, dan nama sampai 255 karakter UTF-16.

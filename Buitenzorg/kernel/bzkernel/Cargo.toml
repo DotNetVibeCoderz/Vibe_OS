@@ -26,6 +26,7 @@ chacha20 = { version = "0.9", default-features = false }
 poly1305 = { version = "0.8", default-features = false }
 # TrueType / OpenType fonts (font.rs): outlines, metrics, kerning (kern + GPOS
 # pair adjustment), variable-font axes; coverage rasterizer
+unicode-normalization = { version = "0.1", default-features = false }
 ttf-parser = { version = "0.25", default-features = false, features = ["opentype-layout", "variable-fonts", "no-std-float"] }
 ab_glyph_rasterizer = { version = "0.1", default-features = false, features = ["libm"] }
 noto-sans-mono-bitmap = { version = "0.3", default-features = false, features = [

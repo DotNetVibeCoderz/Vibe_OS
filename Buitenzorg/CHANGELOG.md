@@ -24,6 +24,9 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   recovery, that was not unmounted cleanly, or that uses features the writer
   does not know stays read-only. Large folders Linux indexed accept
   deletions but no new entries.
+- **HFS+ (Mac) disks, read-only.** External drives and Time Machine disks
+  formatted by macOS before APFS show their files, with the names as macOS
+  shows them; hard links are followed.
 
 ### Discs, other systems, the IDE and the runtime (2026-12-19)
 

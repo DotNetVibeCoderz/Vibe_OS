@@ -39,6 +39,7 @@ mod fat;
 mod fs;
 mod exfat;
 mod ext4;
+mod hfsplus;
 mod ntfs;
 mod iso9660;
 mod udf;

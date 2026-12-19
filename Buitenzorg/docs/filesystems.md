@@ -1,4 +1,4 @@
-# Filesystems: FAT, exFAT, NTFS, ext2/3/4, ISO 9660
+# Filesystems: FAT, exFAT, NTFS, ext2/3/4, HFS+, UDF, ISO 9660
 
 *Indonesian: [filesystems.id.md](filesystems.id.md)*
 
@@ -13,6 +13,7 @@ Windows or Linux: each filesystem on it gets a mount.
 | **exFAT** | SDXC cards (64 GB and up), large USB sticks | yes | **yes** |
 | **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | no |
 | **ext2 / ext3 / ext4** | Linux partitions, a Raspberry Pi OS card's root | yes | **yes** (journal clean, known features) |
+| **HFS+ / HFSX** | Mac disks from before APFS, Time Machine disks | yes | no |
 | **UDF** | DVDs, Blu-ray discs, disks formatted to be shared by every OS | yes | no |
 | **ISO 9660** (Joliet, Rock Ridge) | `.iso` images, hybrid images written to a stick | yes | no |
 
@@ -93,6 +94,15 @@ pending orphans) stays read-only. An **htree-indexed folder** (a big one
 Linux made) takes no new entries -- an entry in the wrong leaf would be
 invisible to Linux -- but files can be deleted from it.
 
+**HFS+ and HFSX** (`hfsplus.rs`, since 2026-12-20), read-only: Mac disks
+formatted before APFS (external drives, Time Machine disks, older Macs).
+It reads the catalog and extents-overflow B-trees, forks of any
+fragmentation, hard links (followed to their inode; the private folders and
+journal files are hidden), and composes the decomposed (NFD) names macOS
+stores. Not read: files macOS compressed (decmpfs), resource forks, the old
+HFS wrapper, and a journal's unreplayed transactions (a journaled volume is
+read as it is). APFS is not supported.
+
 **UDF** (`udf.rs`, since 2026-12-16). It reads:
 
 - the volume recognition sequence;
@@ -147,7 +157,10 @@ for every disk left at boot.
 `fs::self_test` runs on every self-test boot of all three architectures
 (`MILESTONE: FILESYSTEMS OK`, every smoke list). Its images are made by
 **Linux's own tools** (`mkfs.ext2`, `mkfs.ext4`, `mkfs.exfat`, `mkntfs` with
-`ntfs-3g`, `mkudffs`, `xorriso`). `NTFSC` is an NTFS volume with compression
+`ntfs-3g`, `mkfs.hfsplus` with Linux's `hfsplus` driver, `mkudffs`,
+`xorriso`). `HFS` comes from `scripts/make-hfs-test-images.py`, which boots
+Alpine's standard ISO (its virt kernel has no `hfsplus`); `fsck_hfs` calls it
+clean. There is no HFSX image: `fsck_hfs` calls the one Linux makes corrupt. `NTFSC` is an NTFS volume with compression
 on for every file. `EXT4J` is an ext4 volume copied while still mounted,
 with writeback off, so its files exist only in the journal; the test
 requires that it reads *wrong* without the replay. `UDFRW` is a CD-RW

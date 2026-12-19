@@ -348,6 +348,9 @@ pub fn probe_at(dev: &mut dyn BlockDevice, start: u64) -> Result<Box<dyn FileSys
     if let Ok(v) = crate::ext4::Ext::open(dev, start) {
         return Ok(Box::new(v));
     }
+    if let Ok(v) = crate::hfsplus::HfsPlus::open(dev, start) {
+        return Ok(Box::new(v));
+    }
     // UDF before ISO 9660: a DVD carries both, and UDF has the long names
     if let Ok(v) = crate::udf::Udf::open(dev, start) {
         return Ok(Box::new(v));
@@ -355,7 +358,7 @@ pub fn probe_at(dev: &mut dyn BlockDevice, start: u64) -> Result<Box<dyn FileSys
     if let Ok(v) = crate::iso9660::Iso::open(dev, start) {
         return Ok(Box::new(v));
     }
-    Err("no filesystem Buitenzorg knows (FAT, exFAT, NTFS, ext2/3/4, UDF, ISO 9660)")
+    Err("no filesystem Buitenzorg knows (FAT, exFAT, NTFS, ext2/3/4, HFS+, UDF, ISO 9660)")
 }
 
 /// The filesystem of a whole device for a single mount: Buitenzorg's own
@@ -450,7 +453,7 @@ pub fn split(dev: Box<dyn BlockDevice>) -> Vec<(Box<dyn BlockDevice>, Box<dyn Fi
 
 /// The test images on /disk/FSTEST (made by Linux's own mkfs tools, see
 /// scripts/make-fs-test-images.py) and the filesystem each must be.
-const IMAGES: [(&str, &str); 9] = [
+const IMAGES: [(&str, &str); 10] = [
     ("EXT2.SPI", "ext2"),
     ("EXT4.SPI", "ext4"),
     // ext4 copied while still mounted (data=journal): the journal must be
@@ -460,6 +463,8 @@ const IMAGES: [(&str, &str); 9] = [
     ("NTFS.SPI", "NTFS"),
     // ntfs-3g with compression on for the whole volume: LZNT1 files
     ("NTFSC.SPI", "NTFS"),
+    // mkfs.hfsplus + Linux's hfsplus driver (scripts/make-hfs-test-images.py)
+    ("HFS.SPI", "HFS+"),
     ("UDF.SPI", "UDF"),
     ("ISO.SPI", "ISO 9660 (Joliet)"),
     ("RR.SPI", "ISO 9660"),
