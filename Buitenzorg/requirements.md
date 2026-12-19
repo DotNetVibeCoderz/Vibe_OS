@@ -631,7 +631,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 ### 🧰 App Framework & SDK (v0.8–0.9, v0.14)
 - [x] App manifest & lifecycle — *manifest (`AppManifest`) + lifecycle app ring-3 (load ELF → jalankan → unmap) via `app::run_named`*
 - [x] SDK + CLI (create/build/run) — *`bz new/manifest validate`, `run <app>` di shell OS; build via scripts/build-hello-csharp*
-- [~] UI Toolkit XAML-based (binding, MVVM, kontrol) — *`Buitenzorg.UI` gaya Avalonia: properti, style/selector, binding, layout, kontrol lengkap, popup, tema; markup XAML belum*
+- [~] UI Toolkit XAML-based (binding, MVVM, kontrol) — *`Buitenzorg.UI` gaya Avalonia: properti, style/selector, binding, layout, kontrol lengkap, popup, tema; markup XAML ✓ 2026-12-19 (`Xaml.Load`, loader runtime berbasis refleksi, jalan di .NET dan RustCLR; tanpa template kontrol / x:Bind)*
 - [x] Template Console / Desktop / Web / Widget — *`sdk/templates`: console-csharp, desktop-csharp, web-app, widget-csharp, game-*, ai-*, js/ts/python-app; 56 template di Studio*
 - [~] WebView engine + web app runtime — *mini WebView (subset HTML) jalan; engine HTML/CSS/JS penuh belum*
 - [x] Widget host & board — *widget board (dock kanan) + widget monitor sistem*

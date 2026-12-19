@@ -41,6 +41,7 @@ public static class Folder
         new AppInfo("mlabirin", "Labirin Kebun", "Labirin 3D: kumpulkan bunga emas", IconKind.Leaf, 0x7CC4A4),
         new AppInfo("mlompat", "Lompat Kodok", "Platformer: kumpulkan embun, capai bendera", IconKind.Leaf, 0x5FB85A),
         new AppInfo("mquran", "Al-Qur'an", "Mushaf, terjemahan, pencarian dan murattal per ayat", IconKind.File, 0xD9B45A),
+        new AppInfo("mxaml", "Formulir XAML", "UI dari markup XAML: binding, gaya, peristiwa", IconKind.Grid, 0x7CC4A4),
         new AppInfo("mavalon", "Avalonia", "Aplikasi Avalonia 11 asli (FluentTheme) di RustCLR", IconKind.Grid, 0x8FB8F0),
         new AppInfo("mtaman", "Taman Main", "Mini games, galeri animasi, peliharaan: SkiaSharp / System.Drawing", IconKind.Leaf, 0xB79CE8),
         new AppInfo("mbaca", "Baca", "Pembaca e-book EPUB dan teks", IconKind.File, 0xD9B77E),
@@ -294,6 +295,7 @@ public static class Folder
         Report(MRekam.RekamApp.SelfTest()); // AUDIO_READ: record 0.7 s, save a WAV, play it back
         Report(MRadio.RadioApp.SelfTest()); // internet radio (MP3 stream through the mixer) + podcast RSS, local server
         Report(MObrol.ObrolApp.SelfTest()); // IRC over TCP_OP against a local server thread
+        Report(MXaml.XamlApp.SelfTest()); // Buitenzorg.UI XAML loader: markup -> controls, bindings, styles, events
         Report(MAsisten.AsistenApp.SelfTest()); // Buitenzorg.AI: the local LLM (streamed = whole), Sobel / histogram
         if (all)
         {

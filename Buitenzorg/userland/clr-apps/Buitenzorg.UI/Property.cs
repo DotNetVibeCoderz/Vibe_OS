@@ -27,6 +27,17 @@ public abstract class UIProperty
         AffectsMeasure = affectsMeasure;
     }
 
+    /// <summary>The type of the property's values (markup converts text to it).</summary>
+    public abstract Type ValueType { get; }
+
+    /// <summary>A registered property by its name ("Margin", "Grid.Row"); the
+    /// first one registered when several share it.</summary>
+    public static UIProperty? Find(string name)
+    {
+        foreach (var p in _all) if (p.Name == name) return p;
+        return null;
+    }
+
     public override string ToString() => Name;
 }
 
@@ -39,6 +50,8 @@ public sealed class StyledProperty<T> : UIProperty
         Default = def;
         BoxedDefault = def;
     }
+
+    public override Type ValueType => typeof(T);
 }
 
 public static class UIProperties

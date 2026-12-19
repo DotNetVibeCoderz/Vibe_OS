@@ -462,7 +462,7 @@ siap pakai.
     ComboBox, ListBox, TreeView, TabControl, Menu, ScrollViewer, ProgressBar,
     ToolTip, Dialog/Window, DataGrid, Toggle, dsb.
   - **Data-binding + MVVM** (INotifyPropertyChanged, Command), **styles/templates**
-    + integrasi **theme engine** (`theme.rs`), **XAML-like** markup (opsional).
+    + integrasi **theme engine** (`theme.rs`), **XAML-like** markup (opsional) -- ✓ 2026-12-19: `Buitenzorg.UI.Xaml` + contoh `mxaml`, `docs/xaml.md`.
   - **Rendering halus + animasi:** compositor retained, dirty-region, double-buffer,
     easing/storyboard, transisi, **60 FPS**, hemat memori.
   - **Akselerasi GPU:** backend render lewat **compute/GPU API** (`compute.rs`,

@@ -451,6 +451,8 @@ public sealed partial class Studio
             case "py": return "script py " + path;
             case "sh": return "sh " + path;
             case "csx": return "csx " + path;
+            // markup: the XAML viewer opens it in its own window
+            case "xaml": return "run mxaml " + path;
             default: return null;
         }
     }
@@ -485,6 +487,15 @@ public sealed partial class Studio
                 ? Current.Name + ": C# dikompilasi di PC (bflat / dotnet) - lihat BUILD.TXT di proyek ini."
                 : Current.Name + ": bukan program yang bisa dijalankan (" + Syntax.DisplayName(Current.Lang) + ").");
             return null;
+        }
+        if (Current.Lang == "xaml")
+        {
+            Log("$ " + cmd);
+            var shown = Shell.Run(cmd);
+            foreach (var l in shown.Lines) Log(l);
+            Log(shown.Ok ? "XAML dibuka di jendelanya sendiri (tutup jendelanya untuk berhenti)" : "gagal membuka XAML");
+            UpdateStatus();
+            return shown;
         }
         // a UI script (it opens a window): its own process through the script host
         if (IsUiScript(Current.Text))

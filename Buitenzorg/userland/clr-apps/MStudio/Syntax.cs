@@ -30,6 +30,7 @@ public static class Syntax
             case "PY": return "py";
             case "SH": return "sh";
             case "JSN": case "JSON": case "MAN": return "json";
+            case "XAML": case "XML": return "xaml";
             default: return "text";
         }
     }
@@ -40,6 +41,7 @@ public static class Syntax
         {
             case "cs": return "C#";
             case "csx": return "C# script";
+            case "xaml": return "XAML";
             case "js": return "JavaScript";
             case "ts": return "TypeScript";
             case "py": return "Python";
