@@ -308,10 +308,13 @@ public sealed class GalleryApp
         s.Detail = (r.ModelId ?? s.Provider.Model) + (r.Usage?.OutputTokenCount > 0 ? "  " + r.Usage.InputTokenCount + "+" + r.Usage.OutputTokenCount + " token" : "");
     }
 
+    /// <summary>Length of a generated music clip; the boot self-test asks for less.</summary>
+    internal static int MusicSeconds = 10;
+
     void MakeSound(Specimen s, AudioKind kind)
     {
         var g = (AudioGeneratorBase)AiProviders.CreateAudioGenerator(s.Provider);
-        var r = g.Generate(s.Prompt, new AudioGenerationOptions { Kind = kind, DurationSeconds = kind == AudioKind.Music ? 10 : kind == AudioKind.SoundEffect ? 5 : null, Variant = s.Number });
+        var r = g.Generate(s.Prompt, new AudioGenerationOptions { Kind = kind, DurationSeconds = kind == AudioKind.Music ? MusicSeconds : kind == AudioKind.SoundEffect ? 5 : null, Variant = s.Number });
         s.Seconds = r.Duration.TotalSeconds;
         s.Audio = r.Audio.Data;
         s.AudioType = r.Audio.MediaType;
@@ -481,9 +484,11 @@ public sealed class GalleryApp
         app.SoundKind.SelectedIndex = 2;
         app.Chips.On.Clear(); app.Chips.On.Add("lokal-musik");
         app.Prompt.Text = "musik sedih saat hujan malam";
+        MusicSeconds = 3; // 10 s of local synthesis cost ~25 s of the boot under TCG
         var snd = app.Run().FirstOrDefault();
+        MusicSeconds = 10;
         var info = snd?.Audio == null ? null : Wav.Parse(snd.Audio);
-        c.That(snd != null && !snd.Failed && info != null && info.Rate == 22050 && Math.Abs(info.Seconds - 10) < 0.1, "local music: a 10 s WAV (" + snd?.Detail + ")");
+        c.That(snd != null && !snd.Failed && info != null && info.Rate == 22050 && Math.Abs(info.Seconds - 3) < 0.1, "local music: a 3 s WAV (" + snd?.Detail + ")");
         c.That(snd != null && snd.Detail.Contains("sedih") && snd.Detail.Contains("hujan"), "the local generator heard 'sedih' and 'hujan'");
         c.That(snd != null && snd.Peaks.Length == 48 && snd.Peaks.Max() == 100 && snd.Peaks.Min() < 100, "a waveform of 48 peaks");
         c.That(app.Play(snd!), "the sound loads into the player");

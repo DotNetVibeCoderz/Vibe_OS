@@ -30,7 +30,7 @@ OS, use the images in [`docs/img`](../img).
 | ![](18-vp9-video.png) `18-vp9-video.png` | **VP9, frame for frame.** | Real screenshot (QEMU x86): Video playing `/disk/EMBUN.WEB`, an original VP9 + Opus clip (`run mvideo /disk/EMBUN.WEB`). The decoder (oximedia-codec's libvpx port, vendored no_std) matched ffmpeg/libvpx byte for byte on five test streams; VP9 profile 0 only ([entertainment.md](../entertainment.md)) |
 | ![](19-filesystems.png) `19-filesystems.png` | **Plug in your disk. It reads.** | Real screenshot (QEMU x86 with four extra disks made by Linux's tools): `mount` lists UDF, compressed NTFS, an ext4 disk whose journal was replayed in memory (`dmesg ext`), and a disk whose ext2 + exFAT + ext2 partitions sit in an extended partition (`/hd3`, `/hd3-2`, `/hd3-3`). Read-only for all of these ([filesystems.md](../filesystems.md)) |
 
-## 20-23: separate English and Indonesian folders (2026-12-20)
+## 20-25: separate English and Indonesian folders (2026-12-20)
 
 From image 20 on, the two languages live in their own folders:
 [`en/`](en) and [`id/`](id), with the same file names in each. They are
@@ -44,6 +44,8 @@ product content. The apps on screen show their own Indonesian UI.
 | ![](en/21-genai-sound.png) `21-genai-sound.png` | **Words become sound.** / *Kata menjadi suara.* | MusicGen on Replicate and the local melody generator (procedural, not a neural model) from one prompt. ElevenLabs speech and effects work too; ElevenLabs music needs a paid plan |
 | ![](en/22-secret-vault.png) `22-secret-vault.png` | **Your keys stay locked.** / *Kunci Anda tetap terkunci.* | `SECRET_OP` vault (ChaCha20 + HMAC-SHA256), Pengaturan > AI, shell `vault`. **The keys on screen are dummies** made for the screenshot, not real keys |
 | ![](en/23-ntfs-writes.png) `23-ntfs-writes.png` | **Your Windows disk, read and write.** / *Disk Windows Anda, baca dan tulis.* | NTFS writes on a USB disk: mkdir, a long-name file, a copy, read back ([filesystems.md](../filesystems.md)). Checked against ntfs-3g; not yet tried with Windows' chkdsk |
+| ![](en/24-words-to-wallpaper.png) `24-words-to-wallpaper.png` | **Say it. It paints it.** / *Ucapkan. Ia melukisnya.* | `bg ai WORDS` on the device: `genart.rs`, procedural (not a neural model), offline. The wallpaper shown is the real output of the command shown |
+| ![](en/25-buitenzorg-gpu.png) `25-buitenzorg-gpu.png` | **A GPU API in the WebGPU style.** / *API GPU gaya WebGPU.* | `Buitenzorg.GPU` + Lab GPU ([graphics-3d.md](../graphics-3d.md)). The screenshot ran under QEMU, so it shows the kernel rasterizer and the CPU compute reference; no shader programs yet |
 
 Suggested one-liners:
 
