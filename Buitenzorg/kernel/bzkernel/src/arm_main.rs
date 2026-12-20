@@ -365,6 +365,8 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         app::posix_self_test();
         app::llm_self_test();
         app::archive_self_test();
+        app::pix_self_test();
+        app::sandbox_self_test();
         show_desktop();
     } else {
         // the network (DHCP waits), Ethernet, USB, the wallpaper, the random

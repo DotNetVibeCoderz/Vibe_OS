@@ -300,3 +300,22 @@ pub fn self_test() -> Result<alloc::string::String, alloc::string::String> {
         kbd_cpu, mouse_cpu
     ))
 }
+
+/// The redirection table (ACPI S3: the I/O APIC forgets it). Empty when the
+/// I/O APIC is not in use.
+pub fn save() -> alloc::vec::Vec<(u32, u32)> {
+    if !active() {
+        return alloc::vec::Vec::new();
+    }
+    let max = (read(0x01) >> 16) & 0xFF;
+    (0..=max).map(|pin| (read(0x10 + 2 * pin), read(0x10 + 2 * pin + 1))).collect()
+}
+
+pub fn restore(table: &[(u32, u32)]) {
+    for (pin, &(lo, hi)) in table.iter().enumerate() {
+        let pin = pin as u32;
+        write(0x10 + 2 * pin, 1 << 16); // masked while the destination changes
+        write(0x10 + 2 * pin + 1, hi);
+        write(0x10 + 2 * pin, lo);
+    }
+}

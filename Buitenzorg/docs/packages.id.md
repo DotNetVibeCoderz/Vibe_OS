@@ -85,9 +85,10 @@ TCP, DNS), `audio` (memutar suara, volume), `devices` (GPIO/I2C/SPI/UART/LED
 Raspberry Pi), `system` (`Shell.Run`, pengaturan, akun, paket, menghentikan
 program lain), `filesystem.write` (menulis di mana saja; tanpanya hanya di
 `/ram` dan foldernya sendiri `/disk/APPDATA/<nama paket>`, serta folder lama
-8 huruf `/disk/APPDATA/<NAMA8>`); `filesystem.read`,
-`microphone`, `camera`, `gallery`, `ai.*` dicatat dan ditampilkan (belum ada
-yang dijaga).
+8 huruf `/disk/APPDATA/<NAMA8>`), `filesystem.read` (membaca berkas
+pengguna: folder lain, disk lain), `gallery` (membaca gambar, musik dan video
+di mana saja), `ai.*` (membaca berkas model `.GGU`/`.GGUF`), `microphone`
+(merekam); `camera` dicatat dan ditampilkan (belum ada yang dijaga).
 
 `bz install` memberi izin yang diminta manifest dan menampilkannya. Ubah di
 perangkat dengan `bz perm` (daftar), `bz perm NAMA -network` (cabut),
@@ -95,9 +96,32 @@ perangkat dengan `bz perm` (daftar), `bz perm NAMA -network` (cabut),
 itu (dan apa pun yang dimulainya -- anak tak pernah mendapat lebih dari
 induknya) yang memanggil sesuatu tanpa izin mendapat galat `DENIED`, dan
 penolakan pertama dicatat beserta perintah yang mengizinkannya. Program
-sistem tidak dibatasi; membaca berkas, menggambar, input dan jam terbuka untuk
-semua. Entry `.SH` berjalan di shell dengan hak Anda. Perubahan berlaku untuk
-program yang dijalankan setelahnya.
+sistem tidak dibatasi; menggambar, input dan jam terbuka untuk semua. Entry
+`.SH` berjalan di shell dengan hak Anda. Perubahan berlaku untuk program yang
+dijalankan setelahnya.
+
+### Sandbox berkas
+
+Program setiap paket berjalan dalam sandbox berkas (2026-12-20):
+
+- **selalu bisa dibaca**: `/ram`, folder data paket itu, berkas paket itu
+  sendiri, dan runtime yang dibutuhkan semua program (`.DLL`, `.PDB`, `.ELF`,
+  `.TTF`, `.OTF`, folder `FONTS`, `ROSLYN`, `AVALONIA`, `ICONS`, `THEMES`,
+  `SHELLS`); daftar isi `/disk` (nama saja) dan daftar mount;
+- **dengan izin**: gambar / musik / video (`gallery`), berkas model (`ai.*`),
+  berkas pengguna lainnya (`filesystem.read`);
+- **tidak pernah, apa pun izinnya**: folder data paket lain, rahasia sistem
+  (`USERS.CFG`, `SSHHOST.KEY`, `WIFI.CFG`, `TRUST.CFG`, `RANDOM.SEE`,
+  `DEPLOY.CFG`, `SHELL.CFG`, `SSHD.CFG`, riwayat dan log, `JOURNAL.SYS`,
+  `CRASH/`), dan menulis berkas runtime -- paket dengan `filesystem.write`
+  tetap tidak bisa mengganti DLL sistem.
+
+Jalur dinormalkan sebelum aturan dipakai (`..`, `.`, `//`, titik dan spasi di
+ujung), dan alias nama pendek FAT (`~1`) di dalam `/disk/APPDATA` ditolak,
+jadi paket tidak bisa mengakalinya. Bacaan yang ditolak = `DENIED` dan dicatat
+seperti penolakan lain. Diperiksa di setiap boot self-test dari ring 3:
+`CLRHOST.ELF --sandboxtest` berjalan dengan izin sebuah paket dan 14 operasi
+berkas sungguhan harus mendapat jawaban kebijakan -> `MILESTONE: APP SANDBOX OK`.
 
 ## Repo remote (`bz update`, `bz upgrade`)
 

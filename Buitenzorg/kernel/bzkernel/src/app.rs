@@ -35,6 +35,7 @@ fn load_program(pid: u64, image: &[u8]) -> Result<(aspace::Space, u64, u64), &'s
     let loaded = memory::with_ctx(|ctx| {
         let program = elf::load(image, ctx)?;
         let (stack_top, _) = memory::map_user_region(USER_STACK_BASE, USER_STACK_PAGES, ctx)?;
+        crate::process::set_image_pages(pid, program.pages.len() as u64 + USER_STACK_PAGES);
         Ok::<_, &'static str>((program.entry, stack_top))
     });
     if let Ok((entry, _)) = loaded {
@@ -285,6 +286,110 @@ pub fn posix_self_test() {
 /// Self-test boot: clrhost's archive formats (`CLRHOST.ELF --archive
 /// --selftest` prints `MILESTONE: ARCHIVE OK`), then the shell's commands
 /// on real files: `zip` a folder, `unzip` it elsewhere, `arsip daftar`.
+/// The file sandbox from ring 3: CLRHOST.ELF `--sandboxtest` runs as a package
+/// program (grant `audio` only, package `ujisbox`) and tries real FS_READ /
+/// FS_LIST / FS_WRITE calls; every answer must be the policy's
+/// (`perm.rs`) -> `MILESTONE: APP SANDBOX OK`.
+pub fn sandbox_self_test() {
+    use alloc::string::String;
+    if crate::vfs::stat(crate::clr::HOST).is_err() || crate::vfs::stat("/disk").is_err() {
+        crate::println!("[sandbox] {} or /disk missing: test skipped", crate::clr::HOST);
+        return;
+    }
+    let own = "/disk/APPDATA/ujisbox";
+    let other = "/disk/APPDATA/LAINSBOX";
+    let _ = crate::vfs::mkdir("/disk/APPDATA");
+    let _ = crate::vfs::mkdir(own);
+    let _ = crate::vfs::mkdir(other);
+    let _ = crate::vfs::write(&alloc::format!("{}/A.TXT", own), b"milik sendiri");
+    let _ = crate::vfs::write(&alloc::format!("{}/B.TXT", other), b"milik app lain");
+    let runtime = if crate::vfs::stat("/disk/BZAPP.DLL").is_ok() { "/disk/BZAPP.DLL" } else { crate::clr::HOST };
+    // (operation, path, expected)
+    let cases: [(&str, String, &str); 14] = [
+        ("R", alloc::format!("{}/A.TXT", own), "ok"),
+        ("W", alloc::format!("{}/C.TXT", own), "ok"),
+        ("L", String::from(own), "ok"),
+        ("R", String::from(runtime), "ok"),
+        ("L", String::from("/disk"), "ok"),
+        ("R", alloc::format!("{}/B.TXT", other), "denied"),
+        ("R", alloc::format!("{}/../LAINSBOX/B.TXT", own), "denied"),
+        ("L", String::from(other), "denied"),
+        ("R", String::from("/disk/JOURNAL.SYS"), "denied"),
+        ("R", String::from("/disk//./journal.sys"), "denied"),
+        ("R", String::from("/disk/BATANG.TXT"), "denied"),
+        ("W", String::from("/disk/SBXTEST.TXT"), "denied"),
+        ("W", String::from("/disk/SBXTEST.DLL"), "denied"),
+        ("W", alloc::format!("{}/X.TXT", other), "denied"),
+    ];
+    let mut args = String::from("--sandboxtest");
+    for (op, path, _) in &cases {
+        args.push('\u{1f}');
+        args.push_str(op);
+        args.push(':');
+        args.push_str(path);
+    }
+    let grant = crate::perm::Grant { bits: crate::perm::AUDIO, pkg: String::from("ujisbox") };
+    let image = match crate::vfs::read(crate::clr::HOST) {
+        Ok(v) => v,
+        Err(e) => {
+            crate::println!("[sandbox] test could not read {}: {}", crate::clr::HOST, e);
+            return;
+        }
+    };
+    let result = spawn_image_granted("ujisbox", &image, &args, grant).map(|pid| (pid, wait(pid)));
+    drop(image);
+    let text = match result {
+        Ok((pid, _)) => crate::applog::text_of(pid).unwrap_or_default(),
+        Err(e) => {
+            crate::println!("[sandbox] test could not start: {}", e);
+            return;
+        }
+    };
+    let mut wrong = Vec::new();
+    for (op, path, want) in &cases {
+        let got = text
+            .lines()
+            .find_map(|l| l.strip_prefix(&alloc::format!("SBX {} {} ", op, path)))
+            .unwrap_or("missing")
+            .trim();
+        if got != *want {
+            wrong.push(alloc::format!("{} {} = {} (want {})", op, path, got, want));
+        }
+    }
+    for p in [alloc::format!("{}/A.TXT", own), alloc::format!("{}/C.TXT", own), alloc::format!("{}/B.TXT", other)] {
+        let _ = crate::vfs::remove(&p);
+    }
+    let _ = crate::vfs::remove(own);
+    let _ = crate::vfs::remove(other);
+    let leaked = crate::vfs::stat("/disk/SBXTEST.TXT").is_ok() || crate::vfs::stat("/disk/SBXTEST.DLL").is_ok();
+    if wrong.is_empty() && !leaked {
+        crate::println!(
+            "MILESTONE: APP SANDBOX OK ({} file operations from ring 3 under a package grant: own data + runtime allowed; other apps' data, secrets, user files, writes outside its folder and runtime writes denied)",
+            cases.len()
+        );
+    } else {
+        crate::println!("[sandbox] FAILED: {}{}", wrong.join("; "), if leaked { "; a denied write reached the disk" } else { "" });
+    }
+}
+
+/// The SIMD pixel rows of clrhost (`pixsimd.rs`: SSE2 / NEON / scalar)
+/// against their scalar reference -> `MILESTONE: PIX SIMD OK`.
+pub fn pix_self_test() {
+    if crate::vfs::stat(crate::clr::HOST).is_err() {
+        crate::println!("[pix] {} not on this image: test skipped", crate::clr::HOST);
+        return;
+    }
+    match spawn_with_args(crate::clr::HOST, "--pixtest") {
+        Ok(pid) => {
+            let code = wait(pid);
+            if code != 0 {
+                crate::println!("[pix] SIMD self-test FAILED (exit {})", code);
+            }
+        }
+        Err(e) => crate::println!("[pix] SIMD self-test could not start: {}", e),
+    }
+}
+
 pub fn archive_self_test() {
     if crate::vfs::stat(crate::clr::HOST).is_err() {
         crate::println!("[arsip] {} not on this image: test skipped", crate::clr::HOST);

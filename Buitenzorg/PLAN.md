@@ -203,7 +203,8 @@ API syscall agar app bisa memicu.
   terakhir.
 - **Sleep (Tidur / Suspend)** — hemat daya: mulai dari *light sleep* (blank layar
   + `hlt` CPU sampai ada input, mirip standby), lalu **ACPI S3** (suspend-to-RAM,
-  simpan/restore konteks) sebagai target.
+  simpan/restore konteks) — *ada sejak 2026-12-20 di PC (`suspend`, `s3.rs`;
+  teruji di QEMU + SeaBIOS, belum di hardware)*.
 - **Flush sebelum daya berubah** — sinkronkan VFS/disk & beri sinyal app agar
   simpan state sebelum shutdown/restart/sleep.
 - **UI**: item power di shell/taskbar/Start (Shutdown, Restart, Sleep) dengan

@@ -531,6 +531,9 @@ fn sys_fs_list_long(path_ptr: u64, buf_ptr: u64, cap: u64) -> u64 {
             None => return syserr::INVAL,
         }
     };
+    if from_user() && !crate::perm::may_list(&path) {
+        return syserr::DENIED;
+    }
     let names: alloc::vec::Vec<(alloc::string::String, bool)> = if path.is_empty() {
         crate::vfs::mounts().into_iter().map(|m| (alloc::string::String::from(m.trim_start_matches('/')), true)).collect()
     } else {
@@ -575,6 +578,9 @@ fn sys_fs_list(path_ptr: u64, buf_ptr: u64, max: u64) -> u64 {
             None => return syserr::INVAL,
         }
     };
+    if from_user() && !crate::perm::may_list(&path) {
+        return syserr::DENIED;
+    }
     // Empty path => list the mounts (as directories); else list the folder.
     let names: alloc::vec::Vec<(alloc::string::String, bool)> = if path.is_empty() {
         crate::vfs::mounts().into_iter().map(|m| (m, true)).collect()
@@ -978,6 +984,9 @@ fn sys_fs_read_at(path_ptr: u64, buf_ptr: u64, a2: u64) -> u64 {
         return syserr::INVAL;
     }
     let Some(path) = read_user_path_checked(path_ptr) else { return syserr::INVAL };
+    if from_user() && !crate::perm::may_read(&path) {
+        return syserr::DENIED;
+    }
     let data = match crate::vfs::read_at(&path, offset, len as usize) {
         Ok(v) => v,
         Err(e) => {
@@ -1003,6 +1012,9 @@ fn sys_fs_read(path_ptr: u64, buf_ptr: u64, max: u64) -> u64 {
         Some(p) => p,
         None => return syserr::INVAL,
     };
+    if from_user() && !crate::perm::may_read(&path) {
+        return syserr::DENIED;
+    }
     let data = match crate::vfs::read(&path) {
         Ok(v) => v,
         Err(_) => return 0,

@@ -1,13 +1,17 @@
-// Pemantau -- the managed task manager, in three tabs: Proses (a sortable
-// DataGrid of processes, an "apps only" toggle, ending a task behind a
-// confirmation dialog), Kinerja (live stat cards plus history graphs of CPU
-// activity and kernel heap), Detail (every task with its CPU share and the
-// selected one's figures). Refreshed by a DispatcherTimer. Buitenzorg.UI.
+// Pemantau -- the managed task manager, in four tabs: Proses (a sortable
+// DataGrid of processes with memory and threads, an "apps only" toggle,
+// ending a task behind a confirmation dialog), Kinerja (live stat cards plus
+// history graphs of CPU activity and kernel heap), Detail (every task with
+// its CPU share, threads, memory and start time), Layanan (the system's
+// services: service manager, network services that can be switched on and
+// off, kernel background tasks). Refreshed by a DispatcherTimer. Buitenzorg.UI.
 
 using Buitenzorg.UI;
 using ProcessInfo = Buitenzorg.App.ProcessInfo;
 using Processes = Buitenzorg.App.Processes;
 using SystemInfo = Buitenzorg.App.SystemInfo;
+using ServiceInfo = Buitenzorg.App.ServiceInfo;
+using Services = Buitenzorg.App.Services;
 
 namespace MTasks;
 
@@ -41,6 +45,29 @@ public sealed class TasksViewModel : ObservableObject
     long _totalCpu;
     string _allShown = "";
     public event Action? Sampled;
+    public ObservableCollection<ServiceInfo> ServiceRows { get; } = new ObservableCollection<ServiceInfo>();
+    string _servicesShown = "", _appMemory = "";
+    public string AppMemory { get => _appMemory; private set => SetProperty(ref _appMemory, value); }
+
+    /// <summary>"12.3 MB" / "640 KB" / "-" for a kernel task.</summary>
+    public static string Mem(long kib) => kib <= 0 ? "-" : kib >= 1024 ? (kib / 1024) + "." + (kib % 1024 * 10 / 1024) + " MB" : kib + " KB";
+
+    /// <summary>How long ago a program started ("3 m 20 d lalu").</summary>
+    public static string Since(long startedMs)
+    {
+        if (startedMs <= 0) return "-";
+        long now = SystemInfo.UptimeSeconds;
+        long ago = Math.Max(0, now - startedMs / 1000);
+        return Duration(ago) + " lalu";
+    }
+
+    public void RefreshServices()
+    {
+        var list = Services.List();
+        var key = new System.Text.StringBuilder();
+        foreach (var sv in list) key.Append(sv.Name).Append(sv.State).Append(sv.Detail).Append(',');
+        if (key.ToString() != _servicesShown) { _servicesShown = key.ToString(); ServiceRows.ResetWith(list); }
+    }
 
     static bool IsIdle(ProcessInfo p) => p.Name.StartsWith("idle");
 
@@ -61,7 +88,7 @@ public sealed class TasksViewModel : ObservableObject
     public void Describe(ProcessInfo? p)
     {
         Detail = p == null ? "Pilih tugas untuk melihat rinciannya."
-            : "PID " + p.Pid + "  ·  " + p.Name + "  ·  " + (p.IsApp ? "aplikasi" : "tugas kernel") + "  ·  " + p.StateText
+            : "PID " + p.Pid + "  ·  " + p.Name + "  ·  " + (p.IsApp ? "aplikasi, " + p.Threads + " thread, " + Mem(p.MemoryKiB) : "tugas kernel") + "  ·  " + p.StateText
               + "  ·  " + p.CpuTicks + " tick CPU (" + Share(p) + " dari semua)";
     }
 
@@ -78,13 +105,14 @@ public sealed class TasksViewModel : ObservableObject
         var all = new List<ProcessInfo>();
         int apps = 0;
         long busy = 0, cpuTotal = 0;
-        foreach (var p in Processes.List())
+        long appKib = 0;
+        foreach (var p in Processes.ListDetailed())
         {
             cpuTotal += p.CpuTicks;
             if (!IsIdle(p)) busy += p.CpuTicks;
             if (p.State == 2) continue;
             all.Add(p);
-            if (p.IsApp) apps++;
+            if (p.IsApp) { apps++; appKib += p.MemoryKiB; }
             if (!_appsOnly || p.IsApp) list.Add(p);
         }
         _totalCpu = cpuTotal;
@@ -99,13 +127,14 @@ public sealed class TasksViewModel : ObservableObject
         Push(HeapHistory, HeapPercentOf(used, total2: SystemInfo.KernelHeapTotal));
         Cpu = ((int)cpu) + " %";
         var allKey = new System.Text.StringBuilder();
-        foreach (var p in all) allKey.Append(p.Pid).Append(p.State).Append(p.CpuTicks).Append(',');
+        foreach (var p in all) allKey.Append(p.Pid).Append(p.State).Append(p.CpuTicks).Append(p.MemoryKiB >> 10).Append(',');
         if (allKey.ToString() != _allShown) { _allShown = allKey.ToString(); AllRows.ResetWith(all); }
         Tasks = list.Count + " aktif";
+        AppMemory = "aplikasi " + Mem(appKib);
         Apps = apps + " aplikasi";
         // Rebuilding the grid redraws the window and recomposes the desktop: only when the list changed.
         var key = new System.Text.StringBuilder();
-        foreach (var p in list) key.Append(p.Pid).Append(p.State).Append(',');
+        foreach (var p in list) key.Append(p.Pid).Append(p.State).Append(p.MemoryKiB >> 10).Append(p.Threads).Append(',');
         if (key.ToString() != _shown) { _shown = key.ToString(); Rows.ResetWith(list); }
         Sampled?.Invoke();
     }
@@ -166,9 +195,12 @@ public static class TasksApp
     public static (Window, TasksViewModel, DataGrid) Build(bool headless = false) => BuildAll(headless).Item1;
 
     public static ((Window, TasksViewModel, DataGrid), TabControl, DataGrid, HistoryGraph) BuildAll(bool headless = false)
+        => BuildFull(headless).Item1;
+
+    public static (((Window, TasksViewModel, DataGrid), TabControl, DataGrid, HistoryGraph), DataGrid, Button, Button) BuildFull(bool headless = false)
     {
         var vm = new TasksViewModel();
-        var w = new Window("Pemantau", 640, 480, headless);
+        var w = new Window("Pemantau", 700, 480, headless);
         var notes = headless ? null : new WindowNotificationManager(w);
 
         // ---- Proses
@@ -177,6 +209,7 @@ public static class TasksApp
         grid.AddColumn(new DataGridColumn("Nama", o => ((ProcessInfo)o).Name, "3*"));
         grid.AddColumn(new DataGridColumn("Jenis", o => ((ProcessInfo)o).IsApp ? "aplikasi" : "kernel", "2*"));
         grid.AddColumn(new DataGridColumn("Status", o => ((ProcessInfo)o).StateText, "2*"));
+        grid.AddColumn(new DataGridColumn("Memori", o => TasksViewModel.Mem(((ProcessInfo)o).MemoryKiB), "80") { SortKey = o => ((ProcessInfo)o).MemoryKiB, Alignment = TextAlignment.Right });
         grid.AddColumn(new DataGridColumn("CPU", o => ((ProcessInfo)o).CpuTicks.ToString(), "70") { SortKey = o => ((ProcessInfo)o).CpuTicks, Alignment = TextAlignment.Right });
         grid.ItemsSource = vm.Rows;
 
@@ -209,13 +242,13 @@ public static class TasksApp
         var heap = new TextBlock().Bind(TextBlock.TextProperty, vm, () => vm.Heap, nameof(TasksViewModel.Heap));
         var heapBar = new ProgressBar { Margin = new Thickness(0, 4, 0, 0) }.Bind(ProgressBar.ValueProperty, vm, () => vm.HeapPercent, nameof(TasksViewModel.HeapPercent));
         var memory = new TextBlock().Bind(TextBlock.TextProperty, vm, () => vm.Memory, nameof(TasksViewModel.Memory));
-        var cpuLine = new TextBlock().WithClass("faint").Bind(TextBlock.TextProperty, vm, () => "CPU " + vm.Cpu, nameof(TasksViewModel.Cpu));
+        var appMemLine = new TextBlock().WithClass("faint").Bind(TextBlock.TextProperty, vm, () => vm.AppMemory + "  ·  CPU " + vm.Cpu, nameof(TasksViewModel.AppMemory));
         var cards = new UniformGrid { Columns = 4, Spacing = 10, Margin = new Thickness(0, 0, 0, 12) };
         cards.Children.Add(Kit.Stat("Aktif sejak", uptime));
         var appsLine = new TextBlock().WithClass("faint").Bind(TextBlock.TextProperty, vm, () => vm.Apps, nameof(TasksViewModel.Apps));
         cards.Children.Add(Kit.Stat("Tugas", tasks, appsLine));
         cards.Children.Add(Kit.Stat("Heap kernel", heap, heapBar));
-        cards.Children.Add(Kit.Stat("Memori", memory, cpuLine));
+        cards.Children.Add(Kit.Stat("Memori", memory, appMemLine));
         var cpuGraph = new HistoryGraph("Aktivitas CPU", vm.CpuHistory, Theme.Accent);
         var heapGraph = new HistoryGraph("Heap kernel terpakai", vm.HeapHistory, Theme.Info);
         var graphs = new UniformGrid { Columns = 1, Spacing = 10 };
@@ -232,7 +265,10 @@ public static class TasksApp
         details.AddColumn(new DataGridColumn("Jenis", o => ((ProcessInfo)o).IsApp ? "aplikasi" : "kernel", "2*"));
         details.AddColumn(new DataGridColumn("Status", o => ((ProcessInfo)o).StateText, "2*"));
         details.AddColumn(new DataGridColumn("Tick CPU", o => ((ProcessInfo)o).CpuTicks.ToString(), "80") { SortKey = o => ((ProcessInfo)o).CpuTicks, Alignment = TextAlignment.Right });
-        details.AddColumn(new DataGridColumn("Porsi", o => vm.Share((ProcessInfo)o), "80") { SortKey = o => ((ProcessInfo)o).CpuTicks, Alignment = TextAlignment.Right });
+        details.AddColumn(new DataGridColumn("Porsi", o => vm.Share((ProcessInfo)o), "70") { SortKey = o => ((ProcessInfo)o).CpuTicks, Alignment = TextAlignment.Right });
+        details.AddColumn(new DataGridColumn("Thread", o => ((ProcessInfo)o).Threads.ToString(), "60") { SortKey = o => ((ProcessInfo)o).Threads, Alignment = TextAlignment.Right });
+        details.AddColumn(new DataGridColumn("Memori", o => TasksViewModel.Mem(((ProcessInfo)o).MemoryKiB), "80") { SortKey = o => ((ProcessInfo)o).MemoryKiB, Alignment = TextAlignment.Right });
+        details.AddColumn(new DataGridColumn("Mulai", o => TasksViewModel.Since(((ProcessInfo)o).StartedMs), "2*"));
         details.ItemsSource = vm.AllRows;
         vm.Describe(null);
         details.SelectionChanged += g => vm.Describe(g.SelectedItem as ProcessInfo);
@@ -242,10 +278,49 @@ public static class TasksApp
         detailPage.Children.Add(detailLine.DockTo(Dock.Bottom));
         detailPage.Children.Add(details);
 
+        // ---- Layanan
+        var services = new DataGrid();
+        services.AddColumn(new DataGridColumn("Layanan", o => ((ServiceInfo)o).Name, "2*"));
+        services.AddColumn(new DataGridColumn("Status", o => ((ServiceInfo)o).StateText, "90"));
+        services.AddColumn(new DataGridColumn("Jenis", o => ((ServiceInfo)o).KindText, "2*"));
+        services.AddColumn(new DataGridColumn("Keterangan", o => ((ServiceInfo)o).Detail, "4*"));
+        services.ItemsSource = vm.ServiceRows;
+        var start = new Button(new TextBlock("Nyalakan")) { IsEnabled = false };
+        var stop = new Button(new TextBlock("Matikan")) { IsEnabled = false }.WithClass("danger");
+        void UpdateSwitches()
+        {
+            var sv = services.SelectedItem as ServiceInfo;
+            start.IsEnabled = sv != null && sv.CanSwitch && sv.State != "on";
+            stop.IsEnabled = sv != null && sv.CanSwitch && sv.State == "on";
+        }
+        services.SelectionChanged += _ => UpdateSwitches();
+        void Switch(bool on)
+        {
+            if (services.SelectedItem is not ServiceInfo sv) return;
+            var r = Services.Switch(sv.Name, on);
+            notes?.Show(new Notification(sv.Name, r.Lines.Length > 0 ? r.Lines[0] : (on ? "dinyalakan" : "dimatikan"),
+                r.Ok ? NotificationType.Success : NotificationType.Error, 2500));
+            vm.RefreshServices();
+            UpdateSwitches();
+        }
+        start.Click += _ => Switch(true);
+        stop.Click += _ => Switch(false);
+        var svcHint = new TextBlock("SSH, bz-link (deploy) dan firewall bisa dinyalakan/dimatikan; tugas kernel hanya ditampilkan.").WithClass("faint");
+        var svcFooter = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
+        var svcButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        svcButtons.Children.Add(start);
+        svcButtons.Children.Add(stop);
+        svcFooter.Children.Add(svcButtons.DockTo(Dock.Right));
+        svcFooter.Children.Add(svcHint);
+        var servicePage = new DockPanel();
+        servicePage.Children.Add(svcFooter.DockTo(Dock.Bottom));
+        servicePage.Children.Add(services);
+
         var tabs = new TabControl();
         tabs.Add("Proses", processes, IconKind.Cpu);
         tabs.Add("Kinerja", performance);
         tabs.Add("Detail", detailPage);
+        tabs.Add("Layanan", servicePage);
 
         var root = new DockPanel { Margin = new Thickness(16) };
         root.Children.Add(Kit.Header("Sistem", "Pemantau", IconKind.Cpu, 0x7FB2D9).DockTo(Dock.Top));
@@ -254,23 +329,28 @@ public static class TasksApp
 
         vm.Sampled += () => { cpuGraph.InvalidateVisual(); heapGraph.InvalidateVisual(); };
         vm.Refresh();
+        vm.RefreshServices();
         if (!headless)
         {
             // the graphs need a steady pulse; the grids only rebuild when their rows changed
             var timer = new DispatcherTimer(2000);
-            timer.Tick += vm.Refresh;
+            timer.Tick += () =>
+            {
+                vm.Refresh();
+                if (tabs.SelectedIndex == 3) vm.RefreshServices(); // only while the services are shown
+            };
             timer.Start();
         }
         Application.Current?.Apply(w);
         w.UpdateLayout();
         grid.Focus();
-        return ((w, vm, grid), tabs, details, cpuGraph);
+        return (((w, vm, grid), tabs, details, cpuGraph), services, start, stop);
     }
 
     public static Checks SelfTest()
     {
         var c = new Checks("Pemantau");
-        var ((w, vm, grid), tabs, details, cpuGraph) = BuildAll(headless: true);
+        var (((w, vm, grid), tabs, details, cpuGraph), services, start, stop) = BuildFull(headless: true);
         c.That(vm.Rows.Count > 0, "processes listed (" + vm.Rows.Count + ")");
         c.That(vm.Uptime.Length > 0 && vm.Heap.Contains("MB"), "stat cards filled");
         c.That(vm.HeapPercent > 0 && vm.HeapPercent <= 100, "heap percentage " + (int)vm.HeapPercent);
@@ -289,7 +369,12 @@ public static class TasksApp
         w.RenderFrame();
         c.That(w.LastFrameOps > 30, "frame drew " + w.LastFrameOps + " ops");
         // tabs: Kinerja shows the history graphs, Detail every task with its share
-        c.That(tabs.Tabs.Count == 3, "three tabs");
+        c.That(tabs.Tabs.Count == 4, "four tabs");
+        long appKib = 0;
+        int threads = 0;
+        foreach (var p in vm.AllRows) if (p.IsApp) { appKib += p.MemoryKiB; threads += p.Threads; }
+        c.That(appKib > 0 && threads > 0, "programs have memory (" + TasksViewModel.Mem(appKib) + ") and threads (" + threads + ")");
+        c.Equal("1.5 MB", TasksViewModel.Mem(1536), "memory format");
         int samples = vm.CpuHistory.Count;
         vm.Refresh();
         c.That(vm.CpuHistory.Count == samples + 1 && vm.HeapHistory.Count == vm.CpuHistory.Count, "history sampled (" + vm.CpuHistory.Count + ")");
@@ -309,6 +394,29 @@ public static class TasksApp
         c.That(vm.Detail.StartsWith("PID ") && vm.Detail.Contains("%"), "details of the selected task");
         w.RenderFrame();
         c.That(w.LastFrameOps > 30, "details tab drew " + w.LastFrameOps + " ops");
+        // services: the network ones can be switched, kernel tasks cannot
+        tabs.SelectedIndex = 3;
+        w.UpdateLayout();
+        bool hasSsh = false, hasNet = false, hasFw = false;
+        int sshRow = -1, taskRow = -1;
+        for (int i = 0; i < vm.ServiceRows.Count; i++)
+        {
+            var sv = vm.ServiceRows[i];
+            if (sv.Name == "ssh") { hasSsh = true; sshRow = i; }
+            if (sv.Name == "network") hasNet = true;
+            if (sv.Name == "firewall") hasFw = true;
+            if (sv.Kind == "task" && taskRow < 0) taskRow = i;
+        }
+        c.That(hasSsh && hasNet && hasFw, "services listed (" + vm.ServiceRows.Count + ")");
+        services.Select(sshRow);
+        c.That(start.IsEnabled != stop.IsEnabled, "ssh can be switched");
+        if (taskRow >= 0)
+        {
+            services.Select(taskRow);
+            c.That(!start.IsEnabled && !stop.IsEnabled, "a kernel task cannot be switched");
+        }
+        w.RenderFrame();
+        c.That(w.LastFrameOps > 30, "services tab drew " + w.LastFrameOps + " ops");
         return c;
     }
 }

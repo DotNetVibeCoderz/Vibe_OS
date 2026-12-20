@@ -95,6 +95,7 @@ is part of the next steps (`PLAN.md`, Multimedia/Games).
 `Buitenzorg.Game` also has the parts of a 2D game world (`Engine.cs`):
 
 - `Canvas2D(w, h)` -- a picture at the game's own resolution; `Fill`, `Draw(sprite, x, y, flip)`,
+- `Canvas2D.BlitBlend` / `DrawBlended` -- a sprite blended by its pixels' alpha (soft shadows, glows, fades); on x86-64 the rows run four pixels at a time with SSE2, on ARM64 as the compiler vectorises them (`userland/clrhost/src/pixsimd.rs`), and `Canvas2D.Blend(dst, src)` is the same formula in C#.
   `Draw(sheet, frame, x, y)`, `Draw(tileMap, camera)`; `Present(dc, field)` scales it up by a whole
   factor in one blit. On Buitenzorg the pixels are written by host natives, so a full screen of tiles
   costs one call.

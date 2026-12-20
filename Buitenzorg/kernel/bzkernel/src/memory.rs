@@ -199,6 +199,11 @@ pub fn mmap_space_destroy(id: u64) {
     ARENAS.lock().remove(&id);
 }
 
+/// Pages committed in space `id`'s mmap arena (its heaps), for `ps --raw`.
+pub fn arena_pages(id: u64) -> u64 {
+    ARENAS.try_lock().and_then(|a| a.get(&id).map(|x| x.pages.len() as u64)).unwrap_or(0)
+}
+
 /// Run `f` on the arena of the address space currently installed.
 fn with_arena<R>(f: impl FnOnce(&mut MmapArena) -> R) -> Option<R> {
     let id = crate::aspace::current_id();

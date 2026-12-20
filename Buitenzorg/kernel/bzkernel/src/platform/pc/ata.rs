@@ -325,6 +325,26 @@ impl BlockDevice for AtaDisk {
     }
 }
 
+/// Disks with a READ MULTIPLE block: (io, ctrl, slave, block) -- a reset
+/// (ACPI S3) forgets the block size, and READ MULTIPLE then aborts.
+static MULTI: spin::Mutex<alloc::vec::Vec<(u16, u16, bool, u8)>> = spin::Mutex::new(alloc::vec::Vec::new());
+
+/// After an ACPI S3 wake-up: SET MULTIPLE MODE again. Returns the disks seen.
+pub fn resume() -> usize {
+    let list = MULTI.lock().clone();
+    let mut n = 0;
+    for (io, ctrl, slave, block) in list {
+        let ch = Channel::new(io, ctrl);
+        if ch.identify(slave).is_some() {
+            n += 1;
+            if block > 1 {
+                ch.set_multiple(slave, block);
+            }
+        }
+    }
+    n
+}
+
 /// Probe both legacy IDE channels and register every ATA disk found.
 pub fn init() -> usize {
     let mut found = 0;
@@ -336,6 +356,7 @@ pub fn init() -> usize {
                 // disk takes SET MULTIPLE MODE
                 let want = max_multi.min(16);
                 let multi = if want > 1 && channel.set_multiple(slave, want) { want } else { 0 };
+                MULTI.lock().push((io, ctrl, slave, multi));
                 driver::register_block_device(Box::new(AtaDisk {
                     channel: Channel::new(io, ctrl),
                     slave,

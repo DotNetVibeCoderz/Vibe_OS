@@ -13,6 +13,35 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Suspend to RAM, faster 2D blits, services in Pemantau (2026-12-20)
+
+#### Added
+
+- **Suspend to RAM (ACPI S3) on PCs**: `suspend` (or `bz power suspend`) puts
+  the machine to sleep with everything kept in memory; on wake-up the desktop,
+  open programs, disks, mouse, keyboard and sound carry on where they were.
+  Machines with devices that have no resume support yet (USB, virtio, network
+  cards, NVMe/AHCI, HD Audio) fall back to the light sleep. Tested in QEMU, not
+  yet on a real PC.
+- **Pemantau shows memory, threads and services**: memory and threads per
+  program in Proses and Detail (with start time), and a new Layanan tab
+  listing the system's services, where SSH, bz-link and the firewall can be
+  switched on and off. Shell: `ps --raw`, `layanan [--raw]`.
+- **Alpha-blended sprites** for games: `Canvas2D.BlitBlend` / `DrawBlended`.
+- **A file sandbox for installed apps**: an app reads its own data folder,
+  its own files and the shared runtime freely; pictures, music and video need
+  the `gallery` permission, AI models `ai.*`, the rest of your files
+  `filesystem.read`. No app can read another app's data or the system's
+  secrets (accounts, SSH key, Wi-Fi keys, ...) or replace system files, even
+  with `filesystem.write`.
+
+#### Changed
+
+- **Faster sprite and tile blits**: scaled blits no longer divide per pixel,
+  and on x86-64 transparent sprites and alpha blending run four pixels at a
+  time with SSE2 (3.3x and 2.0x faster in QEMU). On ARM64 the compiler's own
+  vectorisation was faster than hand-written NEON, so that is what runs.
+
 ### Rewriting files on NTFS disks (2026-12-20)
 
 #### Added

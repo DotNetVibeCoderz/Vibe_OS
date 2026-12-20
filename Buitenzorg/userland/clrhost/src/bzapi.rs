@@ -410,10 +410,7 @@ fn blit_rgba_from(i: &mut Interpreter, a: &[Value], off: usize) -> ExecResult<Op
             ArrayStorage::I32(v) if v.len() >= off + stride * (h - 1) + w => {
                 let mut out = Vec::with_capacity(w * h);
                 for y in 0..h {
-                    for &p in &v[off + y * stride..off + y * stride + w] {
-                        let p = p as u32;
-                        out.push((p & 0xFF) << 16 | (p & 0xFF00) | (p >> 16) & 0xFF);
-                    }
+                    crate::pixsimd::rgba_to_rgb(&mut out, &v[off + y * stride..off + y * stride + w]);
                 }
                 out
             }

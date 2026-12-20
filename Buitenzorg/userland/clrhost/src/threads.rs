@@ -101,7 +101,7 @@ fn wake(word: &AtomicU32, count: u32) {
     }
 }
 
-fn now_ns() -> u64 {
+pub fn now_ns() -> u64 {
     sys::syscall(CLOCK_NANOS, 0, 0, 0)
 }
 

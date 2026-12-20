@@ -348,6 +348,33 @@ fn init_card() -> bool {
     true
 }
 
+/// After an ACPI S3 wake-up: the codec and DMA engines were reset. Cold-reset
+/// the link again, reset both engines and set the volume; the rings start
+/// over at the next sound (their base registers are written then).
+pub fn resume() -> bool {
+    let mut g = DEVICE.lock();
+    let Some(d) = g.as_mut() else { return false };
+    outl(d.nabm + GLOB_CNT, 0x0000_0002);
+    outw(d.nam + NAM_RESET, 0x0001);
+    for cr in [PO_CR, PI_CR] {
+        outb(d.nabm + cr, CR_RR);
+        for _ in 0..100_000 {
+            if inb(d.nabm + cr) & CR_RR == 0 {
+                break;
+            }
+        }
+    }
+    outw(d.nam + NAM_PCM_OUT_VOL, 0x0000);
+    outw(d.nam + NAM_MASTER_VOL, vol_encode(d.volume, d.muted));
+    d.streaming = false;
+    d.capturing = false;
+    d.lvi = 0;
+    d.idle = 0;
+    d.cap_next = 0;
+    STREAMING.store(false, AOrd::Relaxed);
+    true
+}
+
 /// An AC'97 or HD Audio card (not counting USB audio).
 pub fn has_card() -> bool {
     DEVICE.lock().is_some() || super::hda::present()

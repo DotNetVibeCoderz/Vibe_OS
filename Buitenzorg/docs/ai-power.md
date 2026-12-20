@@ -38,9 +38,25 @@ Shutdown / Restart / Sleep, via ACPI with a VM fallback.
   keyboard-controller reset pulse (`0x64 ← 0xFE`); a triple-fault (null IDT +
   int3) as a last resort.
 - **Sleep** — a *light sleep*: blank the framebuffer + `hlt` until there is
-  mouse/keyboard input (ACPI S3 suspend-to-RAM is backlog).
-- Shell: `shutdown`, `restart`/`reboot`, `sleep`; `bz power off|restart|sleep`;
-  `bz power` shows the ACPI status.
+  mouse/keyboard input.
+- **Suspend to RAM (ACPI S3, PCs, 2026-12-20)** — `suspend` / `bz power suspend`
+  (`arch/x86/s3.rs`). The DSDT's `\_S3_` package gives SLP_TYP, the FADT the
+  FACS. The other CPUs are parked by an IPI (each saves its context inside the
+  interrupt handler); the I/O APIC table, the PCI headers and the Local APIC
+  are saved; the FACS waking vector points at the AP trampoline (0x8000) and
+  CPU 0 writes SLP_TYP | SLP_EN. On wake-up the firmware starts the trampoline
+  in real mode, which goes to long mode and restores control registers, MSRs,
+  GDT + TSS, IDT, XCR0 and the FXSAVE area (the TSC carries on, so the
+  monotonic clock does not count the time asleep); then the 8259, PIT, I/O
+  APIC, PCI headers, PS/2 controller + mouse, IDE READ MULTIPLE block, Bochs
+  display mode and AC'97 codec are programmed again and every AP is restarted
+  into its parked handler. A machine with a device that has no resume code
+  (virtio, USB, AHCI/NVMe, network cards, HD Audio, other GPUs) is refused and
+  the shell falls back to the light sleep. Verified on QEMU i440fx + SeaBIOS
+  with 1, 2 and 4 CPUs (smoke `[s3]`: `bz.test=s3`, monitor `system_wakeup` ->
+  `MILESTONE: ACPI S3 OK`); **not tried on hardware**.
+- Shell: `shutdown`, `restart`/`reboot`, `sleep`, `suspend`; `bz power
+  off|restart|sleep|suspend`; `bz power` shows the ACPI status.
 
 > To verify shutdown without breaking a normal boot: temporarily add
 > `power::shutdown()` at the end of `nalar_demo`, boot, confirm QEMU exits on its
@@ -50,7 +66,7 @@ Shutdown / Restart / Sleep, via ACPI with a VM fallback.
 ## What's next
 
 A production-scale LLM (GGUF/ONNX on a GPU/NPU) + an inference scheduler, CV/GenAI
-audio-video, real model downloads + a sandbox, ACPI S3, a power-menu GUI +
+audio-video, real model downloads + a sandbox, S3 resume for more devices (virtio, USB, NICs), a power-menu GUI +
 confirmation, and flush/save-state before a power change.
 
 ---

@@ -58,6 +58,8 @@ const LAPIC_TIMER_DIV: u64 = 0x3E0;
 pub const TIMER_VECTOR: u8 = 0xF0;
 pub const IPI_PING_VECTOR: u8 = 0xF1;
 pub const IPI_TLB_VECTOR: u8 = 0xF2;
+/// ACPI S3: park this CPU (`s3.rs`).
+pub const SUSPEND_VECTOR: u8 = 0xF5;
 pub const SPURIOUS_VECTOR: u8 = 0xFF;
 /// One-shot LAPIC timer of CPU 0: a timed wait's deadline.
 pub const DEADLINE_VECTOR: u8 = 0xF4;
@@ -174,6 +176,118 @@ pub fn install_vectors(idt: &mut InterruptDescriptorTable) {
     idt[IPI_TLB_VECTOR].set_handler_fn(tlb_handler);
     idt[SPURIOUS_VECTOR].set_handler_fn(spurious_handler);
     idt[DEADLINE_VECTOR].set_handler_fn(deadline_handler);
+    idt[SUSPEND_VECTOR].set_handler_fn(suspend_handler);
+}
+
+extern "x86-interrupt" fn suspend_handler(_frame: InterruptStackFrame) {
+    // parks until the machine sleeps; returns after resume (or an abort)
+    crate::s3::park_ap();
+    eoi();
+}
+
+// ---- ACPI S3 support (s3.rs) ------------------------------------------------
+
+/// The Local APIC registers a sleep loses: TPR, SVR, LVT timer, LINT0, LINT1,
+/// LVT error, timer divide, timer initial count.
+const LAPIC_SAVED: [u64; 8] = [0x80, 0xF0, 0x320, 0x350, 0x360, 0x370, 0x3E0, 0x380];
+
+pub fn lapic_save() -> [u32; 8] {
+    let mut out = [0u32; 8];
+    if LAPIC_READY.load(Ordering::Acquire) {
+        for (o, &r) in out.iter_mut().zip(LAPIC_SAVED.iter()) {
+            *o = lapic_read(r);
+        }
+    }
+    out
+}
+
+/// Put the saved registers back (SVR first: it software-enables the LAPIC).
+pub fn lapic_restore(v: &[u32; 8]) {
+    if !LAPIC_READY.load(Ordering::Acquire) || v[1] == 0 {
+        return;
+    }
+    use x86_64::registers::model_specific::Msr;
+    let mut base = Msr::new(0x1B);
+    let b = unsafe { base.read() };
+    if b & (1 << 11) == 0 {
+        unsafe { base.write(b | (1 << 11)) };
+    }
+    lapic_write(LAPIC_SVR, v[1]);
+    lapic_write(LAPIC_TPR, v[0]);
+    for (&r, &x) in LAPIC_SAVED.iter().zip(v.iter()).skip(2) {
+        if r == 0x380 {
+            continue;
+        }
+        lapic_write(r, x);
+    }
+    lapic_write(0x380, v[7]); // last: a periodic timer starts counting here
+    ARMED_NS.store(u64::MAX, Ordering::Relaxed);
+}
+
+/// Ask every other CPU to park (SUSPEND_VECTOR).
+pub fn broadcast_suspend() {
+    if aps_online() > 0 && LAPIC_READY.load(Ordering::Acquire) {
+        broadcast_ipi(SUSPEND_VECTOR);
+    }
+}
+
+/// Temporary page tables for the trampoline (built once, kept).
+static S3_TEMP_CR3: AtomicU64 = AtomicU64::new(0);
+
+/// Copy the trampoline to 0x8000 with `entry(arg)` on `stack` (the BSP's
+/// ACPI waking vector, and every AP restarted after a resume). Returns the
+/// trampoline's physical address, or None without one.
+pub fn prepare_trampoline(entry: u64, stack: u64, arg: u64) -> Option<u64> {
+    if !memory::is_usable_ram(TRAMPOLINE) {
+        return None;
+    }
+    let mut cr3 = S3_TEMP_CR3.load(Ordering::Acquire);
+    if cr3 == 0 {
+        cr3 = temp_tables()?;
+        S3_TEMP_CR3.store(cr3, Ordering::Release);
+    }
+    let start = core::ptr::addr_of!(ap_tramp_start);
+    let len = core::ptr::addr_of!(ap_tramp_end) as u64 - start as u64;
+    let dst = memory::phys_to_virt(TRAMPOLINE) as *mut u8;
+    unsafe { core::ptr::copy_nonoverlapping(start, dst, len as usize) };
+    let slot = |sym: *const u8| unsafe { dst.add(sym_offset(sym) as usize) as *mut u64 };
+    unsafe {
+        slot(core::ptr::addr_of!(ap_cr3)).write_volatile(cr3);
+        slot(core::ptr::addr_of!(ap_entry)).write_volatile(entry);
+        slot(core::ptr::addr_of!(ap_stack)).write_volatile(stack);
+        slot(core::ptr::addr_of!(ap_arg)).write_volatile(arg);
+    }
+    Some(TRAMPOLINE)
+}
+
+/// INIT + STARTUP for CPU `cpu` into the trampoline prepared above; returns
+/// when `started()` or after ~1 s.
+pub fn kick_cpu(cpu: usize, started: impl Fn() -> bool) -> bool {
+    let Some(id) = lapic_id_of(cpu) else { return false };
+    lapic_write(LAPIC_ICR_HI, id << 24);
+    lapic_write(LAPIC_ICR_LO, 0x0000_4500);
+    wait_icr_idle();
+    wait_us(10_000);
+    for _ in 0..2 {
+        lapic_write(LAPIC_ICR_HI, id << 24);
+        lapic_write(LAPIC_ICR_LO, 0x0000_4600 | (TRAMPOLINE >> 12) as u32);
+        wait_icr_idle();
+        wait_us(200);
+        if started() {
+            return true;
+        }
+    }
+    let c0 = unsafe { core::arch::x86_64::_rdtsc() };
+    let limit = TSC_HZ.load(Ordering::Relaxed).max(1_000_000_000);
+    while !started() && unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(c0) < limit {
+        core::hint::spin_loop();
+    }
+    started()
+}
+
+/// Indices of the CPUs other than this one that are online.
+pub fn other_cpus() -> Vec<usize> {
+    other_online()
 }
 
 // ---- one-shot deadline timer (2026-11-24) ---------------------------------------

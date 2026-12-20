@@ -51,6 +51,11 @@ pub fn register(name: &'static str, deps: &'static [&'static str], entry: fn()) 
     });
 }
 
+/// Every registered service: (name, state, dependencies).
+pub fn list() -> Vec<(&'static str, State, &'static [&'static str])> {
+    SERVICES.lock().iter().map(|s| (s.name, State::from_u8(s.state.load(Ordering::SeqCst)), s.deps)).collect()
+}
+
 /// A service calls this from its entry once initialized and ready to serve.
 pub fn mark_running(name: &str) {
     let services = SERVICES.lock();

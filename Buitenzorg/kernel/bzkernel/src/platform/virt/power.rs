@@ -212,3 +212,9 @@ pub fn sleep() {
     }
     crate::println!("[power] bangun");
 }
+
+/// ACPI S3 suspend to RAM: PCs only (Device-Tree boards have no ACPI sleep
+/// states; the Pi and `virt` boards use the light sleep above).
+pub fn suspend() -> Result<alloc::string::String, alloc::string::String> {
+    Err(alloc::string::String::from("suspend-to-RAM (ACPI S3) ada di PC saja"))
+}

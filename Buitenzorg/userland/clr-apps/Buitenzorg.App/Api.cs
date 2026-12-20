@@ -676,6 +676,13 @@ public sealed class ProcessInfo
     public long CpuTicks { get; }
     public bool IsApp { get; }
 
+    /// <summary>Threads of a program (1 for a kernel task); memory in KiB
+    /// (image + stack + committed heap; 0 for kernel tasks); started at, in ms
+    /// since the kernel started (0 = unknown). Filled by <see cref="Processes.ListDetailed"/>.</summary>
+    public int Threads { get; init; } = 1;
+    public long MemoryKiB { get; init; }
+    public long StartedMs { get; init; }
+
     public ProcessInfo(long pid, string name, int state, long cpu, bool app) { Pid = pid; Name = name; State = state; CpuTicks = cpu; IsApp = app; }
 
     public string StateText => State == 1 ? "berjalan" : State == 0 ? "siap" : "selesai";
@@ -700,9 +707,81 @@ public static class Processes
         return l;
     }
 
+    /// <summary>Off the device: what <c>ps --raw</c> would answer.</summary>
+    const string DetailSample = "@proc\t0\t0\t1\t812\t1\t0\t0\tboot\n@proc\t1\t0\t0\t40\t1\t0\t0\tdahan\n"
+        + "@proc\t7\t1\t1\t95\t3\t24576\t5200\tclrhost\n@proc\t9\t1\t0\t12\t1\t1540\t9100\tfiles\n";
+
+    /// <summary>The processes with threads, memory and start time (<c>ps --raw</c>
+    /// through the shell); falls back to <see cref="List"/> on an older system.</summary>
+    public static List<ProcessInfo> ListDetailed()
+    {
+        string text = Shell.IsAvailable ? Shell.Run("ps --raw").Output : DetailSample;
+        var l = new List<ProcessInfo>();
+        foreach (var line in text.Split('\n'))
+        {
+            var f = line.Split('\t');
+            if (f.Length < 9 || f[0] != "@proc") continue;
+            l.Add(new ProcessInfo(long.Parse(f[1]), f[8], int.Parse(f[3]), long.Parse(f[4]), f[2] == "1")
+            {
+                Threads = int.Parse(f[5]),
+                MemoryKiB = long.Parse(f[6]),
+                StartedMs = long.Parse(f[7]),
+            });
+        }
+        return l.Count > 0 ? l : List();
+    }
+
     public static bool Kill(long pid)
     {
         try { return Native.ProcKill(pid) == 0; } catch (Exception e) when (e is not OutOfMemoryException) { return false; }
+    }
+}
+
+/// <summary>One system service (<c>layanan --raw</c>).</summary>
+public sealed class ServiceInfo
+{
+    public string Name { get; }
+    /// <summary>on, off, done or waiting.</summary>
+    public string State { get; }
+    /// <summary>service (service manager), network (switchable) or task (kernel task).</summary>
+    public string Kind { get; }
+    public string Detail { get; }
+    public ServiceInfo(string name, string state, string kind, string detail) { Name = name; State = state; Kind = kind; Detail = detail; }
+
+    public string StateText => State switch { "on" => "berjalan", "off" => "mati", "done" => "selesai", _ => "menunggu" };
+    public string KindText => Kind switch { "service" => "layanan", "network" => "jaringan/sistem", _ => "tugas kernel" };
+    /// <summary>A service that can be switched on and off (with its own shell command).</summary>
+    public bool CanSwitch => Name == "ssh" || Name == "deploy" || Name == "firewall";
+}
+
+/// <summary>The system's services: what the service manager started, the
+/// network services and the kernel's background tasks.</summary>
+public static class Services
+{
+    const string Sample = "@svc\tnet\ton\tservice\tlayanan sistem\n@svc\tlog\tdone\tservice\tbutuh net\n"
+        + "@svc\tssh\toff\tnetwork\tserver SSH port 22; 0 sesi, 0 login\n@svc\tdeploy\toff\tnetwork\tbz-link (UDP/TCP 7070); 0 permintaan\n"
+        + "@svc\tfirewall\ton\tnetwork\taturan /disk/FIREWALL.CFG\n@svc\tnetwork\ton\tnetwork\talamat 10.0.2.15\n"
+        + "@svc\taudio\toff\tnetwork\tmixer + keluaran suara\n@svc\tcompose-band\twaiting\ttask\ttugas kernel 4, 9 tick CPU\n";
+
+    public static List<ServiceInfo> List()
+    {
+        string text = Shell.IsAvailable ? Shell.Run("layanan --raw").Output : Sample;
+        var l = new List<ServiceInfo>();
+        foreach (var line in text.Split('\n'))
+        {
+            var f = line.Split('\t');
+            if (f.Length < 5 || f[0] != "@svc") continue;
+            l.Add(new ServiceInfo(f[1], f[2], f[3], f[4]));
+        }
+        return l;
+    }
+
+    /// <summary>Switch a network service (ssh, deploy, firewall) on or off; the shell's answer.</summary>
+    public static ShellResult Switch(string name, bool on)
+    {
+        if (name != "ssh" && name != "deploy" && name != "firewall")
+            return new ShellResult(false, name + " tidak bisa dinyalakan/dimatikan dari sini");
+        return Shell.Run(name + (on ? " on" : " off"));
     }
 }
 

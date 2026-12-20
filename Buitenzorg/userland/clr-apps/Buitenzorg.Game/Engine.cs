@@ -135,6 +135,28 @@ public sealed class Canvas2D
 
     public void Draw(Sprite s, int x, int y, bool flip = false) => Blit(s, 0, 0, s.Width, s.Height, x, y, s.Width, s.Height, flip);
 
+    /// <summary>A sprite blended by its pixels' alpha (soft shadows, glows,
+    /// fading text); scaled to dw x dh. Four pixels per step on the device
+    /// (SSE2 / NEON).</summary>
+    public void BlitBlend(Sprite s, int sx, int sy, int sw, int sh, int x, int y, int dw, int dh, bool flip = false)
+    {
+        int flags = 4 | (flip ? 1 : 0);
+        if (PixNative.Native) { PixNative.PixBlit(Pixels, Width, Height, s.Pixels, s.Width, s.Height, sx, sy, sw, sh, x, y, dw, dh, flags); return; }
+        ManagedBlit(Pixels, Width, Height, s.Pixels, s.Width, s.Height, sx, sy, sw, sh, x, y, dw, dh, flags);
+    }
+
+    public void DrawBlended(Sprite s, int x, int y) => BlitBlend(s, 0, 0, s.Width, s.Height, x, y, s.Width, s.Height);
+
+    /// <summary>`src` over `dst` at the source's alpha, all four channels (as the native rows).</summary>
+    public static int Blend(int dst, int src)
+    {
+        uint d = (uint)dst, sp = (uint)src;
+        uint sa = sp >> 24, a = sa + (sa >> 7), na = 256 - a;
+        uint rb = ((sp & 0x00FF00FF) * a + (d & 0x00FF00FF) * na) >> 8;
+        uint ag = (((sp >> 8) & 0x00FF00FF) * a + ((d >> 8) & 0x00FF00FF) * na) >> 8;
+        return (int)((rb & 0x00FF00FF) | ((ag & 0x00FF00FF) << 8));
+    }
+
     public void Draw(SpriteSheet sheet, int frame, int x, int y, bool flip = false)
     {
         var (ox, oy) = sheet.Origin(frame);
@@ -172,6 +194,7 @@ public sealed class Canvas2D
                 u += sx;
                 if (u < 0 || u >= sw) continue;
                 int p = s[v * sw + u];
+                if ((flags & 4) != 0) { d[y * dw + x] = Blend(d[y * dw + x], p); continue; }
                 if ((flags & 2) != 0 && (uint)p >> 24 == 0) continue;
                 d[y * dw + x] = p;
             }

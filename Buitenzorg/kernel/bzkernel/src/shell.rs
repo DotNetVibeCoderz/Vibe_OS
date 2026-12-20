@@ -137,7 +137,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
-    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
@@ -1286,7 +1286,9 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             let refs: Vec<&str> = owned.iter().map(|s| s.as_str()).collect();
             run_cmd(Some("mcsc"), &refs)
         }
+        "ps" if args.first() == Some(&"--raw") => (ps_raw(), Effect::None),
         "ps" => (ps_cmd(), Effect::None),
+        "layanan" | "services" => (services_cmd(args.first() == Some(&"--raw")), Effect::None),
         "free" => (free_cmd(), Effect::None),
         "uptime" => (vec![uptime_line()], Effect::None),
         "layar" | "screenshot" => match crate::screenshot::save_screen() {
@@ -1449,10 +1451,11 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             crate::desktop::before_power_off();
             power::restart()
         }
-        "sleep" | "suspend" => {
+        "sleep" => {
             power::sleep();
             (vec![String::from("bangun dari sleep")], Effect::Redraw)
         }
+        "suspend" => (suspend_cmd(), Effect::Redraw),
         "bz" => bz_cmd(&args),
         other => (vec![format!("{}: command not found (try 'help')", other)], Effect::None),
     }
@@ -2165,6 +2168,67 @@ fn ps_cmd() -> Vec<String> {
     out
 }
 
+/// `ps --raw`, for Pemantau: `@proc pid kind state cpu threads mem_kib started_ms name`
+/// (tab-separated). Memory = image + stack pages + committed heap (mmap) pages.
+fn ps_raw() -> Vec<String> {
+    let tasks = crate::task::list();
+    let mut out = Vec::new();
+    for (pid, kind, cpu, state, name) in processes() {
+        let (threads, kib, started) = if kind == 1 {
+            let threads = tasks.iter().filter(|t| t.space_id == pid && !t.finished).count().max(1);
+            let (image, started) = crate::process::app_details(pid).unwrap_or((0, 0));
+            (threads, (image + crate::memory::arena_pages(pid)) * 4, started)
+        } else {
+            (1, 0, 0)
+        };
+        out.push(format!("@proc\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", pid, kind, state, cpu, threads, kib, started, name));
+    }
+    out
+}
+
+/// `layanan [--raw]`: the system's services -- those registered with the
+/// service manager, the network services (SSH, bz-link, firewall, network,
+/// audio) and the kernel's background tasks. `--raw`:
+/// `@svc name state kind detail` with state on / off / done / waiting and kind
+/// service / network / task (a network service can be switched with its own
+/// command: `ssh on|off`, `deploy on|off`, `firewall on|off`).
+fn services_cmd(raw: bool) -> Vec<String> {
+    let mut rows: Vec<(String, &str, &str, String)> = Vec::new();
+    for (name, st, deps) in crate::service::list() {
+        let state = match st {
+            crate::service::State::Running => "on",
+            crate::service::State::Done => "done",
+            crate::service::State::Pending => "waiting",
+        };
+        let detail = if deps.is_empty() { String::from("layanan sistem") } else { format!("butuh {}", deps.join(", ")) };
+        rows.push((String::from(name), state, "service", detail));
+    }
+    let (ssh_on, sessions, logins) = crate::ssh::status();
+    rows.push((String::from("ssh"), if ssh_on { "on" } else { "off" }, "network", format!("server SSH port 22; {} sesi, {} login", sessions, logins)));
+    let (dep_on, _, served) = crate::deploy::status();
+    rows.push((String::from("deploy"), if dep_on { "on" } else { "off" }, "network", format!("bz-link (UDP/TCP 7070); {} permintaan", served)));
+    rows.push((String::from("firewall"), if crate::firewall::enabled() { "on" } else { "off" }, "network", String::from("aturan /disk/FIREWALL.CFG")));
+    let net = crate::net::info();
+    let attached = net.as_ref().is_some_and(|i| i.attached && i.ip[0] != 127);
+    let ip = net.map(|i| format!("{}.{}.{}.{}", i.ip[0], i.ip[1], i.ip[2], i.ip[3])).unwrap_or_default();
+    rows.push((String::from("network"), if attached { "on" } else { "off" }, "network", if attached { format!("alamat {}", ip) } else { String::from("hanya loopback") }));
+    rows.push((String::from("audio"), if crate::audio::is_streaming() { "on" } else { "off" }, "network", String::from("mixer + keluaran suara")));
+    for t in crate::task::list() {
+        if t.space_id != 0 || t.finished || t.id == 0 || rows.iter().any(|r| r.0 == t.name) {
+            continue;
+        }
+        rows.push((String::from(t.name), if t.running { "on" } else { "waiting" }, "task", format!("tugas kernel {}, {} tick CPU", t.id, t.cpu_ticks)));
+    }
+    if raw {
+        return rows.into_iter().map(|(n, s, k, d)| format!("@svc\t{}\t{}\t{}\t{}", n, s, k, d)).collect();
+    }
+    let mut out = vec![String::from("LAYANAN           STATUS   JENIS    KETERANGAN")];
+    for (n, s, k, d) in rows {
+        out.push(format!("{:<17} {:<8} {:<8} {}", n, s, k, d));
+    }
+    out
+}
+
 /// Processes as `ps` sees them: (pid, kind, cpu ticks, state, name).
 fn processes() -> Vec<(u64, u64, u64, u64, String)> {
     let mut buf: Vec<bz_abi::ProcInfo> = Vec::new();
@@ -2550,6 +2614,24 @@ fn model_cmd(args: &[&str]) -> (Vec<String>, Effect) {
     }
 }
 
+/// `suspend` / `bz power suspend`: ACPI S3 (suspend to RAM); where the
+/// machine cannot (no S3, a device without resume code, not a PC), the light
+/// sleep instead.
+fn suspend_cmd() -> Vec<String> {
+    match power::suspend() {
+        Ok(report) => vec![report],
+        Err(why) => {
+            let mut out = vec![format!("suspend: S3 tidak dipakai: {}", why)];
+            if !why.starts_with("firmware tidak tidur") && !why.contains("CPU lain") {
+                out.push(String::from("suspend: memakai sleep ringan (layar gelap, bangun dengan tombol/mouse)"));
+                power::sleep();
+                out.push(String::from("bangun dari sleep"));
+            }
+            out
+        }
+    }
+}
+
 fn power_cmd(args: &[&str]) -> (Vec<String>, Effect) {
     match args.first().copied() {
         Some("off") | Some("shutdown") => {
@@ -2564,12 +2646,13 @@ fn power_cmd(args: &[&str]) -> (Vec<String>, Effect) {
             power::sleep();
             (vec![String::from("bangun dari sleep")], Effect::Redraw)
         }
+        Some("suspend") | Some("s3") => (suspend_cmd(), Effect::Redraw),
         _ => {
             let (acpi, pm1a, slp, reset) = power::summary();
             (
                 vec![
                     format!("power: acpi={} pm1a_cnt={:#x} slp_typ_s5={} reset_port={:#x}", acpi, pm1a, slp, reset),
-                    String::from("bz power off | restart | sleep"),
+                    String::from("bz power off | restart | sleep | suspend (ACPI S3, suspend to RAM)"),
                 ],
                 Effect::None,
             )

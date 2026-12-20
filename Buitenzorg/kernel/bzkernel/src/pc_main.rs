@@ -13,7 +13,7 @@ mod limine;
 mod platform;
 // Architecture- and platform-specific modules keep their short crate paths
 // (`crate::gdt`, `crate::serial`, …) while living under arch/ and platform/.
-pub(crate) use arch::x86::{aspace, gdt, interrupts, ioapic, smp, usermode, vmx};
+pub(crate) use arch::x86::{aspace, gdt, interrupts, ioapic, s3, smp, usermode, vmx};
 pub(crate) use platform::pc::{ahci, ata, audio, bochs_vbe, e1000, e1000e, hpet, intel_gpu, iwlmvm, iwlwifi, mouse, nvme, pci, power, realtek, rtc, serial};
 
 /// Tracks whether the OS has reached the interactive desktop. Boot-demo apps
@@ -277,6 +277,8 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     app::posix_self_test();
     app::llm_self_test();
     app::archive_self_test();
+    app::pix_self_test();
+    app::sandbox_self_test();
 
     // v1.0 hardening: syscalls must refuse user pointers the caller does not
     // own (kernel addresses, unmapped pages, ranges that overflow the user

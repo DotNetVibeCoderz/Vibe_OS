@@ -27,6 +27,13 @@ static SLP_TYPB: AtomicU16 = AtomicU16::new(0);
 static RESET_PORT: AtomicU16 = AtomicU16::new(0);
 static RESET_VALUE: AtomicU16 = AtomicU16::new(0);
 static ACPI_OK: AtomicBool = AtomicBool::new(false);
+/// S3: SLP_TYP values from `\_S3_` (u16::MAX = no package), the FACS and
+/// the PM1 event (status) blocks.
+static SLP3A: AtomicU16 = AtomicU16::new(u16::MAX);
+static SLP3B: AtomicU16 = AtomicU16::new(0);
+static FACS: AtomicU64 = AtomicU64::new(0);
+static PM1A_EVT: AtomicU16 = AtomicU16::new(0);
+static PM1B_EVT: AtomicU16 = AtomicU16::new(0);
 static RSDP: AtomicU64 = AtomicU64::new(0);
 
 const SLP_EN: u16 = 1 << 13;
@@ -128,6 +135,8 @@ fn parse_fadt(fadt: u64) -> bool {
     PM_TMR.store(read_u32(fadt, 76) as u16, Ordering::SeqCst); // PM_TMR_BLK
     PM_TMR_32.store(read_u32(fadt, 112) & (1 << 8) != 0, Ordering::SeqCst); // flags: TMR_VAL_EXT
     PM1B_CNT.store(pm1b, Ordering::SeqCst);
+    PM1A_EVT.store(read_u32(fadt, 56) as u16, Ordering::SeqCst);
+    PM1B_EVT.store(read_u32(fadt, 60) as u16, Ordering::SeqCst);
 
     // RESET_REG: GAS { addr_space(1), bit_width(1), bit_offset(1), size(1),
     // address(8) }. Use it only for a system-I/O reset (addr_space == 1).
@@ -140,6 +149,15 @@ fn parse_fadt(fadt: u64) -> bool {
             RESET_PORT.store(rr_addr as u16, Ordering::SeqCst);
             RESET_VALUE.store(rr_val as u16, Ordering::SeqCst);
         }
+    }
+
+    // FACS: FIRMWARE_CTRL u32 @ +36, X_FIRMWARE_CTRL u64 @ +132.
+    let facs = {
+        let x = if len >= 140 { read_u64(fadt, 132) } else { 0 };
+        if x != 0 { x } else { read_u32(fadt, 36) as u64 }
+    };
+    if facs != 0 && signature(facs) == *b"FACS" {
+        FACS.store(facs, Ordering::SeqCst);
     }
 
     // DSDT (prefer X_DSDT if present).
@@ -160,10 +178,23 @@ fn scan_s5(dsdt: u64) {
     let len = read_u32(dsdt, 4) as usize;
     let base = phys_to_virt(dsdt) as *const u8;
     let bytes = unsafe { core::slice::from_raw_parts(base, len.min(0x20000)) };
-    // Find "_S5_" then the package: NameOp(08) '_S5_' PackageOp(12) len elements.
+    if let Some((a, b)) = scan_sleep_package(bytes, b"_S3_") {
+        SLP3A.store((a as u16) << 10, Ordering::SeqCst);
+        SLP3B.store((b as u16) << 10, Ordering::SeqCst);
+    }
+    if let Some((a, b)) = scan_sleep_package(bytes, b"_S5_") {
+        SLP_TYPA.store((a as u16) << 10, Ordering::SeqCst);
+        SLP_TYPB.store((b as u16) << 10, Ordering::SeqCst);
+    }
+}
+
+/// The first two elements (SLP_TYPa, SLP_TYPb) of the `\_Sx_` package.
+fn scan_sleep_package(bytes: &[u8], name: &[u8; 4]) -> Option<(u8, u8)> {
+    // Find the name then the package: NameOp(08) '_Sx_' PackageOp(12) len elements.
     let mut i = 0;
     while i + 6 < bytes.len() {
-        if &bytes[i..i + 4] == b"_S5_" {
+        // a real name declaration: NameOp right before it (not a reference)
+        if &bytes[i..i + 4] == name && (i == 0 || bytes[i - 1] == 0x08 || bytes[i - 1] == b'\\') {
             // Look a few bytes ahead for the PackageOp 0x12.
             let mut j = i + 4;
             while j < i + 8 && j < bytes.len() && bytes[j] != 0x12 {
@@ -178,13 +209,53 @@ fn scan_s5(dsdt: u64) {
                 // a direct small integer (0x00..0x0F encodes value directly).
                 let a = read_aml_byte(bytes, &mut k);
                 let b = read_aml_byte(bytes, &mut k);
-                SLP_TYPA.store((a as u16) << 10, Ordering::SeqCst);
-                SLP_TYPB.store((b as u16) << 10, Ordering::SeqCst);
-                return;
+                return Some((a, b));
             }
         }
         i += 1;
     }
+    None
+}
+
+/// What ACPI S3 needs: (PM1a_CNT, PM1b_CNT, PM1a_EVT, PM1b_EVT, SLP_TYPa,
+/// SLP_TYPb -- both already shifted to bits 10-12 --, FACS physical address).
+/// None = the firmware offers no S3 (no `\_S3_`, no FACS, no PM1a).
+pub struct S3Info {
+    pub pm1a_cnt: u16,
+    pub pm1b_cnt: u16,
+    pub pm1a_evt: u16,
+    pub pm1b_evt: u16,
+    pub slp_a: u16,
+    pub slp_b: u16,
+    pub facs: u64,
+}
+
+pub fn s3_info() -> Option<S3Info> {
+    let slp_a = SLP3A.load(Ordering::SeqCst);
+    let facs = FACS.load(Ordering::SeqCst);
+    let pm1a = PM1A_CNT.load(Ordering::SeqCst);
+    if slp_a == u16::MAX || facs == 0 || pm1a == 0 || !acpi_available() {
+        return None;
+    }
+    Some(S3Info {
+        pm1a_cnt: pm1a,
+        pm1b_cnt: PM1B_CNT.load(Ordering::SeqCst),
+        pm1a_evt: PM1A_EVT.load(Ordering::SeqCst),
+        pm1b_evt: PM1B_EVT.load(Ordering::SeqCst),
+        slp_a,
+        slp_b: SLP3B.load(Ordering::SeqCst),
+        facs,
+    })
+}
+
+/// The FACS (ACPI NVS) through the direct map.
+pub fn facs_ptr(facs: u64, off: u64) -> *mut u8 {
+    phys_to_virt(facs + off) as *mut u8
+}
+
+/// ACPI S3 suspend to RAM (`s3.rs`): Ok(report) after the machine woke up.
+pub fn suspend() -> Result<alloc::string::String, alloc::string::String> {
+    crate::s3::suspend()
 }
 
 fn read_aml_byte(bytes: &[u8], k: &mut usize) -> u8 {

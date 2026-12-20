@@ -43,12 +43,52 @@ pub fn ensure_session_windows() {
 /// the self-test boot, started once the desktop is up on a *normal* boot --
 /// the C# compiler compiling and running programs (`csc --selftest`, ~200 s
 /// under x86 TCG; it prints `MILESTONE: CSC OK`). Smoke step `[csc]`.
+/// `bz.test=s3`: 1 = armed, 2 = done.
+static S3_TEST: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
+/// Run the S3 test once the desktop has run for ~4 s: suspend, then check
+/// the machine works after the wake-up (the timer ticks on, /disk reads,
+/// every CPU is back) -> `MILESTONE: ACPI S3 OK`.
+fn s3_test_tick() {
+    use core::sync::atomic::Ordering;
+    if S3_TEST.load(Ordering::Relaxed) != 1 || crate::arch::cpu::nanos() / 1_000_000 < 4000 + FIRST_FRAME_MS.load(Ordering::Relaxed) {
+        return;
+    }
+    S3_TEST.store(2, Ordering::Relaxed);
+    let probe = || crate::vfs::read("/disk/BATANG.TXT").ok();
+    let before = probe();
+    match crate::power::suspend() {
+        Ok(report) => {
+            let t0 = crate::interrupts::ticks();
+            let n0 = crate::arch::cpu::nanos();
+            while crate::interrupts::ticks() < t0 + 4 && crate::arch::cpu::nanos() - n0 < 2_000_000_000 {
+                crate::arch::cpu::enable_and_halt();
+            }
+            let ticking = crate::interrupts::ticks() >= t0 + 4;
+            let disk = probe();
+            if ticking && disk.is_some() && disk == before {
+                crate::println!("MILESTONE: ACPI S3 OK ({}; timer ticks, /disk reads the same bytes)", report);
+            } else {
+                crate::println!("[test] S3 FAILED after wake-up: ticking={} disk={:?} before={:?}", ticking, disk.as_ref().map(|d| d.len()), before.as_ref().map(|d| d.len()));
+            }
+        }
+        Err(e) => crate::println!("[test] S3 FAILED: {}", e),
+    }
+}
+
+/// When the first desktop frame was shown (ms since kernel start).
+static FIRST_FRAME_MS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(u64::MAX / 2);
+
 fn long_test() {
     match crate::bootmode::arg("test").as_deref() {
         Some("csc") => match crate::app::spawn_with_args("mcsc", "--selftest") {
             Ok(pid) => crate::println!("[test] csc --selftest running (pid {})", pid),
             Err(e) => crate::println!("[test] csc --selftest could not start: {}", e),
         },
+        // ACPI S3 from the desktop loop a few seconds after the first frame
+        // (`s3_test_tick`); the smoke test wakes the machine with QEMU's
+        // `system_wakeup`
+        Some("s3") => S3_TEST.store(1, core::sync::atomic::Ordering::Relaxed),
         Some(other) => crate::println!("[test] unknown bz.test={}", other),
         None => {}
     }
@@ -148,6 +188,7 @@ pub fn run() -> ! {
     }
     crate::boot::phase("first frame");
     crate::boot::set_first_frame();
+    FIRST_FRAME_MS.store(crate::arch::cpu::nanos() / 1_000_000, core::sync::atomic::Ordering::Relaxed);
     let (since_kernel, since_power_on) = crate::boot::elapsed_ms();
     println!("[boot] phases (ms): {}", crate::boot::phase_report());
     println!(
@@ -209,6 +250,7 @@ pub fn run() -> ! {
             other = true;
         }
         crate::shellpack::tick(crate::arch::cpu::nanos() / 1_000_000);
+        s3_test_tick();
         if wm::shell_poll() {
             input = true;
             other = true;

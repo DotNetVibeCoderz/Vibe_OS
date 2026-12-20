@@ -51,6 +51,7 @@ mod audiostream;
 mod midi;
 mod ogg;
 mod pix;
+mod pixsimd;
 mod vp8;
 mod vp8_tables;
 mod movie;
@@ -207,6 +208,48 @@ extern "C" fn clr_main() -> ! {
             rest.split_whitespace().map(String::from).collect()
         };
         archcmd::run(&words);
+    }
+    // `--sandboxtest\x1fOP:PATH...`: try each file operation with the raw
+    // syscalls and print what the kernel answered (the file sandbox test,
+    // `app::sandbox_self_test`, runs this under a package's grant)
+    if let Some(rest) = line.strip_prefix("--sandboxtest") {
+        const FS_LIST: u64 = 29;
+        const DENIED: u64 = u64::MAX - 2;
+        for op in rest.split('\u{1f}').filter(|w| !w.is_empty()) {
+            let (kind, path) = op.split_at(op.find(':').unwrap_or(0));
+            let path = path.trim_start_matches(':');
+            let mut c = alloc::vec::Vec::from(path.as_bytes());
+            c.push(0);
+            let mut buf = alloc::vec![0u8; 64 * 1024];
+            let r = match kind {
+                "R" => sys::syscall(sys::FS_READ, c.as_ptr() as u64, buf.as_mut_ptr() as u64, buf.len() as u64),
+                "L" => sys::syscall(FS_LIST, c.as_ptr() as u64, buf.as_mut_ptr() as u64, 2000),
+                "W" => sys::syscall(sys::FS_WRITE, c.as_ptr() as u64, b"sbx".as_ptr() as u64, 3),
+                _ => u64::MAX,
+            };
+            let verdict = if r == DENIED {
+                "denied"
+            } else if sys::is_err(r) || (kind == "R" && r == 0) {
+                "none"
+            } else {
+                "ok"
+            };
+            sys::print(&alloc::format!("SBX {} {} {}\n", kind, path, verdict));
+        }
+        sys::exit(0);
+    }
+    // `--pixtest`: the SIMD pixel rows against the scalar reference (boot self-test)
+    if line.trim() == "--pixtest" {
+        match pixsimd::self_test(threads::now_ns) {
+            Ok(m) => {
+                sys::print(&alloc::format!("MILESTONE: PIX SIMD OK ({})\n", m));
+                sys::exit(0);
+            }
+            Err(e) => {
+                sys::print(&alloc::format!("[pix] SIMD self-test FAILED: {}\n", e));
+                sys::exit(1);
+            }
+        }
     }
     let mut words = line.split_whitespace();
     let Some(path) = words.next().map(String::from) else {

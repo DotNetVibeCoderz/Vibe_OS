@@ -91,8 +91,12 @@ A package says what its programs need in `app.manifest`:
 | `audio` | playing sound, setting the volume |
 | `devices` | GPIO, I2C, SPI, UART and LEDs (Raspberry Pi) |
 | `system` | running shell commands (`Shell.Run`), changing settings, accounts, packages, stopping other programs |
-| `filesystem.write` | writing anywhere; without it a program writes only in `/ram` and in its own folder `/disk/APPDATA/<package name>` (and the older 8-letter `/disk/APPDATA/<NAME8>`) |
-| `filesystem.read`, `microphone`, `camera`, `gallery`, `ai.llm`, `ai.vision`, `ai.genai` | recorded and shown; nothing to guard yet |
+| `filesystem.write` | writing anywhere (but see the sandbox below); without it a program writes only in `/ram` and in its own folder `/disk/APPDATA/<package name>` (and the older 8-letter `/disk/APPDATA/<NAME8>`) |
+| `filesystem.read` | reading the user's files: other folders, other disks (`/usb0`, ...) |
+| `gallery` | reading pictures, music and video (`.JPG`, `.PNG`, `.MP3`, `.FLA`, `.OGG`, `.MP4`, `.WEB`, ...) anywhere |
+| `ai.llm`, `ai.vision`, `ai.genai` | reading model files (`.GGU`, `.GGUF`) |
+| `microphone` | recording (`AUDIO_READ`) |
+| `camera` | recorded and shown; nothing to guard yet |
 
 `bz install` grants what the manifest asks for and says so
 (`izin: network, audio`). Change it later on the device:
@@ -108,10 +112,33 @@ anything it starts -- a child never gets more than its parent) that calls
 something it was not granted gets the error `DENIED`, and the first refusal
 is logged with the command that grants it
 (`[perm] paket 'mygame' (pid 12) ditolak: butuh izin network -- izinkan: bz perm mygame +network`).
-The system's own programs are not restricted. Reading files, drawing, input
-and clocks are open to every program. A package's `.SH` entry runs in the
-shell with your rights, like a command you type. Changes apply to programs
-started afterwards.
+The system's own programs are not restricted. Drawing, input and clocks are
+open to every program. A package's `.SH` entry runs in the shell with your
+rights, like a command you type. Changes apply to programs started
+afterwards.
+
+### The file sandbox
+
+Every package's programs live in a file sandbox (2026-12-20):
+
+- **always readable**: `/ram`, the package's own data folder, the package's
+  own files, and the runtime every program needs (`.DLL`, `.PDB`, `.ELF`,
+  `.TTF`, `.OTF`, the folders `FONTS`, `ROSLYN`, `AVALONIA`, `ICONS`,
+  `THEMES`, `SHELLS`); listing `/disk` (names only) and the mounts;
+- **with a permission**: pictures / music / video (`gallery`), model files
+  (`ai.*`), everything else the user keeps (`filesystem.read`);
+- **never, whatever was granted**: another package's data folder, the
+  system's secrets (`USERS.CFG`, `SSHHOST.KEY`, `WIFI.CFG`, `TRUST.CFG`,
+  `RANDOM.SEE`, `DEPLOY.CFG`, `SHELL.CFG`, `SSHD.CFG`, histories and logs,
+  `JOURNAL.SYS`, `CRASH/`), and writing runtime files -- a package with
+  `filesystem.write` still cannot replace a system DLL.
+
+Paths are normalised before the rules (`..`, `.`, `//`, trailing dots and
+spaces), and a FAT short-name alias (`~1`) inside `/disk/APPDATA` is refused,
+so a package cannot walk around them. A refused read is `DENIED` and logged
+like any other refusal. Checked at every self-test boot from ring 3:
+`CLRHOST.ELF --sandboxtest` runs under a package grant and 14 real file
+operations must get the policy's answer -> `MILESTONE: APP SANDBOX OK`.
 
 ## A remote repository (`bz update`, `bz upgrade`)
 

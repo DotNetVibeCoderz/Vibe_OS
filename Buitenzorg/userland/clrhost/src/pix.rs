@@ -6,7 +6,8 @@
 //! - `PixBlit(int[] dst, dw, dh, int[] src, sw, sh, sx, sy, srw, srh, dx, dy,
 //!   drw, drh, flags)`: the source rectangle scaled (nearest) to the
 //!   destination one; flags 1 = mirror horizontally, 2 = skip pixels whose
-//!   alpha is 0 (sprites with transparent parts)
+//!   alpha is 0 (sprites with transparent parts), 4 = blend by the source's
+//!   alpha (SSE2 / NEON rows: `pixsimd.rs`)
 //! - `PixTiles(int[] dst, dw, dh, int[] tileset, tsw, tsh, tile, byte[] map,
 //!   mw, mh, camx, camy)`: every tile of a map that is visible from camera
 //!   (camx, camy) -- tile n (1-based) is the n-th tile-sized square of the
@@ -68,51 +69,11 @@ fn pix_fill(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
     if w <= 0 || h <= 0 {
         return ret(false);
     }
-    let (x0, y0) = (x.max(0), y.max(0));
-    let (x1, y1) = ((x + rw).min(w), (y + rh).min(h));
-    let ok = with_dst(i, a, |d| {
-        if (d.len() as i64) < w * h {
-            return;
-        }
-        for yy in y0..y1 {
-            let row = (yy * w) as usize;
-            for xx in x0..x1 {
-                d[row + xx as usize] = c;
-            }
-        }
-    });
+    let ok = with_dst(i, a, |d| crate::pixsimd::fill(d, w, h, x, y, rw, rh, c));
     ret(ok)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn blit(d: &mut [i32], dw: i64, dh: i64, s: &[i32], sw: i64, sh: i64, sx: i64, sy: i64, srw: i64, srh: i64, dx: i64, dy: i64, drw: i64, drh: i64, flags: i64) {
-    if srw <= 0 || srh <= 0 || drw <= 0 || drh <= 0 || (s.len() as i64) < sw * sh || (d.len() as i64) < dw * dh {
-        return;
-    }
-    let flip = flags & 1 != 0;
-    let keyed = flags & 2 != 0;
-    for y in dy.max(0)..(dy + drh).min(dh) {
-        let v = sy + (y - dy) * srh / drh;
-        if v < 0 || v >= sh {
-            continue;
-        }
-        for x in dx.max(0)..(dx + drw).min(dw) {
-            let mut u = (x - dx) * srw / drw;
-            if flip {
-                u = srw - 1 - u;
-            }
-            let u = sx + u;
-            if u < 0 || u >= sw {
-                continue;
-            }
-            let p = s[(v * sw + u) as usize];
-            if keyed && (p as u32) >> 24 == 0 {
-                continue;
-            }
-            d[(y * dw + x) as usize] = p;
-        }
-    }
-}
+use crate::pixsimd::blit;
 
 fn pix_blit(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
     let src = ints(i, a, 3);

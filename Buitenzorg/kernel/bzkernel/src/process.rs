@@ -22,6 +22,10 @@ struct App {
     grant: crate::perm::Grant,
     /// User-mode handlers for hardware faults (`bz_abi::fault_kind`), 0 = none.
     fault: [u64; 2],
+    /// Pages of its image + stack (heap pages are counted by the mmap arena).
+    image_pages: u64,
+    /// Started at (ms since kernel start).
+    started_ms: u64,
 }
 
 static APPS: Mutex<Vec<App>> = Mutex::new(Vec::new());
@@ -47,8 +51,22 @@ pub fn app_start(name: &str) -> u64 {
         args: String::new(),
         grant: crate::perm::Grant::system(),
         fault: [0; 2],
+        image_pages: 0,
+        started_ms: crate::arch::cpu::nanos() / 1_000_000,
     });
     pid
+}
+
+/// Record how many pages a program's image and stack took.
+pub fn set_image_pages(pid: u64, pages: u64) {
+    if let Some(a) = APPS.lock().iter_mut().find(|a| a.pid == pid) {
+        a.image_pages = pages;
+    }
+}
+
+/// Details of one program for `ps --raw`: (image + stack pages, started ms).
+pub fn app_details(pid: u64) -> Option<(u64, u64)> {
+    APPS.lock().iter().find(|a| a.pid == pid).map(|a| (a.image_pages, a.started_ms))
 }
 
 /// FAULT_HANDLER: program `pid` handles fault `kind` at user address

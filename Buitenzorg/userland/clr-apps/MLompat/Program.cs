@@ -243,6 +243,19 @@ public static class LompatApp
     public static Checks SelfTest()
     {
         var c = new Checks("Lompat Kodok");
+        {
+            // alpha blending (native: SSE2 / NEON rows), scaled 2x, against the managed formula
+            var cv = new Canvas2D(40, 20);
+            cv.Clear(0x203040);
+            var px = new int[16 * 4];
+            for (int i = 0; i < px.Length; i++) px[i] = (i * 16 << 24) | 0xF0C020;
+            cv.BlitBlend(new Sprite(16, 4, px), 0, 0, 16, 4, 3, 2, 32, 8);
+            bool same = true;
+            for (int x = 0; x < 32; x++)
+                for (int y = 0; y < 8; y++)
+                    same &= cv.Pixels[(y + 2) * 40 + x + 3] == Canvas2D.Blend(unchecked((int)0xFF203040), px[(y / 2) * 16 + x / 2]);
+            c.That(same && cv.At(0, 0) == 0x203040, "alpha blit matches the formula");
+        }
         var g = new LompatGame();
         Files.Delete(g.Save.Path);
         g = new LompatGame();

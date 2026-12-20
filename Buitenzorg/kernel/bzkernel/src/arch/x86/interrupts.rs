@@ -60,6 +60,22 @@ fn program_pit() {
     }
 }
 
+/// After an ACPI S3 wake-up: the 8259 and the PIT were reset. Program them as
+/// `init` did (the 8259 fully masked when the I/O APIC delivers the IRQs).
+pub fn resume_legacy() {
+    program_pit();
+    unsafe {
+        let mut pics = PICS.lock();
+        pics.initialize();
+        if crate::ioapic::active() {
+            pics.write_masks(0xFF, 0xFF);
+        } else {
+            let [m, s] = pics.read_masks();
+            pics.write_masks(m & !0b0000_0111, s & !0b0001_0000);
+        }
+    }
+}
+
 pub fn init() {
     program_pit();
     let idt = IDT.call_once(|| {

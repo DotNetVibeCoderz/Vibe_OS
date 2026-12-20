@@ -129,3 +129,35 @@ pub fn upgrade_to_32bpp(fb: &Framebuffer, devices: &[PciDevice]) -> Option<Frame
         format: PixelFormat::Bgr,
     })
 }
+
+/// The DISPI mode registers (ACPI S3): XRES, YRES, BPP, VIRT_WIDTH, X/Y
+/// offset, ENABLE. None = no Bochs/QEMU display.
+pub fn save() -> Option<[u16; 8]> {
+    if !(0xB0C0..=0xB0CF).contains(&read(REG_ID)) {
+        return None;
+    }
+    let misc = unsafe { Port::<u8>::new(0x3CC).read() } as u16; // VGA miscellaneous output
+    Some([read(REG_XRES), read(REG_YRES), read(REG_BPP), read(REG_VIRT_WIDTH), read(REG_X_OFFSET), read(REG_Y_OFFSET), read(REG_ENABLE), misc])
+}
+
+/// Set the saved mode again after the device was reset (the framebuffer
+/// memory -- and so its contents -- is the device's own, redrawn afterwards).
+pub fn restore(m: &[u16; 8]) -> bool {
+    if !(0xB0C0..=0xB0CF).contains(&read(REG_ID)) {
+        return false;
+    }
+    unsafe {
+        // the VGA side of the card was reset too: its misc output register,
+        // and the attribute controller's "palette address source" bit, without
+        // which the display stays blank whatever the DISPI mode
+        Port::<u8>::new(0x3C2).write(m[7] as u8);
+        Port::<u8>::new(0x3DA).read(); // attribute flip-flop to "index"
+        Port::<u8>::new(0x3C0).write(0x20);
+    }
+    write(REG_ENABLE, 0);
+    for (reg, v) in [(REG_BPP, m[2]), (REG_XRES, m[0]), (REG_YRES, m[1]), (REG_VIRT_WIDTH, m[3]), (REG_X_OFFSET, m[4]), (REG_Y_OFFSET, m[5])] {
+        write(reg, v);
+    }
+    write(REG_ENABLE, m[6] | LFB);
+    read(REG_XRES) == m[0] && read(REG_BPP) == m[2]
+}

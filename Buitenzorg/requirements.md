@@ -625,7 +625,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [x] Parser ACPI minimal (RSDP → FADT → PM1a_CNT; scan DSDT `\_S5`)
 - [x] Shutdown (ACPI + fallback QEMU/VBox) — *teruji QEMU power off*
 - [x] Restart (ACPI reset + kbd-controller + triple-fault)
-- [x] Sleep (light: blank + `hlt` sampai input) — *ACPI S3 belum*
+- [x] Sleep (light: blank + `hlt` sampai input) — *ACPI S3 (suspend-to-RAM) di PC sejak 2026-12-20: `suspend`, teruji di QEMU*
 - [x] CLI `shutdown/restart/sleep` + `bz power` · [x] power menu GUI + konfirmasi (Start menu + dialog Enter/Esc) · [ ] flush/save-state
 
 ### 🧰 App Framework & SDK (v0.8–0.9, v0.14)

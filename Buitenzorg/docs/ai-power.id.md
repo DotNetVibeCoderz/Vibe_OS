@@ -34,9 +34,24 @@ Shutdown / Restart / Sleep, via ACPI dengan fallback VM.
 - **Restart** — ACPI reset register (bila ada); fallback pulse reset
   keyboard-controller (`0x64 ← 0xFE`); triple-fault (null IDT + int3) upaya akhir.
 - **Sleep** — *light sleep*: blank framebuffer + `hlt` sampai ada input
-  mouse/keyboard (ACPI S3 suspend-to-RAM = backlog).
-- Shell: `shutdown`, `restart`/`reboot`, `sleep`; `bz power off|restart|sleep`;
-  `bz power` menampilkan status ACPI.
+  mouse/keyboard.
+- **Suspend ke RAM (ACPI S3, PC, 2026-12-20)** — `suspend` / `bz power suspend`
+  (`arch/x86/s3.rs`). Paket `\_S3_` DSDT memberi SLP_TYP, FADT memberi FACS.
+  CPU lain diparkir lewat IPI (masing-masing menyimpan konteks di handler
+  interupsi); tabel I/O APIC, header PCI dan Local APIC disimpan; waking vector
+  FACS menunjuk trampolin AP (0x8000), lalu CPU 0 menulis SLP_TYP | SLP_EN. Saat
+  bangun firmware menjalankan trampolin di mode real, masuk long mode dan
+  memulihkan register kontrol, MSR, GDT + TSS, IDT, XCR0 dan area FXSAVE (TSC
+  dilanjutkan, jadi jam monotonik tidak menghitung waktu tidur); lalu 8259,
+  PIT, I/O APIC, header PCI, controller PS/2 + mouse, blok READ MULTIPLE IDE,
+  mode layar Bochs dan codec AC'97 diprogram ulang, dan setiap AP dihidupkan
+  kembali ke handler tempat ia diparkir. Mesin dengan perangkat tanpa kode
+  resume (virtio, USB, AHCI/NVMe, kartu jaringan, HD Audio, GPU lain) ditolak
+  dan shell memakai sleep ringan. Teruji di QEMU i440fx + SeaBIOS dengan 1, 2
+  dan 4 CPU (smoke `[s3]`: `bz.test=s3`, monitor `system_wakeup` ->
+  `MILESTONE: ACPI S3 OK`); **belum dicoba di hardware**.
+- Shell: `shutdown`, `restart`/`reboot`, `sleep`, `suspend`; `bz power
+  off|restart|sleep|suspend`; `bz power` menampilkan status ACPI.
 
 > Untuk memverifikasi shutdown tanpa merusak boot normal: tambah `power::shutdown()`
 > sementara di akhir `nalar_demo`, boot, pastikan QEMU keluar sendiri, lalu hapus
@@ -45,7 +60,7 @@ Shutdown / Restart / Sleep, via ACPI dengan fallback VM.
 ## Berikutnya
 
 LLM skala produksi (GGUF/ONNX di GPU/NPU) + inference scheduler, CV/GenAI
-audio-video, download model nyata + sandbox, ACPI S3, power-menu GUI +
+audio-video, download model nyata + sandbox, resume S3 untuk perangkat lain (virtio, USB, NIC), power-menu GUI +
 konfirmasi, dan flush/save-state sebelum perubahan power.
 
 ---
