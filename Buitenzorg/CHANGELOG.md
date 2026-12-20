@@ -13,6 +13,15 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Laptop sound and graphics (Intel HD Audio + Gen9), 2026-12-20
+
+- HD Audio: headphone jack sensed every 250 ms; speakers off while plugged in, with a notification.
+- HD Audio: microphone choice prefers a built-in pin (the ALC256 digital array mic), then a plugged jack, then any.
+- `audio test` (shell): codec widget dump, tone, mixer stream, 3 s microphone recording with level and playback. Writes `/disk/AUDIOLOG.TXT` and `AUDIOREC.WAV`.
+- Piano: a synthesized piano voice (stretched harmonics, hammer attack, two-stage decay) mixed in the app and streamed in 20 ms pieces; chords overlap, keys no longer block. Notes are prerendered on a background thread; `--wav FILE` writes a demo.
+- Intel blitter presents wait while the scan line is inside the rows about to change (tear-free, `gpu tearfree|tearing`), with wait statistics in `gpu`; `gpu tear` is a visual test.
+- Checked in QEMU (intel-hda + hda-duplex, dsound: 10/10 with the host microphone). Not yet on the laptop.
+
 ### Remote desktop, service and I/O switches, startup apps (2026-12-20)
 
 #### Added

@@ -137,7 +137,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
-    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "antarmuka", "iface", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "audio", "suara", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "antarmuka", "iface", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
@@ -1370,6 +1370,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "saver" | "screensaver" => saver_cmd(args.first().copied()),
         "cursor" => cursor_cmd(args.first().copied()),
         "anim" => anim_cmd(args.first().copied()),
+        "audio" | "suara" if matches!(args.first().copied(), Some("test" | "uji")) => (crate::audiotest::run(), Effect::None),
         "tone" | "nada" => {
             // tone <Hz> <ms>: a sine tone on every audio output (sound card / jack / HDMI)
             let hz = args.first().and_then(|a| a.parse::<u32>().ok()).unwrap_or(440);
@@ -1537,6 +1538,9 @@ fn gpu_cmd(arg: Option<&str>) -> Vec<String> {
             Some("render") => crate::platform::pc::intel_render::self_test(),
             Some("on") => vec![format!("gpu: {}", intel_blt::enable_present())],
             Some("soft") => vec![format!("gpu: {}", intel_blt::soft_present())],
+            Some("tear") => intel_blt::tear_test(),
+            Some("tearfree") => vec![format!("gpu: {}", intel_blt::set_tearfree(true))],
+            Some("tearing") => vec![format!("gpu: {}", intel_blt::set_tearfree(false))],
             Some("soft-stats") => vec![format!("gpu soft: {} rectangles copied", intel_blt::soft_rects())],
             Some("cpu") | Some("off") => {
                 intel_blt::disable_present();

@@ -14,6 +14,15 @@
 //!    mapped into the GGTT -- what presenting the desktop would need.
 //! The squares stay on screen for 4 s, then the desktop is redrawn.
 //!
+//! Tear-free presents (untested on hardware): before a present's copies are
+//! queued, the CPU reads pipe A's scan line (PIPEDSL 0x70000) and, if the
+//! beam is inside the rows about to change, waits until it has passed them
+//! (at most one frame). The copy runs top to bottom ~10x faster than the
+//! beam, so once it starts ahead of or behind the beam it stays there: no
+//! torn frame, and on average half a band's scan-out time of waiting
+//! instead of a whole frame (as waiting for vblank would cost). Shell `gpu
+//! tearfree on|off`, `gpu tear` (a moving bar, without then with the wait).
+//!
 //! Memory: our pages are mapped into the GGTT at `BASE` (256 MiB, beyond the
 //! framebuffer and the CPU aperture); the CPU flushes its caches (`clflush`)
 //! over everything the GPU reads and before reading what the GPU wrote.
@@ -73,6 +82,13 @@ struct Blitter {
     rects: u64,
     present_us: u64,
     failure: Option<String>,
+    /// scan-line sync: total lines per frame (0 = the counter does not move)
+    vtotal: u32,
+    tearfree: bool,
+    sync_waits: u64,
+    sync_us: u64,
+    sync_max_us: u64,
+    present_max_us: u64,
 }
 
 // MMIO and DMA pages owned by this driver; used under BLT's lock only.
@@ -100,6 +116,12 @@ pub fn configure(regs: u64, gtt: u64, fb_ggtt: u32, pitch: u32, w: u32, h: u32) 
         rects: 0,
         present_us: 0,
         failure: None,
+        vtotal: 0,
+        tearfree: false,
+        sync_waits: 0,
+        sync_us: 0,
+        sync_max_us: 0,
+        present_max_us: 0,
     });
 }
 
@@ -141,6 +163,11 @@ fn present_blit(rects: &[(u32, u32, u32, u32)]) -> bool {
     let mut guard = BLT.lock();
     let Some(b) = guard.as_mut() else { return false };
     let t0 = now();
+    if b.tearfree && !rects.is_empty() {
+        let y0 = rects.iter().map(|r| r.1).min().unwrap_or(0);
+        let y1 = rects.iter().map(|r| r.1 + r.3).max().unwrap_or(0).min(b.h);
+        b.wait_beam(y0, y1);
+    }
     for chunk in rects.chunks(RECTS_PER_SUBMIT) {
         let mut cmds = [0u32; RECTS_PER_SUBMIT * 10];
         for (i, &(x, y, w, h)) in chunk.iter().enumerate() {
@@ -167,7 +194,9 @@ fn present_blit(rects: &[(u32, u32, u32, u32)]) -> bool {
     }
     b.presents += 1;
     b.rects += rects.len() as u64;
-    b.present_us += us_since(t0);
+    let us = us_since(t0);
+    b.present_us += us;
+    b.present_max_us = b.present_max_us.max(us);
     true
 }
 
@@ -196,6 +225,9 @@ pub fn enable_present() -> String {
             b.staging = Some(va as usize);
         }
         b.failure = None;
+        if b.vtotal == 0 {
+            b.probe_beam();
+        }
         crate::framebuffer::Accel {
             staging: b.staging.unwrap(),
             stride: b.pitch as usize / 4,
@@ -270,9 +302,115 @@ pub fn status() -> Vec<String> {
             String::new()
         }
     ));
+    out.push(if b.vtotal == 0 {
+        String::from("  tear-free: off (pipe A scan line not moving)")
+    } else {
+        format!(
+            "  tear-free: {} ({} lines per frame), {} waits, {} us average, {} us longest; longest present {} us",
+            if b.tearfree { "on" } else { "off" },
+            b.vtotal,
+            b.sync_waits,
+            b.sync_us / b.sync_waits.max(1),
+            b.sync_max_us,
+            b.present_max_us
+        )
+    });
     if let Some(f) = &b.failure {
         out.push(format!("  blitter failed: {}", f));
     }
+    out
+}
+
+/// Shell `gpu tearfree on|off`.
+pub fn set_tearfree(on: bool) -> String {
+    let mut guard = BLT.lock();
+    let Some(b) = guard.as_mut() else { return String::from("no Gen9 blitter") };
+    if b.vtotal == 0 {
+        b.probe_beam();
+    }
+    if b.vtotal == 0 {
+        return String::from("tear-free needs pipe A's scan line, which does not move");
+    }
+    b.tearfree = on;
+    format!("tear-free presents {}", if on { "on" } else { "off" })
+}
+
+/// Shell `gpu tear`: a white bar moving across the screen, presented through
+/// the blitter once per vblank -- 3 s without the scan-line wait, 3 s with
+/// it. A torn frame shows the bar broken into two offset pieces.
+pub fn tear_test() -> Vec<String> {
+    let (staging, w, h, stride, regs, had) = {
+        let guard = BLT.lock();
+        let Some(b) = guard.as_ref() else { return alloc::vec![String::from("gpu tear: no Gen9 blitter")] };
+        let Some(st) = b.staging else { return alloc::vec![String::from("gpu tear: the blitter is not presenting ('gpu on' first)")] };
+        if b.vtotal == 0 {
+            return alloc::vec![String::from("gpu tear: pipe A's scan line does not move")];
+        }
+        (st, b.w, b.h, b.pitch / 4, b.regs, b.tearfree)
+    };
+    crate::screensaver::set_showing(true); // keeps the compositor off the screen
+    let frame = || unsafe { read_volatile((regs + 0x70040) as *const u32) };
+    let mut out = Vec::new();
+    for (phase, sync) in [(0, false), (1, true)] {
+        if let Some(b) = BLT.lock().as_mut() {
+            b.tearfree = sync;
+            b.sync_waits = 0;
+            b.sync_us = 0;
+            b.sync_max_us = 0;
+        }
+        let t0 = now();
+        let mut frames = 0u32;
+        let mut missed = 0u32;
+        let mut last = frame();
+        while us_since(t0) < 3_000_000 {
+            let bar = (frames * 24) % w;
+            let px = staging as *mut u32;
+            for y in 0..h as usize {
+                let row = unsafe { px.add(y * stride as usize) };
+                let bg = if phase == 0 { 0x0020_1018 } else { 0x0010_2018 };
+                for x in 0..w as usize {
+                    let on = x as u32 >= bar && (x as u32) < bar + 48;
+                    unsafe { write_volatile(row.add(x), if on { 0x00F0_FFE0 } else { bg }) };
+                }
+            }
+            flush_cpu(staging, stride as usize * 4 * h as usize);
+            if !present_blit(&[(0, 0, w, h)]) {
+                out.push(String::from("gpu tear: the blitter failed"));
+                break;
+            }
+            frames += 1;
+            // once per vblank
+            let f = frame();
+            if f.wrapping_sub(last) > 1 {
+                missed += f.wrapping_sub(last) - 1;
+            }
+            let t1 = now();
+            while frame() == f && us_since(t1) < 40_000 {}
+            last = frame();
+        }
+        let secs_ms = us_since(t0) / 1000;
+        let guard = BLT.lock();
+        let (waits, avg, max) = guard.as_ref().map_or((0, 0, 0), |b| (b.sync_waits, b.sync_us / b.sync_waits.max(1), b.sync_max_us));
+        out.push(format!(
+            "gpu tear {}: {} frames in {} ms ({} fps), {} vblank(s) skipped, scan-line waits {} (avg {} us, max {} us)",
+            if sync { "with scan-line wait" } else { "without wait" },
+            frames,
+            secs_ms,
+            frames as u64 * 1000 / secs_ms.max(1),
+            missed,
+            waits,
+            avg,
+            max
+        ));
+    }
+    if let Some(b) = BLT.lock().as_mut() {
+        b.tearfree = had;
+    }
+    crate::screensaver::set_showing(false);
+    crate::framebuffer::forget_screen();
+    crate::wm::screen_overwritten();
+    crate::wm::present_now();
+    out.push(String::from("gpu tear: phase 1 may show the bar broken; phase 2 should not"));
     out
 }
 
@@ -300,6 +438,53 @@ impl Blitter {
     }
     fn wr(&self, o: u64, v: u32) {
         unsafe { write_volatile((self.regs + o) as *mut u32, v) }
+    }
+
+    fn scanline(&self) -> u32 {
+        self.rd(0x70000) & 0x1FFF
+    }
+
+    /// Does pipe A's scan line move? Records the frame's total lines and
+    /// turns tear-free presents on.
+    fn probe_beam(&mut self) {
+        // the panel's transcoder is EDP on a laptop, else transcoder A
+        let vt_reg = if self.rd(0x7F008) & (1 << 31) != 0 { 0x6F00C } else { 0x6000C };
+        let vtotal = ((self.rd(vt_reg) >> 16) & 0x1FFF) + 1;
+        let first = self.scanline();
+        let t0 = now();
+        let mut moved = false;
+        while us_since(t0) < 2_000 {
+            if self.scanline() != first {
+                moved = true;
+                break;
+            }
+        }
+        if moved && vtotal > self.h {
+            self.vtotal = vtotal;
+            self.tearfree = true;
+        }
+    }
+
+    /// Wait while the beam is inside rows `y0..y1` (with a few lines of
+    /// lead for the submission), at most ~one frame.
+    fn wait_beam(&mut self, y0: u32, y1: u32) {
+        let lo = y0.saturating_sub(6);
+        let t0 = now();
+        let mut waited = false;
+        loop {
+            let s = self.scanline();
+            if s < lo || s >= y1 || us_since(t0) > 20_000 {
+                break;
+            }
+            waited = true;
+            core::hint::spin_loop();
+        }
+        if waited {
+            let us = us_since(t0);
+            self.sync_waits += 1;
+            self.sync_us += us;
+            self.sync_max_us = self.sync_max_us.max(us);
+        }
     }
 
     fn map(&self, ggtt: u32, phys: u64) {

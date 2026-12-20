@@ -127,6 +127,25 @@ computer (with the **bios** image the stick's FAT partition opens normally; with
 the **uefi** image it is the ESP). If the machine stops with a **PANIC** screen,
 take a photo of it: the panic is not in that file.
 
+### Sound and graphics (Intel HD Audio, Intel Gen9 graphics)
+
+On a laptop such as the Dell Latitude 7290 (HD Audio 8086:9d71 + Realtek ALC256,
+UHD Graphics 620 8086:5917):
+
+1. **`audio test`** in the Terminal (about 10 s). It plays a 440 Hz tone, then a
+   two-second chord through the mixer. After a short beep it records **3 s from the
+   microphone**: speak then, and the recording plays back. Every step prints
+   OK/GAGAL. The codec's widget list goes to `/disk/AUDIOLOG.TXT` and the recording to
+   `/disk/AUDIOREC.WAV`.
+2. **Headphone:** plug one in. A notification says "Headphone terpasang" and the
+   speakers go quiet; pull it out and they come back.
+3. **Piano:** play chords. Notes are a synthesized piano voice mixed in the app, so
+   they overlap and decay.
+4. **`gpu`** shows `tear-free: on (N lines per frame)` when the scan line is read.
+5. **`gpu tear`** shows a white bar moving for 3 s without the scan-line wait, then
+   3 s with it. A torn frame shows the bar broken in two. Photograph the two result
+   lines. `gpu tearing` / `gpu tearfree` switch the wait off/on.
+
 ## 🧭 Compatibility & limitations
 
 | Area | Current support | Notes |

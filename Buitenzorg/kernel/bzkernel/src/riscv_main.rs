@@ -102,6 +102,7 @@ mod deploy;
 mod vault;
 mod remote;
 mod iface;
+mod audiotest;
 mod startup;
 mod logring;
 mod users;

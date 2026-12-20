@@ -865,3 +865,26 @@ pub fn is_playing() -> bool {
     let Some(d) = guard.as_ref() else { return false };
     inw(d.nabm + PO_SR) & SR_DCH == 0
 }
+
+/// What `audio test` reports about the card: the HD Audio codec's widgets,
+/// or one line for AC'97 / USB.
+pub fn report() -> alloc::vec::Vec<alloc::string::String> {
+    if super::hda::present() {
+        return super::hda::dump();
+    }
+    let mut out = alloc::vec::Vec::new();
+    if DEVICE.lock().is_some() {
+        out.push(alloc::string::String::from("AC'97 sound card"));
+    } else if usb_out() {
+        out.push(alloc::string::String::from("USB audio output"));
+    }
+    out
+}
+
+/// DMA positions of the output and input streams (HD Audio), else zeros.
+pub fn positions() -> (u32, u32) {
+    if super::hda::present() {
+        return super::hda::positions();
+    }
+    (0, 0)
+}

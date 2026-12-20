@@ -20,7 +20,15 @@
 //! stream descriptor (cyclic, `IN_PAGES` pages, 48 kHz 16-bit stereo).
 //! `capture_pump` copies the pages the link position has passed into the
 //! capture queue `audio.rs` shares with AC'97.
+//!
+//! Jacks: output pins with presence detect are sensed every 250 ms from
+//! `poll`; while a headphone is plugged in, the speaker pins' output is
+//! turned off (as every laptop does), and back on when it is pulled. The
+//! microphone preferred is a built-in one (a fixed pin, e.g. the Latitude
+//! 7290's Realtek ALC256 digital array mic), then a jack with something in
+//! it, then any connected one. `dump` lists the codec for `audio test`.
 
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::ptr::{read_volatile, write_volatile};
 use spin::Mutex;
@@ -83,6 +91,16 @@ struct Hda {
     rpage: usize,
     adc: u32,
     capturing: bool,
+    /// the audio function group, the output pins (nid, device: 0 line out,
+    /// 1 speaker, 2 headphone) and the microphone pin chosen
+    afg: u32,
+    outs: Vec<(u32, u32)>,
+    mic: u32,
+    mic_kind: &'static str,
+    /// a headphone is plugged in (speakers off); next jack check
+    hp_in: Option<bool>,
+    next_sense: u64,
+    jack_changes: u32,
 }
 
 // The registers and DMA pages belong to this driver instance.
@@ -196,8 +214,48 @@ impl Hda {
         false
     }
 
+    /// Presence detect of a pin: None when the pin cannot sense.
+    fn sense(&self, nid: u32) -> Option<bool> {
+        let caps = self.param(nid, 0x0C);
+        if caps & (1 << 2) == 0 {
+            return None;
+        }
+        if caps & (1 << 1) != 0 {
+            let _ = self.cmd(nid, 0x709 << 8); // trigger the impedance sense
+        }
+        self.cmd(nid, 0xF09 << 8).map(|v| v & (1 << 31) != 0)
+    }
+
+    /// Speakers off while a headphone is plugged in. Returns true on a change.
+    fn check_jacks(&mut self) -> bool {
+        let mut any_hp = false;
+        let mut plugged = false;
+        for &(nid, device) in &self.outs {
+            if device == 2 {
+                if let Some(p) = self.sense(nid) {
+                    any_hp = true;
+                    plugged |= p;
+                }
+            }
+        }
+        if !any_hp || self.hp_in == Some(plugged) {
+            return false;
+        }
+        let first = self.hp_in.is_none();
+        self.hp_in = Some(plugged);
+        for &(nid, device) in &self.outs {
+            if device == 1 {
+                let _ = self.cmd(nid, 0x707 << 8 | if plugged { 0 } else { 0x40 });
+            }
+        }
+        if !first {
+            self.jack_changes += 1;
+        }
+        true
+    }
+
     /// Set up every connected output pin. Returns how many play.
-    fn configure(&self, afg: u32) -> usize {
+    fn configure(&self, afg: u32, pins: &mut Vec<(u32, u32)>) -> usize {
         let _ = self.cmd(afg, 0x705 << 8); // D0
         let sub = self.param(afg, 0x04);
         let (start, count) = ((sub >> 16) & 0xFF, sub & 0xFF);
@@ -242,6 +300,7 @@ impl Hda {
                 path.len(),
                 dac
             );
+            pins.push((nid, device));
             outputs += 1;
         }
         for &dac in &dacs {
@@ -253,7 +312,9 @@ impl Hda {
 
     /// A path from `nid` (an ADC, mixer or selector) back to an input pin
     /// of `want` device type (10 = mic in, 8 = line in), depth first.
-    fn find_pin(&self, nid: u32, depth: u32, want: u32, path: &mut Vec<(u32, usize)>) -> bool {
+    /// `pass` 0 = only built-in (fixed) pins, 1 = jacks with something
+    /// plugged in, 2 = any connected pin.
+    fn find_pin(&self, nid: u32, depth: u32, want: u32, pass: u32, path: &mut Vec<(u32, usize)>) -> bool {
         if depth > 5 {
             return false;
         }
@@ -262,7 +323,13 @@ impl Hda {
                 W_PIN => {
                     let caps = self.param(c, 0x0C);
                     let config = self.cmd(c, 0xF1C << 8).unwrap_or(0);
-                    if caps & (1 << 5) != 0 && (config >> 20) & 0xF == want && config >> 30 != 1 {
+                    let conn = config >> 30;
+                    let fits = match pass {
+                        0 => conn >= 2,
+                        1 => conn == 0 && self.sense(c) == Some(true),
+                        _ => conn != 1,
+                    };
+                    if caps & (1 << 5) != 0 && (config >> 20) & 0xF == want && fits {
                         path.push((nid, i));
                         path.push((c, 0));
                         return true;
@@ -270,7 +337,7 @@ impl Hda {
                 }
                 W_MIXER | W_SELECTOR => {
                     path.push((nid, i));
-                    if self.find_pin(c, depth + 1, want, path) {
+                    if self.find_pin(c, depth + 1, want, pass, path) {
                         return true;
                     }
                     path.pop();
@@ -281,17 +348,17 @@ impl Hda {
         false
     }
 
-    /// Set up an ADC fed by a microphone (else line in). Returns the ADC.
-    fn configure_input(&self, afg: u32) -> u32 {
+    /// Set up an ADC fed by a microphone (else line in): (ADC, pin, kind).
+    fn configure_input(&self, afg: u32) -> (u32, u32, &'static str) {
         let sub = self.param(afg, 0x04);
         let (start, count) = ((sub >> 16) & 0xFF, sub & 0xFF);
-        for want in [0xA, 0x8] {
+        for (want, pass) in [(0xA, 0), (0xA, 1), (0xA, 2), (0x8, 2)] {
             for adc in start..start + count {
                 if self.widget_type(adc) != W_INPUT {
                     continue;
                 }
                 let mut path = Vec::new();
-                if !self.find_pin(adc, 0, want, &mut path) {
+                if !self.find_pin(adc, 0, want, pass, &mut path) {
                     continue;
                 }
                 for &(node, input) in &path {
@@ -316,17 +383,75 @@ impl Hda {
                 self.unmute(pin, false, 0); // a pin's input amplifier (boost), if it has one
                 let _ = self.cmd(adc, 0x706 << 8 | IN_TAG << 4);
                 let _ = self.cmd(adc, 0x2 << 16 | FORMAT as u32);
-                crate::println!(
-                    "[hda] input: {} pin {:#04x} via {} widget(s) to ADC {:#04x}",
-                    if want == 0xA { "microphone" } else { "line in" },
-                    pin,
-                    path.len(),
-                    adc
-                );
-                return adc;
+                let kind = match (want, pass) {
+                    (0xA, 0) => "built-in microphone",
+                    (0xA, 1) => "microphone jack",
+                    (0xA, _) => "microphone",
+                    _ => "line in",
+                };
+                crate::println!("[hda] input: {} pin {:#04x} via {} widget(s) to ADC {:#04x}", kind, pin, path.len(), adc);
+                return (adc, pin, kind);
             }
         }
-        0
+        (0, 0, "none")
+    }
+
+    /// Every widget of the audio function group, for `audio test`.
+    fn dump(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let vendor = self.param(0, 0x00);
+        let subsys = self.cmd(self.afg, 0xF20 << 8).unwrap_or(0);
+        out.push(alloc::format!(
+            "codec {} {:04x}:{:04x} rev {:#x}, subsystem {:08x}, AFG {:#04x}",
+            self.codec,
+            vendor >> 16,
+            vendor & 0xFFFF,
+            self.param(0, 0x02),
+            subsys,
+            self.afg
+        ));
+        let sub = self.param(self.afg, 0x04);
+        let (start, count) = ((sub >> 16) & 0xFF, sub & 0xFF);
+        const KIND: [&str; 8] = ["DAC", "ADC", "mixer", "selector", "pin", "power", "volume", "beep"];
+        for nid in start..start + count {
+            let caps = self.param(nid, 0x09);
+            let t = (caps >> 20) & 0xF;
+            let mut line = alloc::format!(
+                "  {:#04x} {:<8} caps {:08x}",
+                nid,
+                KIND.get(t as usize).copied().unwrap_or("other"),
+                caps
+            );
+            if t == W_PIN {
+                let config = self.cmd(nid, 0xF1C << 8).unwrap_or(0);
+                let ctl = self.cmd(nid, 0xF07 << 8).unwrap_or(0);
+                const DEV: [&str; 16] = [
+                    "line out", "speaker", "headphone", "cd", "spdif out", "digital out", "modem line", "modem handset", "line in", "aux",
+                    "mic in", "telephony", "spdif in", "digital in", "reserved", "other",
+                ];
+                const CONN: [&str; 4] = ["jack", "none", "fixed", "both"];
+                line += &alloc::format!(
+                    " pin {:08x} ({} {}) pincaps {:08x} ctl {:#04x}",
+                    config,
+                    CONN[(config >> 30) as usize],
+                    DEV[((config >> 20) & 0xF) as usize],
+                    self.param(nid, 0x0C),
+                    ctl
+                );
+                if let Some(p) = self.sense(nid) {
+                    line += if p { " PLUGGED" } else { " empty" };
+                }
+            }
+            let conns = self.connections(nid);
+            if !conns.is_empty() {
+                line += " <-";
+                for c in conns {
+                    line += &alloc::format!(" {:#04x}", c);
+                }
+            }
+            out.push(line);
+        }
+        out
     }
 
     fn reset_stream(&self, sd: usize) {
@@ -402,6 +527,13 @@ fn bring_up(dev: &PciDevice) -> Result<Hda, &'static str> {
         rpage: 0,
         adc: 0,
         capturing: false,
+        afg: 0,
+        outs: Vec::new(),
+        mic: 0,
+        mic_kind: "none",
+        hp_in: None,
+        next_sense: 0,
+        jack_changes: 0,
     };
     // controller reset: CRST low, then high
     h.w32(GCTL, h.r32(GCTL) & !1);
@@ -455,10 +587,19 @@ fn bring_up(dev: &PciDevice) -> Result<Hda, &'static str> {
         for nid in ((sub >> 16) & 0xFF)..((sub >> 16) & 0xFF) + (sub & 0xFF) {
             if h.param(nid, 0x05) & 0xFF == 0x01 {
                 crate::println!("[hda] codec {} ({:04x}:{:04x}): audio function group {:#04x}", cad, vendor >> 16, vendor & 0xFFFF, nid);
-                h.outputs = h.configure(nid);
+                let mut pins = Vec::new();
+                h.outputs = h.configure(nid, &mut pins);
                 if h.outputs > 0 {
+                    h.afg = nid;
+                    h.outs = pins;
                     if iss > 0 {
-                        h.adc = h.configure_input(nid);
+                        let (adc, pin, kind) = h.configure_input(nid);
+                        h.adc = adc;
+                        h.mic = pin;
+                        h.mic_kind = kind;
+                    }
+                    if h.check_jacks() {
+                        crate::println!("[hda] headphone {}", if h.hp_in == Some(true) { "plugged in: speakers off" } else { "jack empty: speakers on" });
                     }
                     break;
                 }
@@ -624,15 +765,60 @@ pub fn is_playing() -> bool {
     DEVICE.lock().as_ref().is_some_and(|h| h.running)
 }
 
-/// Stop the stream once its sound is over (called by the desktop loop).
+/// Stop the stream once its sound is over, and watch the jacks (called by
+/// the desktop loop).
 pub fn poll() {
     if let Some(mut g) = DEVICE.try_lock() {
         if let Some(h) = g.as_mut() {
-            if h.running && !h.streaming && crate::arch::cpu::timestamp() > h.stop_at {
+            let now = crate::arch::cpu::timestamp();
+            if h.running && !h.streaming && now > h.stop_at {
                 h.stop();
+            }
+            if now > h.next_sense {
+                h.next_sense = now + crate::arch::cpu::counter_hz().max(1) / 4;
+                if h.check_jacks() {
+                    let plugged = h.hp_in == Some(true);
+                    drop(g);
+                    crate::println!("[hda] headphone {}", if plugged { "plugged in: speakers off" } else { "pulled out: speakers on" });
+                    crate::notify::post(
+                        "Suara",
+                        if plugged { "Headphone terpasang" } else { "Headphone dilepas" },
+                        if plugged { "Suara lewat headphone, speaker dimatikan." } else { "Suara kembali lewat speaker." },
+                    );
+                }
             }
         }
     }
+}
+
+/// The codec's widgets and the driver's choices, for `audio test`.
+pub fn dump() -> Vec<String> {
+    let g = DEVICE.lock();
+    let Some(h) = g.as_ref() else { return Vec::new() };
+    let mut out = Vec::new();
+    out.push(alloc::format!(
+        "HD Audio: {} output pin(s) {:?}, microphone: {} {:#04x} -> ADC {:#04x}, headphone: {}, jack changes {}",
+        h.outs.len(),
+        h.outs.iter().map(|(n, d)| alloc::format!("{:#04x}={}", n, ["line", "speaker", "headphone"][*d as usize])).collect::<Vec<_>>(),
+        h.mic_kind,
+        h.mic,
+        h.adc,
+        match h.hp_in {
+            None => "no sense",
+            Some(true) => "plugged",
+            Some(false) => "empty",
+        },
+        h.jack_changes
+    ));
+    out.extend(h.dump());
+    out
+}
+
+/// Link positions of the output and input streams (DMA moving?).
+pub fn positions() -> (u32, u32) {
+    let g = DEVICE.lock();
+    let Some(h) = g.as_ref() else { return (0, 0) };
+    (h.r32(h.sd + SD_LPIB), if h.isd != 0 { h.r32(h.isd + SD_LPIB) } else { 0 })
 }
 
 /// Play a tone (`gen` writes `frames` stereo frames into a page and returns

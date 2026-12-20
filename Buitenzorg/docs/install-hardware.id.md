@@ -123,6 +123,25 @@ lain (dengan image **bios**, partisi FAT flash disk terbuka biasa; dengan image 
 itu partisi ESP). Bila mesin berhenti dengan layar **PANIC**, foto layarnya: panic tidak
 masuk ke berkas itu.
 
+### Suara dan grafik (Intel HD Audio, grafis Intel Gen9)
+
+Di laptop seperti Dell Latitude 7290 (HD Audio 8086:9d71 + Realtek ALC256,
+UHD Graphics 620 8086:5917):
+
+1. **`audio test`** di Terminal (sekitar 10 detik). Pertama terdengar nada 440 Hz, lalu
+   akor dua detik lewat mixer. Setelah bunyi bip pendek, mikrofon merekam **3 detik**:
+   bicaralah saat itu, lalu rekamannya diputar ulang. Tiap langkah menulis OK/GAGAL.
+   Daftar widget codec masuk ke `/disk/AUDIOLOG.TXT` dan rekamannya ke `/disk/AUDIOREC.WAV`.
+2. **Headphone:** colokkan. Muncul notifikasi "Headphone terpasang" dan speaker diam.
+   Cabut, speaker berbunyi lagi.
+3. **Piano:** mainkan akor. Not dibuat dengan sintesis suara piano yang dicampur di app,
+   jadi nada bisa bertumpuk dan meluruh.
+4. **`gpu`** menampilkan `tear-free: on (N lines per frame)` bila scan line terbaca.
+5. **`gpu tear`** menampilkan batang putih yang bergerak 3 detik tanpa menunggu scan
+   line, lalu 3 detik dengan menunggu. Frame yang robek terlihat sebagai batang yang
+   terbelah dua. Foto dua baris hasilnya. `gpu tearing` / `gpu tearfree` mematikan /
+   menyalakan penantian itu.
+
 ## 🧭 Kompatibilitas & batasan
 
 | Bidang | Dukungan saat ini | Catatan |

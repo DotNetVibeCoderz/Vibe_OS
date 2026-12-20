@@ -178,3 +178,13 @@ pub fn play_pcm(src: u64, len: u64) -> bool {
         false
     }
 }
+
+/// What `audio test` reports about the output (no codec dump here).
+pub fn report() -> alloc::vec::Vec<alloc::string::String> {
+    alloc::vec![alloc::string::String::from(if can_stream() { "board audio (virtio-snd or the Pi's jack/HDMI)" } else { "no streaming audio device" })]
+}
+
+/// DMA positions (only HD Audio reports them).
+pub fn positions() -> (u32, u32) {
+    (0, 0)
+}
