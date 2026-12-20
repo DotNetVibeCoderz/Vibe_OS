@@ -14,6 +14,8 @@ using Packages = Buitenzorg.App.Packages;
 using RemoveResult = Buitenzorg.App.RemoveResult;
 using AppFiles = Buitenzorg.App.Files;
 using Buitenzorg.Text;
+using Buitenzorg.AI;
+using SecretVault = Buitenzorg.Security.SecretVault;
 using Buitenzorg.Net;
 using System.Text;
 
@@ -66,6 +68,13 @@ public static class SettingsApp
         public ToggleSwitch Animations = null!, Cursor = null!;
         public ComboBox Resolution = null!, Scale = null!, Icons = null!;
         public TextBlock DelayText = null!, SoundStatus = null!;
+        // AI
+        public ListBox AiProviders = null!;
+        public TextBox AiName = null!, AiEndpoint = null!, AiModel = null!, AiLabel = null!, AiKey = null!, AiOptions = null!, AiKeyName = null!;
+        public ComboBox AiKind = null!;
+        public TextBlock AiProvStatus = null!, AiKeyState = null!;
+        public Button AiSave = null!, AiRemove = null!, AiNew = null!;
+        public Action ReloadAi = null!;
         // Aplikasi
         public ListBox Apps = null!;
         public TextBlock AppStatus = null!, AppDetail = null!;
@@ -449,6 +458,132 @@ public static class SettingsApp
             parts.Apps, parts.AppDetail, buttons, parts.AppStatus);
     }
 
+    /// <summary>AI: the cloud AI services apps may use (Buitenzorg.AI). Settings go to
+    /// /disk/AIPROV.CFG; an API key goes to the OS secret vault -- typed into a
+    /// password box, stored encrypted, shown afterwards only as its last four
+    /// characters, never read back into this page.</summary>
+    static Control AiPage(Parts parts)
+    {
+        var items = new ObservableCollection<AiProvider>();
+        parts.AiProviders = new ListBox { ItemsSource = items, Height = 170 };
+        parts.AiProviders.ItemTemplate = o =>
+        {
+            var a = (AiProvider)o;
+            var row = new DockPanel();
+            string state = a.IsLocal ? "di perangkat" : a.MaskedKey ?? "belum ada kunci";
+            row.Children.Add(new TextBlock(state) { VerticalAlignment = VerticalAlignment.Center }.WithClass("faint").DockTo(Dock.Right));
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock(a.ToString()).WithClass("strong"));
+            text.Children.Add(new TextBlock(KindText(a.Kind) + " · " + a.Where + (a.Model.Length > 0 ? " · " + a.Model : "")).WithClass("faint"));
+            row.Children.Add(text);
+            return row;
+        };
+        var kinds = new List<object>();
+        foreach (var k in Buitenzorg.AI.AiProviders.Kinds) kinds.Add(k.Text);
+        parts.AiKind = new ComboBox(kinds, 0) { Width = 300 };
+        parts.AiName = new TextBox { Watermark = "nama singkat, mis. azure-gpt", Width = 300 };
+        parts.AiLabel = new TextBox { Watermark = "nama tampilan, mis. Azure OpenAI gpt-5-mini", Width = 300 };
+        parts.AiEndpoint = new TextBox { Watermark = "https://... (kosong untuk Replicate / ElevenLabs / Anthropic)", Width = 300 };
+        parts.AiModel = new TextBox { Watermark = "model atau nama deployment", Width = 300 };
+        parts.AiKeyName = new TextBox { Watermark = "kosong = kunci sendiri; mis. replicate = berbagi kunci", Width = 300 };
+        parts.AiOptions = new TextBox { Watermark = "opsional, mis. workspace=... atau voice=...", Width = 300 };
+        parts.AiKey = new TextBox { Watermark = "tempel kunci API (tidak akan ditampilkan lagi)", PasswordChar = '\u2022', Width = 300 };
+        parts.AiKeyState = new TextBlock("").WithClass("faint");
+        parts.AiProvStatus = new TextBlock("Kunci API disimpan terenkripsi di brankas sistem. Aplikasi hanya bisa memakainya dengan izin ai.cloud; kunci tidak pernah ditampilkan atau dicatat.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint");
+        AiProvider? Selected() => parts.AiProviders.SelectedItem as AiProvider;
+        void Fill()
+        {
+            var a = Selected();
+            bool editable = a == null || !a.IsLocal;
+            parts.AiName.Text = a?.Name ?? "";
+            parts.AiLabel.Text = a?.Label ?? "";
+            parts.AiEndpoint.Text = a?.Endpoint ?? "";
+            parts.AiModel.Text = a?.Model ?? "";
+            parts.AiKeyName.Text = a?.KeyName ?? "";
+            parts.AiOptions.Text = a?.Options ?? "";
+            parts.AiKey.Text = "";
+            int ki = 0;
+            for (int i = 0; i < Buitenzorg.AI.AiProviders.Kinds.Length; i++) if (a != null && Buitenzorg.AI.AiProviders.Kinds[i].Kind == a.Kind) ki = i;
+            parts.AiKind.SelectedIndex = ki;
+            foreach (var c in new Control[] { parts.AiName, parts.AiLabel, parts.AiEndpoint, parts.AiModel, parts.AiKeyName, parts.AiOptions, parts.AiKey, parts.AiKind, parts.AiSave })
+                c.IsEnabled = editable;
+            parts.AiRemove.IsEnabled = a != null && !a.IsLocal;
+            parts.AiKeyState.Text = a == null ? "Penyedia baru." : a.IsLocal ? "Berjalan di perangkat ini; tidak butuh kunci." : a.MaskedKey != null ? "Kunci tersimpan: " + a.MaskedKey + ". Isi kolom kunci hanya untuk menggantinya." : "Belum ada kunci.";
+        }
+        void Reload(string? select = null)
+        {
+            items.ResetWith(Buitenzorg.AI.AiProviders.All());
+            parts.AiProviders.SelectedIndex = -1;
+            for (int i = 0; i < items.Count; i++) if (items[i].Name == select) parts.AiProviders.SelectedIndex = i;
+            Fill();
+        }
+        parts.ReloadAi = () => Reload(Selected()?.Name);
+        void Save()
+        {
+            string name = parts.AiName.Text.Trim().ToLowerInvariant();
+            if (!Buitenzorg.AI.AiProviders.ValidName(name) || name.StartsWith("lokal")) { parts.AiProvStatus.Text = "Nama hanya huruf, angka, dan '-', maksimal 32, dan tidak boleh diawali 'lokal'."; return; }
+            var p = new AiProvider
+            {
+                Name = name,
+                Kind = Buitenzorg.AI.AiProviders.Kinds[Math.Max(0, parts.AiKind.SelectedIndex)].Kind,
+                Endpoint = parts.AiEndpoint.Text.Trim(),
+                Model = parts.AiModel.Text.Trim(),
+                Label = parts.AiLabel.Text.Trim(),
+                KeyName = parts.AiKeyName.Text.Trim().ToLowerInvariant(),
+                Options = parts.AiOptions.Text.Trim(),
+            };
+            if ((p.Kind == "openai" || p.Kind == "mai-image" || p.Kind == "ms-decision") && !p.Endpoint.StartsWith("https://"))
+            { parts.AiProvStatus.Text = "Jenis ini butuh alamat https:// dari layanannya."; return; }
+            bool ok = Buitenzorg.AI.AiProviders.Save(p);
+            string key = parts.AiKey.Text;
+            parts.AiKey.Text = "";
+            bool keyOk = key.Trim().Length == 0 || Buitenzorg.AI.AiProviders.SetKey(p, key);
+            key = "";
+            parts.AiProvStatus.Text = !ok ? "Tidak bisa menyimpan /disk/AIPROV.CFG." : !keyOk ? "Pengaturan disimpan, tetapi brankas menolak kuncinya." : p + " disimpan.";
+            Reload(p.Name);
+        }
+        parts.AiSave = new Button("Simpan", _ => Save()) { Tag = "Simpan AI" }.WithClass("accent");
+        parts.AiRemove = new Button("Hapus", _ =>
+        {
+            if (Selected() is not AiProvider a || a.IsLocal) return;
+            bool ok = Buitenzorg.AI.AiProviders.Remove(a.Name);
+            parts.AiProvStatus.Text = ok ? a + " dihapus beserta kuncinya." : "Tidak bisa menghapus " + a + ".";
+            Reload();
+        }) { Margin = new Thickness(6, 0, 0, 0), Tag = "Hapus AI" };
+        parts.AiNew = new Button("Baru", _ => { parts.AiProviders.SelectedIndex = -1; Fill(); }) { Margin = new Thickness(6, 0, 0, 0) }.WithClass("subtle");
+        parts.AiProviders.SelectionChanged += _ => Fill();
+        Reload();
+        var form = new Grid { ColumnDefinitions = "Auto,*", RowDefinitions = "Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto", ColumnSpacing = 12, RowSpacing = 6 };
+        string[] labels = { "Jenis", "Nama", "Tampilan", "Alamat", "Model", "Kunci API", "Kunci bersama", "Opsi" };
+        Control[] fields = { parts.AiKind, parts.AiName, parts.AiLabel, parts.AiEndpoint, parts.AiModel, parts.AiKey, parts.AiKeyName, parts.AiOptions };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            form.Children.Add(new TextBlock(labels[i]) { VerticalAlignment = VerticalAlignment.Center }.Row(i).Col(0));
+            form.Children.Add(fields[i].Row(i).Col(1));
+        }
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        buttons.Children.Add(parts.AiSave);
+        buttons.Children.Add(parts.AiRemove);
+        buttons.Children.Add(parts.AiNew);
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(parts.AiProviders);
+        body.Children.Add(parts.AiKeyState);
+        body.Children.Add(form);
+        body.Children.Add(buttons);
+        body.Children.Add(parts.AiProvStatus);
+        return Page("AI", "Layanan AI yang boleh dipakai aplikasi (Galeri GenAI, dan aplikasi lain lewat Buitenzorg.AI). Model lokal selalu ada.",
+            new ScrollViewer { Content = body, Height = 380 });
+    }
+
+    static string KindText(string kind)
+    {
+        if (kind == "lokal") return "obrolan lokal";
+        if (kind == "lokal-gambar") return "gambar lokal";
+        if (kind == "lokal-musik") return "musik lokal";
+        foreach (var k in Buitenzorg.AI.AiProviders.Kinds) if (k.Kind == kind) return k.Text;
+        return kind;
+    }
+
     /// <summary>Perangkat: the device profile, the on-screen keyboard and the shell
     /// (automatic from the profile, or one package chosen by hand).</summary>
     static StackPanel DevicePage(Parts parts)
@@ -641,6 +776,7 @@ public static class SettingsApp
 
         var users = UsersPage(w, parts);
         var appsPage = AppsPage(w, parts);
+        var aiPage = AiPage(parts);
         var fonts = FontsPage(parts);
         // Jaringan: the same panel as the Jaringan app (tray network icon)
         parts.Network = new MJaring.NetworkPanel(headless);
@@ -657,6 +793,7 @@ public static class SettingsApp
             ("Jaringan", IconKind.Refresh, network),
             ("Perangkat", IconKind.Grid, device),
             ("Aplikasi", IconKind.Folder, appsPage),
+            ("AI", IconKind.Cpu, aiPage),
         };
         var host = new Border { Padding = new Thickness(16, 0, 0, 0) };
         var nav = new ListBox { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(6), Width = 168 };
@@ -704,6 +841,7 @@ public static class SettingsApp
             if (l.SelectedIndex < 0) return;
             host.Child = pages[l.SelectedIndex].Item3;
             if (pages[l.SelectedIndex].Item1 == "Aplikasi") parts.ReloadApps();
+            if (pages[l.SelectedIndex].Item1 == "AI") parts.ReloadAi();
             if (compact && !showingPage) { showingPage = true; Arrange(); }
         };
         nav.SelectedIndex = 0;
@@ -864,6 +1002,7 @@ public static class SettingsApp
         var dev = Buitenzorg.App.DeviceInfo.Current;
         c.That(dev.Width > 0 && dev.Height > 0 && dev.Brightness >= 5, "device: " + dev.ClassName + " " + dev.Width + "x" + dev.Height + (dev.HasBattery ? ", battery " + dev.Battery + " %" : ", mains power"));
         AppsTest(c, w, p);
+        AiTest(c, w, p);
         return c;
     }
 
@@ -873,6 +1012,43 @@ public static class SettingsApp
     /// list, PKGS.CFG, /disk and APPDATA. System apps refuse; on the device a
     /// preloaded app leaves the search when removed and comes back when
     /// installed again.</summary>
+    /// <summary>The AI page: add a provider with a key, see it masked, remove it (key too).
+    /// Restores AIPROV.CFG; touches only its own vault entry.</summary>
+    static void AiTest(Checks c, Window w, Parts p)
+    {
+        string before = "";
+        try { before = AppFiles.ReadAllText(Buitenzorg.AI.AiProviders.ConfigFile); } catch (Exception) { }
+        int page = -1;
+        for (int i = 0; i < p.Nav.ItemCount; i++) if ((p.Nav.Items[i] as string) == "AI") page = i;
+        p.Nav.SelectedIndex = page;
+        w.UpdateLayout();
+        c.That(page >= 0 && p.AiProviders.ItemCount >= 3, "AI page lists the providers (" + p.AiProviders.ItemCount + ", the three local ones first)");
+        p.AiProviders.SelectedIndex = 0;
+        c.That(!p.AiName.IsEnabled && !p.AiRemove.IsEnabled, "a local provider cannot be edited or removed");
+        p.AiNew.BringIntoView(); w.UpdateLayout();
+        p.AiNew.PerformClick();
+        p.AiKind.SelectedIndex = 0;
+        p.AiName.Text = "uji-pengaturan";
+        p.AiLabel.Text = "Uji Pengaturan";
+        p.AiEndpoint.Text = "https://contoh.invalid/v1";
+        p.AiModel.Text = "model-uji";
+        p.AiKey.Text = "kunci-rahasia-uji-1234";
+        p.AiSave.BringIntoView(); w.UpdateLayout();
+        p.AiSave.PerformClick();
+        w.UpdateLayout();
+        var saved = Buitenzorg.AI.AiProviders.Find("uji-pengaturan");
+        c.That(saved != null && saved.Model == "model-uji" && p.AiKey.Text.Length == 0, "a provider is saved and the key box is emptied: " + p.AiProvStatus.Text);
+        string? masked = saved?.MaskedKey;
+        c.That(masked != null && masked.EndsWith("1234") && !masked.Contains("rahasia"), "the key shows only masked: " + masked);
+        c.That(p.AiKeyState.Text.Contains("1234") && !p.AiKeyState.Text.Contains("rahasia"), "the page never shows the key itself");
+        w.RenderFrame();
+        p.AiRemove.BringIntoView(); w.UpdateLayout();
+        p.AiRemove.PerformClick();
+        w.UpdateLayout();
+        c.That(Buitenzorg.AI.AiProviders.Find("uji-pengaturan") == null && SecretVault.Masked("ai/uji-pengaturan") == null, "Hapus removes the provider and its key");
+        if (before.Length > 0) AppFiles.WriteAllText(Buitenzorg.AI.AiProviders.ConfigFile, before);
+    }
+
     static void AppsTest(Checks c, Window w, Parts p)
     {
         bool device = Buitenzorg.App.Shell.IsAvailable;
@@ -1052,6 +1228,10 @@ public static class Program
         // --page N opens another page (0 Tampilan, 1 Fon, ...)
         int pi = Array.IndexOf(args, "--page");
         if (pi >= 0 && pi + 1 < args.Length && int.TryParse(args[pi + 1], out int page)) parts.Nav.SelectedIndex = page;
+        int ai = Array.IndexOf(args, "--ai");
+        if (ai >= 0 && ai + 1 < args.Length)
+            for (int i = 0; i < parts.AiProviders.ItemCount; i++)
+                if ((parts.AiProviders.Items[i] as AiProvider)?.Name == args[ai + 1]) { parts.AiProviders.SelectedIndex = i; }
         app.Run(w);
         return 0;
     }

@@ -481,6 +481,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::PKG_SET => sys_pkg_set(a0, a1, a2),
         sysno::FS_LIST => sys_fs_list(a0, a1, a2),
         sysno::FS_LIST_LONG => sys_fs_list_long(a0, a1, a2),
+        sysno::SECRET_OP => sys_secret_op(a0, a1, a2),
         sysno::FS_READ => sys_fs_read(a0, a1, a2),
         sysno::FS_READ_AT => sys_fs_read_at(a0, a1, a2),
         sysno::FONT_OP => sys_font_op(a0, a1, a2),
@@ -519,6 +520,61 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
 /// FS_LIST_LONG: the entries of a folder with their whole names (UTF-8),
 /// packed as `u16 length | u8 flags (1 = folder) | name` records. Returns the
 /// size of the whole listing; the buffer holds it only when that fits.
+/// SECRET_OP: the secret vault (`vault.rs`). The permission gate
+/// (`perm::needed`) already asked for `system` (SET / DELETE) or `ai.cloud`
+/// (GET); here a package is kept to names starting with `ai/`.
+fn sys_secret_op(a0: u64, name_ptr: u64, a2: u64) -> u64 {
+    use bz_abi::secret_op as o;
+    let op = a0 & 0xFF;
+    let cap = a0 >> 8;
+    let copy_out = |text: &str| -> u64 {
+        let b = text.as_bytes();
+        if cap > 0 && b.len() as u64 <= cap {
+            let dst = a2 as *mut u8;
+            for (i, &c) in b.iter().enumerate() {
+                unsafe { core::ptr::write_volatile(dst.add(i), c) };
+            }
+        }
+        b.len() as u64
+    };
+    if matches!(op, o::GET | o::LIST | o::MASKED) && (cap > 64 * 1024 || (cap > 0 && !user_write(a2, cap))) {
+        return syserr::INVAL;
+    }
+    let me = if from_user() { crate::task::current_space().id } else { 0 };
+    let package = me != 0 && !crate::process::grant(me).pkg.is_empty();
+    if op == o::LIST {
+        let names: alloc::vec::Vec<alloc::string::String> =
+            crate::vault::names().into_iter().filter(|n| !package || n.starts_with("ai/")).collect();
+        return copy_out(&names.join("\n"));
+    }
+    let Some(name) = read_user_text(name_ptr, bz_abi::secret_op::MAX_NAME as u64 + 1) else { return syserr::INVAL };
+    if package && !name.starts_with("ai/") {
+        return syserr::DENIED;
+    }
+    match op {
+        o::GET => match crate::vault::get(&name) {
+            Some(v) => copy_out(&v),
+            None => syserr::INVAL,
+        },
+        o::MASKED => match crate::vault::masked(&name) {
+            Some(v) => copy_out(&v),
+            None => syserr::INVAL,
+        },
+        o::SET => {
+            let Some(v) = read_user_text(a2, bz_abi::secret_op::MAX_VALUE as u64 + 1) else { return syserr::INVAL };
+            match crate::vault::set(&name, &v) {
+                Ok(()) => 0,
+                Err(_) => syserr::INVAL,
+            }
+        }
+        o::DELETE => match crate::vault::delete(&name) {
+            Ok(true) => 0,
+            _ => syserr::INVAL,
+        },
+        _ => syserr::INVAL,
+    }
+}
+
 fn sys_fs_list_long(path_ptr: u64, buf_ptr: u64, cap: u64) -> u64 {
     if cap > 16 << 20 || (cap > 0 && !user_write(buf_ptr, cap)) {
         return syserr::INVAL;

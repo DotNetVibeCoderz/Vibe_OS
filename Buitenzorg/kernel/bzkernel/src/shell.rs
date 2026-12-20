@@ -1361,6 +1361,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             (lines, Effect::None)
         }
         "bg" | "wallpaper" if args.first() == Some(&"ai") => bg_ai(&args[1..]),
+        "vault" | "brankas" => (crate::vault::command(&args), Effect::None),
         "bg" | "wallpaper" => bg_cmd(args.first().copied()),
         "icons" | "ikon" => icons_cmd(args.first().copied()),
         "saver" | "screensaver" => saver_cmd(args.first().copied()),

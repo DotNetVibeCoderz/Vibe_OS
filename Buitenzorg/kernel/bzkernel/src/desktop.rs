@@ -102,6 +102,7 @@ pub fn run() -> ! {
     crate::splash::finish();
     crate::ssh::autostart();
     crate::deploy::autostart();
+    crate::vault::import_fw_cfg();
     long_test();
     crate::boot::phase("ssh");
     ensure_session_windows();

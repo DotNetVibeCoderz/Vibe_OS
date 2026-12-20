@@ -754,15 +754,20 @@ public sealed class HttpClient
 
     public HttpResponse Post(string url, string contentType, byte[] body) => Send("POST", url, contentType, body);
 
-    public HttpResponse Send(string method, string url, string? contentType, byte[]? body)
+    public HttpResponse Send(string method, string url, string? contentType, byte[]? body) => Send(method, url, contentType, body, "");
+
+    /// <summary>A request with extra header lines (<c>"Name: value\r\n"</c> each) -- API keys, <c>Prefer</c>, ...
+    /// Headers are not followed into a redirect to another host.</summary>
+    public HttpResponse Send(string method, string url, string? contentType, byte[]? body, string extraHeaders)
     {
         var u = Url.Parse(url) ?? throw new NetException("alamat tidak sah: " + url);
         for (int hop = 0; ; hop++)
         {
-            var r = Once(method, u, contentType, body);
+            var r = Once(method, u, contentType, body, extraHeaders);
             if (r.Status >= 300 && r.Status < 400 && r.Header("Location") is string loc && hop < MaxRedirects)
             {
                 var next = u.Resolve(loc) ?? throw new NetException("pengalihan ke alamat tidak sah: " + loc);
+                if (!string.Equals(next.Host, u.Host, StringComparison.OrdinalIgnoreCase)) extraHeaders = "";
                 if (r.Status == 303 || ((r.Status == 301 || r.Status == 302) && method == "POST")) { method = "GET"; body = null; contentType = null; }
                 u = next;
                 continue;
@@ -771,9 +776,9 @@ public sealed class HttpClient
         }
     }
 
-    HttpResponse Once(string method, Url u, string? contentType, byte[]? body)
+    HttpResponse Once(string method, Url u, string? contentType, byte[]? body, string extra)
     {
-        var s = Open(method, u, contentType, body, "", out string tls);
+        var s = Open(method, u, contentType, body, extra, out string tls);
         try
         {
             var r = ReadResponse(s, method == "HEAD");

@@ -30,6 +30,21 @@ OS, use the images in [`docs/img`](../img).
 | ![](18-vp9-video.png) `18-vp9-video.png` | **VP9, frame for frame.** | Real screenshot (QEMU x86): Video playing `/disk/EMBUN.WEB`, an original VP9 + Opus clip (`run mvideo /disk/EMBUN.WEB`). The decoder (oximedia-codec's libvpx port, vendored no_std) matched ffmpeg/libvpx byte for byte on five test streams; VP9 profile 0 only ([entertainment.md](../entertainment.md)) |
 | ![](19-filesystems.png) `19-filesystems.png` | **Plug in your disk. It reads.** | Real screenshot (QEMU x86 with four extra disks made by Linux's tools): `mount` lists UDF, compressed NTFS, an ext4 disk whose journal was replayed in memory (`dmesg ext`), and a disk whose ext2 + exFAT + ext2 partitions sit in an extended partition (`/hd3`, `/hd3-2`, `/hd3-3`). Read-only for all of these ([filesystems.md](../filesystems.md)) |
 
+## 20-23: separate English and Indonesian folders (2026-12-20)
+
+From image 20 on, the two languages live in their own folders:
+[`en/`](en) and [`id/`](id), with the same file names in each. They are
+composed (PIL) from real screenshots taken on the device (QEMU x86, normal
+boot). The backgrounds were generated with GPT Image (Rodin MCP) and hold no
+product content. The apps on screen show their own Indonesian UI.
+
+| Image | Message (EN / ID) | What backs it up |
+|---|---|---|
+| ![](en/20-genai-gallery.png) `20-genai-gallery.png` | **Every model. One gallery.** / *Semua model. Satu galeri.* | Galeri GenAI ([genai.md](../genai.md)). On screen: Azure MAI-Image, FLUX on Replicate and the local generator answering one prompt; five language models (local, Azure gpt-5-mini, DeepSeek, Claude, Llama) answering one question; Microsoft Decision on a support ticket. Real API calls from the device |
+| ![](en/21-genai-sound.png) `21-genai-sound.png` | **Words become sound.** / *Kata menjadi suara.* | MusicGen on Replicate and the local melody generator (procedural, not a neural model) from one prompt. ElevenLabs speech and effects work too; ElevenLabs music needs a paid plan |
+| ![](en/22-secret-vault.png) `22-secret-vault.png` | **Your keys stay locked.** / *Kunci Anda tetap terkunci.* | `SECRET_OP` vault (ChaCha20 + HMAC-SHA256), Pengaturan > AI, shell `vault`. **The keys on screen are dummies** made for the screenshot, not real keys |
+| ![](en/23-ntfs-writes.png) `23-ntfs-writes.png` | **Your Windows disk, read and write.** / *Disk Windows Anda, baca dan tulis.* | NTFS writes on a USB disk: mkdir, a long-name file, a copy, read back ([filesystems.md](../filesystems.md)). Checked against ntfs-3g; not yet tried with Windows' chkdsk |
+
 Suggested one-liners:
 
 - *Buitenzorg OS — a hybrid, AI-native operating system grown like a garden: a Rust kernel underneath, C# and scripts on top.*

@@ -53,6 +53,7 @@ pub const REGISTRY: &[Package] = &[
     Package { name: "mradio", version: "1.0.0", description: "Radio internet + podcast", elf: "MRADIO.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mquran", version: "1.0.0", description: "Al-Qur'an: teks, terjemahan, murattal", elf: "MQURAN.DLL", kind: "desktop", category: "PRODUKTIVITAS", pre: true },
     Package { name: "mobrol", version: "1.0.0", description: "Obrolan -- klien chat IRC", elf: "MOBROL.DLL", kind: "desktop", category: "INTERNET", pre: true },
+    Package { name: "mgenai", version: "1.0.0", description: "Galeri GenAI -- gambar, obrolan, suara: lokal dan API awan", elf: "MGENAI.DLL", kind: "desktop", category: "PRODUKTIVITAS", pre: true },
     Package { name: "mrekam", version: "1.0.0", description: "Perekam Suara", elf: "MREKAM.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mpiano", version: "1.0.0", description: "Piano (C#)", elf: "MPIANO.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mpaint", version: "1.0.0", description: "Paint (C#)", elf: "MPAINT.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },

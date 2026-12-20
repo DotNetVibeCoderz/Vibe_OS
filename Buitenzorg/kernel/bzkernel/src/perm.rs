@@ -54,11 +54,13 @@ pub const CAMERA: u32 = 1 << 6;
 pub const AI: u32 = 1 << 7;
 pub const FILES_READ: u32 = 1 << 8;
 pub const GALLERY: u32 = 1 << 9;
+/// Use the API keys of cloud AI providers kept in the secret vault.
+pub const CLOUD_AI: u32 = 1 << 10;
 /// The system's own programs.
 pub const ALL: u32 = u32::MAX;
 
 /// Manifest ids and their bits (the `ai.*` ids share one bit).
-pub const NAMES: [(&str, u32); 12] = [
+pub const NAMES: [(&str, u32); 13] = [
     ("network", NETWORK),
     ("filesystem.write", FILES_WRITE),
     ("filesystem.read", FILES_READ),
@@ -71,6 +73,7 @@ pub const NAMES: [(&str, u32); 12] = [
     ("ai.llm", AI),
     ("ai.vision", AI),
     ("ai.genai", AI),
+    ("ai.cloud", CLOUD_AI),
 ];
 
 /// `network, audio` (or a comma list) -> bits; an unknown id is an error.
@@ -175,6 +178,8 @@ pub fn needed(nr: u64, a0: u64, me: u64) -> u32 {
         SHELL_RUN | USER_OP | PKG_SET => SYSTEM,
         SETTING if a0 == bz_abi::setting_op::SET => SYSTEM,
         FONT_OP if matches!(a0 & 0xFF, bz_abi::font_op::INSTALL | bz_abi::font_op::REMOVE) => SYSTEM,
+        SECRET_OP if matches!(a0 & 0xFF, bz_abi::secret_op::SET | bz_abi::secret_op::DELETE) => SYSTEM,
+        SECRET_OP if a0 & 0xFF == bz_abi::secret_op::GET => CLOUD_AI,
         PROC_KILL if a0 != me => SYSTEM,
         _ => 0,
     }
@@ -187,7 +192,7 @@ fn gated(nr: u64) -> bool {
     matches!(
         nr,
         NET_SOCKET | NET_BIND | NET_SEND | NET_RECV | NET_CLOSE | TCP_OP | DNS_RESOLVE | DNS_RESOLVE6 | AUDIO_SET_VOLUME | AUDIO_TONE | AUDIO_PLAY
-            | AUDIO_WRITE | AUDIO_READ | HW_GPIO | HW_I2C | HW_SPI | HW_UART | HW_LED | SHELL_RUN | USER_OP | PKG_SET | SETTING | PROC_KILL | FONT_OP
+            | AUDIO_WRITE | AUDIO_READ | HW_GPIO | HW_I2C | HW_SPI | HW_UART | HW_LED | SHELL_RUN | USER_OP | PKG_SET | SETTING | PROC_KILL | FONT_OP | SECRET_OP
     )
 }
 
@@ -213,16 +218,16 @@ fn check_for(me: u64, g: &Grant, nr: u64, a0: u64) -> bool {
 }
 
 /// Files at the root of `/disk` no package may read or change.
-pub const SECRETS: [&str; 13] = [
+pub const SECRETS: [&str; 15] = [
     "USERS.CFG", "SSHHOST.KEY", "WIFI.CFG", "TRUST.CFG", "RANDOM.SEE", "DEPLOY.CFG", "DEPLOY.LOG", "SHELL.CFG", "HISTORY.TXT", "WIFILOG.TXT",
-    "BOOTLOG.TXT", "JOURNAL.SYS", "SSHD.CFG",
+    "BOOTLOG.TXT", "JOURNAL.SYS", "SSHD.CFG", "VAULT.KEY", "VAULT.BIN",
 ];
 /// Folders of `/disk` that are never a package's: crash reports.
 const SECRET_DIRS: [&str; 1] = ["CRASH"];
 /// Runtime folders every program may read (and no package may change).
 const RUNTIME_DIRS: [&str; 6] = ["FONTS", "ROSLYN", "AVALONIA", "ICONS", "THEMES", "SHELLS"];
 const RUNTIME_EXT: [&str; 5] = ["DLL", "PDB", "ELF", "TTF", "OTF"];
-const RUNTIME_FILES: [&str; 3] = ["ASMMAP.TXT", "ICONS.BIN", "BZDISK.ID"];
+const RUNTIME_FILES: [&str; 4] = ["ASMMAP.TXT", "ICONS.BIN", "BZDISK.ID", "AIPROV.CFG"];
 /// Pictures, music, video: `gallery`.
 const MEDIA_EXT: [&str; 22] = [
     "BMP", "JPG", "JPEG", "PNG", "GIF", "WEBP", "WAV", "MP3", "FLA", "FLAC", "OGG", "OGA", "OPU", "OPUS", "MID", "MIDI", "AVI", "WEB", "WEBM", "MP4",

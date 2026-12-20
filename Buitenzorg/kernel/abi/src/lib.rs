@@ -346,8 +346,18 @@ pub mod sysno {
     /// buffer is filled only when it is at least that big (call again with a
     /// bigger one). [`FS_LIST`] keeps its 23-byte names for old programs.
     pub const FS_LIST_LONG: u64 = 81;
+    /// The secret vault (API keys of AI providers, ...): `a0` = op
+    /// ([`secret_op`]) `| capacity << 8`, `a1` = NUL-terminated name, `a2` =
+    /// the value (SET, NUL-terminated) or an output buffer of `capacity`
+    /// bytes (GET / LIST / MASKED). GET -> the value's length (copied when it
+    /// fits); SET / DELETE -> 0; LIST -> the length of the names, one per
+    /// line; MASKED -> the value with all but its last 4 characters hidden.
+    /// SET / DELETE need `system`, GET needs `ai.cloud` (packages only see
+    /// names starting with `ai/`); refused = `DENIED`. Values are stored
+    /// encrypted on `/disk` and never logged.
+    pub const SECRET_OP: u64 = 82;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 82;
+    pub const COUNT: u64 = 83;
 }
 
 /// Operations of [`sysno::WIN_CTL`] (the low 8 bits of `a0`).
@@ -664,6 +674,24 @@ pub mod fs_op {
     pub const RENAME: u64 = 2;
     /// Size, kind and date of `a1` into the 4 `u64`s at `a2`.
     pub const STAT: u64 = 3;
+}
+
+/// Operations of the [`sysno::SECRET_OP`] syscall.
+pub mod secret_op {
+    /// Copy a secret's value out.
+    pub const GET: u64 = 0;
+    /// Store a value (`system` only).
+    pub const SET: u64 = 1;
+    /// Remove a secret (`system` only).
+    pub const DELETE: u64 = 2;
+    /// The names of the secrets, one per line.
+    pub const LIST: u64 = 3;
+    /// The value with all but its last 4 characters replaced by `*`.
+    pub const MASKED: u64 = 4;
+    /// Longest name, in bytes.
+    pub const MAX_NAME: usize = 64;
+    /// Longest value, in bytes.
+    pub const MAX_VALUE: usize = 4096;
 }
 
 /// Operations of the [`sysno::SETTING`] syscall.
@@ -1543,7 +1571,10 @@ mod tests {
         assert_eq!(sysno::CPU_COUNT, 80);
         assert_eq!(sysno::FS_LIST_LONG, 81);
         assert_eq!(PATH_MAX, 1024);
-        assert_eq!(sysno::COUNT, 82);
+        assert_eq!(sysno::SECRET_OP, 82);
+        assert_eq!(secret_op::MASKED, 4);
+        assert_eq!(secret_op::MAX_VALUE, 4096);
+        assert_eq!(sysno::COUNT, 83);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1564,7 +1595,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 82, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 83, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

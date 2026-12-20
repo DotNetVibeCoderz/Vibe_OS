@@ -99,6 +99,7 @@ mod crash;
 mod gdbstub;
 mod debug;
 mod deploy;
+mod vault;
 mod logring;
 mod users;
 mod tcp;
@@ -344,6 +345,10 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         app::pix_self_test();
         app::sandbox_self_test();
         ai::genart_self_test();
+        match vault::self_test() {
+            Ok(m) => println!("[kernel] MILESTONE: VAULT OK ({})", m),
+            Err(e) => println!("[vault] FAILED: {}", e),
+        }
         gpu_self_test(info);
         show_desktop();
     } else {

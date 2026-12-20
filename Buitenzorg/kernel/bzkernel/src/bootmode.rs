@@ -42,6 +42,11 @@ pub fn arg(name: &str) -> Option<String> {
 }
 
 /// Read a fw_cfg file (QEMU only; None elsewhere).
+pub fn fw_cfg(name: &str, out: &mut [u8]) -> Option<usize> {
+    fw_cfg_read(name, out)
+}
+
+/// Read a fw_cfg file (QEMU only; None elsewhere).
 fn fw_cfg_read(name: &str, out: &mut [u8]) -> Option<usize> {
     #[cfg(target_arch = "x86_64")]
     {

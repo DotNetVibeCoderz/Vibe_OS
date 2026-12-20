@@ -525,7 +525,29 @@ def mobrol():
     save(img, "mobrol")
 
 
-ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol]
+def mgenai():
+    # Galeri GenAI: a herbarium sheet -- cream paper, a pressed leaf, an amber stamp, a spark
+    img = background(0x2F6B57, 0x0F2A22)
+    sheet = new_mask()
+    ImageDraw.Draw(sheet).rounded_rectangle([250, 170, 780, 860], radius=26, fill=255)
+    sheet = sheet.rotate(-7, center=(512, 512), resample=Image.BICUBIC)
+    paint(img, sheet, 0xE9E4D4, gloss=0.12)
+    leaf = new_mask()
+    ImageDraw.Draw(leaf).ellipse([360, 280, 600, 600], fill=255)
+    leaf = leaf.rotate(-35, center=(480, 440), resample=Image.BICUBIC)
+    paint(img, leaf, 0x3F8F66, shadow=False, gloss=0.2)
+    stem = shape(lambda d: d.line([(430, 650), (520, 330)], fill=255, width=14))
+    paint(img, stem, 0x2B5E45, shadow=False, gloss=0, rim=False, flat=True)
+    label = shape(lambda d: d.rounded_rectangle([520, 690, 730, 790], radius=10, outline=255, width=12))
+    paint(img, label, 0xC98A2E, shadow=False, gloss=0, rim=False, flat=True)
+    lines = shape(lambda d: [d.line([(310, y), (470, y)], fill=255, width=10) for y in (720, 760)])
+    paint(img, lines, 0x8E8774, shadow=False, gloss=0, rim=False, flat=True)
+    sparks = shape(lambda d: (star4(d, 780, 210, 140), star4(d, 880, 380, 60)))
+    paint(img, sparks, 0xF3C969, gloss=0.3)
+    save(img, "mgenai")
+
+
+ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol, mgenai]
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

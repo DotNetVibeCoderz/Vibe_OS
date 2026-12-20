@@ -13,6 +13,41 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Cloud AI for apps, a secret vault, and Galeri GenAI (2026-12-20)
+
+#### Added
+
+- **`Buitenzorg.AI` talks to cloud AI as well as local models**, with the shape
+  of Microsoft.Extensions.AI (`IChatClient`, `IImageGenerator`, plus
+  `IAudioGenerator` and `IDecisionClient`):
+  - chat: Azure OpenAI, OpenAI-compatible APIs (DeepSeek), Anthropic Claude,
+    Llama on Replicate;
+  - images: Azure MAI-Image, FLUX on Replicate;
+  - sound: ElevenLabs speech and sound effects (music on paid plans), MusicGen on
+    Replicate, and a local procedural melody generator;
+  - Microsoft Decision (yes/no, choice, score with probabilities);
+  - image captions (BLIP).
+
+  Swapping provider is a setting, not code. All of these were tried against the
+  real services from a PC, and the app runs them on the device. See
+  [docs/genai.md](docs/genai.md).
+- **A secret vault in the OS** (`SECRET_OP`, syscall 82).
+  - API keys are stored encrypted (ChaCha20 + HMAC-SHA256) in `/disk/VAULT.BIN`.
+  - Only system programs may write them.
+  - A package reads `ai/...` keys only with the new `ai.cloud` permission.
+  - Keys are shown masked and never logged.
+  - Shell: `vault`.
+  - Self-test: `MILESTONE: VAULT OK`.
+- **Pengaturan > AI**: add, edit and remove AI providers; the key goes into a
+  password box, straight into the vault.
+- **Galeri GenAI** (`mgenai`, Start > Kantor) shows every result as a herbarium
+  specimen with its label and a "local, free" or "cloud, paid" stamp. Sections:
+  - Gambar: images from several generators side by side;
+  - Obrolan: one question to several models;
+  - Suara: speech, effects, music;
+  - Keputusan: Microsoft Decision;
+  - Baca gambar: image captions.
+
 ### Suspend to RAM, faster 2D blits, services in Pemantau (2026-12-20)
 
 #### Added

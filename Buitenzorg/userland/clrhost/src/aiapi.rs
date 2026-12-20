@@ -398,8 +398,73 @@ fn ai_compute(i: &mut Interpreter, _a: &[Value]) -> ExecResult<Option<Value>> {
     Ok(Some(Value::Obj(i.alloc_string(&s))))
 }
 
+// ---- the secret vault (SECRET_OP 82): API keys of cloud AI providers ----
+
+const SECRET_OP: u64 = 82;
+/// DENIED, as the kernel returns it.
+const DENIED: u64 = u64::MAX - 2;
+
+fn nul(s: &str) -> Vec<u8> {
+    let mut v: Vec<u8> = s.bytes().filter(|&b| b != 0).collect();
+    v.push(0);
+    v
+}
+
+/// GET / LIST / MASKED into a buffer; None = missing or refused. The buffer
+/// is wiped before it is dropped.
+fn secret_read(op: u64, name: &str) -> Option<String> {
+    let n = nul(name);
+    let mut buf = alloc::vec![0u8; 8192];
+    let r = sys::syscall(SECRET_OP, op | (buf.len() as u64) << 8, n.as_ptr() as u64, buf.as_mut_ptr() as u64);
+    let out = if sys::is_err(r) || r as usize > buf.len() { None } else { Some(String::from_utf8_lossy(&buf[..r as usize]).into_owned()) };
+    for b in buf.iter_mut() {
+        unsafe { core::ptr::write_volatile(b, 0) };
+    }
+    out
+}
+
+/// `string SecretGet(string name)`: the value, "" when missing or refused.
+fn secret_get(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let v = secret_read(0, &string(i, a, 0)).unwrap_or_default();
+    Ok(Some(Value::Obj(i.alloc_string(&v))))
+}
+
+/// `string SecretMasked(string name)`: `********abcd`, "" when missing.
+fn secret_masked(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let v = secret_read(4, &string(i, a, 0)).unwrap_or_default();
+    Ok(Some(Value::Obj(i.alloc_string(&v))))
+}
+
+/// `string SecretList()`: the names, one per line.
+fn secret_list(i: &mut Interpreter, _a: &[Value]) -> ExecResult<Option<Value>> {
+    let v = secret_read(3, "").unwrap_or_default();
+    Ok(Some(Value::Obj(i.alloc_string(&v))))
+}
+
+/// `int SecretSet(string name, string value)`: 0, -1 refused by the vault, -2 not allowed.
+fn secret_set(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let (n, mut v) = (nul(&string(i, a, 0)), nul(&string(i, a, 1)));
+    let r = sys::syscall(SECRET_OP, 1, n.as_ptr() as u64, v.as_ptr() as u64);
+    for b in v.iter_mut() {
+        unsafe { core::ptr::write_volatile(b, 0) };
+    }
+    Ok(Some(Value::I32(if r == DENIED { -2 } else if sys::is_err(r) { -1 } else { 0 })))
+}
+
+/// `int SecretDelete(string name)`: 0, -1 missing, -2 not allowed.
+fn secret_delete(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let n = nul(&string(i, a, 0));
+    let r = sys::syscall(SECRET_OP, 2, n.as_ptr() as u64, 0);
+    Ok(Some(Value::I32(if r == DENIED { -2 } else if sys::is_err(r) { -1 } else { 0 })))
+}
+
 pub fn register(interp: &mut Interpreter) {
-    let natives: [(&str, rustclr_core::interp::NativeFn); 15] = [
+    let natives: [(&str, rustclr_core::interp::NativeFn); 20] = [
+        ("SecretGet", secret_get),
+        ("SecretMasked", secret_masked),
+        ("SecretList", secret_list),
+        ("SecretSet", secret_set),
+        ("SecretDelete", secret_delete),
         ("AiImage", ai_image),
         ("AiImageDescribe", ai_image_describe),
         ("AiLoad", ai_load),

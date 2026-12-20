@@ -29,6 +29,7 @@
     <ProjectReference Include="..\MKonsol\MKonsol.csproj" />
     <ProjectReference Include="..\MRekam\MRekam.csproj" />
     <ProjectReference Include="..\MAsisten\MAsisten.csproj" />
+    <ProjectReference Include="..\MGenAI\MGenAI.csproj" />
     <ProjectReference Include="..\MImage\MImage.csproj" />
     <ProjectReference Include="..\MPaint\MPaint.csproj" />
     <ProjectReference Include="..\MPiano\MPiano.csproj" />

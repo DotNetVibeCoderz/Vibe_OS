@@ -51,6 +51,7 @@ public static class Folder
         new AppInfo("mvideo", "Video", "Putar video AVI (MJPEG + suara)", IconKind.Play, 0x8FB8E8),
         new AppInfo("mmusik", "Musik", "Putar lagu WAV, volume per aplikasi", IconKind.Play, 0xB99AE8),
         new AppInfo("masisten", "Asisten AI", "Model bahasa lokal + penglihatan komputer", IconKind.Leaf, 0x9BE0B8),
+        new AppInfo("mgenai", "Galeri GenAI", "Gambar, obrolan, suara, keputusan: lokal dan API awan", IconKind.Sun, 0xE0A458),
         new AppInfo("mradio", "Radio & Podcast", "Radio internet dan langganan podcast", IconKind.Play, 0xE8A25F),
         new AppInfo("mobrol", "Obrolan", "Chat IRC: kanal, pesan pribadi, TLS", IconKind.Leaf, 0x7CC4A4),
         new AppInfo("mrekam", "Perekam Suara", "Rekam dari mikrofon, simpan WAV", IconKind.Play, 0xE5735F),
@@ -299,6 +300,7 @@ public static class Folder
         Report(MXaml.XamlApp.SelfTest()); // Buitenzorg.UI XAML loader: markup -> controls, bindings, styles, events
         Report(MGpu.GpuApp.SelfTest()); // Buitenzorg.GPU: render passes over GFX3D, compute passes over COMPUTE_OP
         Report(MAsisten.AsistenApp.SelfTest()); // Buitenzorg.AI: the local LLM (streamed = whole), Sobel / histogram
+        Report(MGenAI.GalleryApp.SelfTest(false)); // Buitenzorg.AI clients: local image / chat / music, JSON, the vault (no network)
         if (all)
         {
             Report(MCalc.CalcApp.SelfTest());

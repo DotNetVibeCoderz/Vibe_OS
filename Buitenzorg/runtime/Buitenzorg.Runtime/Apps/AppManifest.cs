@@ -49,7 +49,7 @@ public sealed class AppManifest
     public static readonly string[] KnownPermissions =
     [
         "filesystem.read", "filesystem.write", "network",
-        "ai.llm", "ai.vision", "ai.genai",
+        "ai.llm", "ai.vision", "ai.genai", "ai.cloud",
         "camera", "microphone", "gallery",
         "audio", "devices", "system",
     ];

@@ -249,11 +249,28 @@ public static class SyscallNumbers
     /// u16 length (LE) | u8 flags (1 = folder) | UTF-8 name; returns the size of the whole listing, written only when it fits.</summary>
     public const ulong FsListLong = 81;
 
+    /// <summary>The secret vault: a0 = op (<see cref="SecretOp"/>) | capacity &lt;&lt; 8, a1 = NUL-terminated name,
+    /// a2 = the value (SET) or an output buffer (GET / LIST / MASKED). SET / DELETE need <c>system</c>, GET needs
+    /// <c>ai.cloud</c>; refused = DENIED.</summary>
+    public const ulong SecretOp = 82;
+
     /// <summary>The longest path in bytes (UTF-8, without the NUL) a syscall takes (mirrors <c>bz_abi::PATH_MAX</c>).</summary>
     public const int PathMax = 1024;
 
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 82;
+    public const ulong Count = 83;
+}
+
+/// <summary>Operations of <see cref="SyscallNumbers.SecretOp"/> (mirrors <c>bz_abi::secret_op</c>).</summary>
+public static class SecretOp
+{
+    public const ulong Get = 0;
+    public const ulong Set = 1;
+    public const ulong Delete = 2;
+    public const ulong List = 3;
+    public const ulong Masked = 4;
+    public const int MaxName = 64;
+    public const int MaxValue = 4096;
 }
 
 /// <summary>Flags of <see cref="SyscallNumbers.Notify"/> (mirrors <c>bz_abi::notify_flags</c>).</summary>
