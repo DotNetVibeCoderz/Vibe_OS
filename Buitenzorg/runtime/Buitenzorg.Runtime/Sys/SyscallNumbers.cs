@@ -254,11 +254,25 @@ public static class SyscallNumbers
     /// <c>ai.cloud</c>; refused = DENIED.</summary>
     public const ulong SecretOp = 82;
 
+    /// <summary>The screen and input queues for a remote-desktop server: a0 = op (<see cref="ScreenOp"/>). <c>system</c> only.</summary>
+    public const ulong ScreenOp = 83;
+
     /// <summary>The longest path in bytes (UTF-8, without the NUL) a syscall takes (mirrors <c>bz_abi::PATH_MAX</c>).</summary>
     public const int PathMax = 1024;
 
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 83;
+    public const ulong Count = 84;
+}
+
+/// <summary>Operations of <see cref="SyscallNumbers.ScreenOp"/> (mirrors <c>bz_abi::screen_op</c>).</summary>
+public static class ScreenOp
+{
+    public const ulong Info = 0;
+    public const ulong Capture = 1;
+    public const ulong Key = 2;
+    public const ulong Pointer = 3;
+    public const ulong Text = 4;
+    public const ulong Viewers = 5;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.SecretOp"/> (mirrors <c>bz_abi::secret_op</c>).</summary>

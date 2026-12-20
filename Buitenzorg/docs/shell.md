@@ -195,6 +195,18 @@ and the familiar `zip`, `unzip`, `tar -czf/-xf/-tf`, `gzip`, `gunzip`, `xz`,
 cab (tar.bz2, bz2 and RAR open only). They set `$?` like other commands.
 See [archives.md](archives.md).
 
+## Services, interfaces, remote desktop, startup apps
+
+| Command | What it does |
+|---|---|
+| `layanan`, `layanan on\|off NAME` | list the services, or switch `ssh`, `vnc`, `rdp`, `deploy`, `firewall` |
+| `antarmuka`, `antarmuka on\|off NAME` | list the I/O interfaces, or switch `jaringan`, `wifi`, `speaker`, `mikrofon`, `usb-disk`, `serial` |
+| `vnc password "..."`, `vnc on\|off`, `rdp on\|off`, `remote` | remote desktop |
+| `startup`, `startup add\|remove APP` | the apps that start after you reach the desktop |
+
+All of these are remembered for the next boot. Pengaturan > Layanan has the
+same switches. See [remote-desktop.md](remote-desktop.md).
+
 ## The startup profile
 
 `/disk/PROFILE.SH` runs every time the Terminal starts — the place for your

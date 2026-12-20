@@ -137,7 +137,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
-    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "antarmuka", "iface", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
@@ -1288,7 +1288,10 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         }
         "ps" if args.first() == Some(&"--raw") => (ps_raw(), Effect::None),
         "ps" => (ps_cmd(), Effect::None),
-        "layanan" | "services" => (services_cmd(args.first() == Some(&"--raw")), Effect::None),
+        "layanan" | "services" => (layanan_cmd(&args), Effect::None),
+        "antarmuka" | "iface" => (crate::iface::command(&args), Effect::None),
+        "startup" | "mulai" => (crate::startup::command(&args), Effect::None),
+        "vnc" | "rdp" | "remote" => (crate::remote::command(cmd, &args), Effect::None),
         "free" => (free_cmd(), Effect::None),
         "uptime" => (vec![uptime_line()], Effect::None),
         "layar" | "screenshot" => match crate::screenshot::save_screen() {
@@ -2194,6 +2197,24 @@ fn ps_raw() -> Vec<String> {
 /// `@svc name state kind detail` with state on / off / done / waiting and kind
 /// service / network / task (a network service can be switched with its own
 /// command: `ssh on|off`, `deploy on|off`, `firewall on|off`).
+/// `layanan [--raw]`, `layanan on|off NAMA`: every switchable service in one place.
+fn layanan_cmd(args: &[&str]) -> Vec<String> {
+    match args {
+        [verb, name] if matches!(*verb, "on" | "off" | "nyala" | "mati") => {
+            let on = matches!(*verb, "on" | "nyala");
+            let v = if on { "on" } else { "off" };
+            match *name {
+                "ssh" | "sshd" => ssh_cmd(Some(v)),
+                "deploy" | "bz-link" => deploy_cmd(&[v]),
+                "firewall" | "fw" => crate::firewall::command(&[v]),
+                "vnc" | "rdp" => crate::remote::command(name, &[v]),
+                other => vec![format!("layanan: tidak bisa dinyalakan/dimatikan: {} (bisa: ssh, vnc, rdp, deploy, firewall)", other)],
+            }
+        }
+        _ => services_cmd(args.first() == Some(&"--raw")),
+    }
+}
+
 fn services_cmd(raw: bool) -> Vec<String> {
     let mut rows: Vec<(String, &str, &str, String)> = Vec::new();
     for (name, st, deps) in crate::service::list() {
@@ -2210,6 +2231,10 @@ fn services_cmd(raw: bool) -> Vec<String> {
     let (dep_on, _, served) = crate::deploy::status();
     rows.push((String::from("deploy"), if dep_on { "on" } else { "off" }, "network", format!("bz-link (UDP/TCP 7070); {} permintaan", served)));
     rows.push((String::from("firewall"), if crate::firewall::enabled() { "on" } else { "off" }, "network", String::from("aturan /disk/FIREWALL.CFG")));
+    let (rc, alive, viewers) = crate::remote::status();
+    let rstate = |on: bool| if on && alive { "on" } else if on { "waiting" } else { "off" };
+    rows.push((String::from("vnc"), rstate(rc.vnc), "network", format!("remote desktop VNC port {}; {} penonton", rc.vnc_port, viewers)));
+    rows.push((String::from("rdp"), rstate(rc.rdp), "network", format!("remote desktop RDP port {} (TLS)", rc.rdp_port)));
     let net = crate::net::info();
     let attached = net.as_ref().is_some_and(|i| i.attached && i.ip[0] != 127);
     let ip = net.map(|i| format!("{}.{}.{}.{}", i.ip[0], i.ip[1], i.ip[2], i.ip[3])).unwrap_or_default();

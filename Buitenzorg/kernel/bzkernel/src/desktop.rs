@@ -100,6 +100,7 @@ fn long_test() {
 pub fn run() -> ! {
     // The boot is over: fill the splash's bar and hand the screen over.
     crate::splash::finish();
+    crate::iface::load();
     crate::ssh::autostart();
     crate::deploy::autostart();
     crate::vault::import_fw_cfg();
@@ -226,6 +227,7 @@ pub fn run() -> ! {
         crate::deploy::poll();
         crate::crash::flush();
         crate::ssh::poll();
+        crate::startup::tick();
         let now = interrupts::ticks();
         let mut input = false;
         // Input other than pointer movement: anything that may change the
@@ -285,7 +287,7 @@ pub fn run() -> ! {
         // idle timer running (the screensaver came on while someone typed into
         // an app). A key that wakes the screensaver is swallowed, not passed on.
         // Keys typed on the serial console (a board with no keyboard driver yet).
-        for _ in 0..64 {
+        for _ in 0..if crate::iface::enabled(crate::iface::SERIAL) { 64 } else { 0 } {
             let Some(b) = crate::serial::read_byte() else { break };
             keyboard::feed_serial(b);
         }
@@ -598,7 +600,7 @@ fn run_headless(no_display: bool) -> ! {
             last_kiosk = now;
             kiosk_keepalive(&mut kiosk_pid);
         }
-        for _ in 0..64 {
+        for _ in 0..if crate::iface::enabled(crate::iface::SERIAL) { 64 } else { 0 } {
             let Some(b) = crate::serial::read_byte() else { break };
             match b {
                 b'\r' | b'\n' => {

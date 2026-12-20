@@ -13,6 +13,39 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Remote desktop, service and I/O switches, startup apps (2026-12-20)
+
+#### Added
+
+- **Remote desktop over VNC and RDP.** One ring-3 system process
+  (`CLRHOST.ELF --remote`) serves both protocols:
+  - VNC: RFB 3.3/3.7/3.8, VNC password from the secret vault, raw encoding
+    in 32/16/8-bit colour.
+  - RDP: TLS with a self-signed certificate kept in the vault, login with a
+    Buitenzorg account, fast-path bitmap updates of changed tiles,
+    keyboard/Unicode/mouse input. There is no NLA.
+
+  New system-only syscall `SCREEN_OP` (83). The compositor copies frames only
+  while a viewer is connected. Checked with the outside clients `vncdotool`
+  and `aardwolf`. Shell: `vnc`, `rdp`, `remote`. Guide:
+  [docs/remote-desktop.md](docs/remote-desktop.md).
+- **Services and I/O interfaces can be switched on and off.**
+  - Commands: `layanan on|off ssh|vnc|rdp|deploy|firewall` and
+    `antarmuka on|off jaringan|wifi|speaker|mikrofon|usb-disk|serial`.
+  - Pengaturan has a new **Layanan** page with the same switches.
+  - A switched-off interface is refused where it enters the system.
+- **Startup apps.** `startup add|remove APP`, or tick **Jalankan setelah masuk
+  desktop** on Pengaturan > Aplikasi. They start 2.5 s after the first desktop
+  frame, 800 ms apart, so the boot stays fast.
+- Self-tests: `IO SWITCHES OK`, `STARTUP APPS OK`, `REMOTE DESKTOP OK` (the
+  built-in VNC and RDP test clients connect over the device's own TCP stack).
+
+#### Fixed
+
+- A ring-3 program run on the boot task left the "servicing a ring-3 syscall"
+  flag set when it exited. Later kernel-internal syscalls on that task then
+  had their kernel pointers checked as user pointers.
+
 ### Cloud AI for apps, a secret vault, and Galeri GenAI (2026-12-20)
 
 #### Added

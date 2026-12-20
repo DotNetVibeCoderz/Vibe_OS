@@ -66,6 +66,38 @@ The **Editor and File Manager are interactive when shell-launched** (`run editor
 
 **Buitenzorg.GPU (2026-12-20):** BZAPP `Gpu.cs` -- WebGPU-style `GpuAdapter` / `GpuDevice` (+ `GpuQueue`) / `GpuBuffer` (usage flags; CPU-side `Floats` or `Ints` for index buffers, `Version` bumped per write) / `GpuTexture` (RenderAttachment = a `Device3D`, TextureBinding = a `Texture3D` rebuilt when dirty) / fixed-function `GpuRenderPipeline` (-> `DrawFlags`) / `GpuComputePipeline` (`MatVec`, `MatMul`, `Saxpy`, `Scale`) / `GpuCommandEncoder` -> render + compute pass encoders record closures, `Queue.Submit` runs them in order (stats in `GpuQueue._acc`). Render = `Device3D.Draw` with meshes cached per (vb, ib, versions); compute = clrhost **`gpuapi.rs`** natives `GpuComputeInfo/Alloc/Free/Write/Read/Gemv` over COMPUTE_OP (64 KiB chunks) when the backend kind > 0 or `ForceDeviceCompute`, else managed loops; matrices padded to the INFO alignments and uploaded once per version. No shader programs (no WGSL/SPIR-V) -- say so. App `MGpu` (`mgpu`, Managed Apps tile, boot Managed list, 24 checks; host `dotnet`/rustnet pass). Guide: `docs/graphics-3d.md` last section.
 
+**Remote desktop, service/I/O switches, startup apps (2026-12-20):**
+
+- **Server.** VNC and RDP run in one ring-3 system process `remote` = `CLRHOST.ELF --remote vnc=P rdp=P` (`userland/clrhost/src/remote/`: `mod.rs` = the `SCREEN_OP` / TCP_OP / SECRET_OP / USER_OP glue + the session loop; `vnc.rs`; `rdp.rs`; `tls.rs`; `des.rs`). It is spawned with the system grant by `remote::apply` (`clr::spawn_host`) and started from `startup::tick` 2.5 s after the first desktop frame, never on the way to it.
+- **Kernel (`remote.rs`).** Syscall **`SCREEN_OP` 83** (`COUNT` 84; `bz_abi::screen_op` INFO / CAPTURE / KEY / POINTER / TEXT / VIEWERS; `perm` SYSTEM; BKL-free).
+  - `wm::present_scene` calls `remote::offer_frame`, which copies a frame only while a server asked within the last 5 s.
+  - CAPTURE composes one with `wm::snapshot` when none was kept.
+  - KEY = set-1 scancodes through `keyboard::feed_scancode`; POINTER = `mouse::inject_absolute` + wheel.
+  - VIEWERS posts a notification.
+  - `/disk/REMOTE.CFG` holds `vnc|rdp on|off`, `vncport`, `rdpport`. Shell `vnc|rdp on|off|status|port N|password "..."`, `remote [--raw]`.
+- **VNC.** RFB 3.3/3.7/3.8, VNC auth with DES (the `des` crate, bit-reversed key, password in the vault `remote/vnc`; `vnc on` refuses without one), raw encoding at the viewer's pixel format, DesktopSize + Cursor pseudo-encodings.
+- **RDP.**
+  - TLS only (PROTOCOL_SSL), **no NLA**. A self-signed P-256 certificate is made once and kept in the vault as `remote/rdp-tls` (key hex `:` cert hex).
+  - Login uses the Client Info PDU, checked with USER_OP VERIFY.
+  - **Server data blocks go in the order core, network, security**: aardwolf's security parser reads to the end, so security first lost SC_NET.
+  - After the Font Map the server sends a **Save Session Info (logon plain notify)**; autologon clients wait for it.
+  - Screen updates are fast-path uncompressed bitmaps in 64x32 tiles (only changed ones); input is fast-path and slow-path.
+- **Tests.** `remote::self_test` (all kernels) checks capture and pointer injection, makes an in-memory account `ujirdp` (`users::test_account`), then runs `--remote selftest ujirdp PW`. Built-in clients on ports 15900/13389 connect: VNC wrong password then right, 16-bit; RDP wrong password then right, TLS, full screen + logon + pointer. Result: `MILESTONE: REMOTE DESKTOP OK`.
+- **Outside clients, checked under QEMU hostfwd** with `vncdotool` and `aardwolf` (scratch venv): picture, wrong password, typing into the Terminal. TigerVNC / FreeRDP / mstsc and real hardware are untried.
+- **I/O switches (`iface.rs`).** `/disk/IO.CFG`, shell `antarmuka|iface [--raw] on|off NAME` for jaringan / wifi / speaker / mikrofon / usb-disk / serial. Each is refused where it enters the system:
+  - `net::link_allowed` in `Stack::tx` / `poll`;
+  - audio syscalls at the top of `syscall::dispatch` -> DENIED;
+  - USB disk mounts (`vfs::mount_other_disks` + hot-plug);
+  - the desktop loop's serial read;
+  - Wi-Fi autostart.
+
+  Result: `IO SWITCHES OK`.
+- **Startup apps (`startup.rs`).** `/disk/STARTUP.CFG`, `startup|mulai [--raw] add|remove APP` (checked with `app::is_app`). They are launched 2.5 s after the first frame, 800 ms apart, at most 12, never on the self-test boot. Result: `STARTUP APPS OK`.
+- **Services.** `layanan on|off ssh|vnc|rdp|deploy|firewall`.
+- **Managed.** BZAPP `Remote.cs` = `IoInterfaces`, `StartupApps`, `RemoteDesktop`, plus `Services.Switchable`. Pengaturan's 11th page **Layanan** (`--page 10`) has the service + I/O switches and the VNC password. The Aplikasi page gets the box "Jalankan setelah masuk desktop" (`--app NAME` selects an app). Pengaturan self-test: 63 checks on the device, 50 off it.
+- **Kernel bug found here.** A ring-3 program run on the boot task (`enter_user`) left `task::in_user_syscall` set, because EXIT longjmps out of `dispatch_from_user`. Later kernel-internal `dispatch` calls then validated kernel pointers as user ones. `enter_user` now clears it on all three architectures.
+- Guide: `docs/remote-desktop.md` (+ `.id.md`).
+
 **App file sandbox (2026-12-20):** `perm.rs` `classify(grant, path)` on the `normalize`d path (`..`-like parts pop, `.`/empty/trailing dots+spaces dropped) -> Own (`/ram`, own APPDATA, own package files via `bzpkg::package_of`) / Runtime (`.DLL .PDB .ELF .TTF .OTF`, FONTS ROSLYN AVALONIA ICONS THEMES SHELLS, ASMMAP.TXT ICONS.BIN BZDISK.ID) / Never (`SECRETS`, `CRASH/`, another APPDATA folder, any `~` alias under APPDATA) / User(bits: media -> `gallery`, `.GGU(F)` -> `ai`, else `filesystem.read`). `may_read` (FS_READ, FS_READ_AT), `may_list` (FS_LIST, FS_LIST_LONG; mounts, `/`, `/disk` always), `may_write` now also refuses Never + Runtime for packages even with `filesystem.write`. A system program = `bits == ALL && pkg.is_empty()` (built-in apps are never sandboxed -- only bzpkg packages). **A new runtime file type or system folder must be added to the lists, or packages lose it.** Test: `app::sandbox_self_test` (all kernels, after `pix_self_test`) spawns `CLRHOST.ELF --sandboxtest\x1fR:PATH\x1fW:..\x1fL:..` with `Grant { AUDIO, "ujisbox" }`; clrhost prints `SBX op path ok|denied|none` -> `MILESTONE: APP SANDBOX OK` (14 ops); `perm::self_test` has the policy table.
 
 **Boot manager (2026-12-19):** `bootmgr.rs` (generic). `scan()` looks on every mounted GPT partition except `/disk`/`/ram` and partitions with `BZDISK.ID` for Windows (`EFI/Microsoft/Boot/bootmgfw.efi`), ubuntu/debian/fedora/linuxmint shim then grub, opensuse, systemd-boot, grub, rEFInd, else `EFI/BOOT/BOOT<ARCH>.EFI`; `render(conf, systems)` replaces the marked block in `/disk/EFI/BOOT/limine.conf` (`protocol: efi`, `path: guid(<GPT partition GUID>):/...`; GUID text = first three fields little-endian) and sets `timeout: 5` when there is a choice (back to 0 when none). GPT GUIDs come through `fs::Partition.guid` -> `Slice.guid` -> `BlockDevice::partition_guid()` -> `vfs::partition_guid(name)`. Shell `boot [list|scan|apply|clear|timeout N|default N|NAME]`; only the Limine UEFI image has a menu. `bootmgr::self_test` (in-memory GPT + FAT12 ESP, after `fs::self_test`, all kernels) -> `MILESTONE: BOOT MANAGER OK` (all smoke lists). bzimage builds `dist/otheros-gpt.img` (GPT with real CRCs + backup, ESP with `userland/efi/otheros.rs` as bootmgfw.efi; needs the `x86_64-unknown-uefi` target in rust-toolchain.toml); smoke `[bootmgr]` (x86, both scripts, serial on a `-chardev socket` port 4496 with `logfile=`) types `boot scan/apply/default 2/restart` and requires `OTHER OS BOOTED`. Guide `docs/boot-manager.md`.

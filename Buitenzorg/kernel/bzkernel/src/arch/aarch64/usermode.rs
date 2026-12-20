@@ -169,6 +169,9 @@ pub fn enter_user_thread(entry: u64, user_stack_top: u64, arg: u64) -> u64 {
     crate::task::kernel_exit(); // EL0 runs without the Big Kernel Lock
     let code = unsafe { bz_enter_user_thread(entry, user_stack_top, arg, kctx) };
     crate::task::set_user_active(false);
+    // EXIT longjmped out of dispatch_from_user before it could clear this:
+    // later kernel-internal syscalls from this task must not be treated as ring 3
+    crate::task::set_in_user_syscall(false);
     code
 }
 

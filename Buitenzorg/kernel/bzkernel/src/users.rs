@@ -249,6 +249,16 @@ pub fn set_avatar(who: &str, password: &str, name: &str, path: &str) -> Result<(
 
 /// Boot check (`USERS OK`): the default account verifies, a wrong password
 /// does not, an account can be added / its password changed / removed.
+/// A throwaway account in memory only (never saved): self-tests that log in
+/// over the network (RDP) use one and drop it again.
+pub fn test_account(name: &str, password: &str, present: bool) {
+    let mut users = USERS.lock();
+    users.retain(|u| u.name != name);
+    if present {
+        users.push(make(name, password, false, DEFAULT_AVATAR));
+    }
+}
+
 pub fn self_test() -> Result<(), &'static str> {
     let admin_pw_ok = verify(DEFAULT_USER, DEFAULT_PASSWORD);
     if verify(DEFAULT_USER, "salah") || verify("tidakada", DEFAULT_PASSWORD) {

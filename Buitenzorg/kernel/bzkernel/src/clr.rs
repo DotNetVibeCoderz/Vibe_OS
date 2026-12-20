@@ -36,6 +36,13 @@ pub fn spawn_granted(dll: &str, args: &str, grant: crate::perm::Grant) -> Result
     crate::app::spawn_image_granted(&name, &image, &line, grant)
 }
 
+/// CLRHOST.ELF itself in one of its own modes (`--remote ...`): a system
+/// service named `name`.
+pub fn spawn_host(name: &str, line: &str) -> Result<u64, &'static str> {
+    let image = host_image()?;
+    crate::app::spawn_image_granted(name, &image, line, crate::perm::Grant::system())
+}
+
 /// CLRHOST.ELF, read once. Every managed app and UI script starts from it
 /// (~2.4 MB); reading it again per launch needed one contiguous 2.4 MB heap
 /// block each time, which a heap fragmented by a long boot (the self-test

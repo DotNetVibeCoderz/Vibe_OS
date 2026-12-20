@@ -238,6 +238,10 @@ pub fn poll() {
         }
     }
     for (controller, (device, sectors, name)) in new_disks {
+        if !crate::iface::enabled(crate::iface::USB_DISK) {
+            crate::println!("[usb] {}: not mounted (USB disks are switched off)", name);
+            continue;
+        }
         let mount = {
             let mounts = crate::vfs::mounts();
             (0..16).map(|n| alloc::format!("usb{}", n)).find(|m| !mounts.iter().any(|x| x.trim_start_matches('/') == m)).unwrap_or_else(|| String::from("usb"))

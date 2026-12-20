@@ -761,6 +761,7 @@ public static class Services
     const string Sample = "@svc\tnet\ton\tservice\tlayanan sistem\n@svc\tlog\tdone\tservice\tbutuh net\n"
         + "@svc\tssh\toff\tnetwork\tserver SSH port 22; 0 sesi, 0 login\n@svc\tdeploy\toff\tnetwork\tbz-link (UDP/TCP 7070); 0 permintaan\n"
         + "@svc\tfirewall\ton\tnetwork\taturan /disk/FIREWALL.CFG\n@svc\tnetwork\ton\tnetwork\talamat 10.0.2.15\n"
+        + "@svc\tvnc\toff\tnetwork\tremote desktop VNC port 5900; 0 penonton\n@svc\trdp\toff\tnetwork\tremote desktop RDP port 3389 (TLS)\n"
         + "@svc\taudio\toff\tnetwork\tmixer + keluaran suara\n@svc\tcompose-band\twaiting\ttask\ttugas kernel 4, 9 tick CPU\n";
 
     public static List<ServiceInfo> List()
@@ -776,11 +777,16 @@ public static class Services
         return l;
     }
 
-    /// <summary>Switch a network service (ssh, deploy, firewall) on or off; the shell's answer.</summary>
+    /// <summary>The services that can be switched on and off (here, in
+    /// Pengaturan > Layanan and with `layanan on|off NAME`).</summary>
+    public static readonly string[] Switchable = { "ssh", "vnc", "rdp", "deploy", "firewall" };
+
+    /// <summary>Switch a network service (ssh, vnc, rdp, deploy, firewall) on or off; the shell's answer.</summary>
     public static ShellResult Switch(string name, bool on)
     {
-        if (name != "ssh" && name != "deploy" && name != "firewall")
+        if (Array.IndexOf(Switchable, name) < 0)
             return new ShellResult(false, name + " tidak bisa dinyalakan/dimatikan dari sini");
+        if (name == "vnc" || name == "rdp") return RemoteDesktop.Switch(name, on);
         return Shell.Run(name + (on ? " on" : " off"));
     }
 }

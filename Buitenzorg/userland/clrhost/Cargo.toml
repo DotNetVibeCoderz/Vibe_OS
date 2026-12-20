@@ -38,6 +38,8 @@ hmac = { version = "0.12", default-features = false }
 aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
 p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
 rsa = { version = "0.9", default-features = false }
+# VNC authentication (remote/des.rs): DES of the challenge
+des = { version = "0.8", default-features = false }
 # EPUB books (zipapi.rs): ZIP inflate without std
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 # the ray-casting renderer (raycast.rs)

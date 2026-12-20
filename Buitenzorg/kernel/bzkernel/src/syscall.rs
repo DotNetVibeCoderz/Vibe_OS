@@ -136,6 +136,7 @@ pub fn bkl_free(nr: u64, a0: u64) -> bool {
             | sysno::IS_INTERACTIVE
             | sysno::FB_INFO
             | sysno::WIN_CREATE
+            | sysno::SCREEN_OP
             | sysno::WIN_CMD
             | sysno::WIN_PRESENT
             | sysno::KEY_READ
@@ -351,6 +352,17 @@ pub fn security_self_test() -> bool {
 /// Dispatch a syscall by number. Arguments and result follow the C ABI:
 /// unused arguments are ignored, results are returned as `u64`.
 pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
+    // an I/O interface the user switched off (`iface.rs`)
+    use crate::iface as io;
+    let off = match nr {
+        sysno::AUDIO_TONE | sysno::AUDIO_PLAY => !io::enabled(io::SPEAKER),
+        sysno::AUDIO_WRITE => a1 != 0 && !io::enabled(io::SPEAKER),
+        sysno::AUDIO_READ => a0 == bz_abi::audio_read_op::START && !io::enabled(io::MICROPHONE),
+        _ => false,
+    };
+    if off {
+        return syserr::DENIED;
+    }
     match nr {
         sysno::ABI_VERSION => ABI_VERSION,
         sysno::DEBUG_WRITE => sys_debug_write(a0, a1),
@@ -482,6 +494,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::FS_LIST => sys_fs_list(a0, a1, a2),
         sysno::FS_LIST_LONG => sys_fs_list_long(a0, a1, a2),
         sysno::SECRET_OP => sys_secret_op(a0, a1, a2),
+        sysno::SCREEN_OP => crate::remote::syscall(a0 & 0xFF, a1, a2, |p, l| !from_user() || user_write(p, l)),
         sysno::FS_READ => sys_fs_read(a0, a1, a2),
         sysno::FS_READ_AT => sys_fs_read_at(a0, a1, a2),
         sysno::FONT_OP => sys_font_op(a0, a1, a2),

@@ -103,6 +103,9 @@ mod gdbstub;
 mod debug;
 mod deploy;
 mod vault;
+mod remote;
+mod iface;
+mod startup;
 mod logring;
 mod users;
 mod tcp;
@@ -374,6 +377,9 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
             Ok(m) => println!("[kernel] MILESTONE: VAULT OK ({})", m),
             Err(e) => println!("[vault] FAILED: {}", e),
         }
+        iface::self_test();
+        startup::self_test();
+        remote::self_test();
         show_desktop();
     } else {
         // the network (DHCP waits), Ethernet, USB, the wallpaper, the random

@@ -1793,6 +1793,9 @@ pub fn command(args: &[&str]) -> Vec<String> {
 /// Boot (background): when WIFI.CFG exists and no wired network came up,
 /// start the chip and join.
 pub fn autostart() {
+    if !crate::iface::enabled(crate::iface::WIFI) {
+        return;
+    }
     let Ok(cfg) = crate::vfs::read(CONFIG) else { return };
     if crate::net::info().map_or(false, |i| i.attached && i.ip != [0; 4] && i.ip[0] != 127) {
         set_status(String::from("a wired network is up; Wi-Fi left off (`wifi connect` switches)"));

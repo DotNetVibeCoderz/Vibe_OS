@@ -47,6 +47,12 @@ pub mod link {
 }
 static LINK: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(link::NONE);
 
+/// The attached device may carry traffic (`iface.rs`: network, Wi-Fi).
+fn link_allowed() -> bool {
+    use crate::iface as io;
+    io::enabled(io::NETWORK) && (link_kind() != link::WIRELESS || io::enabled(io::WIFI))
+}
+
 /// `link::NONE` / `WIRED` / `WIRELESS`.
 pub fn link_kind() -> u8 {
     LINK.load(core::sync::atomic::Ordering::Relaxed)
@@ -152,6 +158,8 @@ impl Stack {
         self.frames_tx += 1;
         if frame.len() >= 6 && frame[..6] == self.device.mac() {
             self.local.push_back(frame.to_vec());
+        } else if self.attached && !link_allowed() {
+            // the interface is switched off (`antarmuka off jaringan|wifi`)
         } else {
             self.device.transmit(frame);
         }
@@ -611,7 +619,10 @@ pub fn poll() -> usize {
             let Some(stack) = guard.as_mut() else { return handled };
             match stack.local.pop_front() {
                 Some(f) => Some(f),
-                None => stack.device.receive(),
+                None => match stack.device.receive() {
+                    Some(_) if stack.attached && !link_allowed() => continue,
+                    f => f,
+                },
             }
         };
         let Some(frame) = frame else { break };

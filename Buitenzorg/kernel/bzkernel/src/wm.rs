@@ -5198,6 +5198,8 @@ struct FramePointer {
 /// `record` keeps what a cursor-only frame needs (the desktop's frames).
 fn present_scene(back: &mut [u32], width: usize, height: usize, scene: SceneDesc, ptr: FramePointer, record: bool) {
     use core::sync::atomic::Ordering::Relaxed;
+    // a remote viewer (VNC / RDP) gets the frame before any cursor is drawn
+    crate::remote::offer_frame(back, width, height);
     let th = theme::current();
     // pointer lock: no cursor on any output
     let hidden = ptr.pos.0 <= HIDDEN_POINTER.0;

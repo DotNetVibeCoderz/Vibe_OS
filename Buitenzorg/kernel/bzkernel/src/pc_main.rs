@@ -98,6 +98,9 @@ mod gdbstub;
 mod debug;
 mod deploy;
 mod vault;
+mod remote;
+mod iface;
+mod startup;
 mod logring;
 mod users;
 mod tcp;
@@ -286,6 +289,9 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
         Ok(m) => println!("[kernel] MILESTONE: VAULT OK ({})", m),
         Err(e) => println!("[vault] FAILED: {}", e),
     }
+    iface::self_test();
+    startup::self_test();
+    remote::self_test();
 
     // v1.0 hardening: syscalls must refuse user pointers the caller does not
     // own (kernel addresses, unmapped pages, ranges that overflow the user

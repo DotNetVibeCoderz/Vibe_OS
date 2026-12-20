@@ -16,6 +16,10 @@ using AppFiles = Buitenzorg.App.Files;
 using Buitenzorg.Text;
 using Buitenzorg.AI;
 using SecretVault = Buitenzorg.Security.SecretVault;
+using StartupApps = Buitenzorg.App.StartupApps;
+using IoInterfaces = Buitenzorg.App.IoInterfaces;
+using RemoteDesktop = Buitenzorg.App.RemoteDesktop;
+using Services = Buitenzorg.App.Services;
 using Buitenzorg.Net;
 using System.Text;
 
@@ -75,7 +79,14 @@ public static class SettingsApp
         public TextBlock AiProvStatus = null!, AiKeyState = null!;
         public Button AiSave = null!, AiRemove = null!, AiNew = null!;
         public Action ReloadAi = null!;
+        // Layanan
+        public readonly Dictionary<string, ToggleSwitch> ServiceSwitch = new(), IoSwitch = new();
+        public TextBox VncPassword = null!;
+        public Button VncSave = null!;
+        public TextBlock ServiceStatus = null!, RemoteInfo = null!;
+        public Action ReloadServices = null!;
         // Aplikasi
+        public CheckBox StartupBox = null!;
         public ListBox Apps = null!;
         public TextBlock AppStatus = null!, AppDetail = null!;
         public Button RemoveApp = null!;
@@ -402,9 +413,23 @@ public static class SettingsApp
             return row;
         };
         AppPackage? Selected() => parts.Apps.SelectedItem as AppPackage;
+        bool describing = false;
+        parts.StartupBox = new CheckBox("Jalankan setelah masuk desktop") { Tag = "Saat mulai", IsEnabled = false };
+        parts.StartupBox.IsCheckedChanged += cb =>
+        {
+            if (describing || Selected() is not AppPackage a) return;
+            var r = StartupApps.Set(a.Name, cb.IsChecked);
+            parts.AppStatus.Text = r.Ok
+                ? (cb.IsChecked ? a.Title + " dijalankan setelah masuk desktop (urutan " + StartupApps.List().Count + ")." : a.Title + " tidak lagi dijalankan saat mulai.")
+                : "Tidak bisa: " + r.Output.Trim();
+        };
         void Describe()
         {
             var a = Selected();
+            describing = true;
+            parts.StartupBox.IsEnabled = a != null;
+            parts.StartupBox.IsChecked = a != null && StartupApps.Contains(a.Name);
+            describing = false;
             parts.RemoveApp.IsEnabled = a != null && a.CanRemove;
             parts.AppDetail.Text = a == null ? "" : a.Name + " -- izin: " + a.Permissions
                 + (a.IsSystem ? ". Aplikasi sistem: tidak bisa dihapus."
@@ -455,7 +480,96 @@ public static class SettingsApp
         buttons.Children.Add(refresh);
         Reload();
         return Page("Aplikasi", "Aplikasi yang terpasang. Aplikasi sistem tidak bisa dihapus; aplikasi bawaan bisa dipasang lagi dari Toko Aplikasi.",
-            parts.Apps, parts.AppDetail, buttons, parts.AppStatus);
+            parts.Apps, parts.AppDetail, parts.StartupBox, buttons, parts.AppStatus);
+    }
+
+    /// <summary>Layanan: network services, remote desktop (VNC / RDP) and the
+    /// I/O interfaces, each a switch. The same state as `layanan`, `vnc`,
+    /// `rdp` and `antarmuka` in the terminal.</summary>
+    static Control ServicesPage(Parts parts)
+    {
+        parts.ServiceStatus = new TextBlock("") { TextWrapping = TextWrapping.Wrap }.WithClass("faint");
+        parts.RemoteInfo = new TextBlock("") { TextWrapping = TextWrapping.Wrap }.WithClass("muted");
+        bool loading = false;
+        var svc = new StackPanel { Spacing = 6 };
+        var labels = new Dictionary<string, string>
+        {
+            ["ssh"] = "SSH (terminal jarak jauh, port 22)",
+            ["vnc"] = "VNC (layar jarak jauh)",
+            ["rdp"] = "Remote Desktop / RDP (TLS)",
+            ["deploy"] = "bz-link (kirim aplikasi dari PC)",
+            ["firewall"] = "Firewall",
+        };
+        foreach (var name in Services.Switchable)
+        {
+            string n = name;
+            var t = new ToggleSwitch("", false) { OnContent = labels[n], OffContent = labels[n], Padding = new Thickness(0), Tag = "layanan " + n };
+            t.IsCheckedChanged += sw =>
+            {
+                if (loading) return;
+                var r = Services.Switch(n, sw.IsChecked);
+                string first = r.Output.Trim().Split('\n')[0];
+                parts.ServiceStatus.Text = (r.Ok ? labels[n] + (sw.IsChecked ? " dinyalakan." : " dimatikan.") : "Tidak bisa: " + first);
+                parts.ReloadServices();
+            };
+            parts.ServiceSwitch[n] = t;
+            svc.Children.Add(t);
+        }
+        parts.VncPassword = new TextBox { PasswordChar = '*', Watermark = "sandi VNC baru", Width = 250 };
+        parts.VncSave = new Button("Simpan sandi", _ =>
+        {
+            var r = RemoteDesktop.SetVncPassword(parts.VncPassword.Text);
+            parts.VncPassword.Text = "";
+            parts.ServiceStatus.Text = r.Ok ? "Sandi VNC disimpan di brankas rahasia." : "Sandi tidak disimpan: " + r.Output;
+            parts.ReloadServices();
+        }) { Margin = new Thickness(8, 0, 0, 0), Tag = "Simpan sandi VNC" }.WithClass("subtle");
+        var pwRow = new StackPanel { Orientation = Orientation.Horizontal };
+        pwRow.Children.Add(parts.VncPassword);
+        pwRow.Children.Add(parts.VncSave);
+        var io = new StackPanel { Spacing = 6 };
+        foreach (var i in IoInterfaces.List())
+        {
+            string n = i.Name;
+            string label = char.ToUpperInvariant(n[0]) + n.Substring(1) + " -- " + i.Description;
+            var t = new ToggleSwitch("", i.On) { OnContent = label, OffContent = label + " (mati)", Padding = new Thickness(0), Tag = "antarmuka " + n };
+            t.IsCheckedChanged += sw =>
+            {
+                if (loading) return;
+                var r = IoInterfaces.Set(n, sw.IsChecked);
+                parts.ServiceStatus.Text = r.Ok ? n + (sw.IsChecked ? " dinyalakan." : " dimatikan.") : "Tidak bisa: " + r.Output.Trim();
+            };
+            parts.IoSwitch[n] = t;
+            io.Children.Add(t);
+        }
+        parts.ReloadServices = () =>
+        {
+            loading = true;
+            foreach (var s in Services.List())
+                if (parts.ServiceSwitch.TryGetValue(s.Name, out var t)) t.IsChecked = s.State == "on" || s.State == "waiting";
+            foreach (var i in IoInterfaces.List())
+                if (parts.IoSwitch.TryGetValue(i.Name, out var t)) t.IsChecked = i.On;
+            var rs = RemoteDesktop.Status();
+            parts.ServiceSwitch["vnc"].IsChecked = rs.Vnc;
+            parts.ServiceSwitch["rdp"].IsChecked = rs.Rdp;
+            string ip = NetworkConfig.Status().Address;
+            if (string.IsNullOrEmpty(ip)) ip = "ALAMAT-INI";
+            parts.RemoteInfo.Text = (rs.Vnc || rs.Rdp
+                ? "Sambungkan dari komputer lain: " + (rs.Vnc ? "VNC " + ip + ":" + rs.VncPort : "") + (rs.Vnc && rs.Rdp ? ", " : "") + (rs.Rdp ? "RDP " + ip + (rs.RdpPort == 3389 ? "" : ":" + rs.RdpPort) + " (masuk dengan akun Buitenzorg)" : "")
+                  + ". " + (rs.Running ? rs.Viewers + " penonton tersambung." : "Server dimulai sebentar lagi.")
+                : "Remote desktop mati.")
+                + (rs.VncHasPassword ? " Sandi VNC tersimpan." : " Sandi VNC belum ada: VNC butuh sandi sebelum bisa dinyalakan.");
+            loading = false;
+        };
+        parts.ReloadServices();
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(new TextBlock("Layanan jaringan").WithClass("strong"));
+        content.Children.Add(svc);
+        content.Children.Add(pwRow);
+        content.Children.Add(parts.RemoteInfo);
+        content.Children.Add(new TextBlock("Antarmuka I/O").WithClass("strong"));
+        content.Children.Add(io);
+        return Page("Layanan", "Nyalakan atau matikan layanan dan antarmuka. Berlaku segera dan diingat untuk boot berikutnya; layanan dimulai setelah desktop tampil, jadi boot tetap cepat.",
+            new ScrollViewer { Content = content, Height = 300 }, parts.ServiceStatus);
     }
 
     /// <summary>AI: the cloud AI services apps may use (Buitenzorg.AI). Settings go to
@@ -777,6 +891,7 @@ public static class SettingsApp
         var users = UsersPage(w, parts);
         var appsPage = AppsPage(w, parts);
         var aiPage = AiPage(parts);
+        var servicesPage = ServicesPage(parts);
         var fonts = FontsPage(parts);
         // Jaringan: the same panel as the Jaringan app (tray network icon)
         parts.Network = new MJaring.NetworkPanel(headless);
@@ -794,6 +909,7 @@ public static class SettingsApp
             ("Perangkat", IconKind.Grid, device),
             ("Aplikasi", IconKind.Folder, appsPage),
             ("AI", IconKind.Cpu, aiPage),
+            ("Layanan", IconKind.Gear, servicesPage),
         };
         var host = new Border { Padding = new Thickness(16, 0, 0, 0) };
         var nav = new ListBox { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(6), Width = 168 };
@@ -842,6 +958,7 @@ public static class SettingsApp
             host.Child = pages[l.SelectedIndex].Item3;
             if (pages[l.SelectedIndex].Item1 == "Aplikasi") parts.ReloadApps();
             if (pages[l.SelectedIndex].Item1 == "AI") parts.ReloadAi();
+            if (pages[l.SelectedIndex].Item1 == "Layanan") parts.ReloadServices();
             if (compact && !showingPage) { showingPage = true; Arrange(); }
         };
         nav.SelectedIndex = 0;
@@ -1003,6 +1120,7 @@ public static class SettingsApp
         c.That(dev.Width > 0 && dev.Height > 0 && dev.Brightness >= 5, "device: " + dev.ClassName + " " + dev.Width + "x" + dev.Height + (dev.HasBattery ? ", battery " + dev.Battery + " %" : ", mains power"));
         AppsTest(c, w, p);
         AiTest(c, w, p);
+        ServicesTest(c, w, p);
         return c;
     }
 
@@ -1047,6 +1165,52 @@ public static class SettingsApp
         w.UpdateLayout();
         c.That(Buitenzorg.AI.AiProviders.Find("uji-pengaturan") == null && SecretVault.Masked("ai/uji-pengaturan") == null, "Hapus removes the provider and its key");
         if (before.Length > 0) AppFiles.WriteAllText(Buitenzorg.AI.AiProviders.ConfigFile, before);
+    }
+
+    /// <summary>Layanan + the startup box: an I/O switch goes off and on through
+    /// the page, VNC refuses to start without a password, the startup box adds
+    /// and removes an app. Every value is put back.</summary>
+    static void ServicesTest(Checks c, Window w, Parts p)
+    {
+        int page = -1;
+        for (int i = 0; i < p.Nav.ItemCount; i++) if ((p.Nav.Items[i] as string) == "Layanan") page = i;
+        p.Nav.SelectedIndex = page;
+        w.UpdateLayout();
+        c.That(page >= 0 && p.ServiceSwitch.Count == 5 && p.IoSwitch.Count == 6, "Layanan lists 5 services and " + p.IoSwitch.Count + " I/O interfaces");
+        // the serial console: off, then on again, through the switch
+        var ser = p.IoSwitch["serial"];
+        bool serWas = ser.IsChecked;
+        ser.IsChecked = false;
+        bool off = IoInterfaces.List().Find(x => x.Name == "serial")?.On == false;
+        ser.IsChecked = true;
+        bool on = IoInterfaces.List().Find(x => x.Name == "serial")?.On == true;
+        c.That(off && on, "the serial switch turns the interface off and on (" + p.ServiceStatus.Text + ")");
+        ser.IsChecked = serWas;
+        // VNC without a password is refused and the switch goes back
+        var rs = RemoteDesktop.Status();
+        if (!rs.VncHasPassword && !rs.Vnc)
+        {
+            p.ServiceSwitch["vnc"].IsChecked = true;
+            w.UpdateLayout();
+            c.That(!RemoteDesktop.Status().Vnc && !p.ServiceSwitch["vnc"].IsChecked && p.ServiceStatus.Text.Contains("sandi"), "VNC needs a password first: " + p.ServiceStatus.Text);
+        }
+        w.RenderFrame();
+        c.That(w.LastFrameOps > 20 && p.RemoteInfo.Text.Length > 10, "Layanan page drew " + w.LastFrameOps + " ops: " + p.RemoteInfo.Text);
+        // startup: the box on the Aplikasi page
+        for (int i = 0; i < p.Nav.ItemCount; i++) if ((p.Nav.Items[i] as string) == "Aplikasi") p.Nav.SelectedIndex = i;
+        w.UpdateLayout();
+        int calc = -1;
+        for (int i = 0; i < p.Apps.ItemCount; i++) if ((p.Apps.Items[i] as AppPackage)?.Name == "mcalc") calc = i;
+        if (calc < 0) for (int i = 0; i < p.Apps.ItemCount; i++) if ((p.Apps.Items[i] as AppPackage)?.IsSystem == false) { calc = i; break; }
+        p.Apps.SelectedIndex = calc;
+        var app = p.Apps.SelectedItem as AppPackage;
+        bool was = app != null && StartupApps.Contains(app.Name);
+        p.StartupBox.IsChecked = true;
+        bool added = app != null && StartupApps.Contains(app.Name);
+        p.StartupBox.IsChecked = false;
+        bool removed = app != null && !StartupApps.Contains(app.Name);
+        if (was && app != null) StartupApps.Set(app.Name, true);
+        c.That(added && removed, "the startup box adds and removes " + app?.Name + " (" + p.AppStatus.Text + ")");
     }
 
     static void AppsTest(Checks c, Window w, Parts p)
@@ -1232,6 +1396,11 @@ public static class Program
         if (ai >= 0 && ai + 1 < args.Length)
             for (int i = 0; i < parts.AiProviders.ItemCount; i++)
                 if ((parts.AiProviders.Items[i] as AiProvider)?.Name == args[ai + 1]) { parts.AiProviders.SelectedIndex = i; }
+        // --app NAME: select an app on the Aplikasi page (its startup box shows)
+        int an = Array.IndexOf(args, "--app");
+        if (an >= 0 && an + 1 < args.Length)
+            for (int i = 0; i < parts.Apps.ItemCount; i++)
+                if ((parts.Apps.Items[i] as AppPackage)?.Name == args[an + 1]) { parts.Apps.SelectedIndex = i; }
         app.Run(w);
         return 0;
     }

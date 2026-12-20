@@ -46,6 +46,9 @@ product content. The apps on screen show their own Indonesian UI.
 | ![](en/23-ntfs-writes.png) `23-ntfs-writes.png` | **Your Windows disk, read and write.** / *Disk Windows Anda, baca dan tulis.* | NTFS writes on a USB disk: mkdir, a long-name file, a copy, read back ([filesystems.md](../filesystems.md)). Checked against ntfs-3g; not yet tried with Windows' chkdsk |
 | ![](en/24-words-to-wallpaper.png) `24-words-to-wallpaper.png` | **Say it. It paints it.** / *Ucapkan. Ia melukisnya.* | `bg ai WORDS` on the device: `genart.rs`, procedural (not a neural model), offline. The wallpaper shown is the real output of the command shown |
 | ![](en/25-buitenzorg-gpu.png) `25-buitenzorg-gpu.png` | **A GPU API in the WebGPU style.** / *API GPU gaya WebGPU.* | `Buitenzorg.GPU` + Lab GPU ([graphics-3d.md](../graphics-3d.md)). The screenshot ran under QEMU, so it shows the kernel rasterizer and the CPU compute reference; no shader programs yet |
+| ![](en/26-remote-desktop.png) `26-remote-desktop.png` | **Your desktop, from the next room.** / *Desktop Anda, dari ruang sebelah.* | VNC + RDP ([remote-desktop.md](../remote-desktop.md)). The screen in the viewer frame was captured by the outside RDP client `aardwolf` from a Buitenzorg running under QEMU; the frame around it is drawn, not a real program's window |
+| ![](en/27-services-and-io.png) `27-services-and-io.png` | **Every tap, yours to close.** / *Setiap keran, Anda yang atur.* | `layanan`, `antarmuka` and Pengaturan > Layanan, real screenshots |
+| ![](en/28-startup-apps.png) `28-startup-apps.png` | **Your apps, ready when you are.** / *Aplikasi Anda, siap saat Anda siap.* | The startup box on Pengaturan > Aplikasi; startup apps and the remote server start after the first desktop frame |
 
 Suggested one-liners:
 

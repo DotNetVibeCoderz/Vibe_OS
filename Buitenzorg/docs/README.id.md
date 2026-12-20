@@ -33,6 +33,7 @@ dan **Bahasa Indonesia**; spec teknis dan tracker perencanaan di root repo dalam
 | [Fitur desktop](desktop-features.id.md) | Notifikasi dan pusat notifikasi, pencarian global, resolusi / ukuran teks / paket ikon / paket tema (disimpan di DESKTOP.CFG), permukaan tanpa salin, vsync, layar penuh. |
 | [Fon](fonts.id.md) | Fon TrueType / OpenType untuk desktop, terminal dan app; memilihnya, katalog, `font` / `bz font install`. |
 | [Internet dan peramban web](internet.id.md) | Peramban (HTTP/HTTPS), `nslookup`, dan `Buitenzorg.Net` (DNS, TCP, TLS, HttpClient) untuk program. |
+| [Remote desktop, layanan, dan aplikasi saat mulai](remote-desktop.id.md) | VNC dan RDP ke layar ini, menyalakan/mematikan layanan dan antarmuka I/O, aplikasi yang berjalan setelah desktop tampil. |
 | [Suara dan media](media.id.md) | Musik, Video dan Gambar, mixer kernel (stream per program, volume per aplikasi), WAV, MediaPlayer dan gambar PNG/JPEG/GIF untuk program. |
 | [Game dan Buitenzorg.Game](games.id.md) | Ular, Ranjau, Bata, Balok, Kartu, dan framework game 2D (loop fixed-timestep, event tombol mentah, partikel, skor tertinggi). |
 | [Debugging & Profiling](debugging.id.md) | Attach GDB ke kernel yang berjalan, dan profiler zona berbasis TSC. |

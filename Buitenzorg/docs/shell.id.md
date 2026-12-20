@@ -180,6 +180,18 @@ banyak 20.000 pernyataan dan satu `while` paling banyak 5.000 putaran; skrip
 yang lepas kendali berhenti dengan pesan, bukan membekukan desktop. Skrip boleh
 memanggil skrip lain sampai 8 tingkat.
 
+## Layanan, antarmuka, remote desktop, aplikasi saat mulai
+
+| Perintah | Fungsinya |
+|---|---|
+| `layanan`, `layanan on\|off NAMA` | daftar layanan, atau nyalakan/matikan `ssh`, `vnc`, `rdp`, `deploy`, `firewall` |
+| `antarmuka`, `antarmuka on\|off NAMA` | daftar antarmuka I/O, atau nyalakan/matikan `jaringan`, `wifi`, `speaker`, `mikrofon`, `usb-disk`, `serial` |
+| `vnc password "..."`, `vnc on\|off`, `rdp on\|off`, `remote` | remote desktop |
+| `startup`, `startup add\|remove APP` | aplikasi yang berjalan setelah masuk desktop |
+
+Semua pengaturan ini diingat untuk boot berikutnya. Pengaturan > Layanan
+punya sakelar yang sama. Lihat [remote-desktop.id.md](remote-desktop.id.md).
+
 ## Profil saat mulai
 
 `/disk/PROFILE.SH` dijalankan setiap kali Terminal dibuka — tempat untuk alias

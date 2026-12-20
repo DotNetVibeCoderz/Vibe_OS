@@ -124,6 +124,8 @@ public class AbiContractTests
         Assert.Equal(82ul, SyscallNumbers.SecretOp);
         Assert.Equal(4ul, SecretOp.Masked);
         Assert.Equal(4096, SecretOp.MaxValue);
+        Assert.Equal(83ul, SyscallNumbers.ScreenOp);
+        Assert.Equal(5ul, ScreenOp.Viewers);
         Assert.Equal(1024, SyscallNumbers.PathMax);
         Assert.Equal(21ul, SettingKey.Brightness);
         Assert.Equal(25ul, SettingKey.TouchMode);
@@ -137,7 +139,7 @@ public class AbiContractTests
         Assert.Equal(1ul, GestureKind.Tap);
         Assert.Equal(8ul, GestureKind.EdgeSwipe);
         Assert.Equal(3ul, GestureKind.DirUp);
-        Assert.Equal(83ul, SyscallNumbers.Count);
+        Assert.Equal(84ul, SyscallNumbers.Count);
         Assert.Equal(2ul, ClipboardOp.Seq);
         Assert.Equal(65536ul, ClipboardOp.MaxBytes);
         Assert.Equal(6ul, TcpOp.Accept);
@@ -155,7 +157,7 @@ public class AbiContractTests
     public void AbiV1IsFrozen()
     {
         Assert.Equal(1ul, Abi.Version);
-        Assert.Equal(83ul, SyscallNumbers.Count);
+        Assert.Equal(84ul, SyscallNumbers.Count);
         Assert.Equal(80, Marshal.SizeOf<DeviceInfo>());
         Assert.Equal(8, (int)Marshal.OffsetOf<DeviceInfo>(nameof(DeviceInfo.Class)));
         Assert.Equal(60, (int)Marshal.OffsetOf<DeviceInfo>(nameof(DeviceInfo.Battery)));

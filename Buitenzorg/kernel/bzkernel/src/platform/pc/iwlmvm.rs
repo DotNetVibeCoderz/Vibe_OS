@@ -2061,6 +2061,9 @@ fn command_inner(args: &[&str]) -> Vec<String> {
 /// Boot (background, after the wired network): when WIFI.CFG exists and no
 /// wired network came up, start the adapter and join.
 pub fn autostart() {
+    if !crate::iface::enabled(crate::iface::WIFI) {
+        return;
+    }
     let Ok(cfg) = crate::vfs::read(CONFIG) else { return };
     if !present() {
         return;

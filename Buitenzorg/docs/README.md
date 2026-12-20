@@ -35,6 +35,7 @@ The complete documentation index for **Buitenzorg OS**. Docs are written in
 | [Desktop features](desktop-features.md) | Notifications and the action center, global search, resolution / text size / icon packs / theme packages (kept in DESKTOP.CFG), zero-copy surfaces, vsync, full screen. |
 | [Fonts](fonts.md) | TrueType / OpenType fonts for the desktop, terminal and apps; choosing them, the catalog, `font` / `bz font install`. |
 | [Internet and the web browser](internet.md) | Peramban (HTTP/HTTPS), `nslookup`, and `Buitenzorg.Net` (DNS, TCP, TLS, HttpClient) for programs. |
+| [Remote desktop, services and startup apps](remote-desktop.md) | VNC and RDP to this screen, switching services and I/O interfaces on and off, apps that start after the desktop appears. |
 | [Sound and media](media.md) | Musik, Video and Gambar, the kernel mixer (a stream per program, per-app volume), WAV, MediaPlayer and PNG/JPEG/GIF pictures for programs. |
 | [Games and Buitenzorg.Game](games.md) | Ular, Ranjau, Bata, Balok, Kartu, and the 2D game framework (fixed-timestep loop, raw key events, particles, high scores). |
 | [Debugging & Profiling](debugging.md) | Attach GDB to the running kernel, and the instrumented TSC zone profiler. |

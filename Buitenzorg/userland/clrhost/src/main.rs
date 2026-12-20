@@ -53,6 +53,7 @@ mod midi;
 mod ogg;
 mod pix;
 mod pixsimd;
+mod remote;
 mod vp8;
 mod vp8_tables;
 mod movie;
@@ -242,6 +243,10 @@ extern "C" fn clr_main() -> ! {
             sys::print(&alloc::format!("SBX {} {} {}\n", kind, path, verdict));
         }
         sys::exit(0);
+    }
+    // `--remote ...`: the VNC / RDP servers (remote/mod.rs), a system service
+    if let Some(rest) = line.strip_prefix("--remote") {
+        remote::main(rest);
     }
     // `--pixtest`: the SIMD pixel rows against the scalar reference (boot self-test)
     if line.trim() == "--pixtest" {

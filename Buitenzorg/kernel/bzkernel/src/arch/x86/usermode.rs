@@ -78,6 +78,9 @@ pub fn enter_user(entry: u64, user_stack_top: u64) -> u64 {
     let code = unsafe { enter_user_asm(entry, user_stack_top, kctx) };
     // Back via EXIT (which took the BKL again on its way in).
     crate::task::set_user_active(false);
+    // EXIT longjmped out of dispatch_from_user before it could clear this:
+    // later kernel-internal syscalls from this task must not be treated as ring 3
+    crate::task::set_in_user_syscall(false);
     // The EXIT syscall's entry cleared IF (SFMASK) and its return path
     // (return_to_kernel) longjmps back here without restoring it. Re-enable
     // interrupts so the kernel keeps receiving the timer/IRQs.

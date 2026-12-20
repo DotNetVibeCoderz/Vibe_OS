@@ -356,8 +356,14 @@ pub mod sysno {
     /// names starting with `ai/`); refused = `DENIED`. Values are stored
     /// encrypted on `/disk` and never logged.
     pub const SECRET_OP: u64 = 82;
+    /// The screen and the input queues for a remote-desktop server (VNC,
+    /// RDP): `a0` = op ([`screen_op`]). CAPTURE copies the composed desktop
+    /// (0x00RRGGBB, row-major, no pointer) into `a1` (room for `a2` pixels)
+    /// and returns `width | height << 16 | frame << 32`; KEY / POINTER / TEXT
+    /// feed the same queues as a local keyboard and mouse. `system` only.
+    pub const SCREEN_OP: u64 = 83;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 83;
+    pub const COUNT: u64 = 84;
 }
 
 /// Operations of [`sysno::WIN_CTL`] (the low 8 bits of `a0`).
@@ -674,6 +680,23 @@ pub mod fs_op {
     pub const RENAME: u64 = 2;
     /// Size, kind and date of `a1` into the 4 `u64`s at `a2`.
     pub const STAT: u64 = 3;
+}
+
+/// Operations of the [`sysno::SCREEN_OP`] syscall.
+pub mod screen_op {
+    /// `width | height << 16 | frame << 32` without copying.
+    pub const INFO: u64 = 0;
+    /// Copy the desktop: `a1` = `u32` buffer, `a2` = its length in pixels.
+    pub const CAPTURE: u64 = 1;
+    /// A key: `a1` = set-1 make code (`| 0x100` after E0), `a2` = 1 pressed / 0 released.
+    pub const KEY: u64 = 2;
+    /// The pointer: `a1` = `x | y << 16`, `a2` = buttons (bit 0 left, 1 right,
+    /// 2 middle) `| wheel notches (i8) << 8`.
+    pub const POINTER: u64 = 3;
+    /// One typed character (`a1` = Unicode scalar).
+    pub const TEXT: u64 = 4;
+    /// The number of connected remote viewers (`a1`), shown in the tray.
+    pub const VIEWERS: u64 = 5;
 }
 
 /// Operations of the [`sysno::SECRET_OP`] syscall.
@@ -1574,7 +1597,9 @@ mod tests {
         assert_eq!(sysno::SECRET_OP, 82);
         assert_eq!(secret_op::MASKED, 4);
         assert_eq!(secret_op::MAX_VALUE, 4096);
-        assert_eq!(sysno::COUNT, 83);
+        assert_eq!(sysno::SCREEN_OP, 83);
+        assert_eq!(screen_op::VIEWERS, 5);
+        assert_eq!(sysno::COUNT, 84);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1595,7 +1620,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 83, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 84, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

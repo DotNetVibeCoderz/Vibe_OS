@@ -79,6 +79,10 @@ pub fn mount_other_disks() {
             .find(|m| !taken.iter().any(|x| x.trim_start_matches('/') == m || x.trim_start_matches('/').starts_with(&format!("{}-", m))))
             .unwrap_or_else(|| String::from(prefix));
         let label = dev.name();
+        if usb && !crate::iface::enabled(crate::iface::USB_DISK) {
+            crate::println!("[vfs] {}: not mounted (USB disks are switched off)", label);
+            continue;
+        }
         if let Err(e) = mount_all(&name, dev, !usb) {
             crate::println!("[vfs] {}: {}", label, e);
         }
