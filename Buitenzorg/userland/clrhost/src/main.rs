@@ -65,6 +65,10 @@ mod llm;
 #[path = "../../../kernel/bzkernel/src/script.rs"]
 #[allow(dead_code)]
 mod script;
+/// The kernel's text-to-image generator (same source), for Buitenzorg.AI.ImageGenerator.
+#[path = "../../../kernel/bzkernel/src/genart.rs"]
+#[allow(dead_code)]
+mod genart;
 /// The kernel's C# script engine (same source), for `.csx` UI scripts.
 #[path = "../../../kernel/bzkernel/src/csx.rs"]
 #[allow(dead_code)]

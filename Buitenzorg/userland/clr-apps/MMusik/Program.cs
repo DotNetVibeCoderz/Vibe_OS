@@ -19,6 +19,8 @@ public sealed class Track
     public double Seconds { get; set; }
     /// <summary>A track held in memory (tests, generated sounds) instead of a file.</summary>
     public byte[]? Data { get; init; }
+    /// <summary>Measured once for the mood playlist (MoodPlaylist.Analyze).</summary>
+    public SongFeatures? Features { get; set; }
     public Track(string path, string title) { Path = path; Title = title; }
     public override string ToString() => Title + (Seconds > 0 ? "   " + Clock(Seconds) : "");
     public static string Clock(double s) => ((int)s / 60) + ":" + ((int)s % 60).ToString("00");
@@ -56,6 +58,12 @@ public sealed class MusikApp
     /// <summary>Every song found by <see cref="Scan"/>.</summary>
     public readonly List<Track> Library = new List<Track>();
     readonly TextBox _search = new TextBox { Watermark = "Cari lagu..." };
+    public readonly TextBox MoodBox = new TextBox { Watermark = "Suasana: tenang, semangat, ceria, sedih, fokus..." };
+    public readonly Cover MoodCover = new Cover();
+    public readonly TextBlock MoodText = new TextBlock("");
+    public Button MoodButton { get; }
+    /// <summary>The last mood playlist: (song, closeness 0..1).</summary>
+    public List<(Track track, double score)> MoodOrder = new List<(Track, double)>();
     readonly TextBlock _count = new TextBlock("");
     public int Current { get; private set; } = -1;
     public Window W { get; }
@@ -73,7 +81,8 @@ public sealed class MusikApp
     public MusikApp(bool headless)
     {
         W = new Window("Musik", 520, 520, headless);
-        _list = new ListBox { ItemsSource = Tracks, Height = 190 };
+        _list = new ListBox { ItemsSource = Tracks, Height = 150 };
+        MoodButton = new Button("Buat daftar putar", _ => MakeMood(MoodBox.Text)).WithClass("subtle");
         _list.SelectionChanged += l => { if (!_syncing && l.SelectedIndex >= 0) PlayTrack(l.SelectedIndex); };
         _play = new Button(_playText, _ => Toggle()).WithClass("accent");
         var prev = new Button("Sebelumnya", _ => Step(-1)).WithClass("subtle");
@@ -102,11 +111,20 @@ public sealed class MusikApp
         lib.Children.Add(_search);
         _search.TextChanged += t => Filter(t.Text);
         root.Children.Add(lib.DockTo(Dock.Top));
+        var mood = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        MoodCover.Margin = new Thickness(0, 0, 8, 0);
+        mood.Children.Add(MoodCover.DockTo(Dock.Left));
+        mood.Children.Add(MoodButton.DockTo(Dock.Right));
+        var moodText = new StackPanel { Orientation = Orientation.Vertical, Spacing = 2, Margin = new Thickness(0, 0, 8, 0) };
+        moodText.Children.Add(MoodBox);
+        moodText.Children.Add(MoodText.WithClass("faint"));
+        mood.Children.Add(moodText);
+        root.Children.Add(mood.DockTo(Dock.Top));
         root.Children.Add(_list);
         W.Content = root;
         W.UnhandledKey += e => { if (e.Key == ' ') { Toggle(); e.Handled = true; } };
         // a tall window (a phone upright, maximized): the song list takes the extra height
-        W.Resized += () => _list.Height = Math.Max(190, W.ClientHeight - 330);
+        W.Resized += () => _list.Height = Math.Max(150, W.ClientHeight - 370);
 
         Player.Ended += () => Step(1);
         _timer.Tick += Tick;
@@ -170,6 +188,25 @@ public sealed class MusikApp
     }
 
     public void Add(Track t) { Library.Add(t); Tracks.Add(t); }
+
+    /// <summary>Order the library by closeness to the mood the words name, and
+    /// draw a cover from the same words (Mood.cs).</summary>
+    public void MakeMood(string words)
+    {
+        var m = MoodPlaylist.Parse(words);
+        MoodOrder = MoodPlaylist.Order(Library, m);
+        _syncing = true;
+        Tracks.Clear();
+        foreach (var (t, _) in MoodOrder) Tracks.Add(t);
+        _syncing = false;
+        Current = -1;
+        MoodCover.Make(m.Scene + " " + words);
+        int measured = 0;
+        foreach (var t in Library) if (t.Features != null) measured++;
+        MoodText.Text = (m.Words == 0 ? "suasana tidak dikenali: campuran" : "suasana " + m.Name) + " -- " + measured + " lagu diukur (energi, kecerahan, denyut), terdekat di atas";
+        _count.Text = "daftar putar: " + Tracks.Count + " lagu";
+        W.UpdateLayout();
+    }
 
     public bool PlayTrack(int i)
     {
@@ -238,6 +275,37 @@ public sealed class MusikApp
         c.That(info != null && info.Rate == 8000 && info.Channels == 1 && info.Bits == 16 && info.Title == "Nada Uji" && Math.Abs(info.Seconds - 1.0) < 0.01,
                "WAV: 8 kHz mono 16-bit, 1 s, title from INAM");
         c.That(Wav.Parse(new byte[] { 1, 2, 3 }) == null, "not a WAV -> null");
+        {
+            // the mood playlist: a quiet low tone vs loud bright bursts, 8 s each at 16 kHz
+            int rate = 16000;
+            var calm = new short[rate * 8];
+            var loud = new short[rate * 8];
+            uint seed = 7;
+            for (int i = 0; i < calm.Length; i++)
+            {
+                calm[i] = (short)(Math.Sin(i * 2 * Math.PI * 110 / rate) * 2500);
+                seed = seed * 1664525 + 1013904223;
+                bool on = (i / (rate / 8)) % 2 == 0; // 4 bursts a second
+                loud[i] = (short)(on ? (int)((seed >> 16) & 0xFFFF) - 32768 : 0);
+            }
+            var tc = new Track("mem:tenang", "Uji Tenang") { Data = Wav.Build(calm, rate, "Uji Tenang") };
+            var tl = new Track("mem:keras", "Uji Keras") { Data = Wav.Build(loud, rate, "Uji Keras") };
+            var fc = MoodPlaylist.Analyze(tc);
+            var fl = MoodPlaylist.Analyze(tl);
+            c.That(fc != null && fl != null && fl.Energy > fc.Energy * 3 && fl.Crossings > fc.Crossings * 5 && fl.Flux > fc.Flux * 3,
+                   "songs measured: energy, brightness, pulse (" + fc + " / " + fl + ")");
+            var mapp = new MusikApp(headless: true);
+            mapp.Add(tc);
+            mapp.Add(tl);
+            mapp.MakeMood("musik tenang untuk tidur");
+            bool calmFirst = mapp.Tracks.Count == 2 && mapp.Tracks[0] == tc;
+            mapp.MakeMood("semangat olahraga");
+            bool loudFirst = mapp.Tracks.Count == 2 && mapp.Tracks[0] == tl;
+            c.That(calmFirst && loudFirst, "mood playlist: 'tenang' puts the quiet song first, 'semangat' the loud one");
+            c.That(mapp.MoodCover.Pixels != null && mapp.MoodCover.Pixels.Length == Cover.Side * Cover.Side && mapp.MoodText.Text.Contains("semangat"),
+                   "the playlist gets a cover generated from the words");
+            c.That(MoodPlaylist.Parse("lagu acak").Words == 0, "unknown words -> a mixed playlist");
+        }
         var p = new MediaPlayer();
         c.That(p.Load(wav, "x") && p.Title == "Nada Uji" && p.State == PlayState.Stopped, "the player loads it");
         p.Play();
@@ -338,7 +406,7 @@ public sealed class MusikApp
         app.W.Resize(400, 800);
         int tall = app._list.Height;
         app.W.Resize(cw, ch);
-        c.That(tall == 470 && app._list.Height == Math.Max(190, ch - 330), "phone layout: song list " + h0 + " -> " + tall + " px tall");
+        c.That(tall == 430 && app._list.Height == Math.Max(150, ch - 370), "phone layout: song list " + h0 + " -> " + tall + " px tall");
         return c;
     }
 }

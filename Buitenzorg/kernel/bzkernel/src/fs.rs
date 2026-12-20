@@ -601,20 +601,19 @@ fn check_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, reopen: &dyn Fn(
     check_contents(again.as_ref(), dev)
 }
 
-/// NTFS's narrow writer: rewrite / shorten / append existing files within
-/// their space (non-resident `besar.bin`, resident files, an entry in an INDX
-/// block), refuse everything else, survive a remount, restore the image so
-/// the contents check passes again, and refuse all writes on a dirty volume.
+/// NTFS's writer: rewrite / append existing files (non-resident `besar.bin`,
+/// resident files, an entry in an INDX block), grow them (new clusters, a
+/// resident file moved out to clusters), create files and folders, rename,
+/// move and delete them (with no clusters leaked), refuse what it does not
+/// do (sparse files, a folder with an attribute list, B-tree changes),
+/// survive a remount, restore the image so the contents check passes again,
+/// and refuse all writes on a dirty volume.
 fn check_ntfs_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, full: bool) -> Result<(), &'static str> {
-    // never a new name, a folder, a deletion or a rename
-    if fs.write_file(dev, "baru.txt", b"x").is_ok()
-        || fs.mkdir(dev, "Folder Baru").is_ok()
-        || fs.delete_file(dev, "kosong.txt").is_ok()
-        || fs.rename(dev, "kosong.txt", "kosong2.txt").is_ok()
-    {
-        return Err("NTFS took a write that creates, deletes or renames");
-    }
     if !full {
+        // NTFSC: every file there is compressed
+        if fs.write_file(dev, "besar.bin", b"x").is_ok() {
+            return Err("NTFS rewrote a compressed file");
+        }
         return Ok(());
     }
     if !fs.writable() {
@@ -629,28 +628,73 @@ fn check_ntfs_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, full: bool)
     if fs.list(dev, "")?.iter().find(|e| e.name == "besar.bin").map(|e| e.size) != Some(199_999) {
         return Err("the root index still has besar.bin's old size");
     }
-    if fs.write_file(dev, "besar.bin", &vec![1u8; 300_000]).is_ok() {
-        return Err("besar.bin grew past its clusters");
-    }
     if fs.write_file(dev, "jarang.bin", b"x").is_ok() {
         return Err("a sparse file was rewritten");
     }
-    let note = "Catatan dari Linux untuk Buitenzorg, ditulis ulang oleh Buitenzorg: sekarang lebih panjang dari aslinya.
-";
+    let note = "Catatan dari Linux untuk Buitenzorg, ditulis ulang oleh Buitenzorg: sekarang lebih panjang dari aslinya.\n";
     fs.write_file(dev, "Dokumen/Catatan Harian.txt", note.as_bytes())?;
-    fs.append_file(dev, "Dokumen/Catatan Harian.txt", b"baris tambahan
-")?;
-    let want_note = alloc::format!("{}baris tambahan
-", note);
+    fs.append_file(dev, "Dokumen/Catatan Harian.txt", b"baris tambahan\n")?;
+    let want_note = alloc::format!("{}baris tambahan\n", note);
     if fs.read_file(dev, "Dokumen/Catatan Harian.txt")? != want_note.as_bytes() {
         return Err("the rewritten resident file reads wrong");
     }
     let many = "Banyak/berkas nomor 149 dengan nama panjang.txt";
-    fs.write_file(dev, many, b"seratus empat puluh sembilan
-")?;
+    fs.write_file(dev, many, b"seratus empat puluh sembilan\n")?;
     if fs.list(dev, "Banyak")?.iter().find(|e| e.name == "berkas nomor 149 dengan nama panjang.txt").map(|e| e.size) != Some(29) {
         return Err("Banyak's index (INDX blocks) still has the old size");
     }
+    // growing: new clusters for besar.bin, a resident file moved out to clusters
+    let grown: Vec<u8> = (0..300_000usize).map(|i| (i * 17 + 3) as u8).collect();
+    fs.write_file(dev, "besar.bin", &grown)?;
+    let long_note: Vec<u8> = (0..5000usize).map(|i| b'a' + (i % 26) as u8).collect();
+    fs.write_file(dev, "Dokumen/Catatan Harian.txt", &long_note)?;
+    if fs.read_file(dev, "besar.bin")? != grown || fs.read_file(dev, "Dokumen/Catatan Harian.txt")? != long_note {
+        return Err("a grown NTFS file reads wrong");
+    }
+    // new files and folders, a move, a rename, deletions -- no space leaked
+    let free0 = fs.free_bytes(dev)?;
+    let data: Vec<u8> = (0..50_000usize).map(|i| (i * 31 + 7) as u8).collect();
+    fs.write_file(dev, "Laporan Buitenzorg.txt", b"berkas baru dari Buitenzorg\n")?;
+    fs.write_file(dev, "Data Besar dari Buitenzorg.bin", &data)?;
+    fs.mkdir(dev, "Folder Baru")?;
+    fs.write_file(dev, "Folder Baru/di dalam.txt", b"isi folder baru\n")?;
+    fs.rename(dev, "Laporan Buitenzorg.txt", "Folder Baru/Laporan Pindah.txt")?;
+    fs.rename(dev, "Data Besar dari Buitenzorg.bin", "data besar dari buitenzorg.bin")?;
+    if fs.mkdir(dev, "Folder Baru").is_ok()
+        || fs.delete_file(dev, "Folder Baru").is_ok()
+        || fs.rename(dev, "Folder Baru", "Folder Baru/Dalam").is_ok()
+        || fs.write_file(dev, "Banyak/baru.txt", b"x").is_ok()
+    {
+        return Err("NTFS took a write it must refuse (existing name, non-empty folder, folder into itself, a folder with an attribute list)");
+    }
+    let names: Vec<String> = fs.list(dev, "Folder Baru")?.into_iter().map(|e| e.name).collect();
+    if names.len() != 2 || !names.iter().any(|n| n == "Laporan Pindah.txt") || fs.stat(dev, "Laporan Buitenzorg.txt").is_ok() {
+        return Err("the new NTFS folder lists wrong after a move");
+    }
+    if fs.free_bytes(dev)? + 13 * 4096 > free0 {
+        return Err("a new non-resident NTFS file took no clusters");
+    }
+    {
+        let again = crate::ntfs::Ntfs::open(dev, 0)?;
+        if again.read_file(dev, "data besar dari buitenzorg.bin")? != data
+            || again.read_file(dev, "Folder Baru/Laporan Pindah.txt")? != b"berkas baru dari Buitenzorg\n"
+            || !again.list(dev, "")?.iter().any(|e| e.name == "data besar dari buitenzorg.bin" && e.size == 50_000)
+        {
+            return Err("new NTFS files did not survive opening the volume again");
+        }
+    }
+    for p in ["Folder Baru/Laporan Pindah.txt", "Folder Baru/di dalam.txt", "Folder Baru", "data besar dari buitenzorg.bin"] {
+        fs.delete_file(dev, p)?;
+    }
+    if fs.free_bytes(dev)? != free0 {
+        crate::println!("[fs] NTFS free before {} after {}", free0, fs.free_bytes(dev)?);
+        return Err("NTFS leaked clusters (free space differs after the deletions)");
+    }
+    if fs.list(dev, "")?.iter().any(|e| e.name.starts_with("Folder Baru") || e.name.starts_with("data besar")) {
+        return Err("deleted NTFS entries are still listed");
+    }
+    fs.write_file(dev, "besar.bin", &new)?;
+    fs.write_file(dev, "Dokumen/Catatan Harian.txt", want_note.as_bytes())?;
     // everything survives opening the volume again
     let again = crate::ntfs::Ntfs::open(dev, 0)?;
     if again.read_file(dev, "besar.bin")? != new

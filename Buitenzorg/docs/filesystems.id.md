@@ -14,7 +14,7 @@ Setiap sistem berkas di disk itu mendapat satu mount.
 |---|---|---|---|
 | FAT12/16/32 + nama panjang | `/disk`, `/ram`, flashdisk dan kartu kecil, partisi EFI | ya | ya (berjurnal di `/disk`) |
 | **exFAT** | Kartu SDXC (64 GB ke atas), flashdisk besar | ya | **ya** |
-| **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | **hanya file yang sudah ada**, dalam ukurannya di disk (lihat di bawah) |
+| **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | ya, dengan batas (tanpa memecah indeks, tanpa daftar atribut; lihat di bawah) |
 | **ext2 / ext3 / ext4** | Partisi Linux, partisi root kartu Raspberry Pi OS | ya | **ya** (jurnal bersih, fitur dikenal) |
 | **HFS+ / HFSX** | Disk Mac sebelum APFS, disk Time Machine | ya | tidak |
 | **UDF** | DVD, Blu-ray, disk yang diformat agar terbaca semua OS | ya | tidak |
@@ -148,26 +148,44 @@ descriptor.
 2. tanpa Joliet, nama `NM` Rock Ridge;
 3. tanpa keduanya, nama ISO polos tanpa akhiran `;1`.
 
-**Sejauh mana NTFS ditulis.** Penulis umum harus menjaga `$LogFile`, MFT,
-indeks B-tree folder dan update sequence array agar konsisten dengan yang
+**Sejauh mana NTFS ditulis.** Penulis umum harus menjaga MFT, indeks
+B-tree folder dan update sequence array agar konsisten dengan yang
 diharapkan Windows, dan satu kesalahan di situ bisa merusak Windows orang
-lain. Karena itu Buitenzorg (`ntfs_write.rs`, sejak 2026-12-20) hanya
-**menulis ulang file yang sudah ada** -- mengganti, memendekkan atau
-menambah isi -- selama isi barunya muat di ruang yang sudah dimiliki file
-itu: di dalam rekaman MFT-nya untuk file kecil, di cluster-nya untuk file
-besar. Tidak ada cluster yang dialokasikan atau dibebaskan dan indeks folder
-tidak berubah bentuk; ukuran dan waktu file diperbarui di rekamannya dan di
-entri indeks foldernya. Membuat, menghapus, mengganti nama, membuat folder
-dan memperbesar file melewati cluster-nya ditolak dengan pesan, begitu juga
-file terkompresi, terenkripsi dan sparse.
+lain. Buitenzorg (`ntfs_write.rs`) membuat, menulis ulang, memperbesar,
+mengganti nama, memindah dan menghapus file serta membuat dan menghapus
+folder, tetapi hanya dengan cara yang menjaga struktur itu tetap dalam
+bentuk yang sudah ada:
+
+- nama baru masuk ke node indeks tempatnya (root folder, yang boleh tumbuh
+  di dalam rekaman MFT-nya, atau blok indeks yang masih punya ruang); node
+  penuh menolak penulisan alih-alih memecah B-tree, dan entri hanya dihapus
+  bila tidak mengosongkan blok indeks;
+- file baru memakai rekaman MFT yang kosong; bila tidak ada, MFT tumbuh ke
+  ruang yang sudah dimilikinya (`$MFTMirr` ikut diperbarui), tidak lebih;
+- file yang atributnya tidak muat lagi di satu rekaman MFT (daftar atribut)
+  ditolak, begitu juga menulis ke folder yang memilikinya;
+- cluster diambil dari `$Bitmap`; menghapus file membebaskannya, menulis
+  ulang lebih pendek tetap menyimpannya;
+- file baru diberi nama ruang POSIX (seperti buatan ntfs-3g) atau, untuk
+  nama 8.3 huruf besar, Win32+DOS, dan security descriptor sendiri (pemilik
+  Administrators, Everyone kendali penuh); ganti nama membuang alias DOS
+  alih-alih membuat yang baru;
+- file terkompresi, terenkripsi dan sparse, serta file dengan hard link,
+  tidak ditulis.
 
 Penulisan juga ditolak untuk seluruh volume yang tidak dimatikan Windows
 dengan bersih: ditandai kotor, `$LogFile` masih dipakai (Fast Startup,
-crash) atau sedang hibernasi (`hiberfil.sys` berisi image). Disk internal
-(`/hdN`) tetap di-mount baca-saja; ini untuk disk USB. Dicek dengan ntfs-3g:
-volume yang ditulis Buitenzorg lolos `ntfsfix -n` dan Linux membaca kembali
-setiap file. Belum dicoba di disk buatan Windows sendiri. Untuk file baru,
-salin ke `/disk` atau ke flashdisk FAT/exFAT/ext.
+crash) atau sedang hibernasi (`hiberfil.sys` berisi image). `$LogFile`
+sendiri tidak pernah ditulis, jadi Windows me-mount volume itu tanpa replay.
+Disk internal (`/hdN`) tetap di-mount baca-saja; ini untuk disk USB.
+
+Dicek dengan ntfs-3g di Linux: volume yang ditulis Buitenzorg (file dan
+folder baru, pindah, ganti nama, memperbesar, menghapus, MFT tumbuh) lolos
+`ntfsfix -n`; ntfs-3g membaca kembali setiap file, menulis di sebelahnya,
+memindah dan menghapusnya serta menghapus foldernya, lalu Buitenzorg membaca
+dan menghapus yang ditulis ntfs-3g, dan `ntfsfix -n` tetap bersih. **Belum
+dicoba di disk buatan Windows sendiri dan belum dicek dengan `chkdsk`
+Windows** -- simpan cadangan disk yang penting.
 
 ## Untuk program
 
@@ -234,8 +252,8 @@ Penulis exFAT juga diuji dari arah sebaliknya:
    byte.
 
 Belum dikerjakan:
-- menulis NTFS di luar menulis ulang file yang sudah ada (file baru,
-  menghapus, memperbesar);
+- NTFS: memecah atau menggabung node B-tree indeks, daftar atribut,
+  memperbesar alokasi MFT, menulis sparse/terkompresi, hard link;
 - APFS, menulis HFS+, decmpfs (kompresi HFS+);
 - Btrfs/XFS;
 - partisi metadata UDF 2.50.

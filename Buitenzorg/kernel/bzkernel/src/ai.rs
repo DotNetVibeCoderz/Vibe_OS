@@ -103,27 +103,45 @@ pub fn vision_edges(gray: &[u8], w: usize, h: usize, threshold: u16) -> usize {
 
 // --- GenAI: procedural text-to-image ----------------------------------------
 
-/// Text-to-image: deterministically synthesize a `w`×`h` RGB image from a
-/// prompt (a toy diffusion-free generator — a hash of the prompt drives colors
-/// and shapes). Returns the pixel buffer (0x00RRGGBB).
+/// Text-to-image: the procedural scene generator (`genart.rs`: the prompt's
+/// words choose sky, landscape and colours; not a neural model). Returns the
+/// pixel buffer (0x00RRGGBB).
 pub fn genai_image(prompt: &str, w: usize, h: usize) -> Vec<u32> {
-    let mut seed: u64 = 0xcbf29ce484222325;
-    for b in prompt.bytes() {
-        seed = (seed ^ b as u64).wrapping_mul(0x100000001b3);
-    }
-    let hue = (seed & 0xFF) as u32;
-    let mut img = alloc::vec![0u32; w * h];
-    for y in 0..h {
-        for x in 0..w {
-            // Interference pattern seeded by the prompt.
-            let a = ((x as u64 * (3 + (seed & 7))) ^ (y as u64 * (5 + ((seed >> 3) & 7)))) as u32;
-            let r = ((a.wrapping_add(hue)) & 0xFF) as u8;
-            let g = ((a >> 2).wrapping_add(0x40) & 0xFF) as u8;
-            let b = ((a >> 4).wrapping_add(hue / 2) & 0xFF) as u8;
-            img[y * w + x] = ((r as u32) << 16) | ((g as u32) << 8) | b as u32;
+    crate::genart::render(prompt, w, h, 0)
+}
+
+/// The text-to-image generator and its wallpaper path (`bg ai`), on every
+/// kernel's self-test boot -> `MILESTONE: GENART OK`. The user's wallpaper
+/// is put back afterwards.
+pub fn genart_self_test() {
+    let detail = match crate::genart::self_test() {
+        Ok(d) => d,
+        Err(e) => {
+            crate::println!("[genart] FAILED: {}", e);
+            return;
         }
+    };
+    let before = crate::wallpaper::label();
+    let had_file = crate::vfs::read(crate::wallpaper::AI_FILE).ok();
+    let (lines, _) = crate::shell::run("bg ai gunung senja di tepi danau");
+    let label = crate::wallpaper::label();
+    let saved = crate::vfs::read(crate::wallpaper::AI_FILE).ok().and_then(|b| crate::wallpaper::decode_bmp(&b).ok());
+    let restored_ok = crate::wallpaper::set_by_label(&label) && crate::wallpaper::label() == label;
+    // put the user's wallpaper (and file) back
+    match had_file {
+        Some(b) => { let _ = crate::vfs::write(crate::wallpaper::AI_FILE, &b); }
+        None => { let _ = crate::vfs::remove(crate::wallpaper::AI_FILE); }
     }
-    img
+    if !crate::wallpaper::set_by_label(&before) {
+        crate::wallpaper::set_builtin("theme");
+    }
+    let first = lines.first().cloned().unwrap_or_default();
+    match saved {
+        Some((w, h, px)) if label == "ai: gunung senja di tepi danau" && restored_ok && w > 0 && px.len() == (w * h) as usize && first.contains("senja, gunung, air") => {
+            crate::println!("MILESTONE: GENART OK ({}; bg ai -> {}x{} wallpaper saved and reloaded by its label)", detail, w, h)
+        }
+        _ => crate::println!("[genart] FAILED: bg ai gave label '{}', file {}, reload {}, output '{}'", label, saved.is_some(), restored_ok, first),
+    }
 }
 
 /// Self-test / demo: exercise all three AI capabilities and return short

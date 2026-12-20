@@ -24,6 +24,7 @@
 // (M3) took.
 
 mod ai;
+mod genart;
 mod aio;
 mod allocator;
 mod app;
@@ -342,6 +343,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         app::archive_self_test();
         app::pix_self_test();
         app::sandbox_self_test();
+        ai::genart_self_test();
         gpu_self_test(info);
         show_desktop();
     } else {

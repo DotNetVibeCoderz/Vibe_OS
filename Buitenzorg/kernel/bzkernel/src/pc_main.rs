@@ -2,6 +2,7 @@
 // Included by main.rs on x86-64; see arm_main.rs for the ARM64 port.
 
 mod ai;
+mod genart;
 mod aio;
 mod allocator;
 mod app;
@@ -279,6 +280,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     app::archive_self_test();
     app::pix_self_test();
     app::sandbox_self_test();
+    ai::genart_self_test();
 
     // v1.0 hardening: syscalls must refuse user pointers the caller does not
     // own (kernel addresses, unmapped pages, ranges that overflow the user

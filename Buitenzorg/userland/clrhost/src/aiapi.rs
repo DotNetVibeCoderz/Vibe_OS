@@ -372,13 +372,36 @@ fn ai_histogram(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
     Ok(Some(Value::I32(if ok { 0 } else { -1 })))
 }
 
+/// `int AiImage(string prompt, int w, int h, int variant, int[] pixels)` ->
+/// the number of words understood, -1: text-to-image (`genart.rs`, the same
+/// generator as the kernel's `bg ai`) into `pixels` (w*h, 0x00RRGGBB).
+fn ai_image(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let prompt = string(i, a, 0);
+    let (w, h, variant) = (int(a, 1).clamp(1, 2048) as usize, int(a, 2).clamp(1, 2048) as usize, int(a, 3).max(0) as u32);
+    let scene = crate::genart::parse(&prompt);
+    let px = i.blocking(|_| crate::genart::render_scene(&scene, &prompt, w, h, variant));
+    let px: Vec<i32> = px.into_iter().map(|p| p as i32).collect();
+    if !put_ints(i, a, 4, &px) {
+        return Ok(Some(Value::I32(-1)));
+    }
+    Ok(Some(Value::I32(scene.understood as i32)))
+}
+
+/// `string AiImageDescribe(string prompt)`: what the generator understood ("senja, gunung, air").
+fn ai_image_describe(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let s = crate::genart::describe(&crate::genart::parse(&string(i, a, 0)));
+    Ok(Some(Value::Obj(i.alloc_string(&s))))
+}
+
 fn ai_compute(i: &mut Interpreter, _a: &[Value]) -> ExecResult<Option<Value>> {
     let s = compute_name();
     Ok(Some(Value::Obj(i.alloc_string(&s))))
 }
 
 pub fn register(interp: &mut Interpreter) {
-    let natives: [(&str, rustclr_core::interp::NativeFn); 13] = [
+    let natives: [(&str, rustclr_core::interp::NativeFn); 15] = [
+        ("AiImage", ai_image),
+        ("AiImageDescribe", ai_image_describe),
         ("AiLoad", ai_load),
         ("AiInfo", ai_info),
         ("AiText", ai_text),

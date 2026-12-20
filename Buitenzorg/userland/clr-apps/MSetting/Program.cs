@@ -54,6 +54,13 @@ public static class SettingsApp
     {
         public MJaring.NetworkPanel Network = null!;
         public ListBox Nav = null!, Themes = null!, Wallpapers = null!, Savers = null!;
+        // Wallpaper > Buat dengan AI
+        public TextBox AiPrompt = null!;
+        public Button AiMake = null!, AiOther = null!, AiApply = null!;
+        public AiPreview AiView = null!;
+        public TextBlock AiStatus = null!;
+        /// <summary>The shell line "Pasang" runs (bg ai ...), for tests.</summary>
+        public string AiCommand = "";
         public Button SaverPreview = null!;
         public Slider Delay = null!, Volume = null!;
         public ToggleSwitch Animations = null!, Cursor = null!;
@@ -511,6 +518,18 @@ public static class SettingsApp
         return list;
     }
 
+    /// <summary>Only letters, digits and spaces reach the shell line.</summary>
+    public static string AiWords(string text)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (char ch in text ?? "")
+        {
+            if (char.IsLetterOrDigit(ch)) sb.Append(ch);
+            else if (sb.Length > 0 && sb[sb.Length - 1] != ' ') sb.Append(' ');
+        }
+        return sb.ToString().Trim();
+    }
+
     static StackPanel Page(string title, string hint, params Control[] body)
     {
         var p = new StackPanel { Orientation = Orientation.Vertical, Spacing = 8 };
@@ -555,7 +574,41 @@ public static class SettingsApp
         var wpLabels = new List<string>();
         for (int i = 0; i < wpNames.Count; i++) wpLabels.Add(wpNames[i] + (i < wpText.Count && wpText[i].Length > 0 ? "  -  " + wpText[i] : ""));
         parts.Wallpapers = Choice(wpLabels, AppSettings.Wallpaper, AppSettings.WallpaperKey);
-        var paper = Page("Wallpaper", "Delapan wallpaper resmi Buitenzorg OS.", parts.Wallpapers);
+        parts.Wallpapers.Height = 132;
+        parts.AiPrompt = new TextBox { Watermark = "mis. gunung senja di tepi danau", Width = 230, MaxLength = 120 };
+        parts.AiView = new AiPreview();
+        parts.AiStatus = new TextBlock("Beberapa kata, Indonesia atau Inggris: waktu, pemandangan, warna.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint");
+        void MakeAi(int variant)
+        {
+            string prompt = AiWords(parts.AiPrompt.Text);
+            if (prompt.Length == 0) { parts.AiStatus.Text = "Tulis dulu apa yang ingin dilihat."; return; }
+            long t = Environment.TickCount64;
+            parts.AiView.Show(prompt, variant);
+            parts.AiCommand = "bg ai --varian " + variant + " " + prompt;
+            parts.AiApply.IsEnabled = true;
+            parts.AiStatus.Text = "Dipahami: " + Buitenzorg.AI.ImageGenerator.Describe(prompt) + "  ·  " + (Environment.TickCount64 - t) + " ms"
+                + (Buitenzorg.AI.ImageGenerator.IsSimulated ? "  ·  (simulasi di luar perangkat)" : "");
+        }
+        parts.AiMake = new Button("Buat", _ => MakeAi(0));
+        parts.AiOther = new Button("Versi lain", _ => MakeAi(parts.AiView.Variant + 1)).WithClass("subtle");
+        parts.AiApply = new Button("Pasang", _ =>
+        {
+            var r = Buitenzorg.App.Shell.Run(parts.AiCommand);
+            parts.AiStatus.Text = r.Lines.Length > 0 ? r.Lines[0] : "Wallpaper dipasang.";
+        }) { IsEnabled = false };
+        var aiRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        aiRow.Children.Add(parts.AiPrompt);
+        aiRow.Children.Add(parts.AiMake);
+        aiRow.Children.Add(parts.AiOther);
+        var aiSide = new StackPanel { Orientation = Orientation.Vertical, Spacing = 8, Width = 230 };
+        parts.AiApply.HorizontalAlignment = HorizontalAlignment.Left;
+        aiSide.Children.Add(parts.AiApply);
+        aiSide.Children.Add(parts.AiStatus);
+        var aiRow2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        aiRow2.Children.Add(parts.AiView);
+        aiRow2.Children.Add(aiSide);
+        var aiTitle = new TextBlock("Buat dengan AI") { Margin = new Thickness(0, 10, 0, 0) }.WithClass("strong");
+        var paper = Page("Wallpaper", "Delapan wallpaper resmi Buitenzorg OS, atau buat sendiri dari kata-kata.", parts.Wallpapers, aiTitle, aiRow, aiRow2);
 
         // Screensaver
         var saverIds = AppSettings.Choices(AppSettings.ScreensaverKey);
@@ -674,6 +727,23 @@ public static class SettingsApp
         var (w, p) = Build(headless: true);
         int themes = p.Themes.ItemCount, papers = p.Wallpapers.ItemCount, savers = p.Savers.ItemCount;
         c.That(themes >= 2 && papers >= 1 && savers >= 2, "choices listed (" + themes + " themes, " + papers + " wallpapers, " + savers + " screensavers)");
+        // Wallpaper > Buat dengan AI: a preview from words, another variant, the shell line (not applied: it would change the desktop)
+        p.Nav.SelectedIndex = 2;
+        w.UpdateLayout();
+        p.AiPrompt.Text = "danau; senja!";
+        p.AiMake.BringIntoView();
+        w.UpdateLayout();
+        w.SimulateClick(p.AiMake);
+        var first = p.AiView.Pixels;
+        c.That(first != null && first.Length == AiPreview.W * AiPreview.H && p.AiApply.IsEnabled, "AI wallpaper preview generated");
+        c.Equal("bg ai --varian 0 danau senja", p.AiCommand, "AI wallpaper: only words reach the shell line");
+        w.SimulateClick(p.AiOther);
+        bool differs = false;
+        if (first != null && p.AiView.Pixels != null) for (int i = 0; i < first.Length; i += 97) if (first[i] != p.AiView.Pixels[i]) { differs = true; break; }
+        c.That(differs && p.AiView.Variant == 1, "'Versi lain' draws another picture");
+        if (!Buitenzorg.AI.ImageGenerator.IsSimulated)
+            c.That(p.AiStatus.Text.Contains("senja") && p.AiStatus.Text.Contains("air"), "the generator understood the words (" + p.AiStatus.Text + ")");
+        p.Nav.SelectedIndex = 0;
         // screen: resolutions listed (not changed: it would apply at the next start), text scale round trip
         c.That(p.Resolution.Items.Count >= 4 && p.Resolution.SelectedIndex >= 0, "resolutions listed (" + p.Resolution.Items.Count + ")");
         int scale0 = AppSettings.UiScale;
@@ -984,5 +1054,31 @@ public static class Program
         if (pi >= 0 && pi + 1 < args.Length && int.TryParse(args[pi + 1], out int page)) parts.Nav.SelectedIndex = page;
         app.Run(w);
         return 0;
+    }
+}
+
+/// <summary>The generated picture, 192 x 108, drawn with one blit.</summary>
+public sealed class AiPreview : Control
+{
+    public const int W = 192, H = 108;
+    public int[]? Pixels;
+    public int Variant;
+    public string Prompt = "";
+
+    public void Show(string prompt, int variant)
+    {
+        Prompt = prompt;
+        Variant = variant;
+        Pixels = Buitenzorg.AI.ImageGenerator.Generate(prompt, W, H, variant);
+        InvalidateVisual();
+    }
+
+    protected override Size MeasureOverride(Size a) => new Size(W, H);
+
+    public override void Render(DrawingContext dc)
+    {
+        var b = Bounds;
+        if (Pixels == null) dc.FillRoundRect(new Rect(b.X, b.Y, W, H), 6, 0x1E2A24);
+        else dc.Blit(b.X, b.Y, W, H, Pixels);
     }
 }

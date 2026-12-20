@@ -12,11 +12,10 @@
 //! Compressed files (LZNT1, in compression units of usually 16 clusters) are
 //! read since 2026-12-16. Not read: encrypted files (an error says so).
 //!
-//! Writes (2026-12-20, `ntfs_write.rs`) are narrow on purpose: an existing
-//! file may be rewritten / appended within the space it already has, on a
-//! cleanly shut down volume. No allocation, no new names: NTFS's log file,
-//! security descriptors and B-tree indexes make a general writer unsafe for
-//! someone's Windows installation.
+//! Writes (`ntfs_write.rs`): files are created, rewritten, grown, deleted
+//! and renamed, folders made and removed, on a cleanly shut down volume --
+//! within limits that keep the B-tree indexes and the MFT as they are (no
+//! index splits, no MFT growth, no attribute lists). See that module.
 
 use alloc::{string::String, vec, vec::Vec};
 
@@ -43,6 +42,8 @@ pub struct Ntfs {
     /// $MFT's data runs: (vcn, lcn, clusters); lcn None = sparse
     mft_runs: Vec<(u64, Option<u64>, u64)>,
     label: Option<String>,
+    /// clusters on the volume (bits of $Bitmap that mean something)
+    clusters: u64,
     /// why writes are refused (None = existing files may be rewritten)
     refusal: Option<&'static str>,
 }
@@ -198,7 +199,8 @@ impl Ntfs {
         if !(512..=65536).contains(&record_size) {
             return Err("NTFS: bad record size");
         }
-        let mut v = Ntfs { start, cluster, record_size, mft_runs: vec![(0, Some(mft_lcn), 1 + record_size * 16 / cluster)], label: None, refusal: None };
+        let clusters = le64(&b, 40) * bps / cluster;
+        let mut v = Ntfs { start, cluster, record_size, mft_runs: vec![(0, Some(mft_lcn), 1 + record_size * 16 / cluster)], label: None, clusters, refusal: None };
         // record 0 = $MFT itself: its $DATA runs map every other record
         let mft = v.attributes(dev, 0)?;
         let data = mft.iter().filter(|a| a.kind == ATTR_DATA && a.name.is_empty()).flat_map(|a| a.runs.clone()).collect::<Vec<_>>();
@@ -560,14 +562,17 @@ impl FileSystem for Ntfs {
     fn append_file(&self, dev: &mut dyn BlockDevice, path: &str, data: &[u8]) -> Result<(), &'static str> {
         self.w_append(dev, path, data)
     }
-    fn delete_file(&self, _dev: &mut dyn BlockDevice, _path: &str) -> Result<(), &'static str> {
-        Err(self.refusal.unwrap_or(Self::not_supported()))
+    fn delete_file(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(), &'static str> {
+        self.w_delete(dev, path)
     }
-    fn mkdir(&self, _dev: &mut dyn BlockDevice, _path: &str) -> Result<(), &'static str> {
-        Err(self.refusal.unwrap_or(Self::not_supported()))
+    fn mkdir(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(), &'static str> {
+        self.w_mkdir(dev, path)
     }
-    fn rename(&self, _dev: &mut dyn BlockDevice, _from: &str, _to: &str) -> Result<(), &'static str> {
-        Err(self.refusal.unwrap_or(Self::not_supported()))
+    fn rename(&self, dev: &mut dyn BlockDevice, from: &str, to: &str) -> Result<(), &'static str> {
+        self.w_rename(dev, from, to)
+    }
+    fn free_bytes(&self, dev: &mut dyn BlockDevice) -> Result<u64, &'static str> {
+        self.w_free_bytes(dev)
     }
 
     fn list(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<Vec<DirEntry>, &'static str> {

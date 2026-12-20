@@ -1360,6 +1360,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             };
             (lines, Effect::None)
         }
+        "bg" | "wallpaper" if args.first() == Some(&"ai") => bg_ai(&args[1..]),
         "bg" | "wallpaper" => bg_cmd(args.first().copied()),
         "icons" | "ikon" => icons_cmd(args.first().copied()),
         "saver" | "screensaver" => saver_cmd(args.first().copied()),
@@ -2385,6 +2386,42 @@ fn kill_cmd(arg: Option<&str>) -> Vec<String> {
     }
 }
 
+/// `bg ai [--varian N] KATA...`: a wallpaper generated from the words
+/// (`genart.rs`, a procedural scene generator -- not a neural model).
+fn bg_ai(args: &[&str]) -> (Vec<String>, Effect) {
+    let mut variant = 0u32;
+    let mut words: Vec<&str> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if (args[i] == "--varian" || args[i] == "--variant" || args[i] == "-v") && i + 1 < args.len() {
+            variant = args[i + 1].parse().unwrap_or(0);
+            i += 2;
+            continue;
+        }
+        if args[i] == "--kata" || args[i] == "--words" {
+            let mut out = vec![String::from("kata yang dipahami (Indonesia / Inggris):")];
+            for (meaning, list) in crate::genart::WORDS {
+                out.push(format!("  {:<8} {}", meaning, list.join(" ")));
+            }
+            out.push(String::from("  warna    merah jingga kuning/emas hijau biru ungu pink toska"));
+            return (out, Effect::None);
+        }
+        words.push(args[i]);
+        i += 1;
+    }
+    let prompt = words.join(" ");
+    match wallpaper::set_generated(&prompt, variant) {
+        Ok((w, h, ms, what)) => (
+            vec![format!(
+                "wallpaper AI: '{}' -- {} ({}x{}, {} ms) -> {}; 'bg ai --varian 1 ...' untuk versi lain, 'bg ai --kata' untuk kosakata",
+                prompt, what, w, h, ms, wallpaper::AI_FILE
+            )],
+            Effect::Redraw,
+        ),
+        Err(e) => (vec![format!("bg ai: {}", e)], Effect::None),
+    }
+}
+
 fn bg_cmd(arg: Option<&str>) -> (Vec<String>, Effect) {
     match arg {
         None => (vec![format!("wallpaper: {}", wallpaper::label())], Effect::None),
@@ -2398,6 +2435,7 @@ fn bg_cmd(arg: Option<&str>) -> (Vec<String>, Effect) {
                 out.push(format!("  {}", n));
             }
             out.push(String::from("  /disk/<file>.bmp (gambar user 24-bit)"));
+            out.push(String::from("  ai KATA...      (dibuat dari kata-kata: bg ai gunung senja di tepi danau)"));
             (out, Effect::None)
         }
         Some(path) if path.starts_with('/') => match vfs::read(path) {

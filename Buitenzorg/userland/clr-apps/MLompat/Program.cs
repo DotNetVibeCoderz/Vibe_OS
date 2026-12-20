@@ -126,6 +126,9 @@ public sealed class LevelScene : Scene
     readonly SpriteSheet _frog = Art.Frog();
     readonly SpriteSheet _snail = Art.Snail();
     public readonly Body Snail = new Body(16 * 46, 16 * 10 - 14, 14, 14);
+    /// <summary>The sky and far landscape, generated from words (GenArt), wider than the screen for parallax.</summary>
+    public readonly Sprite Backdrop = GenArt.Backdrop("hutan pagi di kaki gunung berkabut", 480, 180);
+    public int BackdropX;
     public int Drops, Deaths;
     public double Time;
     public bool Won;
@@ -205,10 +208,10 @@ public sealed class LevelScene : Scene
 
     public override void Draw(Canvas2D c)
     {
-        c.Clear(0x9FD8F0);
-        // far hills, slower than the camera (parallax)
-        int px = -(int)(Cam.X * 0.3) % 160;
-        for (int k = 0; k < 4; k++) c.Fill(px + k * 160 + 20, 120, 120, 60, 0x8BC97A);
+        // the generated backdrop moves slower than the camera (parallax) and ends with the level
+        int range = Backdrop.Width - c.Width, camMax = Math.Max(1, Map.PixelWidth - c.Width);
+        BackdropX = -(int)(Cam.X * range / camMax);
+        c.Draw(Backdrop, BackdropX, 0);
         c.Draw(Map, Cam);
         int frame = !Frog.OnGround ? 2 : _walk > 0 && (int)(_walk * 8) % 2 == 1 ? 1 : 0;
         c.Draw(_frog, frame, (int)(Frog.X - 2 - Cam.X), (int)(Frog.Y - 3 - Cam.Y), !_face);
@@ -268,6 +271,9 @@ public static class LompatApp
         var lv = g.Current as LevelScene;
         c.That(lv != null, "Space starts the level");
         if (lv == null) return c;
+        g.RenderCanvas();
+        c.That(lv.Backdrop.Width == 480 && lv.Backdrop.Height == 180
+               && g.Canvas.At(5, 20) == (lv.Backdrop.Pixels[20 * 480 + 5 - lv.BackdropX] & 0xFFFFFF), "the level's backdrop is generated from words (GenArt) and drawn");
         g.Step(30);
         c.That(lv.Frog.OnGround && Math.Abs(lv.Frog.Y + lv.Frog.H - 176) < 1, "the frog lands on the grass (y " + (int)(lv.Frog.Y + lv.Frog.H) + ")");
         // walk right into the dew drops at x 3..5 on row 9 by jumping

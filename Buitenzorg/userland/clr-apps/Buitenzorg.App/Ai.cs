@@ -25,6 +25,8 @@ internal static class AiNative
     [System.Runtime.InteropServices.DllImport("buitenzorg")] internal static extern int AiGray(int[] src, int w, int h, int[] dst);
     [System.Runtime.InteropServices.DllImport("buitenzorg")] internal static extern int AiHistogram(int[] src, int[] bins);
     [System.Runtime.InteropServices.DllImport("buitenzorg")] internal static extern string AiCompute();
+    [System.Runtime.InteropServices.DllImport("buitenzorg")] internal static extern int AiImage(string prompt, int w, int h, int variant, int[] pixels);
+    [System.Runtime.InteropServices.DllImport("buitenzorg")] internal static extern string AiImageDescribe(string prompt);
 
     static int _state; // 0 unknown, 1 on Buitenzorg, 2 simulated
     /// <summary>True when the host natives are there (on Buitenzorg).</summary>
@@ -242,6 +244,58 @@ sealed class SimModel
         var sb = new System.Text.StringBuilder();
         while (q.Count > 0) { sb.Append(q.Dequeue()); LastTokens++; }
         return sb.ToString();
+    }
+}
+
+/// <summary>Text-to-image: a picture from a few words ("gunung senja di tepi
+/// danau", "city at night with aurora"). On the device this is the kernel's
+/// procedural scene generator (genart.rs: the words choose the sky, the
+/// landscape and the colours; the same prompt gives the same picture, a
+/// variant another one) -- not a neural model, and it runs in milliseconds.
+/// Off the device a plain stand-in (a gradient) answers, so apps and their
+/// tests run anywhere.</summary>
+public static class ImageGenerator
+{
+    public static bool IsSimulated => !AiNative.Present;
+
+    /// <summary>How many words of the last prompt were understood.</summary>
+    public static int LastUnderstood { get; private set; }
+
+    /// <summary>A w x h picture, 0xFFRRGGBB row by row (ready for Window.Blit / Canvas2D).</summary>
+    public static int[] Generate(string prompt, int width, int height, int variant = 0)
+    {
+        if (width <= 0 || height <= 0 || width > 2048 || height > 2048) throw new ArgumentException("size 1..2048");
+        var px = new int[width * height];
+        if (AiNative.Present)
+        {
+            LastUnderstood = AiNative.AiImage(prompt ?? "", width, height, variant, px);
+            if (LastUnderstood < 0) throw new InvalidOperationException("Buitenzorg.AI: image generation failed");
+        }
+        else Simulate(prompt ?? "", width, height, variant, px);
+        for (int i = 0; i < px.Length; i++) px[i] |= unchecked((int)0xFF000000);
+        return px;
+    }
+
+    /// <summary>What the generator understood ("senja, gunung, air").</summary>
+    public static string Describe(string prompt) => AiNative.Present ? AiNative.AiImageDescribe(prompt ?? "") : "simulasi";
+
+    static void Simulate(string prompt, int w, int h, int variant, int[] px)
+    {
+        uint seed = 2166136261;
+        foreach (char ch in prompt.ToLowerInvariant()) seed = (seed ^ ch) * 16777619;
+        seed ^= (uint)variant * 0x9E3779B9;
+        string p = " " + prompt.ToLowerInvariant() + " ";
+        bool night = p.Contains(" malam ") || p.Contains(" night ");
+        LastUnderstood = night ? 1 : 0;
+        int top = night ? 0x081430 : 0x3E8EDE, bottom = night ? 0x1A2A50 : (int)(0x800000 | (seed & 0x7F7F7F));
+        for (int y = 0; y < h; y++)
+        {
+            int t = y * 256 / Math.Max(1, h - 1);
+            int c = 0;
+            for (int sh = 0; sh <= 16; sh += 8)
+                c |= ((((top >> sh) & 0xFF) * (256 - t) + ((bottom >> sh) & 0xFF) * t) >> 8) << sh;
+            for (int x = 0; x < w; x++) px[y * w + x] = c;
+        }
     }
 }
 

@@ -28,6 +28,13 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   listing the system's services, where SSH, bz-link and the firewall can be
   switched on and off. Shell: `ps --raw`, `layanan [--raw]`.
 - **Alpha-blended sprites** for games: `Canvas2D.BlitBlend` / `DrawBlended`.
+- **Pictures from words**: `bg ai gunung senja di tepi danau` (or Settings >
+  Wallpaper > *Buat dengan AI*) draws a wallpaper from a few words, Indonesian
+  or English. Games use it too (Lompat Kodok's backdrop), and Musik builds a
+  *mood playlist* from words like `tenang` or `semangat`, ordering songs by
+  their measured energy, brightness and beat, with a cover drawn from the same
+  words. The pictures come from a procedural scene generator, not a neural
+  model.
 - **Buitenzorg.GPU**, a WebGPU-style API for apps: buffers, textures,
   pipelines and command buffers with render and compute passes, run by the
   machine's GPU where it has one. The new **Lab GPU** app shows it.
@@ -44,6 +51,19 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   and on x86-64 transparent sprites and alpha blending run four pixels at a
   time with SSE2 (3.3x and 2.0x faster in QEMU). On ARM64 the compiler's own
   vectorisation was faster than hand-written NEON, so that is what runs.
+
+### Writing NTFS disks (2026-12-20)
+
+#### Added
+
+- **New files and folders on NTFS disks**: files can now be created, grown,
+  renamed, moved and deleted, and folders made and removed. The writer stays
+  within what keeps the disk's own structures as they are, and refuses the
+  rest with a message: a folder index node that is full, a file spread over
+  several MFT records, compressed, encrypted or sparse files, hard links.
+  Checked against Linux's ntfs-3g in both directions (each reads, moves and
+  deletes what the other wrote; `ntfsfix` stays clean). Not yet tried on a
+  disk made by Windows or checked with Windows' `chkdsk`.
 
 ### Rewriting files on NTFS disks (2026-12-20)
 

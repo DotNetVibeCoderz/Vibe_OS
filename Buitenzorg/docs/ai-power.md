@@ -14,8 +14,8 @@ kernel/CPU (a production LLM needs GGUF/ONNX models + a GPU/NPU — backlog).
     small corpus (character→character statistics), then generates text. A genuine
     local LLM, just at toy scale.
   - `vision_edges(gray, w, h, thr)` — **Sobel** edge detection (computer vision).
-  - `genai_image(prompt, w, h)` — procedural text-to-image (hash the prompt → a
-    pattern).
+  - `genai_image(prompt, w, h)` — procedural text-to-image (`genart.rs`, see
+    below).
   - Shell: `ask <prompt>`.
 - **Model Manager** (`model.rs`): a **Hugging Face-style** gallery with metadata
   (task, size, VRAM, license, format): TinyLlama, phi-2, whisper, trocr,
@@ -23,6 +23,43 @@ kernel/CPU (a production LLM needs GGUF/ONNX models + a GPU/NPU — backlog).
   ("pull" registers a model as available offline; downloading real weights is
   backlog).
 - Verification: `ai::selftest` runs all three → `AI OK`.
+
+## Text-to-image in apps (`genart.rs`)
+
+`genart.rs` draws a picture from a few words: the words choose the time of day
+(`pagi`/`fajar`, `siang`, `senja`/`sore`, `malam`), the scene (`gunung`, `laut` /
+`danau` / `pantai`, `hutan`, `kota`, `gurun`, `salju`, `aurora`, `bintang`,
+`angkasa`/`galaksi`, `kabut`, `bunga`, `hujan`) and a colour (`merah`, `biru`,
+`ungu`, `emas`, ...), in Indonesian or English, with `ber-` / `ke-` / `-nya`
+stripped (`bersalju` = `salju`). It then draws layers over seeded noise: sky
+gradient, sun or moon, stars, aurora, nebula and planet, mountains with haze and
+snow caps, dunes, a city skyline with lit windows, water reflecting the sky,
+trees, flowers, fog, rain or snow. The same words always give the same picture;
+a *variant* gives another. **It is a scene grammar, not a neural image model**:
+no weights, integer arithmetic only, a 640x360 picture in ~10-20 ms on a PC.
+
+Where it is used:
+
+- **Wallpaper**: shell `bg ai gunung senja di tepi danau` (`--varian N` for
+  another picture, `--kata` lists the words); Pengaturan > Wallpaper > *Buat
+  dengan AI* (preview, *Versi lain*, *Pasang*). The picture is kept in
+  `/disk/WPAI.BMP` and comes back after a restart (DESKTOP.CFG stores
+  `wallpaper=ai: ...`).
+- **Game assets**: `Buitenzorg.Game.GenArt.Backdrop(words, w, h)`; Lompat Kodok's
+  level backdrop is generated from words and scrolls with parallax.
+- **Playlists**: Musik's *Daftar putar suasana* takes words like `tenang`,
+  `semangat olahraga`, `sedih hujan`, measures each song once from a few seconds
+  of its sound (energy, brightness from zero crossings, pulse from jumps in
+  loudness), puts the closest ones first and generates the cover from the same
+  words. This is matching on measured features, not a trained model.
+- **Any app**: `Buitenzorg.AI.ImageGenerator.Generate(words, w, h, variant)` and
+  `Describe(words)` (clrhost natives `AiImage` / `AiImageDescribe` over the same
+  source, compiled in with `#[path]`); off the device a plain gradient stands in.
+
+Checked by `MILESTONE: GENART OK` on every kernel's self-test boot (parsing,
+determinism, variants, night darker than morning, water reflecting the sky, then
+`bg ai` end to end: file written, reloaded by its label, the user's wallpaper put
+back) and by the self-tests of Pengaturan, Lompat Kodok and Musik.
 
 ## Power Management (`power.rs`)
 

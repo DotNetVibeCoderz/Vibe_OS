@@ -11,7 +11,7 @@ Windows or Linux: each filesystem on it gets a mount.
 |---|---|---|---|
 | FAT12/16/32 + long names | `/disk`, `/ram`, small sticks and cards, EFI partitions | yes | yes (journaled on `/disk`) |
 | **exFAT** | SDXC cards (64 GB and up), large USB sticks | yes | **yes** |
-| **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | **existing files only**, within their size on disk (see below) |
+| **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | yes, with limits (no index splits, no attribute lists; see below) |
 | **ext2 / ext3 / ext4** | Linux partitions, a Raspberry Pi OS card's root | yes | **yes** (journal clean, known features) |
 | **HFS+ / HFSX** | Mac disks from before APFS, Time Machine disks | yes | no |
 | **UDF** | DVDs, Blu-ray discs, disks formatted to be shared by every OS | yes | no |
@@ -133,25 +133,43 @@ several discs.
 characters); without Joliet, Rock Ridge `NM` names; else plain ISO names
 without their `;1`.
 
-**How far NTFS writes go.** A general writer has to keep `$LogFile`, the
-MFT, the B-tree folder indexes and the update sequence arrays consistent with
-what Windows expects, and a mistake there damages someone's Windows. So
-Buitenzorg (`ntfs_write.rs`, since 2026-12-20) only **rewrites existing
-files** -- replace, shorten or append -- as long as the new contents fit in
-the space the file already has: inside its MFT record for small files, in
-its clusters for larger ones. Nothing is allocated or freed and no folder
-index changes shape; the file's sizes and times are updated in its record
-and in its folder's index entry. Creating, deleting, renaming, making
-folders and growing a file past its clusters are refused with a message, as
-are compressed, encrypted and sparse files.
+**How far NTFS writes go.** A general writer has to keep the MFT, the
+B-tree folder indexes and the update sequence arrays consistent with what
+Windows expects, and a mistake there damages someone's Windows. Buitenzorg
+(`ntfs_write.rs`) creates, rewrites, grows, renames, moves and deletes files
+and makes and removes folders, but only in ways that keep those structures
+in the shapes they already have:
+
+- a new name goes into the index node it belongs in (the folder's root,
+  which can grow inside its MFT record, or an index block with room left);
+  a full node refuses the write instead of splitting the B-tree, and an
+  entry is only removed when that does not empty an index block;
+- a new file takes a free MFT record; when there is none, the MFT grows
+  into the space it already has (with `$MFTMirr` updated), never beyond it;
+- a file whose attributes no longer fit its one MFT record (an attribute
+  list) is refused, and so is writing into a folder that has one;
+- clusters come from `$Bitmap`; deleting a file frees them, rewriting it
+  shorter keeps them;
+- new files get a POSIX-namespace name (as ntfs-3g's own) or, for an
+  upper-case 8.3 name, a Win32+DOS one, and a security descriptor of their
+  own (owner Administrators, Everyone full control); a rename drops a DOS
+  alias instead of inventing a new one;
+- compressed, encrypted and sparse files, and files with hard links, are
+  not written.
 
 Writes are also refused for a whole volume that Windows did not shut down
 cleanly: marked dirty, `$LogFile` still in use (Fast Startup, a crash) or
-hibernated (`hiberfil.sys` holding an image). Internal disks (`/hdN`) are
-mounted read-only anyway; this is for USB disks. Checked with ntfs-3g: a
-volume rewritten by Buitenzorg passes `ntfsfix -n` and Linux reads every
-file back. Not yet tried on a disk Windows itself made. For new files, copy
-to `/disk` or to a FAT/exFAT/ext stick.
+hibernated (`hiberfil.sys` holding an image). `$LogFile` itself is never
+written, so the volume stays one Windows mounts without replaying anything.
+Internal disks (`/hdN`) are mounted read-only anyway; this is for USB disks.
+
+Checked with Linux's ntfs-3g: a volume Buitenzorg wrote to (new files and a
+folder, a move, a rename, growth, deletions, MFT growth) passes
+`ntfsfix -n`; ntfs-3g reads every file back, writes beside them, moves and
+deletes them and removes the folder, and Buitenzorg then reads and deletes
+what ntfs-3g wrote, after which `ntfsfix -n` is still clean. **Not yet tried
+on a disk Windows itself made, nor checked with Windows' `chkdsk`** -- keep
+a backup of a disk you care about.
 
 ## For programs
 
@@ -216,8 +234,8 @@ file back byte for byte.
 
 Not done:
 
-- writing NTFS beyond rewrites of existing files (new files, deletions,
-  growth);
+- NTFS: splitting or merging index B-tree nodes, attribute lists, growing
+  the MFT's allocation, sparse/compressed writes, hard links;
 - APFS, HFS+ writes, decmpfs (HFS+ compression);
 - Btrfs/XFS;
 - a UDF 2.50 disc written by another system (the metadata partition is

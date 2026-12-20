@@ -14,7 +14,7 @@ di kernel/CPU (LLM produksi butuh model GGUF/ONNX + GPU/NPU — backlog).
     korpus kecil (statistik karakter→karakter), lalu meng-generate teks. LLM lokal
     sungguhan, hanya skala mainan.
   - `vision_edges(gray, w, h, thr)` — deteksi tepi **Sobel** (computer vision).
-  - `genai_image(prompt, w, h)` — text-to-image prosedural (hash prompt → pola).
+  - `genai_image(prompt, w, h)` — text-to-image prosedural (`genart.rs`, lihat di bawah).
   - Shell: `ask <prompt>`.
 - **Model Manager** (`model.rs`): galeri gaya **Hugging Face** dengan metadata
   (task, ukuran, VRAM, lisensi, format): TinyLlama, phi-2, whisper, trocr,
@@ -22,6 +22,40 @@ di kernel/CPU (LLM produksi butuh model GGUF/ONNX + GPU/NPU — backlog).
   ("pull" mendaftarkan model sebagai tersedia offline; download bobot nyata =
   backlog).
 - Verifikasi: `ai::selftest` menjalankan ketiganya → `AI OK`.
+
+## Text-to-image di app (`genart.rs`)
+
+`genart.rs` menggambar dari beberapa kata: kata menentukan waktu (`pagi`/`fajar`,
+`siang`, `senja`/`sore`, `malam`), pemandangan (`gunung`, `laut`/`danau`/`pantai`,
+`hutan`, `kota`, `gurun`, `salju`, `aurora`, `bintang`, `angkasa`/`galaksi`,
+`kabut`, `bunga`, `hujan`) dan warna (`merah`, `biru`, `ungu`, `emas`, ...),
+Indonesia atau Inggris, imbuhan `ber-`/`ke-`/`-nya` dilepas (`bersalju` =
+`salju`). Lalu lapisan digambar di atas noise ber-seed: langit, matahari/bulan,
+bintang, aurora, nebula dan planet, gunung berkabut dengan puncak salju, bukit
+pasir, siluet kota berjendela menyala, air yang memantulkan langit, pohon, bunga,
+kabut, hujan atau salju. Kata yang sama selalu memberi gambar yang sama; *varian*
+memberi yang lain. **Ini tata bahasa adegan, bukan model gambar neural**: tanpa
+bobot, hanya aritmetika bilangan bulat, gambar 640x360 ~10-20 ms di PC.
+
+Dipakai di:
+
+- **Wallpaper**: shell `bg ai gunung senja di tepi danau` (`--varian N` untuk
+  gambar lain, `--kata` daftar kata); Pengaturan > Wallpaper > *Buat dengan AI*
+  (pratinjau, *Versi lain*, *Pasang*). Gambar disimpan di `/disk/WPAI.BMP` dan
+  kembali setelah restart (DESKTOP.CFG menyimpan `wallpaper=ai: ...`).
+- **Aset game**: `Buitenzorg.Game.GenArt.Backdrop(kata, w, h)`; latar level Lompat
+  Kodok dibuat dari kata dan bergulir dengan paralaks.
+- **Daftar putar**: *Daftar putar suasana* di Musik menerima kata seperti
+  `tenang`, `semangat olahraga`, `sedih hujan`, mengukur tiap lagu sekali dari
+  beberapa detik suaranya (energi, kecerahan dari zero crossing, denyut dari
+  lonjakan kekerasan), menaruh yang paling dekat di atas, dan membuat sampul dari
+  kata yang sama. Ini pencocokan fitur terukur, bukan model terlatih.
+- **App mana pun**: `Buitenzorg.AI.ImageGenerator.Generate(kata, w, h, varian)` dan
+  `Describe(kata)` (native clrhost `AiImage` / `AiImageDescribe` dari sumber yang
+  sama lewat `#[path]`); di luar perangkat gradasi sederhana menggantikannya.
+
+Diperiksa oleh `MILESTONE: GENART OK` di boot self-test semua kernel dan oleh
+self-test Pengaturan, Lompat Kodok dan Musik.
 
 ## Power Management (`power.rs`)
 

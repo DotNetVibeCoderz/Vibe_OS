@@ -344,6 +344,16 @@ public class SceneGame : GameView
 
 /// <summary>A 3x5 pixel font (digits, A-Z, a little punctuation) for text drawn
 /// into a <see cref="Canvas2D"/> (scores, labels in pixel-art style).</summary>
+/// <summary>Game art from words: backdrops (skies, landscapes) drawn by
+/// Buitenzorg.AI.ImageGenerator -- on the device the kernel's procedural
+/// scene generator (the same as `bg ai`), off it a plain gradient. The same
+/// prompt gives the same picture; a variant gives another.</summary>
+public static class GenArt
+{
+    public static Sprite Backdrop(string prompt, int width, int height, int variant = 0) =>
+        new Sprite(width, height, Buitenzorg.AI.ImageGenerator.Generate(prompt, width, height, variant));
+}
+
 public static class PixelFont
 {
     const string Glyphs = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ:.-!/ ";

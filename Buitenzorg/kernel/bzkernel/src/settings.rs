@@ -137,7 +137,7 @@ pub fn restore() -> usize {
         let num = v.parse::<u64>().ok();
         let ok = match k.as_str() {
             "theme" => crate::theme::set_by_name(&v),
-            "wallpaper" => crate::wallpaper::set_official(&v).is_ok() || crate::wallpaper::set_builtin(&v),
+            "wallpaper" => crate::wallpaper::set_by_label(&v),
             "saver" => crate::screensaver::set(&v),
             "delay" => num.is_some_and(|d| (5..=3600).contains(&d)) && {
                 crate::screensaver::set_timeout_seconds(num.unwrap_or(12));

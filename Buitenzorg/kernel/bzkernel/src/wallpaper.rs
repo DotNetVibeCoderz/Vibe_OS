@@ -73,6 +73,43 @@ fn ensure() {
     }
 }
 
+/// Where a generated wallpaper is kept, so it comes back after a restart.
+pub const AI_FILE: &str = "/disk/WPAI.BMP";
+
+/// Generate a wallpaper from `prompt` (`genart.rs`), show it and save it to
+/// [`AI_FILE`]. Drawn at half the screen size (at most 960 wide) and resampled
+/// up like any picture. Returns (w, h, ms, what was understood).
+pub fn set_generated(prompt: &str, variant: u32) -> Result<(usize, usize, u64, String), &'static str> {
+    let prompt = prompt.trim();
+    if prompt.is_empty() {
+        return Err("tulis apa yang ingin dilihat, misalnya: bg ai gunung senja di tepi danau");
+    }
+    let (sw, sh) = crate::framebuffer::dimensions().unwrap_or((1280, 720));
+    let w = (sw / 2).clamp(160, 960);
+    let h = (w * sh / sw.max(1)).max(90);
+    let t0 = crate::arch::cpu::nanos();
+    let px = crate::genart::render(prompt, w, h, variant);
+    let ms = (crate::arch::cpu::nanos() - t0) / 1_000_000;
+    let what = crate::genart::describe(&crate::genart::parse(prompt));
+    let label = alloc::format!("ai: {}{}", prompt, if variant > 0 { alloc::format!(" #{}", variant) } else { String::new() });
+    let _ = crate::vfs::write(AI_FILE, &crate::screenshot::bmp(&px, w, h));
+    set_image(w as i32, h as i32, px, &label);
+    Ok((w, h, ms, what))
+}
+
+/// Select a wallpaper by the label `label()` reports (what DESKTOP.CFG keeps):
+/// an official one, a built-in pattern, a generated one ("ai: ..."), or a BMP path.
+pub fn set_by_label(v: &str) -> bool {
+    if set_official(v).is_ok() || set_builtin(v) {
+        return true;
+    }
+    let path = if v.starts_with("ai:") { AI_FILE } else if v.starts_with('/') { v } else { return false };
+    match crate::vfs::read(path) {
+        Ok(bytes) => load_bmp(&bytes, v).is_ok(),
+        Err(_) => false,
+    }
+}
+
 pub fn label() -> String {
     ensure();
     STATE.lock().as_ref().unwrap().label.clone()
