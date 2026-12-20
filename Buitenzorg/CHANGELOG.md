@@ -27,7 +27,7 @@ Laptop results: `audio test` 10/10 on the ALC256, including the built-in microph
 - Wi-Fi (Intel 8265): networks with a TKIP group cipher (mixed WPA/WPA2 routers) can be joined. The group key goes to the firmware with its phase-1 key, re-sent when the TSC's upper half moves on. Every broadcast frame's Michael MIC is checked. Unicast traffic stays AES-CCMP; pairwise TKIP is still refused. New `tkip.rs`: Michael and phase 1, checked against IEEE test vectors as part of `WPA2 OK`.
 - Tear-free presents wait only while the beam is inside, or 16 lines above, one of the changed rectangles, instead of the union of all of them. The rectangles are then copied in the order the beam reaches them. `gpu tear`'s second phase no longer also waits for the frame counter, which halved it to 30 fps.
 - Checked in QEMU (intel-hda + hda-output, WAV): the mixer chord and the Piano notes play without gaps.
-- On the laptop: Wi-Fi joins the TKIP-group router (DHCP 192.168.18.x), and `gpu tear` runs at 60 fps in both phases with no skipped vblanks. Piano not yet re-checked.
+- On the laptop: Wi-Fi joins the TKIP-group router (DHCP 192.168.18.x), and `gpu tear` runs at 60 fps in both phases with no skipped vblanks. Piano no longer breaks up on the first key.
 
 ### Laptop sound and graphics (Intel HD Audio + Gen9), 2026-12-20
 
