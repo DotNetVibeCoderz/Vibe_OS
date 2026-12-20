@@ -125,6 +125,7 @@ mod bootmode;
 mod dhcp;
 mod wpa;
 mod sae;
+mod tkip;
 
 use core::panic::PanicInfo;
 

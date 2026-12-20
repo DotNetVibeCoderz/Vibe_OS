@@ -29,7 +29,11 @@
 //! signal is weak -- from the scan list of before the join, since there are
 //! no background scans while connected).
 //!
-//! Not done: aggregation, 40/80 MHz, background scans, TKIP, enterprise.
+//! A TKIP *group* cipher (mixed WPA/WPA2 routers) is received: the group key
+//! goes in with its phase-1 key (`tkip::phase1`, re-sent when the TSC's
+//! upper half moves on), and the Michael MIC of every broadcast MSDU is
+//! checked here. Pairwise TKIP is refused.
+//! Not done: aggregation, 40/80 MHz, background scans, pairwise TKIP, enterprise.
 //! There is no QEMU model of this chip: everything here was written against
 //! the Linux sources and the firmware's API bits; WPA2 scan/join is verified
 //! on the laptop (`wifi scan`, `wifi connect`, `dmesg iwl`).
@@ -202,6 +206,10 @@ pub(super) struct Mvm {
     sta: bool,
     connected: bool,
     keyed: bool,
+    /// a TKIP group key: (key id, the 32-byte key, the TSC upper half its
+    /// phase-1 key was made for); MIC failures seen
+    tkip_gtk: Option<(u8, Vec<u8>, u32)>,
+    mic_failures: u32,
     aid: u16,
     auth_status: Option<u16>,
     assoc_status: Option<(u16, u16)>,
@@ -335,6 +343,8 @@ fn start_once(dev: &PciDevice, nic: &mut Nic) -> Result<Mvm, String> {
         sta: false,
         connected: false,
         keyed: false,
+        tkip_gtk: None,
+        mic_failures: 0,
         aid: 0,
         auth_status: None,
         assoc_status: None,
@@ -954,12 +964,40 @@ impl Mvm {
             Some(b) => b,
             None => return,
         };
+        let tkip_body;
         if fc & 0x4000 != 0 {
-            // decrypted by the firmware: CCM, MIC ok; strip the CCMP header and the MIC
-            if (status >> 8) & 7 != 2 || status & (1 << 6) == 0 || body.len() < 16 {
-                return;
+            match (status >> 8) & 7 {
+                // decrypted by the firmware: CCM, MIC ok; strip the CCMP header and the MIC
+                2 => {
+                    if status & (1 << 6) == 0 || body.len() < 16 {
+                        return;
+                    }
+                    body = &body[8..body.len() - 8];
+                }
+                // TKIP (group frames only): ICV ok = decrypted; else, without
+                // TTAK ok, the phase-1 key is stale
+                3 => {
+                    if a1[0] & 1 == 0 || body.len() < 8 + 8 {
+                        return;
+                    }
+                    if status & (1 << 5) == 0 {
+                        if status & (1 << 7) == 0 {
+                            let iv = body[..8].to_vec();
+                            self.tkip_rekey(&iv);
+                        }
+                        return;
+                    }
+                    let tid = if sub & 8 != 0 { f[24] & 0xF } else { 0 };
+                    match self.tkip_check(&a1, &a3, tid, &body[8..]) {
+                        Some(n) => {
+                            tkip_body = body[8..8 + n].to_vec();
+                            body = &tkip_body;
+                        }
+                        None => return,
+                    }
+                }
+                _ => return,
             }
-            body = &body[8..body.len() - 8];
         }
         if body.len() < 8 || body[..3] != [0xAA, 0xAA, 0x03] {
             return;
@@ -984,6 +1022,27 @@ impl Mvm {
             self.frames.pop_front();
         }
         self.frames.push_back(e);
+    }
+
+    /// Check the Michael MIC of a TKIP-decrypted MSDU `d` (data + MIC, the
+    /// 4-byte ICV may still follow); returns the data length.
+    fn tkip_check(&mut self, da: &[u8; 6], sa: &[u8; 6], tid: u8, d: &[u8]) -> Option<usize> {
+        let (_, key, _) = self.tkip_gtk.as_ref()?;
+        let mic_key: [u8; 8] = key[16..24].try_into().ok()?;
+        for trail in [12usize, 8] {
+            if d.len() < trail {
+                continue;
+            }
+            let n = d.len() - trail;
+            if crate::tkip::msdu_mic(&mic_key, da, sa, tid, &d[..n])[..] == d[n..n + 8] {
+                return Some(n);
+            }
+        }
+        self.mic_failures += 1;
+        if self.mic_failures <= 4 {
+            self.log(format!("TKIP group frame with a wrong Michael MIC dropped ({} so far)", self.mic_failures));
+        }
+        None
     }
 
     fn on_eapol(&mut self, f: &[u8]) {
@@ -1012,6 +1071,9 @@ impl Mvm {
             }
         }
         if let Some((id, k)) = st.gtk {
+            if k.len() == 32 {
+                self.tkip_gtk = Some((id, k.clone(), 0));
+            }
             if let Err(e) = self.install_key(&k, id, 1 + (id & 3), true) {
                 self.log(format!("group key: {}", e));
                 self.eapol_error = Some(e);
@@ -1028,24 +1090,63 @@ impl Mvm {
         }
     }
 
-    /// ADD_STA_KEY (API v1, 64 bytes) on the AP station: CCMP, key map.
+    /// ADD_STA_KEY (API v1, 64 bytes) on the AP station, key map: CCMP, or
+    /// for a 32-byte group key TKIP -- the temporal key, then (in Linux's
+    /// order) Tx and Rx MIC keys, and the phase-1 key for the access point
+    /// and the TSC upper half `iv32` (`tkip_rx_tsc_byte2` + `tkip_rx_ttak`).
     fn install_key(&mut self, key: &[u8], keyidx: u8, offset: u8, group: bool) -> Result<(), String> {
         if key.len() < 16 {
             return Err(format!("{}-byte key (CCMP needs 16)", key.len()));
         }
+        let tkip = group && key.len() == 32;
         let mut c = [0u8; 64];
         c[0] = AP_STA;
         c[1] = offset;
-        let flags: u16 = 2 | (1 << 3) | (((keyidx & 3) as u16) << 8) | if group { 1 << 14 } else { 0 } | if self.mfp { 1 << 15 } else { 0 };
+        let cipher: u16 = if tkip { 3 } else { 2 };
+        let flags: u16 = cipher | (1 << 3) | (((keyidx & 3) as u16) << 8) | if group { 1 << 14 } else { 0 } | if self.mfp { 1 << 15 } else { 0 };
         w16(&mut c, 2, flags);
         c[4..20].copy_from_slice(&key[..16]);
+        let mut iv32 = 0;
+        if tkip {
+            // the authenticator's Tx MIC key (16..24) is our Rx MIC key
+            c[20..28].copy_from_slice(&key[24..32]);
+            c[28..36].copy_from_slice(&key[16..24]);
+            iv32 = self.tkip_gtk.as_ref().map_or(0, |g| g.2);
+            let ta = self.bss.as_ref().map_or([0; 6], |b| b.bssid);
+            let p1k = crate::tkip::phase1(&key[..16], &ta, iv32);
+            c[52] = iv32 as u8;
+            for (i, w) in p1k.iter().enumerate() {
+                w16(&mut c, 54 + 2 * i, *w);
+            }
+        }
         let r = self.cmd(ADD_STA_KEY, &c)?;
         let st = r32(&r, 0) & 0xFF;
         if st != 1 {
             return Err(format!("ADD_STA_KEY refused (status {:#x})", st));
         }
-        self.log(format!("{} key {} installed", if group { "group" } else { "pairwise" }, keyidx));
+        self.log(format!(
+            "{} key {} installed{}",
+            if group { "group" } else { "pairwise" },
+            keyidx,
+            if tkip { format!(" (TKIP, TSC upper half {:#x})", iv32) } else { String::new() }
+        ));
         Ok(())
+    }
+
+    /// A TKIP group frame the firmware could not decrypt because the TSC's
+    /// upper half moved on: send the key again with a fresh phase-1 key.
+    fn tkip_rekey(&mut self, iv: &[u8]) {
+        let Some((iv32, id)) = crate::tkip::iv32_of(iv) else { return };
+        let Some((gid, key, have)) = self.tkip_gtk.clone() else { return };
+        if gid != id || have == iv32 {
+            return;
+        }
+        if let Some(g) = self.tkip_gtk.as_mut() {
+            g.2 = iv32; // before the command: frames arriving meanwhile must not ask again
+        }
+        if let Err(e) = self.install_key(&key, id, 1 + (id & 3), true) {
+            self.log(format!("TKIP group key again: {}", e));
+        }
     }
 
     /// MGMT_MCAST_KEY (API v1, 68 bytes): the IGTK (BIP-CMAC-128, key id
@@ -1380,8 +1481,11 @@ impl Mvm {
             if akm == crate::wpa::AKM_PSK && r.mfp_required {
                 return Err(String::from("WPA2 with management frame protection required (AKM PSK-SHA256) is not supported"));
             }
-            if r.group != crate::wpa::CIPHER_CCMP {
-                return Err(String::from("group cipher TKIP is not supported"));
+            if r.group != crate::wpa::CIPHER_CCMP && r.group != crate::wpa::CIPHER_TKIP {
+                return Err(format!("group cipher {} is not supported (only CCMP and TKIP)", r.group));
+            }
+            if r.group == crate::wpa::CIPHER_TKIP && (r.mfp_required || akm == crate::wpa::AKM_SAE) {
+                return Err(String::from("TKIP group cipher with management frame protection is not supported"));
             }
             group = r.group;
             mfp_required = r.mfp_required;

@@ -640,13 +640,18 @@ pub fn self_test() -> bool {
             && st.igtk.as_ref().map(|(i, n, k)| (*i, n[0], &k[..])) == Some((4, 1, &igtk[..]))
             && st.reply.as_ref().is_some_and(|m4| mic_ok_akm(AKM_SAE, &ptk.kck, m4)))
     })() == Some(true);
-    let all = prf_ok && wrap_ok && refused && four_ok && group_ok && replay_ok && cmac_ok && sha256_ok && sae_ok;
+    let tkip = crate::tkip::self_test();
+    if let Err(e) = &tkip {
+        crate::println!("[wpa] TKIP: {}", e);
+    }
+    let tkip_ok = tkip.is_ok();
+    let all = prf_ok && wrap_ok && refused && four_ok && group_ok && replay_ok && cmac_ok && sha256_ok && sae_ok && tkip_ok;
     if all {
-        crate::println!("[kernel] MILESTONE: WPA2 OK (PTK PRF, AES key wrap, 4-way + group handshake, forged/replayed refused; AKM 8: CMAC, KDF-SHA256 PTK, IGTK)");
+        crate::println!("[kernel] MILESTONE: WPA2 OK (PTK PRF, AES key wrap, 4-way + group handshake, forged/replayed refused; AKM 8: CMAC, KDF-SHA256 PTK, IGTK; TKIP Michael + phase 1)");
     } else {
         crate::println!(
-            "[wpa] self-test FAILED: prf {} wrap {} forged-refused {} 4-way {} group {} replay {} cmac {} ptk-sha256 {} sae-4way {}",
-            prf_ok, wrap_ok, refused, four_ok, group_ok, replay_ok, cmac_ok, sha256_ok, sae_ok
+            "[wpa] self-test FAILED: prf {} wrap {} forged-refused {} 4-way {} group {} replay {} cmac {} ptk-sha256 {} sae-4way {} tkip {}",
+            prf_ok, wrap_ok, refused, four_ok, group_ok, replay_ok, cmac_ok, sha256_ok, sae_ok, tkip_ok
         );
     }
     all

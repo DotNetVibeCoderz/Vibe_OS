@@ -13,6 +13,21 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Laptop round: piano stutter, TKIP group cipher, tear-free waits (2026-12-20)
+
+Laptop results: `audio test` 10/10 on the ALC256, including the built-in microphone. `gpu tear` and the `gpu` status work. Piano sounded better but stuttered on the first key. Wi-Fi refused a network with "group cipher TKIP is not supported".
+
+- HD Audio streaming: the stream used to start by filling all 16 pages from page 0 while the DMA resumed mid-ring. A key's first 50-70 ms played, then silence until the ring wrapped (341 ms), and every later note was 341 ms late. Now the output pages form one ring:
+  - mixer audio is written at most 80 ms ahead of the DMA position;
+  - played audio is cleared behind it, so a late write plays silence, not an old sound;
+  - a stream that starts, or restarts after an underrun, begins 20 ms ahead;
+  - one-shot tones and PCM are written where the DMA resumes;
+  - underruns are counted in `audio test`.
+- Piano keeps 50 ms queued instead of 70.
+- Wi-Fi (Intel 8265): networks with a TKIP group cipher (mixed WPA/WPA2 routers) can be joined. The group key goes to the firmware with its phase-1 key, re-sent when the TSC's upper half moves on. Every broadcast frame's Michael MIC is checked. Unicast traffic stays AES-CCMP; pairwise TKIP is still refused. New `tkip.rs`: Michael and phase 1, checked against IEEE test vectors as part of `WPA2 OK`.
+- Tear-free presents wait only while the beam is inside, or 16 lines above, one of the changed rectangles, instead of the union of all of them. The rectangles are then copied in the order the beam reaches them. `gpu tear`'s second phase no longer also waits for the frame counter, which halved it to 30 fps.
+- Checked in QEMU (intel-hda + hda-output, WAV): the mixer chord and the Piano notes play without gaps. Not yet tried on the laptop.
+
 ### Laptop sound and graphics (Intel HD Audio + Gen9), 2026-12-20
 
 - HD Audio: headphone jack sensed every 250 ms; speakers off while plugged in, with a notification.

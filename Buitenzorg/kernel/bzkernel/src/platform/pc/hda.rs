@@ -58,6 +58,17 @@ const PAGES: usize = 16;
 /// cyclic DMA plays silence while `poll` gets round to stopping it.
 const SOUND_PAGES: usize = 12;
 pub const FRAME_BYTES: usize = 4096;
+/// The output pages as one ring, and how far ahead of the DMA the mixer's
+/// audio is written while streaming: 80 ms (the whole ring would be 341 ms of
+/// delay between a key press and its sound).
+const RING: usize = PAGES * FRAME_BYTES;
+const LEAD: usize = 48_000 * 4 * 80 / 1000;
+/// Never write closer than this behind the link position: the controller's
+/// FIFO has already fetched those bytes.
+const GUARD: usize = 1024;
+/// Silence before the first audio of a stream that starts (or starts
+/// again after an underrun).
+const START_PAD: usize = 48_000 * 4 * 20 / 1000;
 
 const W_OUTPUT: u32 = 0;
 const W_INPUT: u32 = 1;
@@ -78,11 +89,15 @@ struct Hda {
     outputs: usize,
     stop_at: u64,
     running: bool,
-    /// The mixer streams through the cyclic pages; `wpage` = the next page to
-    /// refill once the link position has passed it.
+    /// The mixer streams through the cyclic pages, seen as one ring of
+    /// `RING` bytes: `wpos` = where the next mixed audio goes (at most `LEAD`
+    /// bytes ahead of the link position), `zpos` = how far played audio has
+    /// been cleared (so an underrun plays silence, not an old sound),
+    /// `idle_since` = when the mixer last had data.
     streaming: bool,
-    wpage: usize,
-    idle: usize,
+    wpos: usize,
+    zpos: usize,
+    idle_since: u64,
     /// recording: the input stream descriptor (0 = none), its pages and BDL,
     /// the next page to copy, and the ADC (0 = no input path)
     isd: usize,
@@ -475,12 +490,70 @@ impl Hda {
         self.running = false;
     }
 
-    /// Play the first `used` pages (the rest is silence) for `ms`.
-    fn start(&mut self, used: usize, ms: u64) {
+    /// Program the output stream descriptor (after a stream reset).
+    fn program_out(&self) {
+        let sd = self.sd;
+        self.w32(sd + SD_BDPL, self.bdl.0 as u32);
+        self.w32(sd + SD_BDPU, (self.bdl.0 >> 32) as u32);
+        self.w32(sd + SD_CBL, (PAGES * FRAME_BYTES) as u32);
+        self.w16(sd + SD_LVI, PAGES as u16 - 1);
+        self.w16(sd + SD_FMT, FORMAT);
+        // stream tag in CTL bits 23:20 (byte 2)
+        self.w8(sd + SD_CTL + 2, (STREAM_TAG << 4) as u8);
+    }
+
+    /// Stop the output, clear the ring and return the byte offset the DMA
+    /// resumes at: a stop keeps the link position, so a new sound goes there
+    /// (it used to be written at page 0 while the DMA resumed mid-ring).
+    /// A stream reset would put the position back to 0, but QEMU's
+    /// intel-hda then played only silence.
+    fn rewind(&mut self) -> usize {
         self.stop();
-        for (phys, va) in self.pages.iter().skip(used) {
-            let _ = phys;
+        for (_, va) in self.pages.iter() {
             unsafe { core::ptr::write_bytes(*va, 0, FRAME_BYTES) };
+        }
+        (self.r32(self.sd + SD_LPIB) as usize % RING) & !3
+    }
+
+    /// A sample slot of the ring.
+    fn ring_at(&self, off: usize) -> *mut i16 {
+        let off = off % RING;
+        unsafe { self.pages[off / FRAME_BYTES].1.add(off % FRAME_BYTES) as *mut i16 }
+    }
+
+    /// Move as much mixer audio as there is into the ring, up to `LEAD`
+    /// bytes ahead of `cur`. Returns whether anything was written.
+    fn fill_lead(&mut self, cur: usize) -> bool {
+        let mut ahead = (self.wpos + RING - cur) % RING;
+        let mut wrote = false;
+        while ahead < LEAD {
+            let have = crate::mixer::queued_frames();
+            if have == 0 {
+                break;
+            }
+            let n = have.min((LEAD - ahead) / 4).min(1024);
+            if n == 0 {
+                break;
+            }
+            let mut tmp = alloc::vec![0i16; n * 2];
+            crate::mixer::mix(&mut tmp);
+            for (k, v) in tmp.iter().enumerate() {
+                unsafe { write_volatile(self.ring_at(self.wpos + k * 2), self.scale(*v)) };
+            }
+            self.wpos = (self.wpos + n * 4) % RING;
+            ahead += n * 4;
+            wrote = true;
+        }
+        wrote
+    }
+
+    /// Play `pcm` (interleaved stereo, already scaled) from the position the
+    /// DMA resumes at, for `ms`.
+    fn start(&mut self, pcm: &[i16], ms: u64) {
+        let base = self.rewind();
+        self.streaming = false;
+        for (k, v) in pcm.iter().enumerate() {
+            unsafe { write_volatile(self.ring_at(base + k * 2), *v) };
         }
         self.w8(self.sd + SD_STS, 0x1C);
         self.w8(self.sd + SD_CTL, self.r8(self.sd + SD_CTL) | 0x02); // RUN
@@ -519,8 +592,9 @@ fn bring_up(dev: &PciDevice) -> Result<Hda, &'static str> {
         stop_at: 0,
         running: false,
         streaming: false,
-        wpage: 0,
-        idle: 0,
+        wpos: 0,
+        zpos: 0,
+        idle_since: 0,
         isd: 0,
         in_bdl: (0, core::ptr::null_mut()),
         in_pages: Vec::new(),
@@ -627,13 +701,7 @@ fn bring_up(dev: &PciDevice) -> Result<Hda, &'static str> {
             write_volatile(bdl.add(i * 16 + 12) as *mut u32, 0);
         }
     }
-    h.w32(sd + SD_BDPL, h.bdl.0 as u32);
-    h.w32(sd + SD_BDPU, (h.bdl.0 >> 32) as u32);
-    h.w32(sd + SD_CBL, (PAGES * FRAME_BYTES) as u32);
-    h.w16(sd + SD_LVI, PAGES as u16 - 1);
-    h.w16(sd + SD_FMT, FORMAT);
-    // stream tag in CTL bits 23:20 (byte 2)
-    h.w8(sd + SD_CTL + 2, (STREAM_TAG << 4) as u8);
+    h.program_out();
 
     // recording: the first input stream descriptor, its own cyclic buffer
     if h.adc != 0 {
@@ -715,47 +783,57 @@ pub fn is_streaming() -> bool {
     DEVICE.try_lock().is_some_and(|g| g.as_ref().is_some_and(|h| h.streaming))
 }
 
-/// Feed the cyclic pages from the mixer (see the AC'97 pump).
+/// Feed the ring from the mixer, `LEAD` bytes ahead of the DMA. Played
+/// audio is cleared behind the link position, so when the pump falls behind
+/// the card plays silence and the next audio starts again just ahead of it.
 pub fn stream_pump() {
     let Some(mut g) = DEVICE.try_lock() else { return };
     let Some(h) = g.as_mut() else { return };
-    let fill = |h: &Hda, p: usize| -> bool {
-        let mut tmp = [0i16; FRAME_BYTES / 2];
-        let any = crate::mixer::mix(&mut tmp);
-        let out = h.pages[p].1 as *mut i16;
-        for (k, v) in tmp.iter().enumerate() {
-            unsafe { write_volatile(out.add(k), h.scale(*v)) };
-        }
-        any
-    };
+    let now = crate::arch::cpu::timestamp();
     if !h.streaming {
         if !crate::mixer::has_data() {
             return;
         }
-        h.stop();
-        for p in 0..PAGES {
-            fill(h, p);
-        }
+        let base = h.rewind();
+        h.zpos = base;
+        // 20 ms of silence first: the program writes its sound in pieces,
+        // and the stream starts with the first one
+        h.wpos = (base + GUARD + START_PAD) % RING;
+        h.fill_lead(base);
         h.w8(h.sd + SD_STS, 0x1C);
         h.w8(h.sd + SD_CTL, h.r8(h.sd + SD_CTL) | 0x02); // RUN
         h.running = true;
         h.streaming = true;
-        h.idle = 0;
-        h.wpage = (h.r32(h.sd + SD_LPIB) as usize / FRAME_BYTES) % PAGES;
-        super::audio::STREAM_FILLS.fetch_add(PAGES as u64, core::sync::atomic::Ordering::Relaxed);
+        h.idle_since = now;
+        super::audio::STREAM_FILLS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         return;
     }
-    let cur = (h.r32(h.sd + SD_LPIB) as usize / FRAME_BYTES) % PAGES;
-    while h.wpage != cur {
-        if fill(h, h.wpage) {
-            h.idle = 0;
-        } else {
-            h.idle += 1;
+    let cur = (h.r32(h.sd + SD_LPIB) as usize % RING) & !3;
+    // clear what has been played
+    let played = (cur + RING - h.zpos) % RING;
+    let mut k = 0;
+    while k < played {
+        unsafe { write_volatile(h.ring_at(h.zpos + k) as *mut u32, 0) };
+        k += 4;
+    }
+    h.zpos = cur;
+    // the DMA reached or passed the write position: start again just ahead
+    let ahead = (h.wpos + RING - cur) % RING;
+    if ahead < GUARD / 2 || ahead > RING / 2 {
+        h.wpos = (cur + GUARD + START_PAD) % RING;
+        if crate::mixer::has_data() {
+            // audio was waiting while the card ran dry
+            super::audio::STREAM_UNDERRUNS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         }
-        h.wpage = (h.wpage + 1) % PAGES;
+    }
+    if h.fill_lead(cur) {
+        h.idle_since = now;
         super::audio::STREAM_FILLS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
     }
-    if h.idle >= PAGES {
+    // stop once nothing was queued for half a second (everything written has
+    // been played by then)
+    let hz = crate::arch::cpu::counter_hz().max(1);
+    if !crate::mixer::has_data() && now.saturating_sub(h.idle_since) > hz / 2 {
         h.stop();
         h.streaming = false;
     }
@@ -797,7 +875,7 @@ pub fn dump() -> Vec<String> {
     let Some(h) = g.as_ref() else { return Vec::new() };
     let mut out = Vec::new();
     out.push(alloc::format!(
-        "HD Audio: {} output pin(s) {:?}, microphone: {} {:#04x} -> ADC {:#04x}, headphone: {}, jack changes {}",
+        "HD Audio: {} output pin(s) {:?}, microphone: {} {:#04x} -> ADC {:#04x}, headphone: {}, jack changes {}, stream underruns {}",
         h.outs.len(),
         h.outs.iter().map(|(n, d)| alloc::format!("{:#04x}={}", n, ["line", "speaker", "headphone"][*d as usize])).collect::<Vec<_>>(),
         h.mic_kind,
@@ -808,7 +886,8 @@ pub fn dump() -> Vec<String> {
             Some(true) => "plugged",
             Some(false) => "empty",
         },
-        h.jack_changes
+        h.jack_changes,
+        super::audio::STREAM_UNDERRUNS.load(core::sync::atomic::Ordering::Relaxed)
     ));
     out.extend(h.dump());
     out
@@ -832,20 +911,16 @@ pub fn play_tone(freq: u32, ms: u32, gen: fn(u64, usize, u32, u32) -> u32) -> bo
     let ms = (ms as u64).min(max_ms);
     let mut left = (48_000 * ms / 1000) as usize;
     let mut phase = 0;
-    let mut used = 0;
-    while left > 0 && used < SOUND_PAGES {
+    let mut pcm: Vec<i16> = Vec::with_capacity(left * 2);
+    let mut page = alloc::vec![0i16; FRAME_BYTES / 2];
+    while left > 0 {
         let n = left.min(per_page);
-        let va = h.pages[used].1;
-        unsafe { core::ptr::write_bytes(va, 0, FRAME_BYTES) };
-        phase = gen(va as u64, n, freq, phase);
-        let s = va as *mut i16;
-        for k in 0..n * 2 {
-            unsafe { write_volatile(s.add(k), h.scale(read_volatile(s.add(k)))) };
-        }
+        page.iter_mut().for_each(|v| *v = 0);
+        phase = gen(page.as_mut_ptr() as u64, n, freq, phase);
+        pcm.extend(page[..n * 2].iter().map(|v| h.scale(*v)));
         left -= n;
-        used += 1;
     }
-    h.start(used, ms);
+    h.start(&pcm, ms);
     true
 }
 
@@ -855,19 +930,10 @@ pub fn play_pcm(src: u64, len: u64) -> bool {
     let Some(h) = g.as_mut() else { return false };
     h.stop();
     let bytes = (len as usize).min(SOUND_PAGES * FRAME_BYTES);
-    let words = bytes / 2;
     let src = src as *const i16;
-    let used = bytes.div_ceil(FRAME_BYTES);
-    for p in 0..used {
-        let out = h.pages[p].1 as *mut i16;
-        for w in 0..FRAME_BYTES / 2 {
-            let i = p * FRAME_BYTES / 2 + w;
-            let v = if i < words { unsafe { read_volatile(src.add(i)) } } else { 0 };
-            unsafe { write_volatile(out.add(w), h.scale(v)) };
-        }
-    }
+    let pcm: Vec<i16> = (0..bytes / 2).map(|i| h.scale(unsafe { read_volatile(src.add(i)) })).collect();
     let ms = (bytes / 4) as u64 * 1000 / 48_000;
-    h.start(used, ms);
+    h.start(&pcm, ms);
     true
 }
 

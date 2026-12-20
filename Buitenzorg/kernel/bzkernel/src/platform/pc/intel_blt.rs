@@ -157,16 +157,30 @@ fn flush_cpu(va: usize, len: usize) {
 }
 
 /// `framebuffer::Accel::blit`: copy rectangles staging -> screen and wait.
+/// Lines above a rectangle the beam must not be in when its copy starts
+/// (~0.35 ms at 768 lines, 60 Hz).
+const BEAM_MARGIN: u32 = 16;
+
 /// Runs inside a present (console lock held, interrupts off): no printing.
 fn present_blit(rects: &[(u32, u32, u32, u32)]) -> bool {
     unsafe { core::arch::asm!("mfence", options(nostack, preserves_flags)) };
     let mut guard = BLT.lock();
     let Some(b) = guard.as_mut() else { return false };
     let t0 = now();
+    // tear-free: wait while the beam is inside (or just above) a rectangle,
+    // then copy the rectangles in the order the beam will reach them -- the
+    // ones below it first, the ones it has passed last
+    let mut sorted = [(0u32, 0u32, 0u32, 0u32); 64];
+    let mut rects = rects;
     if b.tearfree && !rects.is_empty() {
-        let y0 = rects.iter().map(|r| r.1).min().unwrap_or(0);
-        let y1 = rects.iter().map(|r| r.1 + r.3).max().unwrap_or(0).min(b.h);
-        b.wait_beam(y0, y1);
+        let s = b.wait_beam(rects);
+        if rects.len() <= sorted.len() && b.vtotal > 0 {
+            let vt = b.vtotal;
+            let n = rects.len();
+            sorted[..n].copy_from_slice(rects);
+            sorted[..n].sort_unstable_by_key(|r| (r.1 % vt + vt - s % vt) % vt);
+            rects = &sorted[..n];
+        }
     }
     for chunk in rects.chunks(RECTS_PER_SUBMIT) {
         let mut cmds = [0u32; RECTS_PER_SUBMIT * 10];
@@ -384,8 +398,13 @@ pub fn tear_test() -> Vec<String> {
             if f.wrapping_sub(last) > 1 {
                 missed += f.wrapping_sub(last) - 1;
             }
-            let t1 = now();
-            while frame() == f && us_since(t1) < 40_000 {}
+            // phase 1 paces itself by the frame counter; in phase 2 the next
+            // present's beam wait does it (waiting for the counter too made
+            // every frame miss a vblank: 30 fps)
+            if !sync {
+                let t1 = now();
+                while frame() == f && us_since(t1) < 40_000 {}
+            }
             last = frame();
         }
         let secs_ms = us_since(t0) / 1000;
@@ -467,13 +486,21 @@ impl Blitter {
 
     /// Wait while the beam is inside rows `y0..y1` (with a few lines of
     /// lead for the submission), at most ~one frame.
-    fn wait_beam(&mut self, y0: u32, y1: u32) {
-        let lo = y0.saturating_sub(6);
+    /// Wait until the scan line is in no rectangle and not within
+    /// `BEAM_MARGIN` lines above one (the copy must start before the beam
+    /// gets there); returns the scan line then.
+    fn wait_beam(&mut self, rects: &[(u32, u32, u32, u32)]) -> u32 {
+        let vt = self.vtotal.max(1);
         let t0 = now();
         let mut waited = false;
+        let mut s;
         loop {
-            let s = self.scanline();
-            if s < lo || s >= y1 || us_since(t0) > 20_000 {
+            s = self.scanline();
+            let hit = rects.iter().any(|r| {
+                let (y0, y1) = (r.1, (r.1 + r.3).min(self.h));
+                (s >= y0 && s < y1) || (y0 % vt + vt - s % vt) % vt < BEAM_MARGIN
+            });
+            if !hit || us_since(t0) > 20_000 {
                 break;
             }
             waited = true;
@@ -485,6 +512,7 @@ impl Blitter {
             self.sync_us += us;
             self.sync_max_us = self.sync_max_us.max(us);
         }
+        s
     }
 
     fn map(&self, ggtt: u32, phys: u64) {

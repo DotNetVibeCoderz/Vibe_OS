@@ -137,6 +137,11 @@ pub fn has_data() -> bool {
     STREAMS.lock().iter().any(|s| !s.frames.is_empty())
 }
 
+/// The most frames any stream holds (what one `mix` call can still take).
+pub fn queued_frames() -> usize {
+    STREAMS.lock().iter().map(|s| s.frames.len()).max().unwrap_or(0)
+}
+
 /// Fill `out` (interleaved stereo i16) with the next frames of every stream,
 /// mixed. Returns whether any stream contributed.
 pub fn mix(out: &mut [i16]) -> bool {

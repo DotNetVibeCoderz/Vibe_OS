@@ -15,7 +15,7 @@ public sealed class PianoSynth
     /// <summary>Length of a rendered note (the self-test uses short ones).</summary>
     public double Seconds = 1.3;
     const int Chunk = Rate / 50; // 20 ms
-    const int AheadMs = 70;
+    const int AheadMs = 50;
 
     readonly Dictionary<int, short[]> _notes = new();
     readonly List<Voice> _voices = new();
@@ -137,7 +137,7 @@ public sealed class PianoSynth
             if (v.Key == key && v.Release < 0) v.Release = Rate * 12 / 100;
     }
 
-    /// <summary>Keep about 70 ms queued while notes sound (called on a timer).</summary>
+    /// <summary>Keep about 50 ms queued (the kernel holds another 80 ms) while notes sound (called on a timer).</summary>
     public void Pump()
     {
         int guard = 0;

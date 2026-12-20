@@ -409,6 +409,8 @@ pub fn poll() {
 
 /// Streams refilled (tests).
 pub static STREAM_FILLS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+/// Times the HD Audio pump found the DMA past its write position.
+pub static STREAM_UNDERRUNS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 /// Whether the mixer stream is playing.
 pub fn is_streaming() -> bool {

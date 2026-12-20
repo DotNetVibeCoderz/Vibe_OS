@@ -82,6 +82,7 @@ mod vfs;
 mod dhcp;
 mod wpa;
 mod sae;
+mod tkip;
 mod hwio;
 mod settings;
 mod sntp;
