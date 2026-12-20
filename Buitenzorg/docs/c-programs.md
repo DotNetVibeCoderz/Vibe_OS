@@ -8,13 +8,15 @@ for porting existing code:
 |---|---|
 | `include/` | the libc headers ported programs include (`stdio.h`, `stdlib.h`, `string.h`, `ctype.h`, `math.h`, `unistd.h`, `sys/stat.h`, `time.h`, ...) and `SDL.h` |
 | `src/crt0.c` | `_start`: a 1 MiB stack, `argv` from the program's argument string (`PROC_ARGS`; double quotes group words), `main`, `exit` |
-| `src/libc.c` | strings, ctype, `malloc` (4 MiB chunks from `MMAP`, size-class free lists), files (`fopen` reads the file into memory -- large files in 1 MiB pieces with `FS_READ_AT`; files written are saved with `FS_WRITE` on `fflush` / `fclose`; relative paths are on `/disk`), the `printf` / `scanf` families, `strto*`, `qsort`, time (`CLOCK_NANOS`, `CLOCK_RTC`), basic `math.h` |
+| `src/libc.c` | strings, ctype, `malloc` (4 MiB chunks reserved with `MMAP` and committed 64 KiB at a time with `MPROTECT`, size-class free lists; word-at-a-time `memset` / `memcpy`), files (`fopen` reads the file into memory -- large files in 1 MiB pieces with `FS_READ_AT`; files written are saved with `FS_WRITE` on `fflush` / `fclose`; relative paths are on `/disk`), the `printf` / `scanf` families, `strto*`, `qsort`, time (`CLOCK_NANOS`, `CLOCK_RTC`), basic `math.h` |
 | `src/sdl.c` | an SDL2 subset: one window, a streaming texture shown with one `BLIT` draw op, keyboard events (and the USB gamepad's buttons, mapped to keys), `SDL_GetTicks`, `SDL_Delay` |
 | `user.ld` | the program layout (image at 0x400000) the kernel's ELF loader expects |
 
 Programs are compiled with **zig 0.13** (`zig cc`, a freestanding target per
-architecture). Only standard C is assumed; there is no POSIX `fork`, signals,
-sockets or threads in this runtime yet.
+architecture). The same runtime also carries programs written in Zig itself:
+see [zig.md](zig.md). There is no POSIX `fork` or signal delivery; pthreads
+and BSD sockets are there (`src/pthread.c`, `src/socket.c`, checked by
+`tests/posix.c`).
 
 ## DOOM
 

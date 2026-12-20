@@ -180,23 +180,50 @@ pub fn release_frames(frames: alloc::vec::Vec<u64>) {
 const USER_MMAP_BASE: u64 = 0x2000_0000; // 512 MiB
 const USER_MMAP_LIMIT: u64 = 0x6000_0000; // stay well below the stack at 0x7000_0000
 
-/// Per-space arena: next free address + the pages committed so far.
+/// Per-space arena: next free address + the pages committed so far + the
+/// most ever committed at once (`peak`, for the language benchmark).
 struct MmapArena {
     next: u64,
     pages: alloc::vec::Vec<u64>,
+    peak: usize,
 }
+
+impl MmapArena {
+    fn note_peak(&mut self) {
+        self.peak = self.peak.max(self.pages.len());
+    }
+}
+
+/// Peak committed arena pages of spaces destroyed lately: (space id, pages),
+/// newest last, at most 32 (`take_peak`).
+static PEAKS: spin::Mutex<alloc::vec::Vec<(u64, u64)>> = spin::Mutex::new(alloc::vec::Vec::new());
 
 static ARENAS: spin::Mutex<alloc::collections::BTreeMap<u64, MmapArena>> =
     spin::Mutex::new(alloc::collections::BTreeMap::new());
 
 /// Give address space `id` a fresh, empty arena.
 pub fn mmap_space_create(id: u64) {
-    ARENAS.lock().insert(id, MmapArena { next: USER_MMAP_BASE, pages: alloc::vec::Vec::new() });
+    ARENAS.lock().insert(id, MmapArena { next: USER_MMAP_BASE, pages: alloc::vec::Vec::new(), peak: 0 });
 }
 
 /// Drop address space `id`'s arena (its pages die with the space).
 pub fn mmap_space_destroy(id: u64) {
-    ARENAS.lock().remove(&id);
+    let gone = ARENAS.lock().remove(&id);
+    if let Some(a) = gone {
+        let mut peaks = PEAKS.lock();
+        if peaks.len() >= 32 {
+            peaks.remove(0);
+        }
+        peaks.push((id, a.peak as u64));
+    }
+}
+
+/// The most arena pages space `id` ever had committed at once, once the space
+/// is gone (taken: a second call returns `None`).
+pub fn take_peak(id: u64) -> Option<u64> {
+    let mut peaks = PEAKS.lock();
+    let i = peaks.iter().position(|&(s, _)| s == id)?;
+    Some(peaks.remove(i).1)
 }
 
 /// Pages committed in space `id`'s mmap arena (its heaps), for `ps --raw`.
@@ -268,7 +295,10 @@ pub fn user_mmap(size: u64, prot: u64) -> u64 {
     let flags = flags_from_prot(prot);
     match with_ctx(|ctx| map_user_region_flags(base, count, flags, ctx)) {
         Ok(pages) => {
-            with_arena(|a| a.pages.extend(pages));
+            with_arena(|a| {
+                a.pages.extend(pages);
+                a.note_peak();
+            });
             base
         }
         Err(_) => bz_abi::syserr::INVAL,
@@ -298,7 +328,10 @@ pub fn user_mprotect(addr: u64, size: u64, prot: u64) -> u64 {
                 // Reserved but not committed: map a fresh zeroed frame.
                 match map_user_region_flags(va, 1, flags, ctx) {
                     Ok(mut pages) => {
-                        with_arena(|a| a.pages.append(&mut pages));
+                        with_arena(|a| {
+                            a.pages.append(&mut pages);
+                            a.note_peak();
+                        });
                     }
                     Err(_) => return bz_abi::syserr::INVAL,
                 }
@@ -356,7 +389,10 @@ pub fn user_map_shared(pages: u64) -> Option<(u64, alloc::vec::Vec<u64>)> {
         Ok(v)
     })
     .ok()?;
-    with_arena(|a| a.pages.extend((0..pages).map(|i| base + i * 4096)));
+    with_arena(|a| {
+        a.pages.extend((0..pages).map(|i| base + i * 4096));
+        a.note_peak();
+    });
     SHARED.lock().push((crate::aspace::current_id(), base, pages * 4096));
     Some((base, frames))
 }

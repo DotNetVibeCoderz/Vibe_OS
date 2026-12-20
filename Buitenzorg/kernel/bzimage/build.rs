@@ -622,6 +622,7 @@ fn main() {
         ("smpfs.elf", "smpfs.elf"),
         ("smpproc.elf", "smpproc.elf"),
         ("proctest.elf", "proctest.elf"),
+        ("lbcs.elf", "lbcs.elf"),
         // Generic user-app slot (SDK / VS Code / MagicAppGen template output).
         // Optional: absent until a template app is built and deployed here.
         ("userapp.elf", "userapp.elf"),
@@ -884,6 +885,10 @@ fn main() {
     for (name, bytes) in c_tests("x86_64") {
         add_file(&mut builder, &mut files, name.to_lowercase(), bytes);
     }
+    // Freestanding Rust programs (userland/rust, all three architectures)
+    for (name, bytes) in build_user_rust(&out_dir, "x86_64-unknown-none") {
+        add_file(&mut builder, &mut files, name.to_lowercase(), bytes);
+    }
 
     // A glTF 2.0 model (scripts/make-gltf-model.py) for Buitenzorg.Three's loader
     {
@@ -1022,6 +1027,7 @@ fn main() {
         arm_files.push(("DOOM.ELF".into(), bytes));
     }
     arm_files.extend(c_tests("aarch64"));
+    arm_files.extend(build_user_rust(&out_dir, "aarch64-unknown-none-softfloat"));
     // Raspberry Pi 4 Wi-Fi (platform/virt/cyw43.rs): the CYW43455 firmware,
     // CLM blob and NVRAM (Cypress licence), fetched by scripts/fetch-wifi-firmware.*
     // into kernel/target/wifi; not committed. /disk/WIFI/FW.{BIN,CLM,TXT}.
@@ -1092,6 +1098,7 @@ fn main() {
         rv_files.push(("DOOM.ELF".into(), bytes));
     }
     rv_files.extend(c_tests("riscv64"));
+    rv_files.extend(build_user_rust(&out_dir, "riscv64imac-unknown-none-elf"));
     let rv_ok = rv_kernel.exists()
         && limine_image_with("BOOTRISCV64.EFI", &limine_dir, &rv_kernel, &rv_files, &rv_modules, &[], &rv_path).unwrap_or(false);
     println!("cargo:rustc-env=RISCV64_IMAGE={}", if rv_ok { rv_path.display().to_string() } else { String::new() });
@@ -1133,6 +1140,43 @@ fn build_riscv_programs(out_dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
         match status.ok().filter(|s| s.success()).and_then(|_| std::fs::read(&elf).ok()) {
             Some(bytes) => out.push((stem, bytes)),
             None => println!("cargo:warning=RISC-V user program {stem} failed to build"),
+        }
+    }
+    out
+}
+
+/// The freestanding Rust programs of every architecture (`userland/rust/*.rs`,
+/// one self-contained file each: `_start`, syscalls and allocator inside),
+/// compiled by this toolchain's rustc for `target` and linked by rust-lld with
+/// the C runtime's `userland/c/user.ld` (image at 0x400000). Returns
+/// (`NAME.ELF`, bytes); a program that fails to build is skipped with a warning.
+fn build_user_rust(out_dir: &std::path::Path, target: &str) -> Vec<(String, Vec<u8>)> {
+    let dir = manifest_dir().join("..").join("..").join("userland").join("rust");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let ld = manifest_dir().join("..").join("..").join("userland").join("c").join("user.ld");
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+    let mut out = Vec::new();
+    let Ok(rd) = std::fs::read_dir(&dir) else { return out };
+    let mut srcs: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x == "rs")).collect();
+    srcs.sort();
+    for src in srcs {
+        println!("cargo:rerun-if-changed={}", src.display());
+        let stem = src.file_stem().unwrap().to_string_lossy().to_string();
+        let elf = out_dir.join(format!("{target}-{stem}.elf"));
+        let status = std::process::Command::new(&rustc)
+            .args(["--edition", "2021", "--target", target, "-C", "opt-level=3", "-C", "panic=abort"])
+            .args(["-C", "relocation-model=static", "-C", "code-model=small", "-C", "strip=debuginfo"])
+            .args(["-C", "link-arg=--no-relax"])
+            .arg("-C")
+            .arg(format!("link-arg=-T{}", ld.display()))
+            .arg("-o")
+            .arg(&elf)
+            .arg(&src)
+            .env_remove("CARGO_ENCODED_RUSTFLAGS")
+            .status();
+        match status.ok().filter(|s| s.success()).and_then(|_| std::fs::read(&elf).ok()) {
+            Some(bytes) => out.push((format!("{}.ELF", stem.to_uppercase()), bytes)),
+            None => println!("cargo:warning=Rust user program {stem} ({target}) failed to build"),
         }
     }
     out

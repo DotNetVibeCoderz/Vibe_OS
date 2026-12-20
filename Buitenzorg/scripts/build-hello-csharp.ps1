@@ -71,7 +71,8 @@ try {
         @{src=@("smpproc.cs");           elf="smpproc.elf"},
         @{src=@("proctest.cs", "bzbcl.cs", "bzbcl2.cs"); elf="proctest.elf"},
         @{src=@("exc.cs");               elf="exc.elf"},
-        @{src=@("gc.cs");                elf="gc.elf"}
+        @{src=@("gc.cs");                elf="gc.elf"},
+        @{src=@("lbcs.cs");              elf="lbcs.elf"; opt="--Ot"}
     )
     foreach ($prog in $programs) {
         $obj = [IO.Path]::ChangeExtension($prog.elf, ".o")
@@ -82,7 +83,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "bflat failed for $($prog.elf)" }
         Write-Host "==> ilc: $il -> $obj"
         & $ilc $il $zerolib --systemmodule:zerolib --targetos:linux --targetarch:x64 `
-            --Os --reflectiondata:none --directpinvoke:libSystem.Native -o $obj
+            $(if ($prog.opt) { $prog.opt } else { "--Os" }) --reflectiondata:none --directpinvoke:libSystem.Native -o $obj
         if ($LASTEXITCODE -ne 0) { throw "ilc failed for $($prog.elf)" }
 
         Write-Host "==> rust-lld: link -> $($prog.elf)"

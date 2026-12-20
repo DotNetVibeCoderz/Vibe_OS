@@ -31,7 +31,7 @@ build_prog() {
     "$bflat" build-il "$@" bzexc.cs --stdlib:zero -O -o "il/$elf.dll"
     echo "==> ilc: il/$elf.dll -> $elf.o"
     "$ilc" "il/$elf.dll" "$zerolib" --systemmodule:zerolib --targetos:linux --targetarch:x64 \
-        --Os --reflectiondata:none --directpinvoke:libSystem.Native -o "$elf.o"
+        "${ILC_OPT:---Os}" --reflectiondata:none --directpinvoke:libSystem.Native -o "$elf.o"
     echo "==> rust-lld: link -> $elf.elf"
     "$lld" -flavor gnu -o "$elf.elf" -T user.ld --static --no-dynamic-linker \
         -e _start "$elf.o" bzstart.o
@@ -78,3 +78,5 @@ build_prog smpproc smpproc.cs
 build_prog proctest proctest.cs bzbcl.cs bzbcl2.cs
 build_prog exc exc.cs
 build_prog gc gc.cs
+# the language benchmark is compiled for speed, like its C/Zig/Rust versions
+ILC_OPT=--Ot build_prog lbcs lbcs.cs

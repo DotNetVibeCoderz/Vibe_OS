@@ -735,6 +735,15 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Menulis NTFS umum** — selesai 2026-12-20 (`ntfs_write.rs`): file baru (resident / non-resident dari `$Bitmap`), memperbesar (cluster tambahan, resident -> non-resident), folder baru (`$INDEX_ROOT` kosong) dan hapus folder kosong, ganti nama/pindah (alias DOS dibuang), hapus file (rekaman, bit MFT, cluster dibebaskan); rekaman MFT baru dari 64 ke atas, MFT tumbuh di dalam alokasinya + `$MFTMirr`. Batas: tanpa memecah/menggabung node B-tree (node penuh / blok jadi kosong ditolak), tanpa daftar atribut, tanpa memperbesar alokasi MFT, tanpa sparse/terkompresi/terenkripsi/hard link. Nama baru ruang POSIX (nama Win32 tanpa pasangan DOS tidak bisa dihapus ntfs-3g -- ditemukan saat uji). Diuji dua arah dengan ntfs-3g di Alpine (`ntfsfix -n` bersih), bagian dari `FILESYSTEMS OK` (tanpa kebocoran cluster). Belum dicoba dengan Windows/`chkdsk`.
 - [ ] **Belum:** APFS. Belum dicoba di disk fisik.
 
+## 2026-12-21 — Zig + benchmark bahasa
+
+- [x] **Zig** sebagai bahasa native di ketiga arsitektur: modul `userland/zig/bz.zig` (syscall, cetak, jam, `std.mem.Allocator` di atas heap runtime C), dibangun `scripts/build-c-tests.*` dengan zig 0.13. Panduan `docs/zig.md`.
+- [x] **Program Rust freestanding** untuk ketiga arsitektur (`userland/rust/`), dibangun bersama image.
+- [x] **`langbench`**: empat beban yang sama (fib, sieve, heapsort, pohon biner; checksum dicek) dalam C, Zig, Rust, C# native (bflat), C# RustCLR (JIT dan interpreter), JavaScript dan Python (fib saja). Mengukur waktu per beban, waktu dinding, dan memori puncak (`memory::take_peak`). Self-test -> `MILESTONE: LANGBENCH OK`. Hasil dan analisis: `docs/language-benchmark.md`.
+- [x] **Bug kernel x86:** program pertama yang dimuat task kernel di CPU sekunder langsung fault (PML4[0] belum USER). Diperbaiki di `aspace::init`.
+- [x] **Runtime C:** heap di-commit per 64 KiB (sebelumnya 4 MiB sekaligus), `memset`/`memcpy` per word: memori 5,3 -> 1,4 MB.
+- [ ] **Belum:** JIT RustCLR menolak aritmetika unsigned, akses elemen array, dan field objek; tanpa OSR (perbaikan di Vibe_Runtime). Angka di perangkat keras asli (laptop) belum diambil.
+
 ## 2026-12-20 — Wi-Fi: WPA3, roaming, hemat daya, 802.11n/ac
 - [x] **WPA3-Personal (SAE)** `sae.rs`: grup 19 (P-256), hunting-and-pecking dan hash-to-element, token anti-clogging; vektor IEEE 802.11-2020 J.10 + pertukaran penuh + sandi salah → `MILESTONE: WPA3 SAE OK`.
 - [x] **Handshake AKM 8** di `wpa.rs`: MIC AES-CMAC (RFC 4493), PTK KDF-SHA256, deskriptor versi 0, RSN IE dengan MFP, KDE IGTK — bagian dari `WPA2 OK`.

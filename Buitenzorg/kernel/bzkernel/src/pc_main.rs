@@ -101,6 +101,7 @@ mod vault;
 mod remote;
 mod iface;
 mod audiotest;
+mod langbench;
 mod startup;
 mod logring;
 mod users;
@@ -282,6 +283,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     // C programs: DOOM through userland/c (when the image carries it)
     app::doom_self_test();
     app::posix_self_test();
+    langbench::self_test();
     app::llm_self_test();
     app::archive_self_test();
     app::pix_self_test();

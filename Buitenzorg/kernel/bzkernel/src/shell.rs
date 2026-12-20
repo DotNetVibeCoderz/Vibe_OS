@@ -137,7 +137,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
-    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "audio", "suara", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "antarmuka", "iface", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "antarmuka", "iface", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
@@ -1371,6 +1371,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "cursor" => cursor_cmd(args.first().copied()),
         "anim" => anim_cmd(args.first().copied()),
         "audio" | "suara" if matches!(args.first().copied(), Some("test" | "uji")) => (crate::audiotest::run(), Effect::None),
+        "langbench" | "benchbahasa" => (crate::langbench::command(&args), Effect::None),
         "tone" | "nada" => {
             // tone <Hz> <ms>: a sine tone on every audio output (sound card / jack / HDMI)
             let hz = args.first().and_then(|a| a.parse::<u32>().ok()).unwrap_or(440);
@@ -1629,6 +1630,7 @@ fn help_lines() -> Vec<String> {
      "  pi [tryboot|promote]  Raspberry Pi: coba kernel baru (/disk/KERNTRY.IMG) sekali",
      "  gpu [blit|on|cpu] GPU; blit = uji blitter Intel, on/cpu = tampilkan lewat GPU/CPU",
      "  gpu render        uji render engine Intel (3D, tahap 3a)",
+     "  langbench [cepat] [c zig rust ...]  benchmark bahasa (waktu + memori); langbench hasil",
      "  netup             coba lagi menyalakan jaringan (DHCP)",
      "  echo <teks>       cetak teks",
      "  mounts            daftar mount VFS",

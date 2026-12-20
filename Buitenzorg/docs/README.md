@@ -32,6 +32,8 @@ The complete documentation index for **Buitenzorg OS**. Docs are written in
 | [Packages (`.bzpkg`)](packages.md) | `bz pack` on the host, `bz install/remove` on the device, the format and its safety rules. |
 | [Reading, a 3D maze, CHIP-8](entertainment.md) | Baca (EPUB/TXT), Labirin Kebun (ray-cast 3D), the CHIP-8 emulator with two original programs, game mode. |
 | [C programs, SDL2 and DOOM](c-programs.md) | The C runtime (`userland/c`) and its SDL2 subset; DOOM with Freedoom on all three architectures. |
+| [Zig programs](zig.md) | Native Zig programs on the C runtime: `bz.zig` (syscalls, clock, `std.mem.Allocator`), building with zig 0.13. |
+| [Language benchmark](language-benchmark.md) | The same workloads in C, Zig, Rust, C# (native and RustCLR), JavaScript and Python: time and peak memory (`langbench`). |
 | [Desktop features](desktop-features.md) | Notifications and the action center, global search, resolution / text size / icon packs / theme packages (kept in DESKTOP.CFG), zero-copy surfaces, vsync, full screen. |
 | [Fonts](fonts.md) | TrueType / OpenType fonts for the desktop, terminal and apps; choosing them, the catalog, `font` / `bz font install`. |
 | [Internet and the web browser](internet.md) | Peramban (HTTP/HTTPS), `nslookup`, and `Buitenzorg.Net` (DNS, TCP, TLS, HttpClient) for programs. |

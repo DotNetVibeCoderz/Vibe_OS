@@ -1,7 +1,10 @@
 /* Buitenzorg C runtime: a small libc for ported C programs (DOOM first).
  *
- * - memory: a heap in 4 MiB chunks from MMAP (blocks with a size header;
- *   freed blocks go on size-class free lists and are reused)
+ * - memory: a heap in 4 MiB chunks reserved with MMAP(PROT_NONE) and
+ *   committed 64 KiB at a time with MPROTECT as the heap grows into them
+ *   (blocks with a size header; freed blocks go on size-class free lists
+ *   and are reused). Committing the whole chunk up front cost every program
+ *   4 MiB of RAM at its first malloc.
  * - files: fopen reads the whole file into memory (FS_OP STAT + FS_READ);
  *   files opened for writing are kept in memory and written with FS_WRITE
  *   when flushed / closed. Relative paths are taken from /disk.
@@ -32,8 +35,10 @@ int errno;
 #define CHUNK (4u << 20)
 #define CLASSES 48
 
+#define COMMIT_STEP (64u << 10)
+
 struct block { size_t size; struct block *next; };
-static char *heap_ptr, *heap_end;
+static char *heap_ptr, *heap_end, *heap_commit;
 static struct block *free_lists[CLASSES];
 
 static int size_class(size_t n)
@@ -48,6 +53,25 @@ static void *map(size_t n)
 {
     uint64_t r = bz_syscall(BZ_MMAP, n, 3 /* read | write */, 0);
     return BZ_IS_ERROR(r) ? NULL : (void *)r;
+}
+
+/* address space only: no frames until commit() */
+static void *reserve_space(size_t n)
+{
+    uint64_t r = bz_syscall(BZ_MMAP, n, 0 /* none */, 0);
+    return BZ_IS_ERROR(r) ? NULL : (void *)r;
+}
+
+/* make the chunk usable up to `upto` (64 KiB steps) */
+static int commit(char *upto)
+{
+    if (upto <= heap_commit) return 1;
+    size_t need = (size_t)(upto - heap_commit);
+    need = (need + COMMIT_STEP - 1) & ~(size_t)(COMMIT_STEP - 1);
+    if (need > (size_t)(heap_end - heap_commit)) need = (size_t)(heap_end - heap_commit);
+    if (BZ_IS_ERROR(bz_syscall(BZ_MPROTECT, (uint64_t)heap_commit, need, 3))) return 0;
+    heap_commit += need;
+    return 1;
 }
 
 /* threads (pthread.c) share the heap: one lock around it */
@@ -81,10 +105,12 @@ static void *malloc_locked(size_t n)
         return (char *)b + 16;
     }
     if (!heap_ptr || (size_t)(heap_end - heap_ptr) < size) {
-        heap_ptr = map(CHUNK);
+        heap_ptr = reserve_space(CHUNK);
         if (!heap_ptr) { errno = ENOMEM; return NULL; }
         heap_end = heap_ptr + CHUNK;
+        heap_commit = heap_ptr;
     }
+    if (!commit(heap_ptr + size)) { errno = ENOMEM; return NULL; }
     struct block *b = (struct block *)heap_ptr;
     heap_ptr += size;
     b->size = size;
@@ -124,7 +150,20 @@ void *realloc(void *p, size_t n)
 
 /* ---- strings ----------------------------------------------------------------- */
 
-void *memcpy(void *d, const void *s, size_t n) { char *a = d; const char *b = s; while (n--) *a++ = *b++; return d; }
+/* word at a time where both pointers allow it (a byte loop made every calloc
+ * and copy several times slower than Rust's compiler_builtins) */
+typedef uint64_t __attribute__((may_alias)) bz_word;
+
+void *memcpy(void *d, const void *s, size_t n)
+{
+    unsigned char *a = d; const unsigned char *b = s;
+    if ((((uintptr_t)a ^ (uintptr_t)b) & 7) == 0) {
+        while (n && ((uintptr_t)a & 7)) { *a++ = *b++; n--; }
+        while (n >= 8) { *(bz_word *)a = *(const bz_word *)b; a += 8; b += 8; n -= 8; }
+    }
+    while (n--) *a++ = *b++;
+    return d;
+}
 void *memmove(void *d, const void *s, size_t n)
 {
     char *a = d; const char *b = s;
@@ -132,7 +171,15 @@ void *memmove(void *d, const void *s, size_t n)
     else { a += n; b += n; while (n--) *--a = *--b; }
     return d;
 }
-void *memset(void *d, int c, size_t n) { unsigned char *a = d; while (n--) *a++ = (unsigned char)c; return d; }
+void *memset(void *d, int c, size_t n)
+{
+    unsigned char *a = d;
+    while (n && ((uintptr_t)a & 7)) { *a++ = (unsigned char)c; n--; }
+    bz_word w = (unsigned char)c * 0x0101010101010101ull;
+    while (n >= 8) { *(bz_word *)a = w; a += 8; n -= 8; }
+    while (n--) *a++ = (unsigned char)c;
+    return d;
+}
 int memcmp(const void *x, const void *y, size_t n)
 {
     const unsigned char *a = x, *b = y;

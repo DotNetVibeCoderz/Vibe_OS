@@ -13,6 +13,17 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Zig programs and a language benchmark (2026-12-21)
+
+- **Zig** is a supported language for native programs on all three architectures. `userland/zig/bz.zig` provides system calls, console output, the clock and a `std.mem.Allocator` over the C runtime's heap; programs link against the C runtime, and `scripts/build-c-tests.*` builds them with the pinned zig 0.13. Guide: `docs/zig.md`.
+- **Rust** user programs for all three architectures (`userland/rust/`), built with the image.
+- **`langbench`** (shell): the same four workloads (recursive calls, byte-array sieve, heapsort, allocate/free trees) in C, Zig, Rust, C# native (bflat), C# on RustCLR (with and without the JIT tier), JavaScript and Python. Each runs as its own process. The table shows per-workload time, wall time, peak memory and speed relative to the fastest; checksums are compared. Results go to `/disk/LANGBENCH.TXT`. The self-test boot runs the quick sizes and gives `MILESTONE: LANGBENCH OK`. Results and analysis: `docs/language-benchmark.md`.
+- Kernel (x86): the first program loaded by a kernel task on a secondary CPU faulted on its first instruction. The user half's top-level page-table entry lacked the user bit until a program had been loaded on CPU 0. Fixed at boot.
+- C runtime: the heap now commits memory 64 KiB at a time instead of 4 MiB at the first `malloc`, and `memset`/`memcpy` work a word at a time. A small C program needs 1.4 MB instead of 5.3 MB, and the sieve runs about 6 times faster.
+- The kernel tracks each process's peak committed memory.
+- Found: RustCLR's JIT tier does not compile unsigned arithmetic, array element access or object fields, and compiles a method only after 32 calls. Not fixed yet.
+- Buitenzorg's BIOS image runs under QEMU with WHPX (Hyper-V acceleration) at native speed. The UEFI image does not boot there: QEMU's firmware fails under WHPX before Buitenzorg starts.
+
 ### Laptop round: piano stutter, TKIP group cipher, tear-free waits (2026-12-20)
 
 Laptop results: `audio test` 10/10 on the ALC256, including the built-in microphone. `gpu tear` and the `gpu` status work. Piano sounded better but stuttered on the first key. Wi-Fi refused a network with "group cipher TKIP is not supported".

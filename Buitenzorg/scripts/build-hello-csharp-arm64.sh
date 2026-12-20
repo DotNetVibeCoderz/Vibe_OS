@@ -32,7 +32,7 @@ build_prog() {
     echo "==> bflat build-il + ilc (linux-arm64): $* -> arm64/$elf.o"
     "$bflat" build-il "$@" bzexc.cs --stdlib:zero -O -o "arm64/il/$elf.dll"
     "$ilc" "arm64/il/$elf.dll" "$zerolib" --systemmodule:zerolib --targetos:linux --targetarch:arm64 \
-        --Os --reflectiondata:none --directpinvoke:libSystem.Native -o "arm64/$elf.o"
+        "${ILC_OPT:---Os}" --reflectiondata:none --directpinvoke:libSystem.Native -o "arm64/$elf.o"
     "$lld" -flavor gnu -o "arm64/$elf.elf" -T user.ld --static --no-dynamic-linker \
         -e _start "arm64/$elf.o" arm64/bzstart.o
     echo "==> arm64/$elf.elf: $(stat -c%s "arm64/$elf.elf" 2>/dev/null || stat -f%z "arm64/$elf.elf") bytes"
@@ -59,3 +59,5 @@ build_prog draw draw.cs bzgfx.cs
 build_prog xox xox.cs
 build_prog exc exc.cs
 build_prog gc gc.cs
+# the language benchmark is compiled for speed, like its C/Zig/Rust versions
+ILC_OPT=--Ot build_prog lbcs lbcs.cs

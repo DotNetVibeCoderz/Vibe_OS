@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build the C runtime's test programs (userland/c/tests/*.c) with zig cc
-# against userland/c: one ELF per program and architecture in
+# against userland/c, and the Zig programs (userland/zig/*.zig, except the
+# bz.zig module) with zig build-exe linked against the same C runtime (crt0
+# calls their exported main): one ELF per program and architecture in
 # kernel/target/c/<arch>/<NAME>.ELF, which bzimage puts on /disk when present.
 # Needs zig (scripts/fetch-doom.sh downloads it, pinned).
 #   scripts/build-c-tests.sh [x86_64|aarch64|riscv64|all]   (default all)
@@ -37,5 +39,14 @@ for arch in $arches; do
         "$zig" cc "${cflags[@]}" -c "$t" -o "$out/obj/$name.o"
         "$zig" cc -target "$target" -nostdlib -static -fno-pie -Wl,-T,"$rt/user.ld" -Wl,--gc-sections -o "$out/$upper.ELF" "$out/obj/$name.o" "${rtobjs[@]}"
         echo "build-c-tests: $out/$upper.ELF ($(wc -c < "$out/$upper.ELF") bytes)"
+    done
+    for z in "$root"/userland/zig/*.zig; do
+        name="$(basename "${z%.zig}")"
+        [ "$name" = bz ] && continue
+        upper="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
+        "$zig" build-exe "$z" -target "$target" "$cpu" -O ReleaseFast -fsingle-threaded -fno-PIE -fno-stack-check \
+            --cache-dir "$out/zig-cache" --global-cache-dir "$out/zig-cache" --name "$name" \
+            --script "$rt/user.ld" "${rtobjs[@]}" -femit-bin="$out/$upper.ELF"
+        echo "build-c-tests: $out/$upper.ELF ($(wc -c < "$out/$upper.ELF") bytes, Zig)"
     done
 done

@@ -34,6 +34,7 @@ use crate::memory;
 const PTE_PRESENT: u64 = 1 << 0;
 const PTE_WRITABLE: u64 = 1 << 1;
 const PTE_USER: u64 = 1 << 2;
+const PTE_NX: u64 = 1 << 63;
 const PTE_ADDR_MASK: u64 = 0x000F_FFFF_FFFF_F000;
 
 /// A process's private page directories for the two user PDPT slots.
@@ -177,6 +178,20 @@ pub fn init() {
         crate::arch::cpu::flush_tlb();
     }
     assert!(pml4e & (1 << 7) == 0, "aspace: huge page at PML4[0]");
+    // PML4[0] is the root of the whole user half: open it to ring 3 now. The
+    // bootloader's entry has no USER bit (and may have NX); `make_user_path`
+    // used to fix it at the first user mapping -- but only in the tables of
+    // the CPU that mapped. When the first program since boot was loaded by a
+    // kernel task on an AP, that CPU's private copy was fixed (and overwritten
+    // from the master at its next install), and the program faulted on its
+    // first instruction once it ran on CPU 0 (PROTECTION_VIOLATION |
+    // INSTRUCTION_FETCH at 0x400000). The kernel-only parts of the user half
+    // stay protected one level down (BASE_PD entries without USER).
+    if pml4e & PTE_USER == 0 || pml4e & PTE_NX != 0 {
+        pml4e = (pml4e | PTE_USER) & !PTE_NX;
+        unsafe { core::ptr::write_volatile(l4_virt, pml4e) };
+        crate::arch::cpu::flush_tlb();
+    }
     let pdpt = memory::phys_to_virt(pml4e & PTE_ADDR_MASK) as *mut u64;
     PDPT_VIRT.store(pdpt as u64, Ordering::SeqCst);
 

@@ -51,7 +51,8 @@ try {
         @{src=@("xox.cs");             elf="xox.elf"},
         @{src=@("hwdemo.cs", "bzhw.cs", "bzbcl.cs"); elf="hwdemo.elf"},
         @{src=@("exc.cs");             elf="exc.elf"},
-        @{src=@("gc.cs");              elf="gc.elf"}
+        @{src=@("gc.cs");              elf="gc.elf"},
+        @{src=@("lbcs.cs");            elf="lbcs.elf"; opt="--Ot"}
     )
     foreach ($prog in $programs) {
         $obj = "arm64/" + [IO.Path]::ChangeExtension($prog.elf, ".o")
@@ -61,7 +62,7 @@ try {
         & $bflat build-il @($prog.src) "bzexc.cs" --stdlib:zero -O -o $il
         if ($LASTEXITCODE -ne 0) { throw "bflat failed for $($prog.elf)" }
         & $ilc $il $zerolib --systemmodule:zerolib --targetos:linux --targetarch:arm64 `
-            --Os --reflectiondata:none --directpinvoke:libSystem.Native -o $obj
+            $(if ($prog.opt) { $prog.opt } else { "--Os" }) --reflectiondata:none --directpinvoke:libSystem.Native -o $obj
         if ($LASTEXITCODE -ne 0) { throw "ilc failed for $($prog.elf)" }
         & $lld -flavor gnu -o "arm64/$($prog.elf)" -T user.ld --static --no-dynamic-linker `
             -e _start $obj arm64/bzstart.o
