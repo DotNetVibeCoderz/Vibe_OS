@@ -6,6 +6,7 @@ kernel API:
 | Layer | Where | What |
 |---|---|---|
 | `Buitenzorg.Three` | `/disk/BZTHREE.DLL` | Scene graph in the style of [ThreeNet](../../../Vibe_Graphics/ThreeNet) / three.js: `Scene`, `Node`, `Geometry`, `Material`, `Light`, `Camera`, `Renderer`, raycasting |
+| `Buitenzorg.GPU` | in `/disk/BZAPP.DLL` | WebGPU-style: adapter, device + queue, buffers, textures, pipelines, command encoders with render and compute passes (see [below](#buitenzorggpu-a-webgpu-style-api)) |
 | `Buitenzorg.Graphics3D` | in `/disk/BZAPP.DLL` | Low level: `Device3D` (render context), `Mesh3D`, `Texture3D`, `Matrix4`, `Vector3`, `Lighting` |
 | `GFX3D` syscall (56) | kernel `gfx3d.rs` | Vertex stage (transform, lighting, fog) + one of two backends |
 
@@ -132,3 +133,69 @@ switch new contexts between software and GPU. `smoke-test.ps1` runs the
 
 Ruang 3D uses all three: the tree model, and **J** drops fruit that bounce with a thud where they land.
 
+## Buitenzorg.GPU: a WebGPU-style API
+
+`Buitenzorg.GPU` (namespace in BZAPP.DLL, `Gpu.cs`) is for apps that want to
+record GPU work the way WebGPU and Vulkan do: create buffers and pipelines
+once, record a frame into a command buffer, submit it.
+
+```csharp
+using Buitenzorg.GPU;
+using Buitenzorg.Graphics3D;
+
+var adapter = GpuAdapter.Request();          // RenderBackend, ComputeBackend, ComputeOnGpu
+var dev = adapter.RequestDevice();
+var vb = dev.CreateBuffer(vertices, GpuBufferUsage.Vertex);   // 8 floats per vertex
+var ib = dev.CreateIndexBuffer(indices);
+var target = dev.CreateTexture(320, 240, GpuTextureUsage.RenderAttachment | GpuTextureUsage.CopySrc);
+var lit = dev.CreateRenderPipeline(new GpuRenderPipelineDescriptor { Shading = GpuShading.Lambert });
+
+var enc = dev.CreateCommandEncoder();
+var pass = enc.BeginRenderPass(new GpuRenderPassDescriptor { ColorAttachment = target, ClearColor = 0x0E1F18 });
+pass.SetPipeline(lit);
+pass.SetVertexBuffer(vb);
+pass.SetIndexBuffer(ib);
+pass.SetBindGroup(new GpuBindGroup { Model = model, ViewProjection = vp, Lighting = light });
+pass.Draw();
+pass.End();
+
+var cp = enc.BeginComputePass();               // y = W x
+cp.SetPipeline(dev.CreateComputePipeline(GpuComputeKernel.MatVec));
+cp.SetBindGroup(new GpuComputeBindGroup { A = w, B = x, Output = y, Rows = 32, Cols = 16 });
+cp.Dispatch();
+cp.End();
+
+GpuStats stats = dev.Queue.Submit(enc.Finish());   // done when it returns
+float[] result = y.Read();                         // y has MapRead usage
+```
+
+What runs it:
+
+* **Render passes** go to the kernel's 3D path above (`GFX3D`): the native
+  GPU backend where there is one (Intel render engine, V3D on the Pi 4,
+  virgl in QEMU), else the kernel rasterizer. A vertex/index buffer pair is
+  uploaded once and again only after a `WriteBuffer` (`GpuStats.Uploads`).
+* **Compute passes** go to `COMPUTE_OP` (72): the GPU's compute backend (the
+  V3D QPUs on a Pi 4) when the machine has one, else the program's own CPU --
+  the kernel's CPU reference is slower than that, so it is used only with
+  `GpuDeviceOptions.ForceDeviceCompute` (tests do that, to cover the path).
+  Kernels: `MatVec`, `MatMul` (one matrix x vector per column, the matrix
+  uploaded once), `Saxpy`, `Scale`; only the matrix products reach the GPU.
+* The usage flags are checked (a draw from a buffer without `Vertex`, a read
+  without `MapRead`, a copy without `CopySrc`/`CopyDst` throw), a pass must be
+  `End()`ed before `Finish()`, and a command buffer runs once.
+
+**Limits, said plainly:** pipelines are **fixed-function** (unlit / Lambert /
+Phong, texture, blend, wireframe, culling, depth test and write) -- there are
+no shader programs, so no WGSL or SPIR-V; the compute kernels are a fixed
+set; one colour attachment per pass and no depth-only clear with
+`LoadOp.Load`. Off the device the same code runs on the managed stand-ins
+(software rasterizer, CPU loops).
+
+The sample is **Lab GPU** (`run mgpu`, a tile in Managed Apps): a lit,
+textured cube with orbiting copies drawn from the same buffers, a wireframe
+ring, and a compute pass whose result is drawn as bars, one command buffer per
+frame. Its self-test (24 checks: clears, colours, depth test on/off, culling,
+upload caching, encoder rules, `MatVec` on the CPU and through `COMPUTE_OP`
+against a reference, `MatMul`, `Saxpy`, copies, a demo frame) is part of the
+boot's Managed list.

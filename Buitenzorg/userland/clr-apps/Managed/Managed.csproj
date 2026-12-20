@@ -46,6 +46,7 @@
     <ProjectReference Include="..\MAvalon\MAvalon.csproj" />
     <ProjectReference Include="..\MQuran\MQuran.csproj" />
     <ProjectReference Include="..\MXaml\MXaml.csproj" />
+    <ProjectReference Include="..\MGpu\MGpu.csproj" />
     <ProjectReference Include="..\MVideo\MVideo.csproj" />
     <ProjectReference Include="..\MRanjau\MRanjau.csproj" />
     <ProjectReference Include="..\MBata\MBata.csproj" />

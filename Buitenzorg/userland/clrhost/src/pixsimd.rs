@@ -357,7 +357,7 @@ pub fn self_test(clock: fn() -> u64) -> Result<alloc::string::String, alloc::str
     let layer: Vec<i32> = (0..w * h).map(|_| px(&mut r)).collect();
     let mut frame: Vec<i32> = (0..w * h).map(|_| px(&mut r)).collect();
     let mut out: Vec<u32> = Vec::with_capacity(w * h);
-    let mut time = |f: &mut dyn FnMut()| {
+    let time = |f: &mut dyn FnMut()| {
         let t = clock();
         for _ in 0..30 {
             f();

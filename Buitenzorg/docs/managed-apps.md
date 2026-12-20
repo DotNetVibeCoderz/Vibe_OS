@@ -21,6 +21,7 @@ toolkit, **Buitenzorg.UI**, and the **Managed Apps** folder built with it.
 | `mnotes` | Catatan | `Menu` with shortcuts (Ctrl+S/N/B/T), `SplitView`, multi-line `TextBox`, toasts |
 | `mstudio` | Studio | The IDE ([studio.md](studio.md)): a custom `CodeEditor` control, `TabControl` panels, a `Dialog` with a `ComboBox` of 25 templates, `Shell.Run` |
 | `mfiles` | Berkas | `TreeView`, `GridSplitter`, sortable `DataGrid`, `Expander` preview, context menu |
+| `mgpu` | Lab GPU | `Buitenzorg.GPU` sample: one command buffer per frame with a render pass (lit, textured cube + copies, wireframe ring) and a compute pass (matrix x vector, drawn as bars); names the backends |
 | `mtasks` | Pemantau | Tabs Proses / Kinerja / Detail / Layanan: processes with memory + threads (`ps --raw`), history graphs, services that can be switched on/off (`layanan --raw`), end-task dialog |
 | `mxox` | XOX | `RadioButton` groups, a toggle, an alpha-beta opponent |
 | `mclock` | Jam | `TabControl`: analog clock, stopwatch with laps, countdown timer, `Calendar` |

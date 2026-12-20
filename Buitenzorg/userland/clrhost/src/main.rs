@@ -29,6 +29,7 @@ mod archapi;
 mod bzapi;
 mod jit;
 mod g3d;
+mod gpuapi;
 mod heap;
 mod imgdecode;
 mod netapi;
@@ -314,6 +315,7 @@ extern "C" fn clr_main() -> ! {
     // The OS API for managed apps (Buitenzorg.App's [DllImport("buitenzorg")]).
     bzapi::install(&mut interp);
     g3d::install(&mut interp);
+    gpuapi::install(&mut interp);
     // Libraries the program references, from /disk, before the program: a
     // TypeRef binds only to a type the loader already has.
     let dir = path.rsplit_once('/').map(|(d, _)| String::from(d)).unwrap_or_else(|| String::from("/disk"));

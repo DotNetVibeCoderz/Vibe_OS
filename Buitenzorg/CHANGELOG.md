@@ -28,6 +28,9 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
   listing the system's services, where SSH, bz-link and the firewall can be
   switched on and off. Shell: `ps --raw`, `layanan [--raw]`.
 - **Alpha-blended sprites** for games: `Canvas2D.BlitBlend` / `DrawBlended`.
+- **Buitenzorg.GPU**, a WebGPU-style API for apps: buffers, textures,
+  pipelines and command buffers with render and compute passes, run by the
+  machine's GPU where it has one. The new **Lab GPU** app shows it.
 - **A file sandbox for installed apps**: an app reads its own data folder,
   its own files and the shared runtime freely; pictures, music and video need
   the `gallery` permission, AI models `ai.*`, the rest of your files
