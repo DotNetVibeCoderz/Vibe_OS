@@ -560,7 +560,7 @@ public static class SettingsApp
                 + (rs.VncHasPassword ? " Sandi VNC tersimpan." : " Sandi VNC belum ada: VNC butuh sandi sebelum bisa dinyalakan.");
             loading = false;
         };
-        parts.ReloadServices();
+        // read when the page is opened (nav), not every time Pengaturan starts
         var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock("Layanan jaringan").WithClass("strong"));
         content.Children.Add(svc);

@@ -58,6 +58,7 @@ fn save(names: &[String]) -> Result<(), &'static str> {
 pub fn set(name: &str, on: bool) -> Result<(), String> {
     let name = name.trim().to_ascii_lowercase();
     let mut names = list();
+    let before = names.clone();
     if on {
         if !crate::app::is_app(&name) {
             return Err(alloc::format!("bukan aplikasi: {}", name));
@@ -70,6 +71,9 @@ pub fn set(name: &str, on: bool) -> Result<(), String> {
         }
     } else {
         names.retain(|n| *n != name);
+    }
+    if names == before {
+        return Ok(()); // nothing changed: no /disk write
     }
     save(&names).map_err(String::from)
 }

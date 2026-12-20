@@ -86,6 +86,12 @@ fn save() {
 
 /// Switch an interface on or off (and remember it).
 pub fn set(name: &str, on: bool) -> Result<&'static str, String> {
+    switch(name, on, true)
+}
+
+/// [`set`], optionally without writing IO.CFG (the self-test: a journaled
+/// /disk write costs a few hundred ms under emulation).
+fn switch(name: &str, on: bool, persist: bool) -> Result<&'static str, String> {
     let bit = bit_of(name).ok_or_else(|| alloc::format!("antarmuka tidak dikenal: {} (ada: {})", name, names(u32::MAX).join(", ")))?;
     let i = bit.trailing_zeros() as usize;
     if on {
@@ -93,7 +99,9 @@ pub fn set(name: &str, on: bool) -> Result<&'static str, String> {
     } else {
         OFF.fetch_or(bit, Relaxed);
     }
-    save();
+    if persist {
+        save();
+    }
     if bit == USB_DISK && !on {
         // a stick already mounted goes away too
         for m in crate::vfs::mounts() {
@@ -139,18 +147,17 @@ pub fn self_test() {
     let before = OFF.load(Relaxed);
     let mut ok = true;
     for (n, _) in ALL {
-        ok &= set(n, false).is_ok() && !list().iter().find(|x| x.0 == n).unwrap().1;
-        ok &= set(n, true).is_ok() && list().iter().find(|x| x.0 == n).unwrap().1;
+        ok &= switch(n, false, false).is_ok() && !list().iter().find(|x| x.0 == n).unwrap().1;
+        ok &= switch(n, true, false).is_ok() && list().iter().find(|x| x.0 == n).unwrap().1;
     }
     // aliases and unknown names
-    ok &= set("audio", false).is_ok() && !enabled(SPEAKER) && set("audio", true).is_ok();
-    ok &= set("kulkas", false).is_err();
+    ok &= switch("audio", false, false).is_ok() && !enabled(SPEAKER) && switch("audio", true, false).is_ok();
+    ok &= switch("kulkas", false, false).is_err();
     // a round trip through the file
     let _ = set("mikrofon", false);
     OFF.store(0, Relaxed);
     load();
     ok &= !enabled(MICROPHONE) && enabled(NETWORK);
-    let _ = set("mikrofon", true);
     OFF.store(before, Relaxed);
     match saved {
         Some(b) => {

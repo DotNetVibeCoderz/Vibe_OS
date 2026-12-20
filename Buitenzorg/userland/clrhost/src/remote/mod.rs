@@ -373,7 +373,9 @@ fn serve(vnc_port: Option<u16>, rdp_port: Option<u16>, until_ms: u64, mut test: 
                 sessions.push(Session::Rdp(rdp::Server::new(Conn::new(h), cfg.clone())));
             }
         }
-        if sessions.iter().any(|s| s.watching()) {
+        // a new session needs the real size for its handshake (ServerInit,
+        // the RDP desktop size) before it is watching
+        if sessions.iter().any(|s| s.watching()) || (!sessions.is_empty() && screen.w == 0) {
             screen.refresh(false);
         }
         for s in sessions.iter_mut() {
