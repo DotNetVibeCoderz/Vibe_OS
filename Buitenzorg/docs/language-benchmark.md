@@ -78,18 +78,24 @@ language for that workload. Wall = spawn to exit.
 
 | Language | fib(30) | sieve | sort | trees | total | wall | memory |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Rust (no_std, -O3) | 3.0 (1.2x) | 8.4 (1.0x) | 26.4 (1.3x) | **7.9** (1.0x) | **45.9** | **74** | **3.6 MiB** |
-| Zig (ReleaseFast) | 2.7 (1.1x) | **8.1** (1.0x) | **20.1** (1.0x) | 15.4 (1.9x) | 46.5 | 214 | 4.8 MiB |
-| C (zig cc -O2) | **2.4** (1.0x) | 8.4 (1.0x) | 21.0 (1.0x) | 15.0 (1.8x) | 47.0 | 194 | 4.8 MiB |
-| C# native (bflat) | 3.5 (1.4x) | 11.7 (1.4x) | 33.8 (1.6x) | 61.3 (7.7x) | 110.5 | 157 | 11.5 MiB |
-| C# RustCLR + JIT | 19.1 (8x) | 26.1 (3.2x) | 82.6 (4.1x) | 727 (92x) | 855 | 926 | 90.9 MiB |
-| C# RustCLR, interpreter | 674 (272x) | 1295 (159x) | 4152 (206x) | 602 (76x) | 6724 | 6789 | 90.9 MiB |
-| Python (interpreter) | 3621 (1460x) | - | - | - | - | 3653 | 34.9 MiB |
-| JavaScript (interpreter) | 3699 (1492x) | - | - | - | - | 3727 | 34.9 MiB |
+| Rust (no_std, -O3) | 2.5 (1.4x) | 7.3 (1.1x) | 22.1 (1.3x) | **6.9** (1.0x) | **39.0** | **65** | **3.6 MiB** |
+| C (zig cc -O2) | **1.8** (1.0x) | 7.3 (1.1x) | **17.3** (1.0x) | 13.2 (1.9x) | 39.7 | 163 | 4.8 MiB |
+| Zig (ReleaseFast) | 2.1 (1.2x) | **6.5** (1.0x) | 18.9 (1.1x) | 13.5 (2.0x) | 41.2 | 180 | 4.8 MiB |
+| C# native (bflat) | 2.8 (1.6x) | 9.8 (1.5x) | 28.2 (1.6x) | 51.5 (7.5x) | 92.3 | 132 | 11.5 MiB |
+| C# RustCLR + JIT | 15.6 (8.7x) | 22.6 (3.5x) | 74.7 (4.3x) | 181 (26x) | 294 | 362 | 98.9 MiB |
+| C# RustCLR, interpreter | 630 (350x) | 1197 (184x) | 3957 (229x) | 577 (84x) | 6361 | 6419 | 90.9 MiB |
+| Python (interpreter) | 3626 (2010x) | - | - | - | - | 3656 | 34.9 MiB |
+| JavaScript (interpreter) | 3695 (2050x) | - | - | - | - | 3735 | 34.9 MiB |
 
-Before the JIT fix (same machine, an earlier and less loaded run), RustCLR +
-JIT took 1149 ms for `sieve` and 3832 ms for `sort` -- both interpreted -- and
-5597 ms in total.
+This is the second round after boot. In the first round the RustCLR + JIT row
+had a wall time of 5095 ms and `trees` took 395 ms; the workloads themselves
+otherwise ran at the same speed. The extra wall time is spent before the
+program starts, most likely reading the 11 MB `CLRHOST.ELF` from disk, which
+the kernel then keeps in memory.
+
+RustCLR + JIT over time, same machine: 5597 ms in total when only `fib`
+compiled, 855 ms once unsigned arithmetic and integer arrays did (`trees`
+727 ms, still interpreted), 294 ms now that `trees` compiles too.
 
 Memory for C and Zig includes the C runtime's 1 MiB stack and the sieve's
 2 MB array. Rust's footprint is smaller because it has no crt0 stack or libc
@@ -108,14 +114,17 @@ What the numbers say:
   through the `bzgc.rs` collector's allocator and the collector runs.
 - **C# on RustCLR** is an interpreter with a JIT tier. The JIT compiles
   `fib`, `sieve` and `sort`, which then run 35-50 times faster than
-  interpreted and within 3-8x of C. Until 2026-12-21 (Vibe_Runtime `d661e32`)
+  interpreted and within 3-9x of C. Until 2026-12-21 (Vibe_Runtime `d661e32`)
   the x86-64 backend declined `byte[]` (the sieve), the tuple swap
   `(a[i], a[j]) = (a[j], a[i])` (Roslyn emits `ldelema` + `stind`) and all
   unsigned arithmetic, so only `fib` compiled. The sort now uses `uint` like
   the C version. A method with a loop compiles on its first call, so no
-  on-stack replacement is needed for these. `trees` stays interpreted: the
-  backend declines methods that return an object (`Make`) and instance
-  constructors.
+  on-stack replacement is needed for these. `trees` compiles since Vibe_Runtime
+  `af6d44f`: a compiled method may return an object, and a garbage collection
+  scans the frames of compiled methods for objects no variable names yet. It is
+  still 26x slower than Rust: every node is an allocation in the
+  garbage-collected heap, made through a call into the runtime. Constructors
+  with a body are still interpreted.
 
   Its footprint (~90 MB) is the runtime itself: the RustCLR host with the full
   BCL, a 16 MiB interpreter stack and the managed heap.
