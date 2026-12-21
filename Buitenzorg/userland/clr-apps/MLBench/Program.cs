@@ -2,10 +2,8 @@
 // RustCLR runs unmodified (kernel langbench.rs: CLRHOST.ELF /disk/MLBENCH.DLL,
 // with and without --nojit). Same workloads, sizes and checksums as
 // userland/c/tests/lbc.c; the tree nodes are reclaimed by RustCLR's GC.
-// It uses int/long like ordinary C#: RustCLR's JIT declines methods with
-// unsigned arithmetic (uint/ulong), which would leave everything interpreted.
-// The bits are the same: the LCG wraps in int, `(x >> 8) & 0xFFFFFF` is the
-// unsigned shift's value, and the checksum is printed as uint.
+// The sort uses uint like the C version (RustCLR's JIT compiles unsigned
+// arithmetic, byte[] and the tuple swap's ldelema since Vibe_Runtime d661e32).
 //   args: FIB SIEVE SORT TREES (default 30 2000000 200000 12)
 //   output: "@lb TEST MICROSECONDS CHECKSUM" per workload, then "@lb done"
 using System.Diagnostics;
@@ -40,7 +38,7 @@ static class Program
         return count;
     }
 
-    static void Sift(int[] a, int root, int end)
+    static void Sift(uint[] a, int root, int end)
     {
         while (2 * root + 1 <= end)
         {
@@ -54,9 +52,9 @@ static class Program
 
     static long Sort(int n)
     {
-        var a = new int[n];
-        int x = 12345;
-        for (int i = 0; i < n; i++) { x = unchecked(x * 1103515245 + 12345); a[i] = (x >> 8) & 0xFFFFFF; }
+        var a = new uint[n];
+        uint x = 12345;
+        for (int i = 0; i < n; i++) { x = unchecked(x * 1103515245u + 12345u); a[i] = x >> 8; }
         if (n > 1)
         {
             for (int s = (n - 2) / 2; s >= 0; s--) Sift(a, s, n - 1);
@@ -66,9 +64,9 @@ static class Program
                 Sift(a, 0, end - 1);
             }
         }
-        int cs = 0;
-        foreach (int v in a) cs = unchecked(cs * 31 + v);
-        return (uint)cs;
+        uint cs = 0;
+        foreach (uint v in a) cs = unchecked(cs * 31u + v);
+        return cs;
     }
 
     static Node Make(int d) => d == 0 ? new Node() : new Node { L = Make(d - 1), R = Make(d - 1) };

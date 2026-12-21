@@ -742,7 +742,8 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **`langbench`**: empat beban yang sama (fib, sieve, heapsort, pohon biner; checksum dicek) dalam C, Zig, Rust, C# native (bflat), C# RustCLR (JIT dan interpreter), JavaScript dan Python (fib saja). Mengukur waktu per beban, waktu dinding, dan memori puncak (`memory::take_peak`). Self-test -> `MILESTONE: LANGBENCH OK`. Hasil dan analisis: `docs/language-benchmark.md`.
 - [x] **Bug kernel x86:** program pertama yang dimuat task kernel di CPU sekunder langsung fault (PML4[0] belum USER). Diperbaiki di `aspace::init`.
 - [x] **Runtime C:** heap di-commit per 64 KiB (sebelumnya 4 MiB sekaligus), `memset`/`memcpy` per word: memori 5,3 -> 1,4 MB.
-- [ ] **Belum:** JIT RustCLR menolak aritmetika unsigned, akses elemen array, dan field objek; tanpa OSR (perbaikan di Vibe_Runtime). Angka di perangkat keras asli (laptop) belum diambil.
+- [x] **JIT RustCLR** (Vibe_Runtime `d661e32`, pin clrhost dinaikkan): aritmetika unsigned (`div.un`/`rem.un`, `conv.u8`, `conv.i1/u1/i2/u2/u4`), array semua elemen integer (`byte[]`, `sbyte[]`, `short[]`, `ushort[]`, `char[]`, `uint[]`, `long[]`, `ulong[]`), `ldelema` + `ldind`/`stind` (tukar tuple, `a[i] += x`). Conformance 1105/1105 (.NET, interpreter, JIT). langbench C# RustCLR + JIT: 5,6 s -> 0,86 s (sieve 26 ms, sort 83 ms). ARM64/RISC-V: pembagian unsigned di leaf tier, dicek di image QEMU dengan DLL sementara (dihapus).
+- [ ] **Belum:** JIT RustCLR masih menolak metode yang mengembalikan objek dan konstruktor instance (beban `trees` tetap diinterpretasi); array di JIT ARM64/RISC-V. Angka di perangkat keras asli (laptop) belum diambil.
 
 ## 2026-12-20 — Wi-Fi: WPA3, roaming, hemat daya, 802.11n/ac
 - [x] **WPA3-Personal (SAE)** `sae.rs`: grup 19 (P-256), hunting-and-pecking dan hash-to-element, token anti-clogging; vektor IEEE 802.11-2020 J.10 + pertukaran penuh + sandi salah → `MILESTONE: WPA3 SAE OK`.

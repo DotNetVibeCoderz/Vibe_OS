@@ -21,7 +21,7 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - Kernel (x86): the first program loaded by a kernel task on a secondary CPU faulted on its first instruction. The user half's top-level page-table entry lacked the user bit until a program had been loaded on CPU 0. Fixed at boot.
 - C runtime: the heap now commits memory 64 KiB at a time instead of 4 MiB at the first `malloc`, and `memset`/`memcpy` work a word at a time. A small C program needs 1.4 MB instead of 5.3 MB, and the sieve runs about 6 times faster.
 - The kernel tracks each process's peak committed memory.
-- Found: RustCLR's JIT tier does not compile unsigned arithmetic, array element access or object fields, and compiles a method only after 32 calls. Not fixed yet.
+- RustCLR's JIT now compiles unsigned arithmetic (`uint`/`ulong` division, remainder, widening, narrowing), arrays of every integer element (`byte[]`, `uint[]`, `long[]`, `char[]`, ...), and the element references (`ldelema`) behind a tuple swap or `a[i] += x` (Vibe_Runtime `d661e32`, clrhost pin bumped). In `langbench` C# on RustCLR + JIT went from 5.6 s to 0.86 s on the PC (sieve 44x and sort 46x faster than before); only the object-tree workload stays interpreted. MLBench's sort now uses `uint` like the C version. The ARM64 and RISC-V JIT got the unsigned division too, checked on their QEMU images.
 - Buitenzorg's BIOS image runs under QEMU with WHPX (Hyper-V acceleration) at native speed. The UEFI image does not boot there: QEMU's firmware fails under WHPX before Buitenzorg starts.
 
 ### Laptop round: piano stutter, TKIP group cipher, tear-free waits (2026-12-20)

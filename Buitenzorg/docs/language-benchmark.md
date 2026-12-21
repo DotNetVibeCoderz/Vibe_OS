@@ -69,21 +69,27 @@ the check covers Rust, C# managed and JavaScript.
 Measured on the development PC: an i7-8650U (the same CPU as the Dell Latitude
 7290), with Buitenzorg's BIOS image in QEMU with **WHPX** (Hyper-V hardware
 virtualisation), 2 CPUs and 2 GB. The code runs at the CPU's own speed; the table
-is one run (the second after boot), and times vary by about 10-20 % between runs.
+is one run (the second after boot), and times vary by about 10-20 % between runs
+(this run, 2026-12-21 after the RustCLR JIT fix, was about 20 % slower across
+the board than the first measurement because of host load).
 
 Times in milliseconds. In brackets: how many times slower than the fastest
 language for that workload. Wall = spawn to exit.
 
 | Language | fib(30) | sieve | sort | trees | total | wall | memory |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Rust (no_std, -O3) | 2.4 (1.2x) | 6.6 (1.0x) | 21.2 (1.2x) | **6.9** (1.0x) | **37.2** | **64** | **3.6 MiB** |
-| C (zig cc -O2) | **1.9** (1.0x) | 6.3 (1.0x) | **16.8** (1.0x) | 12.6 (1.8x) | 37.7 | 154 | 4.8 MiB |
-| Zig (ReleaseFast) | 2.2 (1.1x) | 6.3 (1.0x) | 17.0 (1.0x) | 13.2 (1.9x) | 38.8 | 166 | 4.8 MiB |
-| C# native (bflat) | 2.5 (1.3x) | 9.5 (1.5x) | 26.2 (1.5x) | 50.6 (7.3x) | 88.9 | 127 | 11.5 MiB |
-| C# RustCLR + JIT | 15.5 (8x) | 1149 (182x) | 3832 (227x) | 600 (87x) | 5597 | 5647 | 90.9 MiB |
-| C# RustCLR, interpreter | 625 (327x) | 1188 (188x) | 3845 (228x) | 563 (81x) | 6221 | 6270 | 90.9 MiB |
-| Python (interpreter) | 3501 (1830x) | - | - | - | - | 3527 | 34.8 MiB |
-| JavaScript (interpreter) | 3511 (1835x) | - | - | - | - | 3537 | 34.8 MiB |
+| Rust (no_std, -O3) | 3.0 (1.2x) | 8.4 (1.0x) | 26.4 (1.3x) | **7.9** (1.0x) | **45.9** | **74** | **3.6 MiB** |
+| Zig (ReleaseFast) | 2.7 (1.1x) | **8.1** (1.0x) | **20.1** (1.0x) | 15.4 (1.9x) | 46.5 | 214 | 4.8 MiB |
+| C (zig cc -O2) | **2.4** (1.0x) | 8.4 (1.0x) | 21.0 (1.0x) | 15.0 (1.8x) | 47.0 | 194 | 4.8 MiB |
+| C# native (bflat) | 3.5 (1.4x) | 11.7 (1.4x) | 33.8 (1.6x) | 61.3 (7.7x) | 110.5 | 157 | 11.5 MiB |
+| C# RustCLR + JIT | 19.1 (8x) | 26.1 (3.2x) | 82.6 (4.1x) | 727 (92x) | 855 | 926 | 90.9 MiB |
+| C# RustCLR, interpreter | 674 (272x) | 1295 (159x) | 4152 (206x) | 602 (76x) | 6724 | 6789 | 90.9 MiB |
+| Python (interpreter) | 3621 (1460x) | - | - | - | - | 3653 | 34.9 MiB |
+| JavaScript (interpreter) | 3699 (1492x) | - | - | - | - | 3727 | 34.9 MiB |
+
+Before the JIT fix (same machine, an earlier and less loaded run), RustCLR +
+JIT took 1149 ms for `sieve` and 3832 ms for `sort` -- both interpreted -- and
+5597 ms in total.
 
 Memory for C and Zig includes the C runtime's 1 MiB stack and the sieve's
 2 MB array. Rust's footprint is smaller because it has no crt0 stack or libc
@@ -101,14 +107,15 @@ What the numbers say:
   `sieve`, `sort`). It is slower in `trees`, because every object goes
   through the `bzgc.rs` collector's allocator and the collector runs.
 - **C# on RustCLR** is an interpreter with a JIT tier. The JIT compiles
-  `fib`, which then runs about 40 times faster than interpreted. `sieve`,
-  `sort` and `trees` stay interpreted, for three reasons:
-  - their hot loops sit in a method that is called only once, and the tier
-    compiles a method after 32 calls, with no on-stack replacement;
-  - the backend declines methods with array element access and object
-    fields;
-  - it also declines unsigned arithmetic (`uint`/`ulong`). MLBench therefore
-    uses `int`/`long`; with `uint` even `fib` stays interpreted.
+  `fib`, `sieve` and `sort`, which then run 35-50 times faster than
+  interpreted and within 3-8x of C. Until 2026-12-21 (Vibe_Runtime `d661e32`)
+  the x86-64 backend declined `byte[]` (the sieve), the tuple swap
+  `(a[i], a[j]) = (a[j], a[i])` (Roslyn emits `ldelema` + `stind`) and all
+  unsigned arithmetic, so only `fib` compiled. The sort now uses `uint` like
+  the C version. A method with a loop compiles on its first call, so no
+  on-stack replacement is needed for these. `trees` stays interpreted: the
+  backend declines methods that return an object (`Make`) and instance
+  constructors.
 
   Its footprint (~90 MB) is the runtime itself: the RustCLR host with the full
   BCL, a 16 MiB interpreter stack and the managed heap.
