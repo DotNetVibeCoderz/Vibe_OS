@@ -126,6 +126,12 @@ What the numbers say:
   garbage-collected heap, made through a call into the runtime. Constructors
   with a body are still interpreted.
 
+  On ARM64 and RISC-V the JIT tier is smaller: integer methods that do not
+  allocate. Since Vibe_Runtime `e082428` it takes array parameters and element
+  references, so `fib` and `sort` compile there; `sieve` and `trees` allocate
+  and stay interpreted. MLBench under QEMU (no acceleration): ARM64 sort
+  84.2 s -> 5.0 s, RISC-V sort 7.0 s.
+
   Its footprint (~90 MB) is the runtime itself: the RustCLR host with the full
   BCL, a 16 MiB interpreter stack and the managed heap.
 - **JavaScript and Python** run on the kernel's tree-walking interpreter
