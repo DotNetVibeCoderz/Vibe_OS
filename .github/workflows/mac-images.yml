@@ -1,0 +1,24 @@
+# APFS and HFS+ test images for the kernel's file system self-test, made by
+# macOS (Buitenzorg/scripts/make-mac-test-images.py). Run by hand; the images
+# are an artifact, and are committed under kernel/bzkernel/testdata/fs.
+name: macOS file system images
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - Buitenzorg/scripts/make-mac-test-images.py
+      - .github/workflows/mac-images.yml
+
+jobs:
+  images:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install afsctool
+      - run: python3 Buitenzorg/scripts/make-mac-test-images.py "$RUNNER_TEMP/images"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-images
+          path: ${{ runner.temp }}/images/*.SPZ
