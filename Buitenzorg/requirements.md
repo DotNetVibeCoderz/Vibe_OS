@@ -568,7 +568,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [~] Shared memory / zero-copy buffer — *surface jendela zero-copy (`WIN_CTL SURFACE`), aio zero-copy (kernel-internal); memori bersama antar-proses belum*
 - [x] BCL subset → penuh — *jalur managed: RustBCL di RustCLR (generics, LINQ, Regex, Tasks, koleksi, refleksi, exception, decimal, ...); jalur native: `Buitenzorg.Bcl` (`bzbcl*.cs`). Bukan CoreLib resmi*
 - [x] "Hello from C#" di bare metal — *milestone v0.4 tercapai: HELLO.ELF dibaca dari disk, dijalankan di ring 3, mencetak lewat syscall*
-- [~] Port CoreCLR + JIT (fitur C# lengkap) — *fitur C# lengkap lewat RustCLR (re-implementasi CoreCLR, interpreter, `.dll` asli tanpa ubahan, x86-64/ARM64/RISC-V); JIT belum*
+- [~] Port CoreCLR + JIT (fitur C# lengkap) — *fitur C# lengkap lewat RustCLR (re-implementasi CoreCLR, interpreter, `.dll` asli tanpa ubahan) dengan JIT di x86-64/ARM64/RISC-V ✓ 2026-12-23*
 - [x] Reflection & dynamic assembly loading — *RustCLR: refleksi + `Assembly.Load/LoadFrom` (clrhost memuat referensi dari `/disk`)*
 - [x] async/await + threading map ke scheduler — *thread ring-3 = task kernel (preemptif, paralel di SMP), futex; RustCLR Thread/Task/Monitor di atas hook kernel; native `bzasync.cs` (event loop) + `BzThreadPool`*
 - [x] ELF64 loader + ring-3 user-space (GDT user, TSS rsp0, paging user-accessible)
@@ -650,7 +650,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [x] Template: **Calculator** — *Studio `ts-ui-kalkulator`, `csx-ui-penghitung`*
 - [x] Template: **Notes (Web App)** — *`bz new notes-web`: HTML + JS di Peramban, CRUD catatan di `localStorage` yang kini persisten per situs (`/disk/APPDATA/MWEB/STORE`); backend C# tidak diperlukan (2026-11-26)*
 - [x] Template: **Widget** — *`sdk/templates/widget-csharp`*
-- [~] **Port CoreCLR/JIT (fitur C# lengkap)** — *fitur C# lengkap lewat RustCLR (interpreter); JIT belum*
+- [~] **Port CoreCLR/JIT (fitur C# lengkap)** — *fitur C# lengkap lewat RustCLR, dengan JIT di ketiga arsitektur ✓ 2026-12-23*
 - [x] Desktop app pihak ketiga jalan (window syscall ABI: WIN_CREATE/CMD/PRESENT + KEY_READ) — *milestone v0.8*
 
 ### 🎨 Theme & Package (v0.10)
@@ -689,7 +689,7 @@ Prasyarat suite v0.16. NativeAOT+BCL penuh dulu (`bflat --stdlib:dotnet`/ILC) �
 - [x] **System.Diagnostics / System.Management / Pkg / GC** — `BzStopwatch`/`BzProcess`/`BzDebug`, `BzSystemInfo`, `BzPkg`, `BzGC` (`Collect()` menjalankan kolektor `bzgc.rs`)
 - [x] **System.Net + Sockets** — UDP + TCP (`TCP_OP` 64) + DNS di kernel; `Buitenzorg.Net` (HttpClient, TLS, WebSocket) di jalur managed; kartu jaringan nyata (virtio-net/e1000/e1000e/Realtek/GENET/Wi-Fi)
 - [x] Uji kontrak + sample C# terverifikasi di QEMU — `bcl.cs` → `MILESTONE: BCL OK`; **`bcl2.cs` → `MILESTONE: BCL2 OK`** (IO/Text/Regex/Globalization/Diagnostics/Management/Net/Tasks/Timers/GC/Pkg), smoke 4-media LOLOS
-- [~] (Menyusul) CoreCLR/JIT + reflection penuh + Reflection.Emit + GC sungguhan (kolektor) + TCP — *GC ✓ (`bzgc.rs`), TCP ✓, refleksi ✓ lewat RustCLR; JIT dan Reflection.Emit belum*
+- [~] (Menyusul) CoreCLR/JIT + reflection penuh + Reflection.Emit + GC sungguhan (kolektor) + TCP — *GC ✓ (`bzgc.rs`), TCP ✓, refleksi, Reflection.Emit dan JIT ✓ lewat RustCLR*
 
 ### 🌾 v0.16 "Panen" — Preloaded Suite & Optimasi (di atas BCL v0.15)
 - [x] Utilities (file manager, terminal, settings, monitor, editor, dll) — *Berkas, Konsol/Terminal, Pengaturan, Pemantau, Catatan, Studio, Unduhan, Jaringan, Tanggal & Waktu*

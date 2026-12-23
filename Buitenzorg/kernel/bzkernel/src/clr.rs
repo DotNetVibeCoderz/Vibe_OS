@@ -106,7 +106,7 @@ pub fn available() -> bool {
 /// Boot self-test of the managed path: `HELLOCLR.DLL` (strings, `object[]`,
 /// interfaces, LINQ + lambdas, exceptions, a GC that reclaims, a static
 /// reference field -- each something the native path cannot do) must pass
-/// all its checks, then RustCLR's own suites run: `CONFORM.DLL` (361 checks:
+/// all its checks, then RustCLR's own suites run: `CONFORM.DLL` (1188 checks:
 /// real threads, `lock`/`Monitor.Wait`/`Pulse`, `Interlocked`, `Task.Run`,
 /// `Parallel`, `async`/`await`, collection under several threads, ...) and
 /// `MODERN.DLL` (35 checks). They print `checks=N failures=0`, which the smoke

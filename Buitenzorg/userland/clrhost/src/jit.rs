@@ -7,18 +7,14 @@
 //! in, then MPROTECT read + execute (never writable and executable at once;
 //! the kernel syncs the instruction cache on that call), MUNMAP when dropped.
 //!
-//! On x86-64 RustCLR's full tier (`JitTier`: objects, arrays, calls, floats,
-//! safe points). On AArch64 and RISC-V its `LeafTier`: the baseline backends
-//! of those machines compile integer methods (integer arguments, locals and
-//! result, no objects; calls to themselves or other such methods) and the
-//! rest stays interpreted. `--nojit` turns either off.
+//! The same tier on all three machines: one code generator with x86-64, AArch64
+//! and RISC-V encodings. An instruction it has no code for is run by the
+//! interpreter in the middle of the compiled method. `--nojit` turns it off.
 //!
-//! Compiled recursion runs on the machine stack: the main interpreter stack
-//! is 16 MiB and a worker thread's 2 MiB, so the x86-64 tier gets a 1 MiB
-//! budget per entry (`set_stack_budget`; RustCLR's default of 16 MiB would
-//! run off a worker's stack -- or the main one, below the interpreter's own
-//! frames -- before raising StackOverflowException). `LeafTier` keeps its own
-//! 256 KiB limit.
+//! Compiled recursion runs on the machine stack, and calls into the interpreter
+//! and back share one budget. The program's own thread has a 16 MiB stack, of
+//! which compiled code may use half; a thread the program starts has 2 MiB, and
+//! RustCLR gives it 1 MiB. Past the budget it is StackOverflowException.
 
 use crate::sys;
 
@@ -42,23 +38,19 @@ fn release(ptr: *mut u8, len: usize) {
     sys::syscall(MUNMAP, ptr as u64, round(len), 0);
 }
 
-/// Installs the tier when the platform and the arguments allow it. Returns
-/// whether it is on.
+/// Machine stack compiled code may use on the program's own thread.
+const MAIN_BUDGET: usize = 8 << 20;
+/// The same for any other, should one not say.
+const THREAD_BUDGET: usize = 1 << 20;
+
+/// Installs the tier unless the arguments forbid it. Returns whether it is on.
 pub fn install(interp: &mut rustclr_core::Interpreter, forced: Option<bool>) -> bool {
     if forced == Some(false) {
         return false;
     }
     rustclr_jit::codepage::set_hooks(rustclr_jit::codepage::Hooks { allocate, make_executable, release });
-    if cfg!(target_arch = "x86_64") {
-        rustclr_jit::set_stack_budget(1 << 20);
-        interp.native_tier = Some(alloc::boxed::Box::new(rustclr_jit::JitTier::new()));
-        return true;
-    }
-    match rustclr_jit::LeafTier::for_this_machine(32) {
-        Some(t) => {
-            interp.native_tier = Some(alloc::boxed::Box::new(t));
-            true
-        }
-        None => false,
-    }
+    rustclr_jit::set_stack_budget(THREAD_BUDGET);
+    interp.native_stack = Some(MAIN_BUDGET);
+    interp.native_tier = Some(alloc::boxed::Box::new(rustclr_jit::JitTier::new()));
+    true
 }

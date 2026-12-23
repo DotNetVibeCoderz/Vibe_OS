@@ -273,8 +273,7 @@ extern "C" fn clr_main() -> ! {
         let a = prog_args.remove(i);
         a.strip_prefix("--clrprof=").and_then(|n| n.parse::<usize>().ok()).unwrap_or(25)
     });
-    // `--nojit` / `--clrjit`: the JIT tier off / on (default: on where the
-    // backend has run before -- x86-64; jit.rs)
+    // `--nojit` / `--clrjit`: the JIT tier off / on (default: on; jit.rs)
     let mut jit_choice: Option<bool> = None;
     prog_args.retain(|a| match a.as_str() {
         "--nojit" => { jit_choice = Some(false); false }

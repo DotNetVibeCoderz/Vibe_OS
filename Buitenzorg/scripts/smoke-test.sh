@@ -852,7 +852,7 @@ else
 fi
 fi # riscv64
 
-# Managed C#: RustCLR's conformance suite (CONFORM.DLL, 499 checks) must pass
+# Managed C#: RustCLR's conformance suite (CONFORM.DLL, 1188 checks) must pass
 # every check except "blocked workers do not stall the queue" -- a wall-clock
 # assertion (32 tasks sleeping 200 ms must finish within 1 s; ~0.85 s even on
 # .NET itself) that QEMU's TCG emulation can miss, because every pool worker
