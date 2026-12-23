@@ -19,7 +19,7 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - An instruction without machine code (a string built, a `List<T>` called, a delegate made) is run by the interpreter in the middle of the compiled method. Before, one such line kept the whole method interpreted. Of 34,811 methods in the managed apps' toolkit, Avalonia, SkiaSharp and the conformance suite, none is declined.
 - Measured: the self-tests of the 47 managed apps take 30.7 s on the PC under `rustnet`, down from 62.4 s (Ruang 3D 14.4 -> 0.9 s, Panen Buah 2.2 -> 0.19 s, Video 1.8 -> 0.07 s). Under QEMU the sieve went from 24.3 to 0.16 s on ARM64 and from 32.8 to 0.13 s on RISC-V. `fib` is about a third slower there than with the old integer-only tier.
 - Fixed in RustCLR along the way, for interpreted code too: an exception passing through a `finally` that contains a `try` or `foreach` was swallowed; `throw;` could rethrow the wrong exception; an exception filter could be asked twice; any array passed `is X[]`; `Math.Max`/`Min`/`Clamp` compared `uint` and `ulong` as signed.
-- `CONFORM.DLL` now has 1188 checks. All pass in the x86-64, ARM64 and RISC-V kernels.
+- `CONFORM.DLL` now has 1188 checks. All pass in the x86-64, ARM64 and RISC-V kernels. In CI the managed part of the self-test boot dropped from 100 to 63 s on x86-64, from 146 to 110 s on ARM64 and from 200 to 144 s on RISC-V.
 - Compiled code may use 8 MiB of the main thread's 16 MiB stack (was 1 MiB).
 - Known gaps: compiled methods are missing from `Exception.StackTrace`, and a method that is already running is not swapped for its compiled version. ARM64 and RISC-V were tested under QEMU, not on hardware.
 
