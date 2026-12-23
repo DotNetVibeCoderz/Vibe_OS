@@ -11,7 +11,7 @@ try {
     Write-Host "==> clrhost (x86_64-bz-user)"
     cargo build --release --target x86_64-bz-user.json "-Zbuild-std=core,alloc" "-Zbuild-std-features=compiler-builtins-mem" -Zjson-target-spec
     if ($LASTEXITCODE -ne 0) { throw "clrhost build failed for x86_64-bz-user" }
-    foreach ($target in @("aarch64-unknown-none", "riscv64imac-unknown-none-elf")) {
+    foreach ($target in @("aarch64-unknown-none", "riscv64gc-unknown-none-elf")) {
         Write-Host "==> clrhost ($target)"
         cargo build --release --target $target
         if ($LASTEXITCODE -ne 0) { throw "clrhost build failed for $target" }

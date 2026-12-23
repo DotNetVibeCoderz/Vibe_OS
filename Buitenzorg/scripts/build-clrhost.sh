@@ -10,7 +10,7 @@ cd "$root/userland/clrhost"
 # float) with core/alloc rebuilt for it.
 echo "==> clrhost (x86_64-bz-user)"
 cargo build --release --target x86_64-bz-user.json -Zbuild-std=core,alloc -Zbuild-std-features=compiler-builtins-mem -Zjson-target-spec
-for target in aarch64-unknown-none riscv64imac-unknown-none-elf; do
+for target in aarch64-unknown-none riscv64gc-unknown-none-elf; do
     echo "==> clrhost ($target)"
     cargo build --release --target "$target"
 done

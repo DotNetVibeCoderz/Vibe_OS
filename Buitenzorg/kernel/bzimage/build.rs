@@ -1086,7 +1086,7 @@ fn main() {
     println!("cargo:rerun-if-changed={}", rv_kernel.display());
     let rv_path = out_dir.join("buitenzorg-riscv64.img");
     let mut rv_files: Vec<(String, Vec<u8>)> = files.iter().filter(|(n, _)| !n.to_lowercase().ends_with(".elf")).cloned().collect();
-    if let Some(bytes) = clrhost_elf("riscv64imac-unknown-none-elf") {
+    if let Some(bytes) = clrhost_elf("riscv64gc-unknown-none-elf") {
         rv_files.push(("CLRHOST.ELF".into(), bytes));
     }
     let rv_modules = String::new(); // no Limine modules: the programs come from /disk
