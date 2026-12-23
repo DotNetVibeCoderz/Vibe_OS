@@ -1393,7 +1393,7 @@ fn cahaya_demo() {
         backend, checksum
     );
     if checksum == 4096 * 5 {
-        println!("[kernel] MILESTONE: COMPUTE OK (compute API + CPU fallback; GPU backend menyusul)");
+        println!("[kernel] MILESTONE: COMPUTE OK (compute API on the CPU; the GPU backends are tested later in the boot)");
     }
 
     let Some((w, h)) = framebuffer::dimensions() else {

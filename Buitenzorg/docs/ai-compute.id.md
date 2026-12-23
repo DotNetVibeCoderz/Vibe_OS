@@ -83,6 +83,16 @@ dan setiap thread menentukan barisnya dari nomor QPU-nya.
   TMU write combiner dan L2T di-clean.
 - Job yang macet atau fault me-reset V3D, sama seperti backend 3D.
 
+**virgl (QEMU).** Dengan `-device virtio-gpu-gl-pci`, GEMV menjadi compute
+shader OpenGL 4.3 di GPU host (`virtio/virgl_compute.rs`, sejak 2026-12-23):
+satu invocation per baris, 64 baris per work group, kolom diambil empat-empat.
+Backend dipasang saat pertama kali ada yang meminta komputasi, di konteks
+tersendiri, jadi host tanpa compute shader hanya kehilangan ini. Perintah
+`compute` di shell menampilkan renderer host. `scripts/setup-virgl.ps1`
+menyiapkan QEMU dengan OpenGL perangkat lunak dari Mesa untuk PC yang OpenGL
+bawaan QEMU-nya tidak jalan; itu menguji jalurnya, tetapi menghitung di CPU
+host.
+
 **Di Pi ini belum diuji.** Uji mandiri melindungi pemasangannya: bila gagal,
 GEMV tetap di CPU dan `dmesg compute` menjelaskan sebabnya.
 
@@ -154,7 +164,8 @@ Di C# script namanya `Ai.Load()`, `Ai.Start(...)`, `Ai.Next()`,
 
 - `MILESTONE: COMPUTE OK (reference: ...; GPU backend: ...)`: setiap kernel,
   boot self-test.
-- `MILESTONE: COMPUTE GPU OK (...)`: bila backend GPU lulus (Pi 4).
+- `MILESTONE: COMPUTE GPU OK (...)`: bila backend GPU lulus (Pi 4, atau QEMU
+  dengan `virtio-gpu-gl`).
 - `MILESTONE: LLM OK (...)`: `CLRHOST.ELF /disk/STORIES.GGU --selftest`.
   1. Tokenizer dan 24 token greedy harus sama dengan referensi numpy
      (", there was a little girl named Lily.").
@@ -163,8 +174,7 @@ Di C# script namanya `Ai.Load()`, `Ai.Start(...)`, `Ai.Next()`,
 
 ## Belum
 
-- Backend compute untuk Intel Gen9 (GPGPU walker di render engine) dan virgl
-  (compute shader GL 4.3).
+- Backend compute untuk Intel Gen9 (GPGPU walker di render engine).
 - GEMV langsung pada bobot terkuantisasi (Q4_0 / Q8_0 di GPU).
 - Pemrosesan prompt per batch.
 - Mengunduh model dari Model Manager (`bz model`) ke `/disk`.

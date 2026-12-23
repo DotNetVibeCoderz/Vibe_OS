@@ -5,8 +5,8 @@
 //! * `saxpy` / `blend_buffers` -- small CPU kernels (v0.11 "Cahaya").
 //! * **GPU compute** (`COMPUTE_OP`): buffers owned by a process and a GEMV
 //!   (`y = W x`, f32) -- the operation that dominates LLM inference at batch 1.
-//!   A GPU driver installs a [`Native`] backend (V3D on the Raspberry Pi 4);
-//!   without one, a **kernel CPU reference** backend answers the same calls so
+//!   A GPU driver installs a [`Native`] backend (V3D on the Raspberry Pi 4, the
+//!   host's OpenGL under QEMU's `virtio-gpu-gl`); without one, a **kernel CPU reference** backend answers the same calls so
 //!   programs and the self-test can exercise the path anywhere. INFO tells a
 //!   program which it got (`kind` 0 = the reference: slower than doing the
 //!   math in the program itself, so programs use it only when asked to).
@@ -99,10 +99,19 @@ static GEMVS: AtomicU64 = AtomicU64::new(0);
 static GEMV_US: AtomicU64 = AtomicU64::new(0);
 static GEMV_MACS: AtomicU64 = AtomicU64::new(0);
 
-/// The GPU backend new buffers go to (None = the kernel reference).
+/// The GPU backend new buffers go to (None = the kernel reference). The
+/// first call tries virgl, unless a driver has installed another before.
 pub fn native() -> Option<&'static Native> {
+    static TRIED: AtomicBool = AtomicBool::new(false);
     if !ENABLED.load(Ordering::Relaxed) {
         return None;
+    }
+    let installed = *NATIVE.lock();
+    if installed.is_some() || TRIED.swap(true, Ordering::AcqRel) {
+        return installed;
+    }
+    if let Some(line) = crate::virtio::virgl_compute::install() {
+        crate::println!("{}", line);
     }
     *NATIVE.lock()
 }
@@ -151,7 +160,8 @@ fn f32_bytes(v: &[f32]) -> Vec<u8> {
 /// GEMV on `n` vs the reference result, twice (the second run must not see
 /// stale caches), plus a timing of a larger matrix.
 fn gemv_self_test(n: &Native) -> Result<String, String> {
-    let (rows, cols) = (n.row_align.max(1) as usize * 2, n.col_align.max(1) as usize * 3);
+    // more than one work group (64 rows for virgl) and not a round number of them
+    let (rows, cols) = (round_up(130, n.row_align), round_up(36, n.col_align));
     let (w, x, want) = test_case(rows, cols);
     let hw = (n.alloc)(w.len() * 4).map_err(String::from)?;
     let hx = (n.alloc)(x.len() * 4).map_err(String::from)?;
@@ -431,7 +441,7 @@ pub fn self_test() -> bool {
     release(owner);
     match r {
         Ok(msg) => {
-            let gpu = NATIVE.lock().map(|n| n.name);
+            let gpu = native().map(|n| n.name);
             crate::println!(
                 "MILESTONE: COMPUTE OK (reference: {}; GPU backend: {})",
                 msg,

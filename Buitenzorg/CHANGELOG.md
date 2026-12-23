@@ -13,6 +13,10 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Sound devices, level meters, and compute on the host GPU (2026-12-23)
+
+- **Compute runs on virtio-gpu-gl** (`virgl_compute.rs`): matrix products as an OpenGL 4.3 compute shader on the host. They match the CPU bit for bit. About 2 to 3 GFLOP/s with Mesa's llvmpipe, which is itself a CPU renderer; no host with a real GPU has been measured.
+
 ### Disks from Macs, and NTFS folders of any size (2026-12-23)
 
 - **Fixed: NTFS files of 512 KB to 1 MB were corrupt to Windows.** Lengths in NTFS's run lists are signed, and a run of 128 to 255 clusters was written in one byte. Buitenzorg read such files back; Windows' `chkdsk` calls them corrupt. If you wrote files of that size to an NTFS disk with an earlier version, copy them again.

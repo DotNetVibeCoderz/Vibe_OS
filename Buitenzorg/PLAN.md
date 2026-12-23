@@ -1199,8 +1199,8 @@ lewat satu API -- `compute.rs` `Backend::Gpu` diisi sungguhan.
     ~60 MiB f32) dan **unduh dari Model Manager** (`bz model pull
     stories15m-q4` -> `munduh --fetch` tanpa memblokir, SHA-256 diverifikasi,
     `llm stories15m-q4`; `MILESTONE: MODEL MANAGER OK`).
-  - Belum: backend compute Intel (tak bisa diuji tanpa perangkat keras) dan
-    virgl.
+  - 2026-12-23: backend **virgl** (compute shader GL 4.3 di host QEMU).
+  - Belum: backend compute Intel (tak bisa diuji tanpa perangkat keras).
 
 ### C. Perbaikan RustNetRuntime (RustCLR)
 

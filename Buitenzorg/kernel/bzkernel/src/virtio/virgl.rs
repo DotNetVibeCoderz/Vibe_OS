@@ -157,12 +157,12 @@ fn hdr(cmd: u32, obj: u32, len: usize) -> u32 {
     cmd | obj << 8 | (len as u32) << 16
 }
 
-fn push(cs: &mut Vec<u32>, cmd: u32, obj: u32, payload: &[u32]) {
+pub(super) fn push(cs: &mut Vec<u32>, cmd: u32, obj: u32, payload: &[u32]) {
     cs.push(hdr(cmd, obj, payload.len()));
     cs.extend_from_slice(payload);
 }
 
-fn shader(cs: &mut Vec<u32>, handle: u32, kind: u32, text: &str) {
+pub(super) fn shader(cs: &mut Vec<u32>, handle: u32, kind: u32, text: &str) {
     let bytes = text.as_bytes();
     let len = bytes.len() + 1; // with the NUL
     let words = len.div_ceil(4);

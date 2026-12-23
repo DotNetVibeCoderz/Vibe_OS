@@ -665,7 +665,7 @@ if ((Test-Path $qemuGl) -and (Test-Path $image)) {
     }
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
     Remove-Item $copy -Force -ErrorAction SilentlyContinue
-    Assert-Markers -Log $log -Markers @("[virgl] 3D context up", "MILESTONE: GFX3D OK", "MILESTONE: GFX3D VIRGL OK", "MILESTONE: MANAGED APPS OK", "Studio: 60 checks, 0 failed", "GPU (virgl)): 7 objek")
+    Assert-Markers -Log $log -Markers @("[virgl] 3D context up", "MILESTONE: GFX3D OK", "MILESTONE: GFX3D VIRGL OK", "MILESTONE: COMPUTE GPU OK (virgl", "MILESTONE: MANAGED APPS OK", "Studio: 60 checks, 0 failed", "GPU (virgl)): 7 objek")
     Write-Host "smoke [virgl]: 3D API on the host GPU (virtio-gpu-gl): self-test + Ruang 3D through virgl"
 } else {
     Write-Host "smoke [virgl]: skipped (no kernel\target\qemu-gl -- scripts\setup-virgl.ps1 prepares one)"

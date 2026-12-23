@@ -95,6 +95,15 @@ through the compute-shader dispatcher (CSD) on the 8 QPUs: one job of
   After it, the TMU write combiner and L2T are cleaned.
 - A job that hangs or faults resets the V3D, as in the 3D backend.
 
+**virgl (QEMU).** With `-device virtio-gpu-gl-pci` the GEMV is an OpenGL 4.3
+compute shader on the host's GPU (`virtio/virgl_compute.rs`, since 2026-12-23):
+one invocation per row, 64 rows to a work group, columns in fours. It is
+installed the first time something asks for the compute backend, in a context
+of its own, so a host without compute shaders only loses this. `compute` in the
+shell shows the host's renderer. `scripts/setup-virgl.ps1` prepares a QEMU with
+Mesa's software OpenGL for machines where QEMU's own does not start; that
+tests the path, but computes on the host's CPU.
+
 **On the Pi this is untested so far.** The self-test protects the install:
 if it fails, GEMV stays on the CPU and `dmesg compute` says why.
 
@@ -167,7 +176,8 @@ them.
 
 - `MILESTONE: COMPUTE OK (reference: ...; GPU backend: ...)`: every kernel,
   self-test boot.
-- `MILESTONE: COMPUTE GPU OK (...)`: when a GPU backend passed (Pi 4).
+- `MILESTONE: COMPUTE GPU OK (...)`: when a GPU backend passed (Pi 4, or QEMU
+  with `virtio-gpu-gl`).
 - `MILESTONE: LLM OK (...)`: `CLRHOST.ELF /disk/STORIES.GGU --selftest`.
   1. The tokenizer and 24 greedy tokens must match the numpy reference
      (", there was a little girl named Lily.").
@@ -177,8 +187,7 @@ them.
 
 ## Not done yet
 
-- Compute backends for Intel Gen9 (GPGPU walker on the render engine) and
-  virgl (GL 4.3 compute shaders).
+- A compute backend for Intel Gen9 (GPGPU walker on the render engine).
 - GEMV on quantised weights *on the GPU* (the CPU path is quantised since
   2026-12-16).
 - Batched prompt processing.
