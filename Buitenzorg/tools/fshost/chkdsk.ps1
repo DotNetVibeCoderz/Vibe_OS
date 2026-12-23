@@ -44,7 +44,10 @@ foreach ($seed in $Seeds) {
 public static uint Of(byte[] d) { uint c = ~0u; foreach (byte b in d) { c ^= b; for (int i = 0; i < 8; i++) c = (c & 1) != 0 ? c >> 1 ^ 0xEDB88320u : c >> 1; } return ~c; }
 '@
     $root = "${letter}:\"
-    $mine = Get-ChildItem -LiteralPath $root -Recurse -Force | Where-Object { $_.FullName -notmatch 'System Volume Information|\$RECYCLE' } | ForEach-Object {
+    # not into System Volume Information, which is closed to administrators too
+    $top = Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -notmatch '^(System Volume Information|\$RECYCLE\.BIN)$' }
+    $all = @($top) + @($top | Where-Object PSIsContainer | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Recurse -Force })
+    $mine = $all | ForEach-Object {
         $path = $_.FullName.Substring(3).Replace('\', '/')
         if ($_.PSIsContainer) { "d $path" } else {
             $b = [IO.File]::ReadAllBytes($_.FullName)
