@@ -894,6 +894,7 @@ pub(crate) fn check_ntfs_folder(dev: &mut dyn BlockDevice, count: usize) -> Resu
 /// survive a remount, restore the image so the contents check passes again,
 /// and refuse all writes on a dirty volume.
 fn check_ntfs_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, full: bool) -> Result<(), &'static str> {
+    crate::ntfs::check_runs()?;
     if !full {
         // NTFSC: every file there is compressed
         if fs.write_file(dev, "besar.bin", b"x").is_ok() {

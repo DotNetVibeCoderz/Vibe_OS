@@ -185,17 +185,21 @@ fn res_attr(kind: u32, name: &[u16], v: &[u8], indexed: bool) -> Vec<u8> {
     a
 }
 
+/// Bytes that hold `v` with its sign.
+fn signed_bytes(v: i64) -> usize {
+    (1..8).find(|n| (-(1i64 << (8 * n - 1))..(1i64 << (8 * n - 1))).contains(&v)).unwrap_or(8)
+}
+
 /// Mapping pairs of `runs` ((lcn, clusters) from vcn 0), with the terminator.
+/// Both numbers are signed: 128 clusters take two bytes. In one, as they were
+/// written until 2026-12-23, Windows reads -128 and calls the file corrupt.
 fn encode_runs(runs: &[(u64, u64)]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut prev = 0i64;
     for &(lcn, len) in runs {
-        let lb = (64 - len.leading_zeros() as usize).div_ceil(8).max(1);
+        let lb = signed_bytes(len as i64);
         let delta = lcn as i64 - prev;
-        let mut ob = 1;
-        while ob < 8 && !(-(1i64 << (8 * ob - 1))..(1i64 << (8 * ob - 1))).contains(&delta) {
-            ob += 1;
-        }
+        let ob = signed_bytes(delta);
         out.push((ob << 4 | lb) as u8);
         out.extend_from_slice(&len.to_le_bytes()[..lb]);
         out.extend_from_slice(&delta.to_le_bytes()[..ob]);
@@ -203,6 +207,20 @@ fn encode_runs(runs: &[(u64, u64)]) -> Vec<u8> {
     }
     out.push(0);
     out
+}
+
+/// Runs of every length come back, and none has a length that is negative.
+pub(crate) fn check_runs() -> Result<(), &'static str> {
+    for len in [1u64, 127, 128, 255, 256, 32_767, 32_768, 65_535, 8_388_608] {
+        for lcn in [1u64, 127, 128, 200, 40_000, 9_000_000] {
+            let b = encode_runs(&[(lcn, len), (5, len)]);
+            let n = (b[0] & 15) as usize;
+            if b[n] & 0x80 != 0 || decode_runs(&b, 0) != [(0, Some(lcn), len), (len, Some(5), len)] {
+                return Err("NTFS: a run is written wrong");
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A non-resident attribute over `runs`.

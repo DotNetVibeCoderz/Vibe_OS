@@ -26,6 +26,7 @@ use crate::fs::{self, le16, le32, le64, FileSystem};
 
 #[path = "ntfs_write.rs"]
 mod write;
+pub(crate) use write::check_runs;
 
 const ATTR_LIST: u32 = 0x20;
 const ATTR_FILE_NAME: u32 = 0x30;

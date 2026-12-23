@@ -177,6 +177,7 @@ fn ntfs_ops(dev: &mut dyn BlockDevice, n: usize, seed: u64, check: usize) -> Res
         fs.mkdir(dev, f)?;
     }
     let mut there: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let roomy = dev.sector_count() > 400_000;
     for k in 0..n {
         let folder = folders[dice.below(folders.len())];
         // phases that mostly fill and phases that mostly empty
@@ -188,7 +189,8 @@ fn ntfs_ops(dev: &mut dyn BlockDevice, n: usize, seed: u64, check: usize) -> Res
         };
         let some = |dice: &mut Dice, there: &BTreeMap<String, Vec<u8>>| there.keys().nth(dice.below(there.len().max(1))).cloned();
         let touched = if what < if filling { 7 } else { 2 } {
-            let size = [3usize, 40, 700, 5000][dice.below(4)];
+            // now and then one of more than 127 clusters in a row
+            let size = if roomy && dice.below(40) == 0 { 700_000 } else { [3usize, 40, 700, 5000][dice.below(4)] };
             let data: Vec<u8> = (0..size).map(|i| (i * 7 + k) as u8).collect();
             fs.write_file(dev, &name, &data).map_err(|e| format!("operation {k}, write {name}: {e}"))?;
             there.insert(name.clone(), data);
