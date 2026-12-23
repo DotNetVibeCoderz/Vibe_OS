@@ -1,4 +1,4 @@
-# Sistem berkas: FAT, exFAT, NTFS, ext2/3/4, HFS+, UDF, ISO 9660
+# Sistem berkas: FAT, exFAT, NTFS, ext2/3/4, APFS, HFS+, UDF, ISO 9660
 
 *English: [filesystems.md](filesystems.md)*
 
@@ -14,9 +14,10 @@ Setiap sistem berkas di disk itu mendapat satu mount.
 |---|---|---|---|
 | FAT12/16/32 + nama panjang | `/disk`, `/ram`, flashdisk dan kartu kecil, partisi EFI | ya | ya (berjurnal di `/disk`) |
 | **exFAT** | Kartu SDXC (64 GB ke atas), flashdisk besar | ya | **ya** |
-| **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | ya, dengan batas (tanpa memecah indeks, tanpa daftar atribut; lihat di bawah) |
+| **NTFS** | Drive Windows (`C:`), disk yang diformat Windows | ya | **ya**, dengan batas (tanpa daftar atribut, tanpa file terkompresi atau sparse; lihat di bawah) |
 | **ext2 / ext3 / ext4** | Partisi Linux, partisi root kartu Raspberry Pi OS | ya | **ya** (jurnal bersih, fitur dikenal) |
-| **HFS+ / HFSX** | Disk Mac sebelum APFS, disk Time Machine | ya | tidak |
+| **APFS** | Disk Mac sejak 2017, disk Time Machine sejak Big Sur | ya (bukan yang terenkripsi) | tidak |
+| **HFS+ / HFSX** | Disk Mac sebelum APFS, disk Time Machine lama | ya | tidak |
 | **UDF** | DVD, Blu-ray, disk yang diformat agar terbaca semua OS | ya | tidak |
 | **ISO 9660** (Joliet, Rock Ridge) | Image `.iso`, image hybrid yang ditulis ke flashdisk | ya | tidak |
 
@@ -120,14 +121,28 @@ data, bigalloc, quota, enkripsi, casefold, orphan tertunda) tetap baca-saja.
 baru, sebab entri di leaf yang salah tidak akan terlihat oleh Linux; namun
 file di dalamnya tetap bisa dihapus.
 
+**APFS** (`apfs.rs`, sejak 2026-12-23), baca-saja: format disk macOS sejak
+2017. Satu partisi adalah kontainer yang dipakai bersama oleh beberapa volume.
+Driver membaca checkpoint utuh yang terbaru (jadi disk yang tercabut tidak
+perlu diperbaiki), memeriksa checksum setiap blok metadata, dan mencari
+semuanya lewat object map dan B-tree. Setiap volume mendapat mount sendiri,
+seperti partisi.
+Clone, hard link, snapshot dan file yang dikompres macOS terbaca seperti di
+Mac. Yang tidak dibaca: volume terenkripsi (FileVault), volume sistem yang
+disegel, dan Fusion Drive.
+
 **HFS+ dan HFSX** (`hfsplus.rs`, sejak 2026-12-20), baca-saja: disk Mac
 yang diformat sebelum APFS (drive eksternal, disk Time Machine, Mac lama).
 Membaca B-tree catalog dan extents-overflow, fork seberapa pun
 terfragmentasinya, hard link (diikuti ke inode-nya; folder privat dan file
 jurnal disembunyikan), dan menyusun kembali nama terdekomposisi (NFD) yang
-disimpan macOS. Belum dibaca: file yang dikompres macOS (decmpfs), resource
-fork, pembungkus HFS lama, dan transaksi jurnal yang belum diputar (volume
-berjurnal dibaca apa adanya). APFS belum didukung.
+disimpan macOS. Jurnal disk yang belum di-unmount diputar ulang di memori
+(sejak 2026-12-23); isi disk tidak diubah. Belum dibaca: pembungkus HFS lama.
+
+**File yang dikompres macOS** (`decmpfs.rs`, sejak 2026-12-23), di HFS+ dan
+APFS: zlib, LZVN dan LZFSE, baik yang disimpan di extended attribute maupun di
+resource fork. Resource fork ada di path yang sama seperti di macOS,
+`FILE/..namedfork/rsrc`.
 
 **UDF** (`udf.rs`, sejak 2026-12-16) membaca:
 - urutan pengenal volume;
@@ -151,17 +166,16 @@ descriptor.
 **Sejauh mana NTFS ditulis.** Penulis umum harus menjaga MFT, indeks
 B-tree folder dan update sequence array agar konsisten dengan yang
 diharapkan Windows, dan satu kesalahan di situ bisa merusak Windows orang
-lain. Buitenzorg (`ntfs_write.rs`) membuat, menulis ulang, memperbesar,
-mengganti nama, memindah dan menghapus file serta membuat dan menghapus
-folder, tetapi hanya dengan cara yang menjaga struktur itu tetap dalam
-bentuk yang sudah ada:
+lain. Buitenzorg (`ntfs_write.rs`, `ntfs_index.rs`) membuat, menulis ulang,
+memperbesar, mengganti nama, memindah dan menghapus file serta membuat dan
+menghapus folder:
 
-- nama baru masuk ke node indeks tempatnya (root folder, yang boleh tumbuh
-  di dalam rekaman MFT-nya, atau blok indeks yang masih punya ruang); node
-  penuh menolak penulisan alih-alih memecah B-tree, dan entri hanya dihapus
-  bila tidak mengosongkan blok indeks;
-- file baru memakai rekaman MFT yang kosong; bila tidak ada, MFT tumbuh ke
-  ruang yang sudah dimilikinya (`$MFTMirr` ikut diperbarui), tidak lebih;
+- folder berukuran berapa pun (sejak 2026-12-23): blok indeks yang penuh
+  dipecah, root yang tidak muat lagi di rekaman MFT-nya pindah ke blok, dan
+  blok yang kosong dikembalikan. Urutan penulisannya dijaga supaya listrik
+  yang padam di tengah jalan tidak pernah menghilangkan nama;
+- file baru memakai rekaman MFT yang kosong; bila tidak ada, MFT tumbuh
+  (`$MFTMirr` dan bitmap-nya ikut diperbarui), bila perlu ke cluster baru;
 - file yang atributnya tidak muat lagi di satu rekaman MFT (daftar atribut)
   ditolak, begitu juga menulis ke folder yang memilikinya;
 - cluster diambil dari `$Bitmap`; menghapus file membebaskannya, menulis
@@ -179,13 +193,20 @@ crash) atau sedang hibernasi (`hiberfil.sys` berisi image). `$LogFile`
 sendiri tidak pernah ditulis, jadi Windows me-mount volume itu tanpa replay.
 Disk internal (`/hdN`) tetap di-mount baca-saja; ini untuk disk USB.
 
-Dicek dengan ntfs-3g di Linux: volume yang ditulis Buitenzorg (file dan
-folder baru, pindah, ganti nama, memperbesar, menghapus, MFT tumbuh) lolos
-`ntfsfix -n`; ntfs-3g membaca kembali setiap file, menulis di sebelahnya,
-memindah dan menghapusnya serta menghapus foldernya, lalu Buitenzorg membaca
-dan menghapus yang ditulis ntfs-3g, dan `ntfsfix -n` tetap bersih. **Belum
-dicoba di disk buatan Windows sendiri dan belum dicek dengan `chkdsk`
-Windows** -- simpan cadangan disk yang penting.
+**Sudah dicek oleh Windows** (2026-12-23,
+`.github/workflows/ntfs-windows.yml`): Windows memformat tiga volume dengan
+cluster 1, 4 dan 64 KiB, driver kernel membuat sekitar 2000 file dan folder di
+masing-masing lalu mengubah dan menghapus sebagian, dan sesudahnya `chkdsk`
+tidak menemukan apa pun, Windows membaca setiap file dengan isi yang benar,
+dan Windows bisa menulis serta menghapus di sebelahnya. Sebelumnya ntfs-3g dan
+`ntfsfix -n` di Linux juga setuju. Tetap simpan cadangan disk yang penting:
+belum ada disk fisik yang dicoba.
+
+> **Versi sebelum 2026-12-23** salah menulis panjang sebagian run cluster
+> (128 sampai 255 cluster berurutan, yaitu file 512 KB sampai 1 MB di disk
+> biasa). Buitenzorg tetap bisa membacanya, tetapi Windows menganggap file itu
+> rusak. Kalau Anda pernah menyalin file sebesar itu ke flashdisk NTFS dengan
+> versi lama, salin ulang dengan versi ini.
 
 ## Untuk program
 
@@ -214,7 +235,10 @@ Di dalam kernel:
 (`MILESTONE: FILESYSTEMS OK`, ada di semua daftar smoke test).
 
 Image ujinya dibuat dengan **alat asli Linux**: `mkfs.ext2`, `mkfs.ext4`,
-`mkfs.exfat`, `mkntfs` dengan `ntfs-3g`, dan `xorriso`.
+`mkfs.exfat`, `mkntfs` dengan `ntfs-3g`, dan `xorriso`. Sejak 2026-12-23 ada
+juga image **buatan macOS** sendiri (APFS satu dan dua volume, peka huruf,
+HFS+ dengan jurnal yang belum diputar, file terkompresi), dibuat di Mac milik
+GitHub oleh `.github/workflows/mac-images.yml`.
 - `scripts/make-fs-test-images.py` mem-boot Alpine Linux di QEMU, membuat
   image-image itu, lalu memeriksanya dengan `fsck`.
 - Hasilnya disimpan terkompresi di `kernel/bzkernel/testdata/fs/*.SPZ`.
@@ -251,9 +275,15 @@ Penulis exFAT juga diuji dari arah sebaliknya:
 3. Driver exFAT Linux membaca kembali setiap file, sama persis byte demi
    byte.
 
+**Di PC.** `tools/fshost` mengompilasi sumber sistem berkas kernel untuk
+komputer pengembang: `cargo run` di folder itu menjalankan self-test di atas;
+`fuzz IMAGE` mengacak byte lalu membaca semuanya (boleh galat, tidak boleh
+panic); `ntfs-ops N` membuat N perubahan acak di volume NTFS dan
+membandingkannya dengan model; `ls DISK` mendaftar isi sebuah image.
+
 Belum dikerjakan:
-- NTFS: memecah atau menggabung node B-tree indeks, daftar atribut,
-  memperbesar alokasi MFT, menulis sparse/terkompresi, hard link;
-- APFS, menulis HFS+, decmpfs (kompresi HFS+);
+- NTFS: daftar atribut, menulis sparse/terkompresi, hard link;
+- menulis APFS dan HFS+; volume APFS terenkripsi;
 - Btrfs/XFS;
-- partisi metadata UDF 2.50.
+- partisi metadata UDF 2.50 pada cakram buatan sistem lain (baru diuji di
+  image hasil konversi).

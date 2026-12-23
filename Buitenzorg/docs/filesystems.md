@@ -1,4 +1,4 @@
-# Filesystems: FAT, exFAT, NTFS, ext2/3/4, HFS+, UDF, ISO 9660
+# Filesystems: FAT, exFAT, NTFS, ext2/3/4, APFS, HFS+, UDF, ISO 9660
 
 *Indonesian: [filesystems.id.md](filesystems.id.md)*
 
@@ -11,9 +11,10 @@ Windows or Linux: each filesystem on it gets a mount.
 |---|---|---|---|
 | FAT12/16/32 + long names | `/disk`, `/ram`, small sticks and cards, EFI partitions | yes | yes (journaled on `/disk`) |
 | **exFAT** | SDXC cards (64 GB and up), large USB sticks | yes | **yes** |
-| **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | yes, with limits (no index splits, no attribute lists; see below) |
+| **NTFS** | Windows drives (`C:`), disks formatted by Windows | yes | **yes**, with limits (no attribute lists, no compressed or sparse files; see below) |
 | **ext2 / ext3 / ext4** | Linux partitions, a Raspberry Pi OS card's root | yes | **yes** (journal clean, known features) |
-| **HFS+ / HFSX** | Mac disks from before APFS, Time Machine disks | yes | no |
+| **APFS** | Mac disks since 2017, Time Machine disks since Big Sur | yes (not encrypted ones) | no |
+| **HFS+ / HFSX** | Mac disks from before APFS, older Time Machine disks | yes | no |
 | **UDF** | DVDs, Blu-ray discs, disks formatted to be shared by every OS | yes | no |
 | **ISO 9660** (Joliet, Rock Ridge) | `.iso` images, hybrid images written to a stick | yes | no |
 
@@ -94,14 +95,28 @@ pending orphans) stays read-only. An **htree-indexed folder** (a big one
 Linux made) takes no new entries -- an entry in the wrong leaf would be
 invisible to Linux -- but files can be deleted from it.
 
+**APFS** (`apfs.rs`, since 2026-12-23), read-only: what macOS has formatted
+disks with since 2017. A partition is a container that several volumes
+share; the driver reads the newest intact checkpoint (so a disk that was
+pulled out needs no repair), verifies the checksum of every metadata block,
+and finds everything through the object maps and B-trees. Every volume gets a
+mount of its own, like a partition.
+Clones, hard links, snapshots and files macOS compressed read as they do on a
+Mac. Not read: encrypted volumes (FileVault), the sealed system volume, a
+Fusion Drive.
+
 **HFS+ and HFSX** (`hfsplus.rs`, since 2026-12-20), read-only: Mac disks
 formatted before APFS (external drives, Time Machine disks, older Macs).
 It reads the catalog and extents-overflow B-trees, forks of any
 fragmentation, hard links (followed to their inode; the private folders and
 journal files are hidden), and composes the decomposed (NFD) names macOS
-stores. Not read: files macOS compressed (decmpfs), resource forks, the old
-HFS wrapper, and a journal's unreplayed transactions (a journaled volume is
-read as it is). APFS is not supported.
+stores. A disk that was not unmounted has its journal replayed in memory
+(since 2026-12-23); the disk is not changed. Not read: the old HFS wrapper.
+
+**Files compressed by macOS** (`decmpfs.rs`, since 2026-12-23), on HFS+ and
+APFS: zlib, LZVN and LZFSE, whether packed in the extended attribute or in
+the resource fork. A resource fork is at the path macOS gives it,
+`FILE/..namedfork/rsrc`.
 
 **UDF** (`udf.rs`, since 2026-12-16). It reads:
 
@@ -136,16 +151,15 @@ without their `;1`.
 **How far NTFS writes go.** A general writer has to keep the MFT, the
 B-tree folder indexes and the update sequence arrays consistent with what
 Windows expects, and a mistake there damages someone's Windows. Buitenzorg
-(`ntfs_write.rs`) creates, rewrites, grows, renames, moves and deletes files
-and makes and removes folders, but only in ways that keep those structures
-in the shapes they already have:
+(`ntfs_write.rs`, `ntfs_index.rs`) creates, rewrites, grows, renames, moves
+and deletes files and makes and removes folders:
 
-- a new name goes into the index node it belongs in (the folder's root,
-  which can grow inside its MFT record, or an index block with room left);
-  a full node refuses the write instead of splitting the B-tree, and an
-  entry is only removed when that does not empty an index block;
+- folders of any size (since 2026-12-23): a full index block is split, a root
+  that no longer fits its MFT record moves to a block, and a block left
+  without entries is given back. The order of the writes is such that a power
+  failure in between never loses a name;
 - a new file takes a free MFT record; when there is none, the MFT grows
-  into the space it already has (with `$MFTMirr` updated), never beyond it;
+  (with `$MFTMirr` and its bitmap updated), into new clusters if need be;
 - a file whose attributes no longer fit its one MFT record (an attribute
   list) is refused, and so is writing into a folder that has one;
 - clusters come from `$Bitmap`; deleting a file frees them, rewriting it
@@ -163,13 +177,19 @@ hibernated (`hiberfil.sys` holding an image). `$LogFile` itself is never
 written, so the volume stays one Windows mounts without replaying anything.
 Internal disks (`/hdN`) are mounted read-only anyway; this is for USB disks.
 
-Checked with Linux's ntfs-3g: a volume Buitenzorg wrote to (new files and a
-folder, a move, a rename, growth, deletions, MFT growth) passes
-`ntfsfix -n`; ntfs-3g reads every file back, writes beside them, moves and
-deletes them and removes the folder, and Buitenzorg then reads and deletes
-what ntfs-3g wrote, after which `ntfsfix -n` is still clean. **Not yet tried
-on a disk Windows itself made, nor checked with Windows' `chkdsk`** -- keep
-a backup of a disk you care about.
+**Checked by Windows** (2026-12-23, `.github/workflows/ntfs-windows.yml`):
+Windows formats three volumes with clusters of 1, 4 and 64 KiB, the kernel's
+driver makes about 2000 files and folders on each and changes and deletes
+some, and then `chkdsk` finds nothing, Windows reads every file back with the
+expected contents, and it can write and delete beside them. Earlier, Linux's
+ntfs-3g and `ntfsfix -n` agreed too. Keep a backup of a disk you care about:
+no physical disk has been tried yet.
+
+> **Versions before 2026-12-23** wrote the length of some runs of clusters
+> wrongly (128 to 255 clusters in one piece, a file of 512 KB to 1 MB on a
+> usual disk). Buitenzorg read such a file back, but Windows calls it corrupt.
+> If you copied files of that size to an NTFS stick with an older version,
+> copy them again with this one.
 
 ## For programs
 
@@ -191,9 +211,13 @@ for every disk left at boot.
 (`MILESTONE: FILESYSTEMS OK`, every smoke list). Its images are made by
 **Linux's own tools** (`mkfs.ext2`, `mkfs.ext4`, `mkfs.exfat`, `mkntfs` with
 `ntfs-3g`, `mkfs.hfsplus` with Linux's `hfsplus` driver, `mkudffs`,
-`xorriso`). `HFS` comes from `scripts/make-hfs-test-images.py`, which boots
+`xorriso`), and since 2026-12-23 **by macOS** itself: `APFS`, `APFS2` (two
+volumes and an encrypted third), `APFSCS` (case-sensitive), `HFSJ` (a journal that was not replayed),
+`MACHFS` and `MACHFSX` (HFS+ and HFSX with files compressed by `ditto` and
+`afsctool`), made on GitHub's Macs by `.github/workflows/mac-images.yml` and
+`scripts/make-mac-test-images.py`. `HFS` comes from `scripts/make-hfs-test-images.py`, which boots
 Alpine's standard ISO (its virt kernel has no `hfsplus`); `fsck_hfs` calls it
-clean. There is no HFSX image: `fsck_hfs` calls the one Linux makes corrupt. `NTFSC` is an NTFS volume with compression
+clean. `NTFSC` is an NTFS volume with compression
 on for every file. `EXT4J` is an ext4 volume copied while still mounted,
 with writeback off, so its files exist only in the journal; the test
 requires that it reads *wrong* without the replay. `UDFRW` is a CD-RW
@@ -232,11 +256,16 @@ over USB (folders, a 1 MB copy, a move, a rename, an append, a delete),
 then Linux's `fsck.exfat` reported it clean and its exFAT driver read every
 file back byte for byte.
 
+**On a PC.** `tools/fshost` compiles the kernel's file system sources for the
+development machine: `cargo run` in that folder runs the self-test above on
+the images; `fuzz IMAGE` changes random bytes and reads everything, expecting
+errors but never a panic; `ntfs-ops N` makes N random changes to an NTFS
+volume, comparing it with a model after each batch; `ls DISK` lists an image.
+
 Not done:
 
-- NTFS: splitting or merging index B-tree nodes, attribute lists, growing
-  the MFT's allocation, sparse/compressed writes, hard links;
-- APFS, HFS+ writes, decmpfs (HFS+ compression);
+- NTFS: attribute lists, sparse/compressed writes, hard links;
+- writing APFS and HFS+; encrypted APFS volumes;
 - Btrfs/XFS;
 - a UDF 2.50 disc written by another system (the metadata partition is
   tested on a converted image only).

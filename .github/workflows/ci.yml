@@ -41,6 +41,18 @@ jobs:
         working-directory: Buitenzorg/kernel
         run: cargo test -p bz-abi
 
+      # The kernel's file systems on the build machine: the self-test, random
+      # changes to an NTFS volume checked against a model, and damaged images
+      # (errors are fine, a panic is not).
+      - name: File systems on the host
+        working-directory: Buitenzorg/tools/fshost
+        run: |
+          cargo build
+          target/debug/fshost | tail -1 | cut -c1-300
+          target/debug/fshost ntfs-ops 1000 $GITHUB_RUN_NUMBER
+          for i in APFS EXT4J EXFAT HFSJ MACHFSX NTFS NTFSC UDF; do target/debug/fshost fuzz $i $GITHUB_RUN_NUMBER 40 | tail -1; done
+        shell: bash
+
       # Limine binaries (pinned + SHA-256): bzimage then also builds the
       # Limine images (x86-64 UEFI, ARM64, RISC-V).
       - name: Fetch Limine

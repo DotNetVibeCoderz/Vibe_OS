@@ -13,6 +13,23 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Disks from Macs, and NTFS folders of any size (2026-12-23)
+
+- **Fixed: NTFS files of 512 KB to 1 MB were corrupt to Windows.** Lengths in NTFS's run lists are signed, and a run of 128 to 255 clusters was written in one byte. Buitenzorg read such files back; Windows' `chkdsk` calls them corrupt. If you wrote files of that size to an NTFS disk with an earlier version, copy them again.
+- **APFS** is read (`apfs.rs`): the disks of Macs since 2017. Every volume of a container gets a mount. Clones, snapshots and compressed files read as on a Mac; encrypted volumes and the sealed system volume are not read.
+- **HFS+**: files compressed by macOS (zlib, LZVN, LZFSE) are unpacked, a resource fork is at `FILE/..namedfork/rsrc`, and the journal of a disk that was not unmounted is replayed in memory.
+- **NTFS writes** split and merge folder indexes, so a folder may hold any number of files, and the MFT grows into new clusters. Attribute lists, compressed and sparse files are still refused.
+- The test images for Mac disks come from macOS itself (`.github/workflows/mac-images.yml`), and NTFS writes are checked by Windows (`ntfs-windows.yml`): on volumes with clusters of 1, 4 and 64 KiB, about 2000 files and folders each, `chkdsk` finds nothing and every file reads back as written.
+- `tools/fshost` builds the kernel's file system code for the development machine: self-test, a fuzzer, random NTFS changes checked against a model, and listing disk images.
+- No physical Mac or NTFS disk has been tried.
+
+### RustCLR: running loops, stack traces and RISC-V floating point (2026-12-23)
+
+- **A loop is compiled while it runs** (on-stack replacement). A `Main` that computes in a loop used to stay interpreted, since it is called once; after 1,024 turns compiled code now takes the loop over. The example in Vibe_Runtime went from 6.9 to 2.2 s.
+- **`Exception.StackTrace`** has the frames of compiled methods and reads as .NET's does.
+- **RISC-V:** compiled `double` arithmetic, comparisons and conversions are instructions instead of helper calls. `CLRHOST.ELF` is built for `riscv64gc`; the kernel saves the registers of every task.
+- `CONFORM.DLL` has 1255 checks. All pass in the x86-64, ARM64 and RISC-V kernels (QEMU).
+
 ### RustCLR's JIT compiles everything, on all three architectures (2026-12-23)
 
 - **One code generator for x86-64, ARM64 and RISC-V** (Vibe_Runtime `82ea824`, clrhost pin bumped). It takes every C# method except runtime-async ones: exception handling, `float`, structs and their methods, generics, virtual and interface calls, boxes, `ref`s and allocation. ARM64 and RISC-V used to compile integers and arrays only.
@@ -21,7 +38,7 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - Fixed in RustCLR along the way, for interpreted code too: an exception passing through a `finally` that contains a `try` or `foreach` was swallowed; `throw;` could rethrow the wrong exception; an exception filter could be asked twice; any array passed `is X[]`; `Math.Max`/`Min`/`Clamp` compared `uint` and `ulong` as signed.
 - `CONFORM.DLL` now has 1188 checks. All pass in the x86-64, ARM64 and RISC-V kernels. In CI the managed part of the self-test boot dropped from 100 to 63 s on x86-64, from 146 to 110 s on ARM64 and from 200 to 144 s on RISC-V.
 - Compiled code may use 8 MiB of the main thread's 16 MiB stack (was 1 MiB).
-- Known gaps: compiled methods are missing from `Exception.StackTrace`, and a method that is already running is not swapped for its compiled version. ARM64 and RISC-V were tested under QEMU, not on hardware.
+- ARM64 and RISC-V were tested under QEMU, not on hardware.
 
 ### Zig programs and a language benchmark (2026-12-21)
 

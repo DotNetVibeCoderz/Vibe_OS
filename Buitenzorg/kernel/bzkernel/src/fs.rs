@@ -1,11 +1,11 @@
 //! Filesystems behind the VFS: one trait every driver implements, the
 //! partition scan (MBR / GPT) and the probe that picks a driver.
 //!
-//! Drivers: FAT12/16/32 with VFAT long names (`fat.rs`, read-write,
-//! journaled), exFAT (`exfat.rs`, read-write), ext2/3/4 (`ext4.rs`,
-//! read-only), NTFS (`ntfs.rs`, read-only) and ISO 9660 with Joliet
-//! (`iso9660.rs`, read-only). Every call gets the block device, so a driver
-//! holds no device of its own.
+//! Read and written: FAT12/16/32 with VFAT long names (`fat.rs`, journaled),
+//! exFAT (`exfat.rs`), ext2/3/4 (`ext4.rs`, `ext4_write.rs`) and NTFS
+//! (`ntfs.rs`, `ntfs_write.rs`, `ntfs_index.rs`). Read: HFS+ (`hfsplus.rs`),
+//! APFS (`apfs.rs`), UDF (`udf.rs`) and ISO 9660 with Joliet (`iso9660.rs`).
+//! Every call gets the block device, so a driver holds no device of its own.
 //!
 //! A disk with several filesystems (a Windows laptop's EFI + NTFS
 //! partitions) is shared between its mounts through [`Slice`]s.
@@ -1188,7 +1188,7 @@ pub fn self_test() -> Result<String, &'static str> {
         return Err("unmounting the disk left a partition mounted");
     }
     Ok(alloc::format!(
-        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT, ext2 and ext4 writes survive a remount without leaking (a journal needing recovery refuses them); NTFS rewrites existing files in place (index sizes too) and refuses new names, growth and a dirty volume; a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3",
+        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT, ext2 and ext4 writes survive a remount without leaking (a journal needing recovery refuses them); NTFS writes files and folders of any size, splitting and merging the index, and refuses a dirty volume; a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3",
         done.join(", ")
     ))
 }

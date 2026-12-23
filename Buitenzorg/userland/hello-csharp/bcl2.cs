@@ -401,8 +401,12 @@ unsafe class Bcl2Demo
             timer.Start();
             ok &= BzDebug.Assert(timer.Enabled, "timer enabled");
 
+            // give up after a time, not after a number of polls: a fast machine
+            // makes millions of them in a tick
+            BzTimer limit = new BzTimer(200);
+            limit.Start();
             int fired = 0;
-            for (int i = 0; i < 2000000 && fired < 2; i++)
+            while (fired < 2 && !limit.Poll())
                 if (timer.Poll()) fired++;
             ok &= BzDebug.Assert(fired == 2, "timer fired twice");
             ok &= BzDebug.Assert(timer.Count == 2, "timer count");
@@ -410,7 +414,8 @@ unsafe class Bcl2Demo
             timer.AutoReset = false;
             timer.Start();
             int once = 0;
-            for (int i = 0; i < 2000000 && once < 1; i++)
+            limit.Start();
+            while (once < 1 && !limit.Poll())
                 if (timer.Poll()) once++;
             ok &= BzDebug.Assert(once == 1 && !timer.Enabled, "timer one-shot stops");
             Num("BCL2: timer fires=", fired + once);
