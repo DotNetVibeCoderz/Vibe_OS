@@ -4,10 +4,10 @@ param([int[]]$Seeds = @(1, 2, 3), [string]$Tool = "$PSScriptRoot/target/debug/fs
 $ErrorActionPreference = 'Stop'
 $failed = 0
 
-function DiskPart([string[]]$Lines) {
+function Invoke-DiskScript([string[]]$Lines) {
     $file = New-TemporaryFile
     $Lines | Set-Content $file
-    $out = diskpart /s $file
+    $out = diskpart.exe /s $file
     if ($LASTEXITCODE) { $out; throw "diskpart failed" }
 }
 
@@ -16,7 +16,7 @@ foreach ($seed in $Seeds) {
     if (Test-Path $vhd) { Remove-Item $vhd }
     # clusters of 4 KiB, then of 64 KiB (larger than an index block), then 1 KiB
     $unit = @(4096, 65536, 1024)[($seed - 1) % 3]
-    DiskPart "create vdisk file=`"$vhd`" maximum=256 type=fixed", "attach vdisk", "create partition primary", "format fs=ntfs quick label=BZWIN unit=$unit", "assign letter=T"
+    Invoke-DiskScript "create vdisk file=`"$vhd`" maximum=256 type=fixed", "attach vdisk", "create partition primary", "format fs=ntfs quick label=BZWIN unit=$unit", "assign letter=T"
     # folders as Windows makes them, with DOS names next to the long ones
     fsutil 8dot3name set T: 0 | Out-Null
     foreach ($n in 40, 1500) {
@@ -25,15 +25,15 @@ foreach ($seed in $Seeds) {
     }
     New-Item -ItemType Directory "T:\Tetap" | Out-Null
     [IO.File]::WriteAllText("T:\Tetap\asal.txt", "tetap ada`n")
-    DiskPart "select vdisk file=`"$vhd`"", "detach vdisk"
+    Invoke-DiskScript "select vdisk file=`"$vhd`"", "detach vdisk"
 
     & $Tool ntfs-fill $vhd $seed
     if ($LASTEXITCODE) { $failed++; Write-Host "::error::seed ${seed}: the driver failed"; continue }
 
-    DiskPart "select vdisk file=`"$vhd`"", "attach vdisk"
+    Invoke-DiskScript "select vdisk file=`"$vhd`"", "attach vdisk"
     Start-Sleep 3
     $letter = (Get-Volume -FileSystemLabel BZWIN).DriveLetter
-    if (-not $letter) { DiskPart "select vdisk file=`"$vhd`"", "select partition 1", "assign letter=T"; $letter = 'T' }
+    if (-not $letter) { Invoke-DiskScript "select vdisk file=`"$vhd`"", "select partition 1", "assign letter=T"; $letter = 'T' }
     # read-only: 0 = nothing wrong
     $out = chkdsk "${letter}:"
     $code = $LASTEXITCODE
@@ -60,7 +60,7 @@ public static uint Of(byte[] d) { uint c = ~0u; foreach (byte b in d) { c ^= b; 
     Remove-Item -Recurse -Force "${root}Acak B"
     $out = chkdsk "${letter}:"
     if ($LASTEXITCODE) { $failed++; $out | Write-Host; Write-Host "::error::seed ${seed}: chkdsk is not satisfied after Windows wrote" }
-    DiskPart "select vdisk file=`"$vhd`"", "detach vdisk"
+    Invoke-DiskScript "select vdisk file=`"$vhd`"", "detach vdisk"
     Remove-Item $vhd
 }
 if ($failed) { throw "$failed failures" }

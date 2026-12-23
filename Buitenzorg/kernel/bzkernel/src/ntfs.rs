@@ -388,7 +388,7 @@ impl Ntfs {
 
     /// The bytes of a resident or non-resident attribute.
     fn attr_bytes(&self, dev: &mut dyn BlockDevice, a: &Attr, offset: u64, len: u64) -> Result<Vec<u8>, &'static str> {
-        let end = (offset + len).min(a.size);
+        let end = offset.saturating_add(len).min(a.size);
         if offset >= end {
             return Ok(Vec::new());
         }
