@@ -135,8 +135,8 @@ fn open(path: &str, write: bool) -> Vec<(Box<dyn BlockDevice>, Box<dyn FileSyste
 }
 
 /// Every file and folder: `d path` or `f size crc path`, sorted.
-fn tree(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, at: &str, out: &mut Vec<String>) -> Result<(), &'static str> {
-    for e in fs.list(dev, at)? {
+fn tree(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, at: &str, out: &mut Vec<String>) -> Result<(), String> {
+    for e in fs.list(dev, at).map_err(|e| format!("{at}/: {e}"))? {
         let path = if at.is_empty() { e.name.clone() } else { format!("{at}/{}", e.name) };
         if path == "System Volume Information" || path.starts_with("$RECYCLE") {
             continue;
@@ -145,7 +145,7 @@ fn tree(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, at: &str, out: &mut Vec<
             out.push(format!("d {path}"));
             tree(fs, dev, &path, out)?;
         } else {
-            let data = fs.read_file(dev, &path)?;
+            let data = fs.read_file(dev, &path).map_err(|e| format!("{path}: {e}"))?;
             out.push(format!("f {} {:08x} {path}", data.len(), deploy::crc32(&data)));
         }
     }
@@ -267,11 +267,14 @@ fn main() {
         }
         Some("ntfs-fill") => {
             LOUD.store(false, std::sync::atomic::Ordering::Relaxed);
-            let (mut dev, fs) = open(&args[1], true).into_iter().find(|v| v.1.kind_name() == "NTFS").expect("an NTFS volume");
+            let (mut dev, _) = open(&args[1], true).into_iter().find(|v| v.1.kind_name() == "NTFS").expect("an NTFS volume");
             if let Err(e) = ntfs_ops(dev.as_mut(), 6000, number(2, 1), 50) {
                 std::println!("FAILED: {e}");
                 std::process::exit(1);
             }
+            // Opened after that: $MFT has grown, and only the object that made
+            // it grow knows where it is now.
+            let fs = ntfs::Ntfs::open(dev.as_mut(), 0).expect("the volume again");
             // In folders Windows made: half of their files go, and new ones
             // come between the rest.
             for folder in fs.list(dev.as_mut(), "").expect("the root").into_iter().filter(|e| e.is_dir && e.name.starts_with("Windows")) {
@@ -289,7 +292,7 @@ fn main() {
                 std::println!("{dir}: (names, blocks, levels) {:?}", ntfs::Ntfs::open(dev.as_mut(), 0).and_then(|n| n.verify_index(dev.as_mut(), &dir)).expect("in order"));
             }
             let mut out = Vec::new();
-            tree(fs.as_ref(), dev.as_mut(), "", &mut out).expect("a tree that can be read");
+            tree(&fs, dev.as_mut(), "", &mut out).expect("a tree that can be read");
             out.sort();
             std::fs::write(format!("{}.txt", args[1]), out.join("\n") + "\n").expect("the list");
             std::println!("{} files and folders", out.len());
