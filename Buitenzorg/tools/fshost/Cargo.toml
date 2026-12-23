@@ -1,0 +1,16 @@
+[package]
+name = "fshost"
+version = "0.1.0"
+edition = "2021"
+description = "The kernel's file systems on the development machine: self-test, fuzzing, and disk images"
+
+[dependencies]
+spin = "0.9"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+unicode-normalization = { version = "0.1", default-features = false }
+
+[profile.dev]
+# overflow checks stay on: the fuzzer wants them
+opt-level = 2
+
+[workspace]

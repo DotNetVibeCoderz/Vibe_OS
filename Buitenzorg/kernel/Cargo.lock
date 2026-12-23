@@ -203,6 +203,7 @@ dependencies = [
  "ed25519-dalek",
  "hmac",
  "linked_list_allocator",
+ "miniz_oxide",
  "noto-sans-mono-bitmap",
  "p256",
  "pbkdf2",

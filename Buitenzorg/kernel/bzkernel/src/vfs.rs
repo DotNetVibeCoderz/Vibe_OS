@@ -30,7 +30,7 @@ pub fn mount(name: &str, mut device: Box<dyn BlockDevice>, read_only: bool) -> R
     Ok(())
 }
 
-fn attach(name: &str, device: Box<dyn BlockDevice>, volume: Box<dyn FileSystem>, read_only: bool) {
+pub(crate) fn attach(name: &str, device: Box<dyn BlockDevice>, volume: Box<dyn FileSystem>, read_only: bool) {
     let read_only = read_only || !volume.writable();
     crate::println!(
         "[vfs] mounted /{} ({}, {}{}{}) on {}",

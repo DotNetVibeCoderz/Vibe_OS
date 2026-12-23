@@ -1,0 +1,26 @@
+# What the kernel's NTFS driver writes, judged by Windows: a volume that
+# Windows formatted and filled is changed by the driver (Buitenzorg/tools/fshost,
+# the kernel's own sources), then chkdsk has to find nothing wrong with it, and
+# Windows has to read the same files.
+name: NTFS writes checked by Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - Buitenzorg/kernel/bzkernel/src/ntfs*.rs
+      - Buitenzorg/tools/fshost/**
+      - .github/workflows/ntfs-windows.yml
+
+jobs:
+  chkdsk:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the tool
+        working-directory: Buitenzorg/tools/fshost
+        run: cargo build
+      - name: Change a volume and let chkdsk look
+        shell: pwsh
+        run: ./Buitenzorg/tools/fshost/chkdsk.ps1

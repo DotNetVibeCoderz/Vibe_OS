@@ -1,0 +1,299 @@
+//! The kernel's file systems, compiled for the development machine from the
+//! kernel's own sources (kernel/bzkernel/src), so that a change to a driver is
+//! tested in a second instead of a boot, and a damaged disk that would stop
+//! the kernel is found here.
+//!
+//!     cargo run                         the self-test of fs.rs
+//!     cargo run fuzz IMAGE [FROM N]     N damaged copies of a test image
+//!     cargo run ntfs-ops N [SEED]       N random operations on NTFS folders
+//!     cargo run ls DISK [PATH ...]      a disk image: what is on it
+//!     cargo run ntfs-fill DISK SEED     change the NTFS volume on a disk image,
+//!                                       and print what is on it then
+//!
+//! IMAGE is one of kernel/bzkernel/testdata/fs, without its extension; DISK is
+//! any file with the bytes of a disk (a fixed .vhd too).
+#![allow(dead_code)]
+
+extern crate alloc;
+
+macro_rules! say {
+    ($($t:tt)*) => { if crate::LOUD.load(std::sync::atomic::Ordering::Relaxed) { std::println!($($t)*) } };
+}
+pub(crate) use say as println;
+
+pub static LOUD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+#[path = "../../../kernel/bzkernel/src/apfs.rs"]
+mod apfs;
+#[path = "../../../kernel/bzkernel/src/decmpfs.rs"]
+mod decmpfs;
+#[path = "../../../kernel/bzkernel/src/driver.rs"]
+mod driver;
+#[path = "../../../kernel/bzkernel/src/exfat.rs"]
+mod exfat;
+#[path = "../../../kernel/bzkernel/src/ext4.rs"]
+mod ext4;
+#[path = "../../../kernel/bzkernel/src/fat.rs"]
+mod fat;
+#[path = "../../../kernel/bzkernel/src/fs.rs"]
+mod fs;
+#[path = "../../../kernel/bzkernel/src/hfsplus.rs"]
+mod hfsplus;
+#[path = "../../../kernel/bzkernel/src/iso9660.rs"]
+mod iso9660;
+#[path = "../../../kernel/bzkernel/src/journal.rs"]
+mod journal;
+#[path = "../../../kernel/bzkernel/src/ntfs.rs"]
+mod ntfs;
+#[path = "../../../kernel/bzkernel/src/ramdisk.rs"]
+mod ramdisk;
+#[path = "../../../kernel/bzkernel/src/udf.rs"]
+mod udf;
+#[path = "../../../kernel/bzkernel/src/vfs.rs"]
+mod vfs;
+
+// what they need from the rest of the kernel
+mod clock {
+    pub fn utc_unix() -> i64 {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+    }
+    pub fn now() -> (u16, u8, u8, u8, u8, u8) {
+        (2026, 12, 23, 9, 0, 0)
+    }
+}
+mod iface {
+    pub const USB_DISK: u32 = 1;
+    pub fn enabled(_: u32) -> bool {
+        true
+    }
+}
+mod deploy {
+    pub fn crc32(data: &[u8]) -> u32 {
+        !data.iter().fold(!0u32, |c, &b| (0..8).fold(c ^ b as u32, |c, _| if c & 1 != 0 { c >> 1 ^ 0xEDB8_8320 } else { c >> 1 }))
+    }
+}
+
+mod fuzz;
+
+use driver::{BlockDevice, SECTOR_SIZE};
+use fs::FileSystem;
+use std::collections::BTreeMap;
+use std::io::{Read, Seek, SeekFrom, Write};
+
+/// A test image as the kernel finds it in /disk/FSTEST (bzimage inflates it).
+pub fn image(name: &str) -> Vec<u8> {
+    let p = format!("{}/../../kernel/bzkernel/testdata/fs/{name}.SPZ", env!("CARGO_MANIFEST_DIR"));
+    let packed = std::fs::read(&p).unwrap_or_else(|e| panic!("{p}: {e}"));
+    miniz_oxide::inflate::decompress_to_vec_zlib(&packed).expect("a test image")
+}
+
+/// Stands for /disk: only the test images.
+struct TestImages;
+
+impl FileSystem for TestImages {
+    fn kind_name(&self) -> &'static str {
+        "test images"
+    }
+    fn list(&self, _: &mut dyn BlockDevice, _: &str) -> Result<Vec<fat::DirEntry>, &'static str> {
+        Err("not listed")
+    }
+    fn stat(&self, _: &mut dyn BlockDevice, path: &str) -> Result<fat::DirEntry, &'static str> {
+        let size = image(path.trim_start_matches("FSTEST/").trim_end_matches(".SPI")).len() as u64;
+        Ok(fat::DirEntry { name: path.into(), is_dir: false, size, cluster: 0, date: 0, time: 0 })
+    }
+    fn read_range(&self, _: &mut dyn BlockDevice, path: &str, offset: u64, len: usize) -> Result<Vec<u8>, &'static str> {
+        let all = image(path.trim_start_matches("FSTEST/").trim_end_matches(".SPI"));
+        Ok(all[(offset as usize).min(all.len())..(offset as usize + len).min(all.len())].to_vec())
+    }
+}
+
+/// A file with the bytes of a disk.
+struct ImageFile(std::fs::File, u64);
+
+impl BlockDevice for ImageFile {
+    fn name(&self) -> String {
+        "image".into()
+    }
+    fn sector_count(&self) -> u64 {
+        self.1
+    }
+    fn read_sector(&mut self, lba: u64, buf: &mut [u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        self.read_sectors(lba, buf)
+    }
+    fn read_sectors(&mut self, lba: u64, buf: &mut [u8]) -> Result<(), &'static str> {
+        self.0.seek(SeekFrom::Start(lba * SECTOR_SIZE as u64)).and_then(|_| self.0.read_exact(buf)).map_err(|_| "cannot read the image")
+    }
+    fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        self.0.seek(SeekFrom::Start(lba * SECTOR_SIZE as u64)).and_then(|_| self.0.write_all(buf)).map_err(|_| "cannot write the image")
+    }
+}
+
+fn open(path: &str, write: bool) -> Vec<(Box<dyn BlockDevice>, Box<dyn FileSystem>)> {
+    let f = std::fs::OpenOptions::new().read(true).write(write).open(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let sectors = f.metadata().expect("its size").len() / SECTOR_SIZE as u64;
+    fs::split(Box::new(ImageFile(f, sectors)))
+}
+
+/// Every file and folder: `d path` or `f size crc path`, sorted.
+fn tree(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, at: &str, out: &mut Vec<String>) -> Result<(), &'static str> {
+    for e in fs.list(dev, at)? {
+        let path = if at.is_empty() { e.name.clone() } else { format!("{at}/{}", e.name) };
+        if path == "System Volume Information" || path.starts_with("$RECYCLE") {
+            continue;
+        }
+        if e.is_dir {
+            out.push(format!("d {path}"));
+            tree(fs, dev, &path, out)?;
+        } else {
+            let data = fs.read_file(dev, &path)?;
+            out.push(format!("f {} {:08x} {path}", data.len(), deploy::crc32(&data)));
+        }
+    }
+    Ok(())
+}
+
+/// Numbers that look random and are the same every time.
+pub struct Dice(u64);
+
+impl Dice {
+    pub fn new(seed: u64) -> Dice {
+        Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+    pub fn below(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 11) as usize % n
+    }
+}
+
+/// `n` operations in a few folders, each checked against a list of what should
+/// be there and, after each, the index of its folder.
+fn ntfs_ops(dev: &mut dyn BlockDevice, n: usize, seed: u64, check: usize) -> Result<(), String> {
+    let fs = ntfs::Ntfs::open(dev, 0)?;
+    let mut dice = Dice::new(seed);
+    let folders = ["Acak A", "Acak B", "Acak B/Dalam"];
+    for f in folders {
+        fs.mkdir(dev, f)?;
+    }
+    let mut there: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    for k in 0..n {
+        let folder = folders[dice.below(folders.len())];
+        // phases that mostly fill and phases that mostly empty
+        let filling = k / (n / 6).max(1) % 3 != 2;
+        let what = dice.below(10);
+        let name = {
+            let i = dice.below(4000);
+            format!("{folder}/{}{i}{}", ["n", "Nama ", "\u{e9}clair ", "zz_"][i % 4], ".panjang sekali".repeat(i % 14))
+        };
+        let some = |dice: &mut Dice, there: &BTreeMap<String, Vec<u8>>| there.keys().nth(dice.below(there.len().max(1))).cloned();
+        let touched = if what < if filling { 7 } else { 2 } {
+            let size = [3usize, 40, 700, 5000][dice.below(4)];
+            let data: Vec<u8> = (0..size).map(|i| (i * 7 + k) as u8).collect();
+            fs.write_file(dev, &name, &data).map_err(|e| format!("operation {k}, write {name}: {e}"))?;
+            there.insert(name.clone(), data);
+            name
+        } else if what == 9 {
+            let Some(from) = some(&mut dice, &there) else { continue };
+            let r = fs.rename(dev, &from, &name);
+            if there.contains_key(&name) && name != from {
+                if r.is_ok() {
+                    return Err(format!("operation {k}: {from} replaced {name}"));
+                }
+            } else {
+                r.map_err(|e| format!("operation {k}, rename {from} to {name}: {e}"))?;
+                let data = there.remove(&from).expect("it is there");
+                there.insert(name.clone(), data);
+            }
+            let other = from.rsplit_once('/').expect("in a folder").0;
+            fs.verify_index(dev, other).map_err(|e| format!("operation {k}, {other}: {e}"))?;
+            name
+        } else {
+            let Some(old) = some(&mut dice, &there) else { continue };
+            fs.delete_file(dev, &old).map_err(|e| format!("operation {k}, delete {old}: {e}"))?;
+            there.remove(&old);
+            old
+        };
+        if k % check == 0 {
+            let folder = touched.rsplit_once('/').expect("in a folder").0;
+            let (names, _, _) = fs.verify_index(dev, folder).map_err(|e| format!("operation {k}, {folder}: {e}"))?;
+            let wanted = there.keys().filter(|p| p.rsplit_once('/').is_some_and(|x| x.0 == folder)).count() + (folder == "Acak B") as usize;
+            if names != wanted {
+                return Err(format!("operation {k}: {folder} has {names} names, not {wanted}"));
+            }
+        }
+    }
+    let again = ntfs::Ntfs::open(dev, 0)?;
+    for (path, data) in &there {
+        if again.read_file(dev, path)? != *data {
+            return Err(format!("{path} reads wrong"));
+        }
+    }
+    let shape: Vec<_> = folders.iter().map(|f| again.verify_index(dev, f)).collect::<Result<_, _>>()?;
+    std::println!("seed {seed}: {n} operations, {} files at the end; (names, blocks, levels) {shape:?}", there.len());
+    Ok(())
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let number = |i: usize, or: u64| args.get(i).map_or(or, |a| a.parse().expect("a number"));
+    match args.first().map(String::as_str) {
+        None => {
+            vfs::attach("disk", Box::new(ramdisk::RamDisk::new("host", 1)), Box::new(TestImages), true);
+            let t = std::time::Instant::now();
+            let r = fs::self_test();
+            std::println!("{r:?} in {:?}", t.elapsed());
+            std::process::exit(r.is_err() as i32);
+        }
+        Some("fuzz") => std::process::exit(fuzz::run(&args[1], number(2, 1), number(3, 300)) as i32),
+        Some("ntfs-ops") => {
+            LOUD.store(false, std::sync::atomic::Ordering::Relaxed);
+            let mut dev = ramdisk::RamDisk::from_sparse("ntfs", &image("NTFS")).expect("the image");
+            if let Err(e) = ntfs_ops(&mut dev, number(1, 2000) as usize, number(2, 1), 1) {
+                std::println!("FAILED: {e}");
+                std::process::exit(1);
+            }
+        }
+        Some("ls") => {
+            for (mut dev, fs) in open(&args[1], false) {
+                std::println!("{} \"{}\"", fs.kind_name(), fs.label().unwrap_or_default());
+                for path in args.get(2..).filter(|p| !p.is_empty()).unwrap_or(&[String::new()]) {
+                    match fs.list(dev.as_mut(), path) {
+                        Ok(l) => l.iter().for_each(|e| std::println!("{:>12} {}{}", e.size, e.name, if e.is_dir { "/" } else { "" })),
+                        Err(_) => std::println!("{path}: {:?} bytes", fs.read_file(dev.as_mut(), path).map(|b| b.len())),
+                    }
+                }
+            }
+        }
+        Some("ntfs-fill") => {
+            LOUD.store(false, std::sync::atomic::Ordering::Relaxed);
+            let (mut dev, fs) = open(&args[1], true).into_iter().find(|v| v.1.kind_name() == "NTFS").expect("an NTFS volume");
+            if let Err(e) = ntfs_ops(dev.as_mut(), 6000, number(2, 1), 50) {
+                std::println!("FAILED: {e}");
+                std::process::exit(1);
+            }
+            // In folders Windows made: half of their files go, and new ones
+            // come between the rest.
+            for folder in fs.list(dev.as_mut(), "").expect("the root").into_iter().filter(|e| e.is_dir && e.name.starts_with("Windows")) {
+                let dir = folder.name;
+                let mut dice = Dice::new(number(2, 1) + 77);
+                for e in fs.list(dev.as_mut(), &dir).expect("a folder") {
+                    let path = format!("{dir}/{}", e.name);
+                    match dice.below(4) {
+                        0 | 1 => fs.delete_file(dev.as_mut(), &path),
+                        2 => fs.rename(dev.as_mut(), &path, &format!("{dir}/dari Buitenzorg {}", e.name)),
+                        _ => fs.write_file(dev.as_mut(), &format!("{path} baru"), b"baru\n"),
+                    }
+                    .unwrap_or_else(|e| panic!("{path}: {e}"));
+                }
+                std::println!("{dir}: (names, blocks, levels) {:?}", ntfs::Ntfs::open(dev.as_mut(), 0).and_then(|n| n.verify_index(dev.as_mut(), &dir)).expect("in order"));
+            }
+            let mut out = Vec::new();
+            tree(fs.as_ref(), dev.as_mut(), "", &mut out).expect("a tree that can be read");
+            out.sort();
+            std::fs::write(format!("{}.txt", args[1]), out.join("\n") + "\n").expect("the list");
+            std::println!("{} files and folders", out.len());
+        }
+        Some(other) => panic!("{other}? See the top of src/main.rs"),
+    }
+}

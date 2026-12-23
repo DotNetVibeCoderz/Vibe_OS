@@ -1,15 +1,12 @@
 //! NTFS writes: files are created, rewritten, grown, deleted and renamed or
 //! moved, folders made and removed -- within limits that keep NTFS's own
-//! structures in the shapes they already have:
+//! structures simple:
 //!
-//! - **No B-tree splits.** A new index entry goes into the node a B-tree
-//!   search for it ends in (the folder's $INDEX_ROOT, which may grow inside
-//!   its MFT record, or an INDX block with room left); a full node refuses
-//!   the write. An entry is removed only from a leaf, and only when that does
-//!   not empty a non-root block (both would need the tree rebalanced).
-//! - **No MFT growth, no attribute lists.** A new file takes a free record of
-//!   the existing $MFT (from record 64 up, as ntfs-3g does); a file whose
-//!   attributes would no longer fit its one record is refused.
+//! - Folders of any size: their index is a B-tree whose nodes split and merge
+//!   (`ntfs_index.rs`, since 2026-12-23).
+//! - **No attribute lists.** A new file takes a free record of the $MFT (from
+//!   record 64 up, as ntfs-3g does), which grows when there is none; a file or
+//!   folder whose attributes would no longer fit its one record is refused.
 //! - Clusters come from $Bitmap (one run when there is one, else up to 64);
 //!   a rewrite never shrinks a file's allocation, a deletion frees it. No
 //!   sparse, compressed or encrypted streams, no hard links (deleting or
@@ -30,6 +27,10 @@ use core::cmp::Ordering;
 
 use super::*;
 
+#[path = "ntfs_index.rs"]
+mod index;
+use index::Index;
+
 const ATTR_VOLUME_INFO: u32 = 0x70;
 const ATTR_SECURITY: u32 = 0x50;
 const ATTR_BITMAP: u32 = 0xB0;
@@ -39,7 +40,6 @@ const FIRST_USER_RECORD: u64 = 24;
 const FIRST_NEW_RECORD: u64 = 64;
 const MAX_RUNS: usize = 64;
 const I30: [u16; 4] = [0x24, 0x49, 0x33, 0x30];
-const SPLIT: &str = "NTFS: the folder's index node is full (splitting the B-tree is not supported)";
 
 fn nt_now() -> u64 {
     ((crate::clock::utc_unix() + 11_644_473_600).max(0) as u64) * 10_000_000
@@ -206,22 +206,37 @@ fn encode_runs(runs: &[(u64, u64)]) -> Vec<u8> {
 }
 
 /// A non-resident attribute over `runs`.
-fn nonres_attr(kind: u32, runs: &[(u64, u64)], cluster: u64, size: u64) -> Vec<u8> {
+fn nonres_attr(kind: u32, name: &[u16], runs: &[(u64, u64)], cluster: u64, size: u64) -> Vec<u8> {
     let mp = encode_runs(runs);
-    let len = align8(64 + mp.len());
+    let at = align8(64 + name.len() * 2);
+    let len = align8(at + mp.len());
     let clusters: u64 = runs.iter().map(|r| r.1).sum();
     let mut a = vec![0u8; len];
     put32(&mut a, 0, kind);
     put32(&mut a, 4, len as u32);
     a[8] = 1;
+    a[9] = name.len() as u8;
     put16(&mut a, 10, 64);
+    for (i, &u) in name.iter().enumerate() {
+        put16(&mut a, 64 + i * 2, u);
+    }
     put64(&mut a, 24, clusters.saturating_sub(1));
-    put16(&mut a, 32, 64);
+    put16(&mut a, 32, at as u16);
     put64(&mut a, 40, clusters * cluster);
     put64(&mut a, 48, size);
     put64(&mut a, 56, size);
-    a[64..64 + mp.len()].copy_from_slice(&mp);
+    a[at..at + mp.len()].copy_from_slice(&mp);
     a
+}
+
+/// Adds clusters to the end of a run list.
+fn join(runs: &mut Vec<(u64, u64)>, more: &[(u64, u64)]) {
+    for &(at, n) in more {
+        match runs.last_mut() {
+            Some(last) if last.0 + last.1 == at => last.1 += n,
+            _ => runs.push((at, n)),
+        }
+    }
 }
 
 /// Absolute (vcn, lcn, clusters) runs from (lcn, clusters) pieces.
@@ -329,14 +344,6 @@ fn node_ents(node: &[u8]) -> Result<Vec<Ent>, &'static str> {
         pos += len;
     }
     Err("NTFS: an index node has no end entry")
-}
-
-/// Where an index node lives: the folder's $INDEX_ROOT or an INDX block
-/// (byte offset in $INDEX_ALLOCATION).
-#[derive(Clone, Copy, PartialEq)]
-enum At {
-    Root,
-    Block(u64),
 }
 
 /// A folder's index as read for one change.
@@ -479,7 +486,7 @@ impl Ntfs {
     fn write_record(&self, dev: &mut dyn BlockDevice, n: u64, rec: &[u8]) -> Result<(), &'static str> {
         let mut raw = rec.to_vec();
         unfixup(&mut raw);
-        self.write_runs(dev, &self.mft_runs, n * self.record_size, &raw)
+        self.write_runs(dev, &self.mft_runs(), n * self.record_size, &raw)
     }
 
     /// The fixed-up base record of `n` for a change, or why not.
@@ -598,7 +605,7 @@ impl Ntfs {
     }
 
     /// A free MFT record (marked used in $MFT's bitmap) and its sequence
-    /// number; the MFT grows into the space it already has when it is full.
+    /// number; the MFT grows when it is full.
     fn alloc_record(&self, dev: &mut dyn BlockDevice) -> Result<(u64, u16), &'static str> {
         let mut b = self.bits(dev, 0, ATTR_BITMAP)?;
         let mut records = self.mft_records(dev)?;
@@ -606,12 +613,13 @@ impl Ntfs {
             Some(n) => n,
             None => {
                 let old = records;
-                records = self.grow_mft(dev, b.size * 8)?;
+                records = self.grow_mft(dev)?;
+                b = self.bits(dev, 0, ATTR_BITMAP)?;
                 (old.max(FIRST_NEW_RECORD)..records).find(|&i| !b.get(i)).ok_or("NTFS: the MFT is full")?
             }
         };
         // the sequence number the slot already has (0 if never formatted)
-        let mut raw = self.read_runs(dev, &self.mft_runs, n * self.record_size, self.record_size)?;
+        let mut raw = self.read_runs(dev, &self.mft_runs(), n * self.record_size, self.record_size)?;
         let seq = if Self::fixup(&mut raw, b"FILE").is_ok() {
             if le16(&raw, 22) & 1 != 0 {
                 return Err("NTFS: $MFT's bitmap and its records disagree");
@@ -632,41 +640,80 @@ impl Ntfs {
         Ok(data.size.min(data.init) / self.record_size)
     }
 
-    /// Let $MFT's data take up to 16 more records of the clusters it already
-    /// owns (formatted as free records), updating $MFTMirr; the new count.
-    /// Growing the MFT's allocation itself is not done.
-    fn grow_mft(&self, dev: &mut dyn BlockDevice, bitmap_bits: u64) -> Result<u64, &'static str> {
+    /// More records for $MFT, formatted as free ones: 16 of the space it
+    /// already owns, or if it has none left, of new clusters (64 at once). Its
+    /// bitmap grows with it, and $MFTMirr follows. Returns the new count.
+    fn grow_mft(&self, dev: &mut dyn BlockDevice) -> Result<u64, &'static str> {
+        const FULL: &str = "NTFS: the MFT is full, and its own record has no room to say where more of it is";
         let rs = self.record_size;
         let mut rec = self.record(dev, 0)?;
         if find_attr(&rec, ATTR_LIST).is_some() {
             return Err("NTFS: the MFT is full ($MFT has an attribute list)");
         }
-        let (pos, _) = find_attr(&rec, ATTR_DATA).ok_or("NTFS: $MFT has no data")?;
-        if rec[pos + 8] == 0 {
-            return Err("NTFS: bad $MFT");
-        }
+        let extent = |rec: &[u8], kind: u32| -> Result<(usize, usize, Vec<(u64, u64)>), &'static str> {
+            let (pos, len) = find_attr(rec, kind).filter(|&(p, _)| rec[p + 8] != 0).ok_or("NTFS: bad $MFT")?;
+            let runs = decode_runs(&rec[pos + le16(rec, pos + 32) as usize..pos + len], 0);
+            let runs = runs.iter().map(|r| r.1.map(|l| (l, r.2))).collect::<Option<_>>().ok_or("NTFS: bad $MFT")?;
+            Ok((pos, len, runs))
+        };
+        let (pos, len, mut data) = extent(&rec, ATTR_DATA)?;
         let records = le64(&rec, pos + 48).min(le64(&rec, pos + 56)) / rs;
-        let max = (le64(&rec, pos + 40) / rs).min(bitmap_bits);
-        if max <= records {
-            return Err("NTFS: the MFT is full (growing its allocation is not supported)");
+        let mut added = Vec::new();
+        let undo = |me: &Self, dev: &mut dyn BlockDevice, added: &[(u64, u64)], e| me.free_clusters(dev, added).and(Err(e));
+        if le64(&rec, pos + 40) / rs <= records {
+            let more = self.alloc_clusters(dev, (64 * rs).div_ceil(self.cluster))?;
+            added.extend_from_slice(&more);
+            join(&mut data, &more);
+            let a = nonres_attr(ATTR_DATA, &[], &data, self.cluster, records * rs);
+            rec = match splice(&rec, pos, len, &a, rs as usize) {
+                Ok(r) => r,
+                Err(_) => return undo(self, dev, &added, FULL),
+            };
         }
-        let new = (records + 16).min(max);
+        let (pos, _, _) = extent(&rec, ATTR_DATA)?;
+        let mut new = (records + 16).min(le64(&rec, pos + 40) / rs);
+        // a bit for each
+        let (mpos, mlen, mut map) = extent(&rec, ATTR_BITMAP)?;
+        let size = le64(&rec, mpos + 48);
+        if new > size * 8 {
+            let bigger = new.div_ceil(64) * 8;
+            if bigger > le64(&rec, mpos + 40) {
+                match self.alloc_clusters(dev, 1) {
+                    Ok(more) => {
+                        added.extend_from_slice(&more);
+                        join(&mut map, &more);
+                    }
+                    Err(e) => return undo(self, dev, &added, e),
+                }
+            }
+            let a = nonres_attr(ATTR_BITMAP, &[], &map, self.cluster, bigger);
+            rec = match splice(&rec, mpos, mlen, &a, rs as usize) {
+                Ok(r) => r,
+                Err(_) => return undo(self, dev, &added, FULL),
+            };
+            self.write_runs(dev, &absolute(&map), size, &vec![0u8; (bigger - size) as usize])?;
+            new = new.min(bigger * 8);
+        }
+        *self.mft_runs.lock() = absolute(&data);
         for i in records..new {
             let mut blank = self.new_record(i, 1, false, &[])?;
             put16(&mut blank, 22, 0);
             self.write_record(dev, i, &blank)?;
         }
+        let (pos, _, _) = extent(&rec, ATTR_DATA)?;
         put64(&mut rec, pos + 48, new * rs);
         put64(&mut rec, pos + 56, new * rs);
         let mut raw = rec;
         unfixup(&mut raw);
-        self.write_runs(dev, &self.mft_runs, 0, &raw)?;
+        self.write_runs(dev, &absolute(&data), 0, &raw)?;
         // $MFTMirr keeps a copy of the first records
         let mirror = self.attributes(dev, 1)?;
         if let Some(m) = Self::data_attr(&mirror) {
             self.write_runs(dev, &m.runs, 0, &raw)?;
         }
-        crate::println!("[ntfs] MFT grown from {} to {} records", records, new);
+        if !added.is_empty() {
+            crate::println!("[ntfs] MFT grown from {} to {} records", records, new);
+        }
         Ok(new)
     }
 
@@ -701,7 +748,11 @@ impl Ntfs {
 
     // ---- folder indexes --------------------------------------------------
 
-    fn upcase(&self, dev: &mut dyn BlockDevice) -> Vec<u16> {
+    fn upcase(&self, dev: &mut dyn BlockDevice) -> Arc<Vec<u16>> {
+        self.upcase.lock().get_or_insert_with(|| Arc::new(self.read_upcase(dev))).clone()
+    }
+
+    fn read_upcase(&self, dev: &mut dyn BlockDevice) -> Vec<u16> {
         if let Ok(attrs) = self.attributes(dev, 10) {
             if let Some(a) = Self::data_attr(&attrs) {
                 if let Ok(b) = self.attr_bytes(dev, a, 0, a.size.min(131_072)) {
@@ -733,11 +784,7 @@ impl Ntfs {
     }
 
     fn block_at(&self, f: &Folder, vcn: u64) -> u64 {
-        if f.block >= self.cluster {
-            vcn * self.cluster
-        } else {
-            vcn * 512
-        }
+        vcn.saturating_mul(if f.block >= self.cluster { self.cluster } else { 512 })
     }
 
     /// An INDX block, fixed up.
@@ -749,143 +796,6 @@ impl Ntfs {
         }
         Self::fixup(&mut buf, b"INDX")?;
         Ok(buf)
-    }
-
-    /// The node at `at` (header first).
-    fn node(&self, dev: &mut dyn BlockDevice, f: &Folder, at: At) -> Result<Vec<u8>, &'static str> {
-        match at {
-            At::Root => Ok(Self::root_node(f)),
-            At::Block(off) => Ok(self.read_block(dev, f, off)?[24..].to_vec()),
-        }
-    }
-
-    /// Write node `at` back with its entries replaced by `entries` (the bytes
-    /// from the first entry through the end entry).
-    fn put_node(&self, dev: &mut dyn BlockDevice, f: &mut Folder, at: At, entries: &[u8]) -> Result<(), &'static str> {
-        match at {
-            At::Root => {
-                let (voff, _) = value(&f.rec, f.root);
-                let first = le32(&f.rec, voff + 16) as usize;
-                let mut v = f.rec[voff..voff + 16 + first].to_vec();
-                v.extend_from_slice(entries);
-                let total = (first + entries.len()) as u32;
-                put32(&mut v, 16 + 4, total);
-                put32(&mut v, 16 + 8, total);
-                let a = res_attr(ATTR_INDEX_ROOT, &I30, &v, false);
-                let alen = le32(&f.rec, f.root + 4) as usize;
-                let rec = splice(&f.rec, f.root, alen, &a, self.record_size as usize).map_err(|_| SPLIT)?;
-                self.write_record(dev, f.n, &rec)?;
-                f.rec = rec;
-                Ok(())
-            }
-            At::Block(off) => {
-                let mut buf = self.read_block(dev, f, off)?;
-                let first = le32(&buf, 24) as usize;
-                let room = le32(&buf, 24 + 8) as usize;
-                let end = 24 + first + entries.len();
-                if first + entries.len() > room || 24 + room > buf.len() {
-                    return Err(SPLIT);
-                }
-                let old = 24 + le32(&buf, 24 + 4) as usize;
-                buf[24 + first..end].copy_from_slice(entries);
-                for b in buf[end..old.max(end)].iter_mut() {
-                    *b = 0;
-                }
-                put32(&mut buf, 24 + 4, (first + entries.len()) as u32);
-                unfixup(&mut buf);
-                let a = f.alloc.as_ref().ok_or("NTFS: no index allocation")?;
-                self.write_runs(dev, &a.runs, off, &buf)
-            }
-        }
-    }
-
-    /// Insert index entry `ent` (key `name`) into folder `pn`, in the leaf a
-    /// B-tree search for it ends in.
-    fn index_insert(&self, dev: &mut dyn BlockDevice, pn: u64, name: &[u16], ent: &[u8], up: &[u16]) -> Result<(), &'static str> {
-        let mut f = self.folder(dev, pn)?;
-        let mut at = At::Root;
-        for _ in 0..32 {
-            let node = self.node(dev, &f, at)?;
-            let ents = node_ents(&node)?;
-            let mut next = None;
-            for e in &ents {
-                if e.flags & 2 == 0 {
-                    if same_upper(up, &e.name, name) {
-                        return Err("a file or folder with that name already exists");
-                    }
-                    if collate(up, &e.name, name) == Ordering::Less {
-                        continue;
-                    }
-                }
-                if e.flags & 1 != 0 {
-                    next = Some(self.block_at(&f, le64(&node, e.pos + e.len - 8)));
-                    break;
-                }
-                // a leaf: the new entry goes before `e`
-                let first = le32(&node, 0) as usize;
-                let total = le32(&node, 4) as usize;
-                let mut entries = node[first..e.pos].to_vec();
-                entries.extend_from_slice(ent);
-                entries.extend_from_slice(&node[e.pos..total]);
-                return self.put_node(dev, &mut f, at, &entries);
-            }
-            match next {
-                Some(off) => at = At::Block(off),
-                None => return Err("NTFS: bad index node"),
-            }
-        }
-        Err("NTFS: the folder's index is too deep")
-    }
-
-    /// Remove the entries `pick` chooses from folder `pn`'s index (leaves
-    /// only); the number removed. Nothing is written if one of them cannot be.
-    fn index_remove(&self, dev: &mut dyn BlockDevice, pn: u64, pick: &dyn Fn(&Ent) -> bool) -> Result<usize, &'static str> {
-        let mut f = self.folder(dev, pn)?;
-        let mut hits: Vec<(At, Vec<(usize, usize)>)> = Vec::new();
-        let mut queue = vec![At::Root];
-        let mut seen = 0;
-        while let Some(at) = queue.pop() {
-            seen += 1;
-            if seen > 100_000 {
-                return Err("NTFS: the folder's index loops");
-            }
-            let node = self.node(dev, &f, at)?;
-            let ents = node_ents(&node)?;
-            let mut mine = Vec::new();
-            for e in &ents {
-                if e.flags & 1 != 0 {
-                    queue.push(At::Block(self.block_at(&f, le64(&node, e.pos + e.len - 8))));
-                }
-                if e.flags & 2 == 0 && pick(e) {
-                    if e.flags & 1 != 0 {
-                        return Err("NTFS: the entry sits in an inner index node (rebalancing the B-tree is not supported)");
-                    }
-                    mine.push((e.pos, e.len));
-                }
-            }
-            if !mine.is_empty() {
-                if mine.len() + 1 == ents.len() && at != At::Root {
-                    return Err("NTFS: removing the entry would empty an index block (rebalancing the B-tree is not supported)");
-                }
-                hits.push((at, mine));
-            }
-        }
-        let mut removed = 0;
-        for (at, mine) in hits {
-            let node = self.node(dev, &f, at)?;
-            let first = le32(&node, 0) as usize;
-            let total = le32(&node, 4) as usize;
-            let mut entries = Vec::new();
-            let mut pos = first;
-            for &(p, l) in &mine {
-                entries.extend_from_slice(&node[pos..p]);
-                pos = p + l;
-            }
-            entries.extend_from_slice(&node[pos..total]);
-            self.put_node(dev, &mut f, at, &entries)?;
-            removed += mine.len();
-        }
-        Ok(removed)
     }
 
     /// An index entry for record `n` with key `key`.
@@ -972,7 +882,7 @@ impl Ntfs {
                 }
                 Err(_) => {
                     let runs = self.alloc_clusters(dev, size.div_ceil(self.cluster))?;
-                    let a = nonres_attr(ATTR_DATA, &runs, self.cluster, size);
+                    let a = nonres_attr(ATTR_DATA, &[], &runs, self.cluster, size);
                     let r = match splice(&rec, pos, alen, &a, rs) {
                         Ok(r) => r,
                         Err(e) => {
@@ -1000,14 +910,9 @@ impl Ntfs {
             let mut added = Vec::new();
             if size.div_ceil(self.cluster) > have {
                 added = self.alloc_clusters(dev, size.div_ceil(self.cluster) - have)?;
-                for &(l, c) in &added {
-                    match runs.last_mut() {
-                        Some(last) if last.0 + last.1 == l => last.1 += c,
-                        _ => runs.push((l, c)),
-                    }
-                }
+                join(&mut runs, &added);
             }
-            let mut a = nonres_attr(ATTR_DATA, &runs, self.cluster, size);
+            let mut a = nonres_attr(ATTR_DATA, &[], &runs, self.cluster, size);
             let new_alloc = old_alloc.max(le64(&a, 40));
             put64(&mut a, 40, new_alloc);
             let r = match splice(&rec, pos, alen, &a, rs) {
@@ -1097,7 +1002,7 @@ impl Ntfs {
                     if let Err(e) = self.write_runs(dev, &absolute(&clusters), 0, d) {
                         return undo(self, dev, &clusters, e);
                     }
-                    let a = nonres_attr(ATTR_DATA, &clusters, self.cluster, size);
+                    let a = nonres_attr(ATTR_DATA, &[], &clusters, self.cluster, size);
                     (le64(&a, 40), size, a)
                 }
             }
@@ -1112,7 +1017,11 @@ impl Ntfs {
         if let Err(e) = self.write_record(dev, n, &rec) {
             return undo(self, dev, &clusters, e);
         }
-        if let Err(e) = self.index_insert(dev, pn, &units, &Self::index_entry(n, seq, &key), &up) {
+        let insert = Index::open(self, dev, pn, &up).and_then(|mut index| {
+            index.insert(dev, &units, &Self::index_entry(n, seq, &key))?;
+            index.commit(dev)
+        });
+        if let Err(e) = insert {
             let mut r = rec;
             put16(&mut r, 22, 0);
             self.write_record(dev, n, &r)?;
@@ -1154,19 +1063,18 @@ impl Ntfs {
         let (pn, _) = self.parent_of(dev, parent)?;
         let n = self.walk(dev, path)?;
         let mut rec = self.record_for_write(dev, n, true)?;
-        if le16(&rec, 22) & 0x0002 != 0 {
-            let f = self.folder(dev, n)?;
-            let ents = node_ents(&Self::root_node(&f))?;
-            if ents.len() != 1 || ents[0].flags & 1 != 0 {
-                return Err("the folder is not empty");
-            }
+        if le16(&rec, 22) & 0x0002 != 0 && !self.dir_entries(dev, n)?.is_empty() {
+            return Err("the folder is not empty");
         }
         if Self::links(&rec) > 1 {
             return Err("NTFS: files with several names (hard links) are not deleted");
         }
-        if self.index_remove(dev, pn, &|e: &Ent| e.rec == n)? == 0 {
+        let up = self.upcase(dev);
+        let mut index = Index::open(self, dev, pn, &up)?;
+        if !Self::remove_names(&mut index, dev, n, &rec)? {
             return Err("NTFS: the file is not in its folder's index");
         }
+        index.commit(dev)?;
         let clusters = Self::record_clusters(&rec);
         let seq = le16(&rec, 16).wrapping_add(1);
         put16(&mut rec, 16, if seq == 0 { 1 } else { seq });
@@ -1213,11 +1121,15 @@ impl Ntfs {
         let mut key = file_name(npref, &units, namespace_for(tname), le64(&old, 40), le64(&old, 48), le32(&old, 56), nt_now());
         key[8..16].copy_from_slice(&old[8..16]); // created stays
         let ent = Self::index_entry(n, le16(&rec, 16), &key);
-        // the new entry first, so a full index node refuses before anything changed
-        if case_only {
-            self.index_remove(dev, opn, &|e: &Ent| e.rec == n)?;
+        // In one folder both changes are one; else the new entry comes first,
+        // so that there is always one.
+        let was = rec.clone();
+        let mut index = Index::open(self, dev, npn, &up)?;
+        if opn == npn {
+            Self::remove_names(&mut index, dev, n, &was)?;
         }
-        self.index_insert(dev, npn, &units, &ent, &up)?;
+        index.insert(dev, &units, &ent)?;
+        index.commit(dev)?;
         // the record: the new name, no DOS alias
         rec = splice(&rec, main, mlen, &res_attr(ATTR_FILE_NAME, &[], &key, true), self.record_size as usize)?;
         while let Some(&(p, l)) = all_attrs(&rec, ATTR_FILE_NAME).iter().find(|&&(p, _)| name_ns(&rec, p) == 2) {
@@ -1225,11 +1137,33 @@ impl Ntfs {
         }
         put16(&mut rec, 18, 1);
         self.write_record(dev, n, &rec)?;
-        if !case_only {
-            let same = opn == npn;
-            self.index_remove(dev, opn, &|e: &Ent| e.rec == n && (e.ns == 2 || e.name == old_name) && !(same && e.name == units))?;
+        if opn != npn {
+            let mut index = Index::open(self, dev, opn, &up)?;
+            Self::remove_names(&mut index, dev, n, &was)?;
+            index.commit(dev)?;
         }
         Ok(())
+    }
+
+    /// Takes the names in a file's record out of its folder's index; whether
+    /// it had one.
+    fn remove_names(index: &mut Index, dev: &mut dyn BlockDevice, n: u64, rec: &[u8]) -> Result<bool, &'static str> {
+        let mut any = false;
+        for (p, _) in all_attrs(rec, ATTR_FILE_NAME) {
+            let (voff, vlen) = value(rec, p);
+            if voff + vlen <= rec.len() {
+                any |= index.remove(dev, n, &key_name(&rec[voff..voff + vlen]), name_ns(rec, p))?;
+            }
+        }
+        Ok(any)
+    }
+
+    /// Test hook: the names, blocks and levels of a folder's index, which has
+    /// to be in order.
+    pub(crate) fn verify_index(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(usize, usize, usize), &'static str> {
+        let n = self.walk(dev, path)?;
+        let up = self.upcase(dev);
+        Index::open(self, dev, n, &up)?.verify(dev)
     }
 
     /// Bring the parent folder's index entries for record `n` up to date.

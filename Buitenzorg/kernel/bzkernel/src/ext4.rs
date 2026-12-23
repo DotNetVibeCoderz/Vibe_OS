@@ -52,8 +52,8 @@ pub struct Ext {
     groups: u64,
     label: String,
     kind: &'static str,
-    /// Blocks a replayed journal holds newer copies of (block -> contents).
-    overlay: BTreeMap<u64, Vec<u8>>,
+    /// Blocks a replayed journal holds newer copies of.
+    overlay: fs::Overlay,
     /// How many journal transactions were replayed.
     pub replayed: usize,
     ro_compat: u32,
@@ -64,10 +64,6 @@ pub struct Ext {
     /// Why the volume stays read-only (None = writable).
     refusal: Option<&'static str>,
 }
-
-/// The most memory a replayed journal may hold (blocks overlaying the disk);
-/// past it the journal is not replayed and the disk is read as it is.
-const OVERLAY_MAX: usize = 32 << 20;
 
 /// Big-endian u32 (jbd2 is big-endian; ext4 itself little).
 fn be32(b: &[u8], at: usize) -> u32 {
@@ -139,7 +135,7 @@ impl Ext {
         let refusal = write::write_refusal(&sb, incompat, block);
         let mut ext = Ext {
             start, block, first_data_block, blocks_count, inodes_per_group, blocks_per_group, inode_size, desc_size, incompat,
-            first_meta_bg, free_blocks, groups, label, kind, overlay: BTreeMap::new(), replayed: 0,
+            first_meta_bg, free_blocks, groups, label, kind, overlay: fs::Overlay::new(block), replayed: 0,
             ro_compat, seed, uuid, first_ino, refusal,
         };
         if incompat & INCOMPAT_RECOVER != 0 && compat & 0x4 != 0 {
@@ -167,33 +163,7 @@ impl Ext {
     /// Bytes `len` at byte `pos` of the filesystem, through the replayed
     /// journal's blocks where it has newer copies.
     fn read_at(&self, dev: &mut dyn BlockDevice, pos: u64, len: usize) -> Result<Vec<u8>, &'static str> {
-        if self.overlay.is_empty() {
-            return fs::read_bytes(dev, self.start + pos, len);
-        }
-        let mut out = Vec::with_capacity(len);
-        let end = pos + len as u64;
-        let mut at = pos;
-        while at < end {
-            let b = at / self.block;
-            let within = (at % self.block) as usize;
-            let n = ((self.block - within as u64).min(end - at)) as usize;
-            match self.overlay.get(&b) {
-                Some(copy) => out.extend_from_slice(&copy[within..within + n]),
-                None => {
-                    // the disk up to the next overlaid block, in one read
-                    let mut stop = (b + 1) * self.block;
-                    while stop < end && !self.overlay.contains_key(&(stop / self.block)) {
-                        stop += self.block;
-                    }
-                    let stop = stop.min(end);
-                    out.extend_from_slice(&fs::read_bytes(dev, self.start + at, (stop - at) as usize)?);
-                    at = stop;
-                    continue;
-                }
-            }
-            at += n as u64;
-        }
-        Ok(out)
+        self.overlay.read(dev, self.start, pos, len)
     }
 
     fn read_block_bytes(&self, dev: &mut dyn BlockDevice, block: u64, off: u64, len: usize) -> Result<Vec<u8>, &'static str> {
@@ -295,8 +265,8 @@ impl Ext {
 
         // pass 2: revoked blocks -> the newest transaction revoking each
         let mut revoked: BTreeMap<u64, u32> = BTreeMap::new();
-        let walk = |me: &mut Self, dev: &mut dyn BlockDevice, replay: bool, revoked: &mut BTreeMap<u64, u32>| -> Result<usize, &'static str> {
-            let (mut b, mut seq, mut blocks) = (start, first_seq, 0usize);
+        let walk = |me: &mut Self, dev: &mut dyn BlockDevice, replay: bool, revoked: &mut BTreeMap<u64, u32>| -> Result<(), &'static str> {
+            let (mut b, mut seq) = (start, first_seq);
             while seq != end_seq {
                 let h = jblock(me, dev, b)?;
                 if be32(&h, 0) != MAGIC || be32(&h, 8) != seq {
@@ -317,13 +287,7 @@ impl Ext {
                                 data[..4].copy_from_slice(&MAGIC.to_be_bytes()); // ESCAPE
                             }
                             if target < me.blocks_count {
-                                if !me.overlay.contains_key(&target) {
-                                    blocks += 1;
-                                    if blocks * bs > OVERLAY_MAX {
-                                        return Err("more than 32 MiB to replay");
-                                    }
-                                }
-                                me.overlay.insert(target, data);
+                                me.overlay.put(target, data)?;
                             }
                         }
                         b = next(b);
@@ -351,11 +315,11 @@ impl Ext {
                     _ => return Err("an unknown journal block"),
                 }
             }
-            Ok(blocks)
+            Ok(())
         };
         walk(self, dev, false, &mut revoked)?;
-        let blocks = walk(self, dev, true, &mut revoked)?;
-        Ok((end_seq.wrapping_sub(first_seq) as usize, blocks))
+        walk(self, dev, true, &mut revoked)?;
+        Ok((end_seq.wrapping_sub(first_seq) as usize, self.overlay.len()))
     }
 
     /// Where group `g`'s descriptor lives.

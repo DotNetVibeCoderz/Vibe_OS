@@ -10,7 +10,7 @@
 //! A disk with several filesystems (a Windows laptop's EFI + NTFS
 //! partitions) is shared between its mounts through [`Slice`]s.
 
-use alloc::{boxed::Box, string::String, sync::Arc, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, string::String, sync::Arc, vec, vec::Vec};
 use spin::Mutex;
 
 use crate::driver::{BlockDevice, SECTOR_SIZE};
@@ -134,11 +134,12 @@ pub fn read_bytes(dev: &mut dyn BlockDevice, offset: u64, len: usize) -> Result<
     }
     let ss = SECTOR_SIZE as u64;
     let first = offset / ss;
-    let last = (offset + len as u64 - 1) / ss;
-    let count = (last - first + 1) as usize;
+    // a damaged disk may ask for any place
+    let last = offset.checked_add(len as u64 - 1).map_or(u64::MAX, |end| end / ss);
     if last >= dev.sector_count() {
         return Err("read past the end of the device");
     }
+    let count = (last - first + 1) as usize;
     let mut buf = vec![0u8; count * SECTOR_SIZE];
     // a few hundred sectors per command keeps any driver's bounce buffers happy
     let mut done = 0usize;
@@ -187,6 +188,69 @@ pub fn same_name(a: &str, b: &str) -> bool {
 /// unpaired surrogates become U+FFFD.
 pub fn utf16(units: &[u16]) -> String {
     char::decode_utf16(units.iter().copied()).map(|r| r.unwrap_or('\u{FFFD}')).collect()
+}
+
+/// Newer copies of parts of a disk: what replaying a journal in memory leaves,
+/// so that a disk that was not unmounted reads as it should without a write
+/// to it (ext4, HFS+).
+pub struct Overlay {
+    /// Bytes of one part.
+    unit: u64,
+    parts: BTreeMap<u64, Vec<u8>>,
+}
+
+impl Overlay {
+    /// The most memory it may hold; past it the journal is not replayed and
+    /// the disk is read as it is.
+    const MOST: usize = 32 << 20;
+
+    pub fn new(unit: u64) -> Overlay {
+        Overlay { unit, parts: BTreeMap::new() }
+    }
+    pub fn clear(&mut self) {
+        self.parts.clear();
+    }
+    pub fn len(&self) -> usize {
+        self.parts.len()
+    }
+
+    /// `data`, one part long, is what part `n` holds now.
+    pub fn put(&mut self, n: u64, data: Vec<u8>) -> Result<(), &'static str> {
+        if !self.parts.contains_key(&n) && (self.parts.len() + 1) * self.unit as usize > Self::MOST {
+            return Err("more than 32 MiB to replay");
+        }
+        self.parts.insert(n, data);
+        Ok(())
+    }
+
+    /// Bytes `len` at byte `pos` of the volume that starts at byte `start` of
+    /// the device, from here where there is a newer copy.
+    pub fn read(&self, dev: &mut dyn BlockDevice, start: u64, pos: u64, len: usize) -> Result<Vec<u8>, &'static str> {
+        if self.parts.is_empty() {
+            return read_bytes(dev, start + pos, len);
+        }
+        let mut out = Vec::with_capacity(len);
+        let end = pos + len as u64;
+        let mut at = pos;
+        while at < end {
+            let n = at / self.unit;
+            // the disk up to the next newer part, in one read
+            let mut stop = (n + 1) * self.unit;
+            if let Some(copy) = self.parts.get(&n) {
+                stop = stop.min(end);
+                let within = (at % self.unit) as usize;
+                out.extend_from_slice(&copy[within..within + (stop - at) as usize]);
+            } else {
+                while stop < end && !self.parts.contains_key(&(stop / self.unit)) {
+                    stop += self.unit;
+                }
+                stop = stop.min(end);
+                out.extend_from_slice(&read_bytes(dev, start + at, (stop - at) as usize)?);
+            }
+            at = stop;
+        }
+        Ok(out)
+    }
 }
 
 /// Seconds since 1970 -> FAT (date, time) words, UTC.
@@ -351,6 +415,9 @@ pub fn probe_at(dev: &mut dyn BlockDevice, start: u64) -> Result<Box<dyn FileSys
     if let Ok(v) = crate::hfsplus::HfsPlus::open(dev, start) {
         return Ok(Box::new(v));
     }
+    if let Some(v) = crate::apfs::open(dev, start).ok().and_then(|v| v.into_iter().next()) {
+        return Ok(Box::new(v));
+    }
     // UDF before ISO 9660: a DVD carries both, and UDF has the long names
     if let Ok(v) = crate::udf::Udf::open(dev, start) {
         return Ok(Box::new(v));
@@ -358,7 +425,7 @@ pub fn probe_at(dev: &mut dyn BlockDevice, start: u64) -> Result<Box<dyn FileSys
     if let Ok(v) = crate::iso9660::Iso::open(dev, start) {
         return Ok(Box::new(v));
     }
-    Err("no filesystem Buitenzorg knows (FAT, exFAT, NTFS, ext2/3/4, HFS+, UDF, ISO 9660)")
+    Err("no filesystem Buitenzorg knows (FAT, exFAT, NTFS, ext2/3/4, HFS+, APFS, UDF, ISO 9660)")
 }
 
 /// The filesystem of a whole device for a single mount: Buitenzorg's own
@@ -425,7 +492,8 @@ impl BlockDevice for Slice {
 }
 
 /// Every filesystem on `dev` as (slice device, filesystem): one per
-/// recognised partition, or the whole device when it has no table.
+/// recognised partition -- of APFS, one per volume that shares it -- or the
+/// whole device when it has no table.
 pub fn split(dev: Box<dyn BlockDevice>) -> Vec<(Box<dyn BlockDevice>, Box<dyn FileSystem>)> {
     let name = dev.name();
     let total = dev.sector_count();
@@ -434,15 +502,20 @@ pub fn split(dev: Box<dyn BlockDevice>) -> Vec<(Box<dyn BlockDevice>, Box<dyn Fi
     let parts = if parts.is_empty() { vec![Partition { start: 0, sectors: total, guid: None }] } else { parts };
     let mut out = Vec::new();
     for (i, p) in parts.iter().enumerate() {
-        let mut slice: Box<dyn BlockDevice> = Box::new(Slice {
-            disk: disk.clone(),
-            start: p.start,
-            sectors: p.sectors,
-            label: alloc::format!("{} part {}", name, i + 1),
-            guid: p.guid,
-        });
-        if let Ok(fs) = probe_at(slice.as_mut(), 0) {
-            out.push((slice, fs));
+        let slice = || -> Box<dyn BlockDevice> {
+            Box::new(Slice {
+                disk: disk.clone(),
+                start: p.start,
+                sectors: p.sectors,
+                label: alloc::format!("{} part {}", name, i + 1),
+                guid: p.guid,
+            })
+        };
+        let mut first = slice();
+        if let Ok(volumes) = crate::apfs::open(first.as_mut(), 0) {
+            out.extend(volumes.into_iter().map(|v| (slice(), Box::new(v) as Box<dyn FileSystem>)));
+        } else if let Ok(fs) = probe_at(first.as_mut(), 0) {
+            out.push((first, fs));
         }
     }
     out
@@ -489,7 +562,12 @@ fn check_contents(fs: &dyn FileSystem, dev: &mut dyn BlockDevice) -> Result<(), 
     if fs.read_file(dev, "Dokumen/Catatan Harian.txt")? != b"Catatan dari Linux untuk Buitenzorg.\n" {
         return Err("Dokumen/Catatan Harian.txt read wrong");
     }
-    if fs.read_file(dev, "dokumen/CATATAN harian.TXT")? != b"Catatan dari Linux untuk Buitenzorg.\n" {
+    let other_case = fs.read_file(dev, "dokumen/CATATAN harian.TXT");
+    if matches!(fs.kind_name(), "HFSX" | "APFS (case-sensitive)") {
+        if other_case.is_ok() {
+            return Err("a different-case path found a file of a case-sensitive volume");
+        }
+    } else if other_case? != b"Catatan dari Linux untuk Buitenzorg.\n" {
         return Err("a different-case path did not find the file");
     }
     if fs.read_file(dev, "Dokumen/Sub Folder/dalam.txt")? != b"berkas di dalam folder bersarang\n" {
@@ -524,6 +602,145 @@ fn check_contents(fs: &dyn FileSystem, dev: &mut dyn BlockDevice) -> Result<(), 
     }
     if !fs.stat(dev, "Dokumen/Sub Folder")?.is_dir || fs.stat(dev, "Dokumen/tidak ada.txt").is_ok() {
         return Err("stat of a folder / a missing file is wrong");
+    }
+    Ok(())
+}
+
+/// Text that compresses (make-mac-test-images.py has the same).
+fn prose(n: usize) -> Vec<u8> {
+    let mut out = String::new();
+    let mut i = 0usize;
+    while out.len() < n {
+        out += &alloc::format!("baris {}: kebun raya Buitenzorg menanam pohon nomor {} di petak {}.\n", i, i * 7919 % 10007, i * i % 911);
+        i += 1;
+    }
+    out.truncate(n);
+    out.into_bytes()
+}
+
+/// What macOS put on its images besides the usual files
+/// (scripts/make-mac-test-images.py): compressed files of every kind, links.
+fn check_mac(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, crashed: bool) -> Result<(), &'static str> {
+    let (large, small) = (prose(150_000), prose(3000));
+    for kind in ["ditto", "zlib", "lzvn", "lzfse"] {
+        for (size, want) in [("besar", &large), ("kecil", &small)] {
+            let path = alloc::format!("Mampat/{} {}.txt", kind, size);
+            let listed = fs.stat(dev, &path)?.size;
+            let got = fs.read_file(dev, &path)?;
+            if listed != want.len() as u64 || got != *want {
+                crate::println!("[fs] {}: {} bytes listed, {} read, first difference at {:?}", path, listed, got.len(), got.iter().zip(want.iter()).position(|(a, b)| a != b));
+                return Err("a compressed file reads wrong");
+            }
+        }
+        // across the end of a 64 KiB block, and past the end of the file
+        let path = alloc::format!("Mampat/{} besar.txt", kind);
+        if fs.read_range(dev, &path, 65_000, 70_000)? != large[65_000..135_000] || fs.read_range(dev, &path, 149_990, 100)? != large[149_990..] || !fs.read_range(dev, &path, 150_000, 5)?.is_empty() {
+            return Err("a range of a compressed file reads wrong");
+        }
+        // it is compressed: the bytes are in the resource fork, and fewer
+        let fork = fs.stat(dev, &alloc::format!("Mampat/{} besar.txt{}", kind, crate::hfsplus::RESOURCE))?.size;
+        if fork == 0 || fork > 40_000 {
+            return Err("the resource fork of a compressed file is not there");
+        }
+    }
+    if !crashed {
+        // 80,000 bytes that do not compress, then some that do
+        let mut want: Vec<u8> = (0..20_000u32).flat_map(|i| crate::deploy::crc32(&i.to_le_bytes()).to_le_bytes()).collect();
+        want.extend_from_slice(&large);
+        if fs.read_file(dev, "Mampat/acak.bin")? != want {
+            return Err("a compressed file with blocks stored as they are reads wrong");
+        }
+    }
+    if fs.read_file(dev, "Dokumen/tautan keras.txt")? != b"Catatan dari Linux untuk Buitenzorg.\n" {
+        return Err("a hard link reads wrong");
+    }
+    if fs.read_file(dev, "Dokumen/tautan lunak.txt")? != b"Catatan Harian.txt" {
+        return Err("a symbolic link does not read as its target");
+    }
+    Ok(())
+}
+
+/// APFS and HFS+ as macOS writes them.
+fn check_mac_images() -> Result<(), &'static str> {
+    for (file, kind) in [("MACHFS.SPI", "HFS+"), ("MACHFSX.SPI", "HFSX"), ("HFSJ.SPI", "HFS+"), ("APFS.SPI", "APFS"), ("APFSCS.SPI", "APFS (case-sensitive)"), ("APFS2.SPI", "APFS")] {
+        let raw = crate::vfs::read(&alloc::format!("/disk/FSTEST/{}", file)).map_err(|_| "a test image is missing from /disk/FSTEST")?;
+        let mut disk = crate::ramdisk::SparseDisk::new(file, raw)?;
+        let fs = probe(&mut disk)?;
+        if fs.kind_name() != kind {
+            crate::println!("[fs] {} is {} (expected {})", file, fs.kind_name(), kind);
+            return Err("an image was taken for the wrong filesystem");
+        }
+        let check = |fs: &dyn FileSystem, dev: &mut dyn BlockDevice| -> Result<(), &'static str> {
+            if file == "HFSJ.SPI" {
+                // what the last moments before the crash did
+                let root = fs.list(dev, "")?;
+                let last = fs.list(dev, "Jurnal").map(|l| l.len()).unwrap_or(0);
+                if last != 31 || root.iter().any(|e| e.name == "kosong.txt") || fs.stat(dev, "Mampat/acak.bin").is_ok() {
+                    return Err("HFS+: what was only in the journal is not there");
+                }
+                for i in 0..30 {
+                    if fs.read_file(dev, &alloc::format!("Jurnal/hanya di jurnal {:02}.txt", i))? != alloc::format!("transaksi {}\n", i).as_bytes() {
+                        return Err("HFS+: a file that was only in the journal reads wrong");
+                    }
+                }
+            } else {
+                check_contents(fs, dev)?;
+            }
+            check_mac(fs, dev, file == "HFSJ.SPI")
+        };
+        if let Err(e) = check(fs.as_ref(), &mut disk) {
+            crate::println!("[fs] {} ({}): {}", kind, file, e);
+            return Err(e);
+        }
+        let free = fs.free_bytes(&mut disk)?;
+        if free == 0 || free >= disk.sector_count() * SECTOR_SIZE as u64 || fs.writable() {
+            return Err("a Mac volume has no free space, or can be written");
+        }
+        crate::println!("[fs] {}: {} \"{}\", {} KiB free", file, kind, fs.label().unwrap_or_default(), free / 1024);
+        match file {
+            "MACHFSX.SPI" | "APFSCS.SPI" => {
+                if fs.read_file(&mut disk, "Beda.txt")? != b"huruf besar\n" || fs.read_file(&mut disk, "beda.txt")? != b"huruf kecil\n" {
+                    return Err("two names that differ by case alone are not two files");
+                }
+            }
+            "HFSJ.SPI" => {
+                // The journal must have been needed: the same disk without it
+                // lacks what the check found.
+                let mut hfs = crate::hfsplus::HfsPlus::open(&mut disk, 0)?;
+                if hfs.replayed == 0 {
+                    return Err("HFS+: the journal of HFSJ was not replayed");
+                }
+                hfs.forget_replay(&mut disk)?;
+                if check(&hfs, &mut disk).is_ok() {
+                    return Err("HFS+: HFSJ reads the same without its journal (the test proves nothing)");
+                }
+            }
+            "APFS.SPI" => {
+                let mut clone = big_pattern(200_000);
+                clone[100_000..100_022].copy_from_slice(b"DIUBAH SETELAH DIKLONA");
+                if fs.read_file(&mut disk, "klona.bin")? != clone {
+                    return Err("APFS: a clone that was partly rewritten reads wrong");
+                }
+                let many = fs.list(&mut disk, "Ratusan")?;
+                if many.len() != 400 || fs.stat(&mut disk, "Terhapus").is_ok() || fs.read_file(&mut disk, "ratusan/BERKAS \u{e5}\u{c9} 0399.DAT")? != b"159201" {
+                    return Err("APFS: a folder of 400 reads wrong");
+                }
+            }
+            "APFS2.SPI" => {
+                // one partition, three volumes, one of them encrypted
+                let volumes = split(Box::new(disk));
+                let names: Vec<String> = volumes.iter().filter_map(|(_, fs)| fs.label()).collect();
+                if names != ["BZDUA", "BZKEDUA"] {
+                    crate::println!("[fs] APFS2 has the volumes {:?}", names);
+                    return Err("APFS: a container with two readable volumes did not give two");
+                }
+                let (mut dev, fs) = volumes.into_iter().nth(1).ok_or("no second volume")?;
+                if fs.read_file(dev.as_mut(), "di volume kedua.txt")? != b"isi volume kedua\n" {
+                    return Err("APFS: the second volume reads wrong");
+                }
+            }
+            _ => {}
+        }
     }
     Ok(())
 }
@@ -601,11 +818,79 @@ fn check_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, reopen: &dyn Fn(
     check_contents(again.as_ref(), dev)
 }
 
+/// Fills an NTFS folder with `count` files in no order, renames some and
+/// deletes them again, so that the B-tree of its index grows by levels, splits,
+/// merges and is a single node at the end; it is checked as a whole on the way.
+/// The second round must not take space the first did not.
+pub(crate) fn check_ntfs_folder(dev: &mut dyn BlockDevice, count: usize) -> Result<(), &'static str> {
+    const DIR: &str = "Indeks";
+    // every number below `count` once, scattered
+    let step = (count * 5 / 8..).find(|s| (2..=*s).all(|d| s % d != 0 || count % d != 0)).unwrap_or(1);
+    let name = |i: usize| alloc::format!("{}/Berkas {:05} {}.txt", DIR, i * 7 % 100_003, "nama panjang ".repeat(i % 9));
+    let fs = crate::ntfs::Ntfs::open(dev, 0)?;
+    let mut free = 0;
+    for round in 0..2 {
+        fs.mkdir(dev, DIR)?;
+        let mut there: BTreeMap<usize, String> = BTreeMap::new();
+        for k in 0..count {
+            let i = k * step % count;
+            fs.write_file(dev, &name(i), alloc::format!("isi {}", i).as_bytes())?;
+            there.insert(i, name(i));
+        }
+        let (names, blocks, levels) = fs.verify_index(dev, DIR)?;
+        if names != count || levels < 2 || fs.write_file(dev, &name(1), b"isi 1").is_err() || fs.mkdir(dev, &name(1)).is_ok() {
+            return Err("NTFS: the index of a folder that was filled is wrong");
+        }
+        if round == 0 {
+            crate::println!("[fs] NTFS folder of {} files: {} blocks, {} levels", names, blocks, levels);
+        }
+        // a rename that keeps the folder, and one of case alone
+        for i in (0..count).step_by(count / 20) {
+            let to = if i % 2 == 0 { alloc::format!("{}/a pindah {}.txt", DIR, i) } else { name(i).to_uppercase().replacen("INDEKS", DIR, 1) };
+            fs.rename(dev, &name(i), &to)?;
+            there.insert(i, to);
+        }
+        fs.verify_index(dev, DIR)?;
+        // what another reader of the disk finds
+        let again = crate::ntfs::Ntfs::open(dev, 0)?;
+        let mut listed: Vec<String> = again.list(dev, DIR)?.into_iter().map(|e| alloc::format!("{}/{}", DIR, e.name)).collect();
+        let mut wanted: Vec<String> = there.values().cloned().collect();
+        listed.sort();
+        wanted.sort();
+        if listed != wanted {
+            return Err("NTFS: a folder that was filled lists wrong");
+        }
+        for (i, path) in there.iter().step_by(count / 25) {
+            if again.read_file(dev, path)? != alloc::format!("isi {}", i).as_bytes() {
+                return Err("NTFS: a file of a folder that was filled reads wrong");
+            }
+        }
+        let order: Vec<usize> = (0..count).map(|k| k * step % count).collect();
+        for (k, i) in order.iter().rev().enumerate() {
+            fs.delete_file(dev, &there[i])?;
+            if k % (count / 16) == 0 && fs.verify_index(dev, DIR)?.0 != count - 1 - k {
+                return Err("NTFS: a folder lost more than was deleted");
+            }
+        }
+        if !fs.list(dev, DIR)?.is_empty() || fs.verify_index(dev, DIR)? != (0, 0, 1) {
+            return Err("NTFS: a folder that was emptied is not empty");
+        }
+        fs.delete_file(dev, DIR)?;
+        let now = fs.free_bytes(dev)?;
+        if round == 1 && now != free {
+            crate::println!("[fs] NTFS free after a round {} and {}", free, now);
+            return Err("NTFS: a folder that was filled and emptied leaked space");
+        }
+        free = now;
+    }
+    Ok(())
+}
+
 /// NTFS's writer: rewrite / append existing files (non-resident `besar.bin`,
 /// resident files, an entry in an INDX block), grow them (new clusters, a
 /// resident file moved out to clusters), create files and folders, rename,
 /// move and delete them (with no clusters leaked), refuse what it does not
-/// do (sparse files, a folder with an attribute list, B-tree changes),
+/// do (sparse files, a folder with an attribute list),
 /// survive a remount, restore the image so the contents check passes again,
 /// and refuse all writes on a dirty volume.
 fn check_ntfs_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, full: bool) -> Result<(), &'static str> {
@@ -693,6 +978,7 @@ fn check_ntfs_writes(fs: &dyn FileSystem, dev: &mut dyn BlockDevice, full: bool)
     if fs.list(dev, "")?.iter().any(|e| e.name.starts_with("Folder Baru") || e.name.starts_with("data besar")) {
         return Err("deleted NTFS entries are still listed");
     }
+    check_ntfs_folder(dev, 400)?;
     fs.write_file(dev, "besar.bin", &new)?;
     fs.write_file(dev, "Dokumen/Catatan Harian.txt", want_note.as_bytes())?;
     // everything survives opening the volume again
@@ -785,6 +1071,8 @@ pub fn self_test() -> Result<String, &'static str> {
         }
         done.push(kind);
     }
+    check_mac_images()?;
+    done.push("HFS+/HFSX/APFS of macOS");
     // UDF partition maps beyond type 1. Linux's mkudffs made UDFRW (CD-RW:
     // sparable, filled by Linux) and the VAT discs (CD-R; BD-R as UDF 2.50:
     // empty, Linux cannot write a VAT); scripts/make-udf-test-images.py made

@@ -34,6 +34,9 @@ tools/MagicAppGen/obj/
 !tools/ZerolibPatch/
 tools/ZerolibPatch/bin/
 tools/ZerolibPatch/obj/
+# the file systems on the development machine (tests, fuzzing)
+!tools/fshost/
+tools/fshost/target/
 
 # Editors / OS
 .vs/

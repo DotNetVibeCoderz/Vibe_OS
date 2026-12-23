@@ -14,10 +14,11 @@
 //!
 //! Writes (`ntfs_write.rs`): files are created, rewritten, grown, deleted
 //! and renamed, folders made and removed, on a cleanly shut down volume --
-//! within limits that keep the B-tree indexes and the MFT as they are (no
-//! index splits, no MFT growth, no attribute lists). See that module.
+//! folders of any size (their B-tree indexes split and merge), without
+//! attribute lists. See that module.
 
-use alloc::{string::String, vec, vec::Vec};
+use alloc::{collections::BTreeSet, string::String, sync::Arc, vec, vec::Vec};
+use spin::Mutex;
 
 use crate::driver::{BlockDevice, SECTOR_SIZE};
 use crate::fat::DirEntry;
@@ -40,12 +41,14 @@ pub struct Ntfs {
     cluster: u64,
     record_size: u64,
     /// $MFT's data runs: (vcn, lcn, clusters); lcn None = sparse
-    mft_runs: Vec<(u64, Option<u64>, u64)>,
+    mft_runs: Mutex<Vec<(u64, Option<u64>, u64)>>,
     label: Option<String>,
     /// clusters on the volume (bits of $Bitmap that mean something)
     clusters: u64,
     /// why writes are refused (None = existing files may be rewritten)
     refusal: Option<&'static str>,
+    /// $UpCase, once a write needed it
+    upcase: Mutex<Option<Arc<Vec<u16>>>>,
 }
 
 /// One attribute of a file record.
@@ -200,14 +203,14 @@ impl Ntfs {
             return Err("NTFS: bad record size");
         }
         let clusters = le64(&b, 40) * bps / cluster;
-        let mut v = Ntfs { start, cluster, record_size, mft_runs: vec![(0, Some(mft_lcn), 1 + record_size * 16 / cluster)], label: None, clusters, refusal: None };
+        let mut v = Ntfs { start, cluster, record_size, mft_runs: Mutex::new(vec![(0, Some(mft_lcn), 1 + record_size * 16 / cluster)]), label: None, clusters, refusal: None, upcase: Mutex::new(None) };
         // record 0 = $MFT itself: its $DATA runs map every other record
         let mft = v.attributes(dev, 0)?;
         let data = mft.iter().filter(|a| a.kind == ATTR_DATA && a.name.is_empty()).flat_map(|a| a.runs.clone()).collect::<Vec<_>>();
         if data.is_empty() {
             return Err("NTFS: $MFT has no data runs");
         }
-        v.mft_runs = data;
+        *v.mft_runs.lock() = data;
         if let Ok(attrs) = v.attributes(dev, 3) {
             if let Some(a) = attrs.iter().find(|a| a.kind == ATTR_VOLUME_NAME) {
                 if let Some(r) = &a.resident {
@@ -273,8 +276,13 @@ impl Ntfs {
         Ok(())
     }
 
+    /// Where $MFT is; it moves when it grows.
+    fn mft_runs(&self) -> Vec<(u64, Option<u64>, u64)> {
+        self.mft_runs.lock().clone()
+    }
+
     fn record(&self, dev: &mut dyn BlockDevice, n: u64) -> Result<Vec<u8>, &'static str> {
-        let mut r = self.read_runs(dev, &self.mft_runs, n * self.record_size, self.record_size)?;
+        let mut r = self.read_runs(dev, &self.mft_runs(), n * self.record_size, self.record_size)?;
         Self::fixup(&mut r, b"FILE")?;
         if le16(&r, 22) & 1 == 0 {
             return Err("NTFS: record not in use");
@@ -495,13 +503,12 @@ impl Ntfs {
         let mut pending = Vec::new();
         Self::node_entries(&r[16..], &mut out, &mut pending);
         if let Some(alloc) = attrs.iter().find(|a| a.kind == ATTR_INDEX_ALLOCATION && a.name == "$I30") {
-            let mut seen = Vec::new();
+            let mut seen = BTreeSet::new();
             while let Some(vcn) = pending.pop() {
-                if seen.contains(&vcn) || seen.len() > 100_000 {
+                if seen.len() > 100_000 || !seen.insert(vcn) {
                     continue;
                 }
-                seen.push(vcn);
-                let off = if block >= self.cluster { vcn * self.cluster } else { vcn * 512 };
+                let off = vcn.saturating_mul(if block >= self.cluster { self.cluster } else { 512 });
                 let mut buf = self.attr_bytes(dev, alloc, off, block)?;
                 if buf.len() < block as usize || Self::fixup(&mut buf, b"INDX").is_err() {
                     continue;
@@ -511,16 +518,9 @@ impl Ntfs {
         }
         // the Win32 and POSIX names of one file appear once each; hard links
         // keep their own names. Metadata files ($MFT ...) are hidden.
-        let mut uniq: Vec<(String, u64, Vec<u8>)> = Vec::new();
-        for e in out {
-            if e.1 < 16 || e.0.starts_with('$') && e.1 < 64 {
-                continue;
-            }
-            if !uniq.iter().any(|u| u.1 == e.1 && u.0 == e.0) {
-                uniq.push(e);
-            }
-        }
-        Ok(uniq)
+        let mut seen = BTreeSet::new();
+        out.retain(|e| e.1 >= 16 && !(e.0.starts_with('$') && e.1 < 64) && seen.insert((e.1, e.0.clone())));
+        Ok(out)
     }
 
     /// The record number of a path.

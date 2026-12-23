@@ -2,7 +2,7 @@
 //! writer a read/write volume that is deterministic across boots, without
 //! mutating the boot image.
 
-use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
+use alloc::{boxed::Box, collections::BTreeMap, format, string::String, vec, vec::Vec};
 
 use crate::driver::{BlockDevice, SECTOR_SIZE};
 
@@ -105,6 +105,62 @@ impl BlockDevice for InitrdDisk {
             return Err("initrd write out of range");
         }
         unsafe { core::ptr::copy_nonoverlapping(buf.as_ptr(), (self.va as usize + start) as *mut u8, SECTOR_SIZE) };
+        Ok(())
+    }
+}
+
+/// A sparse image (as [`RamDisk::from_sparse`] reads it) of a disk too large
+/// for memory: only the chunks it has are kept, the rest reads as zeros and
+/// cannot be written.
+pub struct SparseDisk {
+    name: String,
+    raw: Vec<u8>,
+    chunk: usize,
+    sectors: u64,
+    /// Chunk number -> where its bytes are.
+    at: BTreeMap<u32, usize>,
+}
+
+impl SparseDisk {
+    pub fn new(name: &str, raw: Vec<u8>) -> Result<Self, &'static str> {
+        if raw.len() < 24 || &raw[..8] != b"BZSPARSE" {
+            return Err("not a sparse image");
+        }
+        let total = u64::from_le_bytes(raw[8..16].try_into().unwrap());
+        let chunk = u32::from_le_bytes(raw[16..20].try_into().unwrap()) as usize;
+        let count = u32::from_le_bytes(raw[20..24].try_into().unwrap()) as usize;
+        if chunk == 0 || chunk % SECTOR_SIZE != 0 || raw.len() < 24 + count * (4 + chunk) {
+            return Err("bad sparse image");
+        }
+        let at = (0..count)
+            .map(|i| 24 + i * (4 + chunk))
+            .map(|o| (u32::from_le_bytes(raw[o..o + 4].try_into().unwrap()), o + 4))
+            .collect();
+        Ok(Self { name: String::from(name), chunk, sectors: total / SECTOR_SIZE as u64, at, raw })
+    }
+}
+
+impl BlockDevice for SparseDisk {
+    fn name(&self) -> String {
+        format!("sparse:{}", self.name)
+    }
+
+    fn sector_count(&self) -> u64 {
+        self.sectors
+    }
+
+    fn read_sector(&mut self, lba: u64, buf: &mut [u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        if lba >= self.sectors {
+            return Err("ramdisk read out of range");
+        }
+        let per = (self.chunk / SECTOR_SIZE) as u64;
+        match self.at.get(&((lba / per) as u32)) {
+            Some(&o) => {
+                let o = o + (lba % per) as usize * SECTOR_SIZE;
+                buf.copy_from_slice(&self.raw[o..o + SECTOR_SIZE]);
+            }
+            None => buf.fill(0),
+        }
         Ok(())
     }
 }
