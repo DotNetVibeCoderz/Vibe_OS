@@ -213,7 +213,8 @@ for name, fs in (("BZAPFS", "APFS"), ("BZAPFSCS", "Case-sensitive APFS")):
     sh("hdiutil", "detach", min((l.split()[0] for l in sh("hdiutil", "info").decode().splitlines() if l.startswith("/dev/disk")), key=len, default="/dev/none"), check=False)
     pack({"BZAPFS": "APFS", "BZAPFSCS": "APFSCS"}[name], raw[a:a + n])
 
-img = fresh("BZDUA", "APFS", "40m")
+# a container may hold one volume for every 512 MB
+img = fresh("BZDUA", "APFS", "1100m")
 ents = attach(img)
 m = mounts(ents)[0]
 fill(m)
@@ -241,7 +242,8 @@ def journal(vol):
     at, size = struct.unpack_from(">QQ", vol, info * block + 36)
     e = "<" if vol[at:at + 4] == b"xLNJ" else ">"
     magic, endian, start, end, jsize, blhdr, ck, hdr = struct.unpack_from(e + "IIQQQIII", vol, at)
-    print("journal: flags %#x at %d size %d start %d end %d list header %d header %d" % (flags, at, jsize, start, end, blhdr, hdr))
+    seq, = struct.unpack_from(e + "I", vol, at + 44)
+    print("journal: flags %#x at %d size %d start %d end %d list header %d header %d sequence %d" % (flags, at, jsize, start, end, blhdr, hdr, seq))
 
     def take(pos, n):
         got = b""
@@ -258,12 +260,15 @@ def journal(vol):
     while pos != end:
         head, data = take(pos, blhdr)
         most, count, used, ck, more = struct.unpack_from(e + "HHIII", head)
+        print("  list at %d: %d of %d blocks, %d bytes, flags %#x, sequence %d" % (pos, count, most, used, more, struct.unpack_from(e + "I", head, 28)[0]))
         for i in range(1, count):
             where, n, _ = struct.unpack_from(e + "QII", head, 16 + 16 * i)
             piece, data = take(data, n)
             if where != 0xFFFFFFFFFFFFFFFF:
                 found.append((where * hdr, piece))
         _, pos = take(pos, used)
+    head, _ = take(pos, 32)
+    print("  after the end:", struct.unpack(e + "HHIII", head[:16]), struct.unpack(e + "QII", head[16:]))
     return found
 
 
