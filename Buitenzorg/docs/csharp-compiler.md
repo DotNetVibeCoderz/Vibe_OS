@@ -108,27 +108,28 @@ server.)
 
 ## Cost
 
-Roslyn is about 9 MB of IL interpreted by RustCLR (with the x86-64 JIT for hot
-methods). One small program is about 170 million IL instructions.
+Roslyn is about 9 MB of IL. RustCLR compiles its hot methods to machine code and
+interprets the rest. Measured on 2026-12-24, all on one PC (i7-8650U); "first
+program" is a cold compile of 30 lines, "self-test" the 22 checks with two
+projects and two packages:
 
-| Where | Time |
-|---|---|
-| PC, .NET | ~1.7 s |
-| PC, `rustnet run` | ~13 s |
-| QEMU x86-64 (TCG, 2 CPUs) | ~200 s; about 350 MB of host heap |
-| QEMU ARM64 (TCG, 2 CPUs) | ~263 s |
-| QEMU RISC-V (TCG, 2 CPUs) | ~322 s |
+| Where | First program | Self-test |
+|---|---|---|
+| PC, .NET | 1.8 s | 2.6 s |
+| PC, `rustnet run` | 14 s | 38 s |
+| QEMU x86-64, WHPX (2 CPUs) | 17 s | 45 s |
+| QEMU x86-64, TCG (2 CPUs) | 187 s | 526 s |
+| QEMU ARM64, TCG (2 CPUs) | 194 s | 528 s |
+| QEMU RISC-V, TCG (2 CPUs) | 263 s | 741 s |
 
-The same 170,272,207 IL instructions on all three architectures; give the VM
-2 GB of RAM.
+Later compiles in the same process start warm: a one-class project took 1.6 s under
+WHPX. The self-test ends with 470 MB of memory in use, so give the VM 2 GB of RAM.
 
 This is why `csc --selftest` is not part of the self-test boot. It has a
 boot of its own instead: a normal boot with `bz.test=csc` (QEMU:
 `-fw_cfg name=opt/buitenzorg/test,string=csc`, 2 GB of RAM) starts it once
 the desktop is up, and the smoke test's `[csc]` step (x86-64, both scripts,
-CI included) requires `Csc: 22 checks, 0 failed` and `MILESTONE: CSC OK`. A VM with
-KVM/WHPX or real hardware is many times faster than TCG. Give the machine at
-least 1 GB of RAM.
+CI included) requires `Csc: 22 checks, 0 failed` and `MILESTONE: CSC OK`.
 
 ## Files on /disk
 
