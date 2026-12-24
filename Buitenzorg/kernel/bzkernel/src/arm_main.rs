@@ -944,7 +944,10 @@ fn run_boot_programs(info: &boot::BootInfo) {
             }
         }
     };
-    let frames0 = memory::frames_in_use();
+    // the image of the firmware's cursor, made when a program first shows a
+    // window, stays: it is the desktop's
+    let in_use = || memory::frames_in_use() - hwio::fb_cursor_frames() as u64;
+    let frames0 = in_use();
     for name in ["hello", "matang", "heap", "statics", "bcl3", "bcl4", "async", "exc", "gc", "gcmem", "bcl", "proctest"] {
         let Some(image) = find(name) else { continue };
         println!("[arm64] --- program '{}' ({} bytes, from {}) ---", name, image.len(), if from_disk.get() { "/disk" } else { "a Limine module" });
@@ -1002,7 +1005,7 @@ fn run_boot_programs(info: &boot::BootInfo) {
             Err(e) => println!("[arm64] '{}': {}", name, e),
         }
     }
-    let leaked = memory::frames_in_use() as i64 - frames0 as i64;
+    let leaked = in_use() as i64 - frames0 as i64;
     println!("[arm64] programs done; frames leaked: {}", leaked);
 }
 

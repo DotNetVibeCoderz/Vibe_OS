@@ -51,8 +51,9 @@ qemu-system-aarch64 -M raspi4b -m 2G -kernel dist\kernel8.img `
 
 The `-drive` line gives QEMU the card image as the SD card (`/disk`). The kernel
 writes to it, so use a copy if you want to keep the image pristine. QEMU only
-accepts card images whose size is a power of two, which is why the image is
-128 MiB. `scripts/smoke-test.ps1` runs the same boot (on a copy) and checks it.
+accepts card images whose size is a power of two, so the image is 128 MiB, or
+256 MiB when the programs on it need more. `scripts/smoke-test.ps1` runs the same
+boot (on a copy) and checks it.
 
 ## Put it on an SD card
 

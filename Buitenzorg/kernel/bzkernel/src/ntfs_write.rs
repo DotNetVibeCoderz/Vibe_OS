@@ -1113,11 +1113,10 @@ impl Ntfs {
         let (opn, _) = self.parent_of(dev, fparent)?;
         let (npn, npref) = self.parent_of(dev, tparent)?;
         let n = self.walk(dev, from)?;
-        let case_only = match self.walk(dev, to) {
-            Ok(m) if m == n => true,
-            Ok(_) => return Err("a file or folder with that name already exists"),
-            Err(_) => false,
-        };
+        // (the file itself under the new name: a change of case)
+        if self.walk(dev, to).is_ok_and(|m| m != n) {
+            return Err("a file or folder with that name already exists");
+        }
         let mut rec = self.record_for_write(dev, n, true)?;
         if le16(&rec, 22) & 0x0002 != 0 {
             let lf = fp.join("/").to_lowercase();
@@ -1134,7 +1133,6 @@ impl Ntfs {
         let &(main, mlen) = names.iter().find(|&&(p, _)| name_ns(&rec, p) != 2).ok_or("NTFS: the file has no name")?;
         let (voff, vlen) = value(&rec, main);
         let old = rec[voff..voff + vlen].to_vec();
-        let old_name = key_name(&old);
         let units: Vec<u16> = tname.encode_utf16().collect();
         let mut key = file_name(npref, &units, namespace_for(tname), le64(&old, 40), le64(&old, 48), le32(&old, 56), nt_now());
         key[8..16].copy_from_slice(&old[8..16]); // created stays

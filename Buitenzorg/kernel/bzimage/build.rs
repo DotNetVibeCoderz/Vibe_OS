@@ -256,12 +256,12 @@ fn limine_image_for(efi_name: &str, limine: &std::path::Path, kernel: &std::path
 /// The general form: `extra_conf` is appended to the boot entry (e.g.
 /// `module_path:` lines).
 fn limine_image_with(efi_name: &str, limine: &std::path::Path, kernel: &std::path::Path, files: &[(String, Vec<u8>)], extra_conf: &str, raw: &[(String, Vec<u8>)], out: &std::path::Path) -> std::io::Result<bool> {
-    // An SD card image (the Raspberry Pi's, raw files present) is 128 MiB in all,
-    // a power of two as QEMU's SD card model requires; the others 1 + 64 MiB.
-    // 64 MiB unless the files need more (DOOM's game data): their size + 25 %, in 16 MiB steps.
-    let content: u64 = files.iter().map(|(_, b)| b.len() as u64).sum::<u64>() + std::fs::metadata(kernel).map(|m| m.len()).unwrap_or(0);
+    // The files' size + 25 %, in 16 MiB steps and at least 64 MiB. An SD card
+    // image (the Raspberry Pi's, raw files present) is a power of two in all, as
+    // QEMU's SD card model requires: 128 MiB, 256 MiB, ...
+    let content: u64 = files.iter().chain(raw).map(|(_, b)| b.len() as u64).sum::<u64>() + std::fs::metadata(kernel).map(|m| m.len()).unwrap_or(0);
     let need = (content * 5 / 4).div_ceil(16 << 20) * 16;
-    let part_mib: u64 = if raw.is_empty() { need.max(64) } else { 127 };
+    let part_mib: u64 = if raw.is_empty() { need.max(64) } else { (need + 1).next_power_of_two().max(128) - 1 };
     use std::io::{Read, Seek, SeekFrom, Write};
     let Ok(efi) = std::fs::read(limine.join(efi_name)) else { return Ok(false) };
     let kernel_elf = std::fs::read(kernel)?;
@@ -1040,7 +1040,10 @@ fn main() {
         }
     }
     let arm_ok = arm_kernel.exists()
-        && limine_image_with("BOOTAA64.EFI", &limine_dir, &arm_kernel, &arm_files, &modules, &[], &arm_path).unwrap_or(false);
+        && limine_image_with("BOOTAA64.EFI", &limine_dir, &arm_kernel, &arm_files, &modules, &[], &arm_path).unwrap_or_else(|e| {
+            println!("cargo:warning=no ARM64 image: {e}");
+            false
+        });
     println!("cargo:rustc-env=ARM64_IMAGE={}", if arm_ok { arm_path.display().to_string() } else { String::new() });
 
     // Raspberry Pi 4 (roadmap R1): the same ARM64 kernel as a flat kernel8.img,
@@ -1055,8 +1058,10 @@ fn main() {
             raw.push(("kernel8.img".into(), k.clone()));
             // The /disk files too (wallpapers, icons, programs, managed apps): the
             // kernel mounts the card's FAT partition as /disk (R3).
-            // DOOM included: with it the fixed 127 MiB partition still has ~58 MiB free.
-            limine_image_with("BOOTAA64.EFI", &limine_dir, &arm_kernel, &arm_files, RPI4_LIMINE_CONF, &raw, &rpi_path).unwrap_or(false)
+            limine_image_with("BOOTAA64.EFI", &limine_dir, &arm_kernel, &arm_files, RPI4_LIMINE_CONF, &raw, &rpi_path).unwrap_or_else(|e| {
+                println!("cargo:warning=no Raspberry Pi 4 SD image: {e}");
+                false
+            })
         }
         _ => false,
     };
@@ -1101,7 +1106,10 @@ fn main() {
     rv_files.extend(c_tests("riscv64"));
     rv_files.extend(build_user_rust(&out_dir, "riscv64imac-unknown-none-elf"));
     let rv_ok = rv_kernel.exists()
-        && limine_image_with("BOOTRISCV64.EFI", &limine_dir, &rv_kernel, &rv_files, &rv_modules, &[], &rv_path).unwrap_or(false);
+        && limine_image_with("BOOTRISCV64.EFI", &limine_dir, &rv_kernel, &rv_files, &rv_modules, &[], &rv_path).unwrap_or_else(|e| {
+            println!("cargo:warning=no RISC-V image: {e}");
+            false
+        });
     println!("cargo:rustc-env=RISCV64_IMAGE={}", if rv_ok { rv_path.display().to_string() } else { String::new() });
 
     println!("cargo:rustc-env=UEFI_IMAGE={}", uefi_path.display());

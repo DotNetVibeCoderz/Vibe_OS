@@ -119,6 +119,12 @@ pub fn fb_cursor_image(px: &[u32]) -> bool {
     }
 }
 
+/// Frames the board firmware's cursor image holds.
+#[cfg(target_arch = "aarch64")]
+pub fn fb_cursor_frames() -> usize {
+    dev::cursor_frames()
+}
+
 /// Show / move / hide the board firmware's cursor.
 pub fn fb_cursor_state(visible: bool, x: i32, y: i32) -> bool {
     #[cfg(target_arch = "aarch64")]

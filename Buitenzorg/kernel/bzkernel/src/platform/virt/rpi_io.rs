@@ -825,6 +825,11 @@ pub const FW_CURSOR: usize = 32;
 /// (physical address, kernel address) of the cursor image frame.
 static CURSOR_FRAME: Mutex<Option<(u64, u64)>> = Mutex::new(None);
 
+/// Frames the cursor image holds for as long as the desktop runs (0 or 1).
+pub fn cursor_frames() -> usize {
+    CURSOR_FRAME.lock().is_some() as usize
+}
+
 /// Upload a `FW_CURSOR`^2 ARGB image as the firmware cursor.
 pub fn cursor_image(px: &[u32]) -> bool {
     if px.len() < FW_CURSOR * FW_CURSOR {
@@ -852,7 +857,13 @@ pub fn cursor_image(px: &[u32]) -> bool {
     let bus = (phys as u32) | 0xC000_0000; // the uncached alias
     let n = FW_CURSOR as u32;
     let mut v = [n, n, 0, bus, 0, 0];
-    firmware_property(0x0000_8010, &mut v) && v[0] == 0
+    let shown = firmware_property(0x0000_8010, &mut v) && v[0] == 0;
+    if !shown {
+        // A firmware without the cursor plane (QEMU's) has no use for the image.
+        *frame = None;
+        crate::memory::free_frame(phys);
+    }
+    shown
 }
 
 /// Show (or hide) the firmware cursor at (x, y) in framebuffer coordinates.
