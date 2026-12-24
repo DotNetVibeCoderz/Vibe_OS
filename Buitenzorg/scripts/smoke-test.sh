@@ -399,7 +399,7 @@ require "$root/dist/boot-ide.log" "MILESTONE: SMP OK (2 CPU(s): 1 AP(s)" "MILEST
 echo "smoke [ide]: all milestones present (2 CPUs, ring-3 on the AP)"
 # DOOM (scripts/fetch-doom + build-doom; not in CI): the C runtime + SDL2 subset
 if [ -f "$root/kernel/target/c/x86_64/POSIX.ELF" ]; then
-  require "$root/dist/boot-ide.log" "MILESTONE: POSIX OK"
+  require "$root/dist/boot-ide.log" "MILESTONE: POSIX OK" "MILESTONE: APP AIO OK"
   echo "smoke: POSIX C runtime (pthreads + sockets) ok on x86_64"
 fi
 if [ -f "$root/kernel/target/doom/x86_64/DOOM.ELF" ] && [ -f "$root/kernel/target/doom/FREEDOOM.WAD" ]; then
@@ -637,7 +637,7 @@ if [ -n "$qemu_arm" ] && [ -n "$arm_fw" ] && [ -f "$root/dist/buitenzorg-arm64.i
   fi
   echo "smoke [arm64]: ARM64 kernel via Limine: live DTB, PL011, GICv3 + timer, paging + heap + address spaces, threads + EL0 programs, C# apps, preemptive processes + threads, virtio-mmio disk + GPU + net, PL031, PSCI, shared syscalls, C# GUI apps + interactive desktop, 2 CPUs (PSCI)"
   if [ -f "$root/kernel/target/c/aarch64/POSIX.ELF" ]; then
-    require "$log" "MILESTONE: POSIX OK"
+    require "$log" "MILESTONE: POSIX OK" "MILESTONE: APP AIO OK"
     echo "smoke: POSIX C runtime (pthreads + sockets) ok on aarch64"
   fi
   if [ -f "$root/kernel/target/doom/aarch64/DOOM.ELF" ] && [ -f "$root/kernel/target/doom/FREEDOOM.WAD" ]; then
@@ -835,7 +835,7 @@ if [ -n "$qemu_rv" ] && [ -n "$rv_code" ] && [ -f "$root/dist/buitenzorg-riscv64
   require "$log" "MILESTONE: HELLO KERNEL OK" "loader=limine" "loader DTB: parsed" "MILESTONE: DTB OK" "MILESTONE: RISCV MEMORY OK" "MILESTONE: MEMORY OK" "MILESTONE: RISCV ASPACE OK" "MILESTONE: RISCV CONTEXT OK" "MILESTONE: RISCV TIMER OK" "Hello from U-mode" "MILESTONE: RISCV UMODE OK" "Hello from Rust on RISC-V" "MILESTONE: RISCV ELF OK" "MILESTONE: RISCV USERMEM OK" "MILESTONE: RISCV MULTIPROC OK" "MILESTONE: RISCV THREAD OK" "MILESTONE: RISCV SYNC OK" "MILESTONE: RISCV PROCESSES OK" "MILESTONE: CRASH REPORT OK" "MILESTONE: DEBUGGER OK" "MILESTONE: APP PROFILER OK" "MILESTONE: CLR OK" "MILESTONE: LLM OK" "MILESTONE: MODEL MANAGER OK" "MILESTONE: ASK OK" "MILESTONE: ARCHIVE OK" "MILESTONE: ARCHIVE SHELL OK" "MILESTONE: PIX SIMD OK" "MILESTONE: APP SANDBOX OK" "MILESTONE: WADAH OK" "MILESTONE: GENART OK" "MILESTONE: VAULT OK" "MILESTONE: LANGBENCH OK (" "MILESTONE: IO SWITCHES OK" "MILESTONE: STARTUP APPS OK" "MILESTONE: REMOTE DESKTOP OK" "MILESTONE: COMPUTE OK (reference" "MILESTONE: CLR GUI OK" "MILESTONE: MANAGED UI OK" "MILESTONE: MANAGED APPS OK" "Studio: 60 checks, 0 failed" "MILESTONE: TERMINAL TABS OK" "MILESTONE: SHELL SCRIPT OK" "MILESTONE: MEDIA KEYS OK" "MILESTONE: CLOSE EVENTS OK" "MILESTONE: GAMEPAD OK" "MILESTONE: PAD LAUNCHER OK" "MILESTONE: NOTIFY OK" "MILESTONE: SEARCH OK" "MILESTONE: DEVICE PROFILE OK" "MILESTONE: TOUCH OK" "MILESTONE: OSK OK" "MILESTONE: SHELL PACKAGES OK" "MILESTONE: SHELL SELECT OK" "MILESTONE: SHELL LAYOUTS OK" "MILESTONE: DISPLAY SHELLS OK" "MILESTONE: ROTATION OK" "MILESTONE: HANDHELD OK" "MILESTONE: KIOSK OK" "MILESTONE: VSYNC OK" "MILESTONE: SETTINGS SAVED OK" "MILESTONE: THEME PACKAGES OK" "MILESTONE: ICON PACKS OK" "MILESTONE: DESKTOP SHELL OK" "HelloGui: live clock ticked" "Hello from managed C# on Buitenzorg (RustCLR)!" "checks=2446 failures=" "checks=35 failures=0" "MILESTONE: RISCV SMP OK (2 harts" "MILESTONE: RISCV SMP SCHED OK" "MILESTONE: RISCV RTC OK" "MILESTONE: VIRTIO BLK OK (virtio-mmio" "MILESTONE: RISCV DISK OK" "MILESTONE: RISCV PLIC OK" "user programs from /disk" "MILESTONE: VIRTIO GPU OK" "MILESTONE: SECURITY OK" "MILESTONE: GFX3D OK" "MILESTONE: FONTS OK" "MILESTONE: RISCV POWER OK" "MILESTONE: NETWORK OK" "MILESTONE: VIRTIO NET OK" "MILESTONE: RISCV POLYGLOT OK" "MILESTONE: RISCV PROCCTL OK" "MILESTONE: RISCV GUI OK" "MILESTONE: SURFACE OK" "MILESTONE: RISCV DESKTOP FRAME OK" "MILESTONE: USERS OK" "MILESTONE: TCP OK" "MILESTONE: TCP6 OK" "MILESTONE: DNS OK" "MILESTONE: IPV6 OK" "MILESTONE: FOLDERS OK" "MILESTONE: LONG NAMES OK" "MILESTONE: FILESYSTEMS OK" "MILESTONE: BOOT MANAGER OK" "MILESTONE: JOURNAL OK" "MILESTONE: BZPKG OK" "MILESTONE: PERMISSIONS OK" "MILESTONE: FIREWALL OK" "MILESTONE: REPO OK" "MILESTONE: KEY EVENTS OK" "MILESTONE: MIXER OK" "MILESTONE: BOOT SPLASH OK (" "[desktop] tidied" "MILESTONE: VIRTIO INPUT OK" "MILESTONE: VIRTIO SND OK" "MILESTONE: VIRTIO SND STREAM OK" "MILESTONE: VIRTIO SND CAPTURE OK" "MILESTONE: RISCV BOOT OK" "BUITENZORG RISCV READY"
   echo "smoke [riscv64]: RISC-V kernel via Limine: S-mode under OpenSBI, live DTB, NS16550, Sv48 paging + heap + address spaces, SBI timer, context switch, U-mode programs + ECALL, ELF programs as preemptive processes + threads + futexes, PLIC, Goldfish RTC, virtio-mmio /disk + GPU + input + net, shared syscalls + window system, JS/TS/Python, interactive desktop, 2 harts (SBI HSM)"
   if [ -f "$root/kernel/target/c/riscv64/POSIX.ELF" ]; then
-    require "$log" "MILESTONE: POSIX OK"
+    require "$log" "MILESTONE: POSIX OK" "MILESTONE: APP AIO OK"
     echo "smoke: POSIX C runtime (pthreads + sockets) ok on riscv64"
   fi
   if [ -f "$root/kernel/target/doom/riscv64/DOOM.ELF" ] && [ -f "$root/kernel/target/doom/FREEDOOM.WAD" ]; then

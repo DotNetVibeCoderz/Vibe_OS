@@ -49,6 +49,15 @@ pub(crate) fn attach(name: &str, device: Box<dyn BlockDevice>, volume: Box<dyn F
     });
 }
 
+/// `/ram`: 2 MiB of memory with a file system, for what need not outlive the
+/// boot. The same on every architecture.
+pub fn mount_ram() {
+    let mut ram = crate::ramdisk::new("ram", 4096);
+    if let Err(e) = crate::fat::format_fat12(ram.as_mut()).and_then(|_| mount("ram", ram, false)) {
+        crate::println!("[vfs] mounting /ram failed: {}", e);
+    }
+}
+
 /// Mount every filesystem on `device`: the first at `/name`, the next at
 /// `/name-2`, `/name-3`, ... (a laptop disk: EFI, Windows, recovery).
 /// Returns the mount names; [`unmount`] of `name` removes them all.

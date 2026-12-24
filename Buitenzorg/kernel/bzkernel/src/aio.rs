@@ -10,7 +10,8 @@
 //! worker hands the device a slice of that buffer, so the data lands where
 //! the consumer reads it: no per-request allocation, no bounce copy. The
 //! buffers' physical addresses ([`buffer_phys`]) are what a bus-master driver
-//! would program. Kernel-internal for now (no ring-3 ABI yet).
+//! would program. This one is the kernel's own; programs have rings in their
+//! memory (`app_aio.rs`, the `AIO_OP` system call).
 
 use alloc::boxed::Box;
 use alloc::collections::VecDeque;

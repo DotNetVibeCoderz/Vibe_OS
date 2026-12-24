@@ -32,6 +32,7 @@ The complete documentation index for **Buitenzorg OS**. Docs are written in
 | [Packages (`.bzpkg`)](packages.md) | `bz pack` on the host, `bz install/remove` on the device, the format and its safety rules. |
 | [Containers](containers.md) | `wadah`: run a program in a copy of the system of its own, with limits on network, memory, CPU and disk. |
 | [Reading, a 3D maze, CHIP-8](entertainment.md) | Baca (EPUB/TXT), Labirin Kebun (ray-cast 3D), the CHIP-8 emulator with two original programs, game mode. |
+| [Asynchronous I/O](async-io.md) | `AIO_OP`, io_uring-style rings for ring-3 programs: files, timers, DNS and TCP without waiting; the C and native C# APIs. |
 | [C programs, SDL2 and DOOM](c-programs.md) | The C runtime (`userland/c`) and its SDL2 subset; DOOM with Freedoom on all three architectures. |
 | [Zig programs](zig.md) | Native Zig programs on the C runtime: `bz.zig` (syscalls, clock, `std.mem.Allocator`), building with zig 0.13. |
 | [Language benchmark](language-benchmark.md) | The same workloads in C, Zig, Rust, C# (native and RustCLR), JavaScript and Python: time and peak memory (`langbench`). |

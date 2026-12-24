@@ -133,6 +133,13 @@ public class AbiContractTests
         Assert.Equal(27ul, SettingKey.AudioOutput);
         Assert.Equal(28ul, SettingKey.AudioInput);
         Assert.Equal(4ul, AudioReadOp.Levels);
+        Assert.Equal(84ul, SyscallNumbers.AioOp);
+        Assert.Equal(2ul, AioOp.Close);
+        Assert.Equal(1u, AioOp.Drain);
+        Assert.Equal(64, Marshal.SizeOf<AioRing>());
+        Assert.Equal(64, Marshal.SizeOf<AioSqe>());
+        Assert.Equal(16, Marshal.SizeOf<AioCqe>());
+        Assert.Equal(24, (int)Marshal.OffsetOf<AioSqe>(nameof(AioSqe.A1)));
         Assert.Equal(10u, ShellLayout.Watch);
         Assert.Equal(128u, DeviceFlags.LargeTargets);
         Assert.Equal(9ul, PointerEvent.TouchDown);
@@ -142,7 +149,7 @@ public class AbiContractTests
         Assert.Equal(1ul, GestureKind.Tap);
         Assert.Equal(8ul, GestureKind.EdgeSwipe);
         Assert.Equal(3ul, GestureKind.DirUp);
-        Assert.Equal(84ul, SyscallNumbers.Count);
+        Assert.Equal(85ul, SyscallNumbers.Count);
         Assert.Equal(2ul, ClipboardOp.Seq);
         Assert.Equal(65536ul, ClipboardOp.MaxBytes);
         Assert.Equal(6ul, TcpOp.Accept);
@@ -160,7 +167,7 @@ public class AbiContractTests
     public void AbiV1IsFrozen()
     {
         Assert.Equal(1ul, Abi.Version);
-        Assert.Equal(84ul, SyscallNumbers.Count);
+        Assert.Equal(85ul, SyscallNumbers.Count);
         Assert.Equal(80, Marshal.SizeOf<DeviceInfo>());
         Assert.Equal(8, (int)Marshal.OffsetOf<DeviceInfo>(nameof(DeviceInfo.Class)));
         Assert.Equal(60, (int)Marshal.OffsetOf<DeviceInfo>(nameof(DeviceInfo.Battery)));

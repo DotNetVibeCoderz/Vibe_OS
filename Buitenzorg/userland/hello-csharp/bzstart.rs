@@ -798,6 +798,12 @@ pub unsafe extern "C" fn bz_font_op(a0: u64, a1: u64, a2: u64) -> u64 {
     syscall3(SYS_FONT_OP, a0, a1, a2)
 }
 
+/// AIO_OP: asynchronous I/O rings (bzasync.cs).
+#[no_mangle]
+pub unsafe extern "C" fn bz_aio_op(a0: u64, a1: u64, a2: u64) -> u64 {
+    syscall3(84, a0, a1, a2)
+}
+
 /// Board info / built-in sensors: `query` (bz-abi `hw_query`), `arg`.
 #[no_mangle]
 pub unsafe extern "C" fn bz_hw_board(query: u64, arg: u64) -> u64 {

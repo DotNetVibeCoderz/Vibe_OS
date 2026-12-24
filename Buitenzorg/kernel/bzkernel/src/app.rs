@@ -165,6 +165,7 @@ fn destroy_when_home(space: aspace::Space) {
     // 3D contexts, meshes and textures do not live in the address space
     crate::gfx3d::release(space.id);
     crate::compute::release(space.id);
+    crate::app_aio::release(space.id);
     // windows stop reading its surfaces before its frames are freed
     crate::wm::detach_surfaces(space.id);
     crate::memory::shared_release(space.id);
@@ -259,6 +260,30 @@ pub fn doom_self_test() {
         crate::println!("[kernel] MILESTONE: DOOM OK (doomgeneric + Freedoom on the C runtime and SDL2 subset: demo1, 40 frames, {} ms)", ms);
     } else {
         crate::println!("[doom] test failed: exit code {:#x} after {} ms", code, ms);
+    }
+}
+
+/// Asynchronous I/O from ring 3 (`AIO_OP`, app_aio.rs): AIO.ELF from
+/// scripts/build-c-tests.* runs its checks, prints `MILESTONE: APP AIO OK` and
+/// leaves with a request running for another minute and one queued: ending it
+/// must neither wait for them nor keep its memory.
+pub fn aio_self_test() {
+    if crate::vfs::stat("/disk/AIO.ELF").is_err() {
+        crate::println!("[aio] /disk/AIO.ELF not on this image (scripts/build-c-tests): test skipped");
+        return;
+    }
+    let t0 = crate::arch::cpu::nanos();
+    match spawn_with_args("/disk/AIO.ELF", "") {
+        Ok(pid) => {
+            let code = wait(pid);
+            let ms = (crate::arch::cpu::nanos() - t0) / 1_000_000;
+            if code != 0 || ms > 50_000 || crate::app_aio::has_rings(pid) {
+                crate::println!("[aio] test failed: exit code {:#x} after {} ms", code, ms);
+            } else {
+                crate::println!("[aio] {} requests of programs served; the program ended with one running, {} ms in all", crate::app_aio::served(), ms);
+            }
+        }
+        Err(e) => crate::println!("[aio] could not start: {}", e),
     }
 }
 

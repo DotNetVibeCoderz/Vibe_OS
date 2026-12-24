@@ -4,6 +4,7 @@
 mod ai;
 mod genart;
 mod aio;
+mod app_aio;
 mod allocator;
 mod app;
 mod clr;
@@ -286,6 +287,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     // C programs: DOOM through userland/c (when the image carries it)
     app::doom_self_test();
     app::posix_self_test();
+    app::aio_self_test();
     langbench::self_test();
     app::llm_self_test();
     app::archive_self_test();
@@ -391,10 +393,7 @@ fn fast_boot() -> ! {
     let _ = mouse::init();
     boot::phase("input+gpu+mouse");
     mount_disk_volume();
-    let mut ram = ramdisk::new("ram", 4096);
-    if fat::format_fat12(ram.as_mut()).is_ok() {
-        let _ = vfs::mount("ram", ram, false);
-    }
+    vfs::mount_ram();
     boot::phase("mount");
     clock::load();
     device::init(None);
@@ -2186,13 +2185,7 @@ fn dahan_demo() {
             println!("[vfs] mounting /disk failed: {}", e);
         }
     }
-    // A read/write FAT12 ramdisk mounted at /ram.
-    let mut ram = ramdisk::new("dahan", 4096); // 2 MiB
-    if fat::format_fat12(ram.as_mut()).is_ok() {
-        if let Err(e) = vfs::mount("ram", ram, false) {
-            println!("[vfs] mounting /ram failed: {}", e);
-        }
-    }
+    vfs::mount_ram();
     println!("[vfs] mounts: {}", vfs::mounts().join(" "));
     // From here the boot runs under the splash (its image lives on /disk):
     // ~88 milestones follow with /disk, ~48 on media without it.

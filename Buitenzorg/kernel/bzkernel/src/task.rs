@@ -802,6 +802,28 @@ pub fn spawn_user_thread(rip: u64, arg: u64, user_stack_top: u64) -> u64 {
     spawn_ring3("uthread", user_thread_body, (rip, arg, user_stack_top), space, home)
 }
 
+/// Spawn a kernel task in the current process's address space, without the BKL:
+/// it may use the program's memory as a system call may, and ends with the
+/// program. Its stack is as big as the one system calls run on.
+pub fn spawn_in_space(name: &'static str, entry: fn()) {
+    let (space, home) = with_current(|t| (t.space, t.home));
+    let stack = alloc::vec![0u8; STACK_SIZE.max(SYS_STACK_SIZE)].into_boxed_slice();
+    let rsp = context::prepare_stack(&stack, task_trampoline);
+    let mut t = Task::new(name, entry, rsp, Some(stack));
+    t.bkl = false;
+    t.space = space;
+    t.home = home;
+    t.cage = crate::process::cage(space.id).map_or(0, |c| c.id);
+    push_task(t);
+    crate::smp::wake_others();
+}
+
+/// False once the current task has been killed (it must then get out of the
+/// kernel, or return if it is a kernel task).
+pub fn is_alive() -> bool {
+    current_runnable()
+}
+
 /// Home node of a new process: the spawning CPU's (its image was just
 /// loaded there, so its first frames are that node's).
 fn new_process_home() -> u8 {

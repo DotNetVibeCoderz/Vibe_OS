@@ -7,6 +7,7 @@ for porting existing code:
 | Part | What it provides |
 |---|---|
 | `include/` | the libc headers ported programs include (`stdio.h`, `stdlib.h`, `string.h`, `ctype.h`, `math.h`, `unistd.h`, `sys/stat.h`, `time.h`, ...) and `SDL.h` |
+| `include/bz_aio.h` | asynchronous I/O: queue file, network and waiting calls in a ring and pick up the results later ([async-io.md](async-io.md)) |
 | `src/crt0.c` | `_start`: a 1 MiB stack, `argv` from the program's argument string (`PROC_ARGS`; double quotes group words), `main`, `exit` |
 | `src/libc.c` | strings, ctype, `malloc` (4 MiB chunks reserved with `MMAP` and committed 64 KiB at a time with `MPROTECT`, size-class free lists; word-at-a-time `memset` / `memcpy`), files (`fopen` reads the file into memory -- large files in 1 MiB pieces with `FS_READ_AT`; files written are saved with `FS_WRITE` on `fflush` / `fclose`; relative paths are on `/disk`), the `printf` / `scanf` families, `strto*`, `qsort`, time (`CLOCK_NANOS`, `CLOCK_RTC`), basic `math.h` |
 | `src/sdl.c` | an SDL2 subset: one window, a streaming texture shown with one `BLIT` draw op, keyboard events (and the USB gamepad's buttons, mapped to keys), `SDL_GetTicks`, `SDL_Delay` |

@@ -363,8 +363,14 @@ pub mod sysno {
     /// and returns `width | height << 16 | frame << 32`; KEY / POINTER / TEXT
     /// feed the same queues as a local keyboard and mouse. `system` only.
     pub const SCREEN_OP: u64 = 83;
+    /// Asynchronous I/O (io_uring-style): `a0` = op ([`aio_op`]) `| ring <<
+    /// 8`. A program puts requests ([`crate::AioSqe`], each naming a system
+    /// call and its arguments) into a ring in its own memory and reads the
+    /// results ([`crate::AioCqe`]) from a second one. Permissions and pointer
+    /// checks are those of the call made directly.
+    pub const AIO_OP: u64 = 84;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 84;
+    pub const COUNT: u64 = 85;
 }
 
 /// Operations of [`sysno::WIN_CTL`] (the low 8 bits of `a0`).
@@ -528,6 +534,29 @@ pub mod font_id {
     pub const UI_HEADING: u64 = 0xFFF2;
     /// The monospace font.
     pub const MONO: u64 = 0xFFFE;
+}
+
+/// Operations of [`sysno::AIO_OP`] and the flags of a request.
+pub mod aio_op {
+    /// `a1` = 64-byte aligned memory for the ring: a [`crate::AioRing`], then
+    /// `a2` requests ([`crate::AioSqe`]), then twice as many results
+    /// ([`crate::AioCqe`]). `a2` = a power of two, 2..=[`MAX_ENTRIES`].
+    /// Returns the ring's id (a program may have 8). The memory must stay
+    /// mapped until CLOSE.
+    pub const SETUP: u64 = 0;
+    /// Start the queued requests and wait until `a1` results can be read, no
+    /// request is left, or `a2` nanoseconds have passed (0 = no limit).
+    /// Returns how many results can be read. `a1` = 0 only starts them.
+    pub const ENTER: u64 = 1;
+    /// Wait for the running requests, drop the queued ones and forget the
+    /// ring.
+    pub const CLOSE: u64 = 2;
+    /// Most requests of a ring.
+    pub const MAX_ENTRIES: u64 = 1024;
+    /// Request flag: start only after all requests before this one have
+    /// finished, and let those after it wait for it. File requests run in
+    /// order without it.
+    pub const DRAIN: u32 = 1;
 }
 
 /// Operations of [`sysno::AUDIO_READ`].
@@ -1191,6 +1220,60 @@ pub mod draw_op {
     pub const DRAW_TEXT_FONT: u64 = 14;
 }
 
+/// The head of an asynchronous I/O ring ([`sysno::AIO_OP`]), in the program's
+/// memory. All indices run freely (mod 2^32); a slot is `index & (size - 1)`.
+/// The program writes `sq_tail` (after filling the requests) and `cq_head`
+/// (after reading the results), the kernel the other two.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AioRing {
+    /// Requests the kernel has taken.
+    pub sq_head: u32,
+    /// Requests the program has queued.
+    pub sq_tail: u32,
+    /// Results the program has read.
+    pub cq_head: u32,
+    /// Results the kernel has written (a futex word: it wakes waiters).
+    pub cq_tail: u32,
+    /// Requests the ring holds (the results are twice as many).
+    pub entries: u32,
+    /// Zero.
+    pub reserved: [u32; 11],
+}
+
+/// One request: the system call `op` ([`sysno`]) with its arguments. Allowed
+/// are 0 (nothing), the `FS_*` calls, `SLEEP_UNTIL`, `PROC_WAIT`, `TCP_OP`,
+/// `DNS_RESOLVE*` and `COMPUTE_OP`; others give `INVAL`. Memory the arguments
+/// point to must stay untouched until the result is there.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AioSqe {
+    /// Number of the system call.
+    pub op: u32,
+    /// [`aio_op::DRAIN`].
+    pub flags: u32,
+    /// Handed back with the result.
+    pub user_data: u64,
+    /// First argument.
+    pub a0: u64,
+    /// Second argument.
+    pub a1: u64,
+    /// Third argument.
+    pub a2: u64,
+    /// Zero.
+    pub reserved: [u64; 3],
+}
+
+/// One result: what the system call returned.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AioCqe {
+    /// The request's `user_data`.
+    pub user_data: u64,
+    /// The call's return value.
+    pub result: u64,
+}
+
 /// Process/task descriptor for the PROC_LIST syscall (v0.9 "Serbuk").
 ///
 /// C# mirror: `Buitenzorg.Runtime.Sys.ProcInfo` (Sequential, Pack = 8).
@@ -1581,6 +1664,12 @@ mod tests {
         assert_eq!(compute_kind::INTEL, 3);
         assert_eq!(audio_read_op::QUEUED, 3);
         assert_eq!(audio_read_op::LEVELS, 4);
+        assert_eq!(sysno::AIO_OP, 84);
+        assert_eq!(aio_op::CLOSE, 2);
+        assert_eq!(aio_op::DRAIN, 1);
+        assert_eq!(core::mem::size_of::<AioRing>(), 64);
+        assert_eq!(core::mem::size_of::<AioSqe>(), 64);
+        assert_eq!(core::mem::size_of::<AioCqe>(), 16);
         assert_eq!(sysno::PROF_ZONE, 78);
         assert_eq!(font_op::RENDER, 8);
         assert_eq!(notify_flags::URGENT, 1);
@@ -1617,7 +1706,7 @@ mod tests {
         assert_eq!(secret_op::MAX_VALUE, 4096);
         assert_eq!(sysno::SCREEN_OP, 83);
         assert_eq!(screen_op::VIEWERS, 5);
-        assert_eq!(sysno::COUNT, 84);
+        assert_eq!(sysno::COUNT, 85);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1638,7 +1727,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 84, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 85, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

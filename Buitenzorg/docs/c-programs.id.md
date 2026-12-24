@@ -7,6 +7,7 @@ mem-port kode yang sudah ada:
 | Bagian | Isinya |
 |---|---|
 | `include/` | header libc yang dipakai program port (`stdio.h`, `stdlib.h`, `string.h`, `ctype.h`, `math.h`, `unistd.h`, `sys/stat.h`, `time.h`, ...) dan `SDL.h` |
+| `include/bz_aio.h` | I/O asinkron: antrekan panggilan berkas, jaringan, dan menunggu di sebuah ring, lalu ambil hasilnya nanti ([async-io.id.md](async-io.id.md)) |
 | `src/crt0.c` | `_start`: stack 1 MiB, `argv` dari string argumen program (`PROC_ARGS`; tanda kutip ganda mengelompokkan kata), `main`, `exit` |
 | `src/libc.c` | string, ctype, `malloc` (potongan 4 MiB dari `MMAP`, daftar bebas per kelas ukuran), berkas (`fopen` membaca berkas ke memori -- berkas besar per 1 MiB lewat `FS_READ_AT`; berkas yang ditulis disimpan dengan `FS_WRITE` saat `fflush` / `fclose`; path relatif ada di `/disk`), keluarga `printf` / `scanf`, `strto*`, `qsort`, waktu (`CLOCK_NANOS`, `CLOCK_RTC`), `math.h` dasar |
 | `src/sdl.c` | subset SDL2: satu jendela, tekstur streaming yang ditampilkan dengan satu draw op `BLIT`, event keyboard (dan tombol gamepad USB, dipetakan ke tombol), `SDL_GetTicks`, `SDL_Delay` |

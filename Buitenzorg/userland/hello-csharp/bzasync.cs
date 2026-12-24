@@ -18,6 +18,10 @@
 // `Wait()` throw it again (the exception itself, not an AggregateException).
 // `async void` methods have no task: their exception is dropped.
 //
+// Files without waiting: `BzFileAsync.Read / ReadAt / Write / Append` return a
+// task the kernel completes (AIO_OP, the io_uring-style rings of
+// docs/async-io.md); the loop sleeps in the kernel while nothing else is ready.
+//
 // Not here: tasks on other threads (`Task.Run` queues work on the loop, like
 // a browser's setTimeout(0)), cancellation tokens, ValueTask, IAsyncEnumerable.
 
@@ -355,6 +359,7 @@ namespace Buitenzorg
         /// <summary>Run ready work and due timers once; false = nothing at all is pending.</summary>
         public static bool Step()
         {
+            if (BzFileAsync.Pending > 0) BzFileAsync.Finish();
             ulong now = bz_clock_nanos();
             while (_timers != null && _timers.Due <= now)
             {
@@ -371,6 +376,8 @@ namespace Buitenzorg
                 it.Run();
                 return true;
             }
+            // nothing to run: wait for a file, at most until the next timer
+            if (BzFileAsync.Pending > 0) { BzFileAsync.Wait(_timers == null ? 0 : _timers.Due - now); return true; }
             if (_timers != null) { bz_yield(); return true; }
             return false;
         }
@@ -389,5 +396,105 @@ namespace Buitenzorg
             var t = main();
             return RunUntil(t);
         }
+    }
+
+    /// <summary>
+    /// Files on the event loop: a request goes into a ring the kernel serves
+    /// (AIO_OP), and its task completes on the loop when the result is there.
+    /// Requests are served one after the other, in the order they were made.
+    /// Paths are NUL-terminated UTF-8, as the system calls take them; results
+    /// are bytes, negative when the call was refused.
+    /// </summary>
+    public static unsafe class BzFileAsync
+    {
+        const int Entries = 32;
+        const ulong Setup = 0, Enter = 1;
+        const uint FsRead = 30, FsWrite = 32, FsAppend = 68, FsReadAt = 70;
+
+        struct Request { public uint Op, Flags; public ulong UserData, A0, A1, A2, R0, R1, R2; }
+        struct Result { public ulong UserData, Value; }
+
+        [DllImport("*")] static extern ulong bz_aio_op(ulong a0, ulong a1, ulong a2);
+        [DllImport("*")] static extern ulong bz_mmap(ulong size, ulong prot);
+        [DllImport("*")] static extern int bz_atomic_add32(int* p, int v);
+        [DllImport("*")] static extern int bz_atomic_xchg32(int* p, int v);
+        // the kernel writes and reads these words on another CPU
+        static uint Load(uint* p) => (uint)bz_atomic_add32((int*)p, 0);
+        static void Store(uint* p, uint v) => bz_atomic_xchg32((int*)p, (int)v);
+
+        // sq_head, sq_tail, cq_head, cq_tail; then the requests, then the results
+        static uint* _ring;
+        static ulong _id;
+        static Task<long>[] _waiting;
+
+        /// <summary>Requests whose task is not done.</summary>
+        public static int Pending;
+
+        static bool Ready()
+        {
+            if (_ring != null) return true;
+            var at = bz_mmap(4096, 3); // 64 + 32 * 64 + 64 * 16 bytes
+            if (at >= 0xFFFF_FFFF_FFFF_F000UL || at == 0) return false;
+            _id = bz_aio_op(Setup, at, Entries);
+            if (_id > 255) return false;
+            _waiting = new Task<long>[2 * Entries];
+            _ring = (uint*)at;
+            return true;
+        }
+
+        static Task<long> Add(uint op, byte* path, byte* data, ulong a2)
+        {
+            var t = new Task<long>();
+            if (!Ready()) { t.SetResult(-1); return t; }
+            int slot = 0;
+            for (;;)
+            {
+                for (slot = 0; slot < _waiting.Length && _waiting[slot] != null; slot++) { }
+                if (slot < _waiting.Length && _ring[1] - Load(_ring) < Entries) break;
+                Wait(0);
+                Finish();
+            }
+            uint tail = _ring[1];
+            var q = (Request*)(_ring + 16) + (tail & (Entries - 1));
+            *q = default(Request);
+            q->Op = op;
+            q->UserData = (ulong)slot;
+            q->A0 = (ulong)path;
+            q->A1 = (ulong)data;
+            q->A2 = a2;
+            _waiting[slot] = t;
+            Pending++;
+            Store(_ring + 1, tail + 1);
+            bz_aio_op(Enter | _id << 8, 0, 0); // start it
+            return t;
+        }
+
+        /// <summary>Complete the tasks whose results are there.</summary>
+        internal static void Finish()
+        {
+            while (_ring[2] != Load(_ring + 3))
+            {
+                var r = (Result*)((Request*)(_ring + 16) + Entries) + (_ring[2] & (2 * Entries - 1));
+                int slot = (int)r->UserData;
+                long value = (long)r->Value;
+                Store(_ring + 2, _ring[2] + 1);
+                var t = _waiting[slot];
+                _waiting[slot] = null;
+                Pending--;
+                t.SetResult(value);
+            }
+        }
+
+        /// <summary>Sleep until a result is there, at most `ns` (0 = no limit).</summary>
+        internal static void Wait(ulong ns) => bz_aio_op(Enter | _id << 8, 1, ns);
+
+        /// <summary>The file's first `max` bytes into `buffer` (which must not move or be freed meanwhile).</summary>
+        public static Task<long> Read(byte* path, byte* buffer, int max) => Add(FsRead, path, buffer, (ulong)max);
+        /// <summary>`count` bytes (at most 4 MiB) from `offset`.</summary>
+        public static Task<long> ReadAt(byte* path, long offset, byte* buffer, int count) => Add(FsReadAt, path, buffer, (ulong)offset << 24 | (uint)count);
+        /// <summary>Make the file these bytes (at most 1 MiB).</summary>
+        public static Task<long> Write(byte* path, byte* data, int count) => Add(FsWrite, path, data, (ulong)count);
+        /// <summary>Add bytes at the end (at most 1 MiB).</summary>
+        public static Task<long> Append(byte* path, byte* data, int count) => Add(FsAppend, path, data, (ulong)count);
     }
 }

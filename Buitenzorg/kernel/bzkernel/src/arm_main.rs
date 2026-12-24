@@ -25,6 +25,7 @@
 mod ai;
 mod genart;
 mod aio;
+mod app_aio;
 mod allocator;
 mod app;
 mod clr;
@@ -374,6 +375,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         clr::boot_demo("ARM64");
         app::doom_self_test();
         app::posix_self_test();
+        app::aio_self_test();
         langbench::self_test();
         app::llm_self_test();
         app::archive_self_test();
@@ -1031,6 +1033,7 @@ fn storage_self_test() {
         println!("[arm64] storage: mount /disk failed: {}", e);
         return;
     }
+    vfs::mount_ram();
     vfs::mount_other_disks();
     if !bootmode::selftest() {
         println!("[arm64] /disk on {}", dev_name);

@@ -9,6 +9,7 @@ using Buitenzorg;
 static class Program
 {
     [System.Runtime.InteropServices.DllImport("*")] static extern ulong bz_clock_nanos();
+    [System.Runtime.InteropServices.DllImport("*")] static extern ulong bz_mmap(ulong size, ulong prot);
     static int _fails, _checks;
     static Task<int> _later;
     static int _voids;
@@ -74,6 +75,57 @@ static class Program
         return 0;
     }
 
+    static unsafe byte* Utf8(string s, byte* into)
+    {
+        for (int i = 0; i < s.Length; i++) into[i] = (byte)s[i];
+        into[s.Length] = 0;
+        return into;
+    }
+
+    // buffers outside the GC heap (an async method cannot hold a pointer: these
+    // plain methods start the request)
+    static unsafe byte* _path, _text, _back;
+    static unsafe void Prepare()
+    {
+        var page = (byte*)bz_mmap(4096, 3);
+        _path = Utf8("/ram/ASYNC.TXT", page);
+        _text = Utf8("satu dua tiga ", page + 64);
+        _back = page + 128;
+    }
+    static unsafe Task<long> WriteText() => BzFileAsync.Write(_path, _text, 5);
+    static unsafe Task<long> AppendText() => BzFileAsync.Append(_path, _text + 5, 9);
+    static unsafe Task<long> ReadBack() => BzFileAsync.Read(_path, _back, 256);
+    static unsafe Task<long> ReadMissing() => BzFileAsync.Read(_text, _back + 128, 64);
+    static unsafe bool BackIs(string s, int n)
+    {
+        for (int i = 0; i < n; i++) if (_back[i] != (byte)s[i]) return false;
+        return true;
+    }
+
+    static async Task Files()
+    {
+        Prepare();
+        _traceLen = 0;
+        long written = await WriteText();
+        // started together, finished in order; the loop runs others meanwhile
+        var a = AppendText();
+        var r = ReadBack();
+        var ping = Ping('p', 2);
+        Check(BzFileAsync.Pending >= 1 && !r.IsCompleted, "a file request does not block the loop");
+        long added = await a, read = await r;
+        await ping;
+        Check(written == 5 && added == 9 && read == 14 && BackIs("satu dua tiga ", 14) && _traceLen == 2, "await on files: written, appended and read back in order");
+        long none = await ReadMissing();
+        Check(none <= 0 && BzFileAsync.Pending == 0, "reading a file that is not there gives 0 or an error, not a hang");
+        ulong t0 = bz_clock_nanos();
+        var many = new Task[80];
+        for (int i = 0; i < many.Length; i++) many[i] = ReadBack();
+        await Task.WhenAll(many);
+        Check(BzFileAsync.Pending == 0, "80 requests through a ring of 32");
+        await Task.WhenAll(ReadBack(), Task.Delay(20));
+        Check((bz_clock_nanos() - t0) / 1_000_000UL >= 19, "a timer still fires while the loop waits for files");
+    }
+
     static async Task<int> Main2()
     {
         // 1. a chain that suspends on a pending task and resumes when it completes
@@ -124,6 +176,9 @@ static class Program
         try { await failing; }
         catch (InvalidOperationException) { caught = true; }
         Check(caught && failing.IsFaulted, "await on a faulted task throws its exception");
+
+        // 8. files on the loop (AIO_OP)
+        await Files();
         return 1;
     }
 
@@ -135,7 +190,7 @@ static class Program
         Check(ran, "BzAsync.Run pumped the program to completion");
         if (_fails == 0)
         {
-            BzDebug.WriteLine("MILESTONE: ASYNC OK (native C#: async Task / Task<T> / void, await, Yield, Delay, WhenAll, WhenAny, Task.Run, Result, exceptions through await)");
+            BzDebug.WriteLine("MILESTONE: ASYNC OK (native C#: async Task / Task<T> / void, await, Yield, Delay, WhenAll, WhenAny, Task.Run, Result, exceptions through await, files through AIO_OP)");
             return 0;
         }
         BzDebug.WriteLine("async: checks FAILED");

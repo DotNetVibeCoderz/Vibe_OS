@@ -19,6 +19,7 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - Not Docker images, and not a kernel of its own.
 ### Asynchronous I/O for programs, `DebuggerDisplay` and vector PDF (2026-12-23)
 
+- **`AIO_OP` (system call 84):** a program puts file, network and waiting calls into a ring in its own memory, goes on working, and picks up the results from a second ring (io_uring-style). Each request passes the checks of the call itself: permissions, sandbox, pointers. C has `bz_aio.h`, native C# has `BzFileAsync`, whose `await` lets the program do other work while the disk is read. Guide: `docs/async-io.md`.
 - **Completion in VS Code and other editors:** `bz lsp` is a language server for the Buitenzorg API in `.js`, `.ts`, `.py`, `.csx` and `.cs` files, with the engine of Buitenzorg Studio: completion, signatures, hover. The VS Code extension (1.3.0) uses it, and completes `app.manifest` from its schema.
 - **Fixed:** `bz manifest validate` refused five of the SDK's own templates (`"language": "javascript"` and `"typescript"`).
 

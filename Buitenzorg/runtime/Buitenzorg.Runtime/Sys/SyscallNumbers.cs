@@ -257,11 +257,15 @@ public static class SyscallNumbers
     /// <summary>The screen and input queues for a remote-desktop server: a0 = op (<see cref="ScreenOp"/>). <c>system</c> only.</summary>
     public const ulong ScreenOp = 83;
 
+    /// <summary>Asynchronous I/O (io_uring-style): a0 = op (<see cref="AioOp"/>) | ring &lt;&lt; 8. Requests
+    /// (<see cref="AioSqe"/>) each name a system call; results are <see cref="AioCqe"/>.</summary>
+    public const ulong AioOp = 84;
+
     /// <summary>The longest path in bytes (UTF-8, without the NUL) a syscall takes (mirrors <c>bz_abi::PATH_MAX</c>).</summary>
     public const int PathMax = 1024;
 
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 84;
+    public const ulong Count = 85;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.ScreenOp"/> (mirrors <c>bz_abi::screen_op</c>).</summary>
@@ -630,6 +634,20 @@ public static class MmapProt
     public const ulong Write = 2;
     /// <summary>Executable.</summary>
     public const ulong Exec = 4;
+}
+
+/// <summary>Operations of <see cref="SyscallNumbers.AioOp"/> and the flag of a request (mirrors <c>bz_abi::aio_op</c>).</summary>
+public static class AioOp
+{
+    /// <summary>a1 = 64-byte aligned memory (<see cref="AioRing"/>, a2 requests, 2 x a2 results), a2 = a power of two. Returns the ring's id.</summary>
+    public const ulong Setup = 0;
+    /// <summary>Start the queued requests, wait for a1 results, at most a2 ns (0 = no limit). Returns how many can be read.</summary>
+    public const ulong Enter = 1;
+    /// <summary>Wait for the running requests, drop the queued ones, forget the ring.</summary>
+    public const ulong Close = 2;
+    public const ulong MaxEntries = 1024;
+    /// <summary>Request flag: start after all requests before it, and let those after it wait.</summary>
+    public const uint Drain = 1;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.AudioRead"/>.</summary>

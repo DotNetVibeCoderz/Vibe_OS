@@ -30,6 +30,7 @@ dan **Bahasa Indonesia**; spec teknis dan tracker perencanaan di root repo dalam
 | [Paket (`.bzpkg`)](packages.id.md) | `bz pack` di host, `bz install/remove` di perangkat, format dan aturan keamanannya. |
 | [Wadah (kontainer)](containers.id.md) | `wadah`: jalankan program di salinan sistemnya sendiri, dengan batas jaringan, memori, CPU, dan cakram. |
 | [Membaca, labirin 3D, CHIP-8](entertainment.id.md) | Baca (EPUB/TXT), Labirin Kebun (3D ray-cast), emulator CHIP-8 dengan dua program orisinal, mode game. |
+| [I/O asinkron](async-io.id.md) | `AIO_OP`, ring bergaya io_uring untuk program ring 3: berkas, timer, DNS dan TCP tanpa menunggu; API untuk C dan C# native. |
 | [Program C, SDL2 dan DOOM](c-programs.id.md) | Runtime C (`userland/c`) dan subset SDL2-nya; DOOM dengan Freedoom di ketiga arsitektur. |
 | [Fitur desktop](desktop-features.id.md) | Notifikasi dan pusat notifikasi, pencarian global, resolusi / ukuran teks / paket ikon / paket tema (disimpan di DESKTOP.CFG), permukaan tanpa salin, vsync, layar penuh. |
 | [Fon](fonts.id.md) | Fon TrueType / OpenType untuk desktop, terminal dan app; memilihnya, katalog, `font` / `bz font install`. |

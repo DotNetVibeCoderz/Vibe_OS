@@ -137,6 +137,7 @@ pub fn bkl_free(nr: u64, a0: u64) -> bool {
             | sysno::FB_INFO
             | sysno::WIN_CREATE
             | sysno::SCREEN_OP
+            | sysno::AIO_OP
             | sysno::WIN_CMD
             | sysno::WIN_PRESENT
             | sysno::KEY_READ
@@ -501,6 +502,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::FS_LIST => sys_fs_list(a0, a1, a2),
         sysno::FS_LIST_LONG => sys_fs_list_long(a0, a1, a2),
         sysno::SECRET_OP => sys_secret_op(a0, a1, a2),
+        sysno::AIO_OP => crate::app_aio::syscall(a0, a1, a2),
         sysno::SCREEN_OP => crate::remote::syscall(a0 & 0xFF, a1, a2, |p, l| !from_user() || user_write(p, l)),
         sysno::FS_READ => sys_fs_read(a0, a1, a2),
         sysno::FS_READ_AT => sys_fs_read_at(a0, a1, a2),
@@ -1786,7 +1788,9 @@ fn sys_sleep_until(deadline: u64) -> u64 {
             return 0;
         }
         if deadline - now > margin + 1_000_000 {
-            task::futex_wait_timeout_if(&WORD as *const u32 as u64, 0, deadline - margin);
+            if !task::futex_wait_timeout_if(&WORD as *const u32 as u64, 0, deadline - margin) {
+                return 0; // killed meanwhile
+            }
         } else {
             task::yield_now();
         }
