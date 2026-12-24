@@ -186,7 +186,7 @@ public static class Completion
         return text.Substring(s, e - s);
     }
 
-    static bool InStringOrComment(string lang, IReadOnlyList<string> lines, int line, int col)
+    internal static bool InStringOrComment(string lang, IReadOnlyList<string> lines, int line, int col)
     {
         bool inBlock = Syntax.StateBefore(lines, line, lang);
         string text = lines[line];

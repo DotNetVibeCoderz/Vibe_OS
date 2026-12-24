@@ -19,12 +19,32 @@ pipeline yang sama dengan yang membangun app suite bawaan.
 | **Show Device Logs** | `bz logs -f` (log sistem) atau `bz logs APP -f` (satu program) | ✅ |
 | **Validate app.manifest** | `bz manifest validate` | ✅ berfungsi |
 
+## Pelengkapan kode (IntelliSense)
+
+Saat mengetik di berkas `.js`, `.ts`, `.py`, `.csx`, atau `.cs`, ekstensi
+menawarkan panggilan yang ada di Buitenzorg: `rect(`, `button(`, `aistart(`,
+`Ui.Window(`, anggota tipe C# yang dipakai app. Setelah `(` tanda tangannya
+tampil dengan argumen yang sedang diisi, dan arahkan penunjuk ke sebuah nama
+untuk melihat keterangannya. Mesinnya sama dengan Buitenzorg Studio di
+perangkat; di PC ia berjalan sebagai `bz lsp`.
+
+- Berlaku untuk berkas di bawah folder yang punya `app.manifest` atau
+  `BUILD.TXT`, dan untuk semua `.csx`. Proyek JavaScript lain tidak diganggu.
+- Berkas `.cs` di dalam proyek (`.csproj`) diserahkan ke ekstensi C#.
+- Setelan `buitenzorg.completion`: `auto`, `always`, atau `off`.
+- `app.manifest` dilengkapi dan diperiksa dengan skemanya
+  (`sdk/manifest.schema.json`).
+
+Butuh `bz` yang sudah dibangun (`dotnet build sdk/bz`). Editor lain yang
+mengenal Language Server Protocol bisa memakai `bz lsp` langsung (stdio).
+
 ## Membangun & memasang ekstensi
 
 ```bash
 cd sdk/vscode-extension
 npm install
-npm run compile              # tsc -> out/extension.js
+npm run compile              # tsc -> out/, skema manifest -> schemas/
+npm test                     # pelengkapan kode terhadap bz lsp yang sebenarnya
 ```
 Lalu tekan **F5** di VS Code (Extension Development Host) untuk mencobanya, atau
 paket-kan dengan `vsce package` untuk menghasilkan `.vsix` dan

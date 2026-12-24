@@ -61,6 +61,7 @@ bz device connect 127.0.0.1 1234
 | `bz debug --remote BERKAS.js\|ts\|py\|csx` | debugger konsol tanpa VS Code: merekam jalannya skrip di perangkat, lalu `n`/`p` maju/mundur per henti, `c` lanjut ke breakpoint berikutnya (`b BARIS`, `--break 5,8`), `v` variabel, `bt` call stack, `o` keluaran sejauh ini, `l` kode di sekitar baris, `q` keluar |
 | `bz debug --remote APP` | sama untuk program native: setiap perintah ke `dbg` perangkat (`break NAMA`, `step`, `regs`, `bt`, `mem ALAMAT`); `c` sampai henti berikutnya, `q` menghentikan program |
 | `bz dap` | server Debug Adapter Protocol untuk VS Code: breakpoint di skrip dan program native di perangkat ([Debugging](debugging.id.md#-vs-code-breakpoint-di-perangkat-yang-berjalan-bz-dap)) |
+| `bz lsp` | server bahasa untuk editor (tanpa perangkat): pelengkapan kode, tanda tangan, dan keterangan API Buitenzorg di `.js`, `.ts`, `.py`, `.csx`, `.cs`. Dipakai ekstensi VS Code; editor LSP lain juga bisa |
 
 Nama berkas di perangkat berformat FAT 8.3 (`GAME.JS`, `HELLO.ELF`); `bz
 deploy` memendekkan nama yang lebih panjang.

@@ -19,6 +19,7 @@ import * as vscode from "vscode";
 import * as cp from "child_process";
 import * as path from "path";
 import * as fs from "fs";
+import { Completions } from "./lsp";
 
 function repoRoot(): string {
   return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd();
@@ -131,6 +132,18 @@ export function activate(context: vscode.ExtensionContext): void {
       const manifest = doc?.fileName ?? path.join(repoRoot(), "app.manifest");
       run(`dotnet run --project sdk/bz -- manifest validate "${manifest}"`, repoRoot(), out);
     })
+  );
+
+  // Completion, signatures and hover: `bz lsp` on stdio (lsp.ts).
+  context.subscriptions.push(
+    new Completions(
+      () => {
+        const bz = findBz();
+        return { command: bz.command, args: [...bz.args.slice(0, -1), "lsp"] }; // findBz ends with "dap"
+      },
+      repoRoot,
+      out
+    )
   );
 
   // The debug adapter: `bz dap` on stdio.

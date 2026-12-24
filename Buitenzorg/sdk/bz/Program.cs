@@ -28,6 +28,7 @@ return args switch
     ["publish", .. var rest] when rest.Length >= 1 => RepoCli.Run(["publish", .. rest]),
     ["build-server", .. var rest] => BuildServer.Run(rest),
     ["font", .. var rest] => FontCli.Run(rest),
+    ["lsp", .. var rest] => LspCli.Run(rest),
     ["app", ..] => Stub("app", "v0.10 'Buah' (package manager + registry)"),
     ["theme", ..] => Stub("theme", "v0.10 'Buah' (theme engine, 8 built-in styles)"),
     ["model", ..] => Stub("model", "v0.12 'Nalar' (Model Manager + Hugging Face gallery)"),
@@ -70,6 +71,7 @@ static int Help()
           bz prof APP [args] [--seconds N]  profile a program on the device (functions by samples)
           bz prof --pid N [--seconds N]     profile a running process
           bz dap                            debug adapter for VS Code (DAP on stdio)
+          bz lsp                            completion, signatures and hover for editors (LSP on stdio)
           bz kill <pid>                     stop a process
 
           bz app|theme|model|vm ...         planned (see roadmap in requirements.md §16)

@@ -13,6 +13,11 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Asynchronous I/O for programs, `DebuggerDisplay` and vector PDF (2026-12-23)
+
+- **Completion in VS Code and other editors:** `bz lsp` is a language server for the Buitenzorg API in `.js`, `.ts`, `.py`, `.csx` and `.cs` files, with the engine of Buitenzorg Studio: completion, signatures, hover. The VS Code extension (1.3.0) uses it, and completes `app.manifest` from its schema.
+- **Fixed:** `bz manifest validate` refused five of the SDK's own templates (`"language": "javascript"` and `"typescript"`).
+
 ### Sound devices, level meters, and compute on the host GPU (2026-12-23)
 
 - **Compute runs on virtio-gpu-gl** (`virgl_compute.rs`): matrix products as an OpenGL 4.3 compute shader on the host. They match the CPU bit for bit. About 2 to 3 GFLOP/s with Mesa's llvmpipe, which is itself a CPU renderer; no host with a real GPU has been measured.

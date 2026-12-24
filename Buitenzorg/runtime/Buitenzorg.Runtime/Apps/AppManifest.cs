@@ -43,7 +43,8 @@ public sealed class AppManifest
     public string Theme { get; set; } = "system";
 
     public static readonly string[] ValidTypes = ["console", "desktop", "web", "widget"];
-    public static readonly string[] ValidLanguages = ["csharp", "js", "ts", "python"];
+    /// <summary>The long names mean the short ones.</summary>
+    public static readonly string[] ValidLanguages = ["csharp", "js", "javascript", "ts", "typescript", "python"];
 
     /// <summary>Known permission ids (§11); grows with the platform.</summary>
     public static readonly string[] KnownPermissions =

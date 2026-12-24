@@ -199,6 +199,9 @@ jobs:
           dotnet run --project sdk/bz -c Release -- manifest validate sdk/templates/console-csharp/app.manifest
           dotnet run --project sdk/bz -c Release -- dap --selftest
           dotnet run --project sdk/bz -c Release -- debug --selftest
+          dotnet run --project sdk/bz -c Release -- lsp --selftest
           dotnet run --project sdk/bz -c Release -- repo --selftest
           dotnet run --project sdk/bz -c Release -- font --selftest
           dotnet run --project sdk/bz -c Release -- build-server --selftest
+          # the VS Code extension, its completion against the bz lsp just built
+          (cd sdk/vscode-extension && npm ci --no-audit --no-fund && npm run compile && npm test)

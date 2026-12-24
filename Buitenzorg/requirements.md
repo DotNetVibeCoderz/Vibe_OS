@@ -342,7 +342,7 @@ Developer membangun app Buitenzorg langsung dari **Visual Studio Code** memakai 
 - **Preview** — live preview untuk desktop/web/widget UI.
 - **AI-assist** (opsional) — akses AI System API OS untuk generate boilerplate/asset.
 - **Multi-bahasa** — mendukung C#, JS, TypeScript, Python (sesuai polyglot runtime OS).
-- **Snippets & IntelliSense** — definisi API sistem agar autocomplete jalan. *(2026-12-19: di Buitenzorg Studio — completion dari API nyata + simbol dokumen, bantuan tanda tangan, Ctrl+Space; `docs/studio.md`. Di ekstensi VS Code belum.)*
+- **Snippets & IntelliSense** — definisi API sistem agar autocomplete jalan. *(2026-12-19: di Buitenzorg Studio — completion dari API nyata + simbol dokumen, bantuan tanda tangan, Ctrl+Space; `docs/studio.md`. Di VS Code sejak 2026-12-23 lewat `bz lsp`.)*
 
 ### 13.2 Template Bawaan
 | Template | Varian App | Bahasa contoh | Tujuan belajar |
@@ -640,7 +640,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [~] **JS/TS engine** + transpile TS — *v0.14: interpreter JS + transpile TS (strip tipe) di `script.rs`; engine V8-kelas belum*
 - [~] **Python runtime** (CPython/IronPython) — *v0.14: interpreter Python subset (indentasi) di `script.rs`; CPython/IronPython penuh belum*
 - [x] Binding API seragam lintas-bahasa — *v0.14: `print`/`console.log` → host `emit` yang sama; `script <lang>`/`bz script`*
-- [x] **VS Code extension** (scaffolding, build & run, manifest editor, preview, IntelliSense/snippets) — *`sdk/vscode-extension`: proyek baru dari template, build & run, deploy, validasi manifest, debug (DAP); preview/IntelliSense khusus belum*
+- [x] **VS Code extension** (scaffolding, build & run, manifest editor, preview, IntelliSense/snippets) — *`sdk/vscode-extension`: proyek baru dari template, build & run, deploy, validasi manifest, debug (DAP), IntelliSense (`bz lsp`); preview belum*
 - [x] **Debugging dari VS Code** (DAP: breakpoint, step, watch, call stack) — *`bz dap`: skrip JS/TS/Python/C# script (rekam-lalu-putar, step mundur) dan program native (breakpoint, step, register)*
 - [x] **Debug bridge** (deploy/log/profile ke VM/perangkat, remote attach) — *bz-link (BZDP lewat UDP/TCP/COM2): deploy, run, logs, prof, `gdbserver`, `kgdb`*
 - [x] Template: **Minesweeper** — *`bz new minesweeper-csharp` (Buitenzorg.UI Grid + aturan `Field` terpisah, self-test 10 cek; 2026-11-26)*

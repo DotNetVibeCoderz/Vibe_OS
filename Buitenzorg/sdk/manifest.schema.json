@@ -13,7 +13,8 @@
     },
     "name": { "type": "string", "minLength": 1 },
     "type": { "enum": ["console", "desktop", "web", "widget"] },
-    "language": { "enum": ["csharp", "js", "ts", "python"] },
+    "language": { "enum": ["csharp", "js", "javascript", "ts", "typescript", "python"] },
+    "entry": { "type": "string", "minLength": 1, "description": "The file that starts, e.g. main.js or MYAPP.DLL" },
     "version": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?(\\.\\d+)?$"

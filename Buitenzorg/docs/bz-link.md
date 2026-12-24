@@ -74,6 +74,7 @@ RISC-V boards have only one UART (the console), so serial is PC-only.
 | `bz debug --remote FILE.js\|ts\|py\|csx` | a console debugger without VS Code: records the script's run on the device, then `n`/`p` step forward/back through the stops, `c` runs to the next breakpoint (`b LINE`, `--break 5,8`), `v` variables, `bt` call stack, `o` output so far, `l` the source around the line, `q` quits |
 | `bz debug --remote APP` | the same for a native program: every command goes to the device's `dbg` (`break NAME`, `step`, `regs`, `bt`, `mem ADDR`); `c` runs to the next stop, `q` stops the program |
 | `bz dap` | Debug Adapter Protocol server for VS Code: breakpoints in scripts and native programs on the device ([Debugging](debugging.md#-vs-code-breakpoints-on-a-running-device-bz-dap)) |
+| `bz lsp` | Language server for editors (no device needed): completion, signatures and hover for the Buitenzorg API in `.js`, `.ts`, `.py`, `.csx`, `.cs`. The VS Code extension starts it; any LSP editor can |
 
 File names on the device are FAT 8.3 (`GAME.JS`, `HELLO.ELF`); `bz deploy`
 shortens a longer name for you.

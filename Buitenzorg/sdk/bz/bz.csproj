@@ -4,6 +4,10 @@
     <ProjectReference Include="..\..\runtime\Buitenzorg.Runtime\Buitenzorg.Runtime.csproj" />
     <!-- the BZDP client, shared with the Magic App Generator -->
     <Compile Include="..\..\tools\MagicAppGen\Services\BzdpClient.cs" Link="BzdpClient.cs" />
+    <!-- `bz lsp`: Buitenzorg Studio's completion engine and API tables -->
+    <Compile Include="..\..\userland\clr-apps\MStudio\Completion.cs" Link="Completion.cs" />
+    <Compile Include="..\..\userland\clr-apps\MStudio\Api.cs" Link="Api.cs" />
+    <Compile Include="..\..\userland\clr-apps\MStudio\Syntax.cs" Link="Syntax.cs" />
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
     <!-- bz-link over a serial port (serial://COM5) -->
