@@ -19,7 +19,8 @@ pub const HEAP_START: u64 = paging::KERNEL_HEAP_BASE;
 // cache, no 2.4 MB block for the host image on the Pi). 64 MiB since
 // CLRHOST.ELF carries System.Drawing + SkiaSharp (7.9 MB on x86): a UEFI
 // self-test boot found no contiguous block for it late in the boot.
-const BASE_HEAP: u64 = 64 * 1024 * 1024;
+// 14 MB since it has .NET's whole surface (2026-12-24): 64 -> 72 MiB.
+const BASE_HEAP: u64 = 72 * 1024 * 1024;
 /// The base heap was sized on screens up to this (bytes of 1280x800x4).
 const BASE_SCREEN: u64 = 1280 * 800 * 4;
 /// Full-screen buffers the desktop keeps per screen: back buffer, compose

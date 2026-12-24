@@ -14,3 +14,12 @@ for target in aarch64-unknown-none riscv64gc-unknown-none-elf; do
     echo "==> clrhost ($target)"
     cargo build --release --target "$target"
 done
+# .NET's own library for that RustCLR, and its licences: /disk/DOTNET
+bcl="$(cargo metadata --format-version 1 --filter-platform x86_64-unknown-none 2>/dev/null | tr ',' '\n' | tr -s '\\' '/' | sed -n 's|.*"manifest_path":"\(.*/rustclr-bcl\)/Cargo.toml".*|\1|p' | head -1)"
+lib="$bcl/managed/library"
+out="$root/userland/clr-apps/dist/DOTNET"
+mkdir -p "$out"
+cp "$lib/library.pack" "$out/LIBRARY.PAK"
+cp "$lib/LICENSE.dotnet.txt" "$out/LICENSE.TXT"
+cp "$lib/THIRD-PARTY-NOTICES.dotnet.txt" "$out/NOTICES.TXT"
+echo "==> $out/LIBRARY.PAK ($(wc -c < "$out/LIBRARY.PAK") bytes)"

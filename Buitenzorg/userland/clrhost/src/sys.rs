@@ -3,6 +3,7 @@
 //! `svc #0` (x8, x0..x2), RISC-V `ecall` (a7, a0..a2). The result comes back
 //! in rax / x0 / a0.
 
+use core::sync::atomic::{AtomicI64, Ordering};
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::arch::asm;
@@ -12,6 +13,7 @@ pub const EXIT: u64 = 2;
 pub const MMAP: u64 = 13;
 pub const MPROTECT: u64 = 14;
 pub const FS_READ: u64 = 30;
+const FS_READ_AT: u64 = 70;
 pub const FS_WRITE: u64 = 32;
 
 /// Write a whole VFS file (FS_WRITE); false when it failed.
@@ -104,22 +106,77 @@ pub fn exit(code: u64) -> ! {
     loop {}
 }
 
-/// The real-time clock as Unix milliseconds (0 if unavailable).
-pub fn unix_millis() -> i64 {
-    let mut t = [0u64; 6];
-    if syscall(CLOCK_RTC, t.as_mut_ptr() as u64, 0, 0) != 0 || t[0] < 1970 {
-        return 0;
-    }
-    let (y, m, d) = (t[0] as i64, t[1] as i64, t[2] as i64);
-    // Howard Hinnant's days_from_civil.
+/// Days since 1970-01-01 of a civil date (Howard Hinnant's days_from_civil).
+fn days(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
     let mp = (m + 9) % 12;
     let doy = (153 * mp + 2) / 5 + d - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    ((days * 86_400) + (t[3] * 3600 + t[4] * 60 + t[5]) as i64) * 1000
+    era * 146_097 + doe - 719_468
+}
+
+/// The time in UTC as Unix milliseconds (0 if unavailable). CLOCK_RTC gives
+/// whole seconds of *local* time: the zone's offset is taken off, and the
+/// monotonic clock supplies what is between two seconds.
+pub fn unix_millis() -> i64 {
+    /// Clock at monotonic 0; corrected when a second of the clock proves it
+    /// too early or too late.
+    static BASE: AtomicI64 = AtomicI64::new(0);
+    let mut t = [0u64; 6];
+    if syscall(CLOCK_RTC, t.as_mut_ptr() as u64, 0, 0) != 0 || t[0] < 1970 {
+        return 0;
+    }
+    let second = (days(t[0] as i64, t[1] as i64, t[2] as i64) * 86_400 + (t[3] * 3600 + t[4] * 60 + t[5]) as i64) * 1000;
+    let mono = (syscall(crate::threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000) as i64;
+    let guess = BASE.load(Ordering::Relaxed) + mono;
+    let now = guess.clamp(second, second + 999);
+    if now != guess {
+        BASE.store(now - mono, Ordering::Relaxed);
+    }
+    now - utc_offset_minutes() as i64 * 60_000
+}
+
+/// How far the chosen time zone is ahead of UTC: the `(UTC+5:30)` in the
+/// zone's description (SETTING), asked again every two seconds.
+pub fn utc_offset_minutes() -> i32 {
+    const SETTING: u64 = 53;
+    const TIMEZONE: u64 = 6;
+    static MINUTES: AtomicI64 = AtomicI64::new(0);
+    static ASKED: AtomicI64 = AtomicI64::new(i64::MIN);
+    let now = (syscall(crate::threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000) as i64;
+    let asked = ASKED.load(Ordering::Relaxed);
+    if asked == i64::MIN || now - asked >= 2000 {
+        let zone = syscall(SETTING, 0, TIMEZONE, 0);
+        let mut text = [0u8; 64];
+        let n = if is_err(zone) { zone } else { syscall(SETTING, 4, TIMEZONE | zone << 16, text.as_mut_ptr() as u64) };
+        let found = if is_err(n) { None } else { core::str::from_utf8(&text[..(n as usize).min(64)]).ok().and_then(zone_minutes) };
+        MINUTES.store(found.unwrap_or(0) as i64, Ordering::Relaxed);
+        ASKED.store(now, Ordering::Relaxed);
+    }
+    MINUTES.load(Ordering::Relaxed) as i32
+}
+
+fn zone_minutes(text: &str) -> Option<i32> {
+    let at = &text[text.rfind("UTC")? + 3..];
+    let (sign, rest) = match at.as_bytes().first()? {
+        b'-' => (-1, &at[1..]),
+        _ => (1, &at[1..]),
+    };
+    let rest = rest.trim_end_matches(')');
+    let (h, m) = rest.split_once(':').unwrap_or((rest, "0"));
+    Some(sign * (h.parse::<i32>().ok()? * 60 + m.parse::<i32>().ok()?))
+}
+
+/// A FAT date (high half) and time, which are local, as Unix milliseconds in UTC.
+pub fn fat_millis(stamp: u64) -> Option<i64> {
+    let (d, t) = ((stamp >> 16) as i64 & 0xFFFF, stamp as i64 & 0xFFFF);
+    if d == 0 {
+        return None;
+    }
+    let seconds = days(1980 + (d >> 9), (d >> 5 & 15).max(1), (d & 31).max(1)) * 86_400 + (t >> 11) * 3600 + (t >> 5 & 63) * 60 + (t & 31) * 2;
+    Some((seconds - utc_offset_minutes() as i64 * 60) * 1000)
 }
 
 /// This process's argument string (PROC_ARGS).
@@ -163,6 +220,25 @@ pub fn read_file(path: &str) -> Option<Vec<u8>> {
         }
         cap *= 4;
     }
+}
+
+/// Part of a file; `None` when it has no `len` bytes from `offset` on.
+pub fn read_at(path: &str, offset: usize, len: usize) -> Option<Vec<u8>> {
+    let mut cpath = Vec::with_capacity(path.len() + 1);
+    cpath.extend_from_slice(path.as_bytes());
+    cpath.push(0);
+    let mut buf = alloc::vec![0u8; len];
+    let mut done = 0;
+    while done < len {
+        let n = (len - done).min(1 << 20);
+        let at = ((offset + done) as u64) << 24 | n as u64;
+        let got = syscall(FS_READ_AT, cpath.as_ptr() as u64, buf[done..].as_mut_ptr() as u64, at);
+        if is_err(got) || got == 0 {
+            return None;
+        }
+        done += got as usize;
+    }
+    Some(buf)
 }
 
 /// Run `f` on a fresh stack whose top is `top` (never returns).

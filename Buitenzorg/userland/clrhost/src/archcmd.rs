@@ -23,8 +23,9 @@ pub struct Summary {
     pub written: Vec<String>,
 }
 
+/// Local time: the DOS dates of ZIP and CAB are.
 fn now() -> u64 {
-    (sys::unix_millis().max(0) / 1000) as u64
+    (sys::unix_millis().max(0) / 1000 + sys::utc_offset_minutes() as i64 * 60).max(0) as u64
 }
 
 fn base_name(p: &str) -> &str {

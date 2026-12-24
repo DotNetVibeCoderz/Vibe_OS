@@ -327,10 +327,21 @@ breakpoints off and is abandoned after 20 million instructions; an exception
 comes back as the error (`InvalidOperationException: layu`). `bool` and `char`
 locals and arguments read `true` and `'G'`.
 
-Limits: no operators, static calls, methods of a struct or calls inside
-arguments; `DebuggerDisplay` is not used. A framework method (`ToUpper`) can be
-called only once the program itself has called it somewhere. Only one thread is stopped at a time. A
-thread blocked in a system call pauses when the call returns.
+Operators, static calls (`Math.Max(by, 9)`), a struct's methods and nested
+calls work too.
+
+A type with `[DebuggerDisplay("{Name,nq} #{Number} ({Rows * Columns} plots)")]`
+is shown that way (since 2026-12-23), in the variables pane and as an
+`evaluate` answer. The braces take the expressions a watch takes, read on the
+object; `nq` drops the quotes and `h` writes hexadecimal. An expression that
+fails shows the reason in its place. `[DebuggerBrowsable(Never)]` hides a
+member from the list.
+
+Limits: no assignment, `new`, `typeof` or lambdas; `DebuggerTypeProxy` and the
+attribute's `Name`/`Type` are not used. A framework method (`ToUpper`) can be
+called only once the program itself has called it somewhere. Only one thread is
+stopped at a time. A thread blocked in a system call pauses when the call
+returns.
 
 ### From Buitenzorg Studio (on the device)
 

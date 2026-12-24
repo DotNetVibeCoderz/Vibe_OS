@@ -308,15 +308,27 @@ pernyataan pertama `Main` berhenti di sana.
 Semua thread di-debug (sejak 2026-12-16): breakpoint di `Thread` atau task
 menghentikan thread itu dengan `threadId`-nya sendiri, dan thread lain tetap
 berjalan. Objek, array, struct, dan string bisa dibuka di panel variabel
-(auto-property tampil dengan namanya). `evaluate` membaca nilai tanpa
-menjalankan kode: watch atau hover `plant.Neighbour.Leaves[2]` atau
-`names.Length` bisa. Operator dan pemanggilan metode ditolak.
+(auto-property tampil dengan namanya). `evaluate` membaca field dan elemen dari
+heap (`plant.Neighbour.Leaves[2]`, `names.Length`), dan menjalankan kode bila
+jawabannya tidak ada di heap: getter properti hasil hitungan (`order.Total`),
+`ToString()`, metode (`plant.Named("Ang")`), panggilan statis
+(`Math.Max(by, 9)`), dan operator. Panggilan itu berjalan di thread yang
+berhenti, dengan breakpoint dimatikan, dan ditinggalkan setelah 20 juta
+instruksi. Exception muncul sebagai pesan kesalahan. `bool` dan `char` terbaca
+`true` dan `'G'`.
 
-Batasan: tidak ada getter, `ToString`, atau `DebuggerDisplay` yang dijalankan
-saat berhenti, jadi properti hasil hitungan tidak tampil. *Lokal* bool/char
-terbaca sebagai angka (lokal tidak membawa tipe, field membawa). Hanya satu
-thread yang berhenti pada satu waktu. Thread yang tertahan di system call
-berhenti saat panggilannya kembali.
+Tipe dengan `[DebuggerDisplay("{Name,nq} #{Number} ({Rows * Columns} petak)")]`
+tampil seperti yang diminta (sejak 2026-12-23), di panel variabel dan di
+jawaban `evaluate`. Isi kurung kurawal adalah ekspresi yang sama dengan watch,
+dibaca pada objeknya; `nq` membuang tanda kutip dan `h` menulis heksadesimal.
+Ekspresi yang gagal menampilkan sebabnya di tempat itu.
+`[DebuggerBrowsable(Never)]` menyembunyikan anggota dari daftar.
+
+Batasan: tidak ada penugasan, `new`, `typeof`, atau lambda; `DebuggerTypeProxy`
+serta `Name`/`Type` pada atribut itu tidak dipakai. Metode framework
+(`ToUpper`) baru bisa dipanggil setelah programnya sendiri pernah memanggilnya.
+Hanya satu thread yang berhenti pada satu waktu. Thread yang tertahan di system
+call berhenti saat panggilannya kembali.
 
 ### Dari Buitenzorg Studio (di perangkat)
 

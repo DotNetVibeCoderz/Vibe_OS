@@ -237,6 +237,37 @@ fn add_file(builder: &mut bootloader::DiskImageBuilder, files: &mut Vec<(String,
     files.push((name, bytes));
 }
 
+/// The bootloader crate makes a FAT volume just large enough for its files, so
+/// /disk was full from the first boot. Its images are made with one file more,
+/// `ROOM`, and this takes it out again: free space, 25 % of the contents.
+const ROOM: &str = "room.pad";
+
+fn free_the_room(image: &std::path::Path) -> std::io::Result<()> {
+    use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+    let mut disk = std::fs::OpenOptions::new().read(true).write(true).open(image)?;
+    let mut head = [0u8; 3 * 512];
+    disk.read_exact(&mut head)?;
+    let at = |o: usize| u32::from_le_bytes(head[o..o + 4].try_into().unwrap()) as u64;
+    let entries = [446usize, 462, 478, 494];
+    // GPT (the UEFI image: one partition, the first entry), else the MBR's FAT partition
+    let (first, sectors) = if entries.iter().any(|e| head[e + 4] == 0xEE) {
+        (at(1024 + 32), at(1024 + 40) + 1 - at(1024 + 32))
+    } else {
+        let e = entries.into_iter().find(|e| matches!(head[e + 4], 0x0C | 0x0E)).ok_or(std::io::ErrorKind::NotFound)?;
+        (at(e + 8), at(e + 12))
+    };
+    let mut volume = vec![0u8; sectors as usize * 512];
+    disk.seek(SeekFrom::Start(first * 512))?;
+    disk.read_exact(&mut volume)?;
+    {
+        let fs = fatfs::FileSystem::new(Cursor::new(&mut volume[..]), fatfs::FsOptions::new())?;
+        fs.root_dir().remove(ROOM)?;
+        fs.unmount()?;
+    }
+    disk.seek(SeekFrom::Start(first * 512))?;
+    disk.write_all(&volume)
+}
+
 /// A disk image Limine boots under UEFI: an MBR with one FAT partition (type
 /// 0x0C, LBA 2048) holding `EFI/BOOT/BOOTX64.EFI` + `EFI/BOOT/limine.conf`,
 /// the kernel ELF as `boot/bzkernel`, and every /disk file at the root in 8.3
@@ -969,8 +1000,15 @@ fn main() {
         add_file(&mut builder, &mut files, name.to_lowercase(), bytes.clone());
     }
 
+    let contents: usize = files.iter().map(|(_, b)| b.len()).sum();
+    builder.set_file_contents(ROOM.into(), vec![0u8; (contents / 4).max(16 << 20)]);
     builder.create_uefi_image(&uefi_path).unwrap();
     builder.create_bios_image(&bios_path).unwrap();
+    for image in [&uefi_path, &bios_path] {
+        if let Err(e) = free_the_room(image) {
+            println!("cargo:warning=no free space made on {}: {e}", image.display());
+        }
+    }
 
     // Multi-arch M1: the same kernel booted by Limine (UEFI), when the Limine
     // binaries have been fetched (scripts/fetch-limine.*). Optional.
@@ -1320,12 +1358,14 @@ fn clr_assemblies() -> Vec<(String, Vec<u8>)> {
     }
     // AVALONIA: the Avalonia packages; ROSLYN: the C# compiler (Roslyn +
     // System.Reflection.Metadata) and the reference assemblies it compiles
-    // against, for MCSC.DLL (`csc`).
-    for folder in ["AVALONIA", "ROSLYN"] {
+    // against, for MCSC.DLL (`csc`); DOTNET: .NET's own library for the runtime
+    // (LIBRARY.PAK) and its licences, from the RustCLR checkout clrhost is
+    // built with (scripts/build-clrhost.sh copies them).
+    for folder in ["AVALONIA", "ROSLYN", "DOTNET"] {
         let sub = dir.join(folder);
         println!("cargo:rerun-if-changed={}", sub.display());
         if let Ok(rd) = std::fs::read_dir(&sub) {
-            let mut paths: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x.eq_ignore_ascii_case("dll") || x.eq_ignore_ascii_case("txt"))).collect();
+            let mut paths: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| ["dll", "txt", "zip", "pak"].iter().any(|k| x.eq_ignore_ascii_case(k)))).collect();
             paths.sort();
             for p in paths {
                 println!("cargo:rerun-if-changed={}", p.display());

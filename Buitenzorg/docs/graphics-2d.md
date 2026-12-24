@@ -104,10 +104,14 @@ with a message naming the alternative: window and device-context handles
 and back on `UnlockBits` (32 bpp ARGB/PARGB/RGB and 24 bpp). Also since
 2026-12-16: `SKPath.Op`/`Simplify`/`SKPathOpBuilder` (on the flattened path),
 every path effect, Perlin noise, `SKRuntimeEffect` (SkSL interpreted on the
-CPU), `SKDocument.CreatePdf` (each page is embedded as a picture at 2x) and
-exact region iterators; since 2026-12-19 `SKDocument.CreateXps` (each page a
+CPU), `SKDocument.CreatePdf` and exact region iterators. PDF pages are vector
+drawings since 2026-12-23: paths, clips, gradients, layers and blend modes stay
+what they are, pictures keep their own resolution, and text is embedded with
+the glyphs used, so it can be selected and searched. What PDF cannot say
+(filters, sweep gradients, noise, SkSL) becomes a picture of the area it covers.
+Since 2026-12-19 `SKDocument.CreateXps` (each page a
 PNG at 2x on an XPS fixed page; Windows' XPS reader opens it). Not
-implemented: `GRContext`/GPU drawing, vector PDF / XPS,
+implemented: surfaces over an OpenGL framebuffer or texture, vector XPS,
 multi-frame `Image.SaveAdd`. Every call is an interpreted call, so draw with a
 few large primitives rather than per-pixel loops in C#. The full list is in RustCLR's
 `docs/limitations.md`.

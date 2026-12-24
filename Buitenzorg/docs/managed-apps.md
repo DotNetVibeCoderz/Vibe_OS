@@ -1,8 +1,8 @@
 # Managed Apps and Buitenzorg.UI
 
 Buitenzorg runs C# two ways (see [CLAUDE.md](../CLAUDE.md)): **native** (bflat /
-NativeAOT, no garbage collector) and **managed** (RustCLR, an IL interpreter
-with a garbage collector and a BCL). This page covers the managed side's UI
+NativeAOT, no garbage collector) and **managed** (RustCLR, a .NET runtime
+with a JIT compiler, a garbage collector and a BCL). This page covers the managed side's UI
 toolkit, **Buitenzorg.UI**, and the **Managed Apps** folder built with it.
 
 ![The Managed Apps folder](img/managed-apps-folder.png)
@@ -164,15 +164,31 @@ Two things it found (x86 under QEMU TCG):
   If your control keeps absolute coordinates outside `Bounds`, recompute them
   in `Render`, not in `ArrangeOverride`.
 
+## How much of .NET is there
+
+Apps are ordinary .NET 10 assemblies, so the question is which part of the base
+library RustCLR has. Written for it: `System`, collections, LINQ (lazy, as on .NET),
+`dynamic`, expression trees, tasks and threads, reflection and
+`System.Reflection.Emit`, regular expressions, files, sockets, cryptography,
+compression, `BigInteger`, generic math, System.Drawing and SkiaSharp. .NET's own
+code, run as it is: `System.Xml` (documents, XPath, schemas, XSLT, LINQ to XML,
+`XmlSerializer`), `System.Data` (`DataSet`, `DataTable`), `System.Text.Json`, PLINQ,
+Dataflow and Pipelines. That second part is `/disk/DOTNET/LIBRARY.PAK` (2.3 MB,
+MIT); a program that uses none of it never reads the file.
+
+Not there: Windows itself (WPF, Windows Forms, the registry, WMI, COM),
+`System.Net.Http` (use `Buitenzorg.App.HttpClient`), database providers, and code
+that relies on how CoreCLR is built inside. A missing member throws `MissingMethodException` with its name. Details:
+[limitations.md](https://github.com/DotNetVibeCoderz/Vibe_Runtime/blob/main/RustNetRuntime/docs/limitations.md)
+of the runtime.
+
 ## Limits (honest)
 
-- **Speed.** The managed code is interpreted. Under QEMU's software emulation a
-  click takes a noticeable fraction of a second; on KVM or real hardware it is
-  much faster. The toolkit caches layout and styles and draws with kernel ops
-  for this reason.
-- **No XAML**, no data templates by type, no virtualization of long lists, no
-  pointer wheel (the PS/2 mouse driver reports no wheel), one pointer button
-  (so context menus open on press-and-hold).
-- **Files:** root directories with 8.3 names; the VFS has no delete, so
-  Catatan "deletes" a note by emptying its file.
-- Fonts are the kernel's monospaced bitmap fonts in three styles.
+- **Speed.** Methods are compiled when they have run a while; until then they are
+  interpreted. Under QEMU's software emulation a click takes a noticeable fraction
+  of a second; on KVM, WHPX or real hardware it is much faster. The toolkit caches
+  layout and styles and draws with kernel ops for this reason.
+- **No data templates by type**, and long lists are not virtualized: a list of
+  thousands of rows builds a control for each. ([XAML](xaml.md) works.)
+- A context menu opens on press-and-hold; the right mouse button is not a separate
+  one to an app.

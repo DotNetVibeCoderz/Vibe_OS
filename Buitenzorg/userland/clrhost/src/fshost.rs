@@ -104,6 +104,20 @@ fn is_mount(path: &str) -> bool {
         && list("/").map_or(false, |m| m.iter().any(|(n, _)| n.trim_matches('/').eq_ignore_ascii_case(name)))
 }
 
+/// When `path` was last written, in Unix milliseconds (UTC).
+pub fn written(path: &str) -> Option<i64> {
+    let c = cpath(path);
+    let mut st = [0u64; 4];
+    let r = sys::syscall(FS_OP, 3, c.as_ptr() as u64, st.as_mut_ptr() as u64);
+    (!sys::is_err(r)).then(|| sys::fat_millis(st[2])).flatten()
+}
+
+/// Rename or move (another mount: the kernel copies).
+pub fn rename(from: &str, to: &str) -> bool {
+    let (a, b) = (cpath(from), cpath(to));
+    !sys::is_err(sys::syscall(FS_OP, 2, a.as_ptr() as u64, b.as_ptr() as u64))
+}
+
 pub fn delete(path: &str) -> bool {
     let c = cpath(path);
     !sys::is_err(sys::syscall(FS_OP, 1, c.as_ptr() as u64, 0))

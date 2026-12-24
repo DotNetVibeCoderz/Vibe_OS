@@ -126,7 +126,8 @@ What the numbers say:
   interpreted, and `fib`, `sieve` and `sort` stay within 2-6x of C. `trees` is
   26x slower than Rust: every node is an allocation in the garbage-collected
   heap, made through a call into the runtime. A method with a loop compiles on
-  its first call, so none of these needs on-stack replacement.
+  its first call; a loop that is already running moves to compiled code after
+  1,024 turns.
 
   Since 2026-12-23 (Vibe_Runtime `82ea824`) the JIT takes every method except
   runtime-async ones. What it has no machine code for, such as building a string

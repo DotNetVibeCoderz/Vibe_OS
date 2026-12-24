@@ -44,8 +44,8 @@ pub fn spawn_host(name: &str, line: &str) -> Result<u64, &'static str> {
 }
 
 /// CLRHOST.ELF, read once. Every managed app and UI script starts from it
-/// (~2.4 MB); reading it again per launch needed one contiguous 2.4 MB heap
-/// block each time, which a heap fragmented by a long boot (the self-test
+/// (~14 MB on x86); reading it again per launch needed one contiguous block
+/// of that size each time, which a heap fragmented by a long boot (the self-test
 /// starts ~70 such processes) no longer had -- the Pi's 32 MiB heap ran out
 /// on CI. It is a system file (packages may not replace it), so the copy
 /// stays valid for the whole session.
@@ -95,18 +95,18 @@ pub fn dll_for(target: &str) -> Option<alloc::string::String> {
     }
     let stem: alloc::string::String = target.chars().take(8).collect::<alloc::string::String>().to_ascii_uppercase();
     let path = format!("/disk/{}.DLL", stem);
-    (available() && crate::vfs::read(&path).is_ok()).then_some(path)
+    (available() && crate::vfs::stat(&path).is_ok()).then_some(path)
 }
 
 /// True when the managed runtime is installed (`/disk/CLRHOST.ELF`).
 pub fn available() -> bool {
-    crate::vfs::read(HOST).is_ok()
+    crate::vfs::stat(HOST).is_ok()
 }
 
 /// Boot self-test of the managed path: `HELLOCLR.DLL` (strings, `object[]`,
 /// interfaces, LINQ + lambdas, exceptions, a GC that reclaims, a static
 /// reference field -- each something the native path cannot do) must pass
-/// all its checks, then RustCLR's own suites run: `CONFORM.DLL` (1188 checks:
+/// all its checks, then RustCLR's own suites run: `CONFORM.DLL` (some 2400 checks:
 /// real threads, `lock`/`Monitor.Wait`/`Pulse`, `Interlocked`, `Task.Run`,
 /// `Parallel`, `async`/`await`, collection under several threads, ...) and
 /// `MODERN.DLL` (35 checks). They print `checks=N failures=0`, which the smoke
@@ -120,7 +120,7 @@ pub fn boot_demo(arch: &str) {
     // A managed GUI app, started by *name* the way the shell's `run` and the
     // Start menu do (`hellogui` -> /disk/HELLOGUI.DLL, which references
     // /disk/BZAPP.DLL): a window drawn through Buitenzorg.App's P/Invokes.
-    if crate::vfs::read("/disk/HELLOGUI.DLL").is_ok() {
+    if crate::vfs::stat("/disk/HELLOGUI.DLL").is_ok() {
         match crate::app::spawn_with_args("hellogui", "--selftest").map(crate::app::wait) {
             Ok(0) => crate::println!(
                 "[kernel] MILESTONE: CLR GUI OK (a managed C# app on {} drew a window through Buitenzorg.App: P/Invoke -> CLRHOST.ELF -> WIN_* syscalls; launched by name)",
@@ -134,7 +134,7 @@ pub fn boot_demo(arch: &str) {
     // renders a real window with the toolkit's draw ops, then runs every
     // app's own self-test in the same process (it prints MANAGED UI OK and
     // MANAGED APPS OK itself).
-    if crate::vfs::read("/disk/MANAGED.DLL").is_ok() {
+    if crate::vfs::stat("/disk/MANAGED.DLL").is_ok() {
         let m0 = crate::interrupts::ticks();
         match crate::app::spawn_with_args("managed", "--selftest").map(crate::app::wait) {
             Ok(0) => {
@@ -154,7 +154,7 @@ pub fn boot_demo(arch: &str) {
         Err(e) => crate::println!("[clr] cannot start {}: {}", HOST, e),
     }
     for dll in ["/disk/CONFORM.DLL", "/disk/MODERN.DLL"] {
-        if crate::vfs::read(dll).is_err() {
+        if crate::vfs::stat(dll).is_err() {
             continue;
         }
         // By .dll path, as `run /disk/X.DLL` does.

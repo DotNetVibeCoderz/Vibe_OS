@@ -25,7 +25,7 @@
 //! **The file sandbox (2026-12-20).** A package's program reads, without any
 //! permission: `/ram`, its own data folder, its own package files, and the
 //! runtime every program needs (`.DLL` `.PDB` `.ELF` `.TTF` `.OTF`, the
-//! folders FONTS / ROSLYN / AVALONIA / ICONS / THEMES / SHELLS, ASMMAP.TXT,
+//! folders FONTS / ROSLYN / DOTNET / AVALONIA / ICONS / THEMES / SHELLS, ASMMAP.TXT,
 //! ICONS.BIN). It never reads or writes -- whatever it was granted -- the
 //! system's secrets ([`SECRETS`]: accounts, the SSH host key, Wi-Fi keys,
 //! trust store, RNG seed, deploy code, shell PIN, histories and logs, the
@@ -249,7 +249,7 @@ pub const SECRETS: [&str; 15] = [
 /// Folders of `/disk` that are never a package's: crash reports, containers.
 const SECRET_DIRS: [&str; 2] = ["CRASH", "WADAH"];
 /// Runtime folders every program may read (and no package may change).
-const RUNTIME_DIRS: [&str; 6] = ["FONTS", "ROSLYN", "AVALONIA", "ICONS", "THEMES", "SHELLS"];
+const RUNTIME_DIRS: [&str; 7] = ["FONTS", "ROSLYN", "DOTNET", "AVALONIA", "ICONS", "THEMES", "SHELLS"];
 const RUNTIME_EXT: [&str; 5] = ["DLL", "PDB", "ELF", "TTF", "OTF"];
 const RUNTIME_FILES: [&str; 4] = ["ASMMAP.TXT", "ICONS.BIN", "BZDISK.ID", "AIPROV.CFG"];
 /// Pictures, music, video: `gallery`.

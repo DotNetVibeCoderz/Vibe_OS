@@ -5,8 +5,11 @@
 //! arrays are read out of the RustCLR heap and laid out as the kernel's
 //! `Gfx3dCmd` / `Vertex3D` / `f32` blocks in host memory.
 
+use alloc::string::String;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU8, Ordering};
 
+use rustclr_core::gpu::{Gpu, GpuVertex};
 use rustclr_core::{ArrayStorage, ClrArray, ExecResult, Interpreter, Value};
 
 use crate::sys;
@@ -119,6 +122,118 @@ fn ints(interp: &Interpreter, a: &[Value], i: usize) -> Vec<u32> {
             _ => Vec::new(),
         })
         .unwrap_or_default()
+}
+
+// ---- SkiaSharp's GPU (Host::gpu) ----------------------------------------------
+
+/// Whether the 3D device draws SkiaSharp surfaces: 0 not asked yet, 1 no, 2 yes.
+static OFFER: AtomicU8 = AtomicU8::new(0);
+
+/// `--gpu` / `--nogpu`: also when 3D is drawn by the CPU (a test), or never.
+pub fn offer(on: bool) {
+    OFFER.store(1 + on as u8, Ordering::Relaxed);
+}
+
+/// The kernel's 3D device as the runtime sees it: a colour buffer, textures
+/// and triangles, without depth, light or matrices.
+pub struct Device;
+
+/// The device, when a GPU does the drawing. Without one `GRContext.CreateGl`
+/// gives null and the program draws with the CPU, which is quicker than
+/// handing triangles to the kernel's own rasteriser.
+pub fn device() -> Option<Device> {
+    if OFFER.load(Ordering::Relaxed) == 0 {
+        let probe = call(&Gfx3dCmd { op: CREATE, a: 16, b: 16, ..Default::default() });
+        let real = !sys::is_err(probe) && {
+            let info = call(&Gfx3dCmd { op: INFO, target: probe as u32, ..Default::default() });
+            call(&Gfx3dCmd { op: FREE, target: probe as u32, ..Default::default() });
+            info == 1
+        };
+        offer(real);
+    }
+    (OFFER.load(Ordering::Relaxed) == 2).then_some(Device)
+}
+
+/// Most vertices of one mesh (`gfx3d::MAX_VERTICES`), whole triangles.
+const MESH_MAX: usize = 65_535;
+/// double sided | no depth test | no depth write | blend (and no light)
+const FLAT: u32 = 4 | 16 | 32 | 64;
+
+fn id(r: u64) -> Option<u32> {
+    (!sys::is_err(r)).then_some(r as u32)
+}
+
+impl Gpu for Device {
+    fn name(&mut self) -> String {
+        String::from("Buitenzorg GFX3D")
+    }
+    fn side(&self) -> u32 {
+        1024 // gfx3d::MAX_DIM
+    }
+    fn target(&mut self, w: u32, h: u32) -> Option<u32> {
+        id(call(&Gfx3dCmd { op: CREATE, a: w, b: h, ..Default::default() }))
+    }
+    fn texture(&mut self, w: u32, h: u32, px: &[u32]) -> Option<u32> {
+        id(call(&Gfx3dCmd { op: TEXTURE, a: w, b: h, ptr: px.as_ptr() as u64, len: (px.len() * 4) as u64, ..Default::default() }))
+    }
+    fn free(&mut self, id: u32) {
+        call(&Gfx3dCmd { op: FREE, target: id, ..Default::default() });
+    }
+    fn clear(&mut self, target: u32, rgb: u32) -> bool {
+        id(call(&Gfx3dCmd { op: CLEAR, target, a: rgb, b: 1, ..Default::default() })).is_some()
+    }
+    fn draw(&mut self, target: u32, texture: Option<u32>, vertices: &[GpuVertex], indices: &[u32]) -> bool {
+        const IDENTITY: [f32; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+        let corner = |v: &GpuVertex| Vertex3D {
+            p: [v.x, v.y, 0.0],
+            n: [0.0, 0.0, 1.0],
+            uv: [v.u, v.v],
+            color: v.argb,
+            _reserved: 0,
+        };
+        let one = |v: &[Vertex3D], i: &[u32]| {
+            let mesh = call(&Gfx3dCmd {
+                op: MESH,
+                a: v.len() as u32,
+                b: i.len() as u32,
+                ptr: v.as_ptr() as u64,
+                len: core::mem::size_of_val(v) as u64,
+                ptr2: if i.is_empty() { 0 } else { i.as_ptr() as u64 },
+                len2: (i.len() * 4) as u64,
+                ..Default::default()
+            });
+            let Some(mesh) = id(mesh) else { return false };
+            let m = [IDENTITY, IDENTITY];
+            let r = call(&Gfx3dCmd {
+                op: DRAW,
+                target,
+                a: mesh,
+                b: texture.unwrap_or(0),
+                c: FLAT,
+                d: 0xFFFF_FFFF,
+                ptr: m.as_ptr() as u64,
+                len: 128,
+                ..Default::default()
+            });
+            call(&Gfx3dCmd { op: FREE, target: mesh, ..Default::default() });
+            !sys::is_err(r)
+        };
+        if vertices.len() <= MESH_MAX && indices.len() <= 3 * MESH_MAX {
+            let v: Vec<Vertex3D> = vertices.iter().map(corner).collect();
+            return one(&v, indices);
+        }
+        indices.chunks(MESH_MAX).all(|part| {
+            let v: Vec<Vertex3D> = part.iter().filter_map(|&k| vertices.get(k as usize)).map(corner).collect();
+            one(&v, &[])
+        })
+    }
+    fn read(&mut self, target: u32, out: &mut [u32]) -> bool {
+        let len = core::mem::size_of_val(out) as u64;
+        id(call(&Gfx3dCmd { op: READ, target, ptr: out.as_mut_ptr() as u64, len, ..Default::default() })).is_some()
+    }
+    fn present(&mut self, target: u32, window: i32, x: i32, y: i32) -> bool {
+        id(call(&Gfx3dCmd { op: PRESENT, target, a: window as u32, b: x as u32, c: y as u32, ..Default::default() })).is_some()
+    }
 }
 
 /// `G3dCreate(int width, int height)` -> context id, -1.
