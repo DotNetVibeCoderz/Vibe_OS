@@ -518,6 +518,10 @@ public static class SettingKey
     public const ulong TouchMode = 25;
     /// <summary>One-handed on-screen keyboard: 0 off, 1 left, 2 right (screens under 960 px wide).</summary>
     public const ulong OskHand = 26;
+    /// <summary>Where sound goes (an index: 0 automatic, then what this machine has: speaker, headphone, line out, sound card, USB audio, HDMI, jack).</summary>
+    public const ulong AudioOutput = 27;
+    /// <summary>Where recordings come from (an index: 0 automatic, then the built-in microphone, the microphone jack, the line in).</summary>
+    public const ulong AudioInput = 28;
 }
 
 /// <summary>Shell layouts reported in <see cref="DeviceInfo.Layout"/> (mirrors <c>bz_abi::shell_layout</c>).</summary>
@@ -635,6 +639,8 @@ public static class AudioReadOp
     public const ulong Read = 1;
     public const ulong Stop = 2;
     public const ulong Queued = 3;
+    /// <summary>How loud it is now: four bytes 0-255, from the lowest output left, output right, input left, input right (the input only for the program that records). Needs no permission.</summary>
+    public const ulong Levels = 4;
 }
 
 /// <summary>Error results returned in the high range of a syscall result.</summary>

@@ -102,6 +102,11 @@ fn snapshot() -> String {
     if layouts != 0 {
         s.push_str(&format!("tilelayout={}\r\n", layouts));
     }
+    for (k, v) in [("audioout", crate::audio::output_choice()), ("audioin", crate::audio::input_choice())] {
+        if v != "auto" {
+            s.push_str(&format!("{}={}\r\n", k, v));
+        }
+    }
     let r = WANTED_RES.load(Ordering::Relaxed);
     if let Some((_, _, n)) = RESOLUTIONS.get(r) {
         s.push_str(&format!("resolution={}\r\n", n));
@@ -177,6 +182,8 @@ pub fn restore() -> usize {
                 true
             },
             "icons" => crate::icons::set_pack(Some(&v)).is_ok(),
+            "audioout" => crate::audio::choose_output(&v),
+            "audioin" => crate::audio::choose_input(&v),
             _ => false,
         };
         n += ok as usize;
@@ -220,7 +227,16 @@ pub fn self_test() -> bool {
     crate::font::set_scale(110);
     autosave();
     let text = crate::vfs::read(CONFIG).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-    let saved = text.contains("delay=77") && text.contains("scale=110") && text.contains("theme=");
+    // every sound output can be chosen and is kept
+    let out0 = crate::audio::output_choice();
+    let ports = crate::audio::outputs();
+    let sound = ports.iter().enumerate().all(|(i, p)| {
+        set(key::AUDIO_OUTPUT, i as u64) == 0 && get(key::AUDIO_OUTPUT) == i as u64 && (p.id == "auto" || snapshot().contains(&format!("audioout={}\r\n", p.id)))
+    }) && set(key::AUDIO_OUTPUT, ports.len() as u64) == INVAL;
+    crate::audio::choose_output(out0);
+    let names: alloc::vec::Vec<&str> = ports.iter().map(|p| p.id).collect();
+    crate::println!("[settings] sound outputs: {}: {}", names.join(", "), if sound { "each chosen and kept" } else { "FAILED" });
+    let saved = text.contains("delay=77") && text.contains("scale=110") && text.contains("theme=") && sound;
     crate::screensaver::set_timeout_seconds(delay0);
     crate::font::set_scale(scale0);
     RESTORED.store(false, Ordering::Relaxed);
@@ -273,6 +289,8 @@ pub fn count(k: u64) -> u64 {
         key::WATCH_FACE => crate::handheld::WATCH_FACES.len() as u64,
         key::TOUCH_MODE => 2,
         key::OSK_HAND => 3,
+        key::AUDIO_OUTPUT => crate::audio::outputs().len() as u64,
+        key::AUDIO_INPUT => crate::audio::inputs().len() as u64,
         _ => 0,
     }
 }
@@ -322,6 +340,8 @@ pub fn get(k: u64) -> u64 {
         key::WATCH_FACE => crate::handheld::watch_face() as u64,
         key::TOUCH_MODE => crate::handheld::touch_mode() as u64,
         key::OSK_HAND => crate::osk::hand() as u64,
+        key::AUDIO_OUTPUT => crate::audio::outputs().iter().position(|p| p.id == crate::audio::output_choice()).unwrap_or(0) as u64,
+        key::AUDIO_INPUT => crate::audio::inputs().iter().position(|p| p.id == crate::audio::input_choice()).unwrap_or(0) as u64,
         _ => INVAL,
     }
 }
@@ -394,6 +414,8 @@ pub fn set(k: u64, v: u64) -> u64 {
         key::WATCH_FACE => crate::handheld::set_watch_face(v.min(255) as u32),
         key::TOUCH_MODE => crate::handheld::set_touch_mode(v.min(255) as u32),
         key::OSK_HAND => crate::osk::set_hand(v.min(255) as u8),
+        key::AUDIO_OUTPUT => crate::audio::outputs().get(v as usize).is_some_and(|p| crate::audio::choose_output(p.id)),
+        key::AUDIO_INPUT => crate::audio::inputs().get(v as usize).is_some_and(|p| crate::audio::choose_input(p.id)),
         _ => false,
     };
     if ok {
@@ -426,6 +448,8 @@ pub fn label(k: u64, index: usize, detail: bool) -> Option<&'static str> {
         key::DEVICE_CLASS => crate::device::CLASSES.get(index).map(|c| if detail { c.label() } else { c.name() }),
         key::ORIENTATION => crate::device::ORIENTATIONS.get(index).map(|o| if detail { "orientasi layar yang diinginkan" } else { *o }),
         key::OSK => OSK_NAMES.get(index).map(|(n, d)| if detail { *d } else { *n }),
+        key::AUDIO_OUTPUT => crate::audio::outputs().get(index).map(|p| if detail { p.detail } else { p.name }),
+        key::AUDIO_INPUT => crate::audio::inputs().get(index).map(|p| if detail { p.detail } else { p.name }),
         key::WATCH_FACE => crate::handheld::WATCH_FACES.get(index).map(|(n, d)| if detail { *d } else { *n }),
         key::TOUCH_MODE => [("normal", "ukuran sentuh biasa"), ("besar", "target sentuh besar: sarung tangan, panel industri")].get(index).map(|(n, d)| if detail { *d } else { *n }),
         key::OSK_HAND => [("mati", "keyboard selebar layar"), ("kiri", "keyboard satu tangan di kiri"), ("kanan", "keyboard satu tangan di kanan")].get(index).map(|(n, d)| if detail { *d } else { *n }),

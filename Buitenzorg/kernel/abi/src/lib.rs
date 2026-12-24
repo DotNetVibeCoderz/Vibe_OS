@@ -289,7 +289,8 @@ pub mod sysno {
     /// 0 (`NOSYS` without a recording device, `INVAL` while another program
     /// records); READ: `a1` = buffer, `a2` = its length in bytes -> bytes of
     /// 48 kHz stereo 16-bit PCM copied; STOP -> 0; QUEUED -> milliseconds
-    /// recorded and not read yet. Needs the `microphone` permission.
+    /// recorded and not read yet. Needs the `microphone` permission; LEVELS
+    /// (how loud it is now) does not.
     pub const AUDIO_READ: u64 = 69;
     /// Read part of a file (large game / media data a program reads in pieces):
     /// `a0` = NUL-terminated path, `a1` = buffer, `a2` = `offset << 24 |
@@ -539,6 +540,13 @@ pub mod audio_read_op {
     pub const STOP: u64 = 2;
     /// Milliseconds recorded and not read yet.
     pub const QUEUED: u64 = 3;
+    /// How loud it is now, for a level meter: four bytes 0-255, from the
+    /// lowest: output left, output right, input left, input right. The output
+    /// is the mix of all programs before the master volume, and any program
+    /// may ask for it, without the `microphone` permission and also without a
+    /// recording device. The input is what the caller has recorded, 0 unless
+    /// it holds the microphone.
+    pub const LEVELS: u64 = 4;
 }
 
 /// Operations of [`sysno::CLIPBOARD`].
@@ -804,6 +812,13 @@ pub mod setting_key {
     /// One-handed on-screen keyboard: 0 off, 1 against the left edge, 2 the
     /// right (screens under 960 px wide).
     pub const OSK_HAND: u64 = 26;
+    /// Where sound goes (an index: 0 = automatic, then what this machine has:
+    /// speaker, headphone, line out, sound card, USB audio, HDMI, jack). The
+    /// list changes when a device is plugged in.
+    pub const AUDIO_OUTPUT: u64 = 27;
+    /// Where recordings come from (an index: 0 = automatic, then the built-in
+    /// microphone, the microphone jack, the line in).
+    pub const AUDIO_INPUT: u64 = 28;
 }
 
 /// Shell layouts (`DeviceInfo::layout`): what the window manager draws.
@@ -1565,6 +1580,7 @@ mod tests {
         assert_eq!(compute_op::GEMV, 5);
         assert_eq!(compute_kind::INTEL, 3);
         assert_eq!(audio_read_op::QUEUED, 3);
+        assert_eq!(audio_read_op::LEVELS, 4);
         assert_eq!(sysno::PROF_ZONE, 78);
         assert_eq!(font_op::RENDER, 8);
         assert_eq!(notify_flags::URGENT, 1);
@@ -1586,6 +1602,8 @@ mod tests {
         assert_eq!(setting_key::BRIGHTNESS, 21);
         assert_eq!(setting_key::TOUCH_MODE, 25);
         assert_eq!(setting_key::OSK_HAND, 26);
+        assert_eq!(setting_key::AUDIO_OUTPUT, 27);
+        assert_eq!(setting_key::AUDIO_INPUT, 28);
         assert_eq!(shell_layout::WATCH, 10);
         assert_eq!(device_flags::LARGE_TARGETS, 128);
         assert_eq!(gesture::TAP, 1);

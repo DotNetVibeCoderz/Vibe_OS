@@ -137,7 +137,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
-    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "antarmuka", "iface", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "antarmuka", "iface", "wadah", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
@@ -1371,6 +1371,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "cursor" => cursor_cmd(args.first().copied()),
         "anim" => anim_cmd(args.first().copied()),
         "audio" | "suara" if matches!(args.first().copied(), Some("test" | "uji")) => (crate::audiotest::run(), Effect::None),
+        "audio" | "suara" => (audio_cmd(&args), Effect::None),
         "langbench" | "benchbahasa" => (crate::langbench::command(&args), Effect::None),
         "tone" | "nada" => {
             // tone <Hz> <ms>: a sine tone on every audio output (sound card / jack / HDMI)
@@ -2381,6 +2382,32 @@ fn tile_cmd(args: &[&str]) -> Vec<String> {
         },
         Some(other) => vec![format!("tile: tidak dikenal '{}' (on|off|toggle|status|ratio N|master|layout [master|grid|monocle])", other)],
     }
+}
+
+/// `audio`: where sound goes and comes from; `audio keluar ID` / `masuk ID`
+/// choose.
+fn audio_cmd(args: &[&str]) -> Vec<String> {
+    match args {
+        ["keluar" | "keluaran" | "out", id] | ["masuk" | "masukan" | "in", id] => {
+            let out = matches!(args[0], "keluar" | "keluaran" | "out");
+            let list = if out { crate::audio::outputs() } else { crate::audio::inputs() };
+            if !list.iter().any(|p| p.id == *id) || !(if out { crate::audio::choose_output(id) } else { crate::audio::choose_input(id) }) {
+                return vec![format!("audio: tidak ada {} \"{}\" di mesin ini ('audio' mendaftar yang ada)", if out { "keluaran" } else { "masukan" }, id)];
+            }
+        }
+        [] => {}
+        _ => return vec![String::from("audio [keluar ID | masuk ID | test]")],
+    }
+    let mut out = Vec::new();
+    for (title, list, chosen) in [("keluaran", crate::audio::outputs(), crate::audio::output_choice()), ("masukan", crate::audio::inputs(), crate::audio::input_choice())] {
+        out.push(format!("{}:", title));
+        for p in list {
+            out.push(format!("  {} {:<10} {:<18} {}", if p.id == chosen { "*" } else { " " }, p.id, p.name, p.detail));
+        }
+    }
+    let l = crate::mixer::levels();
+    out.push(format!("volume {} %, level keluaran {}/{} dari 255", crate::audio::volume(), l & 255, l >> 8 & 255));
+    out
 }
 
 fn mixer_cmd(args: &[&str]) -> Vec<String> {

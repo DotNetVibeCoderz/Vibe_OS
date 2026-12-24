@@ -128,7 +128,7 @@ pub fn add_controller(mmio: u64, dma_limit: u64, name: &'static str) -> Result<(
     }
     let disks = c.disks_found();
     // provisional: the platform's audio init (which may run later) decides
-    if c.speakers > 0 && !crate::audio::has_card() {
+    if c.speakers > 0 && (crate::audio::wants_usb() || !crate::audio::has_card()) {
         AUDIO_SINK.store(true, Ordering::Relaxed);
     }
     let controller = {

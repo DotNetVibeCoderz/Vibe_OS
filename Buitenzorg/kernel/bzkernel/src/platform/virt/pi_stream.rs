@@ -81,6 +81,8 @@ static RUNNING: AtomicBool = AtomicBool::new(false);
 static WAKE: AtomicU32 = AtomicU32::new(0);
 static FILLS: AtomicU64 = AtomicU64::new(0);
 static UNDERRUNS: AtomicU64 = AtomicU64::new(0);
+/// Which output is heard: 0 both, 1 the jack, 2 HDMI (the other plays silence).
+static ONLY: AtomicU32 = AtomicU32::new(0);
 const TASK_KEY: u64 = 0xA5 << 48 | 0x5157;
 
 fn r(a: u64) -> u32 {
@@ -96,6 +98,17 @@ pub fn available() -> bool {
 }
 pub fn is_streaming() -> bool {
     RUNNING.load(Ordering::Relaxed)
+}
+
+/// Whether the jack and HDMI are streamed to.
+pub fn kinds() -> [bool; 2] {
+    let g = STREAM.lock();
+    [Kind::Jack, Kind::Hdmi].map(|k| g.as_ref().is_some_and(|s| s.outs.iter().any(|o| o.kind == k)))
+}
+
+/// Be heard on both outputs (0), only on the jack (1) or only on HDMI (2).
+pub fn set_only(which: u32) {
+    ONLY.store(which, Ordering::Relaxed);
 }
 
 /// Contiguous zeroed memory below 1 GiB (what a legacy DMA channel reaches).
@@ -145,6 +158,10 @@ impl Out {
 
     fn write(&mut self, i: usize, pcm: &[i16], vol: i32) {
         let b = self.buf(i);
+        let vol = match (ONLY.load(Ordering::Relaxed), self.kind) {
+            (1, Kind::Hdmi) | (2, Kind::Jack) => 0,
+            _ => vol,
+        };
         match self.kind {
             Kind::Jack => {
                 let range = super::rpi_io::PWM_RANGE;

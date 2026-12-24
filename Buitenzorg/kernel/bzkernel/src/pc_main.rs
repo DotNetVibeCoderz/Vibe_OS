@@ -2048,6 +2048,37 @@ fn audio_stream_test() {
     } else {
         println!("[audio] stream test: took {} started {} refills {} left {} ms stopped {} ({}; {} irqs, {} task refills)", took, started, refills, left, stopped, audio::debug_state(), irqs, irq_refills);
     }
+    if platform::pc::hda::present() {
+        audio_stall_test();
+    }
+}
+
+/// HD Audio plays its ring for ever by itself: when nobody fills it, the timer
+/// has to silence it, and the stream goes on when somebody does.
+fn audio_stall_test() {
+    use core::sync::atomic::Ordering;
+    use platform::pc::hda;
+    let wait = |ms: u64, pump: bool| {
+        let t0 = arch::cpu::nanos();
+        while arch::cpu::nanos() - t0 < ms * 1_000_000 {
+            if pump {
+                audio::stream_pump();
+            }
+            task::yield_now();
+        }
+    };
+    let before = hda::STALLS.load(Ordering::Relaxed);
+    let started = audio::play_tone(440, 700) && hda::is_playing();
+    wait(500, false); // nobody pumps
+    let silenced = !hda::is_playing() && hda::STALLS.load(Ordering::Relaxed) == before + 1;
+    audio::stream_pump();
+    let again = hda::is_playing();
+    wait(1500, true);
+    if started && silenced && again && !hda::is_playing() {
+        println!("[audio] a stream nobody feeds is silenced by the timer, goes on after that, and ends by itself: OK");
+    } else {
+        println!("[audio] FAIL: a stream nobody feeds: started {} silenced {} again {} still playing {}", started, silenced, again, hda::is_playing());
+    }
 }
 
 /// Recording: the PCM-in ring for half a second -- buffers drained at the

@@ -572,6 +572,54 @@ public sealed class Slider : Control
     }
 }
 
+/// <summary>How loud a sound is: a bar for the left and one for the right
+/// channel, green into yellow into red, with a mark that holds the last peak
+/// for a second.</summary>
+public sealed class LevelMeter : Control
+{
+    readonly double[] _now = new double[2], _peak = new double[2];
+    readonly long[] _since = new long[2];
+
+    public LevelMeter() { MinWidth = 60; }
+
+    /// <summary>Show new levels, 0..1.</summary>
+    public void Show(double left, double right)
+    {
+        bool changed = false;
+        for (int c = 0; c < 2; c++)
+        {
+            double v = Math.Max(0, Math.Min(1, c == 0 ? left : right));
+            changed |= v != _now[c];
+            _now[c] = v;
+            if (v >= _peak[c]) { _peak[c] = v; _since[c] = Clock.Now; }
+            else if (Clock.Now - _since[c] > 1000) { _peak[c] = Math.Max(v, _peak[c] - 0.04); changed = true; }
+        }
+        if (changed) InvalidateVisual();
+    }
+
+    public double Left => _now[0];
+    public double Right => _now[1];
+    public double Peak => Math.Max(_peak[0], _peak[1]);
+
+    protected override Size MeasureOverride(Size a) => new Size(220, 18);
+
+    public override void Render(DrawingContext dc)
+    {
+        var b = Bounds;
+        const int Steps = 32, Gap = 2;
+        int h = (b.Height - 4) / 2, w = Math.Max(1, (b.Width + Gap) / Steps - Gap);
+        for (int c = 0; c < 2; c++)
+        {
+            int y = b.Y + c * (h + 4), lit = (int)(_now[c] * Steps + 0.5), mark = (int)(_peak[c] * Steps + 0.5) - 1;
+            for (int i = 0; i < Steps; i++)
+            {
+                int color = i >= Steps * 7 / 8 ? 0xE5644E : i >= Steps * 2 / 3 ? 0xE9C46A : 0x7CC4A4;
+                dc.FillRoundRect(new Rect(b.X + i * (w + Gap), y, w, h), 1, i < lit || i == mark ? color : Background);
+            }
+        }
+    }
+}
+
 public sealed class ProgressBar : Control
 {
     public static readonly StyledProperty<double> ValueProperty = UIProperties.Register("Value", 0.0);

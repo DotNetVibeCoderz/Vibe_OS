@@ -31,6 +31,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::ptr::{read_volatile, write_volatile};
+use core::sync::atomic::{AtomicU64, Ordering};
 use spin::Mutex;
 
 use crate::pci::PciDevice;
@@ -54,9 +55,6 @@ const SD_BDPU: usize = 0x1C;
 const FORMAT: u16 = 0x0011;
 const STREAM_TAG: u32 = 1;
 const PAGES: usize = 16;
-/// A sound uses at most this many pages; the rest stays silent, so the
-/// cyclic DMA plays silence while `poll` gets round to stopping it.
-const SOUND_PAGES: usize = 12;
 pub const FRAME_BYTES: usize = 4096;
 /// The output pages as one ring, and how far ahead of the DMA the mixer's
 /// audio is written while streaming: 80 ms (the whole ring would be 341 ms of
@@ -87,7 +85,6 @@ struct Hda {
     volume: u32,
     muted: bool,
     outputs: usize,
-    stop_at: u64,
     running: bool,
     /// The mixer streams through the cyclic pages, seen as one ring of
     /// `RING` bytes: `wpos` = where the next mixed audio goes (at most `LEAD`
@@ -114,6 +111,8 @@ struct Hda {
     mic_kind: &'static str,
     /// a headphone is plugged in (speakers off); next jack check
     hp_in: Option<bool>,
+    /// the kind of output pin chosen (None: by the headphone jack)
+    route: Option<u32>,
     next_sense: u64,
     jack_changes: u32,
 }
@@ -122,6 +121,29 @@ struct Hda {
 unsafe impl Send for Hda {}
 
 static DEVICE: Mutex<Option<Hda>> = Mutex::new(None);
+
+/// When the ring has to have been filled again, as a timestamp (0 = not
+/// playing): the DMA goes round it by itself, so whatever is in it would
+/// sound again and again for as long as nobody comes to clear it.
+static FILL_BY: AtomicU64 = AtomicU64::new(0);
+/// Times the timer had to silence the card.
+pub static STALLS: AtomicU64 = AtomicU64::new(0);
+
+/// The timer tick: silence instead of a repeated sound when `stream_pump`
+/// has not been called in time (the desktop loop is stuck in something else).
+/// The next call starts the stream again.
+pub fn watchdog() {
+    let by = FILL_BY.load(Ordering::Relaxed);
+    if by == 0 || crate::arch::cpu::timestamp() <= by {
+        return;
+    }
+    let Some(mut g) = DEVICE.try_lock() else { return };
+    if let Some(h) = g.as_mut().filter(|h| h.running) {
+        h.stop();
+        h.streaming = false;
+        STALLS.fetch_add(1, Ordering::Relaxed);
+    }
+}
 
 impl Hda {
     fn r8(&self, o: usize) -> u8 {
@@ -197,7 +219,13 @@ impl Hda {
     }
 
     /// Unmute an amplifier at 0 dB (its offset): `output` or input `index`.
+    /// Only one the widget has: QEMU's codec takes the setting of any other
+    /// widget as the DAC's, so that unmuting a microphone pin without an
+    /// amplifier turned the sound off.
     fn unmute(&self, nid: u32, output: bool, index: u32) {
+        if self.param(nid, 0x09) & if output { 1 << 2 } else { 1 << 1 } == 0 {
+            return;
+        }
         let caps = self.param(nid, if output { 0x12 } else { 0x0D });
         let gain = caps & 0x7F;
         let which = if output { 1 << 15 } else { 1 << 14 | index << 8 };
@@ -258,15 +286,25 @@ impl Hda {
         }
         let first = self.hp_in.is_none();
         self.hp_in = Some(plugged);
-        for &(nid, device) in &self.outs {
-            if device == 1 {
-                let _ = self.cmd(nid, 0x707 << 8 | if plugged { 0 } else { 0x40 });
-            }
-        }
+        self.apply_route();
         if !first {
             self.jack_changes += 1;
         }
         true
+    }
+
+    /// Switch the output pins on and off: those of the chosen kind play, or
+    /// without a choice all of them, but no speaker next to a headphone.
+    fn apply_route(&self) {
+        let want = self.route.filter(|d| self.outs.iter().any(|o| o.1 == *d));
+        for &(nid, device) in &self.outs {
+            let on = match want {
+                Some(d) => device == d,
+                None => device != 1 || self.hp_in != Some(true),
+            };
+            let hp = if device == 2 { 0x80 } else { 0 };
+            let _ = self.cmd(nid, 0x707 << 8 | if on { 0x40 | hp } else { 0 });
+        }
     }
 
     /// Set up every connected output pin. Returns how many play.
@@ -328,7 +366,7 @@ impl Hda {
     /// A path from `nid` (an ADC, mixer or selector) back to an input pin
     /// of `want` device type (10 = mic in, 8 = line in), depth first.
     /// `pass` 0 = only built-in (fixed) pins, 1 = jacks with something
-    /// plugged in, 2 = any connected pin.
+    /// plugged in, 2 = any connected pin, 3 = any jack.
     fn find_pin(&self, nid: u32, depth: u32, want: u32, pass: u32, path: &mut Vec<(u32, usize)>) -> bool {
         if depth > 5 {
             return false;
@@ -342,6 +380,7 @@ impl Hda {
                     let fits = match pass {
                         0 => conn >= 2,
                         1 => conn == 0 && self.sense(c) == Some(true),
+                        3 => conn == 0,
                         _ => conn != 1,
                     };
                     if caps & (1 << 5) != 0 && (config >> 20) & 0xF == want && fits {
@@ -363,11 +402,25 @@ impl Hda {
         false
     }
 
-    /// Set up an ADC fed by a microphone (else line in): (ADC, pin, kind).
-    fn configure_input(&self, afg: u32) -> (u32, u32, &'static str) {
+    /// Whether an ADC can hear a pin of this device type and kind (as `find_pin`).
+    fn has_input(&self, want: u32, pass: u32) -> bool {
+        let sub = self.param(self.afg, 0x04);
+        let (start, count) = ((sub >> 16) & 0xFF, sub & 0xFF);
+        (start..start + count).any(|adc| self.widget_type(adc) == W_INPUT && self.find_pin(adc, 0, want, pass, &mut Vec::new()))
+    }
+
+    /// Set up an ADC fed by the input chosen, or if there is none by a
+    /// microphone, else line in: (ADC, pin, kind).
+    fn configure_input(&self, afg: u32, choice: &str) -> (u32, u32, &'static str) {
         let sub = self.param(afg, 0x04);
         let (start, count) = ((sub >> 16) & 0xFF, sub & 0xFF);
-        for (want, pass) in [(0xA, 0), (0xA, 1), (0xA, 2), (0x8, 2)] {
+        let first = match choice {
+            "mic" => (0xA, 0),
+            "micjack" => (0xA, 3),
+            "line" => (0x8, 2),
+            _ => (0xA, 0),
+        };
+        for (want, pass) in [first, (0xA, 0), (0xA, 1), (0xA, 2), (0x8, 2)] {
             for adc in start..start + count {
                 if self.widget_type(adc) != W_INPUT {
                     continue;
@@ -400,7 +453,7 @@ impl Hda {
                 let _ = self.cmd(adc, 0x2 << 16 | FORMAT as u32);
                 let kind = match (want, pass) {
                     (0xA, 0) => "built-in microphone",
-                    (0xA, 1) => "microphone jack",
+                    (0xA, 1 | 3) => "microphone jack",
                     (0xA, _) => "microphone",
                     _ => "line in",
                 };
@@ -488,6 +541,13 @@ impl Hda {
         let ctl = self.r8(self.sd + SD_CTL);
         self.w8(self.sd + SD_CTL, ctl & !0x02);
         self.running = false;
+        FILL_BY.store(0, Ordering::Relaxed);
+    }
+
+    /// The ring is right for another quarter of a second: what was played has
+    /// been cleared, and it comes round again after 341 ms.
+    fn filled(&self, now: u64) {
+        FILL_BY.store(now + crate::arch::cpu::counter_hz().max(1) / 4, Ordering::Relaxed);
     }
 
     /// Program the output stream descriptor (after a stream reset).
@@ -547,21 +607,6 @@ impl Hda {
         wrote
     }
 
-    /// Play `pcm` (interleaved stereo, already scaled) from the position the
-    /// DMA resumes at, for `ms`.
-    fn start(&mut self, pcm: &[i16], ms: u64) {
-        let base = self.rewind();
-        self.streaming = false;
-        for (k, v) in pcm.iter().enumerate() {
-            unsafe { write_volatile(self.ring_at(base + k * 2), *v) };
-        }
-        self.w8(self.sd + SD_STS, 0x1C);
-        self.w8(self.sd + SD_CTL, self.r8(self.sd + SD_CTL) | 0x02); // RUN
-        self.running = true;
-        let hz = crate::arch::cpu::counter_hz().max(1);
-        self.stop_at = crate::arch::cpu::timestamp() + (ms + 30) * hz / 1000;
-    }
-
     fn scale(&self, s: i16) -> i16 {
         if self.muted {
             0
@@ -589,7 +634,6 @@ fn bring_up(dev: &PciDevice) -> Result<Hda, &'static str> {
         volume: 80,
         muted: false,
         outputs: 0,
-        stop_at: 0,
         running: false,
         streaming: false,
         wpos: 0,
@@ -606,6 +650,7 @@ fn bring_up(dev: &PciDevice) -> Result<Hda, &'static str> {
         mic: 0,
         mic_kind: "none",
         hp_in: None,
+        route: None,
         next_sense: 0,
         jack_changes: 0,
     };
@@ -667,7 +712,7 @@ fn bring_up(dev: &PciDevice) -> Result<Hda, &'static str> {
                     h.afg = nid;
                     h.outs = pins;
                     if iss > 0 {
-                        let (adc, pin, kind) = h.configure_input(nid);
+                        let (adc, pin, kind) = h.configure_input(nid, "auto");
                         h.adc = adc;
                         h.mic = pin;
                         h.mic_kind = kind;
@@ -805,6 +850,7 @@ pub fn stream_pump() {
         h.running = true;
         h.streaming = true;
         h.idle_since = now;
+        h.filled(now);
         super::audio::STREAM_FILLS.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         return;
     }
@@ -817,6 +863,7 @@ pub fn stream_pump() {
         k += 4;
     }
     h.zpos = cur;
+    h.filled(now);
     // the DMA reached or passed the write position: start again just ahead
     let ahead = (h.wpos + RING - cur) % RING;
     if ahead < GUARD / 2 || ahead > RING / 2 {
@@ -843,20 +890,20 @@ pub fn is_playing() -> bool {
     DEVICE.lock().as_ref().is_some_and(|h| h.running)
 }
 
-/// Stop the stream once its sound is over, and watch the jacks (called by
-/// the desktop loop).
+/// Watch the jacks (called by the desktop loop).
 pub fn poll() {
     if let Some(mut g) = DEVICE.try_lock() {
         if let Some(h) = g.as_mut() {
             let now = crate::arch::cpu::timestamp();
-            if h.running && !h.streaming && now > h.stop_at {
-                h.stop();
-            }
             if now > h.next_sense {
                 h.next_sense = now + crate::arch::cpu::counter_hz().max(1) / 4;
                 if h.check_jacks() {
                     let plugged = h.hp_in == Some(true);
+                    let chosen = h.route.is_some();
                     drop(g);
+                    if chosen {
+                        return; // the plug changes nothing
+                    }
                     crate::println!("[hda] headphone {}", if plugged { "plugged in: speakers off" } else { "pulled out: speakers on" });
                     crate::notify::post(
                         "Suara",
@@ -866,6 +913,56 @@ pub fn poll() {
                 }
             }
         }
+    }
+}
+
+/// Whether there are output pins for: line out, speaker, headphone.
+pub fn output_kinds() -> [bool; 3] {
+    let g = DEVICE.lock();
+    core::array::from_fn(|d| g.as_ref().is_some_and(|h| h.outs.iter().any(|o| o.1 == d as u32)))
+}
+
+/// Whether something is plugged into the headphone jack, if it can tell.
+pub fn headphone_in() -> Option<bool> {
+    DEVICE.lock().as_ref()?.hp_in
+}
+
+/// Play through the pins of one kind (0 line out, 1 speaker, 2 headphone),
+/// or as the headphone jack says.
+pub fn set_route(kind: Option<u32>) {
+    if let Some(h) = DEVICE.lock().as_mut() {
+        h.route = kind;
+        h.apply_route();
+    }
+}
+
+/// Stop playing now.
+pub fn halt() {
+    if let Some(h) = DEVICE.lock().as_mut() {
+        h.stop();
+        h.streaming = false;
+    }
+}
+
+/// The input in use, and whether there are: a built-in microphone, a jack for
+/// one, a line in.
+pub fn input_kinds() -> (&'static str, [bool; 3]) {
+    match DEVICE.lock().as_ref() {
+        Some(h) if h.isd != 0 => (h.mic_kind, [h.has_input(0xA, 0), h.has_input(0xA, 3), h.has_input(0x8, 2)]),
+        _ => ("none", [false; 3]),
+    }
+}
+
+/// Record from the input chosen (`audio::choose_input`).
+pub fn set_input(choice: &str) {
+    if let Some(h) = DEVICE.lock().as_mut() {
+        if h.isd == 0 {
+            return;
+        }
+        let _ = h.cmd(h.adc, 0x706 << 8); // no stream
+        let _ = h.cmd(h.mic, 0x707 << 8); // pin off
+        let (adc, pin, kind) = h.configure_input(h.afg, choice);
+        (h.adc, h.mic, h.mic_kind) = (adc, pin, kind);
     }
 }
 
@@ -898,43 +995,6 @@ pub fn positions() -> (u32, u32) {
     let g = DEVICE.lock();
     let Some(h) = g.as_ref() else { return (0, 0) };
     (h.r32(h.sd + SD_LPIB), if h.isd != 0 { h.r32(h.isd + SD_LPIB) } else { 0 })
-}
-
-/// Play a tone (`gen` writes `frames` stereo frames into a page and returns
-/// the phase to continue from).
-pub fn play_tone(freq: u32, ms: u32, gen: fn(u64, usize, u32, u32) -> u32) -> bool {
-    let mut g = DEVICE.lock();
-    let Some(h) = g.as_mut() else { return false };
-    h.stop();
-    let per_page = FRAME_BYTES / 4;
-    let max_ms = (SOUND_PAGES * per_page) as u64 * 1000 / 48_000;
-    let ms = (ms as u64).min(max_ms);
-    let mut left = (48_000 * ms / 1000) as usize;
-    let mut phase = 0;
-    let mut pcm: Vec<i16> = Vec::with_capacity(left * 2);
-    let mut page = alloc::vec![0i16; FRAME_BYTES / 2];
-    while left > 0 {
-        let n = left.min(per_page);
-        page.iter_mut().for_each(|v| *v = 0);
-        phase = gen(page.as_mut_ptr() as u64, n, freq, phase);
-        pcm.extend(page[..n * 2].iter().map(|v| h.scale(*v)));
-        left -= n;
-    }
-    h.start(&pcm, ms);
-    true
-}
-
-/// Play interleaved 16-bit stereo PCM from a caller buffer (read per sample).
-pub fn play_pcm(src: u64, len: u64) -> bool {
-    let mut g = DEVICE.lock();
-    let Some(h) = g.as_mut() else { return false };
-    h.stop();
-    let bytes = (len as usize).min(SOUND_PAGES * FRAME_BYTES);
-    let src = src as *const i16;
-    let pcm: Vec<i16> = (0..bytes / 2).map(|i| h.scale(unsafe { read_volatile(src.add(i)) })).collect();
-    let ms = (bytes / 4) as u64 * 1000 / 48_000;
-    h.start(&pcm, ms);
-    true
 }
 
 // ---- recording ------------------------------------------------------------------

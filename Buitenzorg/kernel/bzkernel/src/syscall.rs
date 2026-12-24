@@ -1610,11 +1610,16 @@ pub fn capture_release(pid: u64) {
 fn sys_audio_read(op: u64, buf: u64, len: u64) -> u64 {
     use bz_abi::audio_read_op;
     use core::sync::atomic::Ordering;
+    let me = crate::aspace::current_id();
+    let owner = CAPTURE_OWNER.load(Ordering::Acquire);
+    if op == audio_read_op::LEVELS {
+        // how loud the room is, is for the program that records it
+        let mask = if owner == me { u32::MAX } else { 0xFFFF };
+        return (crate::mixer::levels() & mask) as u64;
+    }
     if !crate::audio::can_capture() {
         return syserr::NOSYS;
     }
-    let me = crate::aspace::current_id();
-    let owner = CAPTURE_OWNER.load(Ordering::Acquire);
     match op {
         audio_read_op::START => {
             // Claim the microphone in one step: two programs starting at once
@@ -1637,6 +1642,7 @@ fn sys_audio_read(op: u64, buf: u64, len: u64) -> u64 {
             }
             let mut tmp = alloc::vec![0i16; (len / 2) as usize];
             let n = crate::audio::capture_read(&mut tmp);
+            crate::mixer::note_input(&tmp[..n]);
             let out = buf as *mut i16;
             for (k, v) in tmp.iter().take(n).enumerate() {
                 unsafe { out.add(k).write_volatile(*v) };

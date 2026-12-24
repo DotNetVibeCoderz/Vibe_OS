@@ -380,9 +380,116 @@ pub fn has_card() -> bool {
     DEVICE.lock().is_some() || super::hda::present()
 }
 
-/// No card of our own, but a USB audio output: it plays the mixer.
+/// The USB audio output plays the mixer: it was chosen, or there is no card.
 fn usb_out() -> bool {
-    crate::usb::audio_is_sink() && !has_card()
+    crate::usb::audio_is_sink() && (wants_usb() || !has_card())
+}
+
+// ---- which output and input --------------------------------------------------
+
+/// The output and input asked for ("auto" = the driver decides). A choice
+/// outlives its device: a USB output that is pulled out hands over to the
+/// card and gets the sound back when it returns.
+static OUT: Mutex<&'static str> = Mutex::new("auto");
+static IN: Mutex<&'static str> = Mutex::new("auto");
+
+const OUTPUTS: [(&str, &str); 6] = [("auto", "Otomatis"), ("speaker", "Speaker"), ("headphone", "Headphone"), ("line", "Line out"), ("card", "Kartu suara"), ("usb", "Audio USB")];
+const INPUTS: [(&str, &str); 4] = [("auto", "Otomatis"), ("mic", "Mikrofon bawaan"), ("micjack", "Colokan mikrofon"), ("line", "Line in")];
+
+pub fn wants_usb() -> bool {
+    *OUT.lock() == "usb"
+}
+
+pub fn output_choice() -> &'static str {
+    *OUT.lock()
+}
+pub fn input_choice() -> &'static str {
+    *IN.lock()
+}
+
+/// The outputs there are, and the chosen one if it is missing now.
+pub fn outputs() -> alloc::vec::Vec<crate::mixer::Port> {
+    let chosen = output_choice();
+    let hda = super::hda::output_kinds(); // line, speaker, headphone
+    let ac97 = DEVICE.lock().is_some();
+    let usb = crate::usb::audio_present();
+    let list = OUTPUTS.iter().filter_map(|&(id, name)| {
+        let there = match id {
+            "speaker" => hda[1],
+            "headphone" => hda[2],
+            "line" => hda[0],
+            "card" => ac97 && !super::hda::present(),
+            "usb" => usb,
+            _ => true,
+        };
+        let detail = match id {
+            "auto" if usb_out() => "sekarang lewat USB",
+            "auto" => match super::hda::headphone_in() {
+                Some(true) => "sekarang lewat headphone",
+                Some(false) => "speaker, atau headphone bila dicolok",
+                None if has_card() => "sekarang lewat kartu suara",
+                None => "tidak ada perangkat suara",
+            },
+            _ if !there => "tidak terpasang sekarang",
+            "headphone" if super::hda::headphone_in() == Some(false) => "belum dicolok",
+            _ => "terpasang",
+        };
+        (there || id == chosen).then_some(crate::mixer::Port { id, name, detail })
+    });
+    list.collect()
+}
+
+/// Send the sound to `id` from now on. False when there is no such thing.
+pub fn choose_output(id: &str) -> bool {
+    let Some(&(id, _)) = OUTPUTS.iter().find(|o| o.0 == id) else { return false };
+    let was_usb = usb_out();
+    *OUT.lock() = id;
+    crate::usb::AUDIO_SINK.store(id == "usb" || !has_card(), AOrd::Relaxed);
+    if usb_out() && !was_usb {
+        super::hda::halt(); // what is left in its ring would play forever
+    }
+    super::hda::set_route(match id {
+        "line" => Some(0),
+        "speaker" => Some(1),
+        "headphone" => Some(2),
+        _ => None,
+    });
+    true
+}
+
+pub fn inputs() -> alloc::vec::Vec<crate::mixer::Port> {
+    let chosen = input_choice();
+    let (now, kinds) = super::hda::input_kinds();
+    let list = INPUTS.iter().filter_map(|&(id, name)| {
+        let there = match id {
+            "mic" => kinds[0],
+            "micjack" => kinds[1],
+            "line" => kinds[2],
+            _ => true,
+        };
+        let detail = match id {
+            "auto" if super::hda::present() => match now {
+                "built-in microphone" => "sekarang mikrofon bawaan",
+                "microphone jack" | "microphone" => "sekarang colokan mikrofon",
+                "line in" => "sekarang line in",
+                _ => "tidak ada masukan suara",
+            },
+            "auto" if can_capture() => "mikrofon kartu suara",
+            "auto" => "tidak ada masukan suara",
+            _ if there => "terpasang",
+            _ => "tidak terpasang sekarang",
+        };
+        (there || id == chosen).then_some(crate::mixer::Port { id, name, detail })
+    });
+    list.collect()
+}
+
+/// Record from `id` from now on.
+pub fn choose_input(id: &str) -> bool {
+    let Some(&(id, _)) = INPUTS.iter().find(|o| o.0 == id) else { return false };
+    *IN.lock() = id;
+    super::hda::set_input(id);
+    true
 }
 
 /// Is a sound card present and initialized?
@@ -390,8 +497,7 @@ pub fn is_present() -> bool {
     has_card() || crate::usb::audio_is_sink()
 }
 
-/// Let the HD Audio stream stop once its sound is over, and keep the
-/// mixer's stream fed (desktop loop, AUDIO_WRITE).
+/// Watch the HD Audio jacks, and keep the mixer's stream fed (desktop loop, AUDIO_WRITE).
 pub fn poll() {
     super::hda::poll();
     if irq_routed() && IRQS.load(AOrd::Relaxed) > 0 && DEVICE.try_lock().is_some_and(|g| g.is_some()) {
@@ -766,17 +872,15 @@ fn sine_fx(phase: u32) -> i16 {
 
 /// Play a generated sine tone of `freq` Hz for `ms` milliseconds.
 pub fn play_tone(freq: u32, ms: u32) -> bool {
-    if is_streaming() {
+    if is_streaming() || super::hda::present() {
         // the ring belongs to the mixer: the tone becomes the system stream
         let frames = (SAMPLE_RATE as u64 * ms.min(10_000) as u64 / 1000) as usize;
         let mut pcm = alloc::vec![0i16; frames * 2];
         fill_tone(pcm.as_mut_ptr() as u64, frames, freq, 0);
         let bytes: alloc::vec::Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
         crate::mixer::write(0, &bytes, 0);
+        stream_pump();
         return true;
-    }
-    if super::hda::present() {
-        return super::hda::play_tone(freq, ms, fill_tone);
     }
     let guard = DEVICE.lock();
     let Some(d) = guard.as_ref() else { return false };
@@ -812,15 +916,13 @@ pub fn play_tone(freq: u32, ms: u32) -> bool {
 /// Play interleaved 16-bit stereo PCM from a caller buffer (read per-sample to
 /// avoid aliasing a user region). `len_bytes` is capped to the DMA pool size.
 pub fn play_pcm(src_ptr: u64, len_bytes: u64) -> bool {
-    if is_streaming() {
+    if is_streaming() || super::hda::present() {
         let n = (len_bytes as usize).min(4 << 20) & !3;
         let p = src_ptr as *const u8;
         let bytes: alloc::vec::Vec<u8> = (0..n).map(|i| unsafe { p.add(i).read_volatile() }).collect();
         crate::mixer::write(0, &bytes, 0);
+        stream_pump();
         return true;
-    }
-    if super::hda::present() {
-        return super::hda::play_pcm(src_ptr, len_bytes);
     }
     let guard = DEVICE.lock();
     let Some(d) = guard.as_ref() else { return false };

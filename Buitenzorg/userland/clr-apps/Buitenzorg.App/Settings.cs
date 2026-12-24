@@ -30,10 +30,10 @@ public static class Settings
         TimeZoneKey = 6, LanguageKey = 7, Clock24HourKey = 8, ClockKey = 9, UiFontKey = 10, MonoFontKey = 11,
         ResolutionKey = 12, UiScaleKey = 13, IconPackKey = 14, DeviceProfileKey = 15, OrientationKey = 16, OskKey = 17,
         ShellModeKey = 18, ShellPackKey = 19, DeviceClassKey = 20, BrightnessKey = 21, ScreenTimeoutKey = 22,
-        OverscanKey = 23, WatchFaceKey = 24, TouchModeKey = 25, OskHandKey = 26;
+        OverscanKey = 23, WatchFaceKey = 24, TouchModeKey = 25, OskHandKey = 26, AudioOutputKey = 27, AudioInputKey = 28;
 
     static bool _sim;
-    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0 };
+    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0 };
     static long _simAdjust;
     static readonly string[][] SimNames =
     {
@@ -59,6 +59,8 @@ public static class Settings
         new[] { "analog", "digital", "kebun", "minimal" },
         new[] { "normal", "besar" },
         new[] { "mati", "kiri", "kanan" },
+        new[] { "Otomatis", "Speaker", "Headphone", "Audio USB" },
+        new[] { "Otomatis", "Mikrofon bawaan", "Colokan mikrofon" },
     };
     static readonly int[] SimZoneMinutes = { 420, 480, 540, 0, 480, 420, 540, 600, 330, 240, 60, -300 };
 
@@ -248,6 +250,32 @@ public static class Audio
         }
     }
     public static bool IsMuted => Stat(5) == 1;
+
+    /// <summary>Where sound can go on this machine; the first choice lets the
+    /// system decide. The list changes when a USB sound card comes or goes.</summary>
+    public static List<string> Outputs => Settings.Choices(Settings.AudioOutputKey);
+    /// <summary>A few words on each of <see cref="Outputs"/>, as they are now.</summary>
+    public static List<string> OutputDetails => Settings.Choices(Settings.AudioOutputKey, true);
+    public static int Output { get => Math.Max(0, Settings.Get(Settings.AudioOutputKey)); set => Settings.Set(Settings.AudioOutputKey, value); }
+    /// <summary>What recordings can come from.</summary>
+    public static List<string> Inputs => Settings.Choices(Settings.AudioInputKey);
+    public static List<string> InputDetails => Settings.Choices(Settings.AudioInputKey, true);
+    public static int Input { get => Math.Max(0, Settings.Get(Settings.AudioInputKey)); set => Settings.Set(Settings.AudioInputKey, value); }
+
+    /// <summary>How loud it is now, 0..1 each: the output's left and right
+    /// (the mix of all programs, before the master volume) and the input's
+    /// (what a recording program gets; 0 while none records).</summary>
+    public static (double OutLeft, double OutRight, double InLeft, double InRight) Levels
+    {
+        get
+        {
+            if (_sim) { double t = Environment.TickCount64 / 300.0; return (0.5 + 0.4 * Math.Sin(t), 0.5 + 0.4 * Math.Sin(t + 0.6), 0, 0); }
+            uint v;
+            try { v = (uint)Native.AudioRead(4, null); }
+            catch (Exception e) when (Fallback(e)) { return Levels; }
+            return ((v & 255) / 255.0, (v >> 8 & 255) / 255.0, (v >> 16 & 255) / 255.0, (v >> 24) / 255.0);
+        }
+    }
     /// <summary>The PCM format word of AUDIO_WRITE: rate | channels &lt;&lt; 20 | bits &lt;&lt; 24.</summary>
     public static int Format(int rate, int channels, int bits) => rate | channels << 20 | bits << 24;
 

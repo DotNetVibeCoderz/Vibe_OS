@@ -173,6 +173,8 @@ pub fn needed(nr: u64, a0: u64, me: u64) -> u32 {
     match nr {
         NET_SOCKET | NET_BIND | NET_SEND | NET_RECV | NET_CLOSE | TCP_OP | DNS_RESOLVE | DNS_RESOLVE6 => NETWORK,
         AUDIO_SET_VOLUME | AUDIO_TONE | AUDIO_PLAY | AUDIO_WRITE => AUDIO,
+        // the output's level is no secret; the input's only its recorder gets
+        AUDIO_READ if a0 == bz_abi::audio_read_op::LEVELS => 0,
         AUDIO_READ => MICROPHONE,
         HW_GPIO | HW_I2C | HW_SPI | HW_UART | HW_LED => DEVICES,
         SHELL_RUN | USER_OP | PKG_SET => SYSTEM,

@@ -47,11 +47,41 @@ padding trimmed; the title is the `TITLE=` comment. *Angin Sore*
 records from the microphone, with the time and a level meter; **Berhenti**
 saves it as `/disk/REKAMAN/REKAMnnn.WAV` (48 kHz stereo, at most 60 s);
 **Putar** plays the selected recording, **Hapus** deletes it. Recording works
-on PCs with an AC'97 sound card (QEMU's `-device AC97`); HD Audio input
-(most laptops) and the Raspberry Pi have no recording yet -- the app says so.
+with Intel HD Audio (most laptops), AC'97 and virtio-sound; USB microphones
+and the Raspberry Pi have no recording yet -- the app says so.
 Programs record through `Buitenzorg.Media.Recorder`
 (`Start()`, `Read(byte[])`, `Stop()`), which needs the `microphone`
 permission in a package's manifest.
+
+## Sound devices and level meters
+
+**Pengaturan > Suara** has the master volume and
+
+- **Keluaran**, where sound goes. *Otomatis* leaves it to the system: the
+  speakers, or the headphone while one is plugged in; on a Raspberry Pi the
+  jack and HDMI together. Or always one device: speaker, headphone, line out,
+  sound card or USB audio on a PC; jack, HDMI, sound card or USB audio on a
+  board.
+- **Masukan**, where recordings come from: *Otomatis* (the built-in
+  microphone first), the built-in microphone, the microphone jack or the line
+  in of an HD Audio codec.
+- A **level meter** for each. The output's shows everything that plays, before
+  the master volume, so it moves also when the volume is at 0. **Coba
+  mikrofon** starts the input's; nothing is stored.
+
+Only devices this machine has are listed. The choice is kept
+(`/disk/DESKTOP.CFG`), also while the device is unplugged: sound goes the
+automatic way until it returns. In the shell: `audio` lists the devices,
+`audio keluar headphone` and `audio masuk line` choose.
+
+Programs use `Audio.Outputs` / `Output`, `Inputs` / `Input` and
+`Audio.Levels` of `Buitenzorg.App`, and `LevelMeter` of `Buitenzorg.UI`.
+Choosing needs the `system` permission. The output's level needs none; the
+input's is only given to the program that is recording.
+
+Tested in QEMU (HD Audio with a USB sound card beside it, AC'97,
+virtio-sound). On real laptops and on the Pi's jack / HDMI, choosing a device
+has not been tried yet.
 
 ## Gambar (pictures)
 
@@ -140,18 +170,15 @@ self-test plays through `AUDIO_WRITE` in the boot's managed suite.
 
 ## Limits
 
-- Streaming works on **PC** sound cards (AC'97, Intel HD Audio -- tested on
-  the Dell Latitude 7290's Realtek codec for one-shot sounds; streaming was
-  verified under QEMU's HDA and AC'97). On ARM64 / RISC-V `virt` and the
-  Raspberry Pi the mixer is there but no card streams yet (`Audio.CanStream`
-  is false; the Pi still plays one-shot sounds on its jack and HDMI).
+- One program at a time can record; the HDMI sound of PCs (a second codec)
+  is not driven.
 - Pictures: no EXIF rotation, thumbnails or editing; GIF frames are decoded
   up front (fine for small animations).
 - WAV, FLAC, MP3, MIDI, Ogg Vorbis and Ogg Opus; Opus with more than two
   channels (surround) is refused, Vorbis keeps its first two; the MIDI synth
   has no SoundFont, reverb or stereo panning; a song is decoded
-  whole when it is loaded (a few seconds for a long MP3 under QEMU); recording only through AC'97 (not HD Audio, virtio-snd or the Pi); the level meter
-  shows peaks, not a spectrum.
+  whole when it is loaded (a few seconds for a long MP3 under QEMU); no recording from USB or on the Pi; the level meters
+  show peaks, not a spectrum.
 
 ---
 

@@ -30,7 +30,8 @@ Boot dari flash disk (UEFI), lalu buka Terminal.
 | 8 | Buka-tutup Kalkulator beberapa kali, klik ganda bilah judul | Buka / tutup mulus, tak ada sisa setengah gambar, jendela membesar dan tombolnya mengisi jendela; klik ganda lagi mengembalikannya (**foto** saat membesar) |
 | 9 | Pengaturan > Tampilan > Ukuran teks 125 %, lihat keenam halaman | Tidak ada label terpotong, langsung di halaman Tampilan tanpa pindah halaman (**foto** halaman Tampilan) |
 | 10 | Mulai > Permainan > DOOM | Ikonnya ada, game mulai, menerima tombol, dan berbunyi: efek + musik (Pi: jack dan HDMI; `dmesg pi-audio` menampilkan `DMA stream ok`) (**foto**) |
-| 11 | Mulai > Matikan, tekan Esc; ulangi, tekan Enter | Esc membatalkan, Enter mematikan laptop |
+| 11 | `audio`, lalu Pengaturan > Suara: putar lagu di Musik, pindahkan **Keluaran** antara Speaker dan Headphone (dicolok), tekan **Coba mikrofon** dan bicara | Daftar menyebut speaker dan headphone; suara langsung pindah ke yang dipilih dan meter keluaran bergerak; meter masukan mengikuti suara Anda (**foto**) |
+| 12 | Mulai > Matikan, tekan Esc; ulangi, tekan Enter | Esc membatalkan, Enter mematikan laptop |
 
 ```
 echo 'let t = ticks(); let i = 0; while (i < 120) { vsync(); i = i + 1; } print("120 vsync: " + (ticks() - t) + " ms");' > /disk/V.JS

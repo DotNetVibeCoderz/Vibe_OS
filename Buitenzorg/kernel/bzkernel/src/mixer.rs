@@ -14,9 +14,58 @@
 
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU64, Ordering};
 use spin::Mutex;
 
 pub const RATE: u32 = 48_000;
+
+/// A place sound goes to or comes from, as `audio::outputs` / `audio::inputs`
+/// list them. The first is always `auto`: the driver decides.
+pub struct Port {
+    /// What the setting is stored as.
+    pub id: &'static str,
+    pub name: &'static str,
+    /// Now, in a few words.
+    pub detail: &'static str,
+}
+
+/// The loudest sample of the last piece of sound and when it passed: left and
+/// right in the low two bytes (0-255), nanoseconds / 2^20 above them.
+static OUT_LEVEL: AtomicU64 = AtomicU64::new(0);
+static IN_LEVEL: AtomicU64 = AtomicU64::new(0);
+/// Units of 2^20 ns (about a millisecond) until a full level has fallen to 0.
+const FALL: u64 = 400;
+
+fn note(at: &AtomicU64, pcm: &[i16]) {
+    let mut peak = [0u32; 2];
+    for (i, s) in pcm.iter().enumerate() {
+        peak[i & 1] = peak[i & 1].max(s.unsigned_abs() as u32);
+    }
+    let now = crate::arch::cpu::nanos() >> 20;
+    let old = level(at, now);
+    let new = [(peak[0] >> 7).min(255).max(old & 255), (peak[1] >> 7).min(255).max(old >> 8)];
+    at.store(now << 16 | (new[1] << 8 | new[0]) as u64, Ordering::Relaxed);
+}
+
+/// The level at `at`, falling since it was noted.
+fn level(at: &AtomicU64, now: u64) -> u32 {
+    let v = at.load(Ordering::Relaxed);
+    let left = FALL.saturating_sub(now.saturating_sub(v >> 16));
+    let of = |b: u64| ((b & 255) * left / FALL) as u32;
+    of(v) | of(v >> 8) << 8
+}
+
+/// Recorded sound on its way to a program (for the input's level).
+pub fn note_input(pcm: &[i16]) {
+    note(&IN_LEVEL, pcm);
+}
+
+/// How loud it is now: output left, output right, input left, input right,
+/// each 0-255 in a byte, the output's left lowest (`audio_read_op::LEVELS`).
+pub fn levels() -> u32 {
+    let now = crate::arch::cpu::nanos() >> 20;
+    level(&OUT_LEVEL, now) | level(&IN_LEVEL, now) << 16
+}
 /// About two seconds of stereo frames per program.
 pub const MAX_QUEUED: usize = 2 * RATE as usize;
 
@@ -167,6 +216,9 @@ pub fn mix(out: &mut [i16]) -> bool {
     for (o, a) in out.iter_mut().zip(acc.iter()) {
         *o = (*a).clamp(i16::MIN as i32, i16::MAX as i32) as i16;
     }
+    if any {
+        note(&OUT_LEVEL, out);
+    }
     any
 }
 
@@ -241,14 +293,16 @@ pub fn self_test() -> bool {
     }
     mix(&mut out2);
     let saturated = out2.iter().any(|v| *v == i16::MAX);
+    let meter = levels() & 0xFFFF;
+    let loud_now = meter & 255 > 200 && meter >> 8 > 200;
     let ms = queued_ms(A);
     on_exit(A);
     on_exit(B);
-    let ok = took == 4 && n8 == 8 && took16 == loud.len() && any && half && saturated && ms < 10 && list().iter().all(|s| s.0 != A && s.0 != B);
+    let ok = took == 4 && n8 == 8 && took16 == loud.len() && any && half && saturated && loud_now && ms < 10 && list().iter().all(|s| s.0 != A && s.0 != B);
     if ok {
-        crate::println!("[kernel] MILESTONE: MIXER OK (8-bit mono 24 kHz -> 48 kHz stereo, per-program volume, two streams summed with saturation)");
+        crate::println!("[kernel] MILESTONE: MIXER OK (8-bit mono 24 kHz -> 48 kHz stereo, per-program volume, two streams summed with saturation, level meter)");
     } else {
-        crate::println!("[mixer] self-test failed: took {} n8 {} took16 {} any {} half {} ({:?}) sat {} ({:?})", took, n8, took16, any, half, &out[..4], saturated, out2);
+        crate::println!("[mixer] self-test failed: took {} n8 {} took16 {} any {} half {} ({:?}) sat {} ({:?}) meter {:#x}", took, n8, took16, any, half, &out[..4], saturated, out2, meter);
     }
     ok
 }

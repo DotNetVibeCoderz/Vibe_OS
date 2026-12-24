@@ -130,6 +130,9 @@ public class AbiContractTests
         Assert.Equal(21ul, SettingKey.Brightness);
         Assert.Equal(25ul, SettingKey.TouchMode);
         Assert.Equal(26ul, SettingKey.OskHand);
+        Assert.Equal(27ul, SettingKey.AudioOutput);
+        Assert.Equal(28ul, SettingKey.AudioInput);
+        Assert.Equal(4ul, AudioReadOp.Levels);
         Assert.Equal(10u, ShellLayout.Watch);
         Assert.Equal(128u, DeviceFlags.LargeTargets);
         Assert.Equal(9ul, PointerEvent.TouchDown);

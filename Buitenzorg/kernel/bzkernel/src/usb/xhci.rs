@@ -1260,6 +1260,9 @@ impl Xhci {
         );
         self.devices[di].audio = Some(AudioOut { dci, ring, pages, next: 0, done: 0, errors: 0, underruns: 0, tone: (0, 0), phase: 0, mixed: 0 });
         self.speakers += 1;
+        if crate::audio::wants_usb() || !crate::audio::has_card() {
+            super::AUDIO_SINK.store(true, core::sync::atomic::Ordering::Relaxed);
+        }
         super::AUDIO_DEVICES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         for _ in 0..ISO_SLOTS {
             self.queue_audio(di);

@@ -30,7 +30,8 @@ Boot from the stick (UEFI) and open the Terminal.
 | 8 | Open and close Calculator a few times, double-click a title bar | Smooth open / close, nothing left half drawn, the window maximizes and the keys fill it; a second double-click restores it (**photo** maximized) |
 | 9 | Pengaturan > Tampilan > Ukuran teks 125 %, look at all six pages | No label cut off, already on Tampilan without switching pages (**photo** of Tampilan) |
 | 10 | Mulai > Permainan > DOOM | The icon is there, the game starts and takes keys, and plays sound effects + music (Pi: jack and HDMI; `dmesg pi-audio` shows `DMA stream ok`) (**photo**) |
-| 11 | Mulai > Matikan, press Esc; again, press Enter | Esc cancels, Enter powers the laptop off |
+| 11 | `audio`, then Pengaturan > Suara: play a song in Musik, switch **Keluaran** between Speaker and Headphone (plugged in), press **Coba mikrofon** and speak | The list names the speaker and the headphone; the sound moves to the chosen one at once and the output meter moves; the input meter follows your voice (**photo**) |
+| 12 | Mulai > Matikan, press Esc; again, press Enter | Esc cancels, Enter powers the laptop off |
 
 ```
 echo 'let t = ticks(); let i = 0; while (i < 120) { vsync(); i = i + 1; } print("120 vsync: " + (ticks() - t) + " ms");' > /disk/V.JS

@@ -47,10 +47,39 @@ musik game: beberapa KB per lagu.
 Spasi) merekam dari mikrofon, dengan waktu dan meter level; **Berhenti**
 menyimpannya sebagai `/disk/REKAMAN/REKAMnnn.WAV` (48 kHz stereo, maks 60
 detik); **Putar** memutar rekaman terpilih, **Hapus** menghapusnya. Merekam
-berfungsi di PC dengan kartu suara AC'97 (`-device AC97` di QEMU); input HD
-Audio (kebanyakan laptop) dan Raspberry Pi belum bisa merekam -- aplikasinya
-memberi tahu. Program merekam lewat `Buitenzorg.Media.Recorder` (`Start()`,
+berfungsi dengan Intel HD Audio (kebanyakan laptop), AC'97 dan virtio-sound;
+mikrofon USB dan Raspberry Pi belum bisa merekam -- aplikasinya memberi tahu. Program merekam lewat `Buitenzorg.Media.Recorder` (`Start()`,
 `Read(byte[])`, `Stop()`), yang butuh izin `microphone` di manifest paket.
+
+## Perangkat suara dan meter level
+
+**Pengaturan > Suara** berisi volume utama dan
+
+- **Keluaran**, ke mana suara dikirim. *Otomatis* menyerahkannya ke sistem:
+  speaker, atau headphone selama dicolok; di Raspberry Pi colokan 3,5 mm dan
+  HDMI bersamaan. Atau selalu satu perangkat: speaker, headphone, line out,
+  kartu suara atau audio USB di PC; colokan 3,5 mm, HDMI, kartu suara atau
+  audio USB di papan.
+- **Masukan**, dari mana rekaman diambil: *Otomatis* (mikrofon bawaan
+  didahulukan), mikrofon bawaan, colokan mikrofon atau line in pada codec HD
+  Audio.
+- **Meter level** untuk masing-masing. Meter keluaran menampilkan semua yang
+  berbunyi, sebelum volume utama, jadi tetap bergerak saat volume 0. **Coba
+  mikrofon** menjalankan meter masukan; tidak ada yang disimpan.
+
+Hanya perangkat yang ada di mesin ini yang ditampilkan. Pilihan disimpan
+(`/disk/DESKTOP.CFG`), juga selama perangkatnya dilepas: suara lewat jalur
+otomatis sampai perangkat itu kembali. Di shell: `audio` mendaftar perangkat,
+`audio keluar headphone` dan `audio masuk line` memilih.
+
+Program memakai `Audio.Outputs` / `Output`, `Inputs` / `Input` dan
+`Audio.Levels` dari `Buitenzorg.App`, serta `LevelMeter` dari
+`Buitenzorg.UI`. Memilih perangkat butuh izin `system`. Level keluaran tidak
+butuh izin; level masukan hanya diberikan kepada program yang sedang merekam.
+
+Sudah diuji di QEMU (HD Audio dengan kartu suara USB di sampingnya, AC'97,
+virtio-sound). Memilih perangkat di laptop sungguhan dan di jack / HDMI Pi
+belum dicoba.
 
 ## Gambar
 
@@ -112,16 +141,14 @@ menyalakannya lagi. Cek boot: `MILESTONE: MIXER OK` (semua arsitektur) dan
 
 ## Batasan
 
-- Streaming bekerja di kartu suara **PC** (AC'97, Intel HD Audio -- streaming
-  diverifikasi di QEMU). Di ARM64 / RISC-V `virt` dan Raspberry Pi mixernya
-  ada tetapi belum ada kartu yang streaming (`Audio.CanStream` = false; Pi
-  tetap memutar bunyi sekali-putar di jack dan HDMI).
+- Hanya satu program yang bisa merekam pada satu waktu; suara HDMI di PC
+  (codec kedua) belum didukung.
 - Gambar: belum ada rotasi EXIF, thumbnail atau penyuntingan; bingkai GIF
   didekode di awal (cukup untuk animasi kecil).
 - WAV, FLAC, MP3, MIDI, Ogg Vorbis dan Ogg Opus; Opus lebih dari dua kanal
   (surround) ditolak, Vorbis disimpan dua kanal pertamanya; synth MIDI
   belum punya SoundFont, reverb atau panning stereo; lagu di-decode
-  utuh saat dimuat (beberapa detik untuk MP3 panjang di QEMU); merekam baru lewat AC'97 (belum HD Audio, virtio-snd atau Pi); meter
+  utuh saat dimuat (beberapa detik untuk MP3 panjang di QEMU); belum bisa merekam dari USB atau di Pi; meter level
   menampilkan puncak, bukan spektrum.
 
 ---

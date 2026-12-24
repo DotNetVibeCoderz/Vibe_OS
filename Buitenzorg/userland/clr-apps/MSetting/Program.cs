@@ -69,6 +69,12 @@ public static class SettingsApp
         public string AiCommand = "";
         public Button SaverPreview = null!;
         public Slider Delay = null!, Volume = null!;
+        // Suara
+        public ComboBox SoundOut = null!, SoundIn = null!;
+        public TextBlock SoundOutText = null!, SoundInText = null!;
+        public LevelMeter OutMeter = null!, InMeter = null!;
+        public Button MicTest = null!;
+        public Action SoundTick = null!;
         public ToggleSwitch Animations = null!, Cursor = null!;
         public ComboBox Resolution = null!, Scale = null!, Icons = null!;
         public TextBlock DelayText = null!, SoundStatus = null!;
@@ -788,6 +794,80 @@ public static class SettingsApp
         return p;
     }
 
+    /// <summary>Volume, where sound goes, where it comes from, and how loud both are.</summary>
+    static StackPanel SoundPage(Parts parts, bool present, TextBlock volText, Button beep)
+    {
+        Control Row(string label, Control c)
+        {
+            var r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            r.Children.Add(new TextBlock(label) { Width = 84, VerticalAlignment = VerticalAlignment.Center });
+            r.Children.Add(c);
+            return r;
+        }
+        parts.SoundOut = new ComboBox(AppAudio.Outputs, AppAudio.Output) { Width = 190 };
+        parts.SoundIn = new ComboBox(AppAudio.Inputs, AppAudio.Input) { Width = 190 };
+        parts.SoundOutText = new TextBlock("").WithClass("faint");
+        parts.SoundInText = new TextBlock("").WithClass("faint");
+        parts.OutMeter = new LevelMeter { Width = 256 };
+        parts.InMeter = new LevelMeter { Width = 256 };
+        void Say()
+        {
+            var o = AppAudio.OutputDetails;
+            var i = AppAudio.InputDetails;
+            parts.SoundOutText.Text = parts.SoundOut.SelectedIndex >= 0 && parts.SoundOut.SelectedIndex < o.Count ? o[parts.SoundOut.SelectedIndex] : "";
+            parts.SoundInText.Text = parts.SoundIn.SelectedIndex >= 0 && parts.SoundIn.SelectedIndex < i.Count ? i[parts.SoundIn.SelectedIndex] : "";
+        }
+        // a sound card plugged in or pulled out while the page is open
+        void Refill(ComboBox box, List<string> now, int chosen)
+        {
+            if (box.IsDropDownOpen) return;
+            bool same = now.Count == box.Items.Count;
+            for (int k = 0; same && k < now.Count; k++) same = now[k] == (string)box.Items[k];
+            if (!same) { box.Items.Clear(); foreach (var n in now) box.Items.Add(n); box.InvalidateMeasure(); }
+            if (box.SelectedIndex != chosen) box.SelectedIndex = chosen;
+        }
+        parts.SoundOut.SelectionChanged += cb => { if (cb.SelectedIndex >= 0 && cb.SelectedIndex != AppAudio.Output) AppAudio.Output = cb.SelectedIndex; Say(); };
+        parts.SoundIn.SelectionChanged += cb => { if (cb.SelectedIndex >= 0 && cb.SelectedIndex != AppAudio.Input) AppAudio.Input = cb.SelectedIndex; Say(); };
+
+        Buitenzorg.Media.Recorder? rec = null;
+        var pcm = new byte[19200];
+        var micText = new TextBlock("Coba mikrofon");
+        parts.MicTest = new Button(micText);
+        void StopMic()
+        {
+            rec?.Stop();
+            rec = null;
+            micText.Text = "Coba mikrofon";
+        }
+        parts.MicTest.Click += _ =>
+        {
+            if (rec != null) { StopMic(); return; }
+            var r = new Buitenzorg.Media.Recorder();
+            if (r.Start()) { rec = r; micText.Text = "Berhenti"; }
+            else parts.SoundInText.Text = r.Error;
+        };
+        int ticks = 0;
+        parts.SoundTick = () =>
+        {
+            var l = AppAudio.Levels;
+            parts.OutMeter.Show(l.OutLeft, l.OutRight);
+            double mic = 0;
+            for (int n; rec != null && (n = rec.Read(pcm)) > 0;) mic = Math.Max(mic, Buitenzorg.Media.Recorder.Level(pcm, n) / 100.0);
+            parts.InMeter.Show(mic, mic);
+            if (++ticks % 16 == 0)
+            {
+                Refill(parts.SoundOut, AppAudio.Outputs, AppAudio.Output);
+                Refill(parts.SoundIn, AppAudio.Inputs, AppAudio.Input);
+                if (rec == null) Say();
+            }
+        };
+        Say();
+        return Page("Suara", "Volume, keluaran dan masukan suara. Pilihan disimpan, juga untuk perangkat yang sedang dilepas.",
+            parts.SoundStatus, volText, parts.Volume,
+            Row("Keluaran", parts.SoundOut), parts.SoundOutText, Row("Level", parts.OutMeter), beep,
+            Row("Masukan", parts.SoundIn), parts.SoundInText, Row("Level", parts.InMeter), parts.MicTest);
+    }
+
     public static (Window, Parts) Build(bool headless = false)
     {
         var parts = new Parts();
@@ -880,13 +960,20 @@ public static class SettingsApp
         bool present = AppAudio.IsPresent;
         parts.SoundStatus = new TextBlock(present
             ? "Kartu suara: " + AppAudio.SampleRate + " Hz, stereo"
-            : "Tidak ada kartu suara. (Raspberry Pi: audio HDMI / jack belum didukung.)");
+            : "Tidak ada kartu suara.");
         parts.Volume = new Slider { Minimum = 0, Maximum = 100, Value = present ? AppAudio.Volume : 0, TickFrequency = 5, IsSnapToTickEnabled = true, Width = 320, IsEnabled = present };
         var volText = new TextBlock("Volume " + (int)parts.Volume.Value + "%");
         parts.Volume.ValueChanged += s => { AppAudio.Volume = (int)s.Value; volText.Text = "Volume " + (int)s.Value + "%"; };
         var beep = new Button(new TextBlock("Bunyikan nada uji")) { IsEnabled = present };
         beep.Click += _ => AppAudio.Beep(880, 250);
-        var sound = Page("Suara", "Volume utama sistem.", parts.SoundStatus, volText, parts.Volume, beep);
+        var sound = SoundPage(parts, present, volText, beep);
+        if (!headless)
+        {
+            // the meters move only while the page is shown
+            var ticker = new DispatcherTimer(60);
+            ticker.Tick += () => { if (parts.Nav.SelectedIndex >= 0 && (string?)parts.Nav.SelectedItem == "Suara") parts.SoundTick(); };
+            ticker.Start();
+        }
 
         var users = UsersPage(w, parts);
         var appsPage = AppsPage(w, parts);
@@ -1048,6 +1135,16 @@ public static class SettingsApp
             AppAudio.Volume = v0;
         }
         else c.That(!p.Volume.IsEnabled, "no sound card: the volume slider is disabled");
+        int out0 = AppAudio.Output, outs = AppAudio.Outputs.Count;
+        c.That(outs >= 1 && AppAudio.Inputs.Count >= 1 && AppAudio.OutputDetails.Count == outs && p.SoundOut.Items.Count == outs && p.SoundOutText.Text.Length > 0,
+            "sound outputs listed (" + string.Join(", ", AppAudio.Outputs) + "; " + p.SoundOutText.Text + ")");
+        p.SoundOut.SelectedIndex = outs - 1;
+        bool switched = AppAudio.Output == outs - 1;
+        p.SoundOut.SelectedIndex = out0;
+        c.That(switched && AppAudio.Output == out0, "a sound output chosen, and back");
+        p.SoundTick();
+        var lv = AppAudio.Levels;
+        c.That(lv.OutLeft >= 0 && lv.OutLeft <= 1 && p.OutMeter.Left >= 0 && p.OutMeter.Peak >= p.OutMeter.Left, "level meter (" + p.OutMeter.Left.ToString("0.00") + ")");
 
         c.Equal("Mati", SaverLabel("off"), "screensaver labels");
 

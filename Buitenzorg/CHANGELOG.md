@@ -20,7 +20,13 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ### Sound devices, level meters, and compute on the host GPU (2026-12-23)
 
+- **Pengaturan > Suara chooses where sound goes and where it comes from:** speaker, headphone, line out, sound card or USB audio on a PC; the 3.5 mm jack, HDMI, sound card or USB audio on a board; the built-in microphone, the microphone jack or the line in for recording. The choice is kept, also while the device is unplugged. Shell: `audio`, `audio keluar ID`, `audio masuk ID`.
+- **Level meters** for the output and the input (`Audio.Levels`, `LevelMeter` in Buitenzorg.UI, `AUDIO_READ` op 4). Any program may read the output's level; only the program that records gets the input's.
+- **Fixed: HD Audio was silent in QEMU, and a tone could be cut to 0.26 s or repeat forever.** Unmuting a pin that has no amplifier turned QEMU's sound output off; a sound was limited to 12 pages; and when the desktop was busy, the card went round its buffer again and again. The timer now silences it until there is something new to play.
+- USB audio can play the mixer next to a sound card, and on ARM64 / RISC-V boards; before, it was used only on a PC without a card.
 - **Compute runs on virtio-gpu-gl** (`virgl_compute.rs`): matrix products as an OpenGL 4.3 compute shader on the host. They match the CPU bit for bit. About 2 to 3 GFLOP/s with Mesa's llvmpipe, which is itself a CPU renderer; no host with a real GPU has been measured.
+- ABI: settings 27 `AUDIO_OUTPUT` and 28 `AUDIO_INPUT`, `audio_read_op::LEVELS`.
+- Choosing a device was tested in QEMU only.
 
 ### Disks from Macs, and NTFS folders of any size (2026-12-23)
 

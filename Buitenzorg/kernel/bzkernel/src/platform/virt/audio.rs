@@ -10,7 +10,9 @@ pub const SAMPLE_RATE: u32 = 48_000;
 #[cfg(target_arch = "aarch64")]
 use super::rpi_io as jack;
 
+use alloc::vec::Vec;
 use core::sync::atomic::{AtomicU32, Ordering};
+use spin::Mutex;
 
 use crate::virtio::snd;
 
@@ -32,13 +34,87 @@ fn pi_stream() -> bool {
     false
 }
 
+// ---- which output and input --------------------------------------------------
+
+/// The output asked for; "auto" is everything the board has of its own.
+static OUT: Mutex<&'static str> = Mutex::new("auto");
+const OUTPUTS: [(&str, &str); 5] = [("auto", "Otomatis"), ("jack", "Colokan 3,5 mm"), ("hdmi", "HDMI"), ("card", "Kartu suara"), ("usb", "Audio USB")];
+
+pub fn wants_usb() -> bool {
+    *OUT.lock() == "usb"
+}
+
+/// USB audio plays the mixer: it was chosen and is there.
+fn usb_out() -> bool {
+    wants_usb() && crate::usb::audio_is_sink()
+}
+
+pub fn output_choice() -> &'static str {
+    *OUT.lock()
+}
+
+/// The outputs there are, and the chosen one if it is missing now.
+pub fn outputs() -> Vec<crate::mixer::Port> {
+    let chosen = output_choice();
+    #[cfg(target_arch = "aarch64")]
+    let pi = super::pi_stream::kinds();
+    #[cfg(not(target_arch = "aarch64"))]
+    let pi = [false; 2];
+    let list = OUTPUTS.iter().filter_map(|&(id, name)| {
+        let there = match id {
+            "jack" => pi[0],
+            "hdmi" => pi[1],
+            "card" => !has_jack() && snd::available(),
+            "usb" => crate::usb::audio_present(),
+            _ => true,
+        };
+        let detail = match id {
+            "auto" if pi == [true, true] => "colokan 3,5 mm dan HDMI bersamaan",
+            "auto" if is_present() => "sekarang lewat perangkat papan ini",
+            "auto" => "tidak ada perangkat suara",
+            _ if there => "terpasang",
+            _ => "tidak terpasang sekarang",
+        };
+        (there || id == chosen).then_some(crate::mixer::Port { id, name, detail })
+    });
+    list.collect()
+}
+
+/// Send the sound to `id` from now on. False when there is no such thing.
+pub fn choose_output(id: &str) -> bool {
+    let Some(&(id, _)) = OUTPUTS.iter().find(|o| o.0 == id) else { return false };
+    *OUT.lock() = id;
+    crate::usb::AUDIO_SINK.store(id == "usb", Ordering::Relaxed);
+    #[cfg(target_arch = "aarch64")]
+    super::pi_stream::set_only(match id {
+        "jack" => 1,
+        "hdmi" => 2,
+        _ => 0,
+    });
+    true
+}
+
+/// The board's one microphone, if it has any.
+pub fn inputs() -> Vec<crate::mixer::Port> {
+    alloc::vec![crate::mixer::Port { id: "auto", name: "Otomatis", detail: if can_capture() { "mikrofon kartu suara" } else { "tidak ada masukan suara" } }]
+}
+pub fn input_choice() -> &'static str {
+    "auto"
+}
+pub fn choose_input(id: &str) -> bool {
+    id == "auto"
+}
+
 /// The mixer's stream (AUDIO_WRITE): virtio-snd, or the Pi's jack + HDMI by
 /// DMA. Without `pi_stream` the Pi plays only whole sounds fed by the CPU.
 pub fn can_stream() -> bool {
-    pi_stream() || (!has_jack() && snd::available())
+    usb_out() || pi_stream() || (!has_jack() && snd::available())
 }
 
 pub fn is_streaming() -> bool {
+    if usb_out() {
+        return true; // the isochronous stream always runs
+    }
     #[cfg(target_arch = "aarch64")]
     if pi_stream() {
         return super::pi_stream::is_streaming();
@@ -47,6 +123,9 @@ pub fn is_streaming() -> bool {
 }
 
 pub fn stream_pump() {
+    if usb_out() {
+        return crate::usb::audio_pump();
+    }
     #[cfg(target_arch = "aarch64")]
     if pi_stream() {
         super::pi_stream::kick();
@@ -83,10 +162,13 @@ pub fn has_card() -> bool {
 }
 
 pub fn is_present() -> bool {
-    has_jack() || snd::available()
+    has_jack() || snd::available() || usb_out()
 }
 
 pub fn volume() -> u32 {
+    if usb_out() {
+        return crate::usb::AUDIO_VOLUME.load(Ordering::Relaxed);
+    }
     #[cfg(target_arch = "aarch64")]
     if jack::audio_present() {
         return jack::audio_volume();
@@ -102,6 +184,11 @@ pub fn is_muted() -> bool {
 }
 
 pub fn set_volume(pct: u32) -> bool {
+    if usb_out() {
+        crate::usb::AUDIO_VOLUME.store(pct.min(100), Ordering::Relaxed);
+        crate::usb::AUDIO_MUTED.store(false, Ordering::Relaxed);
+        return true;
+    }
     #[cfg(target_arch = "aarch64")]
     if jack::audio_present() {
         return jack::audio_set_volume(pct);
@@ -135,7 +222,7 @@ fn mixer_tone(freq: u32, ms: u32) -> bool {
 }
 
 pub fn play_tone(freq: u32, ms: u32) -> bool {
-    if pi_stream() {
+    if usb_out() || pi_stream() {
         return mixer_tone(freq, ms);
     }
     #[cfg(target_arch = "aarch64")]
@@ -148,7 +235,7 @@ pub fn play_tone(freq: u32, ms: u32) -> bool {
 /// PCM from a caller buffer (validated by the syscall layer): copied with
 /// volatile reads (never a slice over user memory), at most 4 MiB (~22 s).
 pub fn play_pcm(src: u64, len: u64) -> bool {
-    if pi_stream() || (!has_jack() && snd::available()) {
+    if usb_out() || pi_stream() || (!has_jack() && snd::available()) {
         let n = len.min(4 << 20) as usize & !3;
         let mut pcm = alloc::vec::Vec::with_capacity(n);
         let p = src as *const u8;
