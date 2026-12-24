@@ -49,7 +49,7 @@ pub fn spawn_host(name: &str, line: &str) -> Result<u64, &'static str> {
 /// starts ~70 such processes) no longer had -- the Pi's 32 MiB heap ran out
 /// on CI. It is a system file (packages may not replace it), so the copy
 /// stays valid for the whole session.
-fn host_image() -> Result<alloc::sync::Arc<alloc::vec::Vec<u8>>, &'static str> {
+pub fn host_image() -> Result<alloc::sync::Arc<alloc::vec::Vec<u8>>, &'static str> {
     static CACHE: spin::Mutex<Option<alloc::sync::Arc<alloc::vec::Vec<u8>>>> = spin::Mutex::new(None);
     if let Some(img) = CACHE.lock().as_ref() {
         return Ok(img.clone());

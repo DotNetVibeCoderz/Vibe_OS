@@ -93,9 +93,26 @@ pub fn fault_handler(pid: u64, kind: u64) -> Option<u64> {
 
 /// Set program `pid`'s grant (before its task can run, like its args).
 pub fn set_grant(pid: u64, g: crate::perm::Grant) {
-    if let Some(a) = APPS.lock().iter_mut().find(|a| a.pid == pid) {
+    let cage = g.cage.clone();
+    let mut apps = APPS.lock();
+    let first = cage.as_ref().is_some_and(|c| !apps.iter().any(|a| a.pid != pid && a.grant.cage.as_ref() == Some(c)));
+    if let Some(a) = apps.iter_mut().find(|a| a.pid == pid) {
         a.grant = g;
     }
+    drop(apps);
+    if let Some(c) = &cage {
+        crate::container::on_start(c, first);
+    }
+}
+
+/// Program `pid`'s container, if it runs in one.
+pub fn cage(pid: u64) -> Option<alloc::sync::Arc<crate::container::Container>> {
+    APPS.lock().iter().find(|a| a.pid == pid).and_then(|a| a.grant.cage.clone())
+}
+
+/// The programs of container `id`.
+pub fn in_cage(id: u32) -> Vec<u64> {
+    APPS.lock().iter().filter(|a| a.grant.cage.as_ref().is_some_and(|c| c.id == id)).map(|a| a.pid).collect()
 }
 
 /// Program `pid`'s grant (everything for a pid with no record: the kernel).
@@ -136,7 +153,15 @@ pub fn app_exit(pid: u64, code: u64) {
     crate::appnet::on_exit(pid);
     crate::syscall::capture_release(pid);
     set_idle_inhibit(pid, false);
-    APPS.lock().retain(|a| a.pid != pid);
+    let cage = {
+        let mut apps = APPS.lock();
+        let c = apps.iter().find(|a| a.pid == pid).and_then(|a| a.grant.cage.clone());
+        apps.retain(|a| a.pid != pid);
+        c.map(|c| (apps.iter().all(|a| a.grant.cage.as_ref() != Some(&c)), c))
+    };
+    if let Some((last, c)) = cage {
+        crate::container::on_exit(&c, last);
+    }
     let mut ex = EXITED.lock();
     if ex.len() >= 32 {
         ex.remove(0);
@@ -202,8 +227,10 @@ pub fn account_space_tick(pid: u64) {
 pub fn list(out: &mut [ProcInfo]) -> usize {
     let mut n = 0;
     let current = crate::aspace::current_id();
+    // a container's program sees the container's programs only
+    let inside = if crate::task::in_user_syscall() { crate::container::current() } else { None };
     for t in crate::task::list() {
-        if n >= out.len() {
+        if n >= out.len() || inside.is_some() {
             break;
         }
         // Skip finished tasks, and program threads (listed as their program).
@@ -226,6 +253,9 @@ pub fn list(out: &mut [ProcInfo]) -> usize {
     for app in APPS.lock().iter() {
         if n >= out.len() {
             break;
+        }
+        if inside.is_some() && app.grant.cage != inside {
+            continue;
         }
         out[n] = ProcInfo {
             pid: app.pid,

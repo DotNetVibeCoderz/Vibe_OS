@@ -103,6 +103,9 @@ fn spawn_image_full(
     args: &str,
     grant: crate::perm::Grant,
 ) -> Result<u64, &'static str> {
+    if let Some(c) = &grant.cage {
+        c.may_start()?;
+    }
     let pid = process::app_start(name);
     process::set_args(pid, args);
     process::set_grant(pid, grant);
@@ -328,8 +331,8 @@ pub fn sandbox_self_test() {
         args.push(':');
         args.push_str(path);
     }
-    let grant = crate::perm::Grant { bits: crate::perm::AUDIO, pkg: String::from("ujisbox") };
-    let image = match crate::vfs::read(crate::clr::HOST) {
+    let grant = crate::perm::Grant { bits: crate::perm::AUDIO, pkg: String::from("ujisbox"), cage: None };
+    let image = match crate::clr::host_image() {
         Ok(v) => v,
         Err(e) => {
             crate::println!("[sandbox] test could not read {}: {}", crate::clr::HOST, e);
@@ -463,10 +466,17 @@ pub fn spawn_with_args(target: &str, args: &str) -> Result<u64, &'static str> {
         crate::println!("[shell] kios: '{}' refused (assigned access; kiosk.allow= in /disk/SHELL.CFG)", target);
         return Err("Kios: program ini tidak diizinkan");
     }
+    spawn_under(target, args, crate::perm::for_launch(None))
+}
+
+/// [`spawn_with_args`] for a caller that may do what `parent` says (`wadah
+/// jalan`: a container's grant).
+pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Result<u64, &'static str> {
     // What the program may do: a package's program gets the package's grant
     // (`perm.rs`), narrowed to what the caller itself may do.
     let pkg = crate::bzpkg::package_of(target);
-    let grant = crate::perm::for_launch(pkg.as_ref().map(|(n, b)| (n.as_str(), *b)));
+    let grant = crate::perm::combine(&parent, pkg.as_ref().map(|(n, b)| (n.as_str(), *b)));
+    let cage = grant.cage.clone();
     // A managed (.NET) app: `x.dll`, or a name with no native ELF whose
     // /disk/<NAME>.DLL exists. It runs in the RustCLR host, CLRHOST.ELF.
     // a UI script (/path/APP.JS|TS|PY): the script host in CLRHOST.ELF
@@ -485,7 +495,9 @@ pub fn spawn_with_args(target: &str, args: &str) -> Result<u64, &'static str> {
     let (name, bytes) = if target.starts_with('/') {
         let file = target.rsplit('/').next().unwrap_or(target);
         let name = file.split('.').next().unwrap_or(file);
-        (alloc::string::String::from(name).to_lowercase(), vfs::read(target).map_err(|_| "file not found")?)
+        // (in a container: the file its programs see there)
+        let file = crate::container::program_path(cage.as_ref(), target).ok_or("file not found")?;
+        (alloc::string::String::from(name).to_lowercase(), vfs::read(&file).map_err(|_| "file not found")?)
     } else {
         (alloc::string::String::from(target), read_app(target)?)
     };

@@ -253,6 +253,67 @@ struct Task {
     /// none). The scheduler prefers CPUs of this node, and frames allocated
     /// while it runs come from it.
     home: u8,
+    /// Container of its process (0: none); see [`Cage`].
+    cage: u32,
+}
+
+/// CPU share of a container (`container.rs`): a token bucket filled with
+/// `pct` percent of the time that passes and emptied by the time its tasks run,
+/// on any CPU. In debt (or paused) its tasks are not picked; the debt is paid
+/// back by waiting, so the average holds however coarse the timer is.
+struct Cage {
+    id: u32,
+    pct: u32,
+    paused: bool,
+    balance: i64,
+    last: u64,
+    used: u64,
+}
+
+impl Cage {
+    fn level(&self, now: u64) -> i64 {
+        let gain = (now.saturating_sub(self.last) / 100) as i64 * self.pct as i64;
+        // what an idle container may save up: its share of 100 ms
+        (self.balance + gain).min(1_000_000 * self.pct as i64)
+    }
+
+    fn holds(&self, now: u64) -> bool {
+        self.paused || self.pct != 0 && self.level(now) < 0
+    }
+}
+
+/// When the container task on each CPU was last charged for its time.
+static SINCE: [AtomicU64; MAX_CPUS] = [const { AtomicU64::new(0) }; MAX_CPUS];
+
+/// Set container `id`'s CPU share (percent of one CPU, 0 = no limit).
+pub fn cage_set(id: u32, pct: u32, paused: bool) {
+    let now = crate::arch::cpu::nanos();
+    interrupts::without_interrupts(|| {
+        if let Some(s) = SCHEDULER.lock().as_mut() {
+            match s.cages.iter_mut().find(|q| q.id == id) {
+                Some(q) => {
+                    q.balance = if q.pct == pct { q.level(now) } else { 0 };
+                    (q.pct, q.paused, q.last) = (pct, paused, now);
+                }
+                None => s.cages.push(Cage { id, pct, paused, balance: 0, last: now, used: 0 }),
+            }
+        }
+    });
+}
+
+pub fn cage_remove(id: u32) {
+    interrupts::without_interrupts(|| {
+        if let Some(s) = SCHEDULER.lock().as_mut() {
+            s.cages.retain(|q| q.id != id);
+        }
+    });
+}
+
+/// CPU time container `id` has used, all CPUs together.
+pub fn cage_used_ns(id: u32) -> u64 {
+    interrupts::without_interrupts(|| {
+        SCHEDULER.lock().as_ref().and_then(|s| s.cages.iter().find(|q| q.id == id).map(|q| q.used)).unwrap_or(0)
+    })
 }
 
 /// `Task::home` of a task with no NUMA home.
@@ -285,6 +346,7 @@ impl Task {
             last_cpu: 0,
             in_user_syscall: false,
             home: NO_HOME,
+            cage: 0,
         }
     }
 }
@@ -296,6 +358,8 @@ struct Scheduler {
     current: [usize; MAX_CPUS],
     idle_of: [usize; MAX_CPUS],
     next_id: u64,
+    /// Containers with a CPU share (few; empty on most machines).
+    cages: Vec<Cage>,
 }
 
 /// Snapshot of a task for the process listing (v0.9 "Serbuk").
@@ -367,6 +431,27 @@ impl Scheduler {
         b
     }
 
+    /// The task on CPU `c` belongs to a container: charge its time so far.
+    fn charge(&mut self, c: usize) {
+        let cur = self.current[c];
+        if self.cages.is_empty() || cur == NO_TASK || self.tasks[cur].cage == 0 {
+            return;
+        }
+        let id = self.tasks[cur].cage;
+        let now = crate::arch::cpu::nanos();
+        let ran = now.saturating_sub(SINCE[c].swap(now, Ordering::Relaxed));
+        if let Some(q) = self.cages.iter_mut().find(|q| q.id == id) {
+            q.balance = q.level(now) - ran as i64;
+            q.last = now;
+            q.used += ran;
+        }
+    }
+
+    /// Task `t` belongs to a container that has used up its CPU share, or is paused.
+    fn held_back(&self, t: &Task, now: u64) -> bool {
+        t.cage != 0 && self.cages.iter().any(|q| q.id == t.cage && q.holds(now))
+    }
+
     /// Make runnable every task whose timed wait ran out (FUTEX_WAIT_TIMEOUT).
     /// Runs before each pick, i.e. at every tick on every CPU.
     fn wake_expired(&mut self) {
@@ -398,6 +483,7 @@ impl Scheduler {
         let busy = self.busy_spaces(c);
         let aps_allowed = AP_ENABLED.load(Ordering::Relaxed);
         let frozen = USER_FROZEN.load(Ordering::Relaxed);
+        let now = if self.cages.is_empty() { 0 } else { crate::arch::cpu::nanos() };
         let n = self.tasks.len();
         let start = if cur == NO_TASK { 0 } else { cur };
         // With NUMA, a first round takes only tasks whose memory is on this
@@ -418,6 +504,7 @@ impl Scheduler {
                     && allowed
                     && (!t.running || idx == cur)
                     && !(frozen && t.space.id != 0)
+                    && !self.held_back(t, now)
                     && !busy.contains(t.space.id)
                     && (round == 1 || t.home == NO_HOME || t.home == node)
                 {
@@ -532,6 +619,7 @@ pub fn init() {
             current,
             idle_of: [NO_TASK; MAX_CPUS],
             next_id: 1,
+            cages: Vec::new(),
         });
     });
     bkl_lock();
@@ -732,6 +820,7 @@ fn spawn_ring3(name: &'static str, body: fn(), params: (u64, u64, u64), space: a
     t.ctx = CpuCtx { sys_kstack_top: sys_top, kctx: 0, user_active: false };
     t.space = space;
     t.home = if home == NO_HOME { new_process_home() } else { home };
+    t.cage = crate::process::cage(space.id).map_or(0, |c| c.id);
     let idx = push_task(t);
     crate::smp::wake_others();
     interrupts::without_interrupts(|| SCHEDULER.lock().as_ref().map(|s| s.tasks[idx].id).unwrap_or(0))
@@ -840,7 +929,8 @@ pub fn user_work_pending() -> bool {
         let guard = SCHEDULER.lock();
         let Some(s) = guard.as_ref() else { return false };
         let frozen = USER_FROZEN.load(Ordering::Relaxed);
-        s.tasks.iter().any(|t| t.state == State::Runnable && !t.running && !t.idle && !(frozen && t.space.id != 0))
+        let now = if s.cages.is_empty() { 0 } else { crate::arch::cpu::nanos() };
+        s.tasks.iter().any(|t| t.state == State::Runnable && !t.running && !t.idle && !(frozen && t.space.id != 0) && !s.held_back(t, now))
     })
 }
 
@@ -1346,6 +1436,7 @@ fn switch_with(before: impl FnOnce(&mut Scheduler)) -> bool {
             Some(sched) => {
                 before(sched);
                 sched.wake_expired();
+                sched.charge(c);
                 let cur = sched.current[c];
                 let next = sched.pick_next(c);
                 if next == cur || next == NO_TASK {
@@ -1364,6 +1455,9 @@ fn switch_with(before: impl FnOnce(&mut Scheduler)) -> bool {
                         MIGRATIONS.fetch_add(1, Ordering::Relaxed);
                     }
                     n.last_cpu = c;
+                    if n.cage != 0 {
+                        SINCE[c].store(crate::arch::cpu::nanos(), Ordering::Relaxed);
+                    }
                     sched.current[c] = next;
                     PREV[c].store(cur, Ordering::Release);
                     let n = &sched.tasks[next];

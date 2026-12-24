@@ -1290,6 +1290,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "ps" => (ps_cmd(), Effect::None),
         "layanan" | "services" => (layanan_cmd(&args), Effect::None),
         "antarmuka" | "iface" => (crate::iface::command(&args), Effect::None),
+        "wadah" | "container" => (crate::container::command(&args, &|p| resolve(Some(p))), Effect::Redraw),
         "startup" | "mulai" => (crate::startup::command(&args), Effect::None),
         "vnc" | "rdp" | "remote" => (crate::remote::command(cmd, &args), Effect::None),
         "free" => (free_cmd(), Effect::None),

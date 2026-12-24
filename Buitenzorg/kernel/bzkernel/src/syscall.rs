@@ -261,6 +261,7 @@ fn sys_notify(title: u64, body: u64, flags: u64) -> u64 {
     };
     let pid = crate::aspace::current_id();
     let app = crate::process::name_of(pid).unwrap_or_else(|| alloc::string::String::from("Sistem"));
+    let app = crate::container::mark(&app).unwrap_or(app);
     crate::notify::post_with(&app, &t, &b, flags & bz_abi::notify_flags::URGENT != 0) as u64
 }
 
@@ -440,15 +441,21 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
             0
         }
         sysno::DNS_RESOLVE => match read_user_path_checked(a0) {
+            Some(name) if !crate::container::may_resolve(&name) => syserr::DENIED,
             Some(name) => match crate::dns::resolve(&name) {
-                Ok(ip) => u32::from_be_bytes(ip) as u64,
+                Ok(ip) => {
+                    crate::container::resolved4(ip);
+                    u32::from_be_bytes(ip) as u64
+                }
                 Err(_) => syserr::INVAL,
             },
             None => syserr::INVAL,
         },
         sysno::DNS_RESOLVE6 => match read_user_path_checked(a0) {
+            Some(name) if !crate::container::may_resolve(&name) => syserr::DENIED,
             Some(name) if user_write(a1, 16) => match crate::dns::resolve6(&name) {
                 Ok(ip) => {
+                    crate::container::resolved6(ip);
                     for (i, b) in ip.iter().enumerate() {
                         unsafe { core::ptr::write_volatile((a1 + i as u64) as *mut u8, *b) };
                     }
@@ -520,6 +527,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::RANDOM => sys_random(a0, a1),
         sysno::SHELL_RUN => sys_shell_run(a0, a1, a2),
         sysno::CLOCK_RTC => sys_clock_rtc(a0),
+        sysno::NET_SOCKET if !crate::container::may_serve() => syserr::DENIED,
         sysno::NET_SOCKET => sys_net_socket(a0),
         sysno::NET_BIND => sys_net_bind(a0, a1),
         sysno::NET_SEND => sys_net_send(a0, a1, a2),
@@ -554,7 +562,10 @@ fn sys_secret_op(a0: u64, name_ptr: u64, a2: u64) -> u64 {
         return syserr::INVAL;
     }
     let me = if from_user() { crate::task::current_space().id } else { 0 };
-    let package = me != 0 && !crate::process::grant(me).pkg.is_empty();
+    let package = me != 0 && {
+        let g = crate::process::grant(me);
+        !g.pkg.is_empty() || g.cage.is_some()
+    };
     if op == o::LIST {
         let names: alloc::vec::Vec<alloc::string::String> =
             crate::vault::names().into_iter().filter(|n| !package || n.starts_with("ai/")).collect();
@@ -604,9 +615,9 @@ fn sys_fs_list_long(path_ptr: u64, buf_ptr: u64, cap: u64) -> u64 {
         return syserr::DENIED;
     }
     let names: alloc::vec::Vec<(alloc::string::String, bool)> = if path.is_empty() {
-        crate::vfs::mounts().into_iter().map(|m| (alloc::string::String::from(m.trim_start_matches('/')), true)).collect()
+        crate::container::mounts().into_iter().map(|m| (alloc::string::String::from(m.trim_start_matches('/')), true)).collect()
     } else {
-        match crate::vfs::list_entries(&path) {
+        match crate::container::list(&path) {
             Ok(v) => v.into_iter().map(|e| (e.name, e.is_dir)).collect(),
             Err(_) => return syserr::INVAL,
         }
@@ -652,9 +663,9 @@ fn sys_fs_list(path_ptr: u64, buf_ptr: u64, max: u64) -> u64 {
     }
     // Empty path => list the mounts (as directories); else list the folder.
     let names: alloc::vec::Vec<(alloc::string::String, bool)> = if path.is_empty() {
-        crate::vfs::mounts().into_iter().map(|m| (m, true)).collect()
+        crate::container::mounts().into_iter().map(|m| (m, true)).collect()
     } else {
-        match crate::vfs::list_entries(&path) {
+        match crate::container::list(&path) {
             Ok(v) => v.into_iter().map(|e| (e.name, e.is_dir)).collect(),
             Err(_) => return 0,
         }
@@ -840,21 +851,17 @@ fn sys_fs_op(op: u64, path_ptr: u64, a2: u64) -> u64 {
             None => return syserr::INVAL,
         }
     }
-    let ok = |r: Result<(), &'static str>| match r {
-        Ok(()) => 0,
-        Err(_) => syserr::INVAL,
-    };
     match op {
-        fs_op::MKDIR => ok(crate::vfs::mkdir(&path)),
-        fs_op::REMOVE => ok(crate::vfs::remove(&path)),
+        fs_op::MKDIR | fs_op::REMOVE => crate::container::fs_op(op, &path, "").map_or_else(|e| e, |_| 0),
         fs_op::RENAME => {
             let Some(to) = read_user_path_checked(a2) else { return syserr::INVAL };
-            ok(crate::vfs::rename(&path, &to))
+            crate::container::fs_op(op, &path, &to).map_or_else(|e| e, |_| 0)
         }
         fs_op::STAT => {
             if !user_write(a2, 32) {
                 return syserr::INVAL;
             }
+            let Ok(path) = crate::container::read_path(path) else { return syserr::INVAL };
             let Ok(e) = crate::vfs::stat(&path) else { return syserr::INVAL };
             let out = a2 as *mut u64;
             unsafe {
@@ -1056,6 +1063,7 @@ fn sys_fs_read_at(path_ptr: u64, buf_ptr: u64, a2: u64) -> u64 {
     if from_user() && !crate::perm::may_read(&path) {
         return syserr::DENIED;
     }
+    let Ok(path) = crate::container::read_path(path) else { return 0 };
     let data = match crate::vfs::read_at(&path, offset, len as usize) {
         Ok(v) => v,
         Err(e) => {
@@ -1084,6 +1092,7 @@ fn sys_fs_read(path_ptr: u64, buf_ptr: u64, max: u64) -> u64 {
     if from_user() && !crate::perm::may_read(&path) {
         return syserr::DENIED;
     }
+    let Ok(path) = crate::container::read_path(path) else { return 0 };
     let data = match crate::vfs::read(&path) {
         Ok(v) => v,
         Err(_) => return 0,
@@ -1104,7 +1113,7 @@ fn sys_clipboard(op: u64, ptr: u64, len: u64) -> u64 {
     use bz_abi::clipboard_op;
     match op {
         clipboard_op::GET => {
-            let text = crate::clipboard::get();
+            let text = crate::container::clip_get().unwrap_or_else(crate::clipboard::get);
             let n = (text.len() as u64).min(len);
             if n > 0 {
                 if !user_write(ptr, n) {
@@ -1122,10 +1131,13 @@ fn sys_clipboard(op: u64, ptr: u64, len: u64) -> u64 {
                 return syserr::INVAL;
             }
             let bytes = copy_user_bytes(ptr, len as usize);
-            crate::clipboard::set(&alloc::string::String::from_utf8_lossy(&bytes));
+            let text = alloc::string::String::from_utf8_lossy(&bytes);
+            if !crate::container::clip_set(&text) {
+                crate::clipboard::set(&text);
+            }
             0
         }
-        clipboard_op::SEQ => crate::clipboard::seq(),
+        clipboard_op::SEQ => crate::container::clip_seq().unwrap_or_else(crate::clipboard::seq),
         _ => syserr::INVAL,
     }
 }
@@ -1198,8 +1210,9 @@ fn sys_fs_write(path_ptr: u64, buf_ptr: u64, len: u64) -> u64 {
         return syserr::DENIED;
     }
     let data = copy_user_bytes(buf_ptr, len as usize);
-    match crate::vfs::write(&path, &data) {
+    match crate::container::write(&path, &data) {
         Ok(()) => len,
+        Err(syserr::DENIED) => syserr::DENIED,
         Err(_) => 0,
     }
 }
@@ -1220,8 +1233,9 @@ fn sys_fs_append(path_ptr: u64, buf_ptr: u64, len: u64) -> u64 {
         return syserr::DENIED;
     }
     let data = copy_user_bytes(buf_ptr, len as usize);
-    match crate::vfs::append(&path, &data) {
+    match crate::container::append(&path, &data) {
         Ok(()) => len,
+        Err(syserr::DENIED) => syserr::DENIED,
         Err(_) => 0,
     }
 }
@@ -1671,7 +1685,11 @@ fn sys_tcp_op(a0: u64, a1: u64, a2: u64) -> u64 {
             if a2 == 0 || a2 > 65535 {
                 return syserr::INVAL;
             }
-            crate::appnet::connect(me, (a1 as u32).to_be_bytes(), a2 as u16).unwrap_or(syserr::INVAL)
+            let ip = (a1 as u32).to_be_bytes();
+            if !crate::container::may_connect4(ip) {
+                return syserr::DENIED;
+            }
+            crate::appnet::connect(me, ip, a2 as u16).unwrap_or(syserr::INVAL)
         }
         tcp_op::CONNECT6 => {
             if a2 == 0 || a2 > 65535 || !crate::memory::validate_user_range(a1, 16, false) {
@@ -1680,11 +1698,17 @@ fn sys_tcp_op(a0: u64, a1: u64, a2: u64) -> u64 {
             let b = copy_user_bytes(a1, 16);
             let mut ip = [0u8; 16];
             ip.copy_from_slice(&b);
+            if !crate::container::may_connect6(ip) {
+                return syserr::DENIED;
+            }
             crate::appnet::connect6(me, ip, a2 as u16).unwrap_or(syserr::INVAL)
         }
         tcp_op::LISTEN => {
             if a2 == 0 || a2 > 65535 {
                 return syserr::INVAL;
+            }
+            if !crate::container::may_serve() {
+                return syserr::DENIED;
             }
             crate::appnet::listen(me, a2 as u16).unwrap_or(syserr::INVAL)
         }
@@ -1878,7 +1902,9 @@ fn sys_win_create(title_ptr: u64, title_len: u64, dims: u64) -> u64 {
     }
     let w = w.clamp(80, 2000);
     let h = h.clamp(60, 2000);
-    crate::wm::create_app_window(title, w, h) as u64
+    // a container's windows say so
+    let marked = crate::container::mark(title);
+    crate::wm::create_app_window(marked.as_deref().unwrap_or(title), w, h) as u64
 }
 
 fn sys_win_cmd(win_id: u64, cmd_ptr: u64) -> u64 {

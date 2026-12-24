@@ -31,6 +31,7 @@ mod clr;
 mod arch;
 mod boot;
 mod compute;
+mod container;
 mod desktop;
 mod driver;
 mod dtb;
@@ -378,6 +379,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         app::archive_self_test();
         app::pix_self_test();
         app::sandbox_self_test();
+        container::boot_test();
         ai::genart_self_test();
         match vault::self_test() {
             Ok(m) => println!("[kernel] MILESTONE: VAULT OK ({})", m),

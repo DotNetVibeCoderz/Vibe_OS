@@ -13,6 +13,10 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Containers (2026-12-24)
+- **`wadah` runs programs in a copy of the system of their own** ([guide](docs/containers.md)). They see the system's programs and libraries, but not your files, accounts, keys, other apps' data, other disks or running programs. What they write or delete stays in the container: `wadah isi` lists it, `wadah ambil` copies a file out, `wadah hapus` removes everything. `wadah coba PROGRAM` is a container for one run.
+- **Limits:** no network by default, all of it, or only the hosts you name; memory, CPU share, number of programs, bytes written. A container can be frozen and resumed.
+- Not Docker images, and not a kernel of its own.
 ### Asynchronous I/O for programs, `DebuggerDisplay` and vector PDF (2026-12-23)
 
 - **Completion in VS Code and other editors:** `bz lsp` is a language server for the Buitenzorg API in `.js`, `.ts`, `.py`, `.csx` and `.cs` files, with the engine of Buitenzorg Studio: completion, signatures, hover. The VS Code extension (1.3.0) uses it, and completes `app.manifest` from its schema.

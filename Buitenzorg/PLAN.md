@@ -1625,7 +1625,8 @@ dengan shellpack pilihan sendiri untuk kelas "tablet".
 
 ## 🔮 Pasca-1.x (jangka panjang)
 SMP/NUMA matang · driver GPU modern + NPU · WiFi/Bluetooth/USB luas ·
-container & sandboxing lanjut · marketplace app/tema/game/model AI ·
+~~container & sandboxing lanjut~~ ✓ 2026-12-24 (`wadah`, [docs](docs/containers.id.md)) ·
+~~marketplace app/tema/game/model AI~~ ✓ 2026-12-24 (Pasar + repo resmi, [docs](docs/packages.id.md)) ·
 GenAI video/audio real-time.
 
 ### 🧪 Eksperimen pasca-v1.0: link CoreLib .NET ASLI (`--stdlib:dotnet`)

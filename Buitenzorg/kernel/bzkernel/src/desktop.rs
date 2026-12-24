@@ -228,6 +228,7 @@ pub fn run() -> ! {
         crate::crash::flush();
         crate::ssh::poll();
         crate::startup::tick();
+        crate::container::tick();
         let now = interrupts::ticks();
         let mut input = false;
         // Input other than pointer movement: anything that may change the

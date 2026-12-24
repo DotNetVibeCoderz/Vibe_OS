@@ -231,6 +231,11 @@ pub fn arena_pages(id: u64) -> u64 {
     ARENAS.try_lock().and_then(|a| a.get(&id).map(|x| x.pages.len() as u64)).unwrap_or(0)
 }
 
+/// Like [`arena_pages`], waiting for the lock (a limit must not read 0).
+pub fn arena_pages_wait(id: u64) -> u64 {
+    ARENAS.lock().get(&id).map_or(0, |x| x.pages.len() as u64)
+}
+
 /// Run `f` on the arena of the address space currently installed.
 fn with_arena<R>(f: impl FnOnce(&mut MmapArena) -> R) -> Option<R> {
     let id = crate::aspace::current_id();
@@ -292,6 +297,9 @@ pub fn user_mmap(size: u64, prot: u64) -> u64 {
         // Reserve only: no frames are allocated (lazy reservation).
         return base;
     }
+    if count > crate::container::page_budget() {
+        return bz_abi::syserr::INVAL; // its container's memory limit
+    }
     let flags = flags_from_prot(prot);
     match with_ctx(|ctx| map_user_region_flags(base, count, flags, ctx)) {
         Ok(pages) => {
@@ -316,6 +324,8 @@ pub fn user_mprotect(addr: u64, size: u64, prot: u64) -> u64 {
     let count = (size + 4095) / 4096;
     let flags = flags_from_prot(prot);
     let has_access = prot_has_access(prot);
+    // pages its container may still commit
+    let mut budget = if has_access { crate::container::page_budget() } else { 0 };
     let r = with_ctx(|ctx| {
         for i in 0..count {
             let va = addr + i * 4096;
@@ -326,6 +336,10 @@ pub fn user_mprotect(addr: u64, size: u64, prot: u64) -> u64 {
                 }
             } else if has_access {
                 // Reserved but not committed: map a fresh zeroed frame.
+                if budget == 0 {
+                    return bz_abi::syserr::INVAL;
+                }
+                budget -= 1;
                 match map_user_region_flags(va, 1, flags, ctx) {
                     Ok(mut pages) => {
                         with_arena(|a| {
@@ -365,7 +379,7 @@ fn overlaps_shared(addr: u64, size: u64) -> bool {
 /// its mmap arena) and return their address and frames; the range is
 /// pinned (see `SHARED`) until the space is destroyed.
 pub fn user_map_shared(pages: u64) -> Option<(u64, alloc::vec::Vec<u64>)> {
-    if pages == 0 {
+    if pages == 0 || pages > crate::container::page_budget() {
         return None;
     }
     let base = with_arena(|a| {

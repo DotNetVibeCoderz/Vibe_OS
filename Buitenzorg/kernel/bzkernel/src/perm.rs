@@ -114,11 +114,28 @@ pub fn names(bits: u32) -> String {
 pub struct Grant {
     pub bits: u32,
     pub pkg: String,
+    /// The container it runs in (`container.rs`); what it starts does too.
+    pub cage: Option<alloc::sync::Arc<crate::container::Container>>,
 }
 
 impl Grant {
     pub fn system() -> Self {
-        Grant { bits: ALL, pkg: String::new() }
+        Grant { bits: ALL, pkg: String::new(), cage: None }
+    }
+
+    /// No file rules of its own: a system program, or one whose files are its
+    /// container's anyway.
+    fn any_file(&self) -> bool {
+        self.pkg.is_empty() && (self.bits == ALL || self.cage.is_some())
+    }
+
+    /// Who, for a log line.
+    fn who(&self) -> String {
+        match (&self.cage, self.pkg.is_empty()) {
+            (Some(c), _) => format!("wadah '{}'", c.name),
+            (None, true) => String::from("program"),
+            (None, false) => format!("paket '{}'", self.pkg),
+        }
     }
 }
 
@@ -126,7 +143,7 @@ impl Grant {
 /// it is a package's program) narrowed to the parent's.
 pub fn combine(parent: &Grant, pkg: Option<(&str, u32)>) -> Grant {
     match pkg {
-        Some((name, bits)) => Grant { bits: parent.bits & bits, pkg: String::from(name) },
+        Some((name, bits)) => Grant { bits: parent.bits & bits, pkg: String::from(name), cage: parent.cage.clone() },
         None => parent.clone(),
     }
 }
@@ -216,6 +233,10 @@ fn check_for(me: u64, g: &Grant, nr: u64, a0: u64) -> bool {
     if need == 0 || g.bits & need == need {
         return true;
     }
+    // a container's programs may end each other
+    if nr == bz_abi::sysno::PROC_KILL && g.cage.is_some() && crate::process::cage(a0) == g.cage {
+        return true;
+    }
     deny(me, g, need);
     false
 }
@@ -225,8 +246,8 @@ pub const SECRETS: [&str; 15] = [
     "USERS.CFG", "SSHHOST.KEY", "WIFI.CFG", "TRUST.CFG", "RANDOM.SEE", "DEPLOY.CFG", "DEPLOY.LOG", "SHELL.CFG", "HISTORY.TXT", "WIFILOG.TXT",
     "BOOTLOG.TXT", "JOURNAL.SYS", "SSHD.CFG", "VAULT.KEY", "VAULT.BIN",
 ];
-/// Folders of `/disk` that are never a package's: crash reports.
-const SECRET_DIRS: [&str; 1] = ["CRASH"];
+/// Folders of `/disk` that are never a package's: crash reports, containers.
+const SECRET_DIRS: [&str; 2] = ["CRASH", "WADAH"];
 /// Runtime folders every program may read (and no package may change).
 const RUNTIME_DIRS: [&str; 6] = ["FONTS", "ROSLYN", "AVALONIA", "ICONS", "THEMES", "SHELLS"];
 const RUNTIME_EXT: [&str; 5] = ["DLL", "PDB", "ELF", "TTF", "OTF"];
@@ -334,6 +355,20 @@ fn classify(g: &Grant, path: &str) -> Class {
     Class::User(FILES_READ)
 }
 
+/// Whether a container sees the system's own `path`: the runtime and the
+/// programs, with `files` the user's files too, never secrets or app data.
+pub fn host_visible(path: &str, files: bool) -> bool {
+    let none = Grant { bits: 0, pkg: String::new(), cage: None };
+    match classify(&none, path) {
+        Class::Own | Class::Runtime => true,
+        Class::Never => false,
+        Class::User(_) => files || path.eq_ignore_ascii_case("/disk") || DATA_DIRS.iter().any(|d| within(path, d)),
+    }
+}
+
+/// Data that came with the system and belongs to its apps.
+const DATA_DIRS: [&str; 1] = ["/disk/QURAN"];
+
 /// Whether the ring-3 caller may read `path` (FS_READ, FS_READ_AT).
 pub fn may_read(path: &str) -> bool {
     let me = crate::task::current_space().id;
@@ -344,7 +379,7 @@ pub fn may_read(path: &str) -> bool {
 }
 
 fn may_read_for(me: u64, g: &Grant, path: &str) -> bool {
-    if g.bits == ALL && g.pkg.is_empty() {
+    if g.any_file() {
         return true; // a system program
     }
     match classify(g, path) {
@@ -373,7 +408,7 @@ pub fn may_list(path: &str) -> bool {
 }
 
 fn may_list_for(me: u64, g: &Grant, path: &str) -> bool {
-    if (g.bits == ALL && g.pkg.is_empty()) || path.is_empty() {
+    if g.any_file() || path.is_empty() {
         return true;
     }
     let p = normalize(path);
@@ -404,7 +439,7 @@ fn deny_never(me: u64, g: &Grant, path: &str) {
     }
     r.push((me, 0));
     drop(r);
-    let who = if g.pkg.is_empty() { String::from("program") } else { format!("paket '{}'", g.pkg) };
+    let who = g.who();
     crate::println!("[perm] {} (pid {}) ditolak: {} -- data sistem / app lain, tidak bisa diizinkan", who, me, path);
 }
 
@@ -419,7 +454,7 @@ pub fn may_write(path: &str) -> bool {
 }
 
 fn may_write_for(me: u64, g: &Grant, path: &str) -> bool {
-    if g.bits == ALL && g.pkg.is_empty() {
+    if g.any_file() {
         return true; // a system program
     }
     let path = &normalize(path);
@@ -455,8 +490,14 @@ fn deny(me: u64, g: &Grant, need: u32) {
     }
     r.push((me, need));
     drop(r);
-    let who = if g.pkg.is_empty() { String::from("program") } else { format!("paket '{}'", g.pkg) };
-    let fix = if g.pkg.is_empty() { String::new() } else { format!(" -- izinkan: bz perm {} +{}", g.pkg, names(need)) };
+    let who = g.who();
+    let fix = match &g.cage {
+        Some(_) if need == SYSTEM => String::new(),
+        Some(c) if need == NETWORK => format!(" -- izinkan: wadah atur {} --net", c.name),
+        Some(c) => format!(" -- izinkan: wadah atur {} --izin={}", c.name, names(need)),
+        None if g.pkg.is_empty() => String::new(),
+        None => format!(" -- izinkan: bz perm {} +{}", g.pkg, names(need)),
+    };
     crate::println!("[perm] {} (pid {}) ditolak: butuh izin {}{}", who, me, names(need), fix);
 }
 
@@ -467,7 +508,7 @@ fn deny(me: u64, g: &Grant, need: u32) {
 pub fn self_test() -> Result<String, String> {
     use bz_abi::sysno;
     let pid = crate::process::app_start("uji-izin");
-    let g = Grant { bits: AUDIO, pkg: String::from("uji-izin") };
+    let g = Grant { bits: AUDIO, pkg: String::from("uji-izin"), cage: None };
     crate::process::set_grant(pid, g.clone());
     let got = crate::process::grant(pid);
     let audio = check_for(pid, &got, sysno::AUDIO_TONE, 440);
@@ -487,8 +528,8 @@ pub fn self_test() -> Result<String, String> {
         && !may_write_for(pid, &got, "/disk/APPDATA/UJIIZINX/x");
     // the read sandbox
     let r = |p: &str| may_read_for(pid, &got, p);
-    let gal = Grant { bits: AUDIO | GALLERY, pkg: String::from("uji-izin") };
-    let all_read = Grant { bits: FILES_READ | FILES_WRITE, pkg: String::from("uji-izin") };
+    let gal = Grant { bits: AUDIO | GALLERY, pkg: String::from("uji-izin"), cage: None };
+    let all_read = Grant { bits: FILES_READ | FILES_WRITE, pkg: String::from("uji-izin"), cage: None };
     let reads = r("/ram/X.TXT")
         && r("/disk/APPDATA/uji-izin/SKOR.TXT")
         && r("/disk/BZAPP.DLL")
