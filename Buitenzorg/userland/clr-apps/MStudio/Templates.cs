@@ -606,6 +606,44 @@ Program yang menyebut Buitenzorg.UI / Buitenzorg.App otomatis mereferensikan BZU
 Catatan: di QEMU (TCG) satu kompilasi butuh beberapa menit dan ~400 MB memori.
 """)),
 
+        new Template("cs-nuget", "C#", "Managed (RustCLR)", "Proyek C# dengan Paket NuGet",
+            "Berkas .csproj + PackageReference; csc mengunduh paketnya dan mengompilasi di perangkat.", "PROGRAM.CS",
+            ("PROGRAM.CS", """
+// Proyek .csproj biasa: paket NuGet diunduh oleh csc di perangkat ini,
+// lalu program dikompilasi Roslyn dan dijalankan RustCLR.
+using Newtonsoft.Json;
+
+var kebun = new List<Tanaman> { new("Anggrek", 40), new("Pakis", 120), new("Bambu", 900) };
+string json = JsonConvert.SerializeObject(kebun, Formatting.Indented);
+Console.WriteLine(json);
+var kembali = JsonConvert.DeserializeObject<List<Tanaman>>(json)!;
+Console.WriteLine($"{kembali.Count} tanaman, tertinggi {kembali.MaxBy(t => t.Tinggi)!.Nama}");
+
+record Tanaman(string Nama, int Tinggi);
+"""),
+            ("KEBUN.csproj", """
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>
+"""),
+            ("BUILD.TXT", """
+Dikompilasi di perangkat (F5 di Studio = csc <folder ini> --run):
+  csc membaca KEBUN.csproj, mengunduh paket dari nuget.org (sekali; disimpan di
+  /disk/NUGET), mengompilasi, dan menaruh hasilnya di folder bin.
+Di Terminal: csc FOLDER [--run [-- ARG...]] [--source FOLDER_ATAU_URL] [--rebuild]
+Hasilnya juga bisa dijalankan langsung: run FOLDER/bin/KEBUN.dll
+Perlu jaringan pada kompilasi pertama. Paket dengan kode native tidak bisa dipakai.
+Panduan: docs/csharp-compiler.md.
+""")),
+
         // ---------------- packages / data ----------------
         new Template("paket", "Paket", "Distribusi", "Proyek Paket .bzpkg",
             "Struktur proyek yang dikemas 'bz pack': manifest + folder package.", "APP.MAN",

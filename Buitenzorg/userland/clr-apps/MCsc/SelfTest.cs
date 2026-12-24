@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Reflection;
+using System.Text;
 
 namespace MCsc;
 
@@ -54,18 +56,23 @@ public static class Program
 }
 ";
 
+    static Result Compile(string name, string text, bool library = false)
+    {
+        var job = new Job { Name = name, Library = library, LibraryIfNoMain = true };
+        job.Add(name.ToLowerInvariant() + ".cs", text);
+        return Compiler.Compile(job);
+    }
+
     public static int Run()
     {
         var sw = Stopwatch.StartNew();
-        var refs = Compiler.DefaultReferences();
-        Check("reference assemblies found", refs.Count >= 2, string.Join(", ", refs));
-        foreach (var r in refs) Console.WriteLine("    ref " + r);
+        Check("reference assemblies found", Framework.Available);
 
-        var result = Compiler.Compile(new[] { ("garden.cs", Program1) }, refs, "Garden", false);
+        var result = Compile("Garden", Program1);
         foreach (var e in result.Errors) Console.WriteLine("    " + e);
         Check("compiles a program (records, LINQ, lambdas, interpolation)", result.Success,
             result.Errors.Count + " errors");
-        Console.WriteLine("    compile " + result.Milliseconds + " ms, " + (result.Image?.Length ?? 0) + " bytes");
+        Console.WriteLine("    compile " + result.Milliseconds + " ms, " + (result.Image?.Length ?? 0) + " bytes, " + result.References + " references");
         if (result.Success)
         {
             Check("emits a PE image", result.Image.Length > 1024 && result.Image[0] == (byte)'M' && result.Image[1] == (byte)'Z');
@@ -82,13 +89,167 @@ public static class Program
             }
         }
 
-        var bad = Compiler.Compile(new[] { ("broken.cs", Broken) }, refs, "Broken", true);
+        var bad = Compile("Broken", Broken, true);
         Check("reports an error", !bad.Success && bad.Errors.Count == 1, string.Join(" / ", bad.Errors));
         Check("names the code and the line", bad.Errors.Count == 1 && bad.Errors[0].Contains("CS0103") && bad.Errors[0].Contains("baris 5"),
             bad.Errors.Count > 0 ? bad.Errors[0] : "");
 
+        Parts();
+        // Windows does not delete a DLL that is loaded: the next run does
+        string temp = Path.GetTempPath().Replace('\\', '/').TrimEnd('/');
+        foreach (var old in Directory.GetDirectories(temp)) if (Path.GetFileName(old).StartsWith("csc-selftest-", StringComparison.Ordinal)) Remove(old);
+        temp += "/csc-selftest-" + Environment.ProcessId;
+        try { Projects(temp); }
+        catch (Exception e) { Check("projects and packages", false, e.ToString()); }
+        Remove(temp);
+
         Console.WriteLine("Csc: " + _checks + " checks, " + _failed + " failed (" + sw.ElapsedMilliseconds + " ms)");
         if (_failed == 0) Console.WriteLine("MILESTONE: CSC OK (Roslyn 4.12, " + sw.ElapsedMilliseconds + " ms)");
         return _failed == 0 ? 0 : 1;
+    }
+
+    static void Remove(string folder)
+    {
+        try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>What needs no compile: versions, frameworks, XML, the index.</summary>
+    static void Parts()
+    {
+        string Pick(string range, params string[] versions) => VersionRange.Parse(range).Pick(versions.Select(PackageVersion.Parse))?.ToString();
+        string[] some = { "1.0.0", "1.2.0-beta.2", "1.2.0-beta.10", "1.2.0", "1.10.0", "2.0.0", "3.0.0-rc.1" };
+        Check("NuGet versions", PackageVersion.Parse("1.2").ToString() == "1.2.0" && PackageVersion.Parse("1.2.3.4-RC1+x").ToString() == "1.2.3.4-rc1"
+            && PackageVersion.Parse("1.2.0-beta.2").CompareTo(PackageVersion.Parse("1.2.0-beta.10")) < 0 && PackageVersion.Parse("1.2.0-beta.10").CompareTo(PackageVersion.Parse("1.2.0")) < 0);
+        Check("version ranges", Pick("1.1", some) == "1.2.0" && Pick("[1.0.0]", some) == "1.0.0" && Pick("(1.0,2.0)", some) == "1.2.0" && Pick("1.*", some) == "1.10.0"
+            && Pick("*", some) == "2.0.0" && Pick("", some) == "2.0.0" && Pick("1.2.0-beta.3", some) == "1.2.0-beta.10" && Pick("[4.0,)", some) == null);
+        Check("the best framework", Moniker.Best(new[] { "net462", "netstandard2.0", "net8.0-windows7.0", "net6.0" }) == "net6.0"
+            && Moniker.Best(new[] { "net11.0", "netcoreapp3.1", ".NETStandard2.1" }) == "netcoreapp3.1" && Moniker.Best(new[] { "net8.0-android" }) == null
+            && Moniker.Best(new[] { ".NETFramework4.6.1", "" }) == ".NETFramework4.6.1" && Moniker.Short(".NETFramework4.6.1") == "net461");
+        var x = Xml.Parse("\uFEFF<?xml version=\"1.0\"?><!-- a --><r:a q='1 &lt; 2'><b/>\n<c>x &amp; <![CDATA[<y>]]>&#65;</c></r:a>");
+        Check("XML", x.Name == "a" && x["q"] == "1 < 2" && x.Children.Count == 2 && x.Child("c").Text == "x & <y>A");
+        var names = new HashSet<string>();
+        Framework.Names("using System.Xml.Linq; class A { object b = new XElement(\"a\"); int n = \"x\".AsSpan().Length; }", names);
+        var refs = Framework.For(names, Array.Empty<Reference>()).Select(r => r.Name).ToList();
+        Check("references by name", refs.Contains("System.Xml.XDocument") && refs.Contains("System.Xml.ReaderWriter") && refs.Contains("System.Memory")
+            && refs.Contains("System.Runtime") && refs.Count < 40, string.Join(" ", refs));
+    }
+
+    static void Write(string file, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        File.WriteAllText(file, text);
+    }
+
+    /// <summary>A .nupkg as `dotnet pack` writes one.</summary>
+    static void Pack(string feed, string id, string version, string dependencies, params (string Path, byte[] Data)[] files)
+    {
+        Directory.CreateDirectory(feed);
+        using var file = File.Create(feed + "/" + id + "." + version + ".nupkg");
+        using var zip = new ZipArchive(file, ZipArchiveMode.Create);
+        void Entry(string name, byte[] data) { using var s = zip.CreateEntry(name).Open(); s.Write(data, 0, data.Length); }
+        Entry(id + ".nuspec", Encoding.UTF8.GetBytes("<package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\"><metadata><id>" + id + "</id><version>" + version
+            + "</version><dependencies>" + dependencies + "</dependencies></metadata></package>"));
+        foreach (var (path, data) in files) Entry(path, data);
+    }
+
+    /// <summary>Projects: two packages made here (one needs a newer version of
+    /// the other than the project's), a referenced project, a resource,
+    /// constants, conditions, a copied file.</summary>
+    static void Projects(string at)
+    {
+        string feed = at + "/feed";
+        byte[] Dll(string name, string text)
+        {
+            var r = Compile(name, text, true);
+            if (!r.Success) throw new InvalidOperationException(string.Join(" / ", r.Errors));
+            return r.Image;
+        }
+        byte[] seed1 = Dll("Seed", "namespace Seed; public static class Kind { public static string Name => \"seed 1\"; }");
+        byte[] seed2 = Dll("Seed", "namespace Seed; public static class Kind { public static string Name => \"seed 2\"; public static int Grams(this string s) => s.Length * 10; }");
+        Pack(feed, "Seed", "1.0.0", "", ("lib/netstandard2.0/Seed.dll", seed1));
+        Pack(feed, "Seed", "2.0.0", "", ("lib/net10.0/Seed.dll", seed2), ("lib/net8.0-windows7.0/Seed.dll", new byte[] { 0 }), ("lib/net462/Seed.dll", seed1));
+        var bed = new Job { Name = "Bed", Library = true };
+        bed.Add("bed.cs", "namespace Bed; public static class Soil { public static string Grow() => Seed.Kind.Name + \" grows\"; }");
+        bed.Libraries.Add(new Reference { Name = "Seed", Path = "Seed.dll", Image = seed2 });
+        var made = Compiler.Compile(bed);
+        Pack(feed, "Bed", "1.5.0", "<group targetFramework=\".NETStandard2.0\"><dependency id=\"Seed\" version=\"2.0.0\" /></group><group targetFramework=\"net462\"><dependency id=\"Nothing\" version=\"9.0.0\" /></group>",
+            ("lib/netstandard2.0/Bed.dll", made.Image ?? new byte[0]));
+
+        Write(at + "/lib/Tools/Tools.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        Write(at + "/lib/Tools/Tools.cs", "namespace Tools { public static class Water { public static int Litres(int beds) => beds * 4; } }");
+        Write(at + "/lib/Directory.Build.props", "<Project><PropertyGroup><Water>rain</Water><Nullable>enable</Nullable></PropertyGroup></Project>");
+        // the only source: nothing here asks the network
+        Write(at + "/lib/nuget.config", "<configuration><packageSources><add key=\"gone\" value=\"nowhere\" /><clear /><add key=\"local\" value=\"../feed\" /></packageSources></configuration>");
+        Write(at + "/lib/Garden/Garden.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <OutputType>Exe</OutputType>
+                <TargetFramework>net10.0</TargetFramework>
+                <ImplicitUsings>enable</ImplicitUsings>
+                <Version>1.4.2-beta</Version>
+                <DefineConstants>$(DefineConstants);WATER</DefineConstants>
+                <DefineConstants Condition=" '$(Water)' == 'rain' And !Exists('nothing.txt') ">$(DefineConstants);RAIN</DefineConstants>
+                <DefineConstants Condition="'$(Water)' != 'rain' or '$(TargetFramework)' == 'net8.0'">$(DefineConstants);DRY</DefineConstants>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="Bed" Version="1.*" />
+                <PackageReference Include="System.Text.Json" Version="8.0.0" />
+                <ProjectReference Include="..\Tools\Tools.csproj" />
+                <EmbeddedResource Include="data/*.txt" />
+                <None Include="notes.txt" CopyToOutputDirectory="PreserveNewest" />
+                <Compile Remove="old/**" />
+                <Using Include="Tools" />
+              </ItemGroup>
+            </Project>
+            """);
+        Write(at + "/lib/Garden/old/Old.cs", "this is not C#");
+        Write(at + "/lib/Garden/bin/Skip.cs", "nor is this");
+        Write(at + "/lib/Garden/data/rain.txt", "42 mm");
+        Write(at + "/lib/Garden/notes.txt", "copied");
+        Write(at + "/lib/Garden/sub/Report.cs", """
+            using Seed;
+            public static class Report
+            {
+                public static string? Text;
+                public static string Make()
+                {
+                    using var r = new StreamReader(typeof(Report).Assembly.GetManifestResourceStream("Garden.data.rain.txt")!);
+                    string s = Bed.Soil.Grow() + "|" + "mango".Grams() + "|" + Water.Litres(3) + "|" + r.ReadToEnd();
+            #if WATER && RAIN && !DRY && NET10_0_OR_GREATER && RELEASE
+                    s += "|rain";
+            #endif
+                    return s + "|" + string.Join(",", new List<int> { 3, 1 }.OrderBy(n => n));
+                }
+            }
+            """);
+        Write(at + "/lib/Garden/Program.cs", "Report.Text = Report.Make() + \"|\" + args.Length;\nConsole.WriteLine(Report.Text);\nreturn args.Length;\n");
+
+        var said = new List<string>();
+        var options = new BuildOptions { Cache = at + "/packages", Say = said.Add };
+        var built = new Builder(options).Build(at + "/lib/Garden/Garden.csproj");
+        Check("builds a project with packages and a referenced project", built != null && !built.Library, string.Join(" / ", said));
+        if (built == null) return;
+        Console.WriteLine("    " + string.Join("\n    ", said));
+        string bin = at + "/lib/Garden/bin";
+        Check("bin has what it runs with", string.Join(" ", built.With.Select(Path.GetFileName)) == "Tools.dll Seed.dll Bed.dll" && built.With.All(File.Exists) && File.Exists(bin + "/Garden.pdb")
+            && File.ReadAllText(bin + "/notes.txt") == "copied", string.Join(" ", built.With));
+        Check("a dependency's version wins over none, the best framework is taken", File.ReadAllBytes(bin + "/Seed.dll").AsSpan().SequenceEqual(seed2) && !Directory.Exists(at + "/packages/seed/1.0.0"));
+        int code = Runner.Run(built, new[] { "a", "b" });
+        string text = Assembly.LoadFrom(built.Output).GetType("Report")?.GetField("Text")?.GetValue(null) as string;
+        Check("the project runs", code == 2 && text == "seed 2 grows|50|12|42 mm|rain|1,3|2", code + " " + text);
+        said.Clear();
+        new Builder(options).Build(at + "/lib/Garden/Garden.csproj");
+        Check("nothing to do the second time", said.Count(s => s.EndsWith("sudah terbaru", StringComparison.Ordinal)) == 2, string.Join(" / ", said));
+        Write(at + "/lib/Garden/Program.cs", "int x = nothing;\n");
+        said.Clear();
+        Check("an error in a project names its file", new Builder(options).Build(at + "/lib/Garden/Garden.csproj") == null && said.Any(s => s.Contains("Program.cs baris 1: CS0103")), string.Join(" / ", said));
+        string why = "";
+        try { new PackageStore(at + "/packages", new[] { feed }, said.Add).Restore(new[] { ("Missing", "1.0.0") }); } catch (IOException e) { why = e.Message; }
+        Check("a package that is not there", why.Contains("Missing 1.0.0"), why);
+        why = "";
+        Write(at + "/web/web.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />");
+        try { new Builder(options).Build(at + "/web/web.csproj"); } catch (FormatException e) { why = e.Message; }
+        Check("a project it cannot build says why", why.Contains("Microsoft.NET.Sdk.Web"), why);
     }
 }

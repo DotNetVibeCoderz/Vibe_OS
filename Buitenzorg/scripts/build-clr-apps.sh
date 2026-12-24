@@ -50,8 +50,8 @@ fi
 # Roslyn (MCSC.DLL, `csc`): Microsoft.CodeAnalysis(.CSharp) from MCsc's output,
 # System.Reflection.Metadata from the NuGet cache (the .NET SDK resolves it to
 # the framework's copy, so it is not in bin/), and the reference assemblies
-# programs compile against, from the .NET 10 targeting pack. REFS.TXT lists
-# those for MCsc. Keep in step with build-clr-apps.ps1.
+# programs compile against: the .NET 10 targeting pack in one compressed file,
+# written by csc itself. Keep in step with build-clr-apps.ps1.
 cs_out="$apps/MCsc/bin/Release/net10.0"
 if [ -d "$cs_out" ]; then
     mkdir -p "$dist/ROSLYN"
@@ -60,16 +60,7 @@ if [ -d "$cs_out" ]; then
     nuget="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
     cp "$nuget/system.reflection.metadata/9.0.0/lib/net9.0/System.Reflection.Metadata.dll" "$dist/ROSLYN/SRM.DLL"
     map="$map"$'\n'"Microsoft.CodeAnalysis=ROSLYN/MCA.DLL"$'\n'"Microsoft.CodeAnalysis.CSharp=ROSLYN/MCACS.DLL"$'\n'"System.Reflection.Metadata=ROSLYN/SRM.DLL"
-    dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
-    refpack="$(ls -d "$dotnet_root"/packs/Microsoft.NETCore.App.Ref/10.* | sort -V | tail -1)/ref/net10.0"
-    refs=""
-    for pair in System.Runtime:RRUNTIME.DLL System.Console:RCONSOLE.DLL System.Collections:RCOLLECT.DLL \
-        System.Linq:RLINQ.DLL System.Text.RegularExpressions:RREGEX.DLL System.Threading:RTHREAD.DLL \
-        System.Threading.Thread:RTHREADT.DLL System.Runtime.InteropServices:RINTEROP.DLL; do
-        cp "$refpack/${pair%%:*}.dll" "$dist/ROSLYN/${pair#*:}"
-        refs="$refs${pair#*:}"$'\n'
-    done
-    printf '%s' "$refs" > "$dist/ROSLYN/REFS.TXT"
+    dotnet "$cs_out/MCsc.dll" --pack-refs "$dist/ROSLYN/REFS.ZIP"
     cp "$apps/MCsc/ROSLYN-LICENSE.TXT" "$dist/ROSLYN/LICENSE.TXT"
 fi
 printf '%s' "$map" > "$dist/ASMMAP.TXT"

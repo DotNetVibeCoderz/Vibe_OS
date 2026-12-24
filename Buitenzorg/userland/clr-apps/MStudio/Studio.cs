@@ -457,8 +457,9 @@ public sealed partial class Studio
         }
     }
 
-    /// <summary>A managed C# project (its BUILD.TXT names `bz build`): F5 sends it
-    /// to the build server on a PC (`bz buildsrv`) and runs the assembly.</summary>
+    /// <summary>A managed C# project. Its BUILD.TXT names `bz build`: F5 sends it
+    /// to the build server on a PC (`bz buildsrv`) and runs the assembly; or
+    /// `csc`, as does a folder with a .csproj and no BUILD.TXT: Roslyn here.</summary>
     public static string? BuildCommand(string path)
     {
         if (Syntax.LangOf(path) != "cs") return null;
@@ -466,7 +467,8 @@ public sealed partial class Studio
         if (slash <= 0) return null;
         string dir = path.Substring(0, slash);
         string build = dir + "/BUILD.TXT";
-        if (Files.GetInfo(build) == null) return null;
+        if (Files.GetInfo(build) == null)
+            return Files.List(dir).Any(f => f.Name.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) ? "csc " + dir + " --run" : null;
         string how = Files.ReadAllText(build);
         if (how.Contains("bz build")) return "bz build " + dir + " --run";
         // Roslyn on the device itself (the cs-csc template)

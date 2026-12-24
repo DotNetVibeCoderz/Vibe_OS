@@ -22,6 +22,13 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **The project's own repository** is `marketplace/` in this source tree: `bz repo resmi`, then `bz update`. It starts with a game (Congklak), a focus timer (Fokus), two themes, two wallpapers and a 42M-parameter story model.
 - **Signed indexes:** a device remembers a repository's key and refuses an index that is not signed by it. The index covers every package, icon and model by SHA-256.
 - **Publishing over the network:** `bz publish PACKAGE --to URL`; `bz repo serve` takes signed packages with `--open` or `--accept KEYS`. A name belongs to the key that published it first.
+### C# projects and NuGet packages on the device (2026-12-23)
+- **`csc` builds `.csproj` projects and downloads their NuGet packages**: properties and conditions, `Directory.Build.props`, central package versions, project references, embedded files; packages come from nuget.org once and stay in `/disk/NUGET`. The result in `bin/` runs with `run FOLDER/bin/NAME.dll` ([guide](docs/csharp-compiler.md)). No source generators, `.resx`, Web SDK or MSBuild targets.
+- **Six popular packages run unmodified:** Newtonsoft.Json, Humanizer, CsvHelper, YamlDotNet, Microsoft.Extensions.DependencyInjection and Serilog, with the output they have on .NET.
+- **RustCLR** gained what they needed: expression trees (`System.Linq.Expressions`), members of framework types through reflection, `SortedDictionary`, `SortedSet`, `LinkedList`, `PriorityQueue`, `BitArray`, `BigInteger`, `Encoder`/`Decoder`, `Convert.ChangeType` and more.
+- **Fixed in RustCLR:** every `DynamicMethod` and built type took 8 MB for each thread; `out char` of U+FFFF was read as -1, which corrupted string literals compiled on the device; an enum without `[Flags]` was written as a combination.
+- All 167 reference assemblies of .NET 10 are on the image, in one 2.8 MB file. There were eight.
+- **Studio:** template "Proyek C# dengan Paket NuGet"; F5 on a file of any `.csproj` folder builds it on the device.
 ### Asynchronous I/O for programs, `DebuggerDisplay` and vector PDF (2026-12-23)
 
 - **`AIO_OP` (system call 84):** a program puts file, network and waiting calls into a ring in its own memory, goes on working, and picks up the results from a second ring (io_uring-style). Each request passes the checks of the call itself: permissions, sandbox, pointers. C has `bz_aio.h`, native C# has `BzFileAsync`, whose `await` lets the program do other work while the disk is read. Guide: `docs/async-io.md`.

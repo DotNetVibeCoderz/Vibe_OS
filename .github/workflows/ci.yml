@@ -192,6 +192,11 @@ jobs:
         run: |
           dotnet build userland/clr-apps/Managed/Managed.csproj -c Release -nologo -v q
           dotnet userland/clr-apps/Managed/bin/Release/net10.0/Managed.dll --selftest all
+          # csc: Roslyn, .csproj projects and NuGet packages (a feed of its own), with the references /disk has
+          dotnet build userland/clr-apps/MCsc/MCsc.csproj -c Release -nologo -v q
+          mkdir -p userland/clr-apps/MCsc/bin/Release/net10.0/ROSLYN
+          cp userland/clr-apps/dist/ROSLYN/REFS.ZIP userland/clr-apps/MCsc/bin/Release/net10.0/ROSLYN/
+          dotnet userland/clr-apps/MCsc/bin/Release/net10.0/MCsc.dll --selftest
 
       - name: bz CLI self-check
         run: |

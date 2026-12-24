@@ -42,10 +42,11 @@ read its output and its errors — without leaving the desktop. Open it from the
 | Up / Down, Enter / Tab, Esc | in the completion list: choose, insert, close |
 | Ctrl+B / Ctrl+T | project pane / light-dark theme |
 
-## Project templates (59)
+## Project templates (60)
 
 **Ctrl+N** opens the template picker; each template is a small project that
-runs as it is (C# ones are built on a PC and carry `BUILD.TXT`).
+runs as it is (C# ones carry a `BUILD.TXT`: built on a PC, or on the device by
+`csc`).
 
 | Language | Use cases |
 |---|---|
@@ -58,7 +59,7 @@ runs as it is (C# ones are built on a PC and carry `BUILD.TXT`).
 | Python | Hello · multiplication table · binary-search guessing · calendar (leap years, Zeller) · Collatz sequence |
 | Python UI | stopwatch · multiple-choice quiz · RGB color mixer · BMI calculator · number guessing · mandala |
 | Shell script | arguments/loops/conditions · text-file backup · system report · temporary-file cleaner · Terminal profile with aliases |
-| C# | native console (bflat) · native desktop (Buitenzorg.UI) · managed app (RustCLR) · System.Drawing · SkiaSharp · Avalonia |
+| C# | native console (bflat) · native desktop (Buitenzorg.UI) · managed app (RustCLR) · System.Drawing · SkiaSharp · Avalonia · compiled on the device (`csc`) · a `.csproj` with a NuGet package |
 | Package | a `.bzpkg` project (manifest + script) |
 | JSON | a data file |
 
@@ -67,7 +68,7 @@ where there is no `/disk`). The first start creates `HALO` from the "Hello
 world" template.
 
 `run mstudio --list` prints the catalog; `run mstudio --export /ram/T` writes
-every template's main file as `/ram/T/T01.CSX` ... `T59.JSON`, so one can be
+every template's main file as `/ram/T/T01.CSX` ... `T60.JSON`, so one can be
 tried straight from the Terminal (`run /ram/T/T21.JS`).
 
 ![UI templates running side by side](img/studio-ui-templates.png)
@@ -166,8 +167,9 @@ slow per keystroke.
 
 ## Limits (honest)
 
-- C# is not compiled inside the OS: the C# templates explain the build on a PC
-  (bflat / `dotnet build`, `bz pack`, deploy).
+- A C# project is compiled on the device by `csc` (templates `cs-csc` and
+  `cs-nuget`) or on a PC (`bz build`, the other templates); only the second is
+  debugged live. Native C# (bflat) is always built on a PC.
 - The debugger replays a recorded run (no changing values mid-run); a UI
   script's stops are shown after its window closes.
 - Large files: the editor keeps lines in memory and draws only the visible

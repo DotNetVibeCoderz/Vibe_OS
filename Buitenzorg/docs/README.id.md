@@ -24,6 +24,7 @@ dan **Bahasa Indonesia**; spec teknis dan tracker perencanaan di root repo dalam
 | [Kernel baru di Pi tanpa cabut kartu SD](raspberry-pi-ci.id.md) | `bz pi update`: kernel lewat jaringan, boot sekali dijaga watchdog, dipakai hanya bila lulus; CI di runner self-hosted. |
 | [Buitenzorg Studio](studio.id.md) | IDE di dalam OS: proyek dari 52 template, editor kode, Jalankan (F5), Keluaran, Masalah, Terminal. |
 | [C# Script (`.csx`)](csharp-script.id.md) | C# tanpa build: engine bytecode untuk C# tingkat atas, konsol dan UI (`Ui.Window`), 16x lebih cepat dari interpreter pohon. |
+| [Compiler C# di Perangkat](csharp-compiler.md) | `csc`: Roslyn di dalam Buitenzorg mengompilasi berkas dan proyek `.csproj`, mengunduh paket NuGet, dan menjalankan hasilnya (bahasa Inggris). |
 | [Aplikasi UI JS/TS/Python](script-ui.id.md) | Aplikasi berjendela tanpa C#: `window`, `button`, `text`, ... gaya immediate mode, berjalan sebagai proses sendiri. |
 | [Shell & Skrip](shell.id.md) | Edit baris, pipe/redirect, variabel, coreutils, alias, skrip `.SH` dengan if/for/while, profil saat mulai. |
 | [bz-link: perangkat yang berjalan dari PC](bz-link.id.md) | `bz deploy` app atau skrip ke OS yang sedang berjalan (tanpa build ulang image), `bz run`/`shell`/`push`/`pull`/`logs` lewat jaringan. |

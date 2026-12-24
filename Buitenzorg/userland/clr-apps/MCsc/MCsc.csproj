@@ -4,8 +4,10 @@
     (the shell's `csc` starts it). Roslyn itself (Microsoft.CodeAnalysis.CSharp,
     unmodified, MIT) and System.Reflection.Metadata go to /disk/ROSLYN under
     8.3 names that /disk/ASMMAP.TXT maps; the reference assemblies it compiles
-    against are there too (REFS.TXT lists them). On .NET it compiles against the
-    running framework's assemblies: `dotnet MCsc.dll -/-selftest`.
+    against are there too, in REFS.ZIP (`MCsc -/-pack-refs OUT.ZIP` makes it from
+    the SDK's targeting pack). On .NET it compiles against the targeting pack
+    itself: `dotnet MCsc.dll -/-selftest`. Buitenzorg.App is for its HTTPS client
+    (NuGet packages).
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -20,5 +22,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.12.0" />
     <PackageReference Include="System.Reflection.Metadata" Version="9.0.0" />
+    <ProjectReference Include="..\Buitenzorg.App\Buitenzorg.App.csproj" />
   </ItemGroup>
 </Project>

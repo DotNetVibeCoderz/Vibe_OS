@@ -30,7 +30,7 @@ public static class Syntax
             case "PY": return "py";
             case "SH": return "sh";
             case "JSN": case "JSON": case "MAN": return "json";
-            case "XAML": case "XML": return "xaml";
+            case "XAML": case "XML": case "CSPROJ": case "PROPS": return "xaml";
             default: return "text";
         }
     }

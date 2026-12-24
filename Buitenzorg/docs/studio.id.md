@@ -42,10 +42,10 @@ desktop **Studio**, menu Mulai → Kantor → Studio, atau `run mstudio`.
 
 ![Proyek baru](img/studio-new-project.png)
 
-## Template proyek (59)
+## Template proyek (60)
 
 **Ctrl+N** membuka pemilih template; tiap template adalah proyek kecil yang
-langsung bisa dijalankan (template C# dibangun di PC dan membawa `BUILD.TXT`).
+langsung bisa dijalankan (template C# membawa `BUILD.TXT`: dibangun di PC, atau di perangkat oleh `csc`).
 
 | Bahasa | Kasus penggunaan |
 |---|---|
@@ -67,7 +67,7 @@ Proyek disimpan di `/disk/PROYEK/<NAMA>` (nama folder maks 8 huruf;
 `HALO` dari template "Halo Dunia".
 
 `run mstudio --list` menampilkan katalognya; `run mstudio --export /ram/T`
-menulis berkas utama setiap template sebagai `/ram/T/T01.CSX` ... `T59.JSON`,
+menulis berkas utama setiap template sebagai `/ram/T/T01.CSX` ... `T60.JSON`,
 sehingga satu template bisa langsung dicoba dari Terminal (`run /ram/T/T21.JS`).
 
 ![Template UI berjalan berdampingan](img/studio-ui-templates.png)
@@ -150,8 +150,10 @@ panggilan, terlalu lambat untuk tiap ketukan.
 
 ## Batasan (jujur)
 
-- C# belum dikompilasi di dalam OS: template C# menjelaskan build di PC
-  (bflat / `dotnet build`, `bz pack`, deploy).
+- Proyek C# dikompilasi di perangkat oleh `csc` (template `cs-csc` dan
+  `cs-nuget`, yang kedua berupa `.csproj` dengan paket NuGet) atau di PC
+  (`bz build`, template lain); hanya yang kedua bisa di-debug langsung. C#
+  native (bflat) selalu dibangun di PC.
 - Debugger memutar ulang eksekusi yang direkam (tidak bisa mengubah nilai di
   tengah jalan); henti skrip UI baru tampil setelah jendelanya ditutup.
 - Berkas besar: editor hanya menggambar baris yang terlihat, tetapi berjalan di

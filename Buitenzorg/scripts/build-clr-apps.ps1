@@ -50,8 +50,8 @@ if (Test-Path $avOut) {
 # Roslyn (MCSC.DLL, `csc`): Microsoft.CodeAnalysis(.CSharp) from MCsc's output,
 # System.Reflection.Metadata from the NuGet cache (the .NET SDK resolves it to
 # the framework's copy, so it is not in bin\), and the reference assemblies
-# programs compile against, from the .NET 10 targeting pack. REFS.TXT lists
-# those for MCsc. Keep in step with build-clr-apps.sh.
+# programs compile against: the .NET 10 targeting pack in one compressed file,
+# written by csc itself. Keep in step with build-clr-apps.sh.
 $csOut = Join-Path $apps "MCsc\bin\Release\net10.0"
 if (Test-Path $csOut) {
     $rz = Join-Path $dist "ROSLYN"
@@ -63,19 +63,8 @@ if (Test-Path $csOut) {
     $map += "Microsoft.CodeAnalysis=ROSLYN/MCA.DLL"
     $map += "Microsoft.CodeAnalysis.CSharp=ROSLYN/MCACS.DLL"
     $map += "System.Reflection.Metadata=ROSLYN/SRM.DLL"
-    $dotnetRoot = Split-Path (Get-Command dotnet).Source
-    $pack = Get-ChildItem (Join-Path $dotnetRoot "packs\Microsoft.NETCore.App.Ref") -Directory | Where-Object { $_.Name -like "10.*" } |
-        Sort-Object { [version]($_.Name -replace '-.*$', '') } | Select-Object -Last 1
-    $refPack = Join-Path $pack.FullName "ref\net10.0"
-    $refs = [ordered]@{ "System.Runtime" = "RRUNTIME.DLL"; "System.Console" = "RCONSOLE.DLL"; "System.Collections" = "RCOLLECT.DLL";
-        "System.Linq" = "RLINQ.DLL"; "System.Text.RegularExpressions" = "RREGEX.DLL"; "System.Threading" = "RTHREAD.DLL";
-        "System.Threading.Thread" = "RTHREADT.DLL"; "System.Runtime.InteropServices" = "RINTEROP.DLL" }
-    $list = @()
-    foreach ($k in $refs.Keys) {
-        Copy-Item (Join-Path $refPack "$k.dll") (Join-Path $rz $refs[$k]) -Force
-        $list += $refs[$k]
-    }
-    Set-Content -Path (Join-Path $rz "REFS.TXT") -Value (($list -join "`n") + "`n") -Encoding ascii -NoNewline
+    dotnet (Join-Path $csOut "MCsc.dll") --pack-refs (Join-Path $rz "REFS.ZIP")
+    if ($LASTEXITCODE -ne 0) { throw "csc --pack-refs failed" }
     Copy-Item (Join-Path $apps "MCsc\ROSLYN-LICENSE.TXT") (Join-Path $rz "LICENSE.TXT") -Force
 }
 Set-Content -Path (Join-Path $dist "ASMMAP.TXT") -Value ($map -join "`n") -Encoding ascii -NoNewline
