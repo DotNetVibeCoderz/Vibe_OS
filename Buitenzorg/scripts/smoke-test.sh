@@ -185,7 +185,7 @@ echo "smoke [fastboot]: normal boot -- desktop on screen $frame_ms ms after kern
 
 # The C# compiler on the device (Roslyn on RustCLR): too long for the
 # self-test boot, so a normal boot with bz.test=csc starts `csc --selftest`
-# once the desktop is up (21 checks: compile, run, errors with line numbers,
+# once the desktop is up (22 checks: compile, run, errors with line numbers,
 # references, Buitenzorg.UI). Needs MCSC.DLL + the ROSLYN folder on the image.
 csclog="$root/dist/boot-csc.log"
 rm -f "$csclog"
@@ -200,7 +200,7 @@ done
 kill "$cpid" 2>/dev/null || true
 wait "$cpid" 2>/dev/null || true
 rm -f "$root/dist/csc-test.img"
-require "$csclog" "[test] csc --selftest running" "Csc: 21 checks, 0 failed" "MILESTONE: CSC OK"
+require "$csclog" "[test] csc --selftest running" "Csc: 22 checks, 0 failed" "MILESTONE: CSC OK"
 echo "smoke [csc]: $(grep -o 'MILESTONE: CSC OK.*' "$csclog" | head -1)"
 
 # USB hot-plug: a normal boot with an xHCI and an empty hub, then -- through

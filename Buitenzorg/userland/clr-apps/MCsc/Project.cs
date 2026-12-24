@@ -320,6 +320,29 @@ public sealed class Project
         return list;
     }
 
+    /// <summary>FAT, which /disk is, gives a name of 8.3 shape back in upper case. A pattern
+    /// says how it was written: `RAIN.TXT` found by `data/*.txt` is `rain.txt` -- the name of
+    /// a resource depends on it.</summary>
+    internal static string Written(string name, string pattern, bool folds)
+    {
+        if (pattern.IndexOf('*') < 0 && pattern.IndexOf('?') < 0) return pattern;
+        int dot = name.IndexOf('.');
+        bool shortName = dot < 0 ? name.Length <= 8 : dot <= 8 && name.Length - dot <= 4 && name.IndexOf('.', dot + 1) < 0;
+        return folds && shortName && name == name.ToUpperInvariant() && pattern != pattern.ToUpperInvariant() ? name.ToLowerInvariant() : name;
+    }
+
+    static readonly bool Folds = Directory.Exists("/disk/ROSLYN");
+
+    /// <summary>The path of what a pattern found, spelled as it was written (where that
+    /// spelling names the same file).</summary>
+    static string Found(string path, string pattern)
+    {
+        string name = Path.GetFileName(path), written = Written(name, pattern, Folds);
+        if (written == name) return Full(path);
+        string other = path.Substring(0, path.Length - name.Length) + written;
+        return Full(System.IO.File.Exists(other) || Directory.Exists(other) ? other : path);
+    }
+
     void Walk(string folder, string[] parts, int at, bool defaults, List<string> list)
     {
         if (!Directory.Exists(folder)) return;
@@ -333,8 +356,8 @@ public sealed class Project
                 Walk(Full(d), parts, at, defaults, list);
             }
         }
-        else if (at == parts.Length - 1) { foreach (var f in Directory.GetFiles(folder)) if (Matches(Path.GetFileName(f), parts[at])) { string full = Full(f); if (!list.Contains(full)) list.Add(full); } }
-        else foreach (var d in Directory.GetDirectories(folder)) if (Matches(Path.GetFileName(d), parts[at])) Walk(Full(d), parts, at + 1, defaults, list);
+        else if (at == parts.Length - 1) { foreach (var f in Directory.GetFiles(folder)) if (Matches(Path.GetFileName(f), parts[at])) { string full = Found(f, parts[at]); if (!list.Contains(full)) list.Add(full); } }
+        else foreach (var d in Directory.GetDirectories(folder)) if (Matches(Path.GetFileName(d), parts[at])) Walk(Found(d, parts[at]), parts, at + 1, defaults, list);
     }
 
     static bool Matches(string name, string pattern, int n = 0, int p = 0)

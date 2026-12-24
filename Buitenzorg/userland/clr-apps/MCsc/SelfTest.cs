@@ -128,6 +128,9 @@ public static class Program
             && Moniker.Best(new[] { ".NETFramework4.6.1", "" }) == ".NETFramework4.6.1" && Moniker.Short(".NETFramework4.6.1") == "net461");
         var x = Xml.Parse("\uFEFF<?xml version=\"1.0\"?><!-- a --><r:a q='1 &lt; 2'><b/>\n<c>x &amp; <![CDATA[<y>]]>&#65;</c></r:a>");
         Check("XML", x.Name == "a" && x["q"] == "1 < 2" && x.Children.Count == 2 && x.Child("c").Text == "x & <y>A");
+        Check("files a pattern finds keep their spelling", Project.Written("RAIN.TXT", "*.txt", true) == "rain.txt" && Project.Written("RAIN.TXT", "*.TXT", true) == "RAIN.TXT"
+            && Project.Written("RAIN.TXT", "*.txt", false) == "RAIN.TXT" && Project.Written("Long name.TXT", "*.txt", true) == "Long name.TXT"
+            && Project.Written("DATA", "data", false) == "data" && Project.Written("README-FIRST.TXT", "*.txt", true) == "README-FIRST.TXT");
         var names = new HashSet<string>();
         Framework.Names("using System.Xml.Linq; class A { object b = new XElement(\"a\"); int n = \"x\".AsSpan().Length; }", names);
         var refs = Framework.For(names, Array.Empty<Reference>()).Select(r => r.Name).ToList();
@@ -232,7 +235,7 @@ public static class Program
         if (built == null) return;
         Console.WriteLine("    " + string.Join("\n    ", said));
         string bin = at + "/lib/Garden/bin";
-        Check("bin has what it runs with", string.Join(" ", built.With.Select(Path.GetFileName)) == "Tools.dll Seed.dll Bed.dll" && built.With.All(File.Exists) && File.Exists(bin + "/Garden.pdb")
+        Check("bin has what it runs with", string.Join(" ", built.With.Select(Path.GetFileName)).Equals("Tools.dll Seed.dll Bed.dll", StringComparison.OrdinalIgnoreCase) && built.With.All(File.Exists) && File.Exists(bin + "/Garden.pdb")
             && File.ReadAllText(bin + "/notes.txt") == "copied", string.Join(" ", built.With));
         Check("a dependency's version wins over none, the best framework is taken", File.ReadAllBytes(bin + "/Seed.dll").AsSpan().SequenceEqual(seed2) && !Directory.Exists(at + "/packages/seed/1.0.0"));
         int code = Runner.Run(built, new[] { "a", "b" });
@@ -243,7 +246,7 @@ public static class Program
         Check("nothing to do the second time", said.Count(s => s.EndsWith("sudah terbaru", StringComparison.Ordinal)) == 2, string.Join(" / ", said));
         Write(at + "/lib/Garden/Program.cs", "int x = nothing;\n");
         said.Clear();
-        Check("an error in a project names its file", new Builder(options).Build(at + "/lib/Garden/Garden.csproj") == null && said.Any(s => s.Contains("Program.cs baris 1: CS0103")), string.Join(" / ", said));
+        Check("an error in a project names its file", new Builder(options).Build(at + "/lib/Garden/Garden.csproj") == null && said.Any(s => s.Contains("Program.cs baris 1: CS0103", StringComparison.OrdinalIgnoreCase)), string.Join(" / ", said));
         string why = "";
         try { new PackageStore(at + "/packages", new[] { feed }, said.Add).Restore(new[] { ("Missing", "1.0.0") }); } catch (IOException e) { why = e.Message; }
         Check("a package that is not there", why.Contains("Missing 1.0.0"), why);

@@ -210,7 +210,7 @@ Start-Sleep -Seconds 1
 Stop-Process -Id $p.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
 Remove-Item $cscImg -Force -ErrorAction SilentlyContinue
-Assert-Markers -Log $cscLog -Markers @("[test] csc --selftest running", "Csc: 21 checks, 0 failed", "MILESTONE: CSC OK")
+Assert-Markers -Log $cscLog -Markers @("[test] csc --selftest running", "Csc: 22 checks, 0 failed", "MILESTONE: CSC OK")
 Write-Host ("smoke [csc]: " + (Select-String -Path $cscLog -Pattern "MILESTONE: CSC OK.*").Matches[0].Value)
 
 # USB hot-plug: a normal boot with an xHCI and an empty hub, then -- through

@@ -16,7 +16,7 @@ csc PROG.CS --run -- satu dua           arguments for the program
 csc PROG.CS -w                          show warnings too
 csc /disk/PROYEK/KEBUN --run            a folder with a .csproj: build the project and run it
 csc KEBUN.csproj -c Debug               a project, in another configuration
-csc --selftest                          21 checks, MILESTONE: CSC OK
+csc --selftest                          22 checks, MILESTONE: CSC OK
 ```
 
 The output name defaults to the first source's name (or the folder's name), cut
@@ -67,6 +67,12 @@ The result goes to `bin/` beside the project: `NAME.dll`, its PDB, and the DLLs
 of the packages and projects it uses. `run /disk/PROYEK/KEBUN/bin/KEBUN.dll`
 starts it later without compiling. A project whose files have not changed is not
 compiled again (`--rebuild` does).
+
+`/disk` is a FAT volume, which gives short names (`rain.txt`) back in upper case. A
+file that a pattern finds is therefore spelled the way the pattern is:
+`<EmbeddedResource Include="data/*.txt" />` makes `KEBUN.data.rain.txt`, as on a PC.
+With a pattern that has no letters (`data/**`), or a name that mixes cases
+(`Rain.txt`), name the file itself or give it a `LogicalName`.
 
 Not supported, and said so when met: other SDKs (Web, Razor), targets and tasks,
 source generators and analyzers, `.resx` files, several target frameworks at once
@@ -120,7 +126,7 @@ This is why `csc --selftest` is not part of the self-test boot. It has a
 boot of its own instead: a normal boot with `bz.test=csc` (QEMU:
 `-fw_cfg name=opt/buitenzorg/test,string=csc`, 2 GB of RAM) starts it once
 the desktop is up, and the smoke test's `[csc]` step (x86-64, both scripts,
-CI included) requires `Csc: 21 checks, 0 failed` and `MILESTONE: CSC OK`. A VM with
+CI included) requires `Csc: 22 checks, 0 failed` and `MILESTONE: CSC OK`. A VM with
 KVM/WHPX or real hardware is many times faster than TCG. Give the machine at
 least 1 GB of RAM.
 
