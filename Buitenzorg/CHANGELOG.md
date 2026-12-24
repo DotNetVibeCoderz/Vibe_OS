@@ -13,27 +13,48 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### More of .NET in managed apps (2026-12-24)
+
+- **`System.Xml`, `System.Data`, `System.Text.Json`, PLINQ, Dataflow and Pipelines** work in every managed app, and in programs `csc` builds on the device. They are .NET's own libraries (MIT), packed in `/disk/DOTNET/LIBRARY.PAK` and read only by programs that use them.
+- **`dynamic`**, generic math (`INumber<T>`), more of `Encoding`, and LINQ that is evaluated lazily, as on .NET (RustCLR `d2194b5`). `CONFORM.DLL` has 2449 checks.
+- Large managed programs need about 40 % less memory, and a program whose pool threads all wait no longer stops for good.
+- **SkiaSharp draws with the GPU** where Buitenzorg drives one: `GRContext.CreateGl()` and `SKSurface.Create(context, ...)` ([guide](docs/graphics-2d.md#drawing-with-the-gpu-skiasharp)). Taman Main uses it. Tested on QEMU's virtual GPU only, where it is no faster than the CPU.
+- Pictures drawn left of or above a bitmap's edge no longer show a column too many.
+- **Fixed:** a program that used a `HashSet<T>` as an `ICollection<T>` and later as an `ISet<T>` stopped with a stack error. `csc` did so on larger sources with lambdas.
+- **Fixed: `/disk` was nearly full on the BIOS and UEFI images** (1 MB free). They now have about 35 MB free, like the others.
+- Still not there: WPF, Windows Forms and the rest of Windows, `System.Net.Http`, database providers ([what is](docs/managed-apps.md#how-much-of-net-is-there)).
+
 ### Containers (2026-12-24)
+
 - **`wadah` runs programs in a copy of the system of their own** ([guide](docs/containers.md)). They see the system's programs and libraries, but not your files, accounts, keys, other apps' data, other disks or running programs. What they write or delete stays in the container: `wadah isi` lists it, `wadah ambil` copies a file out, `wadah hapus` removes everything. `wadah coba PROGRAM` is a container for one run.
 - **Limits:** no network by default, all of it, or only the hosts you name; memory, CPU share, number of programs, bytes written. A container can be frozen and resumed.
 - Not Docker images, and not a kernel of its own.
+
 ### Pasar, a store for apps, themes, wallpapers and models (2026-12-24)
+
 - **Pasar** (`mpasar`): browse, install, update and remove apps, games, themes, wallpapers and language models, with size, author, licence and permissions in plain words ([guide](docs/packages.md)). The Terminal has the same as `bz market`, `bz install`, `bz apply`.
 - **The project's own repository** is `marketplace/` in this source tree: `bz repo resmi`, then `bz update`. It starts with a game (Congklak), a focus timer (Fokus), two themes, two wallpapers and a 42M-parameter story model.
 - **Signed indexes:** a device remembers a repository's key and refuses an index that is not signed by it. The index covers every package, icon and model by SHA-256.
 - **Publishing over the network:** `bz publish PACKAGE --to URL`; `bz repo serve` takes signed packages with `--open` or `--accept KEYS`. A name belongs to the key that published it first.
+
 ### C# projects and NuGet packages on the device (2026-12-23)
+
 - **`csc` builds `.csproj` projects and downloads their NuGet packages**: properties and conditions, `Directory.Build.props`, central package versions, project references, embedded files; packages come from nuget.org once and stay in `/disk/NUGET`. The result in `bin/` runs with `run FOLDER/bin/NAME.dll` ([guide](docs/csharp-compiler.md)). No source generators, `.resx`, Web SDK or MSBuild targets.
 - **Six popular packages run unmodified:** Newtonsoft.Json, Humanizer, CsvHelper, YamlDotNet, Microsoft.Extensions.DependencyInjection and Serilog, with the output they have on .NET.
 - **RustCLR** gained what they needed: expression trees (`System.Linq.Expressions`), members of framework types through reflection, `SortedDictionary`, `SortedSet`, `LinkedList`, `PriorityQueue`, `BitArray`, `BigInteger`, `Encoder`/`Decoder`, `Convert.ChangeType` and more.
 - **Fixed in RustCLR:** every `DynamicMethod` and built type took 8 MB for each thread; `out char` of U+FFFF was read as -1, which corrupted string literals compiled on the device; an enum without `[Flags]` was written as a combination.
 - All 167 reference assemblies of .NET 10 are on the image, in one 2.8 MB file. There were eight.
 - **Studio:** template "Proyek C# dengan Paket NuGet"; F5 on a file of any `.csproj` folder builds it on the device.
+
 ### Asynchronous I/O for programs, `DebuggerDisplay` and vector PDF (2026-12-23)
 
 - **`AIO_OP` (system call 84):** a program puts file, network and waiting calls into a ring in its own memory, goes on working, and picks up the results from a second ring (io_uring-style). Each request passes the checks of the call itself: permissions, sandbox, pointers. C has `bz_aio.h`, native C# has `BzFileAsync`, whose `await` lets the program do other work while the disk is read. Guide: `docs/async-io.md`.
+- **RustCLR:** `File.ReadAllBytesAsync`, `WriteAllTextAsync`, `ReadLinesAsync` and the rest of `File`'s Async members, also `ReadLines`, `AppendAllLines` and `AppendAllBytes` (Vibe_Runtime `17c82fc`, clrhost pin bumped).
+- **The debugger shows a type as its `[DebuggerDisplay]` says**, and leaves out members marked `[DebuggerBrowsable(Never)]`.
+- **Fixed in the debugger:** an object of a derived class showed its base's values in its own fields.
 - **Completion in VS Code and other editors:** `bz lsp` is a language server for the Buitenzorg API in `.js`, `.ts`, `.py`, `.csx` and `.cs` files, with the engine of Buitenzorg Studio: completion, signatures, hover. The VS Code extension (1.3.0) uses it, and completes `app.manifest` from its schema.
 - **Fixed:** `bz manifest validate` refused five of the SDK's own templates (`"language": "javascript"` and `"typescript"`).
+- **`SKDocument.CreatePdf` writes vector pages:** sharp at any zoom, and the text can be selected and searched. Pages used to be pictures.
 
 ### Sound devices, level meters, and compute on the host GPU (2026-12-23)
 
@@ -924,7 +945,6 @@ The Latitude 7290 run of docs/hardware-test-checklist.md passed steps 1, 2,
   makes a collection give up.
 - ABI: `COUNT` 76; setting keys 12-14 (both mirrors, both contract tests,
   `docs/abi.md`). Guide `docs/desktop-features.md` (+ `.id.md`).
-
 
 ### Changed -- `ask` answers with the local GGUF model; RustCLR 8500b96 (2026-11-22)
 

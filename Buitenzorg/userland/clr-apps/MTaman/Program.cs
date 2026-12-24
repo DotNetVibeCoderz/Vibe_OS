@@ -256,13 +256,51 @@ public static class Taman
             }
             else
             {
-                using var img = SkiaSharp.SKImage.FromBitmap((SkiaSharp.SKBitmap)app.Gfx.Surface);
+                using var img = SkiaSharp.SKImage.FromBitmap(((SkiaGfx)app.Gfx).Bitmap);
                 png = img.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray();
             }
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, tag + "-" + name + ".png"), png);
             app.Pop();
         }
         Store.Delete(PetScene.File);
+    }
+
+    /// <summary>Measures the renderer: every game and show, moving, drawn into
+    /// a window `frames` times. Milliseconds a frame, after a few to warm up.</summary>
+    public static void Measure(int frames)
+    {
+        // (off the device there is no window: the picture is read instead)
+        Buitenzorg.App.Window win = null;
+        try { win = new Buitenzorg.App.Window("Taman Main: ukur", 680, 430); } catch (DllNotFoundException) { }
+        var total = new long[2];
+        foreach (var e in new[] { new Entry("", "Menu", "", "", 0, null) }.Concat(Catalog.Games).Concat(Catalog.Gallery))
+        {
+            var ms = new string[2];
+            for (int gpu = 0; gpu < 2; gpu++)
+            {
+                SkiaGfx.AllowGpu = gpu == 1;
+                var app = new TamanApp(Renderer.Skia, false);
+                app.Resize(680, 430);
+                app.Push(new MenuScene());
+                if (e.Make != null) app.Push(e.Make());
+                if (gpu == 1 && !((SkiaGfx)app.Gfx).OnGpu) { ms[1] = "-"; continue; }
+                long t0 = 0;
+                for (int k = -5; k < frames; k++)
+                {
+                    if (k == 0) t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    app.Tick(0.033f);
+                    app.Render();
+                    if (win != null) win.DrawImage(app.Gfx.Surface, 0, 0); else app.Gfx.GetPixel(0, 0);
+                }
+                long us = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1_000_000 / System.Diagnostics.Stopwatch.Frequency / frames;
+                total[gpu] += us;
+                ms[gpu] = (us / 1000) + "." + (us / 100 % 10);
+                (app.Gfx as IDisposable)?.Dispose();
+            }
+            Console.WriteLine("ukur " + e.Name.PadRight(18) + " CPU " + ms[0].PadLeft(6) + " ms   GPU " + ms[1].PadLeft(6) + " ms");
+        }
+        Console.WriteLine("ukur jumlah: CPU " + total[0] / 1000 + " ms, GPU " + total[1] / 1000 + " ms");
+        SkiaGfx.AllowGpu = true;
     }
 
     public static (Checks skia, Checks drawing) SelfTestBoth() => (SelfTest(Renderer.Skia), SelfTest(Renderer.Drawing));
@@ -286,6 +324,7 @@ public static class Program
             if (!onlySkia) { var d = Taman.SelfTest(Renderer.Drawing); Console.WriteLine(d.ToString()); fails += d.Failed; }
             return fails == 0 ? 0 : 1;
         }
+        if (Array.IndexOf(args, "--ukur") >= 0) { Taman.Measure(30); return 0; }
         int snap = Array.IndexOf(args, "--snap");
         if (snap >= 0 && snap + 1 < args.Length)
         {

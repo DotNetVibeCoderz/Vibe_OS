@@ -21,6 +21,38 @@ public static class Pictures2D
 {
     const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+    static Type _surface;
+    static MethodInfo _present;
+
+    /// <summary>Shows an <c>SKSurface</c> that the GPU draws (one made with a
+    /// <c>GRContext</c>) in a window, without its pixels passing through the
+    /// program. False for every other image: read its pixels then.</summary>
+    public static bool TryPresent(object image, int window, int x, int y)
+    {
+        if (image == null) return false;
+        Type t = image.GetType();
+        if (t != _surface)
+        {
+            if (t.FullName != "SkiaSharp.SKSurface") return false;
+            _present = t.GetMethod("Present", Any, null, new[] { typeof(int), typeof(int), typeof(int) }, null);
+            _surface = t;
+        }
+        return _present != null && _present.Invoke(image, new object[] { window, x, y }) is true;
+    }
+
+    /// <summary>How large an <c>SKSurface</c> of RustBCL is, without bringing
+    /// it back from the GPU.</summary>
+    public static bool SizeOfSurface(object image, out int width, out int height)
+    {
+        width = height = 0;
+        if (image?.GetType().FullName != "SkiaSharp.SKSurface") return false;
+        object bmp = image.GetType().GetField("bitmap", Any)?.GetValue(image);
+        if (bmp == null) return false;
+        width = Int(bmp, "Width");
+        height = Int(bmp, "Height");
+        return width > 0 && height > 0;
+    }
+
     /// <summary>The image's raw RustBCL pixel array (premultiplied RGBA), if it is one.</summary>
     public static bool TryRaw(object image, out int[] pixels, out int width, out int height)
     {
@@ -29,7 +61,8 @@ public static class Pictures2D
         Type t = image.GetType();
         if (t.FullName == "SkiaSharp.SKSurface")
         {
-            object bmp = t.GetField("bitmap", Any)?.GetValue(image);
+            // (the property brings the picture back from the GPU first)
+            object bmp = t.GetProperty("Bitmap", Any)?.GetValue(image) ?? t.GetField("bitmap", Any)?.GetValue(image);
             return bmp != null && TryRaw(bmp, out pixels, out width, out height);
         }
         FieldInfo f = t.GetField("Pixels", Any) ?? t.GetField("Px", Any);

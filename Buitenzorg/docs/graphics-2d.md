@@ -72,6 +72,38 @@ The project file references the packages as usual (both templates do this):
 <NoWarn>CA1416</NoWarn>   <!-- System.Drawing is "Windows only" to the analyzer -->
 ```
 
+## Drawing with the GPU (SkiaSharp)
+
+`GRContext.CreateGl()` gives a context when the machine has a GPU Buitenzorg
+drives (see [`graphics-3d.md`](graphics-3d.md)), and null otherwise. A surface
+made with it is drawn by the GPU, and `DrawImage` shows it without the picture
+passing through the program. So write both ways, as on any other system:
+
+```csharp
+var info = new SKImageInfo(300, 200, SKColorType.Bgra8888, SKAlphaType.Premul);
+using var gpu = GRContext.CreateGl();                 // null: no GPU here
+using var surface = gpu != null ? SKSurface.Create(gpu, true, info) : SKSurface.Create(info);
+surface.Canvas.Clear(SKColors.SkyBlue);               // an opaque Clear first
+surface.Canvas.DrawRoundRect(20, 20, 260, 160, 16, 16, paint);
+dc.DrawImage(surface, Bounds.X, Bounds.Y);
+```
+
+* Rectangles, lines, large round shapes and linear gradients become triangles.
+  Text, small shapes, strokes and pictures are drawn by the CPU once and kept
+  as textures: the next frame only places them, in any colour.
+* The surface goes on in memory after something the GPU does not do (blend modes
+  other than `SrcOver`, runtime blenders) until the next opaque `Clear`.
+* `run APP --nogpu` keeps `GRContext` away; `--gpu` offers it even where 3D is
+  drawn by the CPU, for a test. On a PC, `RUSTCLR_GPU=software` does that for
+  `rustnet run`.
+
+Whether it is faster depends on the GPU, and that has not been measured on a
+real one yet. In QEMU, whose virtual GPU is itself drawn by the PC's CPU
+(virgl over llvmpipe), 20 scenes of Taman Main take 343 ms on the CPU path and
+349 ms on the GPU path: no gain. `run mtaman --ukur` prints both for each scene
+on your machine. The Raspberry Pi 4 (V3D) and Intel paths are built but untested
+with SkiaSharp.
+
 ## Fonts
 
 A font family resolves through the host: on Buitenzorg, sans families

@@ -221,8 +221,14 @@ public sealed class DrawingGfx : IGfx, IDisposable
 
 public sealed class SkiaGfx : IGfx, IDisposable
 {
-    readonly SKBitmap _bmp;
-    readonly SKCanvas _c;
+    /// <summary>Draw with the GPU where Skia finds one (GRContext).</summary>
+    public static bool AllowGpu = true;
+
+    readonly SKBitmap _bmp;            // drawn by the CPU, or
+    readonly GRContext _gpu;           // by the GPU: a surface of its context
+    readonly SKSurface _surface;
+    readonly SKCanvas _canvas;
+    SKBitmap _shot;                    // the GPU's picture brought back, for GetPixel
     readonly SKPaint _fill = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
     readonly SKPaint _stroke = new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
     readonly Dictionary<int, SKFont> _fonts = new();
@@ -231,15 +237,42 @@ public sealed class SkiaGfx : IGfx, IDisposable
 
     public SkiaGfx(int w, int h)
     {
-        _bmp = new SKBitmap(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
-        _c = new SKCanvas(_bmp);
+        var info = new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+        Width = w; Height = h;
+        // null without a GPU, and on a PC, where it needs an OpenGL window
+        if (AllowGpu) _gpu = GRContext.CreateGl();
+        if (_gpu != null) _surface = SKSurface.Create(_gpu, true, info);
+        if (_surface != null) { _canvas = _surface.Canvas; return; }
+        _bmp = new SKBitmap(info);
+        _canvas = new SKCanvas(_bmp);
+    }
+
+    SKCanvas _c
+    {
+        get
+        {
+            if (_shot != null) { _shot.Dispose(); _shot = null; }
+            return _canvas;
+        }
+    }
+    public bool OnGpu => _surface != null;
+    /// <summary>What is drawn, as a bitmap.</summary>
+    public SKBitmap Bitmap
+    {
+        get
+        {
+            if (_bmp != null) return _bmp;
+            if (_shot != null) return _shot;
+            using var img = _surface.Snapshot();
+            return _shot = SKBitmap.FromImage(img);
+        }
     }
 
     public string Name => "SkiaSharp";
-    public int Width => _bmp.Width;
-    public int Height => _bmp.Height;
-    public object Surface => _bmp;
-    public uint GetPixel(int x, int y) => (uint)_bmp.GetPixel(x, y);
+    public int Width { get; }
+    public int Height { get; }
+    public object Surface => (object)_surface ?? _bmp;
+    public uint GetPixel(int x, int y) => (uint)Bitmap.GetPixel(x, y);
 
     SKPaint Fill(uint c) { _fill.Shader = null; _fill.Color = new SKColor(c); return _fill; }
     SKPaint Stroke(uint c, float w) { _stroke.Color = new SKColor(c); _stroke.StrokeWidth = w; return _stroke; }
@@ -325,5 +358,5 @@ public sealed class SkiaGfx : IGfx, IDisposable
         _c.DrawImage(img, new SKRect(x, y, x + w, y + h), sampling);
     }
 
-    public void Dispose() { _c.Dispose(); _bmp.Dispose(); _fill.Dispose(); _stroke.Dispose(); }
+    public void Dispose() { _shot?.Dispose(); if (_bmp != null) _canvas.Dispose(); _surface?.Dispose(); _bmp?.Dispose(); _gpu?.Dispose(); _fill.Dispose(); _stroke.Dispose(); }
 }

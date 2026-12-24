@@ -96,7 +96,7 @@ switch new contexts between software and GPU. `smoke-test.ps1` runs the
   nearest-neighbour with wrap-around.
 * The kernel copies the picture into the window (`PRESENT`); with virgl the
   picture is read back from the GPU once per present.
-* All 3D resources of all processes together are capped at 8 MiB of kernel
+* All 3D resources of all processes together are capped at 16 MiB of kernel
   memory (`gfx3d::BUDGET`).
 * Raspberry Pi 4: V3D is powered on and identified (`MILESTONE: RPI4 V3D OK`
   on a board), rendering stays in software. `gpu v3d` in the Terminal runs

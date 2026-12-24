@@ -609,6 +609,13 @@ fn n_texture(w_: u32, h_: u32, px: &[u32]) -> Result<usize, &'static str> {
 
 fn n_release_texture(h: usize) {
     let _ = with(|gpu, st| {
+        // draws that still wait to be sent read it
+        for t in 0..st.targets.len() {
+            let waits = st.targets[t].as_ref().is_some_and(|x| x.draws.iter().any(|d| d.tex == Some(h.wrapping_sub(1))));
+            if waits {
+                let _ = flush(gpu, st, t);
+            }
+        }
         if let Some(t) = st.textures.get_mut(h.wrapping_sub(1)).and_then(|t| t.take()) {
             gpu.free(t.buf);
         }

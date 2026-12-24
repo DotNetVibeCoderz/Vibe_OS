@@ -188,6 +188,7 @@ public sealed class Window
     public void DrawImage(object image, int x, int y)
     {
         if (image == null) throw new ArgumentNullException(nameof(image));
+        if (Pictures2D.TryPresent(image, Id, x, y)) return;
         if (Pictures2D.TryRaw(image, out int[] raw, out int w, out int h))
         {
             if (Native.WinBlitRgba(Id, x, y, w, h, raw, w) != 0)

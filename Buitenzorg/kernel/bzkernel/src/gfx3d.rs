@@ -11,7 +11,7 @@
 //!   color + a 24-bit depth buffer), meshes (vertex + index buffer) and
 //!   textures, each owned by the process that made it and freed when it exits
 //!   (`release`, from `app::destroy_when_home`). All of them together stay
-//!   under [`BUDGET`] -- the PC kernel heap is 32 MiB.
+//!   under [`BUDGET`].
 //! * **Vertex stage**: model and view-projection matrices (row-major, column
 //!   vectors, OpenGL clip space), per-vertex lighting -- ambient + up to 8
 //!   directional / point lights, Lambert diffuse and Blinn-Phong specular
@@ -112,8 +112,9 @@ pub fn set_native(on: bool) {
 
 /// Largest context / texture edge.
 pub const MAX_DIM: u32 = 1024;
-/// Bytes all contexts, meshes and textures may use together.
-pub const BUDGET: usize = 8 << 20;
+/// Bytes all contexts, meshes and textures may use together: a SkiaSharp
+/// window drawn by the GPU alone keeps up to 9 MiB (its picture and its tiles).
+pub const BUDGET: usize = 16 << 20;
 /// Largest mesh.
 pub const MAX_VERTICES: usize = 65_536;
 /// Largest index buffer.

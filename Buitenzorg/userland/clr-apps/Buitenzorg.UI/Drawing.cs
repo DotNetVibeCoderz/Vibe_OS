@@ -212,6 +212,12 @@ public sealed class DrawingContext
     public void DrawImage(object image, int x, int y)
     {
         if (image == null) return;
+        if (_win != 0 && Buitenzorg.App.Pictures2D.SizeOfSurface(image, out int sw, out int sh)
+            && _clip.Covers(new Rect(x, y, sw, sh)) && Buitenzorg.App.Pictures2D.TryPresent(image, _win, x, y))
+        {
+            Ops++;
+            return;
+        }
         if (Buitenzorg.App.Pictures2D.TryRaw(image, out int[] raw, out int w, out int h))
         {
             var full = new Rect(x, y, w, h);
