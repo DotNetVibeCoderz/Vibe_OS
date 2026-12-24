@@ -142,9 +142,12 @@ public static class Market
     public static Outcome Update()
     {
         var r = Do("bz update", t => t.Contains(" paket di "));
-        if (r.Ok) Do("bz market icons", _ => true);
+        if (r.Ok) FetchIcons();
         return r;
     }
+
+    /// <summary>Download the icons that are not here yet (the list may have been read from the Terminal). True when some came.</summary>
+    public static bool FetchIcons() => Do("bz market icons", t => t.Contains(" ikon diunduh") && !t.Contains(" 0 ikon")).Ok;
 
     public static Outcome Install(Item i) => Do("bz install " + i.Name, t => t.Contains("terpasang: " + i.Name) || t.Contains("diperbarui: " + i.Name) || t.Contains("mengunduh: ") || t.Contains("sudah terpasang"));
     public static Outcome UpgradeAll() => Do("bz upgrade", t => !t.Contains("gagal"));

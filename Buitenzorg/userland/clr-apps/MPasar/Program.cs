@@ -288,7 +288,7 @@ public sealed class StoreApp
             row.Children.Add(new ProgressBar { Width = 220, Value = i.Percent, ShowProgressText = true, VerticalAlignment = VerticalAlignment.Center });
         }
         s.Children.Add(row);
-        if (i.Description.Length > 0) s.Children.Add(new TextBlock(i.Description) { TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
+        if (i.Description.Length > 0) s.Children.Add(new TextBlock(i.Description) { TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left });
 
         if (i.Kind == "app")
         {
@@ -457,6 +457,11 @@ public sealed class StoreApp
         var s = new StoreApp(headless: false);
         // `mpasar NAMA` opens an item's page
         if (args.Length > 0 && s.Items.Find(i => i.Name == args[0]) is { } item) s.OpenItem(item);
+        if (Market.Address.Length > 0)
+            new Thread(() =>
+            {
+                if (Market.FetchIcons()) Dispatcher.Post(() => { Art.Clear(); s.Reload(); });
+            }) { IsBackground = true }.Start();
         app.Run(s.W);
         return 0;
     }
