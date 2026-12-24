@@ -752,6 +752,8 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **App Pasar** (`mpasar`): jelajah, pasang, perbarui, hapus, pakai tema/wallpaper; self-test 23 cek.
 - [x] **Repo resmi** `marketplace/` (dibangun `scripts/build-marketplace.sh`): Congklak, Fokus, dua tema, dua wallpaper, model stories42M Q8_0.
 - [x] **Wadah** (`container.rs`): sistem berkas berlapis (lapisan wadah di atas sistem), berkas pengguna dan rahasia tak terlihat, daftar proses dan papan klip sendiri, aturan jaringan (mati / nyala / host tertentu), batas memori, CPU (token bucket di scheduler), proses, cakram; jeda, salin, reset, sekali pakai. `MILESTONE: WADAH OK` di ketiga kernel; panduan `docs/containers.id.md`.
+- [x] **Penjadwal: program yang sering memanggil kernel kini digilir.** Tick yang jatuh di dalam syscall dulu hilang, sehingga program seperti itu bisa memegang CPU berdetik-detik (6,3 s di QEMU RISC-V) dan batas CPU wadah terukur 0–94 % dari 25 %. Kini giliran pindah saat syscall selesai (`task::syscall_exit`), di ketiga arsitektur; terukur 24–26 %.
+- [x] **`csc` di perangkat:** nama berkas yang ditemukan pola (`data/*.txt`) kembali seperti ditulis walau FAT membacanya dalam huruf besar; dulu *embedded resource* tidak ditemukan. 22 cek, lulus di x86-64, ARM64, dan RISC-V.
 - [ ] **Belum:** penilaian dan ulasan di Pasar; image wadah yang bisa dibagikan; memasang paket hanya di satu wadah.
 
 ## 2026-12-21 — Zig + benchmark bahasa
