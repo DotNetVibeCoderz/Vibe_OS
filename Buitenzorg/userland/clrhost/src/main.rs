@@ -86,7 +86,6 @@ use core::arch::global_asm;
 
 use rustclr_core::host::Host;
 use rustclr_core::{Interpreter, Value};
-use rustclr_metadata::{Image, TableId};
 
 /// Stack for the interpreter (the loader's stack is 128 KiB).
 const STACK: u64 = 16 << 20;
@@ -167,6 +166,13 @@ impl Host for BzHost {
     fn path_delete(&mut self, path: &str) -> bool {
         fshost::delete(path)
     }
+    fn path_length(&mut self, path: &str) -> Option<u64> {
+        fshost::stat(path).filter(|(_, dir)| !dir).map(|(size, _)| size)
+    }
+    // Environment.Exit on a thread other than the first
+    fn exit_process(&mut self, code: i32) {
+        sys::exit(code as u32 as u64)
+    }
     fn dir_create(&mut self, path: &str) -> bool {
         fshost::mkdir_all(path)
     }
@@ -181,16 +187,11 @@ impl Host for BzHost {
     fn random_bytes(&mut self, buf: &mut [u8]) -> bool {
         crypto::random(buf)
     }
-    // Assembly.Load / LoadFrom: the given path, else /disk/<FIRST8>.DLL.
+    // Assembly.LoadFrom: the file at that path. `Assembly.Load("Name")` finds
+    // it through `DiskFiles`.
     fn assembly_bytes(&mut self, name: &str) -> Option<Vec<u8>> {
-        let simple = name.split(',').next().unwrap_or("").trim();
-        let simple = simple.rsplit(['/', '\\']).next().unwrap_or(simple);
-        let simple = simple.strip_suffix(".dll").or_else(|| simple.strip_suffix(".DLL")).unwrap_or(simple);
-        // the same file names the reference loader uses (Buitenzorg.App -> BZAPP.DLL)
-        [String::from(name), library_file("/disk", simple)]
-            .iter()
-            .filter(|p| p.starts_with('/'))
-            .find_map(|p| sys::read_file(p))
+        let path = name.replace('\\', "/");
+        if path.starts_with('/') { fshost::read(&path) } else { None }
     }
     // SkiaSharp surfaces with a GRContext, on the kernel's 3D device (g3d.rs).
     fn gpu(&mut self) -> Option<&mut dyn rustclr_core::gpu::Gpu> {
@@ -313,24 +314,18 @@ extern "C" fn clr_main() -> ! {
         scriptui::run(&path, prog_args);
     }
 
-    let Some(bytes) = sys::read_file(&path) else {
+    if !matches!(fshost::stat(&path), Some((_, false))) {
         sys::print(&format!("[clr] {}: file not found\n", path));
         sys::exit(3);
-    };
+    }
     threads::install();
     let t0 = sys::syscall(threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000;
-    let image = match Image::from_bytes(bytes) {
-        Ok(i) => i,
-        Err(e) => {
-            sys::print(&format!("[clr] {}: not a .NET assembly ({})\n", path, e));
-            sys::exit(4);
-        }
-    };
-    let name = image.assembly_name().to_string();
 
     let mut interp = Interpreter::with_host(Box::new(BzHost { args: prog_args, t0, gpu: None }));
     // Threads this program starts get the same console.
     interp.host_factory = Some(alloc::sync::Arc::new(move || Box::new(BzHost { args: Vec::new(), t0, gpu: None }) as Box<dyn Host>));
+    interp.set_stack(STACK as usize);
+    interp.loader.set_program_files(alloc::sync::Arc::new(DiskFiles));
     rustclr_bcl::install(&mut interp);
     // .NET's own library (System.Xml, System.Data, System.Text.Json, ...): only
     // its index is read here, an assembly when a method needs it.
@@ -345,21 +340,16 @@ extern "C" fn clr_main() -> ! {
     bzapi::install(&mut interp);
     g3d::install(&mut interp);
     gpuapi::install(&mut interp);
-    // Libraries the program references, from /disk, before the program: a
-    // TypeRef binds only to a type the loader already has.
-    let dir = path.rsplit_once('/').map(|(d, _)| String::from(d)).unwrap_or_else(|| String::from("/disk"));
-    if let Err(e) = load_references(&mut interp, &image, &dir, 0) {
-        sys::print(&format!("[clr] {}: {}
-", name, e));
-        sys::exit(6);
-    }
-    let id = match interp.loader.load_image(image) {
+    // The program after the libraries it references (a TypeRef binds only to a
+    // type the loader already has): beside it, or /disk (`DiskFiles`).
+    let id = match interp.loader.load_program(&path) {
         Ok(id) => id,
         Err(e) => {
-            sys::print(&format!("[clr] {}: load failed: {}\n", name, e));
+            sys::print(&format!("[clr] {}: load failed: {}\n", path, e));
             sys::exit(5);
         }
     };
+    let name = interp.loader.assembly(id).name.clone();
     sys::print(&format!(
         "[clr] RustCLR managed runtime: {} loaded ({} types, {} methods, {} native bindings)\n",
         name,
@@ -372,7 +362,9 @@ extern "C" fn clr_main() -> ! {
     // and the profiler keep everything interpreted.
     let jit_on = dap_port.is_none() && prof_top.is_none() && jit::install(&mut interp, jit_choice);
     if let Some(port) = dap_port {
-        let mut assemblies = LOADED.lock().map(|l| l.clone()).unwrap_or_default();
+        // the program last: a breakpoint is looked for in it first
+        let mut assemblies: Vec<(rustclr_core::AssemblyId, String)> =
+            interp.loader.assemblies().filter(|a| a.id != id).filter_map(|a| a.location.clone().map(|file| (a.id, file))).collect();
         assemblies.push((id, path.clone()));
         if let Some(adapter) = dapserver::open(&mut interp, port, &assemblies) {
             // every thread the program starts is debugged too
@@ -422,10 +414,6 @@ extern "C" fn clr_main() -> ! {
     sys::exit(code)
 }
 
-/// The libraries `load_references` loaded and where from (for their PDBs).
-static LOADED: rustclr_thread::sync::Mutex<Vec<(rustclr_core::AssemblyId, String)>> = rustclr_thread::sync::Mutex::new(Vec::new());
-
-/// The 8.3 file a referenced assembly lives in on /disk.
 /// `/disk/ASMMAP.TXT`: `Assembly.Name=PATH` lines (PATH relative to /disk),
 /// for libraries whose names do not fit FAT's 8.3 -- every Avalonia assembly
 /// starts with the same eight letters. Read once.
@@ -451,10 +439,34 @@ fn mapped_library(name: &str) -> Option<String> {
     map.as_ref()?.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, p)| format!("/disk/{}", p))
 }
 
-fn library_file(dir: &str, name: &str) -> String {
-    if let Some(mapped) = mapped_library(name) {
-        return mapped;
+/// Where a program's libraries are, for the loader (`Loader::load_program`):
+/// beside it, else on /disk, where the system libraries live -- an app built
+/// into a project folder references /disk/BZAPP.DLL.
+struct DiskFiles;
+
+impl rustclr_core::files::ProgramFiles for DiskFiles {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        fshost::read(path)
     }
+    fn is_file(&self, path: &str) -> bool {
+        matches!(fshost::stat(path), Some((_, false)))
+    }
+    fn find(&self, folder: &str, name: &str) -> Option<String> {
+        let mapped = mapped_library(name).filter(|file| self.is_file(file));
+        mapped.or_else(|| [folder, "/disk"].iter().map(|dir| library_file(dir, name)).find(|file| self.is_file(file)))
+    }
+    // A System.* / Microsoft.* name ASMMAP.TXT lists is a library on /disk,
+    // not the framework: Roslyn (Microsoft.CodeAnalysis*) and the
+    // System.Reflection.Metadata it reads metadata with.
+    fn is_library(&self, name: &str) -> bool {
+        mapped_library(name).is_some()
+    }
+    fn missing(&self, referrer: &str, name: &str) {
+        sys::print(&format!("[clr] {} references '{}', which is neither beside it nor in /disk\n", referrer, name));
+    }
+}
+
+fn library_file(dir: &str, name: &str) -> String {
     // the assembly under its own name (FAT has long names since 2026-12-15,
     // and the other filesystems always had them): `Newtonsoft.Json.dll`
     let long = format!("{}/{}.dll", dir, name);
@@ -469,77 +481,6 @@ fn library_file(dir: &str, name: &str) -> String {
         }
         _ => format!("{}/{}.DLL", dir, name.chars().take(8).collect::<String>().to_uppercase()),
     }
-}
-
-/// Load every assembly `image` references that is not part of the framework
-/// (System.*, Microsoft.*, netstandard, mscorlib -- RustBCL implements those,
-/// but for a package that only has such a name) and is not loaded yet,
-/// depth-first, so a library's own references come before it.
-fn load_references(interp: &mut Interpreter, image: &Image, dir: &str, depth: u32) -> Result<(), String> {
-    if depth > 8 {
-        return Err(String::from("assembly references nest too deep"));
-    }
-    let md = image.metadata();
-    let mut names = Vec::new();
-    for row in 1..=md.row_count(TableId::AssemblyRef) {
-        if let Ok(r) = md.assembly_ref(row) {
-            names.push(String::from(r.name));
-        }
-    }
-    for name in names {
-        // A System.* / Microsoft.* name ASMMAP.TXT lists is a library on
-        // /disk, not the framework: Roslyn (Microsoft.CodeAnalysis*) and the
-        // System.Reflection.Metadata it reads metadata with.
-        let framework = (name.starts_with("System") || name.starts_with("Microsoft") || name == "netstandard" || name == "mscorlib")
-            && mapped_library(&name).is_none();
-        // SkiaSharp (and System.Drawing.Common) are RustBCL's own: the loader
-        // claimed the names, so a package DLL beside the app is not loaded.
-        if interp.loader.supplies_assembly(&name) || interp.loader.find_assembly(&name).is_some() {
-            continue;
-        }
-        if framework {
-            // A NuGet package may be named like the framework
-            // (Microsoft.Extensions.Logging.Abstractions.dll). It is loaded
-            // when it stands beside the app, unless what it holds is RustBCL's.
-            let file = format!("{}/{}.dll", dir, name);
-            let Some(lib) = sys::read_file(&file).and_then(|b| Image::from_bytes(b).ok()) else { continue };
-            if !interp.loader.defines_known_types(&lib) {
-                interp.loader.note_package_assembly(&name);
-                load_library(interp, lib, file, dir, depth)?;
-            }
-            continue;
-        }
-        // next to the app first, then /disk (where the system libraries live:
-        // an app built into a project folder references /disk/BZAPP.DLL)
-        let mut file = library_file(dir, &name);
-        let mut bytes = sys::read_file(&file);
-        if bytes.is_none() && dir != "/disk" {
-            let shared = library_file("/disk", &name);
-            if let Some(b) = sys::read_file(&shared) {
-                file = shared;
-                bytes = Some(b);
-            }
-        }
-        let Some(bytes) = bytes else {
-            return Err(format!("references '{}', not found as {} (nor in /disk)", name, file));
-        };
-        let lib = Image::from_bytes(bytes).map_err(|e| format!("{}: not a .NET assembly ({})", file, e))?;
-        if mapped_library(&name).is_some() {
-            interp.loader.note_package_assembly(&name);
-        }
-        load_library(interp, lib, file, dir, depth)?;
-    }
-    Ok(())
-}
-
-/// Load an assembly after the ones it references.
-fn load_library(interp: &mut Interpreter, lib: Image, file: String, dir: &str, depth: u32) -> Result<(), String> {
-    load_references(interp, &lib, dir, depth + 1)?;
-    let lib_id = interp.loader.load_image(lib).map_err(|e| format!("{}: load failed: {}", file, e))?;
-    if let Ok(mut l) = LOADED.lock() {
-        l.push((lib_id, file));
-    }
-    Ok(())
 }
 
 #[panic_handler]

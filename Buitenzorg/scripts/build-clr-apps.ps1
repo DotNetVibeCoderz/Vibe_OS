@@ -59,7 +59,7 @@ if (Test-Path $csOut) {
     Copy-Item (Join-Path $csOut "Microsoft.CodeAnalysis.dll") (Join-Path $rz "MCA.DLL") -Force
     Copy-Item (Join-Path $csOut "Microsoft.CodeAnalysis.CSharp.dll") (Join-Path $rz "MCACS.DLL") -Force
     $nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE ".nuget\packages" }
-    Copy-Item (Join-Path $nuget "system.reflection.metadata\9.0.0\lib\net9.0\System.Reflection.Metadata.dll") (Join-Path $rz "SRM.DLL") -Force
+    Copy-Item (Join-Path $nuget "system.reflection.metadata\10.0.1\lib\net10.0\System.Reflection.Metadata.dll") (Join-Path $rz "SRM.DLL") -Force
     $map += "Microsoft.CodeAnalysis=ROSLYN/MCA.DLL"
     $map += "Microsoft.CodeAnalysis.CSharp=ROSLYN/MCACS.DLL"
     $map += "System.Reflection.Metadata=ROSLYN/SRM.DLL"

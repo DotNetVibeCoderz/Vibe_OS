@@ -104,7 +104,7 @@ public static class Program
         Remove(temp);
 
         Console.WriteLine("Csc: " + _checks + " checks, " + _failed + " failed (" + sw.ElapsedMilliseconds + " ms)");
-        if (_failed == 0) Console.WriteLine("MILESTONE: CSC OK (Roslyn 4.12, " + sw.ElapsedMilliseconds + " ms)");
+        if (_failed == 0) Console.WriteLine("MILESTONE: CSC OK (Roslyn " + typeof(Microsoft.CodeAnalysis.Compilation).Assembly.GetName().Version.ToString(2) + ", " + sw.ElapsedMilliseconds + " ms)");
         return _failed == 0 ? 0 : 1;
     }
 
@@ -128,15 +128,18 @@ public static class Program
             && Moniker.Best(new[] { ".NETFramework4.6.1", "" }) == ".NETFramework4.6.1" && Moniker.Short(".NETFramework4.6.1") == "net461");
         var x = Xml.Parse("\uFEFF<?xml version=\"1.0\"?><!-- a --><r:a q='1 &lt; 2'><b/>\n<c>x &amp; <![CDATA[<y>]]>&#65;</c></r:a>");
         Check("XML", x.Name == "a" && x["q"] == "1 < 2" && x.Children.Count == 2 && x.Child("c").Text == "x & <y>A");
-        Check("files a pattern finds keep their spelling", Project.Written("RAIN.TXT", "*.txt", true) == "rain.txt" && Project.Written("RAIN.TXT", "*.TXT", true) == "RAIN.TXT"
-            && Project.Written("RAIN.TXT", "*.txt", false) == "RAIN.TXT" && Project.Written("Long name.TXT", "*.txt", true) == "Long name.TXT"
-            && Project.Written("DATA", "data", false) == "data" && Project.Written("README-FIRST.TXT", "*.txt", true) == "README-FIRST.TXT");
+        Check("files a pattern finds keep their spelling", Evaluation.Written("RAIN.TXT", "*.txt", true) == "rain.txt" && Evaluation.Written("RAIN.TXT", "*.TXT", true) == "RAIN.TXT"
+            && Evaluation.Written("RAIN.TXT", "*.txt", false) == "RAIN.TXT" && Evaluation.Written("Long name.TXT", "*.txt", true) == "Long name.TXT"
+            && Evaluation.Written("DATA", "data", false) == "data" && Evaluation.Written("README-FIRST.TXT", "*.txt", true) == "README-FIRST.TXT");
         var names = new HashSet<string>();
         Framework.Names("using System.Xml.Linq; class A { object b = new XElement(\"a\"); int n = \"x\".AsSpan().Length; }", names);
         var refs = Framework.For(names, Array.Empty<Reference>()).Select(r => r.Name).ToList();
         Check("references by name", refs.Contains("System.Xml.XDocument") && refs.Contains("System.Xml.ReaderWriter") && refs.Contains("System.Memory")
             && refs.Contains("System.Runtime") && refs.Count < 40, string.Join(" ", refs));
     }
+
+    /// <summary>Roslyn as a reference: the DLL this program runs with.</summary>
+    static Reference Roslyn(string name, Type of) => new() { Name = name, Path = of.Assembly.Location, Image = File.ReadAllBytes(of.Assembly.Location) };
 
     static void Write(string file, string text)
     {
@@ -176,6 +179,22 @@ public static class Program
         bed.Add("bed.cs", "namespace Bed; public static class Soil { public static string Grow() => Seed.Kind.Name + \" grows\"; }");
         bed.Libraries.Add(new Reference { Name = "Seed", Path = "Seed.dll", Image = seed2 });
         var made = Compiler.Compile(bed);
+        // a source generator, the way packages bring one
+        var maker = new Job { Name = "Maker", Library = true };
+        maker.Add("maker.cs", """
+            using Microsoft.CodeAnalysis;
+            [Generator]
+            public sealed class Maker : ISourceGenerator
+            {
+                public void Initialize(GeneratorInitializationContext context) { }
+                public void Execute(GeneratorExecutionContext context) => context.AddSource("made.g.cs", "static class Made { public const string By = \"generated for " + context.Compilation.AssemblyName + "\"; }");
+            }
+            """);
+        maker.Libraries.Add(Roslyn("Microsoft.CodeAnalysis", typeof(Microsoft.CodeAnalysis.Compilation)));
+        var generator = Compiler.Compile(maker);
+        Console.WriteLine("    a generator: " + generator.Milliseconds + " ms");
+        if (!generator.Success) throw new InvalidOperationException(string.Join(" / ", generator.Errors));
+        Pack(feed, "Maker", "1.0.0", "", ("analyzers/dotnet/cs/Maker.dll", generator.Image));
         Pack(feed, "Bed", "1.5.0", "<group targetFramework=\".NETStandard2.0\"><dependency id=\"Seed\" version=\"2.0.0\" /></group><group targetFramework=\"net462\"><dependency id=\"Nothing\" version=\"9.0.0\" /></group>",
             ("lib/netstandard2.0/Bed.dll", made.Image ?? new byte[0]));
 
@@ -198,14 +217,27 @@ public static class Program
               <ItemGroup>
                 <PackageReference Include="Bed" Version="1.*" />
                 <PackageReference Include="System.Text.Json" Version="8.0.0" />
+                <PackageReference Include="Maker" Version="1.0.0" PrivateAssets="all" />
                 <ProjectReference Include="..\Tools\Tools.csproj" />
                 <EmbeddedResource Include="data/*.txt" />
+                <Bed Include="mango;salak" Width="3" /><Bed Include="durian" Width="9" />
                 <None Include="notes.txt" CopyToOutputDirectory="PreserveNewest" />
                 <Compile Remove="old/**" />
                 <Using Include="Tools" />
               </ItemGroup>
+              <Target Name="Label" BeforeTargets="CoreCompile">
+                <ItemGroup><Wide Include="@(Bed)" Condition="'%(Width)' &gt; '5'" /></ItemGroup>
+                <WriteLinesToFile File="$(IntermediateOutputPath)Label.cs" Overwrite="true"
+                  Lines="static class Label { public const string Text = &quot;@(Wide) of @(Bed->Count()), @(Bed->'%(Identity):%(Width)', '+')&quot;%3B }" />
+                <ItemGroup><Compile Include="$(IntermediateOutputPath)Label.cs" /></ItemGroup>
+              </Target>
+              <Target Name="Told" DependsOnTargets="First" AfterTargets="Build"><Message Importance="high" Text="told $([System.IO.Path]::GetFileName('$(TargetPath)')) $([System.IO.File]::Exists('$(TargetPath)'))" /></Target>
+              <Target Name="First" Condition="'$(Water)' == 'rain'"><Message Importance="high" Text="first $([MSBuild]::Add(20, 3))" /></Target>
             </Project>
             """);
+        string Words(string hello) => "<root><resheader name=\"resmimetype\"><value>text/microsoft-resx</value></resheader><data name=\"Hello\" xml:space=\"preserve\"><value>" + hello + "</value></data></root>";
+        Write(at + "/lib/Garden/Words.resx", Words("good morning"));
+        Write(at + "/lib/Garden/Words.id.resx", Words("selamat pagi"));
         Write(at + "/lib/Garden/old/Old.cs", "this is not C#");
         Write(at + "/lib/Garden/bin/Skip.cs", "nor is this");
         Write(at + "/lib/Garden/data/rain.txt", "42 mm");
@@ -215,6 +247,12 @@ public static class Program
             public static class Report
             {
                 public static string? Text;
+                public static string More()
+                {
+                    var words = new System.Resources.ResourceManager("Garden.Words", typeof(Report).Assembly);
+                    string Say(string culture) => words.GetString("Hello", new System.Globalization.CultureInfo(culture))!;
+                    return Label.Text + "|" + Say("en") + "|" + Say("id-ID") + "|" + Made.By;
+                }
                 public static string Make()
                 {
                     using var r = new StreamReader(typeof(Report).Assembly.GetManifestResourceStream("Garden.data.rain.txt")!);
@@ -226,7 +264,7 @@ public static class Program
                 }
             }
             """);
-        Write(at + "/lib/Garden/Program.cs", "Report.Text = Report.Make() + \"|\" + args.Length;\nConsole.WriteLine(Report.Text);\nreturn args.Length;\n");
+        Write(at + "/lib/Garden/Program.cs", "Report.Text = Report.Make() + \"|\" + args.Length + \"\\n\" + Report.More();\nConsole.WriteLine(Report.Text);\nreturn args.Length;\n");
 
         var said = new List<string>();
         var options = new BuildOptions { Cache = at + "/packages", Say = said.Add };
@@ -239,8 +277,12 @@ public static class Program
             && File.ReadAllText(bin + "/notes.txt") == "copied", string.Join(" ", built.With));
         Check("a dependency's version wins over none, the best framework is taken", File.ReadAllBytes(bin + "/Seed.dll").AsSpan().SequenceEqual(seed2) && !Directory.Exists(at + "/packages/seed/1.0.0"));
         int code = Runner.Run(built, new[] { "a", "b" });
-        string text = Assembly.LoadFrom(built.Output).GetType("Report")?.GetField("Text")?.GetValue(null) as string;
-        Check("the project runs", code == 2 && text == "seed 2 grows|50|12|42 mm|rain|1,3|2", code + " " + text);
+        string[] text = ((Assembly.LoadFrom(built.Output).GetType("Report")?.GetField("Text")?.GetValue(null) as string ?? "") + "\n").Split('\n');
+        string[] more = (text[1] + "|||").Split('|');
+        Check("the project runs", code == 2 && text[0] == "seed 2 grows|50|12|42 mm|rain|1,3|2", code + " " + text[0]);
+        Check("its targets run, in MSBuild's order", more[0] == "durian of 3, mango:3+salak:3+durian:9" && string.Join(" ", said.Where(s => s.StartsWith("first ") || s.StartsWith("told "))) == "first 23 told Garden.dll True", more[0] + " / " + string.Join(" / ", said));
+        Check(".resx, and a satellite assembly for a language", more[1] == "good morning" && more[2] == "selamat pagi" && File.Exists(bin + "/id/Garden.resources.dll"), more[1] + " " + more[2]);
+        Check("a source generator out of a package", more[3] == "generated for Garden", more[3]);
         said.Clear();
         new Builder(options).Build(at + "/lib/Garden/Garden.csproj");
         Check("nothing to do the second time", said.Count(s => s.EndsWith("sudah terbaru", StringComparison.Ordinal)) == 2, string.Join(" / ", said));
@@ -250,9 +292,27 @@ public static class Program
         string why = "";
         try { new PackageStore(at + "/packages", new[] { feed }, said.Add).Restore(new[] { ("Missing", "1.0.0") }); } catch (IOException e) { why = e.Message; }
         Check("a package that is not there", why.Contains("Missing 1.0.0"), why);
+        Web(at + "/web");
         why = "";
-        Write(at + "/web/web.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\" />");
-        try { new Builder(options).Build(at + "/web/web.csproj"); } catch (FormatException e) { why = e.Message; }
-        Check("a project it cannot build says why", why.Contains("Microsoft.NET.Sdk.Web"), why);
+        Write(at + "/wasm/wasm.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.BlazorWebAssembly\" />");
+        try { new Builder(options).Build(at + "/wasm/wasm.csproj"); } catch (FormatException e) { why = e.Message; }
+        Check("a project it cannot build says why", why.Contains("Microsoft.NET.Sdk.BlazorWebAssembly"), why);
+    }
+
+    /// <summary>The Web SDK as far as it goes without ASP.NET Core's own packages.</summary>
+    static void Web(string at)
+    {
+        Write(at + "/site.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\"><PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>");
+        foreach (var f in new[] { "Program.cs", "appsettings.json", "wwwroot/app.css", "Pages/Home.razor", "Pages/Home.razor.css", "obj/skip.razor" }) Write(at + "/" + f, "");
+        var p = new Project(at + "/site.csproj", Array.Empty<KeyValuePair<string, string>>());
+        string Of(string item) => string.Join(" ", p.E.Of(item).Select(i => i.Plain.Replace('\\', '/')).OrderBy(s => s, StringComparer.Ordinal));
+        var words = new Dictionary<string, string>();
+        Evaluation.Collect("@using Site.Components.Layout\n<link href=\"/Print.css\" />", words);
+        Check("names a short-name file system forgot", Evaluation.Spell("PAGES", words, false) == "Pages" && Evaluation.Spell("LAYOUT", words, true) == "Layout" && Evaluation.Spell("PRINT.CSS", words, true) == "Print.css"
+            && Evaluation.Spell("APP.CSS", words, true) == "app.css" && Evaluation.Spell("COMPONENTS", words, false) == "COMPONENTS" && Evaluation.Spell("2026", words, false) == "2026");
+        Check("the Web SDK's items", p.Web && p.Razor && p.AspNetCore && !p.Library && Of("ScopedCssInput") == "Pages/Home.razor.css"
+            && Of("Content") == "Pages/Home.razor appsettings.json wwwroot/app.css" && Of("Using").Contains("Microsoft.AspNetCore.Builder"), Of("ScopedCssInput") + " / " + Of("Content") + " / " + Of("Using"));
+        string css = ScopedCss.Rewrite("home.css", ".a > b:hover, h1::before { color: red }\n@media print { p { top: 0 } }\n::deep .x, .y ::deep i { left: 0 }", "b-x");
+        Check("CSS of one component", css == ".a > b:hover[b-x], h1[b-x]::before { color: red }\n@media print { p[b-x] { top: 0 } }\n[b-x] .x, .y[b-x]  i { left: 0 }", css);
     }
 }

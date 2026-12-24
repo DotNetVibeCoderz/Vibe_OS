@@ -1,45 +1,30 @@
 using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace MCsc;
 
-/// <summary>A .csproj, evaluated: what of MSBuild an SDK-style project
-/// normally uses. Properties with `$(...)`, conditions, `Import`,
-/// Directory.Build.props/.targets, Directory.Packages.props, and the items
-/// Compile, EmbeddedResource, PackageReference, ProjectReference, Reference,
-/// Using and Content/None that are copied. Targets and tasks are not
-/// run.</summary>
+/// <summary>An SDK-style .csproj: the evaluation of the file and all it
+/// imports, with what the .NET SDK itself puts before and after it (default
+/// properties and items, the names of its targets). Builder.cs gives those
+/// targets their work.</summary>
 public sealed class Project
 {
-    public readonly string File, Folder;
-    public readonly List<string> Sources = new();
-    public readonly List<(string Id, string Version)> Packages = new();
-    public readonly List<string> Projects = new();
-    /// <summary>DLLs named with a path, and names without one.</summary>
-    public readonly List<string> References = new();
-    public readonly List<(string Path, string Name)> Resources = new();
-    public readonly List<(string Path, string To)> Copied = new();
-    public readonly List<string> Notes = new();
-    /// <summary>`Using` items as written in C#: "System.Linq", "static X.Y", "A = X.Y".</summary>
-    public readonly List<string> Usings = new();
-
-    readonly Dictionary<string, string> _properties = new(StringComparer.OrdinalIgnoreCase);
-    readonly HashSet<string> _global = new(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<string, string> _central = new(StringComparer.OrdinalIgnoreCase);
+    public readonly Evaluation E;
+    /// <summary>Microsoft.NET.Sdk, or one with more in it.</summary>
+    public readonly bool Web, Razor, Worker;
+    readonly List<Package> _packages;
     readonly List<string> _feeds = new();
 
-    public string this[string property] => _properties.TryGetValue(property, out var v) ? v : "";
-    bool Is(string property, bool otherwise = false) => this[property].Length == 0 ? otherwise : IsTrue(this[property]);
-    static bool IsTrue(string v) => v.Equals("true", StringComparison.OrdinalIgnoreCase) || v.Equals("enable", StringComparison.OrdinalIgnoreCase);
+    public string File => E.File;
+    public string Folder => E.Folder;
+    public string this[string property] => E.Plain(property);
 
     public string AssemblyName => this["AssemblyName"];
     public bool Library => !this["OutputType"].Equals("Exe", StringComparison.OrdinalIgnoreCase) && !this["OutputType"].Equals("WinExe", StringComparison.OrdinalIgnoreCase);
-    public bool Unsafe => Is("AllowUnsafeBlocks");
-    public bool Checked => Is("CheckForOverflowUnderflow");
-    public bool Optimize => Is("Optimize", !this["Configuration"].Equals("Debug", StringComparison.OrdinalIgnoreCase));
-    public bool Symbols => !this["DebugType"].Equals("none", StringComparison.OrdinalIgnoreCase);
-    public bool WarningsAreErrors => Is("TreatWarningsAsErrors");
     public IEnumerable<string> PackageSources => _feeds;
-    public string OutputFolder => Folder + "/bin";
+    public string OutputFolder => E.FullOf(E["OutDir"]).TrimEnd('/');
+    public string ObjectFolder => E.FullOf(E["IntermediateOutputPath"]).TrimEnd('/');
     public string Output => OutputFolder + "/" + AssemblyName + ".dll";
 
     /// <summary>The only .csproj of a folder; null when there is none.</summary>
@@ -55,336 +40,411 @@ public sealed class Project
         return found;
     }
 
-    public Project(string file, IEnumerable<KeyValuePair<string, string>> properties)
+    static readonly string[] Sdks = { "Microsoft.NET.Sdk", "Microsoft.NET.Sdk.Web", "Microsoft.NET.Sdk.Razor", "Microsoft.NET.Sdk.Worker" };
+
+    /// <param name="packages">Once they are restored: their .props and .targets are part of the project.</param>
+    public Project(string file, IEnumerable<KeyValuePair<string, string>> properties, List<Package> packages = null)
     {
-        File = Full(file);
-        Folder = Parent(File);
-        foreach (var p in properties) { _properties[p.Key] = p.Value; _global.Add(p.Key); }
-        Default("Configuration", "Release");
-        Default("Platform", "AnyCPU");
-        _properties["MSBuildProjectFile"] = Path.GetFileName(File);
-        _properties["MSBuildProjectName"] = Path.GetFileNameWithoutExtension(File);
-        _properties["MSBuildProjectFullPath"] = File;
-        _properties["MSBuildProjectDirectory"] = Folder;
-        _properties["TargetFrameworkIdentifier"] = ".NETCoreApp";
-        _properties["NETCoreSdkVersion"] = "10.0.100";
+        E = new Evaluation(file, properties);
+        _packages = packages ?? new List<Package>();
+        var root = E.Read(File);
+        var sdks = Evaluation.List(root["Sdk"] ?? "");
+        foreach (var c in root.Children) if (c.Name is "Sdk" && c["Name"] is string n) sdks.Add(n);
+        bool written = sdks.Count == 0; // the project imports Sdk.props and Sdk.targets itself
+        if (written) foreach (var c in root.Children) if (c.Name == "Import" && c["Sdk"] is string s && !sdks.Contains(s)) sdks.Add(s);
+        if (sdks.Count == 0) throw new FormatException(File + ": bukan proyek bergaya SDK (<Project Sdk=\"Microsoft.NET.Sdk\">)");
+        foreach (var s in sdks)
+        {
+            string name = s.Split('/')[0];
+            if (!Sdks.Contains(name, StringComparer.OrdinalIgnoreCase)) throw new FormatException(File + ": Sdk \"" + name + "\" tidak didukung csc (yang ada: " + string.Join(", ", Sdks) + ")");
+            Web |= name.EndsWith(".Web", StringComparison.OrdinalIgnoreCase);
+            Razor |= Web || name.EndsWith(".Razor", StringComparison.OrdinalIgnoreCase);
+            Worker |= name.EndsWith(".Worker", StringComparison.OrdinalIgnoreCase);
+        }
 
-        var root = Read(File);
-        string sdk = root["Sdk"] ?? "";
-        if (sdk.Length == 0) foreach (var c in root.Children) if (c.Name == "Sdk") sdk = c["Name"] ?? "";
-        if (sdk.Length == 0) throw new FormatException(File + ": bukan proyek bergaya SDK (<Project Sdk=\"Microsoft.NET.Sdk\">)");
-        if (!sdk.StartsWith("Microsoft.NET.Sdk", StringComparison.OrdinalIgnoreCase) || sdk.StartsWith("Microsoft.NET.Sdk.", StringComparison.OrdinalIgnoreCase))
-            throw new FormatException(File + ": Sdk \"" + sdk + "\" tidak didukung csc (hanya Microsoft.NET.Sdk)");
-
-        // the order of the SDK: props, the project, targets; properties of
-        // all of them first, then their items
-        _read[File] = root;
-        var files = new[] { Above("Directory.Build.props"), Above("Directory.Packages.props"), File, Above("Directory.Build.targets") };
-        foreach (var f in files) if (f != null) Properties(f, 0);
-        Defaults();
-        if (Is("EnableDefaultItems", true) && Is("EnableDefaultCompileItems", true)) Sources.AddRange(Glob("**/*.cs", true));
-        if (Is("EnableDefaultItems", true) && Is("EnableDefaultEmbeddedResourceItems", true))
-            foreach (var f in Glob("**/*.resx", true)) Notes.Add(f + ": .resx tidak dikompilasi oleh csc");
-        foreach (var f in files) if (f != null) Items(f, 0);
-        for (int i = 0; i < Packages.Count; i++)
-            if (Packages[i].Version.Length == 0 && _central.TryGetValue(Packages[i].Id, out var v)) Packages[i] = (Packages[i].Id, v);
-        foreach (var p in Packages)
-            if (p.Version.Length == 0 && !PackageStore.InFramework(p.Id)) Notes.Add("paket " + p.Id + " tanpa versi: dipakai yang terbaru");
+        if (!written) { Before(); E.Properties(File); After(); }
+        else E.Properties(File, name =>
+        {
+            if (name.Equals("Sdk.props", StringComparison.OrdinalIgnoreCase)) Before();
+            else if (name.Equals("Sdk.targets", StringComparison.OrdinalIgnoreCase)) After();
+            return true;
+        });
+        E.Rest();
         ReadFeeds();
     }
 
-    readonly Dictionary<string, Xml> _read = new();
+    // ---- what the SDK puts around the project ---------------------------------------------------
 
-    Xml Read(string file)
+    /// <summary>Sdk.props.</summary>
+    void Before()
     {
-        if (_read.TryGetValue(file, out var x)) return x;
-        try { return _read[file] = Xml.Parse(System.IO.File.ReadAllText(file)); }
-        catch (FormatException e) { throw new FormatException(file + " " + e.Message); }
+        E.Default("Configuration", "Release");
+        E.Default("Platform", "AnyCPU");
+        E.Default("BaseIntermediateOutputPath", "obj/");
+        E.Default("MSBuildProjectExtensionsPath", Folder + "/obj/");
+        E["NETCoreSdkVersion"] = "10.0.100";
+        E["NETCoreSdkRuntimeIdentifier"] = (Path.DirectorySeparatorChar == '\\' ? "win-" : "linux-musl-") + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+        E["BundledNETCoreAppTargetFrameworkVersion"] = "10.0";
+        E["UsingMicrosoftNETSdk"] = "true";
+        if (Web) E["UsingMicrosoftNETSdkWeb"] = "true";
+        if (Razor) E["UsingMicrosoftNETSdkRazor"] = "true";
+        E["Language"] = "C#";
+        E["DefaultLanguageSourceExtension"] = ".cs";
+        if (E.Is("ImportDirectoryBuildProps", true) && Above(E.Plain("DirectoryBuildPropsPath"), "Directory.Build.props") is string props) { E.Default("DirectoryBuildPropsPath", props); E.Properties(props); }
+        if (E.Is("ImportDirectoryPackagesProps", true) && Above(E.Plain("DirectoryPackagesPropsPath"), "Directory.Packages.props") is string central) { E.Default("DirectoryPackagesPropsPath", central); E.Properties(central); }
+        foreach (var p in _packages) if (p.BuildFile(".props") is string f) E.Properties(f);
+
+        E.Default("BaseOutputPath", "bin/");
+        foreach (var p in new[] { "EnableDefaultItems", "EnableDefaultCompileItems", "EnableDefaultEmbeddedResourceItems", "EnableDefaultNoneItems" }) E.Default(p, "true");
+        if (Razor) foreach (var p in new[] { "EnableDefaultContentItems", "EnableDefaultRazorGenerateItems", "EnableDefaultRazorComponentItems" }) E.Default(p, "true");
+        E.Default("EmbeddedResourceUseDependentUponConvention", "true");
+        E.Default("GenerateAssemblyInfo", "true");
+        E.Default("Deterministic", "true");
+        E.Default("DebugType", "portable");
+        E.Default("NoWarn", "1701;1702");
+        E["DefineConstants"] = (E.Has("DefineConstants") ? E["DefineConstants"] + ";" : "") + "TRACE";
+        E["DefaultItemExcludes"] = "$(BaseOutputPath)/**;$(BaseIntermediateOutputPath)/**;**/*.user;**/*.*proj;**/*.sln;**/*.slnx;**/*.vssscc" + (E.Has("DefaultItemExcludes") ? ";" + E["DefaultItemExcludes"] : "");
+        if (Web || Worker) { E.Default("OutputType", "Exe"); E["ServerGarbageCollection"] = "true"; }
+        E.ItemsHere(DefaultItems);
     }
 
-    /// <summary>The file an `Import` names, or null.</summary>
-    string Imported(Xml import, string path, int depth)
+    static readonly string[] CommonUsings = { "System", "System.Collections.Generic", "System.IO", "System.Linq", "System.Net.Http", "System.Threading", "System.Threading.Tasks" };
+    static readonly string[] WebUsings =
     {
-        if (!Condition(import["Condition"])) return null;
-        string at = Resolve(Expand(import["Project"] ?? ""), Parent(path));
-        if (depth > 16) throw new FormatException(path + ": Import bertingkat terlalu dalam");
-        if (System.IO.File.Exists(at)) return at;
-        Note(path + ": " + at + " tidak ada, dilewati");
-        return null;
-    }
+        "System.Net.Http.Json", "Microsoft.AspNetCore.Builder", "Microsoft.AspNetCore.Hosting", "Microsoft.AspNetCore.Http", "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.Configuration", "Microsoft.Extensions.DependencyInjection", "Microsoft.Extensions.Hosting", "Microsoft.Extensions.Logging",
+    };
 
-    static string Full(string p) => Path.GetFullPath(p).Replace('\\', '/');
-    static string Parent(string p) { int s = p.LastIndexOf('/'); return s <= 0 ? "/" : p.Substring(0, s); }
-    void Default(string name, string value) { if (!_properties.ContainsKey(name)) _properties[name] = value; }
-
-    /// <summary>The nearest file of this name in the project's folder or above.</summary>
-    string Above(string name)
+    void DefaultItems()
     {
-        for (string d = Folder; ; d = Parent(d))
+        void Item(string type, params (string, string)[] a) => E.Apply(Xml.Make(type, a), "", Scope.None);
+        if (Evaluation.IsTrue(E["ImplicitUsings"]))
         {
-            string f = (d == "/" ? "" : d) + "/" + name;
-            if (System.IO.File.Exists(f)) return f;
-            if (d == "/" || d.EndsWith(':') || Parent(d) == d) return null;
+            foreach (var n in CommonUsings) Item("Using", ("Include", n));
+            if (Web) foreach (var n in WebUsings) Item("Using", ("Include", n));
+            if (Worker) foreach (var n in WebUsings) if (n.StartsWith("Microsoft.Extensions", StringComparison.Ordinal)) Item("Using", ("Include", n));
         }
-    }
-
-    void Properties(string path, int depth)
-    {
-        _properties["MSBuildThisFileDirectory"] = Parent(path) + "/";
-        foreach (var g in Read(path).Children)
+        if (Web) Item("FrameworkReference", ("Include", "Microsoft.AspNetCore.App"), ("IsImplicitlyDefined", "true"));
+        foreach (var p in new[] { "TargetFramework", "TargetFrameworkIdentifier", "TargetFrameworkVersion", "TargetPlatformMinVersion", "UsingMicrosoftNETSdkWeb", "ProjectTypeGuids", "InvariantGlobalization", "PlatformNeutralAssembly",
+            "EnforceExtendedAnalyzerRules", "_SupportedPlatformList", "RootNamespace", "ProjectDir", "EnableComHosting", "EnableGeneratedComInterfaceComImportInterop" }) Item("CompilerVisibleProperty", ("Include", p));
+        if (Razor)
         {
-            if (g.Name == "Import")
+            Item("CompilerVisibleProperty", ("Include", "RootNamespace"));
+            foreach (var p in new[] { "RazorLangVersion", "SupportLocalizedComponentNames", "GenerateRazorMetadataSourceChecksumAttributes", "MSBuildProjectDirectory", "_RazorSourceGeneratorDebug" }) Item("CompilerVisibleProperty", ("Include", p));
+            foreach (var m in new[] { "TargetPath", "CssScope" }) Item("CompilerVisibleItemMetadata", ("Include", "AdditionalFiles"), ("MetadataName", m));
+        }
+        if (!E.Is("EnableDefaultItems", true)) return;
+        // hidden folders are never the project's; bin and obj need not be looked through to be left out
+        string bin = E.FullOf(E["BaseOutputPath"]).TrimEnd('/'), obj = E.FullOf(E["BaseIntermediateOutputPath"]).TrimEnd('/');
+        E.SkipFolder = d => Path.GetFileName(d).StartsWith('.') || d.Equals(bin, StringComparison.OrdinalIgnoreCase) || d.Equals(obj, StringComparison.OrdinalIgnoreCase) || d.Equals(Folder + "/bin", StringComparison.OrdinalIgnoreCase) || d.Equals(Folder + "/obj", StringComparison.OrdinalIgnoreCase);
+        string not = E.ExpandProperties(E["DefaultItemExcludes"]) + ";" + E.ExpandProperties(E["DefaultItemExcludesInProjectFolder"]);
+        not = not.Replace("//", "/");
+        if (E.Is("EnableDefaultCompileItems", true)) Item("Compile", ("Include", "**/*.cs"), ("Exclude", not));
+        if (E.Is("EnableDefaultEmbeddedResourceItems", true)) Item("EmbeddedResource", ("Include", "**/*.resx"), ("Exclude", not));
+        string content = "";
+        if (Razor && E.Is("EnableDefaultContentItems", true))
+        {
+            Item("Content", ("Include", "**/*.cshtml"), ("Exclude", not));
+            Item("Content", ("Include", "**/*.razor"), ("Exclude", not));
+            // (they go to the output folder's wwwroot with the other static assets)
+            Item("Content", ("Include", "wwwroot/**"), ("Exclude", not));
+            content = ";**/*.cshtml;**/*.razor;**/*.razor.css;**/*.cshtml.css;wwwroot/**";
+            if (Web)
             {
-                if (Imported(g, path, depth) is string at) Properties(at, depth + 1);
-                _properties["MSBuildThisFileDirectory"] = Parent(path) + "/";
-                continue;
+                Item("Content", ("Include", "**/*.config;**/*.json"), ("Exclude", not + ";wwwroot/**"), ("CopyToOutputDirectory", "PreserveNewest"));
+                content += ";**/*.config;**/*.json";
             }
-            if (g.Name != "PropertyGroup" || !Condition(g["Condition"])) continue;
-            foreach (var p in g.Children)
-                if (!_global.Contains(p.Name) && Condition(p["Condition"])) _properties[p.Name] = Expand(p.Text);
         }
+        if (Razor && E.Is("EnableDefaultScopedCssItems", true)) Item("ScopedCssInput", ("Include", "**/*.razor.css;**/*.cshtml.css"), ("Exclude", not));
+        if (E.Is("EnableDefaultNoneItems", true)) Item("None", ("Include", "**/*"), ("Exclude", not + ";**/*.cs;**/*.resx" + content));
+        E.SkipFolder = null;
     }
 
-    void Defaults()
+    /// <summary>The start of Sdk.targets: what is still open after the project.</summary>
+    void After()
     {
         string many = this["TargetFrameworks"];
-        if (this["TargetFramework"].Length == 0 && many.Length > 0) _properties["TargetFramework"] = Moniker.Best(many.Split(';')) ?? many;
+        if (!E.Has("TargetFramework") && many.Length > 0) E["TargetFramework"] = Moniker.Best(many.Split(';').Select(t => t.Trim())) ?? many;
         string target = this["TargetFramework"];
         if (target.Length > 0 && Moniker.Score(target) < 100) throw new FormatException(File + ": TargetFramework \"" + target + "\" tidak bisa dibangun di sini (net10.0 atau lebih lama, tanpa -windows/-android)");
-        Default("AssemblyName", this["MSBuildProjectName"]);
-        Default("RootNamespace", this["MSBuildProjectName"].Replace(' ', '_'));
-        Default("OutputType", "Library");
-        Default("Version", this["VersionPrefix"].Length > 0 ? this["VersionPrefix"] + (this["VersionSuffix"].Length > 0 ? "-" + this["VersionSuffix"] : "") : "1.0.0");
+        if (target.Length == 0) E["TargetFramework"] = target = "net10.0";
+        string kind = Moniker.Short(target), number = kind.TrimStart("abcdefghijklmnopqrstuvwxyz".ToCharArray());
+        bool standard = kind.StartsWith("netstandard", StringComparison.Ordinal);
+        E["TargetFrameworkIdentifier"] = standard ? ".NETStandard" : ".NETCoreApp";
+        E["TargetFrameworkVersion"] = "v" + number;
+        E["_TargetFrameworkVersionWithoutV"] = number;
+        E["TargetFrameworkMoniker"] = this["TargetFrameworkIdentifier"] + ",Version=v" + number;
+
+        E.Default("AssemblyName", E["MSBuildProjectName"]);
+        E.Default("RootNamespace", E["MSBuildProjectName"].Replace(' ', '_'));
+        E.Default("OutputType", "Library");
+        E.Default("VersionPrefix", "1.0.0");
+        E.Default("Version", this["VersionPrefix"] + (E.Has("VersionSuffix") ? "-" + this["VersionSuffix"] : ""));
         foreach (var bad in "\\/:*?\"<>|") if (AssemblyName.IndexOf(bad) >= 0) throw new FormatException(File + ": AssemblyName \"" + AssemblyName + "\" tidak sah");
-        if (IsTrue(this["ImplicitUsings"]))
-            foreach (var n in new[] { "System", "System.Collections.Generic", "System.IO", "System.Linq", "System.Net.Http", "System.Threading", "System.Threading.Tasks" }) Usings.Add(n);
+        E.Default("Optimize", this["Configuration"].Equals("Debug", StringComparison.OrdinalIgnoreCase) ? "false" : "true");
+        E.Default("PackageId", E["AssemblyName"]);
+        if (Razor) E.Default("RazorLangVersion", number);
+        // `bin` itself, not bin/Release/net10.0: there is one framework and one platform here
+        foreach (var (name, value) in new[] { ("OutputPath", E["BaseOutputPath"]), ("IntermediateOutputPath", E["BaseIntermediateOutputPath"]), ("OutDir", null) })
+        {
+            E.Default(name, value ?? E["OutputPath"]);
+            string v = E[name].Replace('\\', '/');
+            E[name] = v.EndsWith('/') ? v : v + "/";
+        }
+        E["TargetName"] = E["AssemblyName"];
+        E["TargetExt"] = ".dll";
+        E["TargetFileName"] = E["TargetName"] + ".dll";
+        E["TargetDir"] = Escaping.Do(OutputFolder + "/");
+        E["TargetPath"] = Escaping.Do(Output);
+        E["ProjectDir"] = Escaping.Do(Folder + "/");
+        E["ProjectPath"] = Escaping.Do(File);
+        E["ProjectName"] = E["MSBuildProjectName"];
+        E["ProjectFileName"] = E["MSBuildProjectFile"];
+        E["ProjectExt"] = E["MSBuildProjectExtension"];
+        E["ConfigurationName"] = E["Configuration"];
+        E["PlatformName"] = E["Platform"];
+        E.Default("RunPostBuildEvent", "OnBuildSuccess");
+        E["PublishDir"] = E.Has("PublishDir") ? E["PublishDir"] : E["OutputPath"] + "publish/";
+
+        // the lists projects add to
+        foreach (var (name, value) in Lists) E[name] = E.Has(name) && name is "CoreBuildDependsOn" ? value + ";" + E[name] : value;
+        E.ItemsHere(() => { foreach (var t in Own()) E.Add(t); });
+        foreach (var p in _packages) if (p.BuildFile(".targets") is string f) E.Properties(f);
+        if (E.Is("ImportDirectoryBuildTargets", true) && Above(E.Plain("DirectoryBuildTargetsPath"), "Directory.Build.targets") is string last) { E.Default("DirectoryBuildTargetsPath", last); E.Properties(last); }
     }
 
-    /// <summary>What the compiler defines for the project.</summary>
-    public List<string> Constants()
+    string Above(string given, string name) => given.Length > 0 ? System.IO.File.Exists(given) ? Evaluation.Full(given) : null : Evaluation.Above(name, Folder);
+
+    /// <summary>The SDK's `...DependsOn` properties, for the targets there are here.</summary>
+    static readonly (string, string)[] Lists =
     {
-        var list = new List<string> { "TRACE", this["Configuration"].ToUpperInvariant(), "NET", "NETCOREAPP", "NET10_0" };
-        for (int v = 5; v <= 10; v++) list.Add("NET" + v + "_0_OR_GREATER");
-        foreach (var c in this["DefineConstants"].Split(';', ',')) if (c.Trim().Length > 0) list.Add(c.Trim());
+        ("BuildDependsOn", "BeforeBuild;CoreBuild;AfterBuild"),
+        ("CoreBuildDependsOn", "BuildOnlySettings;PrepareForBuild;PreBuildEvent;ResolveReferences;PrepareResources;Compile;CreateSatelliteAssemblies;GetTargetPath;PrepareForRun;IncrementalClean;PostBuildEvent"),
+        ("ResolveReferencesDependsOn", "BeforeResolveReferences;ResolveProjectReferences;ResolvePackageAssets;ResolveAssemblyReferences;AfterResolveReferences"),
+        ("ResolveAssemblyReferencesDependsOn", "ResolveProjectReferences;ResolvePackageAssets;ResolveFrameworkReferences"),
+        ("PrepareResourcesDependsOn", "PrepareResourceNames;ResGen"),
+        ("PrepareResourceNamesDependsOn", "AssignTargetPaths;SplitResourcesByCulture;CreateManifestResourceNames"),
+        ("ResGenDependsOn", "ResolveAssemblyReferences;BeforeResGen;CoreResGen;AfterResGen"),
+        ("CompileDependsOn", "ResolveReferences;PrepareResources;BeforeCompile;CoreCompile;AfterCompile"),
+        ("CoreCompileDependsOn", "_PrepareRazorSourceGenerators;GenerateAssemblyInfo;GenerateGlobalUsings;GenerateMSBuildEditorConfigFile"),
+        ("PrepareForRunDependsOn", "CopyFilesToOutputDirectory"),
+        ("CopyFilesToOutputDirectoryDependsOn", "GetCopyToOutputDirectoryItems;_CopyFilesMarkedCopyLocal;GenerateStaticWebAssetsManifest;_CopySourceItemsToOutputDirectory"),
+        ("CleanDependsOn", "BeforeClean;CoreClean;AfterClean"),
+        ("RebuildDependsOn", "BeforeRebuild;Clean;Build;AfterRebuild"),
+        ("TargetsTriggeredByCompilation", ""),
+    };
+
+    /// <summary>The names of the SDK's targets, in their order; the builder
+    /// fills in what some of them do.</summary>
+    IEnumerable<Target> Own()
+    {
+        Target T(string name, string on = "") => new() { Name = name, File = File, DependsOn = on };
+        foreach (var n in new[] { "BeforeBuild", "AfterBuild", "BeforeRebuild", "AfterRebuild", "BeforeClean", "AfterClean", "BeforeResolveReferences", "AfterResolveReferences", "BeforeResGen", "AfterResGen",
+            "BeforeCompile", "AfterCompile", "BuildOnlySettings", "Restore", "AssignTargetPaths", "SplitResourcesByCulture", "CoreGenerateAssemblyInfo", "GenerateTargetFrameworkMonikerAttribute", "IncrementalClean", "ResolveFrameworkReferences",
+            "ProcessFrameworkReferences", "GetCopyToOutputDirectoryItems", "BeforePublish", "AfterPublish", "CoreResGen", "AddImplicitDefineConstants" }) yield return T(n);
+        yield return T("PrepareForBuild");
+        yield return T("PreBuildEvent");
+        yield return T("PostBuildEvent");
+        yield return T("ResolveProjectReferences");
+        yield return T("ResolvePackageAssets");
+        yield return T("ResolveAssemblyReferences", "$(ResolveAssemblyReferencesDependsOn)");
+        yield return T("ResolveReferences", "$(ResolveReferencesDependsOn)");
+        yield return T("CreateManifestResourceNames");
+        yield return T("PrepareResourceNames", "$(PrepareResourceNamesDependsOn)");
+        yield return T("ResGen", "$(ResGenDependsOn)");
+        yield return T("PrepareResources", "$(PrepareResourcesDependsOn)");
+        yield return T("GenerateAssemblyInfo", "CoreGenerateAssemblyInfo;GenerateTargetFrameworkMonikerAttribute");
+        yield return T("GenerateGlobalUsings");
+        yield return T("_PrepareRazorSourceGenerators");
+        yield return T("GenerateStaticWebAssetsManifest");
+        yield return T("GenerateMSBuildEditorConfigFile", "GenerateMSBuildEditorConfigFileShouldRun;GenerateMSBuildEditorConfigFileCore");
+        yield return T("GenerateMSBuildEditorConfigFileShouldRun");
+        yield return T("GenerateMSBuildEditorConfigFileCore");
+        yield return T("CoreCompile", "$(CoreCompileDependsOn)");
+        yield return T("Compile", "$(CompileDependsOn)");
+        yield return T("CreateSatelliteAssemblies");
+        yield return T("GetTargetPath");
+        yield return T("_CopyFilesMarkedCopyLocal");
+        yield return T("_CopySourceItemsToOutputDirectory");
+        yield return T("CopyFilesToOutputDirectory", "$(CopyFilesToOutputDirectoryDependsOn)");
+        yield return T("PrepareForRun", "$(PrepareForRunDependsOn)");
+        yield return T("CoreBuild", "$(CoreBuildDependsOn)");
+        yield return T("Build", "$(BuildDependsOn)");
+        yield return T("CoreClean");
+        yield return T("Clean", "$(CleanDependsOn)");
+        yield return T("Rebuild", "$(RebuildDependsOn)");
+        yield return T("Publish", "Build;BeforePublish;_CopyPublished;AfterPublish");
+        yield return T("_CopyPublished");
+    }
+
+    // ---- what the items say ---------------------------------------------------------------------
+
+    /// <summary>The packages asked for, with the versions Directory.Packages.props gives.</summary>
+    public List<(string Id, string Version, Assets Lets)> Packages()
+    {
+        var central = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var v in E.Of("PackageVersion")) central[v.Plain] = Escaping.Undo(E.Metadata(v, "Version"));
+        var list = new List<(string, string, Assets)>();
+        foreach (var p in E.Of("PackageReference").Concat(E.Of("GlobalPackageReference")))
+        {
+            string M(string n) => Escaping.Undo(E.Metadata(p, n));
+            string version = M("VersionOverride") is { Length: > 0 } own ? own : M("Version") is { Length: > 0 } v ? v : central.GetValueOrDefault(p.Plain, "");
+            if (version.Length == 0 && !PackageStore.InFramework(p.Plain)) E.Note("paket " + p.Plain + " tanpa versi: dipakai yang terbaru");
+            var lets = Package.Parse(M("IncludeAssets"), Assets.All) & ~Package.Parse(M("ExcludeAssets"), Assets.None);
+            list.RemoveAll(o => o.Item1.Equals(p.Plain, StringComparison.OrdinalIgnoreCase));
+            list.Add((p.Plain, version, lets));
+        }
         return list;
     }
 
-    void Items(string path, int depth)
+    /// <summary>Whether it says itself that it uses ASP.NET Core.</summary>
+    public bool AspNetCore => E.Of("FrameworkReference").Any(f => f.Plain.Equals(AspNet.Name, StringComparison.OrdinalIgnoreCase));
+
+    public bool HasPackages => E.Of("PackageReference").Count + E.Of("GlobalPackageReference").Count > 0;
+
+    /// <summary>What the compiler defines for the project's framework.</summary>
+    public List<string> Constants()
     {
-        var x = Read(path);
-        _properties["MSBuildThisFileDirectory"] = Parent(path) + "/";
-        foreach (var g in x.Children)
+        var list = Evaluation.List(E["DefineConstants"].Replace(',', ';'));
+        void Add(string c) { if (!list.Contains(c)) list.Add(c); }
+        if (E.Is("DisableImplicitConfigurationDefines")) { } else Add(new string(this["Configuration"].ToUpperInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()));
+        if (E.Is("DisableImplicitFrameworkDefines")) return list;
+        string number = this["_TargetFrameworkVersionWithoutV"], name = number.Replace('.', '_');
+        double.TryParse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double level);
+        void Upto(string prefix, params string[] versions) { foreach (var v in versions) if (double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) <= level) Add(prefix + v.Replace('.', '_') + "_OR_GREATER"); }
+        string[] core = { "1.0", "1.1", "2.0", "2.1", "2.2", "3.0", "3.1" };
+        if (this["TargetFrameworkIdentifier"] == ".NETStandard")
         {
-            if (g.Name == "Import")
-            {
-                if (Imported(g, path, depth) is string at) Items(at, depth + 1);
-                _properties["MSBuildThisFileDirectory"] = Parent(path) + "/";
-                continue;
-            }
-            if (g.Name != "ItemGroup" || !Condition(g["Condition"])) continue;
-            foreach (var item in g.Children)
-            {
-                if (!Condition(item["Condition"])) continue;
-                string Meta(string n) => Expand(item[n] ?? item.Child(n)?.Text ?? "");
-                string include = Expand(item["Include"] ?? ""), remove = Expand(item["Remove"] ?? ""), update = Expand(item["Update"] ?? "");
-                switch (item.Name)
-                {
-                    case "Compile":
-                        foreach (var f in Files(remove, Folder)) Sources.RemoveAll(s => Same(s, f));
-                        var except = Files(Expand(item["Exclude"] ?? ""), Folder);
-                        foreach (var f in Files(include, Folder)) if (!Sources.Any(s => Same(s, f)) && !except.Any(s => Same(s, f))) Sources.Add(f);
-                        break;
-                    case "EmbeddedResource":
-                        foreach (var f in Files(remove, Folder)) Resources.RemoveAll(r => Same(r.Path, f));
-                        foreach (var f in Files(include, Folder))
-                        {
-                            if (f.EndsWith(".resx", StringComparison.OrdinalIgnoreCase)) { Notes.Add(f + ": .resx tidak dikompilasi oleh csc"); continue; }
-                            string name = Meta("LogicalName");
-                            if (name.Length == 0) name = this["RootNamespace"] + "." + ResourceName(Relative(f));
-                            Resources.Add((f, name.Replace("%(Filename)", Path.GetFileNameWithoutExtension(f)).Replace("%(Extension)", Path.GetExtension(f))));
-                        }
-                        break;
-                    case "None":
-                    case "Content":
-                        if (Meta("CopyToOutputDirectory") is not ("Always" or "PreserveNewest")) break;
-                        foreach (var f in Files(include + ";" + update, Folder)) Copied.Add((f, Meta("Link") is { Length: > 0 } link ? link.Replace('\\', '/') : Relative(f)));
-                        break;
-                    case "PackageReference":
-                        foreach (var id in Split(remove)) Packages.RemoveAll(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
-                        foreach (var id in Split(include + ";" + update))
-                        {
-                            string version = Meta("VersionOverride") is { Length: > 0 } own ? own : Meta("Version");
-                            int known = Packages.FindIndex(p => p.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
-                            if (known >= 0) { if (version.Length > 0) Packages[known] = (id, version); }
-                            else if (include.Length > 0) Packages.Add((id, version));
-                        }
-                        break;
-                    case "PackageVersion":
-                        foreach (var id in Split(include)) _central[id] = Meta("Version");
-                        break;
-                    case "ProjectReference":
-                        foreach (var p in Split(include)) Projects.Add(Resolve(p, Folder));
-                        break;
-                    case "Reference":
-                        string hint = Meta("HintPath");
-                        foreach (var r in Split(include)) References.Add(hint.Length > 0 ? Resolve(hint, Folder) : r.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? Resolve(r, Folder) : r.Split(',')[0].Trim());
-                        break;
-                    case "Using":
-                        foreach (var n in Split(remove)) Usings.Remove(n);
-                        foreach (var n in Split(include))
-                            Usings.Add(Meta("Alias") is { Length: > 0 } alias ? alias + " = " + n : IsTrue(Meta("Static")) ? "static " + n : n);
-                        break;
-                    case "InternalsVisibleTo":
-                        foreach (var n in Split(include)) _attributes.Add("System.Runtime.CompilerServices.InternalsVisibleTo(" + Quote(n) + ")");
-                        break;
-                }
-            }
+            Add("NETSTANDARD");
+            Add("NETSTANDARD" + name);
+            Upto("NETSTANDARD", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.0", "2.1");
+            return list;
         }
-        foreach (var t in x.Children) if (t.Name is "Target" or "UsingTask") Notes.Add(path + ": <" + t.Name + "> " + (t["Name"] ?? t["TaskName"]) + " tidak dijalankan oleh csc");
+        if (level >= 5) { Add("NET"); Add("NET" + name); }
+        Add("NETCOREAPP");
+        if (level < 5) Add("NETCOREAPP" + name);
+        Upto("NET", "5.0", "6.0", "7.0", "8.0", "9.0", "10.0");
+        Upto("NETCOREAPP", core);
+        return list;
     }
 
-    readonly List<string> _attributes = new();
+    /// <summary>How to compile it; the sources and references are not in it yet.</summary>
+    public Job Job()
+    {
+        var job = new Job
+        {
+            Name = AssemblyName, Library = Library, Unsafe = E.Is("AllowUnsafeBlocks"), Checked = E.Is("CheckForOverflowUnderflow"), Optimize = E.Is("Optimize", true), Symbols = !this["DebugType"].Equals("none", StringComparison.OrdinalIgnoreCase),
+            WarningsAreErrors = E.Is("TreatWarningsAsErrors"), Constants = Constants(), Generated = Generated, Soft = E.Of("Using").Where(u => E.Metadata(u, "Alias").Length == 0).Select(u => u.Plain).ToHashSet(),
+            MainClass = this["StartupObject"] is { Length: > 0 } main ? main : null, Documentation = E.Is("GenerateDocumentationFile") || E.Has("DocumentationFile"),
+        };
+        string language = this["LangVersion"].Length > 0 ? this["LangVersion"] : "latest";
+        if (!LanguageVersionFacts.TryParse(language, out job.Language)) throw new FormatException(File + ": LangVersion \"" + language + "\" tidak dikenal");
+        job.Nullable = this["Nullable"].ToLowerInvariant() switch { "enable" => NullableContextOptions.Enable, "warnings" => NullableContextOptions.Warnings, "annotations" => NullableContextOptions.Annotations, _ => NullableContextOptions.Disable };
+        void Each(string list, ReportDiagnostic how) { foreach (var id in list.Split(';', ',')) if (id.Trim().Length > 0) job.Diagnostics[Code(id)] = how; }
+        // as the SDK: 1701/1702 are about references of other versions
+        Each("CS1701;CS1702;" + this["NoWarn"], ReportDiagnostic.Suppress);
+        Each(this["WarningsAsErrors"].Replace("nullable", "", StringComparison.OrdinalIgnoreCase), ReportDiagnostic.Error);
+        Each(this["WarningsNotAsErrors"], ReportDiagnostic.Warn);
+        foreach (var f in Evaluation.List(this["Features"].Replace(',', ';'))) { int eq = f.IndexOf('='); job.Features[eq < 0 ? f : f.Substring(0, eq)] = eq < 0 ? "true" : f.Substring(eq + 1); }
+        if (E.Has("InterceptorsNamespaces") || E.Has("InterceptorsPreviewNamespaces")) job.Features["InterceptorsNamespaces"] = this["InterceptorsNamespaces"] + ";" + this["InterceptorsPreviewNamespaces"];
+        if (E.Is("SignAssembly")) E.Note(File + ": SignAssembly dilewati; csc tidak menandatangani assembly");
+        foreach (var p in E.Of("CompilerVisibleProperty")) job.Visible[p.Plain] = this[p.Plain];
+        return job;
+    }
+
+    /// <summary>For runtimeconfig.json: a value as JSON has it.</summary>
+    public SortedDictionary<string, string> Switches()
+    {
+        var all = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        void Set(string name, string value) => all[name] = value.ToLowerInvariant() is "true" or "false" ? value.ToLowerInvariant() : long.TryParse(value, out _) ? value : AspNet.Json(value);
+        foreach (var (property, name) in Known) if (E.Has(property)) Set(name, this[property]);
+        foreach (var o in E.Of("RuntimeHostConfigurationOption")) Set(o.Plain, Escaping.Undo(E.Metadata(o, "Value")));
+        return all;
+    }
+
+    /// <summary>Properties that end up as switches of the runtime (`AppContext.TryGetSwitch`).</summary>
+    static readonly (string, string)[] Known =
+    {
+        ("InvariantGlobalization", "System.Globalization.Invariant"), ("JsonSerializerIsReflectionEnabledByDefault", "System.Text.Json.JsonSerializer.IsReflectionEnabledByDefault"),
+        ("BlazorDisableThrowNavigationException", "Microsoft.AspNetCore.Components.Endpoints.NavigationManager.DisableThrowNavigationException"),
+        ("MvcEnhancedModelMetadataSupport", "Microsoft.AspNetCore.Mvc.ApiExplorer.IsEnhancedModelMetadataSupported"), ("SignalRCustomAwaitableSupport", "Microsoft.AspNetCore.SignalR.Hub.IsCustomAwaitableSupported"),
+        ("ConcurrentGarbageCollection", "System.GC.Concurrent"), ("AutoreleasePoolSupport", "System.Threading.Thread.EnableAutoreleasePool"),
+    };
+
+    static string Code(string id) { id = id.Trim(); return char.IsDigit(id[0]) ? "CS" + id.PadLeft(4, '0') : id; }
 
     /// <summary>The source the SDK generates: global usings and the assembly's
     /// attributes. <paramref name="has"/> says whether a namespace exists.</summary>
     public string Generated(Func<string, bool> has)
     {
         var sb = new StringBuilder("// <auto-generated/>\n");
-        foreach (var u in Usings.Distinct())
+        foreach (var u in E.Of("Using").Select(u => (Name: u.Plain, Alias: Escaping.Undo(E.Metadata(u, "Alias")), Static: Evaluation.IsTrue(E.Metadata(u, "Static")))).Distinct())
         {
-            if (u.StartsWith("static ", StringComparison.Ordinal)) sb.Append("global using static global::").Append(u, 7, u.Length - 7).Append(";\n");
-            else if (u.Contains(" = ")) sb.Append("global using ").Append(u.Replace(" = ", " = global::")).Append(";\n");
-            else if (has(u)) sb.Append("global using global::").Append(u).Append(";\n");
+            if (u.Alias.Length > 0) sb.Append("global using ").Append(u.Alias).Append(" = global::").Append(u.Name).Append(";\n");
+            else if (u.Static) sb.Append("global using static global::").Append(u.Name).Append(";\n");
+            else if (has(u.Name)) sb.Append("global using global::").Append(u.Name).Append(";\n");
         }
-        if (Is("GenerateAssemblyInfo", true))
+        if (E.Is("GenerateAssemblyInfo", true))
         {
             string version = this["Version"], number = PackageVersion.TryParse(version)?.ToString().Split('-')[0] ?? "1.0.0";
             if (number.Split('.').Length == 3) number += ".0";
-            void Attribute(string name, string value) { if (value.Length > 0) sb.Append("[assembly: System.Reflection.").Append(name).Append("Attribute(").Append(Quote(value)).Append(")]\n"); }
-            Attribute("AssemblyTitle", this["AssemblyTitle"].Length > 0 ? this["AssemblyTitle"] : AssemblyName);
-            Attribute("AssemblyProduct", this["Product"].Length > 0 ? this["Product"] : AssemblyName);
-            Attribute("AssemblyCompany", this["Company"].Length > 0 ? this["Company"] : this["Authors"].Length > 0 ? this["Authors"] : AssemblyName);
+            void Attribute(string name, string value) { if (value.Length > 0 && E.Is("Generate" + name + "Attribute", true)) sb.Append("[assembly: System.Reflection.").Append(name).Append("Attribute(").Append(Quote(value)).Append(")]\n"); }
+            string Or(params string[] names) { foreach (var n in names) if (this[n].Length > 0) return this[n]; return AssemblyName; }
+            Attribute("AssemblyTitle", Or("AssemblyTitle", "Title"));
+            Attribute("AssemblyProduct", Or("Product"));
+            Attribute("AssemblyCompany", Or("Company", "Authors"));
             Attribute("AssemblyDescription", this["Description"]);
             Attribute("AssemblyCopyright", this["Copyright"]);
+            Attribute("AssemblyTrademark", this["Trademark"]);
             Attribute("AssemblyConfiguration", this["Configuration"]);
-            Attribute("AssemblyVersion", this["AssemblyVersion"].Length > 0 ? this["AssemblyVersion"] : number);
+            Attribute("AssemblyVersion", Version(number));
             Attribute("AssemblyFileVersion", this["FileVersion"].Length > 0 ? this["FileVersion"] : number);
-            Attribute("AssemblyInformationalVersion", this["InformationalVersion"].Length > 0 ? this["InformationalVersion"] : version);
-            sb.Append("[assembly: System.Runtime.Versioning.TargetFrameworkAttribute(\".NETCoreApp,Version=v10.0\", FrameworkDisplayName = \".NET 10.0\")]\n");
+            Attribute("AssemblyInformationalVersion", this["InformationalVersion"].Length > 0 ? this["InformationalVersion"] : version + (E.Has("SourceRevisionId") ? "+" + this["SourceRevisionId"] : ""));
+            if (E.Has("NeutralLanguage")) sb.Append("[assembly: System.Resources.NeutralResourcesLanguage(").Append(Quote(this["NeutralLanguage"])).Append(")]\n");
+            foreach (var m in E.Of("AssemblyMetadata")) sb.Append("[assembly: System.Reflection.AssemblyMetadata(").Append(Quote(m.Plain)).Append(", ").Append(Quote(Escaping.Undo(E.Metadata(m, "Value")))).Append(")]\n");
+            foreach (var i in E.Of("InternalsVisibleTo")) sb.Append("[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(").Append(Quote(i.Plain + (E.Metadata(i, "Key") is { Length: > 0 } key ? ", PublicKey=" + key : ""))).Append(")]\n");
+            foreach (var a in E.Of("AssemblyAttribute")) sb.Append("[assembly: ").Append(MCsc.Project.Attribute(a)).Append("]\n");
+            string shown = this["TargetFrameworkIdentifier"] == ".NETStandard" ? ".NET Standard " : E["_TargetFrameworkVersionWithoutV"].StartsWith("3", StringComparison.Ordinal) || E["_TargetFrameworkVersionWithoutV"].StartsWith("2", StringComparison.Ordinal) ? ".NET Core " : ".NET ";
+            sb.Append("[assembly: System.Runtime.Versioning.TargetFrameworkAttribute(").Append(Quote(this["TargetFrameworkMoniker"])).Append(", FrameworkDisplayName = ").Append(Quote(shown + this["_TargetFrameworkVersionWithoutV"])).Append(")]\n");
         }
-        foreach (var a in _attributes) sb.Append("[assembly: ").Append(a).Append("]\n");
         return sb.ToString();
     }
 
-    static string Quote(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n") + "\"";
-
-    // ---- files ----------------------------------------------------------------------
-
-    static IEnumerable<string> Split(string s) => s.Split(';').Select(p => p.Trim()).Where(p => p.Length > 0);
-    static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
-    static string Resolve(string p, string from) { p = p.Replace('\\', '/').Trim(); return Full(Path.IsPathRooted(p) ? p : from + "/" + p); }
-    string Relative(string f) => f.StartsWith(Folder + "/", StringComparison.OrdinalIgnoreCase) ? f.Substring(Folder.Length + 1) : Path.GetFileName(f);
-
-    /// <summary>`data/my file.txt` -> `data.my file.txt`; folder names become identifiers.</summary>
-    static string ResourceName(string relative)
+    public string Version(string otherwise = null)
     {
-        var parts = relative.Split('/');
-        for (int i = 0; i < parts.Length - 1; i++)
-        {
-            parts[i] = parts[i].Replace(' ', '_').Replace('-', '_');
-            if (parts[i].Length > 0 && char.IsDigit(parts[i][0])) parts[i] = "_" + parts[i];
-        }
-        return string.Join(".", parts);
+        if (this["AssemblyVersion"].Length > 0) return this["AssemblyVersion"];
+        if (otherwise != null) return otherwise;
+        string number = PackageVersion.TryParse(this["Version"])?.ToString().Split('-')[0] ?? "1.0.0";
+        return number.Split('.').Length == 3 ? number + ".0" : number;
     }
 
-    List<string> Files(string patterns, string from)
+    /// <summary>`_Parameter1`, `_Parameter2`..., then names: an attribute as C#.</summary>
+    public static string Attribute(Item i)
     {
-        var list = new List<string>();
-        foreach (var p in Split(patterns))
-        {
-            if (p.IndexOf('*') >= 0 || p.IndexOf('?') >= 0) list.AddRange(Glob(p.Replace('\\', '/'), false));
-            else list.Add(Resolve(p, from));
-        }
-        return list;
+        var args = new List<string>();
+        string Value(string name, string v) => i.Meta.TryGetValue(name + "_TypeName", out var type) && type != "System.String" ? type == "System.Type" ? "typeof(" + v + ")" : v
+            : i.Meta.TryGetValue(name + "_IsLiteral", out var literal) && Evaluation.IsTrue(literal) ? v : Quote(Escaping.Undo(v));
+        for (int n = 1; i.Meta.TryGetValue("_Parameter" + n, out var v); n++) args.Add(Value("_Parameter" + n, v));
+        foreach (var m in i.Meta)
+            if (!m.Key.StartsWith("_Parameter", StringComparison.OrdinalIgnoreCase) && !m.Key.EndsWith("_TypeName", StringComparison.Ordinal) && !m.Key.EndsWith("_IsLiteral", StringComparison.Ordinal)) args.Add(m.Key + " = " + Value(m.Key, m.Value));
+        return i.Plain + "(" + string.Join(", ", args) + ")";
     }
 
-    /// <summary>`**` any folders, `*` and `?` in names. The default items leave out bin,
-    /// obj and hidden folders.</summary>
-    List<string> Glob(string pattern, bool defaults)
-    {
-        var list = new List<string>();
-        string start = Folder;
-        while (pattern.StartsWith("../", StringComparison.Ordinal)) { start = Parent(start); pattern = pattern.Substring(3); }
-        Walk(start, pattern.Split('/'), 0, defaults, list);
-        list.Sort(StringComparer.Ordinal);
-        return list;
-    }
+    public static string Quote(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n") + "\"";
 
-    /// <summary>FAT, which /disk is, gives a name of 8.3 shape back in upper case. A pattern
-    /// says how it was written: `RAIN.TXT` found by `data/*.txt` is `rain.txt` -- the name of
-    /// a resource depends on it.</summary>
-    internal static string Written(string name, string pattern, bool folds)
-    {
-        if (pattern.IndexOf('*') < 0 && pattern.IndexOf('?') < 0) return pattern;
-        int dot = name.IndexOf('.');
-        bool shortName = dot < 0 ? name.Length <= 8 : dot <= 8 && name.Length - dot <= 4 && name.IndexOf('.', dot + 1) < 0;
-        return folds && shortName && name == name.ToUpperInvariant() && pattern != pattern.ToUpperInvariant() ? name.ToLowerInvariant() : name;
-    }
-
-    static readonly bool Folds = Directory.Exists("/disk/ROSLYN");
-
-    /// <summary>The path of what a pattern found, spelled as it was written (where that
-    /// spelling names the same file).</summary>
-    static string Found(string path, string pattern)
-    {
-        string name = Path.GetFileName(path), written = Written(name, pattern, Folds);
-        if (written == name) return Full(path);
-        string other = path.Substring(0, path.Length - name.Length) + written;
-        return Full(System.IO.File.Exists(other) || Directory.Exists(other) ? other : path);
-    }
-
-    void Walk(string folder, string[] parts, int at, bool defaults, List<string> list)
-    {
-        if (!Directory.Exists(folder)) return;
-        if (parts[at] == "**")
-        {
-            if (at + 1 < parts.Length) Walk(folder, parts, at + 1, defaults, list); else foreach (var f in Directory.GetFiles(folder)) list.Add(Full(f));
-            foreach (var d in Directory.GetDirectories(folder))
-            {
-                string name = Path.GetFileName(d);
-                if (defaults && (name.StartsWith('.') || (folder == Folder && (Same(name, "bin") || Same(name, "obj"))))) continue;
-                Walk(Full(d), parts, at, defaults, list);
-            }
-        }
-        else if (at == parts.Length - 1) { foreach (var f in Directory.GetFiles(folder)) if (Matches(Path.GetFileName(f), parts[at])) { string full = Found(f, parts[at]); if (!list.Contains(full)) list.Add(full); } }
-        else foreach (var d in Directory.GetDirectories(folder)) if (Matches(Path.GetFileName(d), parts[at])) Walk(Found(d, parts[at]), parts, at + 1, defaults, list);
-    }
-
-    static bool Matches(string name, string pattern, int n = 0, int p = 0)
-    {
-        for (; p < pattern.Length; p++, n++)
-        {
-            if (pattern[p] == '*')
-            {
-                for (int k = n; k <= name.Length; k++) if (Matches(name, pattern, k, p + 1)) return true;
-                return false;
-            }
-            if (n >= name.Length || (pattern[p] != '?' && char.ToLowerInvariant(pattern[p]) != char.ToLowerInvariant(name[n]))) return false;
-        }
-        return n == name.Length;
-    }
+    // ---- package sources ---------------------------------------------------------------------------
 
     /// <summary>nuget.config files, nearest first.</summary>
     void ReadFeeds()
     {
-        foreach (var source in Split(this["RestoreSources"] + ";" + this["RestoreAdditionalProjectSources"])) _feeds.Add(Feed(source, Folder));
-        for (string d = Folder; ; d = Parent(d))
+        foreach (var source in Evaluation.List(E["RestoreSources"] + ";" + E["RestoreAdditionalProjectSources"])) _feeds.Add(Feed(source, Folder));
+        for (string d = Folder; ; d = Evaluation.Parent(d))
         {
             foreach (var name in new[] { "nuget.config", "NuGet.Config", "NuGet.config" })
             {
                 string f = (d == "/" ? "" : d) + "/" + name;
                 if (!System.IO.File.Exists(f)) continue;
-                var sources = Read(f).Child("packageSources");
+                var sources = E.Read(f).Child("packageSources");
                 int before = _feeds.Count;
                 bool cleared = false; // what files further up say, and nuget.org
                 foreach (var a in sources?.Children ?? new List<Xml>())
@@ -395,7 +455,7 @@ public sealed class Project
                 if (cleared) return;
                 break;
             }
-            if (d == "/" || d.EndsWith(':') || Parent(d) == d) break;
+            if (d == "/" || d.EndsWith(':') || Evaluation.Parent(d) == d) break;
         }
         if (!_feeds.Contains(PackageStore.NuGetOrg)) _feeds.Add(PackageStore.NuGetOrg);
     }
@@ -403,115 +463,5 @@ public sealed class Project
     static string Feed(string source, string from) =>
         source.StartsWith("http", StringComparison.OrdinalIgnoreCase)
             ? source.Equals("https://api.nuget.org/v3/index.json", StringComparison.OrdinalIgnoreCase) ? PackageStore.NuGetOrg : source
-            : Resolve(source, from);
-
-    // ---- $(...) and conditions --------------------------------------------------------
-
-    string Expand(string s)
-    {
-        int at = s.IndexOf("$(", StringComparison.Ordinal);
-        if (at < 0) return s;
-        var sb = new StringBuilder();
-        int from = 0;
-        while (at >= 0)
-        {
-            sb.Append(s, from, at - from);
-            int depth = 1, e = at + 2;
-            while (e < s.Length && depth > 0) { if (s[e] == '(') depth++; else if (s[e] == ')') depth--; e++; }
-            string name = s.Substring(at + 2, Math.Max(0, e - 1 - at - 2)).Trim();
-            if (name.StartsWith('[') || name.IndexOf('.') >= 0) Note("$(" + name + ") tidak dihitung oleh csc");
-            else if (_properties.TryGetValue(name, out var v)) sb.Append(v);
-            else sb.Append(Environment.GetEnvironmentVariable(name) ?? "");
-            from = e;
-            at = s.IndexOf("$(", from, StringComparison.Ordinal);
-        }
-        return sb.Append(s, from, s.Length - from).ToString();
-    }
-
-    void Note(string s) { if (!Notes.Contains(s)) Notes.Add(s); }
-
-    bool Condition(string c)
-    {
-        if (string.IsNullOrWhiteSpace(c)) return true;
-        int at = 0;
-        try
-        {
-            bool v = Or(c, ref at);
-            Skip(c, ref at);
-            if (at == c.Length) return v;
-        }
-        catch (FormatException) { }
-        Note("syarat \"" + c + "\" tidak dimengerti, dianggap salah");
-        return false;
-    }
-
-    bool Or(string c, ref int at) { bool v = And(c, ref at); while (Word(c, ref at, "or")) v |= And(c, ref at); return v; }
-    bool And(string c, ref int at) { bool v = Not(c, ref at); while (Word(c, ref at, "and")) v &= Not(c, ref at); return v; }
-
-    bool Not(string c, ref int at)
-    {
-        Skip(c, ref at);
-        if (at < c.Length && c[at] == '!' && (at + 1 >= c.Length || c[at + 1] != '=')) { at++; return !Not(c, ref at); }
-        if (at < c.Length && c[at] == '(') { at++; bool v = Or(c, ref at); Skip(c, ref at); if (at >= c.Length || c[at] != ')') throw new FormatException(); at++; return v; }
-        string a = Value(c, ref at);
-        Skip(c, ref at);
-        if (a.Equals("Exists", StringComparison.OrdinalIgnoreCase) && at < c.Length && c[at] == '(')
-        {
-            at++;
-            string p = Resolve(Value(c, ref at), Folder);
-            Skip(c, ref at);
-            if (at >= c.Length || c[at] != ')') throw new FormatException();
-            at++;
-            return System.IO.File.Exists(p) || Directory.Exists(p);
-        }
-        foreach (var op in new[] { "==", "!=", "<=", ">=", "<", ">" })
-        {
-            if (string.CompareOrdinal(c, at, op, 0, op.Length) != 0) continue;
-            at += op.Length;
-            string b = Value(c, ref at);
-            if (op == "==") return a.Equals(b, StringComparison.OrdinalIgnoreCase);
-            if (op == "!=") return !a.Equals(b, StringComparison.OrdinalIgnoreCase);
-            var x = PackageVersion.TryParse(a.TrimStart('v')) ?? throw new FormatException();
-            var y = PackageVersion.TryParse(b.TrimStart('v')) ?? throw new FormatException();
-            int o = x.CompareTo(y);
-            return op switch { "<" => o < 0, ">" => o > 0, "<=" => o <= 0, _ => o >= 0 };
-        }
-        return IsTrue(a) || (a.Equals("false", StringComparison.OrdinalIgnoreCase) ? false : throw new FormatException());
-    }
-
-    string Value(string c, ref int at)
-    {
-        Skip(c, ref at);
-        if (at >= c.Length) throw new FormatException();
-        if (c[at] == '\'')
-        {
-            int e = c.IndexOf('\'', at + 1);
-            if (e < 0) throw new FormatException();
-            string s = c.Substring(at + 1, e - at - 1);
-            at = e + 1;
-            return Expand(s);
-        }
-        int from = at;
-        if (c[at] == '$')
-        {
-            int depth = 0;
-            do { if (c[at] == '(') depth++; else if (c[at] == ')') depth--; at++; } while (at < c.Length && depth > 0);
-            return Expand(c.Substring(from, at - from));
-        }
-        while (at < c.Length && (char.IsLetterOrDigit(c[at]) || c[at] == '.' || c[at] == '_' || c[at] == '-')) at++;
-        if (at == from) throw new FormatException();
-        return c.Substring(from, at - from);
-    }
-
-    static void Skip(string c, ref int at) { while (at < c.Length && char.IsWhiteSpace(c[at])) at++; }
-
-    static bool Word(string c, ref int at, string w)
-    {
-        Skip(c, ref at);
-        if (string.Compare(c, at, w, 0, w.Length, StringComparison.OrdinalIgnoreCase) != 0) return false;
-        int e = at + w.Length;
-        if (e < c.Length && char.IsLetterOrDigit(c[e])) return false;
-        at = e;
-        return true;
-    }
+            : Evaluation.Resolve(source, from);
 }

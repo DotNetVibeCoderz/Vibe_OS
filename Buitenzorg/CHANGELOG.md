@@ -13,6 +13,15 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Web projects, source generators and MSBuild targets on the device (2026-12-25)
+
+- **`csc` builds ASP.NET Core sites**: `Microsoft.NET.Sdk.Web`, `.Razor` and `.Worker`, with the real Razor compiler, scoped CSS, static assets and `appsettings.json`. The `dotnet new` templates `webapi`, `mvc`, `webapp`, `blazor` and `worker` build unchanged, and their pages are byte for byte those of the .NET SDK (checked on a PC). `csc FOLDER --run` serves the site ([guide](docs/csharp-compiler.md#web-razor-and-worker-projects)).
+- **Source generators** run: those of packages and referenced projects, and .NET's own (`[GeneratedRegex]`, `[JsonSerializable]`, `[LibraryImport]`, `[LoggerMessage]`). CommunityToolkit.Mvvm and Mediator work unmodified.
+- **`.resx` files** become resources and satellite assemblies.
+- **MSBuild targets** of a project and of its packages run, with the built-in tasks, property and item functions, `Inputs` / `Outputs` and batching.
+- Roslyn 5.3 (C# 14); `csc --selftest` has 28 checks, `CONFORM.DLL` 2452 (RustCLR `0efff5e`).
+- Not there: Blazor WebAssembly, gzip/Brotli copies of static files, HTTPS development certificates, user secrets, build tasks that come as a DLL.
+
 ### Buitenzorg.UI: long lists, templates by type, the right button (2026-12-24)
 
 - **Long lists cost only what is on screen.** `ListBox`, `ItemsControl` and `DataGrid` make controls for the rows in view: 100,000 rows need about 20. Rows may differ in height ([guide](docs/managed-apps.md#long-lists-templates-by-type-the-right-button)).

@@ -58,7 +58,7 @@ if [ -d "$cs_out" ]; then
     cp "$cs_out/Microsoft.CodeAnalysis.dll" "$dist/ROSLYN/MCA.DLL"
     cp "$cs_out/Microsoft.CodeAnalysis.CSharp.dll" "$dist/ROSLYN/MCACS.DLL"
     nuget="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
-    cp "$nuget/system.reflection.metadata/9.0.0/lib/net9.0/System.Reflection.Metadata.dll" "$dist/ROSLYN/SRM.DLL"
+    cp "$nuget/system.reflection.metadata/10.0.1/lib/net10.0/System.Reflection.Metadata.dll" "$dist/ROSLYN/SRM.DLL"
     map="$map"$'\n'"Microsoft.CodeAnalysis=ROSLYN/MCA.DLL"$'\n'"Microsoft.CodeAnalysis.CSharp=ROSLYN/MCACS.DLL"$'\n'"System.Reflection.Metadata=ROSLYN/SRM.DLL"
     dotnet "$cs_out/MCsc.dll" --pack-refs "$dist/ROSLYN/REFS.ZIP"
     cp "$apps/MCsc/ROSLYN-LICENSE.TXT" "$dist/ROSLYN/LICENSE.TXT"

@@ -32,7 +32,8 @@ public static class Framework
     static ZipArchive _zip;
     static string _folder;
     static Dictionary<string, string> _files; // assembly -> entry or path
-    static string _index;
+    static readonly Dictionary<string, string> _web = new(); // ASP.NET's: assembly -> path
+    static string _index, _webIndex, _webPack;
 
     public static bool Available { get { Open(); return _files.Count > 0; } }
 
@@ -47,21 +48,29 @@ public static class Framework
             _folder = dir;
             _zip = new ZipArchive(new MemoryStream(System.IO.File.ReadAllBytes(zip)), ZipArchiveMode.Read);
             foreach (var e in _zip.Entries)
-                if (e.FullName.EndsWith(".dll", StringComparison.Ordinal)) _files[e.FullName.Substring(0, e.FullName.Length - 4)] = e.FullName;
+                if (e.FullName.EndsWith(".dll", StringComparison.Ordinal) && e.FullName.IndexOf('/') < 0) _files[e.FullName.Substring(0, e.FullName.Length - 4)] = e.FullName;
             return;
         }
-        string pack = TargetingPack();
+        string pack = TargetingPack("Microsoft.NETCore.App.Ref");
         if (pack == null) return;
         _folder = pack;
         foreach (var f in Directory.GetFiles(pack, "*.dll")) _files[System.IO.Path.GetFileNameWithoutExtension(f)] = f;
     }
 
-    /// <summary>The newest Microsoft.NETCore.App.Ref 10.* of the SDK on a PC.</summary>
-    static string TargetingPack()
+    /// <summary>ASP.NET's reference assemblies, for the projects that say they use it.</summary>
+    public static void AddWeb(string pack)
+    {
+        if (_webPack != null) return;
+        _webPack = pack;
+        foreach (var f in Directory.GetFiles(pack + "/ref/net10.0")) if (f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) _web[System.IO.Path.GetFileNameWithoutExtension(f)] = f;
+    }
+
+    /// <summary>The `ref/net10.0` of the newest 10.* of a targeting pack of the SDK on a PC.</summary>
+    public static string TargetingPack(string name)
     {
         string runtime = System.IO.Path.GetDirectoryName(typeof(object).Assembly.Location);
         if (string.IsNullOrEmpty(runtime)) return null;
-        string packs = System.IO.Path.Combine(runtime, "..", "..", "..", "packs", "Microsoft.NETCore.App.Ref");
+        string packs = System.IO.Path.Combine(runtime, "..", "..", "..", "packs", name);
         if (!Directory.Exists(packs)) return null;
         string best = null;
         PackageVersion version = null;
@@ -73,9 +82,79 @@ public static class Framework
         return best == null ? null : System.IO.Path.Combine(best, "ref", "net10.0");
     }
 
+    /// <summary>One of .NET's own source generators, or a file of the Razor
+    /// compiler; null when this set of reference assemblies has none.</summary>
+    public static byte[] Generator(string name)
+    {
+        Open();
+        if (_zip != null)
+        {
+            var e = _zip.GetEntry("gen/" + name + ".dll");
+            if (e == null) return WebGenerator(name);
+            using var s = e.Open();
+            using var m = new MemoryStream();
+            s.CopyTo(m);
+            return m.ToArray();
+        }
+        foreach (var f in GeneratorFiles(_folder)) if (System.IO.Path.GetFileNameWithoutExtension(f) == name) return System.IO.File.ReadAllBytes(f);
+        return WebGenerator(name);
+    }
+
+    public static string WebPack => _webPack;
+
+    static byte[] WebGenerator(string name)
+    {
+        string file = _webPack + "/analyzers/dotnet/cs/" + name + ".dll";
+        return _webPack != null && System.IO.File.Exists(file) ? System.IO.File.ReadAllBytes(file) : null;
+    }
+
+    /// <summary>The Razor compiler and what it needs, among the generators.</summary>
+    public static readonly string[] Razor = { "System.Collections.Immutable", "Microsoft.Extensions.ObjectPool", "Microsoft.AspNetCore.Razor.Utilities.Shared", "Microsoft.CodeAnalysis.Razor.Compiler" };
+
+    /// <summary>On a PC: the targeting pack's generators, and the Razor compiler of
+    /// the newest SDK this Roslyn is new enough for.</summary>
+    static List<string> GeneratorFiles(string pack)
+    {
+        var list = new List<string>();
+        if (pack == null) return list;
+        string own = System.IO.Path.Combine(pack, "..", "..", "analyzers", "dotnet", "cs");
+        if (Directory.Exists(own)) list.AddRange(Directory.GetFiles(own, "*.dll"));
+        string sdks = System.IO.Path.Combine(pack, "..", "..", "..", "..", "..", "sdk");
+        if (!Directory.Exists(sdks)) return list;
+        var ours = typeof(Microsoft.CodeAnalysis.Compilation).Assembly.GetName().Version;
+        string best = null;
+        PackageVersion version = null;
+        foreach (var d in Directory.GetDirectories(sdks, "10.*"))
+        {
+            string razor = System.IO.Path.Combine(d, "Sdks", "Microsoft.NET.Sdk.Razor", "source-generators"), compiler = System.IO.Path.Combine(razor, "Microsoft.CodeAnalysis.Razor.Compiler.dll");
+            var v = PackageVersion.TryParse(System.IO.Path.GetFileName(d));
+            if (v == null || !System.IO.File.Exists(compiler) || (version != null && v.CompareTo(version) < 0)) continue;
+            if (Needed(System.IO.File.ReadAllBytes(compiler), "Microsoft.CodeAnalysis") is Version needs && (needs.Major, needs.Minor).CompareTo((ours.Major, ours.Minor)) <= 0) (best, version) = (razor, v);
+        }
+        if (best != null) list.AddRange(Directory.GetFiles(best, "*.dll"));
+        return list;
+    }
+
+    /// <summary>The version of <paramref name="name"/> an image was built against.</summary>
+    static Version Needed(byte[] image, string name)
+    {
+        using var pe = new PEReader(new MemoryStream(image));
+        var md = pe.GetMetadataReader();
+        foreach (var h in md.AssemblyReferences) { var r = md.GetAssemblyReference(h); if (md.GetString(r.Name) == name) return r.Version; }
+        return null;
+    }
+
+    public static (string Name, string Version) Identity(byte[] image)
+    {
+        using var pe = new PEReader(new MemoryStream(image));
+        var md = pe.GetMetadataReader();
+        var a = md.GetAssemblyDefinition();
+        return (md.GetString(a.Name), a.Version.ToString());
+    }
+
     static byte[] Read(string assembly)
     {
-        string file = _files[assembly];
+        if (!_files.TryGetValue(assembly, out string file)) return System.IO.File.ReadAllBytes(_web[assembly]);
         if (_zip == null) return System.IO.File.ReadAllBytes(file);
         using var s = _zip.GetEntry(file).Open();
         using var m = new MemoryStream();
@@ -83,7 +162,7 @@ public static class Framework
         return m.ToArray();
     }
 
-    public static bool Has(string assembly) { Open(); return _files.ContainsKey(assembly); }
+    public static bool Has(string assembly, bool web = false) { Open(); return _files.ContainsKey(assembly) || (web && _web.ContainsKey(assembly)); }
 
     /// <summary>One line per assembly: `Assembly|Namespace:+Method,Type,Type;Namespace:...`,
     /// the public types without their arity, and extension methods.</summary>
@@ -116,13 +195,24 @@ public static class Framework
         return sb.Append('\n').ToString();
     }
 
-    static string AttributeName(MetadataReader md, CustomAttribute a)
+    public static string AttributeName(MetadataReader md, CustomAttribute a)
     {
         var type = a.Constructor.Kind == HandleKind.MemberReference
             ? md.GetMemberReference((MemberReferenceHandle)a.Constructor).Parent
             : (EntityHandle)md.GetMethodDefinition((MethodDefinitionHandle)a.Constructor).GetDeclaringType();
         return type.Kind == HandleKind.TypeReference ? md.GetString(md.GetTypeReference((TypeReferenceHandle)type).Name)
             : type.Kind == HandleKind.TypeDefinition ? md.GetString(md.GetTypeDefinition((TypeDefinitionHandle)type).Name) : "";
+    }
+
+    /// <summary>ASP.NET's part is made the first time, and kept beside it on the device.</summary>
+    static string LoadWebIndex()
+    {
+        if (_webIndex != null) return _webIndex;
+        string file = _webPack + "/CSCINDEX.TXT";
+        if (Compiler.OnDevice && System.IO.File.Exists(file)) return _webIndex = System.IO.File.ReadAllText(file);
+        _webIndex = string.Concat(_web.Keys.OrderBy(a => a, StringComparer.Ordinal).Select(a => Index(a, Read(a))));
+        if (Compiler.OnDevice) System.IO.File.WriteAllText(file, _webIndex);
+        return _webIndex;
     }
 
     static string LoadIndex()
@@ -158,14 +248,16 @@ public static class Framework
 
     /// <summary>The usual assemblies, those with a type, an extension method or
     /// a namespace among <paramref name="names"/>, those
-    /// <paramref name="libraries"/> need, and what all these refer to.</summary>
-    public static List<Reference> For(HashSet<string> names, IEnumerable<Reference> libraries, bool everything = false)
+    /// <paramref name="libraries"/> need, those that have to be there
+    /// (<paramref name="needs"/>), and what all these refer to.</summary>
+    public static List<Reference> For(HashSet<string> names, IEnumerable<Reference> libraries, bool everything = false, HashSet<string> soft = null, bool web = false, IEnumerable<string> needs = null)
     {
         Open();
         var result = new List<Reference>();
-        var wanted = new Queue<string>(everything ? _files.Keys : Usual.Where(_files.ContainsKey));
+        var wanted = new Queue<string>(everything ? web ? _files.Keys.Concat(_web.Keys) : _files.Keys : Usual.Where(_files.ContainsKey));
         var seen = new HashSet<string>(wanted);
-        void Want(string assembly) { if (_files.ContainsKey(assembly) && seen.Add(assembly)) wanted.Enqueue(assembly); }
+        void Want(string assembly) { if (Has(assembly, web) && seen.Add(assembly)) wanted.Enqueue(assembly); }
+        foreach (var n in needs ?? Array.Empty<string>()) Want(n);
         if (!everything)
         {
             if (names.Contains("dynamic")) { Want("Microsoft.CSharp"); Want("System.Linq.Expressions"); }
@@ -175,7 +267,7 @@ public static class Framework
                 foreach (var (type, assembly) in Needs(library.Image)) { Want(assembly); full.Add(type); }
             var usual = new HashSet<string>(); // namespaces and extension methods the usual ones have
             var others = new List<string>();
-            foreach (var line in LoadIndex().Split('\n'))
+            foreach (var line in (web ? LoadIndex() + LoadWebIndex() : LoadIndex()).Split('\n'))
             {
                 int bar = line.IndexOf('|');
                 if (bar < 0) continue;
@@ -191,13 +283,13 @@ public static class Framework
             foreach (var line in others)
             {
                 int bar = line.IndexOf('|');
-                if (Uses(line.Substring(bar + 1), names, usual, full)) Want(line.Substring(0, bar));
+                if (Uses(line.Substring(bar + 1), names, usual, full, soft)) Want(line.Substring(0, bar));
             }
         }
         while (wanted.Count > 0)
         {
             string a = wanted.Dequeue();
-            var r = new Reference { Name = a, Path = _folder + "/" + a + ".dll", Image = Read(a) };
+            var r = new Reference { Name = a, Path = _files.ContainsKey(a) ? _folder + "/" + a + ".dll" : _web[a], Image = Read(a) };
             result.Add(r);
             if (!everything && a != "netstandard" && a != "mscorlib") // facades name every assembly there is
                 foreach (var n in ReferencedBy(r.Image)) Want(n);
@@ -205,7 +297,7 @@ public static class Framework
         return result;
     }
 
-    static bool Uses(string types, HashSet<string> names, HashSet<string> usual, HashSet<string> full)
+    static bool Uses(string types, HashSet<string> names, HashSet<string> usual, HashSet<string> full, HashSet<string> soft)
     {
         foreach (var part in types.Split(';'))
         {
@@ -214,6 +306,7 @@ public static class Framework
             string space = part.Substring(0, colon);
             bool named = names.Contains(space); // by a `using`, or in a full name
             if (named && !usual.Contains(space)) return true;
+            named |= soft != null && soft.Contains(space);
             if (!named && full.Count == 0) continue;
             foreach (var name in part.Substring(colon + 1).Split(','))
             {
@@ -261,7 +354,7 @@ public static class Framework
     /// the images runs it on the PC).</summary>
     public static int Pack(string output)
     {
-        string pack = TargetingPack();
+        string pack = TargetingPack("Microsoft.NETCore.App.Ref");
         if (pack == null) { Console.WriteLine("csc: tidak ada targeting pack Microsoft.NETCore.App.Ref 10"); return 1; }
         var when = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero); // the same bytes from the same pack
         using (var file = System.IO.File.Create(output))
@@ -277,6 +370,10 @@ public static class Framework
                 Entry(zip, System.IO.Path.GetFileName(f), image, when);
             }
             Entry(zip, "INDEX.TXT", Encoding.UTF8.GetBytes(index.ToString()), when);
+            var generators = GeneratorFiles(pack);
+            generators.RemoveAll(g => g.Contains("JSImport"));
+            foreach (var g in generators) Entry(zip, "gen/" + System.IO.Path.GetFileName(g), System.IO.File.ReadAllBytes(g), when);
+            Console.WriteLine("csc: " + generators.Count + " berkas generator");
             Console.WriteLine("csc: " + names.Length + " referensi dari " + pack);
         }
         return 0;

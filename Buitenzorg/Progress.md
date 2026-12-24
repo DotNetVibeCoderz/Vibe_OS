@@ -660,7 +660,12 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] ~~ARM64/RISC-V; NuGet/berkas proyek~~ — selesai 2026-12-18 dan 2026-12-23 (lihat bawah).
 - [x] **Proyek `.csproj` + paket NuGet ✓ 2026-12-23:** `csc FOLDER|PROYEK.csproj [-c] [--property] [--source] [--rebuild] [--run]`: properti, kondisi, `Import`, `Directory.Build.props`, versi terpusat, ProjectReference, EmbeddedResource, Using; unduh paket + dependensinya dari nuget.org ke `/disk/NUGET`, hasil di `bin/`, build ulang hanya bila berubah. 167 reference assembly dalam `ROSLYN/REFS.ZIP` (2,8 MB). clrhost memuat paket bernama `System.*`/`Microsoft.*` di samping app. Studio: template `cs-nuget`. Newtonsoft.Json, Humanizer, CsvHelper, YamlDotNet, Microsoft.Extensions.DependencyInjection, dan Serilog berjalan tanpa diubah (RustCLR: `System.Linq.Expressions`, anggota tipe framework lewat refleksi, koleksi terurut, dan banyak lagi). `csc --selftest` 21/21
 - [x] **`dynamic`, `System.Linq.Expressions`, `System.Xml`, `System.Data`, `System.Text.Json`** ✓ 2026-12-24 (Vibe_Runtime `d2194b5`, pin clrhost dinaikkan): XML/Data/JSON adalah assembly pustaka .NET sendiri (IL, lisensi MIT) yang dijalankan RustCLR, terkemas di `/disk/DOTNET/LIBRARY.PAK` (2,3 MB) dan dimuat saat diperlukan. LINQ kini malas (lazy) seperti di .NET.
-- [ ] **Belum:** source generator, `.resx`, SDK Web/Razor, target MSBuild.
+- [x] **Source generator, `.resx`, SDK Web/Razor/Worker, target MSBuild ✓ 2026-12-25** (RustCLR `0efff5e`, Roslyn 5.3):
+  - template `webapi`, `mvc`, `webapp`, `blazor`, `worker` dari `dotnet new` dibangun tanpa diubah; tiap halamannya sama byte demi byte dengan hasil SDK .NET, di .NET maupun RustCLR (diperiksa di PC);
+  - generator dari paket, dari proyek rujukan, dan milik .NET sendiri; CommunityToolkit.Mvvm dan Mediator diperiksa;
+  - target proyek dan paket berjalan menurut urutan MSBuild, dengan task bawaan, fungsi properti/item, `Inputs`/`Outputs`, batching;
+  - `csc --selftest` 28/28 di x86-64 (WHPX 88 s), ARM64 (840 s) dan RISC-V (1364 s, keduanya TCG).
+- [ ] **Belum:** Blazor WebAssembly, salinan gzip/Brotli, sertifikat pengembangan HTTPS, `UsingTask` dari DLL; situs web hasil `csc` belum dicoba dilayani dari perangkat.
 
 ## 2026-12-16 — Nama panjang di paket `.bzpkg`
 - [x] Anggota paket boleh bernama panjang (nama VFAT apa pun tanpa `,`, UTF-8, sampai 4 tingkat folder, 255 byte), dicocokkan tanpa membedakan huruf besar/kecil seperti FAT; `entry=` mengikuti ejaan anggotanya; `bz pack`/`bz inspect` ikut. Self-test `BZPKG OK` menguji nama panjang + bentrok beda huruf + koma ditolak.

@@ -10,6 +10,8 @@ public sealed class Xml
     /// <summary>Without its namespace prefix.</summary>
     public string Name = "";
     public string Text = "";
+    /// <summary>The text with its spaces, line ends as \n; only where there are no children.</summary>
+    public string Raw = "";
     public readonly List<KeyValuePair<string, string>> Attributes = new();
     public readonly List<Xml> Children = new();
 
@@ -20,6 +22,13 @@ public sealed class Xml
             foreach (var a in Attributes) if (a.Key == attribute) return a.Value;
             return null;
         }
+    }
+
+    public static Xml Make(string name, params (string Key, string Value)[] attributes)
+    {
+        var x = new Xml { Name = name };
+        foreach (var (k, v) in attributes) x.Attributes.Add(new KeyValuePair<string, string>(k, v));
+        return x;
     }
 
     public Xml Child(string name)
@@ -52,7 +61,7 @@ public sealed class Xml
                 int e = After(s, at + 2, ">");
                 string name = Local(s.Substring(at + 2, e - 1 - at - 2).Trim());
                 if (open.Count == 0 || open[^1].Name != name) throw Bad(s, at, "</" + name + "> tanpa pembuka");
-                if (open[^1].Children.Count == 0) open[^1].Text = text.ToString().Trim();
+                if (open[^1].Children.Count == 0) { open[^1].Raw = text.ToString(); open[^1].Text = open[^1].Raw.Trim(); }
                 text.Clear();
                 open.RemoveAt(open.Count - 1);
                 at = e;
@@ -117,6 +126,7 @@ public sealed class Xml
         for (int i = from; i < to; i++)
         {
             int e;
+            if (s[i] == '\r') { if (i + 1 >= to || s[i + 1] != '\n') o.Append('\n'); continue; }
             if (s[i] != '&' || (e = s.IndexOf(';', i)) < 0 || e >= to) { o.Append(s[i]); continue; }
             string n = s.Substring(i + 1, e - i - 1);
             switch (n)

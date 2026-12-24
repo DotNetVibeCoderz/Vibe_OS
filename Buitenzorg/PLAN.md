@@ -748,7 +748,8 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
   pertama yang realistis di dalam OS).
 - **C#**: fase awal = **remote build** ✓ (2026-11-08: Studio / `bz build` kirim
   sumber ke `bz build-server` di PC → `dotnet build` → .dll kembali dan jalan di
-  RustCLR); compiler C# di dalam OS ✓ (Roslyn, `csc`, 2026-12-16; proyek `.csproj` + paket NuGet 2026-12-23).
+  RustCLR); compiler C# di dalam OS ✓ (Roslyn, `csc`, 2026-12-16; proyek `.csproj` + paket NuGet 2026-12-23;
+  source generator, `.resx`, situs ASP.NET Core dan target MSBuild 2026-12-25).
 - **Integrasi debugger** (breakpoint di gutter, panel variabel/call stack).
 
 ### D. Debugging & Diagnostik
@@ -832,7 +833,7 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
    job control, paket persisten.
 3. **Setelah NIC + TCP:** bz-link via jaringan, repo paket remote, remote build
    server C#, `BzHttp` jadi klien sungguhan.
-4. ~~**Jangka panjang:** compiler C# di dalam OS~~ ✓ 2026-12-16: `csc` (Roslyn di RustCLR); proyek + NuGet ✓ 2026-12-23.
+4. ~~**Jangka panjang:** compiler C# di dalam OS~~ ✓ 2026-12-16: `csc` (Roslyn di RustCLR); proyek + NuGet ✓ 2026-12-23; situs web, generator, target ✓ 2026-12-25.
 
 **Milestone:** dari VS Code di host, `bz deploy --target serial` mengirim app ke
 Buitenzorg yang sedang berjalan (QEMU) **tanpa build ulang image**, app jalan,
