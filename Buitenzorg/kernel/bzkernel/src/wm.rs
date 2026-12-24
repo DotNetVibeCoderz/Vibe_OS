@@ -2205,6 +2205,8 @@ fn right_button_self_test() -> bool {
     let mut w = Window::new(id, String::from("uji"), 200, 160, 240, 180);
     w.owner = OWNER;
     w.workspace = wm.workspace;
+    // only a window with a picture has a client area
+    w.canvas = Some(shared(AppCanvas { gen: 0, w: 8, h: 8, pixels: vec![0; 64], front: None, surface: None }));
     wm.windows.push(w);
     drop(guard);
     let kinds = |x: i32, y: i32, ask: bool| -> Vec<u64> {
@@ -2223,6 +2225,7 @@ fn right_button_self_test() -> bool {
     };
     let asked = kinds(300, 260, true);
     let not = kinds(300, 260, false);
+    crate::println!("[wm] right button: asked for {:x?}, not asked for {:x?}", asked, not);
     if let Some(wm) = WM.lock().as_mut() {
         wm.windows.retain(|w| w.id != id);
         wm.other_capture = None;
