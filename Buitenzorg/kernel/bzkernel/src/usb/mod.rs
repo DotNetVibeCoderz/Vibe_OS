@@ -59,7 +59,9 @@ pub fn audio_pump() {
 }
 
 /// Boot check (`USB AUDIO OK`): a 440 Hz tone for 300 ms on every USB
-/// audio output, polled until the controller completed 250 packets.
+/// audio output, polled until the controller completed 250 packets; then the
+/// stream is left alone for longer than it has packets, ten times over, and
+/// must go on as before each time.
 pub fn audio_self_test() -> Option<Result<alloc::string::String, alloc::string::String>> {
     if !audio_present() {
         return None;
@@ -93,6 +95,7 @@ pub fn audio_self_test() -> Option<Result<alloc::string::String, alloc::string::
     }
     let ms = (crate::arch::cpu::nanos() - t0) / 1_000_000;
     let done = now.0 - before.0;
+    let late = if done >= 250 { audio_late_polls() } else { Ok(()) };
     let msg = alloc::format!(
         "{} output(s), 48000 Hz 2 ch 16-bit isochronous: {} packets of 1 ms in {} ms, {} error(s), {} underrun(s){}",
         AUDIO_DEVICES.load(Ordering::Relaxed),
@@ -102,7 +105,48 @@ pub fn audio_self_test() -> Option<Result<alloc::string::String, alloc::string::
         now.2 - before.2,
         if audio_is_sink() { ", the mixer's output for now" } else { "" }
     );
-    Some(if done >= 250 { Ok(msg) } else { Err(msg) })
+    Some(match late {
+        Err(e) => Err(alloc::format!("{}; {}", msg, e)),
+        Ok(()) if done >= 250 => Ok(msg),
+        Ok(()) => Err(msg),
+    })
+}
+
+/// A busy desktop polls late: the ring runs dry and is filled again. It must
+/// never hold more than its packets (each late poll used to add 32, until the
+/// ring ran over itself and `poll` had no end).
+fn audio_late_polls() -> Result<(), String> {
+    let wait = |ms: u64| {
+        let t0 = crate::arch::cpu::nanos();
+        while crate::arch::cpu::nanos() - t0 < ms * 1_000_000 {
+            core::hint::spin_loop();
+        }
+    };
+    for round in 1..=10 {
+        wait(40);
+        let mut list = CONTROLLERS.lock();
+        for c in list.iter_mut() {
+            c.poll();
+            let n = c.audio_queued();
+            if n > xhci::ISO_SLOTS {
+                return Err(alloc::format!("{} packets waiting after {} late polls", n, round));
+            }
+        }
+    }
+    // and it still plays, a packet a millisecond
+    let count = || CONTROLLERS.lock().iter().map(|c| c.audio_stats().0).sum::<u64>();
+    let done = count();
+    for _ in 0..20 {
+        wait(5);
+        CONTROLLERS.lock().iter_mut().for_each(|c| c.poll());
+    }
+    match count() - done {
+        n @ 20..=200 => { // (QEMU plays one every 2 ms)
+            crate::println!("[usb] audio: 10 late polls, then {} packets in 100 ms", n);
+            Ok(())
+        }
+        n => Err(alloc::format!("{} packets in 100 ms after late polls", n)),
+    }
 }
 
 /// Start the xHCI controller mapped at `mmio`, enumerate its devices and keep

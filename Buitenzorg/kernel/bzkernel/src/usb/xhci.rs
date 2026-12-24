@@ -31,10 +31,9 @@ const TRB_ISOCH: u32 = 5;
 const SIA: u32 = 1 << 31;
 const CC_RING_UNDERRUN: u32 = 14;
 const CC_RING_OVERRUN: u32 = 15;
-const CC_MISSED_SERVICE: u32 = 23;
 /// USB audio: packets kept queued (1 ms each) and bytes per packet
 /// (48 frames of 16-bit stereo at 48 kHz).
-const ISO_SLOTS: usize = 32;
+pub const ISO_SLOTS: usize = 32;
 const ISO_PACKET: usize = 192;
 const TRB_ENABLE_SLOT: u32 = 9;
 const TRB_DISABLE_SLOT: u32 = 10;
@@ -291,6 +290,11 @@ struct Msd {
 struct AudioOut {
     dci: u32,
     ring: Ring,
+    /// Where the controller is in `ring`: the place after the last packet it
+    /// reported.
+    taken: usize,
+    /// Packets were skipped without saying which, since the last one reported.
+    skipped: bool,
     /// 16 packets per page.
     pages: [Page; 2],
     next: usize,
@@ -303,6 +307,23 @@ struct AudioOut {
     phase: u32,
     /// Packets that carried mixer audio.
     mixed: u64,
+}
+
+impl AudioOut {
+    /// Packets the controller still has to play.
+    fn queued(&self) -> usize {
+        (self.ring.idx + RING_TRBS - 1 - self.taken) % (RING_TRBS - 1)
+    }
+
+    /// The controller is done with the packet at bus address `at` (0: it does
+    /// not say which).
+    fn took(&mut self, at: u64) {
+        let i = at.wrapping_sub(self.ring.page.phys) / 16;
+        self.skipped = i >= RING_TRBS as u64 - 1;
+        if !self.skipped {
+            self.taken = (i as usize + 1) % (RING_TRBS - 1);
+        }
+    }
 }
 
 struct BulkEndpoints {
@@ -1258,16 +1279,23 @@ impl Xhci {
             "[usb] {}: slot {} audio interface {} alt {} endpoint {:#04x} ({} bytes, bInterval {}) -> DCI {}, xHCI interval {}, rate {}",
             self.name, slot, iface, alt, ep_addr, mps, b_interval, dci, interval, if rate { "48000 Hz set" } else { "fixed" }
         );
-        self.devices[di].audio = Some(AudioOut { dci, ring, pages, next: 0, done: 0, errors: 0, underruns: 0, tone: (0, 0), phase: 0, mixed: 0 });
+        self.devices[di].audio = Some(AudioOut { dci, ring, taken: 0, skipped: false, pages, next: 0, done: 0, errors: 0, underruns: 0, tone: (0, 0), phase: 0, mixed: 0 });
         self.speakers += 1;
         if crate::audio::wants_usb() || !crate::audio::has_card() {
             super::AUDIO_SINK.store(true, core::sync::atomic::Ordering::Relaxed);
         }
         super::AUDIO_DEVICES.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-        for _ in 0..ISO_SLOTS {
+        self.fill_audio(di);
+        Ok(())
+    }
+
+    /// Queue packets until `ISO_SLOTS` wait: never more, or the ring would run
+    /// over packets still to be played (and a controller that then finds
+    /// nothing answers every refill with an underrun, without end).
+    fn fill_audio(&mut self, di: usize) {
+        while self.devices[di].audio.as_ref().is_some_and(|a| a.queued() < ISO_SLOTS) {
             self.queue_audio(di);
         }
-        Ok(())
     }
 
     /// Fill the next packet (tone, mixer or silence) and queue it.
@@ -1317,6 +1345,11 @@ impl Xhci {
             }
         }
         any
+    }
+
+    /// Most packets waiting on one output (`ISO_SLOTS` when all is well).
+    pub fn audio_queued(&self) -> usize {
+        self.devices.live().filter_map(|(_, d)| d.audio.as_ref()).map(|a| a.queued()).max().unwrap_or(0)
     }
 
     /// (packets completed, errors, underruns, packets with mixer audio) over
@@ -1501,19 +1534,26 @@ impl Xhci {
             let cc = completion(&ev);
             let a = self.devices[di].audio.as_mut().unwrap();
             match cc {
-                CC_SUCCESS | CC_SHORT => a.done += 1,
-                CC_RING_UNDERRUN | CC_RING_OVERRUN => {
-                    // the ring ran dry: nothing completed, refill it (SIA restarts it)
-                    a.underruns += 1;
-                    for _ in 0..ISO_SLOTS {
-                        self.queue_audio(di);
-                    }
-                    return;
+                CC_SUCCESS | CC_SHORT => {
+                    a.done += 1;
+                    a.took(trb_ptr(&ev));
                 }
-                CC_MISSED_SERVICE => a.errors += 1,
-                _ => a.errors += 1,
+                // The ring ran dry, because nobody came by for 32 ms. The packets
+                // reported before this were refilled already, so `queued` knows
+                // what is missing (SIA starts the stream again).
+                CC_RING_UNDERRUN | CC_RING_OVERRUN => {
+                    a.underruns += 1;
+                    if a.skipped {
+                        a.taken = a.ring.idx;
+                        a.skipped = false;
+                    }
+                }
+                _ => {
+                    a.errors += 1; // 23 (missed service) among them
+                    a.took(trb_ptr(&ev));
+                }
             }
-            self.queue_audio(di);
+            self.fill_audio(di);
             return;
         }
         let Some(di) = self.devices.live().find(|(_, d)| d.slot == slot && d.intr.as_ref().is_some_and(|i| i.dci == dci)).map(|(i, _)| i) else { return };
@@ -1558,7 +1598,10 @@ impl Xhci {
 
     /// Handle whatever events arrived (reports from keyboards and mice).
     pub fn poll(&mut self) {
-        while let Some(ev) = self.ev.next() {
+        // a ring's worth at most: the desktop loop must get on, whatever the
+        // controller does; the rest waits for the next call
+        for _ in 0..RING_TRBS {
+            let Some(ev) = self.ev.next() else { break };
             self.ack_events();
             self.dispatch(ev);
         }
