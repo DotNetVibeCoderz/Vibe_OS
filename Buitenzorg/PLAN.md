@@ -38,7 +38,7 @@
 | Raspberry Pi | v1.x | Pucuk | Raspberry Pi 4 & 5 (perangkat keras nyata) | 🟡 R1–R4 + R6 ✓ di Pi 4 fisik (Wi-Fi, audio HDMI/jack, V3D 3D + compute); R5 (Pi 5) menunggu papan |
 | Ragam perangkat | v2.x | Sulur | Ponsel, tablet, TV, jam tangan, HMI/IoT | 🟡 S0–S8 di QEMU (S2, S8 selesai); `boot.img` untuk HP Android siap (2026-12-15); perangkat fisik belum |
 | Sistem berkas | pasca-v1.0 | — | Nama panjang VFAT; exFAT baca-tulis; NTFS (termasuk terkompresi), ext2/3/4 (replay jurnal), UDF, ISO 9660 baca; semua partisi MBR (termasuk logical)/GPT di-mount | ✅ 2026-12-15/16; tulis ext2/3/4 + HFS+ baca + tulis NTFS (file/folder baru, hapus, ganti nama, memperbesar; tanpa memecah B-tree) ✅ 2026-12-20; APFS baca, HFS+ terkompresi + jurnal, NTFS folder ukuran berapa pun (dicek `chkdsk`) ✅ 2026-12-23; sisa: daftar atribut NTFS, menulis APFS/HFS+; belum diuji di disk fisik |
-| Grafis C# | pasca-v1.0 | — | System.Drawing, SkiaSharp, Avalonia 11, Al-Qur'an (teks kanan-ke-kiri, tafsir, unduh surah) | ✅ 2026-12-13 (popup Avalonia 2026-12-14, tafsir 2026-12-15; `LockBits`, `SKPath.Op`, efek path, SkSL, PDF 2026-12-16); `CreateXps` 2026-12-19; sisa: GPU untuk Skia |
+| Grafis C# | pasca-v1.0 | — | System.Drawing, SkiaSharp, Avalonia 11, Al-Qur'an (teks kanan-ke-kiri, tafsir, unduh surah) | ✅ 2026-12-13 (popup Avalonia 2026-12-14, tafsir 2026-12-15; `LockBits`, `SKPath.Op`, efek path, SkSL, PDF 2026-12-16); `CreateXps` 2026-12-19, PDF vektor 2026-12-23; sisa: GPU untuk Skia |
 
 Legend: ✅ selesai · 🟡 sebagian · 🔜 sedang/berikutnya · ⏳ direncanakan *(status dirapikan 2026-12-14)*
 
@@ -748,7 +748,7 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
   pertama yang realistis di dalam OS).
 - **C#**: fase awal = **remote build** ✓ (2026-11-08: Studio / `bz build` kirim
   sumber ke `bz build-server` di PC → `dotnet build` → .dll kembali dan jalan di
-  RustCLR); compiler C# di dalam OS ✓ (Roslyn, `csc`, 2026-12-16).
+  RustCLR); compiler C# di dalam OS ✓ (Roslyn, `csc`, 2026-12-16; proyek `.csproj` + paket NuGet 2026-12-23).
 - **Integrasi debugger** (breakpoint di gutter, panel variabel/call stack).
 
 ### D. Debugging & Diagnostik
@@ -832,7 +832,7 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
    job control, paket persisten.
 3. **Setelah NIC + TCP:** bz-link via jaringan, repo paket remote, remote build
    server C#, `BzHttp` jadi klien sungguhan.
-4. ~~**Jangka panjang:** compiler C# di dalam OS~~ ✓ 2026-12-16: `csc` (Roslyn di RustCLR).
+4. ~~**Jangka panjang:** compiler C# di dalam OS~~ ✓ 2026-12-16: `csc` (Roslyn di RustCLR); proyek + NuGet ✓ 2026-12-23.
 
 **Milestone:** dari VS Code di host, `bz deploy --target serial` mengirim app ke
 Buitenzorg yang sedang berjalan (QEMU) **tanpa build ulang image**, app jalan,
@@ -1222,7 +1222,7 @@ di-workaround di app. Yang terbuka sekarang:
   `ToString("X")`/`"F1"`, `Array.Clone`, ...) diisi di RustBCL agar app tidak
   perlu jalan memutar.
 
-## 🏛️ v1.0 — "Buitenzorg" · Stable Release (x86-64) — *sedang berjalan*
+## 🏛️ v1.0 — "Buitenzorg" · Stable Release (x86-64) — *dirilis 2026-11-05*
 Stabilkan API & ABI, security hardening, dokumentasi + tutorial, debugger +
 profiler, instalasi ke hardware nyata, image resmi VMware/QEMU/Hyper-V/VirtualBox.
 **Milestone:** rilis stabil.
@@ -1664,7 +1664,7 @@ Item yang belum tuntas dan dijadwalkan menyusul (lihat anotasi di [Progress.md](
 - ~~**Tiling WM**~~ — ✓ 2026-12-18: mode ubin master-stack per desktop (`tile on|off|ratio N|master`, menu klik-kanan "Mode ubin"), jendela baru/ditutup/diminimalkan ikut tertata, seret ke petak lain = tukar tempat. Disimpan di DESKTOP.CFG. Pintasan keyboard ✓ 2026-12-19 (Super+T/Enter/H/L/J/K, Shift+J/K). Hapus aplikasi dari Pengaturan (halaman Aplikasi) ✓ 2026-12-19. Kompresi bawaan (zip/7z/tar.gz/tar.xz/cab, buka tar.bz2/RAR-store; Terminal, Berkas, C#, skrip) ✓ 2026-12-19. Sisa: tata letak lain (grid/monocle). Settings ✓, notifikasi ✓, pipe/redirect shell ✓.
 - ~~**VS Code DAP debugging + debug bridge**~~ — ✓ 2026-11-08 (skrip, native) dan 2026-12-13 (C# managed tingkat sumber). Banyak thread, membuka objek, *evaluate* (2026-12-16); evaluate yang menjalankan getter/`ToString`/metode (2026-12-18). Sisa: operator, panggilan statis.
 - ~~**Popup Avalonia**~~ — ✓ 2026-12-14 (overlay layer jendela).
-- ~~**System.Drawing / SkiaSharp**~~ — ✓ 2026-12-16: `LockBits`/`UnlockBits`, `SKPath.Op`/`Simplify`/`SKPathOpBuilder`, semua efek path, Perlin noise, PDF (`SKDocument.CreatePdf`, halaman raster), `SKRuntimeEffect` (SkSL diinterpretasi CPU), iterator region. Sisa: PDF vektor, GPU.
+- ~~**System.Drawing / SkiaSharp**~~ — ✓ 2026-12-16: `LockBits`/`UnlockBits`, `SKPath.Op`/`Simplify`/`SKPathOpBuilder`, semua efek path, Perlin noise, PDF (`SKDocument.CreatePdf`; halaman vektor sejak 2026-12-23), `SKRuntimeEffect` (SkSL diinterpretasi CPU), iterator region. Sisa: GPU.
 - ~~**Teks bidi campuran**~~ — ✓ 2026-12-15, lengkap 2026-12-16: UAX #9 penuh (`unicode-bidi`), termasuk bidi di dalam satu kata dan karakter kontrol arah (LRM/RLM/ALM, embedding, override, isolate).
 
 ---

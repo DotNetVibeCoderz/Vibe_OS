@@ -673,7 +673,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [x] Virtual disk + snapshot — virtual disk RAM + snapshot/restore state penuh (terverifikasi)
 - [~] Guest tools — integrasi host-tick lewat port virtio; clipboard/resize/shared-folder backlog
 
-### 🧩 v0.15 "Matang" — Managed Runtime C# Lengkap (GC + .NET BCL) — *sedang berjalan*
+### 🧩 v0.15 "Matang" — Managed Runtime C# Lengkap (GC + .NET BCL) — *tercapai: native lewat `Buitenzorg.Bcl`, .NET penuh lewat RustCLR*
 Prasyarat suite v0.16. NativeAOT+BCL penuh dulu (`bflat --stdlib:dotnet`/ILC) → CoreCLR/JIT menyusul. (Sekarang app = zerolib tanpa GC/heap/BCL.)
 - [x] GC + managed heap ring-3 — *MMAP/MPROTECT/MUNMAP, model reserve/commit; kolektor mark-sweep `bzgc.rs` (stop-the-world, finalizer; `GC OK`) + GC statics (`STATICS OK`)*
 - [~] BCL (Generics/Collections/LINQ/StringBuilder/Base64/BitConverter) — **inc 6 ✓:** **Buitenzorg.Bcl** tulisan-sendiri di C# di atas heap (`bzbcl.cs`: `BzList<T>`, LINQ Where/Select/Sum via fn-pointer, StringBuilder, Base64, BitConverter; `bcl.cs` → MILESTONE BCL OK). Bukan CoreLib resmi (LINQ/Regex/Tasks penuh perlu link `--stdlib:dotnet`, ditunda: link statik-freestanding + glue bflat = multi-sesi)
@@ -705,7 +705,7 @@ Prasyarat suite v0.16. NativeAOT+BCL penuh dulu (`bflat --stdlib:dotnet`/ILC) �
 - [ ] SIMD/vektorisasi hot-path
 - [x] **Benchmark regression di CI ✓ (2026-07-24)** — `scripts/bench.sh` boot headless lalu ambil dua angka yang dicetak kernel (boot-to-READY dalam tick, throughput async-I/O ops/s) dan gagal bila lewat budget longgar (`BOOT_BUDGET_S`=90, `AIO_MIN_OPS`=10000 — tangkap regresi nyata, bukan jitter runner); job baru di `ci.yml`
 
-### 🚀 Stabilisasi & Rilis (v1.0) — *sedang berjalan*
+### 🚀 Stabilisasi & Rilis (v1.0) — *dirilis 2026-11-05*
 - [x] **Stabilkan API & ABI (versioning) ✓ (2026-07-24)** — tabel ABI v1 **dibekukan**: `abi_v1_is_frozen` (Rust, 6 test) + `AbiV1IsFrozen` (C#, 12 test) memaku `ABI_VERSION`, `COUNT`=40, ukuran+alignment 10 struct lintas-batas, dan kode error; renumber/ubah-layout gagal di test sebelum masuk image. Kebijakan di `docs/abi.md` (§Pembekuan ABI v1): tambah = append+bump COUNT+update kedua mirror; ubah yang ada = versi mayor baru
 - [x] **Security hardening** — validasi pointer syscall di semua syscall berpointer (`SECURITY OK`), permission broker `perm.rs` (`PERMISSIONS OK`), tanda tangan paket, PBKDF2 akun, SSH; sandbox proses penuh belum
 - [x] **Debugger + profiler ✓ (2026-07-24)** — **Debugger:** `scripts/debug-kernel.ps1`/`.sh`/`.gdb` (attach GDB ke QEMU-paused pakai simbol kernel + helper break/fault/register; verified GDB stub jawab RSP `T05`). **Profiler:** `profile.rs` zona ter-instrumentasi TSC (inert saat off; jalur panas syscall/compositor terinstrumentasi; shell `prof`) → `MILESTONE: PROFILER OK`. Docs `docs/debugging.md`. (DAP breakpoint penuh VS Code menyusul)
@@ -719,8 +719,8 @@ Prasyarat suite v0.16. NativeAOT+BCL penuh dulu (`bflat --stdlib:dotnet`/ILC) �
 - [x] Port ARM64 — *QEMU `virt` + Raspberry Pi 4 fisik (M3, R1–R6)*
 - [x] Port **RISC-V** — *QEMU `virt` (M4), SMP lewat SBI HSM*
 - [~] SMP/NUMA matang — *SMP simetris dengan lock berbutir halus di x86/ARM64/RISC-V; NUMA belum*
-- [~] Marketplace app/tema/game/model — *App Store + repo paket remote bertanda tangan; marketplace tema/model belum*
-- [ ] Container & sandboxing lanjut
+- [x] Marketplace app/tema/game/model — *Pasar (`mpasar`) + repo resmi bertanda tangan ✓ 2026-12-24; ulasan/penilaian belum*
+- [x] Container & sandboxing lanjut — *sandbox berkas per paket ✓ 2026-12-20, wadah (`wadah`) ✓ 2026-12-24*
 - [ ] GenAI audio/video real-time
 
 ---
