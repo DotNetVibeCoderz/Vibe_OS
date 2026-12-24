@@ -335,8 +335,8 @@ GC/heap/BCL.)
 🔊 Subsistem audio OS
 - [~] **Driver audio kernel ✓ (Rust, `audio.rs`):** AC'97 (QEMU) — enumerasi PCI (kelas 0x04/0x01), cold-reset codec, mixer (master+PCM-out volume), **playback speaker** PCM 16-bit stereo 48 kHz lewat **DMA bus-master** (buffer descriptor list). **Capture mic** AC'97 ✓ + **Intel HDA** (output + mic) ✓ (terbukti di Latitude 7290). Menyusul: IRQ (kini polling)
 - [x] **ABI audio (syscall) ✓:** `AUDIO_STAT` (23, → `AudioInfo`), `AUDIO_SET_VOLUME` (24), `AUDIO_TONE` (25), `AUDIO_PLAY` (26, PCM i16 stereo). Mirror C# + kontrak (`cargo test -p bz-abi`, `AbiContractTests` — 9 lulus) + `docs/abi.md`
-- [~] **Layanan `Buitenzorg.Audio` (C#) ✓ (dasar, `bzaudio.cs`):** `Mixer` (GetInfo/SetVolume/GetVolume/Mute/Beep/Play), `Tone` (generator square). **Kontrol volume master** + mute + tone + streaming PCM. Kini juga: record (`Buitenzorg.Media.Recorder`) ✓, mixer per-app (`mixer.rs`) ✓. Menyusul: pilih perangkat, meter level
-- [~] **UI pengaturan audio ✓ (dasar, `audiopanel.cs`):** panel `Buitenzorg.UI` (slider volume + checkbox mute + tombol tes nada + info perangkat) yang **terhubung langsung ke `Mixer`** — slider→SetVolume, checkbox→Mute, tombol→Beep. Menyusul: pilih perangkat, meter level, widget volume di taskbar
+- [~] **Layanan `Buitenzorg.Audio` (C#) ✓ (dasar, `bzaudio.cs`):** `Mixer` (GetInfo/SetVolume/GetVolume/Mute/Beep/Play), `Tone` (generator square). **Kontrol volume master** + mute + tone + streaming PCM. Kini juga: record (`Buitenzorg.Media.Recorder`) ✓, mixer per-app (`mixer.rs`) ✓, pilih perangkat dan meter level ✓ 2026-12-23
+- [~] **UI pengaturan audio ✓ (dasar, `audiopanel.cs`):** panel `Buitenzorg.UI` (slider volume + checkbox mute + tombol tes nada + info perangkat) yang **terhubung langsung ke `Mixer`** — slider→SetVolume, checkbox→Mute, tombol→Beep. Pilih perangkat dan meter level ✓ 2026-12-23 (Pengaturan > Suara). Menyusul: widget volume di taskbar
 - [x] Verifikasi: kernel bunyikan tone 440 Hz (DMA CIV maju) + `audio.cs` (`Mixer` round-trip volume 45→45, tone, PCM stream) → `MILESTONE: AUDIO OK`; `audiopanel.cs` (slider→device 35, mute→device 0, tes nada) → `MILESTONE: AUDIO PANEL OK` (semua 4-media)
 
 📦 Suite & optimasi
@@ -426,7 +426,7 @@ Rencana lengkap + urutan fase: [PLAN.md §Developer Workstation](PLAN.md). Fase 
   - [x] **C# script `.csx`** ✓ (2026-11-06): engine bytecode + VM (`csx.rs`, 16x lebih cepat dari interpreter pohon), konsol di kernel (`csx FILE`) + UI `Ui.*` di `CLRHOST.ELF`, 11 template Studio
   - [x] **Aplikasi ber-UI dalam JS/TS/Python** ✓ (2026-11-06): `window/button/text/rect/...` immediate mode, proses ring-3 di `CLRHOST.ELF` (`scriptui.rs`), `run FILE.JS`, diuji live (keyboard + klik mouse); kolom teks `input()`/`Ui.Input` untuk form + `int/indexOf/trim/upper/lower`
   - [x] Run instan JS/TS/Python/shell via `script.rs` + syscall `SHELL_RUN` (58); galat parse bernomor baris ✓ — `Studio: 23 checks, 0 failed` saat boot
-  - [x] **C# lewat remote build server** ✓ (2026-11-08): `bz build-server` di PC (dotnet build, referensi Buitenzorg.App/UI/Three) + `rbuild.rs` (`bz buildsrv URL`, `bz build DIR [--run]`, HTTP POST); F5 Studio pada template C# managed; galat kompilasi bernomor baris ke panel Masalah; `bz build-server --check` di smoke `[bzlink]` · [ ] compiler C# di dalam OS (jangka panjang, butuh CoreCLR)
+  - [x] **C# lewat remote build server** ✓ (2026-11-08): `bz build-server` di PC (dotnet build, referensi Buitenzorg.App/UI/Three) + `rbuild.rs` (`bz buildsrv URL`, `bz build DIR [--run]`, HTTP POST); F5 Studio pada template C# managed; galat kompilasi bernomor baris ke panel Masalah; `bz build-server --check` di smoke `[bzlink]` · [x] compiler C# di dalam OS ✓ 2026-12-16 (`csc`, Roslyn di RustCLR)
   - [x] **Integrasi debugger di Studio** ✓ (2026-11-07): breakpoint F9 / klik nomor baris, Debug F6, tab Debug (henti, call stack, variabel, keluaran), F10/F11 maju-mundur, baris aktif ditandai -- `Studio: 30 checks`
 - **Debugging & Diagnostik**
   - [x] **Crash report app ring-3** ✓ (2026-11-06): fault + pc/sp/lr + backtrace ter-simbolisasi (symtab ELF disimpan saat load, pindaian stack untuk alamat kembali setelah instruksi call; demangle Rust v0/legacy) → log + `/ram/CRASH/P<pid>.TXT`, shell `crash`; x86-64, ARM64, RISC-V; `MILESTONE: CRASH REPORT OK` (`crashme.cs` / `crashme.rs`)
@@ -711,7 +711,7 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - 17 aturan dengan warna terang/gelap + legenda di lembar pengaturan;
   - pewarnaan lewat clip region per warna di atas teks tinta;
   - self-test 48 cek.
-- [x] JIT ARM64/RISC-V, `Reflection.Emit`, penjadwalan sadar-NUMA — selesai 2026-12-16 (lihat entri di atas). Sisa: compiler C# di dalam OS.
+- [x] JIT ARM64/RISC-V, `Reflection.Emit`, penjadwalan sadar-NUMA — selesai 2026-12-16 (lihat entri di atas). Compiler C# di dalam OS ✓ 2026-12-16.
 
 ## 2026-12-15 — Sistem berkas lain: exFAT, NTFS, ext2/3/4, ISO 9660
 - [x] **Lapisan `fs::FileSystem`:**
@@ -754,6 +754,9 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Wadah** (`container.rs`): sistem berkas berlapis (lapisan wadah di atas sistem), berkas pengguna dan rahasia tak terlihat, daftar proses dan papan klip sendiri, aturan jaringan (mati / nyala / host tertentu), batas memori, CPU (token bucket di scheduler), proses, cakram; jeda, salin, reset, sekali pakai. `MILESTONE: WADAH OK` di ketiga kernel; panduan `docs/containers.id.md`.
 - [x] **Penjadwal: program yang sering memanggil kernel kini digilir.** Tick yang jatuh di dalam syscall dulu hilang, sehingga program seperti itu bisa memegang CPU berdetik-detik (6,3 s di QEMU RISC-V) dan batas CPU wadah terukur 0–94 % dari 25 %. Kini giliran pindah saat syscall selesai (`task::syscall_exit`), di ketiga arsitektur; terukur 24–26 %.
 - [x] **`csc` di perangkat:** nama berkas yang ditemukan pola (`data/*.txt`) kembali seperti ditulis walau FAT membacanya dalam huruf besar; dulu *embedded resource* tidak ditemukan. 22 cek, lulus di x86-64, ARM64, dan RISC-V.
+- [x] **Audio USB: desktop bisa membeku** saat desktop sibuk lebih dari 32 ms (misalnya lagu diputar sambil membuka Pengaturan): tiap kali ring kosong, driver menambah 32 paket tanpa menghitung yang masih mengantre, sampai ring menimpa dirinya dan `poll` tidak pernah selesai. Kini jumlah antrean dihitung dan `poll` dibatasi satu putaran ring. Dicek di boot self-test (`[usb] audio: 10 late polls`) dan di QEMU dengan lagu lewat audio USB; belum di perangkat nyata.
+- [x] **`mtaman --ukur`** membandingkan gambar GPU dengan CPU, selain waktunya. Langkah uji laptop 13-16 di `docs/hardware-test-checklist.id.md`; **menunggu hasil dari Latitude 7290**.
+- [x] **Gambar pemasaran 29-36** (ID + EN) dan teks postingnya.
 - [ ] **Belum:** penilaian dan ulasan di Pasar; image wadah yang bisa dibagikan; memasang paket hanya di satu wadah.
 
 ## 2026-12-21 — Zig + benchmark bahasa

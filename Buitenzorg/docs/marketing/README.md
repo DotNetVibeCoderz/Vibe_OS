@@ -50,6 +50,26 @@ product content. The apps on screen show their own Indonesian UI.
 | ![](en/27-services-and-io.png) `27-services-and-io.png` | **Every tap, yours to close.** / *Setiap keran, Anda yang atur.* | `layanan`, `antarmuka` and Pengaturan > Layanan, real screenshots |
 | ![](en/28-startup-apps.png) `28-startup-apps.png` | **Your apps, ready when you are.** / *Aplikasi Anda, siap saat Anda siap.* | The startup box on Pengaturan > Aplikasi; startup apps and the remote server start after the first desktop frame |
 
+## 29-36: the December harvest (2026-12-24)
+
+One series in one style: a painted botanical garden, with a scene for each
+feature (a market stall for the store, a glass Wardian case for containers).
+The paintings were generated with GPT Image 2.5 Flare (Rodin MCP) and hold no
+product content. The windows on them are real screenshots (QEMU x86, normal
+boot; in 33 and 34 the mouse pointer was painted out). Ready-to-paste posts:
+[`en/POSTS.md`](en/POSTS.md) and [`id/POSTING.md`](id/POSTING.md).
+
+| Image | Message (EN / ID) | What backs it up |
+|---|---|---|
+| ![](en/29-december-harvest.png) `29-december-harvest.png` | **Year-end harvest.** / *Panen akhir tahun.* | Opener for this round: the seven features of 30-36, as plant labels on the fruit |
+| ![](en/30-store.png) `30-store.png` | **The store is open.** / *Pasar sudah buka.* | Pasar (`mpasar`) with the official repository `marketplace/` ([packages.md](../packages.md)): an Ed25519-signed index, a SHA-256 per file, permissions shown before the install. On screen: Congklak, a real package |
+| ![](en/31-containers.png) `31-containers.png` | **Try it in a container first.** / *Coba dulu di wadah.* | `wadah` ([containers.md](../containers.md)). On screen: the same file manager showing the same folder. Outside it lists 11 folders and 228 files, inside 8 folders and 165 files. The glass case is art, the window in it is a screenshot |
+| ![](en/32-csharp-speed.png) `32-csharp-speed.png` | **22 times faster C#.** / *C# 22 kali lebih cepat.* | RustCLR + JIT, total of fib, sieve, sort and trees: 5597 ms on 2026-12-21, when only `fib` compiled, and 248 ms on 2026-12-23 ([language-benchmark.md](../language-benchmark.md)). i7-8650U, QEMU with WHPX, second round after boot. The two charts have different scales and say so |
+| ![](en/33-nuget.png) `33-nuget.png` | **NuGet, no PC needed.** / *NuGet, tanpa PC.* | `csc KEBUN --run` ([csharp-compiler.md](../csharp-compiler.md)): Newtonsoft.Json 13.0.3 downloaded, compiled against and run on the device. Packages that need parts of .NET that RustBCL lacks do not run |
+| ![](en/34-mac-disks.png) `34-mac-disks.png` | **Mac disks, readable.** / *Disk Mac kini terbaca.* | APFS and HFS+, read only ([filesystems.md](../filesystems.md)), checked on disk images that macOS made. Encrypted APFS volumes are skipped. NTFS writes on USB disks only; Windows' chkdsk finds nothing wrong with them |
+| ![](en/35-sound-devices.png) `35-sound-devices.png` | **Sound, where you want it.** / *Suara, ke mana Anda mau.* | Pengaturan > Suara and the shell's `audio`, while Musik plays. The meters are live. Checked in QEMU with HD Audio and USB audio; the laptop test is still to be done |
+| ![](en/36-more-dotnet.png) `36-more-dotnet.png` | **More .NET inside.** / *Lebih banyak .NET di dalam.* | `panen.cs` (DataTable, LINQ to XML, `dynamic`, System.Text.Json) compiled and run on the device. The picture shows part of the source and its real output |
+
 Suggested one-liners:
 
 - *Buitenzorg OS — a hybrid, AI-native operating system grown like a garden: a Rust kernel underneath, C# and scripts on top.*
