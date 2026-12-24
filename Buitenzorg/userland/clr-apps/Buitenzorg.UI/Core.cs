@@ -334,6 +334,8 @@ public static class Keys
     public const char CtrlA = (char)1, CtrlC = (char)3, CtrlV = (char)22, CtrlX = (char)24, CtrlZ = (char)26;
     /// <summary>Ctrl+Space (U+F715, keyboard.rs CTRL_SPACE): code completion.</summary>
     public const char CtrlSpace = (char)0xF715;
+    /// <summary>The menu key (beside the right Ctrl): the context menu of the focused control.</summary>
+    public const char Menu = (char)0xF716;
 
     public static bool IsShifted(char c) => c >= (char)0xF720 && c <= (char)0xF728;
     /// <summary>The plain key of a shifted navigation key (others unchanged).</summary>

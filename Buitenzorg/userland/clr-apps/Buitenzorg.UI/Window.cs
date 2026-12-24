@@ -75,6 +75,8 @@ public sealed partial class Window : Control
         // the close button (and a shutdown) send a CLOSE event instead of
         // ending the program: Closing handlers get to save first
         if (_id != 0) { try { Native.WinCtl(8 | ((long)_id << 8), 1); } catch (Exception) { } }
+        // the right and the middle button (an older kernel keeps them to itself)
+        if (_id != 0) { try { Native.WinCtl(11 | ((long)_id << 8), 1); } catch (Exception) { } }
         // touch contacts + gestures as their own events (Touch.cs)
         if (_id != 0) { try { Native.WinCtl(9 | ((long)_id << 8), 1); } catch (Exception) { } }
         Attach(this);
@@ -181,11 +183,15 @@ public sealed partial class Window : Control
     public void UpdateLayout()
     {
         if (StyleVersion != Styles.Version) RestyleAll();
-        if (!_layoutDirty) return;
-        _layoutDirty = false;
-        Measure(new Size(ClientWidth, ClientHeight));
-        Arrange(new Rect(0, 0, ClientWidth, ClientHeight));
-        foreach (var p in _popups) PlacePopup(p);
+        // a virtualized list learns its rows' heights while it is arranged, and
+        // then wants another pass for its extent
+        for (int pass = 0; _layoutDirty && pass < 3; pass++)
+        {
+            _layoutDirty = false;
+            Measure(new Size(ClientWidth, ClientHeight));
+            Arrange(new Rect(0, 0, ClientWidth, ClientHeight));
+            foreach (var p in _popups) PlacePopup(p);
+        }
     }
 
     /// <summary>Lay out if needed, draw everything, and present the window.</summary>
@@ -331,6 +337,9 @@ public sealed partial class Window : Control
         {
             if (kind == 0) c.OnPointerPressed(e);
             else if (kind == 1) c.OnPointerReleased(e);
+            else if (kind == 4) c.OnOtherButtonPressed(e);
+            else if (kind == 5) c.OnOtherButtonReleased(e);
+            else if (kind == 6) c.OnContextRequested(e);
             else if (kind == 3) c.OnPointerWheelChanged(e);
             else c.OnPointerMoved(e);
         }
@@ -383,7 +392,7 @@ public sealed partial class Window : Control
     void DispatchPointer(int kind, int x, int y, bool left, bool touch)
     {
         _pointer = new Point(x, y);
-        var e = new PointerEventArgs { X = x, Y = y, LeftButton = left, IsTouch = touch };
+        var e = new PointerEventArgs { X = x, Y = y, LeftButton = left, IsTouch = touch, RightButton = _right, MiddleButton = _middle };
         switch (kind)
         {
             case 1: // move
@@ -442,6 +451,50 @@ public sealed partial class Window : Control
                 _tipOwner = null;
                 break;
         }
+    }
+
+    Control? _otherCaptured;
+    bool _right, _middle;
+
+    /// <summary>The right or the middle button went down or up (bz-abi BUTTON_DOWN / BUTTON_UP).
+    /// A right click that nothing used asks for the context menu.</summary>
+    public void DispatchButton(PointerButton button, bool down, int x, int y)
+    {
+        _pointer = new Point(x, y);
+        HideTip();
+        if (button == PointerButton.Right) _right = down; else if (button == PointerButton.Middle) _middle = down;
+        var e = new PointerEventArgs { X = x, Y = y, Button = button, RightButton = _right, MiddleButton = _middle };
+        if (down)
+        {
+            var t = Enabled(Hit(x, y));
+            if (_popups.Count > 0)
+            {
+                // like the left button outside a menu: the menu goes, a dialog stays
+                CloseLightDismissFrom(t);
+                t = Enabled(Hit(x, y));
+                if (_popups.Count > 0 && (t == null || !IsInsideAnyPopup(t))) return;
+            }
+            SetHover(t);
+            _otherCaptured = t;
+            for (var c = t; c != null; c = c.Parent)
+                if (c.Focusable && c.IsEffectivelyEnabled) { SetFocus(c, false); break; }
+            Bubble(t, e, 4);
+            return;
+        }
+        var held = _otherCaptured;
+        if (!_right && !_middle) _otherCaptured = null;
+        if (held == null) return;
+        Bubble(held, e, 5);
+        // released where it was pressed: a click
+        if (!e.Handled && button == PointerButton.Right && IsInside(Enabled(Hit(x, y)), held)) RequestContext(held, x, y);
+    }
+
+    /// <summary>Ask for the menu of a control (or of the nearest one around it that has one).</summary>
+    public bool RequestContext(Control? c, int x, int y)
+    {
+        var e = new PointerEventArgs { X = x, Y = y, Button = PointerButton.Right };
+        Bubble(c, e, 6);
+        return e.Handled;
     }
 
     void CloseLightDismissFrom(Control? target)
@@ -503,6 +556,12 @@ public sealed partial class Window : Control
             for (var c = _focused; c != null && !e.Handled; c = c.Parent) c.OnKeyDown(e);
         }
         if (e.Handled) return;
+        if (key == Keys.Menu)
+        {
+            var b = (_focused ?? this).Bounds;
+            RequestContext(_focused ?? _content, b.X + Math.Min(b.Width / 2, 60), b.Y + Math.Min(b.Height / 2, 40));
+            return;
+        }
         if (key == Keys.Tab) { MoveFocus(); return; }
         if (key == Keys.Escape && _popups.Count > 0) { ClosePopup(_popups[_popups.Count - 1]); return; }
         UnhandledKey?.Invoke(e);
@@ -591,6 +650,7 @@ public sealed partial class Window : Control
     {
         if (_hover == c) _hover = null;
         if (_captured == c) _captured = null;
+        if (_otherCaptured == c) _otherCaptured = null;
         if (_focused == c) _focused = null;
         if (_tipOwner == c) _tipOwner = null;
     }
@@ -627,6 +687,7 @@ public sealed partial class Window : Control
             _holdFired = true;
             var e = new PointerEventArgs { X = _pressPos.X, Y = _pressPos.Y, LeftButton = true, Source = _captured };
             for (var c = _captured; c != null && !e.Handled; c = c.Parent) c.OnHold(e);
+            if (!e.Handled) e.Handled = RequestContext(_captured, _pressPos.X, _pressPos.Y);
             if (!e.Handled) _holdFired = false;
         }
         TickTouch(now);
@@ -644,6 +705,16 @@ public sealed partial class Window : Control
         DispatchPointer(1, p.X, p.Y, false);
         DispatchPointer(2, p.X, p.Y, true);
         DispatchPointer(3, p.X, p.Y, false);
+        UpdateLayout();
+    }
+
+    /// <summary>Press and release the right button over the centre of a control.</summary>
+    public void SimulateRightClick(Control c)
+    {
+        UpdateLayout();
+        var p = c.Bounds.Center;
+        DispatchButton(PointerButton.Right, true, p.X, p.Y);
+        DispatchButton(PointerButton.Right, false, p.X, p.Y);
         UpdateLayout();
     }
 
@@ -681,6 +752,8 @@ public sealed partial class Window : Control
                 else if (kind == 8) RequestClose();
                 else if (kind >= 9 && kind <= 12)
                     DispatchTouch((TouchAction)(kind - 9), (int)((ev >> 32) & 0xFF), x, y, (int)((ev >> 40) & 0xFF));
+                else if (kind == 14 || kind == 15)
+                    DispatchButton(((ev >> 32) & 0xFF) == 4 ? PointerButton.Middle : PointerButton.Right, kind == 14, x, y);
                 else if (kind == 13)
                     DispatchGesture((GestureKind)((ev >> 32) & 15), (GesturePhase)((ev >> 36) & 3), (short)((ev >> 40) & 0xFFFF), x, y);
                 else
@@ -802,6 +875,8 @@ public class Application
     public static Application? Current { get; private set; }
 
     public Styles Styles { get; } = new Styles();
+    /// <summary>Templates by type for every window (see <see cref="DataTemplates"/>).</summary>
+    public DataTemplates DataTemplates { get; } = new DataTemplates();
     public ThemeVariant ThemeVariant { get; private set; }
     readonly List<Window> _windows = new List<Window>();
 

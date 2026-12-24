@@ -823,3 +823,10 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 
   Self-test kini 40 cek (dotnet, rustnet ±8 s).
 - [x] **RustBCL:** state kultur kini aman untuk thread pada build `no_std` + `threads`. Sebelumnya dua thread managed yang memformat angka bersamaan membuat Al-Qur'an keluar dengan 0xbad (`RefCell already borrowed`) di perangkat. Vibe_Runtime `000d74f`.
+
+## 2026-12-24 — Sisa celah .NET: Buitenzorg.UI
+- [x] **Daftar panjang divirtualisasi** (`VirtualizingStackPanel`): 100.000 baris ±20 kontrol, tinggi baris boleh berbeda, posisi gulir tetap. ListBox, ItemsControl dan DataGrid.
+- [x] **Template data per tipe** (`DataTemplates` di kontrol atau aplikasi, `<DataTemplate DataType=…>` di XAML).
+- [x] **Tombol kanan dan tengah untuk aplikasi**: `WIN_CTL BUTTONS` 11, event `BUTTON_DOWN` 14 / `BUTTON_UP` 15, tombol menu di papan ketik; `ContextFlyout` di Buitenzorg.UI, menu konteks bawaan di Avalonia.
+- [x] **Uji:** Galeri 40 cek, Formulir XAML 13, Avalonia 19 (dotnet dan rustnet); klik kanan sungguhan di QEMU.
+- [ ] **Belum:** `TreeView` tidak divirtualisasi.

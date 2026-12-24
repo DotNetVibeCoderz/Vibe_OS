@@ -22,6 +22,9 @@ public sealed class Pendaftar : ObservableObject
     public string Sapaan => _nama.Length == 0 ? "Isi nama untuk mendaftar." : "Halo, " + _nama + " (" + _umur + " tahun)!";
 }
 
+public sealed record Pohon(string Nama);
+public sealed record Burung(string Nama, string Suara);
+
 public sealed class XamlApp
 {
     public const string MainXaml = """
@@ -142,6 +145,22 @@ public sealed class XamlApp
         c.That(app.simpan.Background == 0x2F7D5B && app.simpan.GetValue(Control.CornerRadiusProperty) == 8, "<Style Selector=\"Button.simpan\"> setters applied");
         var dock = (DockPanel)w.Content!;
         c.That(dock.Margin.Left == 16 && dock.Children[0].GetValue(DockPanel.DockProperty) == Dock.Top && w.LastFrameOps > 20, "Thickness, enums, a frame of " + w.LastFrameOps + " ops");
+
+        // data templates: by type in the list, by key as an ItemTemplate
+        const string templates = "<StackPanel xmlns=\"https://github.com/avaloniaui\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:m=\"using:MXaml\">"
+            + "<StackPanel.Resources><DataTemplate x:Key=\"tebal\"><TextBlock Text=\"{Binding Nama}\" Classes=\"strong\"/></DataTemplate></StackPanel.Resources>"
+            + "<ListBox x:Name=\"campur\" Height=\"120\"><ListBox.DataTemplates>"
+            + "<DataTemplate DataType=\"{x:Type m:Pohon}\"><StackPanel Orientation=\"Horizontal\"><TextBlock Text=\"pohon\"/><TextBlock Text=\"{Binding Nama}\"/></StackPanel></DataTemplate>"
+            + "<DataTemplate DataType=\"m:Burung\"><TextBlock Text=\"{Binding Suara}\"/></DataTemplate>"
+            + "</ListBox.DataTemplates></ListBox>"
+            + "<ListBox x:Name=\"kunci\" Height=\"60\" ItemTemplate=\"{StaticResource tebal}\"/></StackPanel>";
+        var tr = Xaml.Load(templates, app);
+        var tw = new Window("templat", 300, 220, true) { Content = (Control)tr.Root };
+        tr.Find<ListBox>("campur")!.ItemsSource = new List<object> { new Pohon("Beringin"), new Burung("Kutilang", "cuit"), new Pohon("Meranti") };
+        tr.Find<ListBox>("kunci")!.ItemsSource = new List<object> { new Pohon("Damar") };
+        tw.UpdateLayout();
+        var texts = string.Join("|", tw.Descendants().OfType<TextBlock>().Select(t => t.Text));
+        c.That(texts == "pohon|Beringin|cuit|pohon|Meranti|Damar", "<DataTemplate> by type and by key: " + texts);
 
         // errors name the line
         string? err = null;

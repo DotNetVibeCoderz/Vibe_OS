@@ -10,6 +10,12 @@ public class PointerEventArgs
     public int X { get; internal set; }
     public int Y { get; internal set; }
     public bool LeftButton { get; internal set; }
+    /// <summary>The button of a <see cref="Control.OtherButtonPressed"/> / released event.</summary>
+    public PointerButton Button { get; internal set; }
+    /// <summary>The right button is held (moves).</summary>
+    public bool RightButton { get; internal set; }
+    /// <summary>The wheel's button is held (moves).</summary>
+    public bool MiddleButton { get; internal set; }
     /// <summary>Wheel notches (wheel events only): positive = away from the user, scroll up.</summary>
     public int WheelDelta { get; internal set; }
     public bool Handled { get; set; }
@@ -17,6 +23,8 @@ public class PointerEventArgs
     /// <summary>The pointer is the first finger of a touch (the kernel emulates a mouse from it).</summary>
     public bool IsTouch { get; internal set; }
 }
+
+public enum PointerButton { Left, Right, Middle }
 
 public class KeyEventArgs
 {
@@ -376,11 +384,41 @@ public partial class Control : UIObject
     Size _lastAvailable;
     Rect _lastRect;
 
+    // While a virtualizing stack builds rows inside a layout pass, their styles
+    // and contents invalidate only up to it: it measures them right away.
+    static Control? _quiet;
+
+    /// <summary>Run <paramref name="work"/> on this control's children without invalidating the layout around it.</summary>
+    internal void Quietly(Action work)
+    {
+        var outer = _quiet;
+        _quiet = this;
+        try { work(); } finally { _quiet = outer; }
+    }
+
+    internal void AddQuietly(Control c, int index)
+    {
+        c.Parent?.RemoveVisualChild(c);
+        c.Parent = this;
+        InheritEpoch++;
+        _children.Insert(index, c);
+        if (_root != null) c.Attach(_root);
+        if (!c._hasDataContext && DataContext != null) c.RaiseDataContextChanged();
+    }
+
+    /// <summary>Let go of a child (the caller takes it off the list).</summary>
+    internal void RemoveQuietly(Control c)
+    {
+        if (c._root != null) c.Detach();
+        c.Parent = null;
+    }
+
     public void InvalidateMeasure()
     {
         // stop at an ancestor that is already invalid: its ancestors are too
         for (Control? c = this; c != null; c = c.Parent)
         {
+            if (c == _quiet && c != this) return;
             if (!c._measureValid && !c._arrangeValid && c != this) break;
             c._measureValid = false;
             c._arrangeValid = false;
@@ -462,7 +500,7 @@ public partial class Control : UIObject
     /// property reads per control) cost a scroll frame hundreds of
     /// milliseconds in the interpreter. Only valid while the subtree's own
     /// arrangement is (ArrangedAt).</summary>
-    internal void Translate(int dx, int dy)
+    internal virtual void Translate(int dx, int dy)
     {
         var b = Bounds;
         Bounds = new Rect(b.X + dx, b.Y + dy, b.Width, b.Height);
@@ -572,6 +610,26 @@ public partial class Control : UIObject
     protected internal virtual void OnHold(PointerEventArgs e) => Hold?.Invoke(this, e);
     /// <summary>Press-and-hold (the context-menu gesture).</summary>
     public event Action<Control, PointerEventArgs>? Hold;
+
+    /// <summary>The right or the middle button went down over this control (<see cref="PointerEventArgs.Button"/>).</summary>
+    public event Action<Control, PointerEventArgs>? OtherButtonPressed;
+    /// <summary>That button went up (sent to the control it went down over).</summary>
+    public event Action<Control, PointerEventArgs>? OtherButtonReleased;
+    protected internal virtual void OnOtherButtonPressed(PointerEventArgs e) => OtherButtonPressed?.Invoke(this, e);
+    protected internal virtual void OnOtherButtonReleased(PointerEventArgs e) => OtherButtonReleased?.Invoke(this, e);
+
+    /// <summary>The user wants this control's menu: a right click, a long press or the menu
+    /// key. Unhandled, <see cref="ContextFlyout"/> opens at the pointer.</summary>
+    public event Action<Control, PointerEventArgs>? ContextRequested;
+    /// <summary>The menu of this control and the ones in it (Avalonia ContextFlyout).</summary>
+    public FlyoutBase? ContextFlyout { get; set; }
+    protected internal virtual void OnContextRequested(PointerEventArgs e)
+    {
+        ContextRequested?.Invoke(this, e);
+        if (e.Handled || ContextFlyout == null) return;
+        e.Handled = true;
+        ContextFlyout.ShowAt(this, PlacementMode.Pointer, new Point(e.X, e.Y));
+    }
 
     public bool Focus()
     {

@@ -292,6 +292,7 @@ fn scancode(code: u16) -> Option<(bool, u8)> {
         110 => Some((true, 0x52)), // insert
         111 => Some((true, 0x53)), // delete
         125 => Some((true, 0x5B)), // left meta (Super / Windows)
+        127 | 139 => Some((true, 0x5D)), // compose / menu: the menu key
         126 => Some((true, 0x5C)), // right meta
         _ => None,
     }

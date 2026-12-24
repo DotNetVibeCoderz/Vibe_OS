@@ -24,6 +24,9 @@
 // Text / Content. Property elements: <Button.Content>, <Grid.RowDefinitions>
 // of RowDefinition Height=..., <Window.Styles> / <Application.Styles> of
 // <Style Selector="..."><Setter Property="..." Value="..."/></Style>.
+// Data templates: <DataTemplate DataType="{x:Type p:Plant}"> in
+// <ListBox.ItemTemplate>, <X.DataTemplates> (chosen by the item's type) or a
+// *.Resources block (x:Key, then {StaticResource key}).
 // A <Window> root needs Title / Width / Height (its constructor's arguments).
 
 using System.Collections;
@@ -78,6 +81,43 @@ public static class Xaml
         readonly List<(string Prefix, string Ns, string Asm)> _ns = new List<(string, string, string)>();
 
         public Builder(object? owner, bool headless) { _owner = owner; _headless = headless; }
+
+        /// <summary>What a data template builds with: the names, resources and handlers of the
+        /// markup around it. Its own x:Names stay its own (there is one set per item).</summary>
+        Builder(Builder outer)
+        {
+            _owner = outer._owner;
+            _headless = outer._headless;
+            _inTemplate = true;
+            foreach (var r in outer._resources) _resources[r.Key] = r.Value;
+            _ns.AddRange(outer._ns);
+        }
+        readonly bool _inTemplate;
+
+        // <DataTemplate DataType="{x:Type p:Plant}"> or DataType="p:Plant": its one
+        // child is built again for every item, with the item as DataContext
+        DataTemplate BuildTemplate(XmlNode e)
+        {
+            Type? type = null;
+            foreach (var (name, value, line) in e.Attributes)
+                if (name == "DataType" || name == "x:DataType") type = TypeName(value, line);
+            if (e.Children.Count != 1) throw new XamlException("<DataTemplate> perlu tepat satu kontrol di dalamnya", e.Line);
+            var node = e.Children[0];
+            var kept = new Builder(this);
+            return new DataTemplate(type, item =>
+            {
+                var c = new Builder(kept).Build(node, null) as Control ?? throw new XamlException("isi <DataTemplate> bukan kontrol", node.Line);
+                c.DataContext = item;
+                return c;
+            });
+        }
+
+        Type TypeName(string value, int line)
+        {
+            string v = value.Trim();
+            if (v.StartsWith("{x:Type") && v.EndsWith("}")) v = v.Substring(7, v.Length - 8).Trim();
+            return ResolveType(v, line);
+        }
 
         static string LocalName(string n) { int c = n.IndexOf(':'); return c < 0 ? n : n.Substring(c + 1); }
         static string Prefix(string n) { int c = n.IndexOf(':'); return c < 0 ? "" : n.Substring(0, c); }
@@ -141,6 +181,12 @@ public static class Xaml
         public object Build(XmlNode e, object? parent)
         {
             ReadNamespaces(e);
+            if (LocalName(e.Name) == "DataTemplate")
+            {
+                var dt = BuildTemplate(e);
+                foreach (var a in e.Attributes) if (a.Name == "x:Key") _resources[a.Value] = dt;
+                return dt;
+            }
             var type = ResolveType(e.Name, e.Line);
             // x:String and friends: the text is the value
             if (type == typeof(string)) return e.Text;
@@ -197,7 +243,7 @@ public static class Xaml
         {
             Result.Names[name] = obj;
             if (obj is Control c) c.Name = name;
-            if (_owner == null) return;
+            if (_owner == null || _inTemplate) return;
             var f = _owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             if (f != null && f.FieldType.IsInstanceOfType(obj)) f.SetValue(_owner, obj);
             else
@@ -469,6 +515,13 @@ public static class Xaml
 
         void PropertyElement(object obj, string prop, XmlNode e)
         {
+            if (prop == "DataTemplates" && obj is Control host)
+            {
+                foreach (var c in e.Children)
+                    if (Build(c, obj) is DataTemplate dt) host.DataTemplates.Add(dt);
+                    else throw new XamlException("<" + obj.GetType().Name + ".DataTemplates> hanya berisi <DataTemplate>", c.Line);
+                return;
+            }
             if (prop == "Styles") { var styles = new List<Style>(); foreach (var c in e.Children) if (Build(c, obj) is Style s) styles.Add(s); AddStyles(styles); return; }
             if (prop == "Resources") { foreach (var c in e.Children) Build(c, obj); return; }
             if (prop == "RowDefinitions" || prop == "ColumnDefinitions")
@@ -531,6 +584,7 @@ public static class Xaml
         {
             if (v == null) return null;
             if (t.IsInstanceOfType(v)) return v;
+            if (v is DataTemplate dt && t == typeof(Func<object, Control>)) return dt.Build;
             if (v is string s) return Convert(s, t, 0);
             if (t == typeof(string)) return v.ToString();
             if (t == typeof(int) && v is IConvertible) return System.Convert.ToInt32(v);

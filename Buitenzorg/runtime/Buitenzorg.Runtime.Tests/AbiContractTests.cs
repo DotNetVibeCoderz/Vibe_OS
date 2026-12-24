@@ -112,6 +112,11 @@ public class AbiContractTests
         Assert.Equal(8ul, PointerEvent.Close);
         Assert.Equal(9ul, WinCtl.Touch);
         Assert.Equal(10ul, WinCtl.TextInput);
+        Assert.Equal(11ul, WinCtl.Buttons);
+        Assert.Equal(14ul, PointerEvent.ButtonDown);
+        Assert.Equal(15ul, PointerEvent.ButtonUp);
+        Assert.Equal(2ul, PointerEvent.ButtonRight);
+        Assert.Equal(4ul, PointerEvent.ButtonMiddle);
         Assert.Equal(2ul, TextInputMode.Number);
         Assert.Equal(5ul, TextInputMode.Url);
         Assert.Equal(17ul, SettingKey.Osk);

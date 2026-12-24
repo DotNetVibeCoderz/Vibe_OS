@@ -78,6 +78,7 @@ public sealed class BuitenzorgHost
             {
                 try { Native.WinCtl(6 | ((long)_os << 8), 1); } catch (Exception) { }  // RESIZABLE
                 try { Native.WinCtl(8 | ((long)_os << 8), 1); } catch (Exception) { }  // CLOSE_EVENTS
+                try { Native.WinCtl(11 | ((long)_os << 8), 1); } catch (Exception) { } // BUTTONS
             }
         }
         Render();
@@ -138,6 +139,9 @@ public sealed class BuitenzorgHost
                 case 5: Wheel(x, y, (short)((ev >> 40) & 0xFFFF)); break;
                 case 6: Resize(x, y); break;
                 case 8: _window.Close(); break;
+                case 14: case 15: // BUTTON_DOWN / BUTTON_UP
+                    OtherButton(((ev >> 32) & 0xFF) == 4 ? MouseButton.Middle : MouseButton.Right, kind == 14, x, y);
+                    break;
             }
         }
         for (int n = 0; n < 64; n++)
@@ -153,7 +157,28 @@ public sealed class BuitenzorgHost
 
     // -- input (also the test API) ------------------------------------------------
 
-    RawInputModifiers Buttons => _leftDown ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None;
+    RawInputModifiers Buttons => (_leftDown ? RawInputModifiers.LeftMouseButton : RawInputModifiers.None) | _otherDown;
+    RawInputModifiers _otherDown;
+
+    /// <summary>The right or the middle button (a right click opens an Avalonia ContextMenu / ContextFlyout).</summary>
+    public void OtherButton(MouseButton button, bool down, double x, double y)
+    {
+        _pointer = new Point(x, y);
+        var flag = button == MouseButton.Middle ? RawInputModifiers.MiddleMouseButton : RawInputModifiers.RightMouseButton;
+        _window.MouseMove(_pointer, Buttons);
+        if (down) { _window.MouseDown(_pointer, button, Buttons); _otherDown |= flag; }
+        else { _otherDown &= ~flag; _window.MouseUp(_pointer, button, Buttons); }
+    }
+
+    /// <summary>A right click on the centre of <paramref name="control"/>.</summary>
+    public void RightClick(Control control)
+    {
+        var at = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), _window)
+                 ?? throw new InvalidOperationException("the control is not in this window");
+        OtherButton(MouseButton.Right, true, at.X, at.Y);
+        OtherButton(MouseButton.Right, false, at.X, at.Y);
+        Dispatcher.UIThread.RunJobs();
+    }
 
     public void PointerMove(double x, double y)
     {

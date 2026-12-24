@@ -84,6 +84,7 @@ fn scancode(usage: u8) -> Option<(bool, u8)> {
         0x62 => plain(0x52), // keypad 0
         0x63 => plain(0x53), // keypad .
         0x64 => plain(0x56), // non-US \
+        0x65 => ext(0x5D),   // menu key
         _ => None,
     }
 }

@@ -203,12 +203,12 @@ public sealed class Menu : Control
     public IReadOnlyList<Control> Items => _bar.Children.Count == 0 ? new List<Control>() : _bar.VisualChildren;
 }
 
-/// <summary>Attaches a context menu that opens on press-and-hold (the pointer has one button).</summary>
+/// <summary>Attaches a context menu: it opens on a right click, a long press and the menu key.</summary>
 public static class ContextMenus
 {
     public static T WithContextMenu<T>(this T c, MenuFlyout menu) where T : Control
     {
-        c.Hold += (_, e) => { e.Handled = true; menu.ShowAt(c, PlacementMode.Pointer, new Point(e.X, e.Y)); };
+        c.ContextFlyout = menu;
         return c;
     }
 }

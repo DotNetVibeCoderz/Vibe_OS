@@ -442,6 +442,8 @@ pub struct Window {
     /// Fitted to a tablet / phone / kiosk shell; `saved` holds the desktop
     /// geometry to return to.
     pub fitted: bool,
+    /// The right and the middle button arrive as BUTTON_* events (WIN_CTL BUTTONS).
+    pub buttons: bool,
 }
 
 /// Pack a pointer event (see `bz_abi::pointer_event`).
@@ -476,6 +478,7 @@ impl Window {
             touch: false,
             text_input: 0,
             fitted: false,
+            buttons: false,
         }
     }
 
@@ -545,6 +548,9 @@ struct Wm {
     /// App window holding the pointer capture (a press in its client area,
     /// until the release).
     capture: Option<u32>,
+    /// The window a right / middle press went to (it gets the release), and
+    /// the buttons held there (`BUTTON_RIGHT` | `BUTTON_MIDDLE`).
+    other_capture: Option<(u32, u64)>,
     /// the window in relative pointer mode (WIN_CTL POINTER_LOCK), and the
     /// buttons it was last told about
     pointer_lock: Option<u32>,
@@ -701,6 +707,7 @@ pub fn init(width: usize, height: usize) {
         workspace: 0,
         hover: None,
         capture: None,
+        other_capture: None,
         pointer_lock: None,
         lock_buttons: 0,
         touch_target: None,
@@ -1103,6 +1110,15 @@ pub fn win_ctl(a0: u64, a1: u64) -> u64 {
             return syserr::INVAL;
         };
         w.touch = a1 != 0;
+        return 0;
+    }
+    if opn == op::BUTTONS {
+        let mut g = WM.lock();
+        let Some(wm) = g.as_mut() else { return syserr::INVAL };
+        let Some(w) = wm.windows.iter_mut().find(|w| w.id == id && (caller == 0 || w.owner == caller)) else {
+            return syserr::INVAL;
+        };
+        w.buttons = a1 != 0;
         return 0;
     }
     if opn == op::CLOSE_EVENTS {
@@ -2081,9 +2097,62 @@ pub fn take_pending_power() -> u8 {
     WM.lock().as_mut().map(|wm| core::mem::take(&mut wm.pending_power)).unwrap_or(0)
 }
 
-/// Is the start menu open? (The desktop loop re-renders while it is.)
-/// A right-button press at (x, y): on the empty desktop it opens the
-/// right-click menu there (kept on screen); anywhere else it closes menus.
+/// The right (`BUTTON_RIGHT`) or the middle button went down or up at (x, y).
+/// A window that asked for them (WIN_CTL BUTTONS) gets the event and, on a
+/// press, the focus; elsewhere a right press is the desktop's.
+pub fn other_button(x: i32, y: i32, button: u64, down: bool) {
+    use bz_abi::pointer_event::{BUTTON_DOWN, BUTTON_RIGHT, BUTTON_UP};
+    {
+        let mut guard = WM.lock();
+        let Some(wm) = guard.as_mut() else { return };
+        if !down {
+            let Some((id, held)) = wm.other_capture else { return };
+            if held & button == 0 {
+                return;
+            }
+            let left = held & !button;
+            wm.other_capture = (left != 0).then_some((id, left));
+            if let Some(w) = wm.windows.iter_mut().find(|w| w.id == id) {
+                let (ox, oy) = w.client_origin();
+                w.push_event(pack_event(BUTTON_UP, x - ox, y - oy, button));
+            }
+            return;
+        }
+        let target = if wm.on_chrome(x, y) || wm.confirm.is_some() {
+            None
+        } else {
+            wm.window_at(x, y).and_then(|i| {
+                let w = &wm.windows[i];
+                (w.owner != 0 && w.buttons).then(|| w.client_point(x, y).map(|p| (w.id, p))).flatten()
+            })
+        };
+        // a second button of the same press stays with the first one's window
+        let target = match (wm.other_capture, target) {
+            (Some((id, _)), Some((t, p))) if id == t => Some((t, p)),
+            (Some((id, _)), _) if wm.windows.iter().any(|w| w.id == id) => return,
+            (_, t) => t,
+        };
+        if let Some((id, (lx, ly))) = target {
+            wm.start_open = false;
+            wm.ctx_menu = None;
+            wm.focus(id);
+            let held = wm.other_capture.map_or(0, |c| c.1);
+            wm.other_capture = Some((id, held | button));
+            if let Some(w) = wm.windows.iter_mut().find(|w| w.id == id) {
+                w.push_event(pack_event(BUTTON_DOWN, lx, ly, button));
+            }
+            return;
+        }
+        if button != BUTTON_RIGHT {
+            return;
+        }
+    }
+    right_click(x, y);
+}
+
+/// A right-button press at (x, y) that no window took: on the empty desktop it
+/// opens the right-click menu there (kept on screen); anywhere else it closes
+/// menus.
 pub fn right_click(x: i32, y: i32) {
     let mut guard = WM.lock();
     let Some(wm) = guard.as_mut() else { return };
@@ -2102,6 +2171,7 @@ pub fn right_click(x: i32, y: i32) {
     };
 }
 
+/// Is the start menu open? (The desktop loop re-renders while it is.)
 pub fn start_menu_open() -> bool {
     WM.lock().as_ref().map(|wm| wm.start_open).unwrap_or(false)
 }
@@ -2122,6 +2192,44 @@ pub fn self_test() -> bool {
         w.apply_shell(s);
     }
     ok
+}
+
+/// The right button over a program's window: BUTTON_DOWN and BUTTON_UP (also
+/// released outside it) for a window that asked, nothing for one that did not.
+fn right_button_self_test() -> bool {
+    use bz_abi::pointer_event::{BUTTON_DOWN, BUTTON_RIGHT, BUTTON_UP, MOVE};
+    const OWNER: u64 = u64::MAX - 7;
+    let mut guard = WM.lock();
+    let Some(wm) = guard.as_mut() else { return false };
+    let id = u32::MAX - 7;
+    let mut w = Window::new(id, String::from("uji"), 200, 160, 240, 180);
+    w.owner = OWNER;
+    w.workspace = wm.workspace;
+    wm.windows.push(w);
+    drop(guard);
+    let kinds = |x: i32, y: i32, ask: bool| -> Vec<u64> {
+        if let Some(w) = WM.lock().as_mut().and_then(|wm| wm.windows.iter_mut().find(|w| w.id == id)) {
+            w.buttons = ask;
+            w.events.clear();
+        }
+        other_button(x, y, BUTTON_RIGHT, true);
+        if let Some(wm) = WM.lock().as_mut() {
+            wm.route_pointer(x + 3, y + 3, false, false, false, true);
+        }
+        other_button(20, 20, BUTTON_RIGHT, false);
+        let mut g = WM.lock();
+        let w = g.as_mut().and_then(|wm| wm.windows.iter_mut().find(|w| w.id == id));
+        w.map(|w| w.events.drain(..).filter(|e| e >> 56 != bz_abi::pointer_event::LEAVE).map(|e| (e >> 56) << 8 | (e >> 32) & 0xFF).collect()).unwrap_or_default()
+    };
+    let asked = kinds(300, 260, true);
+    let not = kinds(300, 260, false);
+    if let Some(wm) = WM.lock().as_mut() {
+        wm.windows.retain(|w| w.id != id);
+        wm.other_capture = None;
+        wm.pointer_in = None;
+        wm.ctx_menu = None;
+    }
+    asked == [BUTTON_DOWN << 8 | BUTTON_RIGHT, MOVE << 8 | BUTTON_RIGHT, BUTTON_UP << 8 | BUTTON_RIGHT] && not == [MOVE << 8]
 }
 
 fn self_test_desktop() -> bool {
@@ -2176,7 +2284,11 @@ fn self_test_desktop() -> bool {
         })
     };
     let (sx, sy) = spot.unwrap_or((400, 300));
-    right_click(sx, sy);
+    if !right_button_self_test() {
+        crate::println!("[wm] right button: an app window did not get its events");
+        return false;
+    }
+    other_button(sx, sy, bz_abi::pointer_event::BUTTON_RIGHT, true);
     let ctx_open = WM.lock().as_ref().map_or(false, |w| w.ctx_menu.is_some());
     let (ix, iy, iw, ih) = WM.lock().as_ref().and_then(|w| w.ctx_menu).map(|(x, y)| ctx_item_rect(x, y, 3)).unwrap_or((0, 0, 0, 0));
     handle_mouse(ix + iw / 2, iy + ih / 2, true);
@@ -2427,6 +2539,7 @@ pub fn create_window(title: &str, x: i32, y: i32, w: i32, h: i32, lines: &[&str]
         touch: false,
         text_input: 0,
         fitted: false,
+        buttons: false,
     });
     wm.animate(id, (x, y, w, h), true);
     wm.fit_window(id);
@@ -2566,6 +2679,7 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
             touch: false,
             text_input: 0,
             fitted: false,
+            buttons: false,
         });
         return id;
     }
@@ -2607,6 +2721,7 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
         touch: false,
         text_input: 0,
         fitted: false,
+        buttons: false,
     });
     wm.animate(id, (x, y, w, h), true);
     wm.fit_window(id);
@@ -2854,7 +2969,7 @@ pub fn maximize(id: u32) {
 /// button changes as events and return the screen point to hold the pointer
 /// at (its client centre). None = normal pointer handling.
 pub fn pointer_lock_feed(dx: i64, dy: i64, buttons: u8) -> Option<(i32, i32)> {
-    use bz_abi::pointer_event::{DOWN, RELATIVE, UP};
+    use bz_abi::pointer_event::{BUTTON_DOWN, BUTTON_MIDDLE, BUTTON_RIGHT, BUTTON_UP, DOWN, RELATIVE, UP};
     let mut guard = WM.lock();
     let wm = guard.as_mut()?;
     if let Some(id) = wm.pointer_lock {
@@ -2881,6 +2996,15 @@ pub fn pointer_lock_feed(dx: i64, dy: i64, buttons: u8) -> Option<(i32, i32)> {
         w.push_event(pack_event(DOWN, cx, cy, 1));
     } else if was && !now {
         w.push_event(pack_event(UP, cx, cy, 0));
+    }
+    if w.buttons {
+        for b in [BUTTON_RIGHT, BUTTON_MIDDLE] {
+            match (old as u64 & b != 0, buttons as u64 & b != 0) {
+                (false, true) => w.push_event(pack_event(BUTTON_DOWN, cx, cy, b)),
+                (true, false) => w.push_event(pack_event(BUTTON_UP, cx, cy, b)),
+                _ => {}
+            }
+        }
     }
     let center = (ox + cx, oy + cy);
     wm.cursor = center;
@@ -3774,6 +3898,20 @@ impl Wm {
                 self.capture = None;
             }
             return;
+        }
+        // a drag with the right or the middle button stays with its window
+        if let Some((id, held)) = self.other_capture {
+            match self.windows.iter_mut().find(|w| w.id == id) {
+                Some(w) if !pressed => {
+                    if moved {
+                        let (ox, oy) = w.client_origin();
+                        w.push_event(pack_event(MOVE, cx - ox, cy - oy, buttons | held));
+                    }
+                    return;
+                }
+                Some(_) => {}
+                None => self.other_capture = None,
+            }
         }
         let over_shell = self.on_chrome(cx, cy);
         let target = if over_shell {

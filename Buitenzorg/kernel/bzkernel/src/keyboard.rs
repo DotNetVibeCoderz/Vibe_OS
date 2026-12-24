@@ -326,6 +326,8 @@ fn nav_char(code: pc_keyboard::KeyCode) -> Option<char> {
         K::F10 => 18,
         K::F11 => 19,
         K::F12 => 20,
+        // the menu key: U+F716 (U+F715 is Ctrl+Space)
+        K::Apps => 22,
         _ => return None,
     };
     char::from_u32(NAV_FIRST as u32 + n)

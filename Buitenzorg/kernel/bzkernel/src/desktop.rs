@@ -171,6 +171,7 @@ pub fn run() -> ! {
     let mut last_packets = u64::MAX;
     let mut last_left = false;
     let mut last_right = mouse::right_presses();
+    let mut last_others = 0u64;
     let mut last_presses = mouse::presses();
     let mut wheel_logs = 0u32;
     let mut last_input = interrupts::ticks();
@@ -399,6 +400,7 @@ pub fn run() -> ! {
                 last_left = buttons & 1 != 0;
                 last_presses = mouse::presses();
                 last_right = mouse::right_presses();
+                last_others = buttons as u64 & 6;
             }
         }
         let left = buttons & 0x01 != 0;
@@ -413,15 +415,32 @@ pub fn run() -> ! {
             input = true;
             other = true;
         }
-        // Right button: the desktop's context menu. Counted presses, so a press
-        // and release that both fell between two samples still open it.
+        // The right and the middle button: a window that asked for them, else
+        // the desktop's menu. Right presses are counted, so a click that went
+        // down and up between two samples still arrives.
         let rp = mouse::right_presses();
-        if rp != last_right && !saver_active {
-            wm::right_click(mx as i32, my as i32);
+        let others = buttons as u64 & 6;
+        if !saver_active && (rp != last_right || others != last_others) {
+            use bz_abi::pointer_event::{BUTTON_MIDDLE, BUTTON_RIGHT};
+            let (x, y) = (mx as i32, my as i32);
+            for b in [BUTTON_RIGHT, BUTTON_MIDDLE] {
+                let (was, is) = (last_others & b != 0, others & b != 0);
+                let missed = b == BUTTON_RIGHT && rp != last_right && was == is;
+                if was && (!is || missed) {
+                    wm::other_button(x, y, b, false);
+                }
+                if is && !was || missed {
+                    wm::other_button(x, y, b, true);
+                }
+                if missed && !is {
+                    wm::other_button(x, y, b, false);
+                }
+            }
             input = true;
             other = true;
         }
         last_right = rp;
+        last_others = others;
         let presses = mouse::presses();
         if presses != last_presses && !left && !last_left && !saver_active {
             // a whole click happened between two samples: replay it

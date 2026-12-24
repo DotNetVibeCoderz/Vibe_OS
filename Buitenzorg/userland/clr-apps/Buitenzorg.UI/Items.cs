@@ -12,7 +12,14 @@ public class ItemsControl : Control
     IEnumerable? _source;
     Panel _panel;
     bool _customPanel;
+    bool _asText;   // an item is shown as text for want of a template: look again once in a window
     readonly List<object?> _items = new List<object?>();
+
+    /// <summary>From this many items on, only the rows on screen have controls.</summary>
+    public const int VirtualizeFrom = 64;
+    /// <summary>Let long lists have controls for the rows on screen only (on). Needs the default
+    /// panel, or an <see cref="ItemsPanel"/> that makes a <see cref="VirtualizingStackPanel"/>.</summary>
+    public bool IsVirtualizing { get; set; } = true;
 
     /// <summary>Builds the control for one item (Avalonia DataTemplate); default: its text.</summary>
     public Func<object, Control>? ItemTemplate
@@ -26,9 +33,12 @@ public class ItemsControl : Control
 
     public ItemsControl()
     {
-        _panel = new StackPanel();
+        _panel = new VirtualizingStackPanel();
         AddVisualChild(_panel);
     }
+
+    /// <summary>The stack, while it is showing only the rows in view.</summary>
+    protected VirtualizingStackPanel? VirtualRows => _panel is VirtualizingStackPanel { IsVirtual: true } v ? v : null;
 
     protected Panel ItemsHost => _panel;
     public IReadOnlyList<object?> Items => _items;
@@ -46,7 +56,58 @@ public class ItemsControl : Control
         }
     }
 
-    void OnCollectionChanged(object sender, CollectionChange change, int index) => Regenerate();
+    void OnCollectionChanged(object sender, CollectionChange change, int index)
+    {
+        // one item at the end, or one changed: no need to build the others again
+        if (_source is IItemList list && index >= 0)
+        {
+            var rows = VirtualRows;
+            if (change == CollectionChange.Add && list.Count == _items.Count + 1)
+            {
+                bool last = index == _items.Count;
+                if (rows != null)
+                {
+                    _items.Insert(index, list.ItemAt(index));
+                    if (last) rows.Append(); else rows.Shift(index, true);
+                    OnItemsChanged();
+                    return;
+                }
+                if (last && !(IsVirtualizing && _panel is VirtualizingStackPanel && list.Count >= VirtualizeFrom))
+                {
+                    _items.Add(list.ItemAt(index));
+                    _panel.Children.Add(Container(index));
+                    OnItemsChanged();
+                    return;
+                }
+            }
+            else if (change == CollectionChange.Remove && rows != null && list.Count == _items.Count - 1 && list.Count >= VirtualizeFrom / 2)
+            {
+                _items.RemoveAt(index);
+                rows.Shift(index, false);
+                OnItemsChanged();
+                return;
+            }
+            else if (change == CollectionChange.Replace && rows != null && list.Count == _items.Count)
+            {
+                _items[index] = list.ItemAt(index);
+                rows.Renew(index);
+                OnItemsChanged();
+                return;
+            }
+        }
+        Regenerate();
+    }
+
+    Control Container(int i)
+    {
+        var c = CreateContainer(_items[i], i);
+        c.DataContext = _items[i];
+        OnContainerCreated(c, i);
+        return c;
+    }
+
+    /// <summary>A container was made for item <paramref name="index"/> (in a long list: when it came into view).</summary>
+    protected virtual void OnContainerCreated(Control container, int index) { }
 
     /// <summary>Rebuild every container (after a change of the source or the template).</summary>
     public void Regenerate()
@@ -58,19 +119,26 @@ public class ItemsControl : Control
             _customPanel = true;
             ReplacePanel(old, _panel);
         }
-        _panel.Children.Clear();
         _items.Clear();
-        if (_source == null) { OnItemsChanged(); return; }
-        int i = 0;
-        foreach (var item in _source)
+        if (_source != null) foreach (var item in _source) _items.Add(item);
+        var stack = _panel as VirtualizingStackPanel;
+        if (IsVirtualizing && stack != null && _items.Count >= VirtualizeFrom) stack.Virtualize(_items.Count, Container);
+        else
         {
-            _items.Add(item);
-            var c = CreateContainer(item, i);
-            c.DataContext = item;
-            _panel.Children.Add(c);
-            i++;
+            if (stack != null && stack.IsVirtual) stack.Devirtualize(); else _panel.Children.Clear();
+            for (int i = 0; i < _items.Count; i++) _panel.Children.Add(Container(i));
         }
         OnItemsChanged();
+    }
+
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        if (!_asText) return;
+        _asText = false;
+        // now that the ancestors are there: do they have a template for an item?
+        foreach (var o in _items)
+            if (o != null && o is not string && o is not Control && FromTemplate(o) != null) { Regenerate(); return; }
     }
 
     protected virtual void ReplacePanel(Panel old, Panel p)
@@ -86,12 +154,19 @@ public class ItemsControl : Control
     {
         if (item is Control c) return c;
         if (item != null && ItemTemplate != null) return ItemTemplate(item);
+        if (item != null && item is not string)
+        {
+            if (FromTemplate(item) is Control t) return t;
+            _asText = true;
+        }
         return new TextBlock(item?.ToString() ?? "");
     }
 
     protected virtual Control CreateContainer(object? item, int index) => BuildContent(item);
 
-    protected Control ContainerAt(int i) => _panel.Children[i];
+    /// <summary>The container of item <paramref name="i"/>; null while it is out of view in a long list.</summary>
+    protected Control? ContainerAt(int i) => _panel is VirtualizingStackPanel { IsVirtual: true } v ? v.Row(i)
+        : i >= 0 && i < _panel.Children.Count ? _panel.Children[i] : null;
 }
 
 public class ListBoxItem : ContentControl
@@ -159,10 +234,40 @@ public class ListBox : ItemsControl
         SelectionChanged?.Invoke(this);
     }
 
+    int _marked = -1;
+
     void UpdateContainers()
     {
-        for (int i = 0; i < ItemCount; i++)
-            if (ContainerAt(i) is ListBoxItem li) li.IsSelected = i == SelectedIndex;
+        if (ContainerAt(_marked) is ListBoxItem old) old.IsSelected = false;
+        _marked = SelectedIndex;
+        if (ContainerAt(_marked) is ListBoxItem li) li.IsSelected = true;
+    }
+
+    protected override void OnContainerCreated(Control container, int index)
+    {
+        if (container is ListBoxItem li) li.IsSelected = index == SelectedIndex;
+    }
+
+    /// <summary>Scroll until item <paramref name="i"/> is in view.</summary>
+    public void ScrollIntoView(int i)
+    {
+        if (i < 0 || i >= ItemCount) return;
+        Window?.UpdateLayout();
+        // twice: the first time the rows on the way may turn out higher than guessed
+        for (int n = 0; n < 2 && VirtualRows is VirtualizingStackPanel v; n++)
+        {
+            var (top, height) = v.Extent(i);
+            _scroll.Reveal(top, height);
+            Window?.UpdateLayout();
+        }
+        if (ContainerAt(i) is Control c) _scroll.ScrollIntoView(c);
+    }
+
+    /// <summary>How many rows fit the view (at least one).</summary>
+    int PageRows()
+    {
+        int h = ContainerAt(Math.Max(0, SelectedIndex))?.Bounds.Height ?? 0;
+        return h <= 0 ? 10 : Math.Max(1, _scroll.Viewport / h - 1);
     }
 
     protected override void OnItemsChanged()
@@ -181,6 +286,8 @@ public class ListBox : ItemsControl
             Focus();
             if (again) ItemActivated?.Invoke(this);
         };
+        // a right click selects the row its menu will be about
+        li.OtherButtonPressed += (_, e) => { if (e.Button == PointerButton.Right) SelectedIndex = index; };
         return li;
     }
 
@@ -193,12 +300,10 @@ public class ListBox : ItemsControl
             else if (e.Key == Keys.Up) { SelectedIndex = Math.Max(0, SelectedIndex - 1); e.Handled = true; }
             else if (e.Key == Keys.Home) { SelectedIndex = 0; e.Handled = true; }
             else if (e.Key == Keys.End) { SelectedIndex = n - 1; e.Handled = true; }
+            else if (e.Key == Keys.PageDown) { SelectedIndex = Math.Min(n - 1, Math.Max(0, SelectedIndex) + PageRows()); e.Handled = true; }
+            else if (e.Key == Keys.PageUp) { SelectedIndex = Math.Max(0, SelectedIndex - PageRows()); e.Handled = true; }
             else if (e.Key == Keys.Enter && SelectedIndex >= 0) { ItemActivated?.Invoke(this); e.Handled = true; }
-            if (e.Handled && SelectedIndex >= 0)
-            {
-                Window?.UpdateLayout();
-                _scroll.ScrollIntoView(ContainerAt(SelectedIndex));
-            }
+            if (e.Handled) ScrollIntoView(SelectedIndex);
         }
         if (!e.Handled) base.OnKeyDown(e);
     }
@@ -223,6 +328,8 @@ public sealed class ComboBox : Control
     ListBox? _list;
     public string PlaceholderText { get; set; } = "Pilih...";
     public Func<object, string>? DisplayText { get; set; }
+    /// <summary>The rows of the open list (default: a template by type, else the text).</summary>
+    public Func<object, Control>? ItemTemplate { get; set; }
     public event Action<ComboBox>? SelectionChanged;
 
     public ComboBox() { Focusable = true; MinWidth = 120; }
@@ -264,6 +371,8 @@ public sealed class ComboBox : Control
     {
         if (Window == null || IsDropDownOpen) return;
         _list = new ListBox { MaxHeight = 220, BorderThickness = 0, Background = Color.Transparent, Padding = new Thickness(0) };
+        // the popup hangs off the window, so templates of this control's ancestors are asked here
+        _list.ItemTemplate = ItemTemplate ?? (o => FromTemplate(o) ?? o as Control ?? new TextBlock(Text(o)));
         _list.ItemsSource = _items;
         _list.SelectedIndex = SelectedIndex;
         _list.SelectionChanged += l => { SelectedIndex = l.SelectedIndex; Close(); };
@@ -273,6 +382,7 @@ public sealed class ComboBox : Control
         _popup.Closed += () => Focus();
         _popup.Open(Window);
         _list.Focus();
+        _list.ScrollIntoView(SelectedIndex);
         SetPseudo(":open", true);
     }
 
@@ -492,6 +602,17 @@ public sealed class TreeViewItem : Control
         }
         base.OnPointerPressed(e);
     }
+
+    protected internal override void OnOtherButtonPressed(PointerEventArgs e)
+    {
+        if (e.Button == PointerButton.Right && _header.Bounds.Contains(e.X, e.Y))
+        {
+            var tree = FindAncestor<TreeView>();
+            tree?.Select(this);
+            e.Handled = true;
+        }
+        base.OnOtherButtonPressed(e);
+    }
 }
 
 /// <summary>A hierarchy of expandable nodes (Avalonia TreeView).</summary>
@@ -616,7 +737,7 @@ public sealed class DataGridRow : Control
 public sealed class DataGrid : Control
 {
     readonly StackPanel _headerRow = new StackPanel { Orientation = Orientation.Horizontal };
-    readonly StackPanel _rows = new StackPanel();
+    readonly VirtualizingStackPanel _rows = new VirtualizingStackPanel();
     readonly ScrollViewer _scroll = new ScrollViewer();
     readonly List<object> _items = new List<object>();
     IEnumerable? _source;
@@ -673,50 +794,95 @@ public sealed class DataGrid : Control
         if (_sortCol >= 0 && _sortCol < Columns.Count)
         {
             var c = Columns[_sortCol];
-            // insertion sort: small lists; numeric keys compare as numbers, text ordinally
             var key = c.SortKey;
-            for (int i = 1; i < _items.Count; i++)
+            // each key once: numbers as numbers, text ordinally; equal rows keep their order
+            int n = _items.Count;
+            var order = new int[n];
+            for (int i = 0; i < n; i++) order[i] = i;
+            if (key != null)
             {
-                var x = _items[i];
-                int j = i - 1;
-                while (j >= 0 && Compare(c, key, _items[j], x) * _sortDir > 0) { _items[j + 1] = _items[j]; j--; }
-                _items[j + 1] = x;
+                var keys = new long[n];
+                for (int i = 0; i < n; i++) keys[i] = key(_items[i]);
+                Array.Sort(order, (x, y) => keys[x] != keys[y] ? (keys[x] < keys[y] ? -_sortDir : _sortDir) : x - y);
             }
+            else
+            {
+                var keys = new string[n];
+                for (int i = 0; i < n; i++) keys[i] = c.Binding(_items[i]);
+                Array.Sort(order, (x, y) => { int d = string.CompareOrdinal(keys[x], keys[y]); return d != 0 ? (d < 0 ? -_sortDir : _sortDir) : x - y; });
+            }
+            var sorted = new List<object>(n);
+            foreach (int i in order) sorted.Add(_items[i]);
+            _items.Clear();
+            _items.AddRange(sorted);
         }
         for (int i = 0; i < _headerRow.Children.Count; i++)
             ((DataGridColumnHeader)_headerRow.Children[i]).Sort = i == _sortCol ? _sortDir : 0;
-        _rows.Children.Clear();
         SelectedIndex = -1;
-        for (int i = 0; i < _items.Count; i++)
+        if (keep != null)
+            for (int i = 0; i < _items.Count; i++) if (ReferenceEquals(_items[i], keep)) SelectedIndex = i;
+        // many rows: controls only for the ones in view
+        if (_items.Count >= ItemsControl.VirtualizeFrom) _rows.Virtualize(_items.Count, MakeRow);
+        else
         {
-            var row = new DataGridRow { Grid = this, Item = _items[i], Index = i };
-            int idx = i;
-            row.PointerPressed += (_, e) => { Select(idx); Focus(); };
-            _rows.Children.Add(row);
-            if (keep != null && ReferenceEquals(_items[i], keep)) { SelectedIndex = i; row.IsSelected = true; }
+            if (_rows.IsVirtual) _rows.Devirtualize(); else _rows.Children.Clear();
+            for (int i = 0; i < _items.Count; i++) _rows.Children.Add(MakeRow(i));
         }
         InvalidateMeasure();
     }
 
-    static int Compare(DataGridColumn c, Func<object, long>? key, object a, object b)
+    Control MakeRow(int i)
     {
-        if (key != null) { long x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : 0; }
-        return string.CompareOrdinal(c.Binding(a), c.Binding(b));
+        var row = new DataGridRow { Grid = this, Item = _items[i], Index = i };
+        row.PointerPressed += (_, e) => { Select(i); Focus(); };
+        row.OtherButtonPressed += (_, e) => { if (e.Button == PointerButton.Right && SelectedIndex != i) Select(i); };
+        row.IsSelected = i == SelectedIndex;
+        return row;
     }
+
+    DataGridRow? RowAt(int i) => (_rows.IsVirtual ? _rows.Row(i) : i >= 0 && i < _rows.Children.Count ? _rows.Children[i] : null) as DataGridRow;
+
+    /// <summary>Rows that have a control now (all of them in a short grid).</summary>
+    public int RealizedRows => _rows.Children.Count;
+    public int RowCount => _items.Count;
 
     public void Select(int i)
     {
-        if (SelectedIndex >= 0 && SelectedIndex < _rows.Children.Count) ((DataGridRow)_rows.Children[SelectedIndex]).IsSelected = false;
+        if (RowAt(SelectedIndex) is DataGridRow old) old.IsSelected = false;
         SelectedIndex = i;
-        if (i >= 0 && i < _rows.Children.Count) ((DataGridRow)_rows.Children[i]).IsSelected = true;
+        if (RowAt(i) is DataGridRow row) row.IsSelected = true;
         SelectionChanged?.Invoke(this);
+    }
+
+    /// <summary>Scroll until row <paramref name="i"/> is in view.</summary>
+    public void ScrollIntoView(int i)
+    {
+        if (i < 0 || i >= _items.Count) return;
+        Window?.UpdateLayout();
+        if (_rows.IsVirtual)
+        {
+            var (top, height) = _rows.Extent(i);
+            _scroll.Reveal(top, height);
+            Window?.UpdateLayout();
+        }
+        if (RowAt(i) is DataGridRow row) _scroll.ScrollIntoView(row);
+    }
+
+    int PageRows()
+    {
+        int h = RowAt(Math.Max(0, SelectedIndex))?.Bounds.Height ?? Fonts.LineHeight(0) + 12;
+        return Math.Max(1, _scroll.Viewport / Math.Max(1, h) - 1);
     }
 
     protected internal override void OnKeyDown(KeyEventArgs e)
     {
         if (e.Key == Keys.Down && SelectedIndex + 1 < _items.Count) { Select(SelectedIndex + 1); e.Handled = true; }
         else if (e.Key == Keys.Up && SelectedIndex > 0) { Select(SelectedIndex - 1); e.Handled = true; }
-        if (e.Handled) { Window?.UpdateLayout(); _scroll.ScrollIntoView(_rows.Children[SelectedIndex]); }
+        else if (e.Key == Keys.PageDown && _items.Count > 0) { Select(Math.Min(_items.Count - 1, Math.Max(0, SelectedIndex) + PageRows())); e.Handled = true; }
+        else if (e.Key == Keys.PageUp && _items.Count > 0) { Select(Math.Max(0, SelectedIndex - PageRows())); e.Handled = true; }
+        else if (e.Key == Keys.Home && _items.Count > 0) { Select(0); e.Handled = true; }
+        else if (e.Key == Keys.End && _items.Count > 0) { Select(_items.Count - 1); e.Handled = true; }
+        if (e.Handled) ScrollIntoView(SelectedIndex);
         else base.OnKeyDown(e);
     }
 

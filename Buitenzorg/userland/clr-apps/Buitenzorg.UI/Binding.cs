@@ -39,9 +39,18 @@ public interface INotifyCollectionChanged
     event CollectionChangedHandler? CollectionChanged;
 }
 
-/// <summary>A list that reports changes to the ItemsControls showing it.</summary>
-public class ObservableCollection<T> : IEnumerable<T>, INotifyCollectionChanged
+/// <summary>Items by index: lets an ItemsControl take over one change without reading the whole source again.</summary>
+public interface IItemList
 {
+    int Count { get; }
+    object? ItemAt(int index);
+}
+
+/// <summary>A list that reports changes to the ItemsControls showing it.</summary>
+public class ObservableCollection<T> : IEnumerable<T>, INotifyCollectionChanged, IItemList
+{
+    object? IItemList.ItemAt(int index) => _items[index];
+
     readonly List<T> _items = new List<T>();
 
     public event CollectionChangedHandler? CollectionChanged;

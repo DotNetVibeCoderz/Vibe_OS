@@ -66,7 +66,7 @@ app.Run(w);
 | Layout | Measure/Arrange with Margin, Padding, alignment, Width/Height/Min/Max; cached and invalidated upward like Avalonia |
 | Panels | `StackPanel`, `Grid` (`"Auto,*,2*,120"`, spans, spacing), `DockPanel`, `WrapPanel`, `UniformGrid`, `Canvas`, `Border`, `ScrollViewer`, `SplitView`, `GridSplitter` |
 | Controls | `TextBlock`, `Label`, `Button`, `RepeatButton`, `ToggleButton`, `HyperlinkButton`, `DropDownButton`, `SplitButton`, `CheckBox`, `RadioButton`, `ToggleSwitch`, `Slider`, `ProgressBar` (incl. indeterminate), `TextBox` (multi-line, watermark, password), `NumericUpDown`, `AutoCompleteBox`, `ComboBox`, `ListBox`, `ItemsControl`, `TabControl`, `TreeView`, `DataGrid`, `Expander`, `Calendar`, `CalendarDatePicker`, `Separator`, `Image`, `Icon` (vector glyphs) |
-| Overlays | `Popup` (light dismiss), `Flyout`, `MenuFlyout`, `Menu` + `MenuItem` (submenus, gestures), context menus (press-and-hold), `ToolTip`, `WindowNotificationManager` toasts, modal `Dialog` |
+| Overlays | `Popup` (light dismiss), `Flyout`, `MenuFlyout`, `Menu` + `MenuItem` (submenus, gestures), context menus (`ContextFlyout`: right click, press-and-hold, menu key), `ToolTip`, `WindowNotificationManager` toasts, modal `Dialog` |
 | Styling | `Style("Button.accent:pointerover")` selectors with types, classes, pseudo-classes (`:pointerover`, `:pressed`, `:focus`, `:focus-visible`, `:disabled`, `:checked`, `:selected`, `:expanded`, `:open`) and descendants; `Transition`s for colors and numbers |
 | Data | `ObservableObject` (`SetProperty`), `ObservableCollection<T>`, `ICommand` / `RelayCommand`, one-way / two-way / by-name bindings |
 | Input | Pointer events per window (move, press with capture, release, leave), keyboard focus, Tab navigation, default/cancel buttons, navigation keys |
@@ -86,6 +86,23 @@ bold, 24 px heading) and translucent rounded rectangles (shadows, overlays).
 area, `WIN_EVENT` (45) delivers pointer events to the window's owner, and
 `TEXT_METRICS` (46) reports the font metrics layout needs. See
 [abi.md](abi.md).
+
+### Long lists, templates by type, the right button
+
+- **Long lists.** `ItemsControl`, `ListBox` and `DataGrid` with 64 items or more make controls only for
+  the rows on screen, and drop them when they scroll away. 100,000 rows cost about 20 controls. Rows may
+  differ in height. `ScrollIntoView(index)` goes to a row, and PageUp / PageDown / Home / End work. Set
+  `IsVirtualizing = false` for a list whose containers must all exist. An `ItemsPanel` of your own turns
+  it off too, unless it makes a `VirtualizingStackPanel`.
+- **Templates by type.** `list.DataTemplates.Add<Plant>(p => new PlantCard(p))` draws every `Plant`
+  below that control; `Application.Current.DataTemplates` is for the whole program. The first match wins,
+  from the control outwards, so a derived type goes before its base. `ItemTemplate` / `ContentTemplate`
+  win over all of them. The XAML form is in [xaml.md](xaml.md).
+- **The right button.** Set `ContextFlyout` (or call `WithContextMenu`) and the menu opens on a right
+  click, a long press or the menu key, at the pointer. In a list the clicked row is selected first. For
+  something else, handle `ContextRequested`, or `OtherButtonPressed` / `OtherButtonReleased`, whose
+  `Button` says right or middle. A program that opens its window itself asks for these events with
+  `WIN_CTL BUTTONS` ([abi.md](abi.md)). An Avalonia program gets them as Avalonia's own.
 
 ### Testing an app
 
@@ -188,7 +205,5 @@ of the runtime.
   interpreted. Under QEMU's software emulation a click takes a noticeable fraction
   of a second; on KVM, WHPX or real hardware it is much faster. The toolkit caches
   layout and styles and draws with kernel ops for this reason.
-- **No data templates by type**, and long lists are not virtualized: a list of
-  thousands of rows builds a control for each. ([XAML](xaml.md) works.)
-- A context menu opens on press-and-hold; the right mouse button is not a separate
-  one to an app.
+- Long lists have controls only for the rows on screen. A `TreeView` does not: every node is a control
+  the program made.

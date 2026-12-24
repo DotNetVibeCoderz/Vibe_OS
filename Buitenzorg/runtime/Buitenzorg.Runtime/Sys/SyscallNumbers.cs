@@ -328,6 +328,8 @@ public static class WinCtl
     /// <summary>Touch contacts as TOUCH_* events and recognised gestures as GESTURE.</summary>
     public const ulong Touch = 9;
     public const ulong TextInput = 10;
+    /// <summary>The right and the middle button as ButtonDown / ButtonUp events.</summary>
+    public const ulong Buttons = 11;
 }
 
 /// <summary>Kinds of packed pointer events from <c>WIN_EVENT</c> (mirrors <c>bz_abi::pointer_event</c>).</summary>
@@ -346,6 +348,11 @@ public static class PointerEvent
     public const ulong TouchUp = 11;
     public const ulong TouchCancel = 12;
     public const ulong Gesture = 13;
+    /// <summary>The right or the middle button went down (bits 32-39 say which).</summary>
+    public const ulong ButtonDown = 14;
+    public const ulong ButtonUp = 15;
+    public const ulong ButtonRight = 2;
+    public const ulong ButtonMiddle = 4;
     /// <summary>Buttons bit of DOWN/MOVE/UP: the first contact of a touch screen.</summary>
     public const ulong FromTouch = 0x80;
 }

@@ -214,6 +214,14 @@ public static class Program
         if (third != null) host.Click(third);
         host.Render();
         Check("picking an item selects it and closes the drop-down", w.Priority.SelectedIndex == 2 && !w.Priority.IsDropDownOpen);
+        // the right button: Avalonia's own context menu, opened by the pointer
+        var menu = new ContextMenu { ItemsSource = new[] { new MenuItem { Header = "Salin angka" }, new MenuItem { Header = "Kembali ke nol" } } };
+        w.CountButton.ContextMenu = menu;
+        host.RightClick(w.CountButton);
+        host.Render();
+        Check("a right click opens a ContextMenu", menu.IsOpen);
+        menu.Close();
+        host.Render();
         ToolTip.SetIsOpen(w.CountButton, true);
         host.Render();
         Check("a tooltip opens in the overlay layer", overlay != null && overlay.Children.Count > 0);

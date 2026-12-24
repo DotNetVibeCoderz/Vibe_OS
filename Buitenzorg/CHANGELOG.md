@@ -13,6 +13,13 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Buitenzorg.UI: long lists, templates by type, the right button (2026-12-24)
+
+- **Long lists cost only what is on screen.** `ListBox`, `ItemsControl` and `DataGrid` make controls for the rows in view: 100,000 rows need about 20. Rows may differ in height ([guide](docs/managed-apps.md#long-lists-templates-by-type-the-right-button)).
+- **Data templates by type**, for one control or a whole program, in C# and in XAML (`<DataTemplate DataType="...">`).
+- **The right mouse button reaches programs.** A right click, a long press or the menu key opens a control's `ContextFlyout` at the pointer. Avalonia programs get Avalonia's own context menus. Programs that open their windows themselves ask with `WIN_CTL BUTTONS` and get `BUTTON_DOWN` / `BUTTON_UP` ([abi.md](docs/abi.md)); the others work as before.
+- PageUp, PageDown, Home and End in lists and grids. The gallery (`mgallery`) has a page *Daftar panjang* that shows all of this.
+
 ### More of .NET in managed apps (2026-12-24)
 
 - **`System.Xml`, `System.Data`, `System.Text.Json`, PLINQ, Dataflow and Pipelines** work in every managed app, and in programs `csc` builds on the device. They are .NET's own libraries (MIT), packed in `/disk/DOTNET/LIBRARY.PAK` and read only by programs that use them.

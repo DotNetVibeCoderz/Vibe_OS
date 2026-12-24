@@ -423,6 +423,10 @@ pub mod win_ctl {
     /// What it types arrives through KEY_READ like a hardware keyboard.
     /// Returns 1 when the keyboard is showing now, else 0.
     pub const TEXT_INPUT: u64 = 10;
+    /// Events for the right and the middle button on (`a1` = 1) or off (0):
+    /// [`crate::pointer_event::BUTTON_DOWN`] / `BUTTON_UP`. Without it a
+    /// right click on the window does nothing. Returns 0.
+    pub const BUTTONS: u64 = 11;
 }
 
 /// Modes of [`win_ctl::TEXT_INPUT`]: which on-screen keyboard layout.
@@ -1131,6 +1135,18 @@ pub mod pointer_event {
     /// = phase (0 begin, 1 update, 2 end; taps / swipes are a single end),
     /// bits 40-55 = signed parameter (see each kind), x, y = its centre.
     pub const GESTURE: u64 = 13;
+    /// Another button than the left one went down over the client area
+    /// (window with [`crate::win_ctl::BUTTONS`]): bits 32-39 = which one
+    /// ([`BUTTON_RIGHT`] or [`BUTTON_MIDDLE`]). The window gets that button's
+    /// BUTTON_UP wherever it is released.
+    pub const BUTTON_DOWN: u64 = 14;
+    /// That button went up (anywhere).
+    pub const BUTTON_UP: u64 = 15;
+    /// Buttons of BUTTON_DOWN / BUTTON_UP; also bits of the buttons byte of a
+    /// MOVE while they are held (windows with `win_ctl::BUTTONS` only).
+    pub const BUTTON_RIGHT: u64 = 2;
+    /// The wheel's button.
+    pub const BUTTON_MIDDLE: u64 = 4;
     /// Bit in the buttons byte of DOWN / MOVE / UP: the event comes from the
     /// first contact of a touch screen, not a mouse.
     pub const FROM_TOUCH: u64 = 0x80;
@@ -1681,6 +1697,11 @@ mod tests {
         assert_eq!(pointer_event::GESTURE, 13);
         assert_eq!(pointer_event::FROM_TOUCH, 0x80);
         assert_eq!(win_ctl::TEXT_INPUT, 10);
+        assert_eq!(win_ctl::BUTTONS, 11);
+        assert_eq!(pointer_event::BUTTON_DOWN, 14);
+        assert_eq!(pointer_event::BUTTON_UP, 15);
+        assert_eq!(pointer_event::BUTTON_RIGHT, 2);
+        assert_eq!(pointer_event::BUTTON_MIDDLE, 4);
         assert_eq!(text_input::NUMBER, 2);
         assert_eq!(text_input::URL, 5);
         assert_eq!(setting_key::OSK, 17);

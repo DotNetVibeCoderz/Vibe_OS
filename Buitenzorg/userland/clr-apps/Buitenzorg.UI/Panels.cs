@@ -500,7 +500,15 @@ public class ContentControl : Control
     object? _content;
     Control? _presenter;
 
-    public Func<object, Control>? ContentTemplate { get; set; }
+    /// <summary>Builds the control for <see cref="Content"/>; without one a template by type
+    /// (<see cref="Control.DataTemplates"/>) is used, else its text.</summary>
+    public Func<object, Control>? ContentTemplate
+    {
+        get => _template;
+        set { _template = value; if (_content != null && _content is not Control) Content = _content; }
+    }
+    Func<object, Control>? _template;
+    bool _asText;   // shown as text for want of a template: look again once in a window
 
     public object? Content
     {
@@ -524,7 +532,20 @@ public class ContentControl : Control
         if (content == null) return null;
         if (content is Control c) return c;
         if (ContentTemplate != null) return ContentTemplate(content);
+        if (content is not string)
+        {
+            if (FromTemplate(content) is Control t) { t.DataContext = content; return t; }
+            _asText = true;
+        }
         return new TextBlock { Text = content.ToString() ?? "" };
+    }
+
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        if (!_asText) return;
+        _asText = false;
+        if (_content != null && FromTemplate(_content) != null) Content = _content;
     }
 }
 
@@ -537,6 +558,17 @@ public sealed class ScrollViewer : ContentControl
     const int Bar = 8;
 
     double _fracX, _fracY;
+
+    /// <summary>The content above the view grew by <paramref name="dy"/>: stay on what is shown.
+    /// Not clamped -- the extent is only known after the next layout pass.</summary>
+    internal void Follow(int dy) => SetValue(VerticalOffsetProperty, Math.Max(0, VerticalOffset + dy));
+
+    /// <summary>Scroll so that the content's rows [top, top + height) show.</summary>
+    internal void Reveal(int top, int height)
+    {
+        if (top < VerticalOffset || height >= _viewport) VerticalOffset = top;
+        else if (top + height > VerticalOffset + _viewport) VerticalOffset = top + height - _viewport;
+    }
 
     public ScrollViewer()
     {

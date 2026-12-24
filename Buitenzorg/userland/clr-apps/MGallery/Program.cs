@@ -173,7 +173,7 @@ public static class GalleryApp
         var dialogButton = new Button("Tampilkan dialog", _ => Dialog.Show(w, "Pindahkan tanaman?", "Tanaman akan dipindah ke rumah kaca 2.", "Pindahkan", "Batal")).WithClass("accent");
         var toast = new Button("Notifikasi", _ => notes?.Show(new Notification("Penyiraman selesai", "Zona B disiram 12 menit.", NotificationType.Success)));
         var warn = new Button("Peringatan", _ => notes?.Show(new Notification("Kelembapan rendah", "Rumah kaca 1 di bawah 40%.", NotificationType.Warning)));
-        var hold = new Border { Child = new TextBlock("Tekan dan tahan di sini untuk menu konteks"), Padding = new Thickness(14, 18) }.WithClass("inset")
+        var hold = new Border { Child = new TextBlock("Klik kanan, atau tekan dan tahan, untuk menu konteks"), Padding = new Thickness(14, 18) }.WithClass("inset")
             .WithContextMenu(new MenuFlyout().Add(new MenuItem("Salin", null, "", IconKind.File)).Add(new MenuItem("Hapus", null, "", IconKind.Trash)));
         return Page(
             Section("Flyout  ·  Dialog", "", Row(flyoutButton, dialogButton)),
@@ -183,8 +183,46 @@ public static class GalleryApp
             Section("Menu", "", new Menu().Add(new MenuItem("Berkas").Add(new MenuItem("Baru")).Add(new MenuItem("Buka"))).Add(new MenuItem("Bantuan").Add(new MenuItem("Tentang")))));
     }
 
+    /// <summary>A bed of the garden: the header row of the long list.</summary>
+    public sealed record Bed(string Name, int Count);
+    /// <summary>A planted specimen: the other kind of row.</summary>
+    public sealed record Specimen(int Number, Plant Plant);
+
+    /// <summary>100,000 rows of two types: each type has its own template, and only the
+    /// rows on screen have controls.</summary>
+    static Control LongList(out ListBox list, out TextBlock count)
+    {
+        var rows = new List<object>();
+        for (int i = 0; rows.Count < 100_000; i++)
+        {
+            if (i % 20 == 0) rows.Add(new Bed("Petak " + (i / 20 + 1), 20));
+            rows.Add(new Specimen(i + 1, Plants[i % Plants.Length]));
+        }
+        var l = new ListBox { Height = 300 };
+        l.DataTemplates.Add<Bed>(b => new TextBlock(b.Name) { Margin = new Thickness(0, 10, 0, 2) }.WithClass("eyebrow"));
+        l.DataTemplates.Add<Specimen>(s =>
+        {
+            var r = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+            r.Children.Add(new GlyphTile(s.Plant.Glyph, s.Plant.Glyph == IconKind.Sun ? 0xE9B44C : 0x7CC4A4, 22));
+            r.Children.Add(new TextBlock(s.Plant.Name) { VerticalAlignment = VerticalAlignment.Center });
+            r.Children.Add(new TextBlock("no. " + s.Number) { VerticalAlignment = VerticalAlignment.Center }.WithClass("faint"));
+            return r;
+        });
+        l.ItemsSource = rows;
+        var picked = new TextBlock("Klik kanan sebuah baris untuk menunya.").WithClass("faint");
+        l.WithContextMenu(new MenuFlyout()
+            .Add(new MenuItem("Pilih baris berikutnya", _ => l.ScrollIntoView(l.SelectedIndex = Math.Min(l.ItemCount - 1, l.SelectedIndex + 1)), "", IconKind.ChevronDown))
+            .Add(new MenuItem("Ke baris terakhir", _ => l.ScrollIntoView(l.SelectedIndex = l.ItemCount - 1), "End", IconKind.ChevronDown)));
+        l.SelectionChanged += x => picked.Text = "Baris " + (x.SelectedIndex + 1).ToString("N0") + " dari " + x.ItemCount.ToString("N0");
+        list = l;
+        count = picked;
+        return Page(Section("Daftar panjang", "100.000 baris dari dua tipe. Tiap tipe punya template sendiri; kontrol hanya ada untuk baris yang terlihat.", new StackPanel { Spacing = 8, Children = { l, picked } }));
+    }
+
     public sealed class Parts
     {
+        public ListBox Long = null!;
+        public TextBlock LongCount = null!;
         public Window Window = null!;
         public ListBox Nav = null!;
         public Slider Slider = null!;
@@ -211,6 +249,7 @@ public static class GalleryApp
             ("Daftar", IconKind.Menu, Lists(out parts.List, out parts.Grid)),
             ("Tata letak", IconKind.Grid, Layout()),
             ("Lapisan", IconKind.Info, Overlays(w, notes)),
+            ("Daftar panjang", IconKind.Menu, LongList(out parts.Long, out parts.LongCount)),
         };
         var host = new Border();
         var nav = new ListBox { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(6) };
@@ -247,6 +286,94 @@ public static class GalleryApp
         w.UpdateLayout();
         nav.Focus();
         return parts;
+    }
+
+    static int Rows(Control list)
+    {
+        int n = 0;
+        foreach (var d in list.Descendants()) if (d is ListBoxItem) n++;
+        return n;
+    }
+
+    // the row a list shows at its top edge
+    static string TopRow(Window w, ListBox l)
+    {
+        var v = l.ScrollViewer.Bounds;
+        foreach (var d in l.Descendants())
+            if (d is ListBoxItem i && i.Bounds.Y <= v.Y && i.Bounds.Bottom > v.Y) return i.DataContext?.ToString() ?? "";
+        return "-";
+    }
+
+    /// <summary>Virtual rows, templates by type, and a menu on the row that was clicked.</summary>
+    static void LongListTest(Checks c, Parts p)
+    {
+        var w = p.Window;
+        var l = p.Long;
+        p.Nav.SelectedIndex = 6;
+        w.RenderFrame();
+        int first = Rows(l);
+        c.That(l.ItemCount == 100_000 && first >= 5 && first < 60, "100,000 rows, " + first + " controls");
+        c.That(l.ScrollViewer.Extent > 2_000_000, "the scroll bar knows them all (" + l.ScrollViewer.Extent + " px)");
+        l.Focus();
+        w.SimulateKeys(Keys.End.ToString());
+        w.RenderFrame();
+        var last = Find(w, d => d is ListBoxItem i && i.IsSelected);
+        var view = l.ScrollViewer.Bounds;
+        c.That(l.SelectedIndex == 99_999 && last != null && last.Bounds.Y >= view.Y && last.Bounds.Bottom <= view.Bottom + 1, "End shows the last row");
+        c.That(Rows(l) < 60, "still " + Rows(l) + " controls");
+        // rows of two heights: scrolling up over ones never seen keeps what is in view in place
+        l.ScrollIntoView(50_000);
+        w.RenderFrame();
+        string top = TopRow(w, l);
+        bool steady = true;
+        for (int i = 0; i < 12; i++)
+        {
+            int before = l.ScrollViewer.VerticalOffset;
+            l.ScrollViewer.VerticalOffset = before - 40;
+            w.UpdateLayout();
+            l.ScrollViewer.VerticalOffset += 40;
+            w.UpdateLayout();
+            if (TopRow(w, l) != top) steady = false;
+            l.ScrollViewer.VerticalOffset -= 40;
+            w.UpdateLayout();
+            top = TopRow(w, l);
+        }
+        c.That(steady && top != "-", "scrolling up keeps its place (" + top + ")");
+        // a gap or an overlap between rows would show as one
+        ListBoxItem? above = null;
+        bool tight = true;
+        foreach (var d in l.Descendants())
+            if (d is ListBoxItem i) { if (above != null && above.Bounds.Bottom != i.Bounds.Y) tight = false; above = i; }
+        c.That(tight, "the rows lie edge to edge");
+        // two types, two templates
+        c.That(Find(w, d => d is ListBoxItem i && i.DataContext is Bed && i.Content is TextBlock) != null
+            && Find(w, d => d is ListBoxItem i && i.DataContext is Specimen && i.Content is StackPanel) != null, "each type drawn by its template");
+        // the menu is about the row under the pointer
+        var row = Find(w, d => d is ListBoxItem i && i.DataContext is Specimen && i.Bounds.Y > view.Y + 60 && i.Bounds.Bottom < view.Bottom)!;
+        w.SimulateRightClick(row);
+        c.That(w.Popups.Count == 1 && ReferenceEquals(l.SelectedItem, row.DataContext), "a right click selects the row and opens its menu");
+        int at = l.SelectedIndex;
+        w.SimulateClick(w.Popups[0].Child.Descendants().First(d => d is MenuItem));
+        c.That(w.Popups.Count == 0 && l.SelectedIndex == at + 1, "the menu's first command ran");
+        // changes of a long source: one at the end, one in the middle, one away
+        var live = new ObservableCollection<object>(Enumerable.Range(0, 500).Select(i => (object)("baris " + i)));
+        l.ItemsSource = live;
+        l.ScrollViewer.VerticalOffset = 0;
+        w.UpdateLayout();
+        live.Add("baru di akhir");
+        live.Insert(0, "baru di awal");
+        live.RemoveAt(2);
+        live[1] = "diganti";
+        w.RenderFrame();
+        var shown = l.Descendants().OfType<ListBoxItem>().Select(i => i.DataContext as string).Take(4).ToArray();
+        c.That(l.ItemCount == 501 && Rows(l) < 60 && string.Join("|", shown) == "baru di awal|diganti|baris 2|baris 3", "changes of the source show: " + string.Join("|", shown));
+        // a value of a type the application has a template for
+        Application.Current!.DataTemplates.Add<Plant>(x => new TextBlock("tanaman: " + x.Name));
+        var one = new ContentControl { Content = Plants[0] };
+        l.ItemsSource = new List<object> { one };
+        w.UpdateLayout();
+        c.That(one.Descendants().OfType<TextBlock>().Any(t => t.Text == "tanaman: " + Plants[0].Name), "ContentControl takes the application's template");
+        Application.Current.DataTemplates.Clear();
     }
 
     static Control? Find(Window w, Func<Control, bool> pred)
@@ -327,6 +454,18 @@ public static class GalleryApp
         c.That(w.Popups.Count == 1, "dialog opened");
         w.SimulateKeys(Keys.Enter.ToString());
         c.That(w.Popups.Count == 0, "Enter pressed the dialog's default button");
+        // the right button: the menu of the nearest control that has one, at the pointer
+        var hold = Find(w, d => d is Border b && b.ContextFlyout != null)!;
+        hold.FindAncestor<ScrollViewer>()?.ScrollIntoView(hold);
+        w.SimulateRightClick(hold);
+        c.That(w.Popups.Count == 1 && w.Popups[0].Placement == PlacementMode.Pointer, "a right click opened the context menu");
+        w.SimulateRightClick(hold);
+        c.That(w.Popups.Count == 1, "a second one moved it, " + w.Popups.Count + " open");
+        w.SimulateClickAt(w.ClientWidth - 10, w.ClientHeight - 10);
+        c.That(w.Popups.Count == 0, "a left click outside closed it");
+        LongListTest(c, p);
+        p.Nav.SelectedIndex = 5;
+        w.UpdateLayout();
         // Tab walks focus through the focusable controls
         var seen = new List<Control>();
         for (int i = 0; i < 6; i++) { w.MoveFocus(); if (w.FocusedControl != null && !seen.Contains(w.FocusedControl)) seen.Add(w.FocusedControl); }

@@ -46,6 +46,10 @@ Errors are thrown as `XamlException`, and the message names the line: `XAML bari
   - `<Window.Styles>`;
   - `<ComboBox.Items>`, with `<x:String>` entries.
 - **Styles:** `<Style Selector="Button.simpan"><Setter Property=".." Value=".."/></Style>`. Selectors follow the toolkit's Avalonia rules.
+- **Data templates:** `<DataTemplate DataType="{x:Type p:Plant}">` around one control. Its bindings see the item.
+  - in `<ListBox.DataTemplates>` (or of any control) the item's type chooses the template;
+  - in `<ListBox.ItemTemplate>` it draws every item;
+  - in a `*.Resources` block with `x:Key` it is used as `ItemTemplate="{StaticResource key}"`.
 - **Markup extensions:**
   - `{Binding Path}`: two-way by default for `TextBox.Text`, `IsChecked`, `Value`, `SelectedIndex`, `IsExpanded` and `IsPaneOpen`, one-way otherwise. The source is the element's `DataContext`, else the owner.
   - `{x:Static Type.Member}`.
@@ -64,7 +68,7 @@ Errors are thrown as `XamlException`, and the message names the line: `XAML bari
 
 `mxaml FILE.XAML` opens any XAML file in a window. Studio's F5 on a `.XAML` file does the same.
 
-The self-test has 12 checks. It runs in the boot's `Managed --selftest` list:
+The self-test has 13 checks. It runs in the boot's `Managed --selftest` list:
 
 ```
 dotnet MXaml.dll --selftest
@@ -74,7 +78,7 @@ rustnet run MXaml.dll -- --selftest
 ## Not supported
 
 - Compiled XAML and `x:Class` code-behind generation.
-- Control templates and data templates.
+- Control templates.
 - `x:Bind`.
 - Converters, `RelativeSource` and `ElementName` bindings.
 - Resource dictionaries in separate files.
