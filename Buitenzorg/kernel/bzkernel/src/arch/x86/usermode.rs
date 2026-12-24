@@ -151,8 +151,9 @@ extern "C" fn syscall_dispatch_c(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
     // Back to IF off before the return path: after `pop rsp` the stack is the
     // user's, and an interrupt taken in ring 0 there would push onto it.
     crate::arch::cpu::disable_interrupts();
-    // Drops the BKL if this syscall took it; a killed task ends here.
-    crate::task::kernel_exit();
+    // Drops the BKL if this syscall took it, gives way if a tick fell in it;
+    // a killed task ends here.
+    crate::task::syscall_exit();
     r
 }
 

@@ -149,6 +149,25 @@ pub fn kernel_exit() {
     }
 }
 
+/// Per CPU: a tick fell in kernel code since the last pick, so the switch it
+/// asked for is still owed (kernel code is not preempted).
+static RESCHED: [AtomicBool; MAX_CPUS] = [const { AtomicBool::new(false) }; MAX_CPUS];
+
+/// The end of a syscall from ring 3, interrupts off: [`kernel_exit`], after the
+/// switch a tick asked for meanwhile. Without it a program that calls the
+/// kernel often kept its CPU for seconds -- its ticks fell in the kernel -- and
+/// ran past its container's CPU share.
+pub fn syscall_exit() {
+    let c = cpu();
+    if STARTED.load(Ordering::Relaxed) && RESCHED[c].load(Ordering::Relaxed) {
+        if CPU_BKL[c].swap(false, Ordering::Relaxed) {
+            bkl_unlock();
+        }
+        switch_with(|_| ());
+    }
+    kernel_exit(); // (this may be another CPU by now)
+}
+
 /// Halt until the next interrupt, without holding the BKL meanwhile (for
 /// kernel tasks that idle, like the desktop loop).
 pub fn idle_halt() {
@@ -1303,6 +1322,8 @@ pub fn preempt(from_user: bool) {
         if switch_with(|_| ()) && from_user {
             USER_PREEMPTIONS.fetch_add(1, Ordering::Relaxed);
         }
+    } else {
+        RESCHED[cpu()].store(true, Ordering::Relaxed); // `syscall_exit` pays it
     }
 }
 
@@ -1446,6 +1467,7 @@ fn finish_switch() {
 /// a switch happened (once this task has been resumed, on whichever CPU).
 fn switch_with(before: impl FnOnce(&mut Scheduler)) -> bool {
     let c = cpu();
+    RESCHED[c].store(false, Ordering::Relaxed);
     // Never wait for the BKL while holding the scheduler lock: drop it first.
     let held = CPU_BKL[c].load(Ordering::Relaxed);
     if held {

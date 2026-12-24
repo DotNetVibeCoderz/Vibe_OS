@@ -643,7 +643,7 @@ pub(crate) fn user_syscall(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
     task::note_syscall(fine);
     let r = syscall::dispatch_from_user(nr, a0, a1, a2);
     arch::cpu::disable_interrupts();
-    task::kernel_exit();
+    task::syscall_exit();
     r
 }
 
