@@ -45,7 +45,7 @@ public static class Packages
     static readonly List<AppPackage> Sim = new();
 
     /// <summary>The kernel's system apps (pkg.rs `SYSTEM`), for the simulation.</summary>
-    static readonly string[] SystemApps = { "store", "taskmgr", "msetting", "mfiles", "mkonsol", "mtasks", "mjaring", "mwaktu", "managed", "mstudio" };
+    static readonly string[] SystemApps = { "store", "mpasar", "taskmgr", "msetting", "mfiles", "mkonsol", "mtasks", "mjaring", "mwaktu", "managed", "mstudio" };
 
     static void SimInit()
     {

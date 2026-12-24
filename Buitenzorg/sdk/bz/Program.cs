@@ -46,11 +46,15 @@ static int Help()
           bz manifest validate <file>       validate an app.manifest
           bz pack <dir> [--entry F] [-o X] [--depends a,b]
                                             build a .bzpkg from <dir>/app.manifest + <dir>/package/*
-          bz repo serve DIR [--port N]      serve a package repository (INDEX.TXT + .bzpkg files)
-          bz repo index DIR                 (re)write DIR/INDEX.TXT
+          bz repo serve DIR [--port N]      serve a package repository (INDEX.TXT + .bzpkg files);
+             [--sign] [--open|--accept F]   sign its index; take packages from anyone who signs / the keys in F
+          bz repo index DIR [--sign]        (re)write DIR/INDEX.TXT (and INDEX.SIG)
           bz font [search TEXT|info NAME]   the font catalog (assets/fonts/catalog.txt)
           bz font install NAME [--device]   download (SHA-256 checked) to ~/.bz/fonts, or onto the device
           bz publish PKG [--repo DIR]       put a package into a repository folder (+ index)
+          bz publish PKG --to URL           ... or send it (signed) to a repository that takes packages
+          bz publish --model FILE|URL --name N [--title T] [--license L]
+                                            offer a language model (GGUF)
           bz build-server [--port N]        compile C# for devices (they send .CS, get a .dll for RustCLR)
           bz inspect <file.bzpkg>           list and verify a package
 
@@ -217,8 +221,19 @@ static int Pack(string[] args)
     if (entry is not null && !files.Any(f => string.Equals(PkgName(f), entry, StringComparison.OrdinalIgnoreCase)))
         return Fail($"entry {entry} is not in {payload}");
 
-    string category = m.Type switch { "game" => "GAME", "widget" => "UTILITAS", "web" => "INTERNET", _ => "LAINNYA" };
+    // a theme or a wallpaper has no program
+    string? look = m.Type switch { "theme" => "THEMES/*.THM", "wallpaper" => "WALLS/*.BMP", _ => null };
+    if (look is not null)
+    {
+        entry = null;
+        if (!files.Any(f => PkgName(f).StartsWith(look[..^5], StringComparison.OrdinalIgnoreCase) && PkgName(f).EndsWith(look[^4..], StringComparison.OrdinalIgnoreCase)))
+            return Fail($"a {m.Type} package holds {payload}/{look}");
+    }
+    string Line(string key, string value) => string.IsNullOrWhiteSpace(value) ? "" : $"{key}={value.ReplaceLineEndings(" ").Trim()}\n";
+    string category = m.Category.Length > 0 ? m.Category.ToUpperInvariant()
+        : m.Type switch { "game" => "GAME", "widget" => "UTILITAS", "web" => "INTERNET", "theme" => "TEMA", "wallpaper" => "WALLPAPER", _ => "LAINNYA" };
     string manifest = $"name={name}\nversion={m.Version}\ntitle={m.Name}\nkind={m.Type}\ncategory={category}\nentry={entry ?? ""}\n"
+        + Line("author", m.Author) + Line("license", m.License) + Line("description", m.Description)
         + (m.Permissions.Count == 0 ? "" : $"permissions={string.Join(",", m.Permissions)}\n")
         + (m.FormFactors.Count == 0 ? "" : $"formFactors={string.Join(",", m.FormFactors)}\n")
         + (m.Input.Count == 0 ? "" : $"input={string.Join(",", m.Input)}\n")
@@ -254,6 +269,9 @@ static int Pack(string[] args)
     bool hint = outPath is null; // bz deploy passes -o and uploads it itself
     outPath ??= name + ".bzpkg";
     File.WriteAllBytes(outPath, bytes);
+    // the App Store's picture travels beside the package: `bz publish` takes it along
+    var icon = Path.Combine(dir, "icon.png");
+    if (File.Exists(icon)) File.Copy(icon, Path.ChangeExtension(outPath, ".png"), true);
     Console.WriteLine($"wrote {outPath}: {name} {m.Version}, {files.Count} file(s), entry {entry ?? "-"}, {bytes.Length} bytes{(sign ? ", signed" : "")}");
     if (hint) Console.WriteLine($"on the device: copy it to /disk as an 8.3 name (e.g. {name.ToUpperInvariant()[..Math.Min(8, name.Length)]}.BZP), then 'bz install /disk/<that name>'");
     return 0;

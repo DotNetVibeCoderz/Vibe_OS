@@ -1,0 +1,11 @@
+{
+  "id": "org.buitenzorg.tema-kabut",
+  "name": "Kabut Pagi",
+  "type": "theme",
+  "language": "csharp",
+  "version": "1.0.0",
+  "category": "TEMA",
+  "author": "Gravicode Studios",
+  "license": "MIT",
+  "description": "Terang dan teduh: abu-abu kebiruan kabut gunung dengan aksen hijau lumut."
+}

@@ -123,7 +123,7 @@ Every package's programs live in a file sandbox (2026-12-20):
 
 - **always readable**: `/ram`, the package's own data folder, the package's
   own files, and the runtime every program needs (`.DLL`, `.PDB`, `.ELF`,
-  `.TTF`, `.OTF`, the folders `FONTS`, `ROSLYN`, `AVALONIA`, `ICONS`,
+  `.TTF`, `.OTF`, the folders `FONTS`, `ROSLYN`, `DOTNET`, `AVALONIA`, `ICONS`,
   `THEMES`, `SHELLS`); listing `/disk` (names only) and the mounts;
 - **with a permission**: pictures / music / video (`gallery`), model files
   (`ai.*`), everything else the user keeps (`filesystem.read`);
@@ -181,14 +181,73 @@ index offers the newest.
 installs the previous version again; a second rollback goes forward again.
 `bz remove` deletes the history too.
 
-Limits: plain HTTP to an IPv4 address (no DNS, no TLS -- the SHA-256 in the
-index protects against a damaged file, not against a hostile server or
-network); one repository; rollback keeps one version back; `bz remove` does
-not remove dependencies; `bz publish` writes to a folder (no upload to a
-remote server). Tests: `MILESTONE: REPO OK`
-(versions, index, dependency order, cycle) at every self-test boot;
+A repository's address is `http://` + an IPv4 address, or `https://` + a name.
+
+Limits: one repository at a time; rollback keeps one version back; `bz remove`
+does not remove dependencies. Tests: `MILESTONE: REPO OK`
+(versions, index, dependency order, cycle, signed index) at every self-test boot;
 `bz repo --selftest` (CI) and `bz repo --check` (smoke `[bzlink]`: update,
 install with a dependency, upgrade 1.0 -> 1.1, a tampered package refused).
+
+## Pasar: the store, and what a repository can offer
+
+**Pasar** (`mpasar`, Start > Utilitas) shows what the repository has and what is
+installed: apps, games, themes, wallpapers and language models, with their icons,
+size, author, licence and permissions in plain words. It installs, updates,
+removes (it asks, and offers to delete the data), and puts a theme or a wallpaper
+to use. `mpasar NAME` opens an item. It works through these commands, which the
+Terminal has too:
+
+```text
+bz repo resmi               # the project's own repository, on GitHub, with its key
+bz update                   # the index and the icons
+bz market [app|theme|wallpaper|model]
+bz install kertas-sawah
+bz apply kertas-sawah       # use an installed theme or wallpaper
+bz install stories42m-q8    # a model: downloads in the background, then `ask` can use it
+```
+
+| kind | the package holds | `type` in app.manifest |
+|---|---|---|
+| app, game | a program | `desktop`, `game`, `console`, ... |
+| theme | `package/THEMES/X.THM` ([themes](../assets/themes/README.md)) | `theme` |
+| wallpaper | `package/WALLS/X.BMP`, 24-bit | `wallpaper` |
+| model | nothing: an entry that points to a GGUF file | (`bz publish --model`) |
+
+`category`, `author`, `license` and `description` of the manifest are shown in the
+store; `icon.png` beside the manifest (square, 128 px is enough) is its picture.
+
+**Offering something** needs a key (`bz keygen`) and a repository:
+
+```powershell
+bz pack mytheme --sign -o MYTHEME.BZP
+bz publish MYTHEME.BZP --repo repo              # into a folder of your own
+bz publish MYTHEME.BZP --to http://192.168.1.20:8080   # to somebody's repository
+bz publish --model https://.../model.gguf --name tiny-id --title "..." --license MIT --repo repo
+bz repo serve repo --sign --open                # yours: takes packages from anyone who signs them
+bz repo serve repo --sign --accept KEYS.TXT     # ... or only from the keys listed (HEX NAME)
+```
+
+A name belongs to the key that published it first (`OWNERS.TXT` of the
+repository), so nobody else can put out a "new version" of your package.
+
+**The index is signed.** `--sign` writes `INDEX.SIG` next to `INDEX.TXT`. A device
+remembers the key of the first signed index it gets from a repository -- or the
+one given with `bz repo URL KEY`; `bz repo resmi` has it built in -- and from then
+on refuses an index that is unsigned or signed by another key. The index holds the
+SHA-256 of every package, icon and model, so this covers all of them, over plain
+HTTP too.
+
+The project's own repository is the folder `marketplace/` of the source tree.
+`scripts/build-marketplace.sh` builds and signs it; a pull request with a folder in
+`marketplace/src` is how to propose something for it.
+
+A line of `INDEX.TXT` goes on after the title, for the store (older devices ignore
+it): `kind TAB category TAB size TAB author TAB icon TAB permissions TAB license TAB
+description`; the icon is `ICONS/X.PNG:sha256`, and `-` stands for "not given".
+
+Limits: no ratings, reviews or payments; a wallpaper is an uncompressed BMP; a
+model has to be a llama-style GGUF (F32, F16, Q8_0 or Q4_0).
 
 ## Signed packages
 
@@ -220,14 +279,11 @@ accepted, also for `bz install NAME` from a repository and `bz rollback`.
 ```text
 "BZPK"  u16 version (1)  u16 file count  u32 manifest length
 manifest: UTF-8 key=value lines (name, version, title, kind, category,
-          description, entry)
+          author, license, description, permissions, formFactors, input,
+          depends, entry)
 per file: u8 name length, UTF-8 name or DIR/.../NAME path (<= 4 parts; 8.3 only before 2026-12-16), u32 size, 32-byte SHA-256, data
 trailer:  32-byte SHA-256 of all bytes before it
 ```
-
-Not yet: signatures (hashes only detect damage, not a malicious publisher),
-dependencies, a remote repository index (`bz update`), sub-folders, per-app
-permissions from the manifest.
 
 Implementation: `kernel/bzkernel/src/bzpkg.rs` (device), `sdk/bz/Program.cs`
 (`Pack`, `Inspect`).

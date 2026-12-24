@@ -17,6 +17,11 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **`wadah` runs programs in a copy of the system of their own** ([guide](docs/containers.md)). They see the system's programs and libraries, but not your files, accounts, keys, other apps' data, other disks or running programs. What they write or delete stays in the container: `wadah isi` lists it, `wadah ambil` copies a file out, `wadah hapus` removes everything. `wadah coba PROGRAM` is a container for one run.
 - **Limits:** no network by default, all of it, or only the hosts you name; memory, CPU share, number of programs, bytes written. A container can be frozen and resumed.
 - Not Docker images, and not a kernel of its own.
+### Pasar, a store for apps, themes, wallpapers and models (2026-12-24)
+- **Pasar** (`mpasar`): browse, install, update and remove apps, games, themes, wallpapers and language models, with size, author, licence and permissions in plain words ([guide](docs/packages.md)). The Terminal has the same as `bz market`, `bz install`, `bz apply`.
+- **The project's own repository** is `marketplace/` in this source tree: `bz repo resmi`, then `bz update`. It starts with a game (Congklak), a focus timer (Fokus), two themes, two wallpapers and a 42M-parameter story model.
+- **Signed indexes:** a device remembers a repository's key and refuses an index that is not signed by it. The index covers every package, icon and model by SHA-256.
+- **Publishing over the network:** `bz publish PACKAGE --to URL`; `bz repo serve` takes signed packages with `--open` or `--accept KEYS`. A name belongs to the key that published it first.
 ### Asynchronous I/O for programs, `DebuggerDisplay` and vector PDF (2026-12-23)
 
 - **`AIO_OP` (system call 84):** a program puts file, network and waiting calls into a ring in its own memory, goes on working, and picks up the results from a second ring (io_uring-style). Each request passes the checks of the call itself: permissions, sandbox, pointers. C has `bz_aio.h`, native C# has `BzFileAsync`, whose `await` lets the program do other work while the disk is read. Guide: `docs/async-io.md`.

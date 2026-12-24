@@ -9,6 +9,19 @@
 //! name<TAB>version<TAB>file<TAB>sha256 (hex)<TAB>depends (a,b or -)<TAB>title
 //! ```
 //!
+//! For the marketplace a line goes on (2026-12-24; `-` or nothing = unknown,
+//! older devices ignore it): `kind<TAB>category<TAB>size<TAB>author
+//! <TAB>icon<TAB>permissions<TAB>license<TAB>description`. Kinds: `app`, `theme`
+//! (`THEMES/X.THM`), `wallpaper` (`WALLS/X.BMP`), `model` (a language model;
+//! `file` is the GGUF itself, here or at another https address). An icon is
+//! `ICONS/X.PNG:sha256`.
+//!
+//! `INDEX.SIG` signs the index: `BZSIG 1 KEY SIGNATURE` (hex, Ed25519 over the
+//! bytes of `INDEX.TXT`). The key of the first signed index a device sees is
+//! remembered, or `bz repo URL KEY` gives it; from then on an index without a
+//! signature by it is refused. With the packages' SHA-256 in the index this
+//! covers everything that comes from the repository, over plain HTTP too.
+//!
 //! `bz update` downloads the index into `/disk/REPOIDX.TXT`; `bz install`
 //! resolves a package's dependencies (depth first, a cycle is an error),
 //! downloads every one that is missing or older, checks its SHA-256 against
@@ -16,7 +29,7 @@
 //! does that for every installed file package the index has a newer version
 //! of. Versions compare part by part (`1.10.0` > `1.9.2`), numerically where
 //! both parts are numbers. HTTP is a minimal HTTP/1.0 GET over `tcp.rs`, to an
-//! IPv4 address (there is no DNS yet).
+//! IPv4 address, or https by the managed helper (which resolves names).
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -27,9 +40,15 @@ use sha2::{Digest, Sha256};
 const CONFIG: &str = "/disk/REPO.CFG";
 const INDEX: &str = "/disk/REPOIDX.TXT";
 const DOWNLOAD: &str = "/disk/REPODL.BZP";
+/// Icons of the marketplace, each under the start of its hash.
+const ICONS: &str = "/disk/REPOICON";
+/// The repository of the project itself (`bz repo resmi`).
+pub const OFFICIAL: &str = "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg/marketplace";
+/// ... and the key its index is signed with (scripts/build-marketplace.sh).
+pub const OFFICIAL_KEY: &str = "adca7b548976d6c74192750a8f5ff7a836205bfc72431a2974aafdcef29b6688";
 const MAX_BODY: usize = 16 * 1024 * 1024;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Entry {
     pub name: String,
     pub version: String,
@@ -37,6 +56,17 @@ pub struct Entry {
     pub sha256: String,
     pub depends: Vec<String>,
     pub title: String,
+    /// `app`, `theme`, `wallpaper` or `model`.
+    pub kind: String,
+    pub category: String,
+    pub size: u64,
+    pub author: String,
+    /// (file, sha256), when it has one.
+    pub icon: Option<(String, String)>,
+    /// What an app asks for, as in its manifest.
+    pub permissions: String,
+    pub license: String,
+    pub description: String,
 }
 
 /// `1.10.0` vs `1.9.2`: part by part, numerically where both are numbers.
@@ -69,6 +99,8 @@ pub fn parse_index(text: &str) -> Result<Vec<Entry>, String> {
             continue;
         }
         let depends = if f[4] == "-" { Vec::new() } else { f[4].split(',').map(|d| d.trim().to_string()).filter(|d| !d.is_empty()).collect() };
+        let more = |i: usize| f.get(i).map(|v| v.trim()).filter(|v| *v != "-").unwrap_or("").to_string();
+        let kind = more(6);
         let e = Entry {
             name: f[0].to_string(),
             version: f[1].to_string(),
@@ -76,6 +108,14 @@ pub fn parse_index(text: &str) -> Result<Vec<Entry>, String> {
             sha256: f[3].to_ascii_lowercase(),
             depends,
             title: f[5].to_string(),
+            kind: if kind.is_empty() { String::from("app") } else { kind },
+            category: more(7).to_uppercase(),
+            size: more(8).parse().unwrap_or(0),
+            author: more(9),
+            icon: more(10).split_once(':').filter(|(p, h)| h.len() == 64 && !p.contains("..")).map(|(p, h)| (p.to_string(), h.to_ascii_lowercase())),
+            permissions: more(11),
+            license: more(12),
+            description: more(13),
         };
         // a repository may keep several versions of a package: the newest counts
         match out.iter().position(|x: &Entry| x.name == e.name) {
@@ -254,10 +294,75 @@ pub fn http_request(url: &str, method: &str, path: &str, body: &[u8], stall_ms: 
     Ok((code, status, data[split + 4..].to_vec()))
 }
 
-fn repo_url() -> Option<String> {
+fn config(key: &str) -> Option<String> {
     let t = crate::vfs::read(CONFIG).ok()?;
     let s = String::from_utf8(t).ok()?;
-    s.lines().find_map(|l| l.strip_prefix("url ").map(|u| u.trim().to_string()))
+    s.lines().find_map(|l| l.strip_prefix(key).and_then(|v| v.strip_prefix(' ')).map(|u| u.trim().to_string()))
+}
+
+pub fn repo_url() -> Option<String> {
+    config("url")
+}
+
+fn save_config(url: &str, key: Option<&str>) -> Result<(), &'static str> {
+    let mut text = format!("url {}\n", url);
+    if let Some(k) = key {
+        text.push_str(&format!("key {}\n", k));
+    }
+    crate::vfs::write(CONFIG, text.as_bytes())
+}
+
+fn unhex<const N: usize>(s: &str) -> Option<[u8; N]> {
+    if s.len() != 2 * N || !s.is_ascii() {
+        return None;
+    }
+    let mut out = [0u8; N];
+    for (i, b) in out.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
+/// The key that signed `index`, from the text of `INDEX.SIG`. An error is a
+/// signature that does not hold.
+fn signed_by(index: &[u8], sig: &str) -> Result<String, String> {
+    use ed25519_dalek::{Signature, VerifyingKey};
+    let bad = || String::from("INDEX.SIG tidak sah");
+    let mut words = sig.split_whitespace();
+    if (words.next(), words.next()) != (Some("BZSIG"), Some("1")) {
+        return Err(bad());
+    }
+    let (key, signature) = (words.next().ok_or_else(bad)?, words.next().ok_or_else(bad)?);
+    let vk = VerifyingKey::from_bytes(&unhex::<32>(key).ok_or_else(bad)?).map_err(|_| bad())?;
+    let s = Signature::from_bytes(&unhex::<64>(signature).ok_or_else(bad)?);
+    vk.verify_strict(index, &s).map_err(|_| String::from("tanda tangan indeks tidak cocok (indeks diubah di jalan?)"))?;
+    Ok(key.to_ascii_lowercase())
+}
+
+/// Whether an index with (or without) this signature is taken: the key to
+/// remember, or why not.
+fn check_signature(index: &[u8], sig: Option<&str>, known: Option<&str>) -> Result<Option<String>, String> {
+    match (sig, known) {
+        (Some(s), None) => signed_by(index, s).map(Some),
+        (Some(s), Some(k)) => {
+            let by = signed_by(index, s)?;
+            if by == k.to_ascii_lowercase() {
+                Ok(Some(by))
+            } else {
+                Err(format!("indeks ditandatangani kunci lain ({}..., bukan {}...); bila repo memang berganti kunci, atur lagi dengan 'bz repo URL'", &by[..16], &k[..16.min(k.len())]))
+            }
+        }
+        (None, Some(_)) => Err(String::from("indeks tidak lagi bertanda tangan, padahal repo ini punya kunci; ditolak")),
+        (None, None) => Ok(None),
+    }
+}
+
+/// The models of the index join the model gallery.
+fn offer_models(index: &[Entry], url: &str) {
+    for e in index.iter().filter(|e| e.kind == "model") {
+        let from = if e.file.contains("://") { e.file.clone() } else { format!("{}/{}", url.trim_end_matches('/'), e.file) };
+        crate::model::offer(&e.name, &from, e.size, &e.sha256, &e.license);
+    }
 }
 
 fn load_index() -> Result<Vec<Entry>, String> {
@@ -276,6 +381,11 @@ fn installed_version(name: &str) -> Option<String> {
 
 /// Download, verify and install one index entry.
 fn fetch_install(url: &str, e: &Entry) -> Result<String, String> {
+    if e.kind == "model" {
+        offer_models(core::slice::from_ref(e), url);
+        let (m, _) = crate::model::pull(&e.name)?;
+        return Ok(format!("mengunduh: {} ({} MB) ke {}; jalankan dengan 'llm {}'", e.name, m.size_mb, m.file, e.name));
+    }
     let body = http_get(url, &e.file)?;
     let got = hex(&Sha256::digest(&body));
     if got != e.sha256 {
@@ -286,6 +396,7 @@ fn fetch_install(url: &str, e: &Entry) -> Result<String, String> {
     let _ = crate::vfs::remove(DOWNLOAD);
     match r? {
         (n, v, Some(old)) => Ok(format!("diperbarui: {} {} -> {}", n, old, v)),
+        (n, v, None) if e.kind == "theme" || e.kind == "wallpaper" => Ok(format!("terpasang: {} v{} (dari repo; pakai dengan 'bz apply {}')", n, v, n)),
         (n, v, None) => Ok(format!("terpasang: {} v{} (dari repo)", n, v)),
     }
 }
@@ -330,12 +441,130 @@ pub fn knows(name: &str) -> bool {
     load_index().is_ok_and(|i| i.iter().any(|e| e.name == name))
 }
 
-/// `bz repo [URL|off]`, `bz update`, `bz upgrade`, `bz install NAME`.
+/// Fetch the index (and its signature) and keep it.
+fn update(url: &str) -> Result<Vec<Entry>, String> {
+    let bytes = http_get(url, "INDEX.TXT")?;
+    let index = parse_index(&String::from_utf8_lossy(&bytes))?;
+    let known = config("key");
+    let sig = http_get(url, "INDEX.SIG").ok().map(|b| String::from_utf8_lossy(&b).into_owned());
+    let key = check_signature(&bytes, sig.as_deref(), known.as_deref())?;
+    if key.is_some() && known.is_none() {
+        save_config(url, key.as_deref()).map_err(|e| format!("{}: {}", CONFIG, e))?;
+    }
+    crate::vfs::write(INDEX, &bytes).map_err(|e| format!("{}: {}", INDEX, e))?;
+    offer_models(&index, url);
+    Ok(index)
+}
+
+/// At boot: the models of the index kept from last time are known again.
+pub fn restore() {
+    if let (Some(url), Ok(index)) = (repo_url(), load_index()) {
+        offer_models(&index, &url);
+    }
+}
+
+/// Where an icon is kept.
+fn icon_path(sha256: &str) -> String {
+    format!("{}/{}.PNG", ICONS, sha256[..8].to_ascii_uppercase())
+}
+
+/// Download the icons that are not here yet. Returns how many came.
+fn fetch_icons() -> Result<usize, String> {
+    let url = repo_url().ok_or("belum ada repo")?;
+    let _ = crate::vfs::mkdir(ICONS);
+    let mut n = 0;
+    for e in load_index()? {
+        let Some((file, sha)) = &e.icon else { continue };
+        let path = icon_path(sha);
+        if crate::vfs::stat(&path).is_ok() {
+            continue;
+        }
+        // an icon that does not come, or is another one, is only not shown
+        if let Ok(body) = http_get(&url, file) {
+            if hex(&Sha256::digest(&body)) == *sha && crate::vfs::write(&path, &body).is_ok() {
+                n += 1;
+            }
+        }
+    }
+    Ok(n)
+}
+
+/// What the App Store shows, a line for each entry, tab-separated:
+/// `@m name title version kind category size author icon permissions state
+/// installed-version depends origin license description`. State: `-` (not
+/// installed), `ya`, `baru` (a newer version is there), `aktif` (the theme or
+/// wallpaper in use), `unduh:N` (percent of a model that is coming).
+fn market_raw() -> Vec<String> {
+    let mut out = Vec::new();
+    let clean = |s: &str| if s.is_empty() { String::from("-") } else { s.replace(['\t', '\n', '\r'], " ") };
+    out.push(format!("@repo\t{}\t{}", clean(&repo_url().unwrap_or_default()), clean(&config("key").unwrap_or_default())));
+    let index = load_index().unwrap_or_default();
+    for e in &index {
+        let have = installed_version(&e.name);
+        let state = if e.kind == "model" {
+            use crate::model::State;
+            match crate::model::find(&e.name).map(crate::model::state) {
+                Some(State::Ready) => String::from("ya"),
+                Some(State::Downloading(n)) => format!("unduh:{}", if e.size > 0 { (n * 100 / e.size).min(99) } else { 0 }),
+                _ => String::from("-"),
+            }
+        } else {
+            match &have {
+                None => String::from("-"),
+                Some(v) if compare_versions(v, &e.version) == Ordering::Less => String::from("baru"),
+                Some(_) if in_use(&e.name) => String::from("aktif"),
+                Some(_) => String::from("ya"),
+            }
+        };
+        let icon = e.icon.as_ref().map(|(_, h)| icon_path(h)).filter(|p| crate::vfs::stat(p).is_ok()).unwrap_or_default();
+        out.push(format!(
+            "@m\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\trepo\t{}\t{}",
+            e.name, clean(&e.title), e.version, e.kind, clean(&e.category), e.size, clean(&e.author), clean(&icon), clean(&e.permissions), state,
+            clean(&have.unwrap_or_default()), clean(&e.depends.join(",")), clean(&e.license), clean(&e.description)
+        ));
+    }
+    // what came with the image, and what was installed from a file
+    for p in crate::pkg::REGISTRY.iter().filter(|p| !crate::pkg::is_system(p.name)) {
+        let label = crate::wm::app_label(p.name);
+        let size = crate::vfs::stat(&format!("/disk/{}", p.elf)).map_or(0, |e| e.size);
+        out.push(format!(
+            "@m\t{}\t{}\t{}\tapp\t{}\t{}\tBuitenzorg OS\t-\t-\t{}\t{}\t-\tbawaan\t-\t{}",
+            p.name, clean(if label.is_empty() { p.name } else { label }), p.version, p.category, size,
+            if crate::pkg::is_installed(p.name) { "ya" } else { "-" }, if crate::pkg::is_installed(p.name) { p.version } else { "-" }, clean(p.description)
+        ));
+    }
+    for p in crate::bzpkg::installed().iter().filter(|p| !index.iter().any(|e| e.name == p.name)) {
+        let size: u64 = p.files.iter().map(|f| crate::vfs::stat(&format!("/disk/{}", f)).map_or(0, |e| e.size)).sum();
+        out.push(format!(
+            "@m\t{}\t{}\t{}\t{}\t{}\t{}\t-\t-\t{}\t{}\t{}\t-\tberkas\t-\t-",
+            p.name, clean(&p.title), p.version, crate::bzpkg::kind_of(&p.files), p.category, size, crate::perm::names(p.perms).replace(", ", ","),
+            if in_use(&p.name) { "aktif" } else { "ya" }, p.version
+        ));
+    }
+    out
+}
+
+/// Whether the desktop shows this theme or wallpaper package.
+fn in_use(name: &str) -> bool {
+    match crate::bzpkg::look(name) {
+        Some(crate::bzpkg::Look::Theme(t)) => crate::theme::name() == t,
+        Some(crate::bzpkg::Look::Wallpaper(path)) => crate::wallpaper::label().eq_ignore_ascii_case(&path),
+        None => false,
+    }
+}
+
+/// `bz repo [URL [KEY]|resmi|off]`, `bz update`, `bz upgrade`, `bz install
+/// NAME`, `bz market [--raw|icons]`.
 pub fn command(args: &[&str]) -> Vec<String> {
     let one = |s: String| alloc::vec![s];
     match args {
         ["repo"] => match repo_url() {
-            Some(u) => one(format!("repo: {} (indeks: {})", u, if crate::vfs::stat(INDEX).is_ok() { INDEX } else { "belum ada, 'bz update'" })),
+            Some(u) => one(format!(
+                "repo: {} (indeks: {}; {})",
+                u,
+                if crate::vfs::stat(INDEX).is_ok() { INDEX } else { "belum ada, 'bz update'" },
+                config("key").map_or(String::from("tanpa tanda tangan"), |k| format!("ditandatangani {}...", &k[..16.min(k.len())]))
+            )),
             None => one(String::from("repo: belum diatur ('bz repo http://IP:PORT'; di QEMU user-net PC = 10.0.2.2)")),
         },
         ["repo", "off"] => {
@@ -343,8 +572,10 @@ pub fn command(args: &[&str]) -> Vec<String> {
             let _ = crate::vfs::remove(INDEX);
             one(String::from("repo: dilepas"))
         }
-        ["repo", url] => match check_url(url) {
-            Ok(_) => match crate::vfs::write(CONFIG, format!("url {}\n", url).as_bytes()) {
+        ["repo", "resmi" | "official"] => command(&["repo", OFFICIAL, OFFICIAL_KEY]),
+        ["repo", _, key] if unhex::<32>(key).is_none() => one(String::from("repo: kunci = 64 digit hex")),
+        ["repo", url, rest @ ..] => match check_url(url) {
+            Ok(_) => match save_config(url, rest.first().copied()) {
                 Ok(()) => one(format!("repo: {} -- lanjutkan dengan 'bz update'", url)),
                 Err(e) => one(format!("repo: {}: {}", CONFIG, e)),
             },
@@ -352,19 +583,14 @@ pub fn command(args: &[&str]) -> Vec<String> {
         },
         ["update"] => {
             let Some(url) = repo_url() else { return one(String::from("bz update: belum ada repo ('bz repo http://IP:PORT')")) };
-            match http_get(&url, "INDEX.TXT").and_then(|b| {
-                let text = String::from_utf8_lossy(&b).into_owned();
-                parse_index(&text).map(|i| (b, i))
-            }) {
-                Ok((bytes, index)) => {
-                    if let Err(e) = crate::vfs::write(INDEX, &bytes) {
-                        return one(format!("bz update: {}: {}", INDEX, e));
-                    }
+            match update(&url) {
+                Ok(index) => {
                     let newer: Vec<String> = index
                         .iter()
                         .filter_map(|e| installed_version(&e.name).filter(|v| compare_versions(v, &e.version) == Ordering::Less).map(|v| format!("{} {} -> {}", e.name, v, e.version)))
                         .collect();
-                    let mut out = alloc::vec![format!("bz update: {} paket di {}", index.len(), url)];
+                    let signed = config("key").map_or(String::new(), |k| format!(", ditandatangani {}...", &k[..16.min(k.len())]));
+                    let mut out = alloc::vec![format!("bz update: {} paket di {}{}", index.len(), url, signed)];
                     if newer.is_empty() {
                         out.push(String::from("semua paket terpasang sudah versi terbaru"));
                     } else {
@@ -394,6 +620,21 @@ pub fn command(args: &[&str]) -> Vec<String> {
             out
         }
         ["install", name] => install(name),
+        ["market", "--raw"] => market_raw(),
+        ["market", "icons" | "ikon"] => match fetch_icons() {
+            Ok(n) => one(format!("bz market: {} ikon diunduh", n)),
+            Err(e) => one(format!("bz market: {}", e)),
+        },
+        ["market", kind @ ..] => {
+            let mut out = Vec::new();
+            for e in load_index().unwrap_or_default().iter().filter(|e| kind.first().is_none_or(|k| e.kind == *k)) {
+                out.push(format!("{:<10} {:<18} {:<8} {} ({})", e.kind, e.name, e.version, e.title, if e.author.is_empty() { "?" } else { &e.author }));
+            }
+            if out.is_empty() {
+                out.push(String::from("bz market: kosong ('bz repo resmi' atau 'bz repo URL', lalu 'bz update')"));
+            }
+            out
+        }
         ["search", filter @ ..] => match load_index() {
             Ok(index) => {
                 let f = filter.first().copied().unwrap_or("");
@@ -411,8 +652,26 @@ pub fn command(args: &[&str]) -> Vec<String> {
             }
             Err(_) => Vec::new(),
         },
-        _ => one(String::from("bz repo [URL|off] | bz update | bz upgrade | bz install NAMA")),
+        _ => one(String::from("bz repo [URL [KUNCI]|resmi|off] | bz update | bz upgrade | bz install NAMA | bz market [app|theme|wallpaper|model]")),
     }
+}
+
+/// A signed index, one changed on the way, one by another key, and one whose
+/// signature is gone.
+fn signature_test() -> bool {
+    use ed25519_dalek::{Signer, SigningKey};
+    let index = b"BZREPO 1\n";
+    let sign = |k: u8, text: &[u8]| {
+        let key = SigningKey::from_bytes(&[k; 32]);
+        (hex(key.verifying_key().as_bytes()), format!("BZSIG 1 {} {}\n", hex(key.verifying_key().as_bytes()), hex(&key.sign(text).to_bytes())))
+    };
+    let ((a, by_a), (_, by_b)) = (sign(1, index), sign(2, index));
+    check_signature(index, Some(&by_a), None) == Ok(Some(a.clone()))
+        && check_signature(index, Some(&by_a), Some(&a)) == Ok(Some(a.clone()))
+        && check_signature(b"BZREPO 1\nx", Some(&by_a), None).is_err()
+        && check_signature(index, Some(&by_b), Some(&a)).is_err()
+        && check_signature(index, None, Some(&a)).is_err()
+        && check_signature(index, None, None) == Ok(None)
 }
 
 /// Boot self-test (no network needed): versions, the index format, the
@@ -430,11 +689,14 @@ pub fn self_test() -> bool {
         parse_index("BZREPO 1\nx\t1.2\tA\t00\t-\tX\nx\t1.10\tB\t00\t-\tX\nx\t1.9\tC\t00\t-\tX\n").is_ok_and(|i| i.len() == 1 && i[0].file == "B"),
         parse_url("http://10.0.2.2:8080/repo").is_ok_and(|(ip, p, pre)| ip == [10, 0, 2, 2] && p == 8080 && pre == "/repo"),
         parse_url("https://x").is_err(),
+        parse_index(&format!("BZREPO 1\nx\t1\tX.BZP\t00\t-\tX\ttheme\tTEMA\t2048\tAni\tICONS/X.PNG:{}\t-\tMIT\tTema hijau\ny\t1\tY\t00\t-\tY\n", "a".repeat(64)))
+            .is_ok_and(|i| i[0].kind == "theme" && i[0].size == 2048 && i[0].author == "Ani" && i[0].icon.is_some() && i[0].permissions.is_empty() && i[0].description == "Tema hijau" && i[1].kind == "app" && i[1].icon.is_none()),
+        signature_test(),
         check_url("https://repo.contoh.id/buitenzorg").is_ok() && check_url("ftp://x").is_err() && check_url("https://").is_err(),
     ];
     let ok = checks.iter().all(|c| *c);
     if ok {
-        crate::println!("[kernel] MILESTONE: REPO OK (versions, index, dependency order gamma -> beta -> alpha, cycle refused, http + https URLs)");
+        crate::println!("[kernel] MILESTONE: REPO OK (versions, index, dependency order gamma -> beta -> alpha, cycle refused, http + https URLs, signed index)");
     } else {
         crate::println!("[repo] self-test failed: {:?}", checks);
     }

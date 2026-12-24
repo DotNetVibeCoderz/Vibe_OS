@@ -36,6 +36,7 @@ public static class Folder
         new AppInfo("mpaint", "Paint", "Menggambar dengan mouse", IconKind.Leaf, 0xE3A6C9),
         new AppInfo("mbuah", "Panen Buah 3D", "Tangkap buah yang jatuh, hindari batu", IconKind.Leaf, 0xE0352B),
         new AppInfo("mweb", "Peramban", "Jelajahi web: HTTP dan HTTPS", IconKind.Search, 0x5FA8D3),
+        new AppInfo("mpasar", "Pasar", "Pasang aplikasi, permainan, tema, wallpaper, model AI", IconKind.Leaf, 0x129E6E),
         new AppInfo("munduh", "Unduhan", "Unduh berkas, jeda dan lanjutkan", IconKind.Save, 0x5FA8D3),
         new AppInfo("mkonsol", "Konsol", "Terminal: tab, warna, salin/tempel, job", IconKind.Menu, 0x7CC4A4),
         new AppInfo("mlabirin", "Labirin Kebun", "Labirin 3D: kumpulkan bunga emas", IconKind.Leaf, 0x7CC4A4),
@@ -316,6 +317,7 @@ public static class Folder
             Report(MBalok.BalokApp.SelfTest());
             Report(MKartu.KartuApp.SelfTest());
             Report(MUnduh.UnduhApp.SelfTest());
+            Report(MPasar.StoreApp.SelfTest());
             Report(MTaman.Taman.SelfTest(MTaman.Renderer.Skia)); // SkiaSharp (RustBCL.Skia on the device)
             // System.Drawing (RustBCL.Drawing on the device). On .NET it is
             // GDI+, which exists only on Windows: a Linux host skips it.

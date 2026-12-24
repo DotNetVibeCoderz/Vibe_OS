@@ -498,6 +498,7 @@ pub fn load() {
     if n + reg.len() > 0 {
         crate::println!("[pkg] {} package(s) from files, {} registry package(s) restored from {}", n, reg.len(), STATE_FILE);
     }
+    crate::repo::restore();
 }
 
 /// A registry package was installed / removed with `bz`: remember it.
@@ -588,6 +589,7 @@ pub fn install_file(path: &str) -> Result<(String, String, Option<String>), Stri
     let r = install_bytes(&bytes);
     if let Ok((name, _, _)) = &r {
         keep_history(name, &bytes);
+        files_changed(&find(name).map(|p| p.files).unwrap_or_default());
         crate::pkg::changed();
     }
     r
@@ -693,8 +695,56 @@ fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), Strin
     })
 }
 
+/// How a package changes the look of the desktop.
+pub enum Look {
+    /// The theme's name.
+    Theme(String),
+    /// The picture's path.
+    Wallpaper(String),
+}
+
+/// What the files of a package make it: `theme`, `wallpaper` or `app`.
+pub fn kind_of(files: &[String]) -> &'static str {
+    let under = |dir: &str| files.iter().any(|f| f.to_ascii_uppercase().starts_with(dir));
+    if under("THEMES/") {
+        "theme"
+    } else if under("WALLS/") {
+        "wallpaper"
+    } else {
+        "app"
+    }
+}
+
+/// The theme or wallpaper an installed package brings.
+pub fn look(name: &str) -> Option<Look> {
+    let p = find(name)?;
+    let first = |dir: &str, ext: &str| {
+        let f = p.files.iter().find(|f| f.to_ascii_uppercase().starts_with(dir) && f.to_ascii_uppercase().ends_with(ext))?;
+        Some(format!("/disk/{}", f))
+    };
+    if let Some(path) = first("THEMES/", ".THM") {
+        let text = String::from_utf8(crate::vfs::read(&path).ok()?).ok()?;
+        return crate::theme::name_in(&text).map(Look::Theme);
+    }
+    first("WALLS/", ".BMP").map(Look::Wallpaper)
+}
+
+/// After a package came or went: the desktop knows its themes.
+fn files_changed(files: &[String]) {
+    if kind_of(files) == "theme" {
+        crate::theme::load_packages();
+    }
+}
+
 /// Remove a package installed from a file (its files too).
 pub fn remove(name: &str) -> Result<usize, String> {
+    let files = find(name).map(|p| p.files).unwrap_or_default();
+    let removed = remove_files(name);
+    files_changed(&files);
+    removed
+}
+
+fn remove_files(name: &str) -> Result<usize, String> {
     with_state(|state| {
         let i = state.iter().position(|p| p.name == name).ok_or_else(|| format!("'{}' tidak terpasang dari berkas", name))?;
         let p = state.remove(i);

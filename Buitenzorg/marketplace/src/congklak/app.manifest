@@ -1,0 +1,13 @@
+{
+  "id": "org.buitenzorg.congklak",
+  "name": "Congklak",
+  "type": "game",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "CONGKLAK.DLL",
+  "category": "GAME",
+  "author": "Gravicode Studios",
+  "license": "MIT",
+  "description": "Permainan papan tradisional: sebar biji, isi lumbung, tembak lubang lawan. Lawan komputer atau teman.",
+  "permissions": []
+}

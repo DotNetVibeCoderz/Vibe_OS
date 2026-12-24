@@ -56,3 +56,8 @@ userland/mikro/target/
 # The managed apps' portable PDBs, shipped to /disk for `--clrdap` source debugging
 # (the parent .gitignore ignores *.pdb).
 !userland/clr-apps/dist/*.PDB
+
+# The official package repository: what its packages are made from is built
+# (scripts/build-marketplace.sh, marketplace/make-art.py); the .bzpkg are committed.
+marketplace/src/*/package/*.DLL
+marketplace/src/*/package/WALLS/

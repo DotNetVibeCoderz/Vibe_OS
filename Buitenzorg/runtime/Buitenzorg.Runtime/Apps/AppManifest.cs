@@ -15,7 +15,7 @@ public sealed class AppManifest
     [JsonPropertyName("name")]
     public string Name { get; set; } = "";
 
-    /// <summary>console | desktop | web | widget</summary>
+    /// <summary>console | desktop | web | widget | game | theme | wallpaper</summary>
     [JsonPropertyName("type")]
     public string Type { get; set; } = "console";
 
@@ -42,7 +42,22 @@ public sealed class AppManifest
     [JsonPropertyName("theme")]
     public string Theme { get; set; } = "system";
 
-    public static readonly string[] ValidTypes = ["console", "desktop", "web", "widget"];
+    /// <summary>What the App Store shows it under (GAME, MULTIMEDIA, ...); empty = from the type.</summary>
+    [JsonPropertyName("category")]
+    public string Category { get; set; } = "";
+
+    [JsonPropertyName("author")]
+    public string Author { get; set; } = "";
+
+    [JsonPropertyName("license")]
+    public string License { get; set; } = "";
+
+    /// <summary>One or two sentences for the App Store.</summary>
+    [JsonPropertyName("description")]
+    public string Description { get; set; } = "";
+
+    /// <summary>theme and wallpaper are packages without a program: THEMES/X.THM, WALLS/X.BMP.</summary>
+    public static readonly string[] ValidTypes = ["console", "desktop", "web", "widget", "game", "theme", "wallpaper"];
     /// <summary>The long names mean the short ones.</summary>
     public static readonly string[] ValidLanguages = ["csharp", "js", "javascript", "ts", "typescript", "python"];
 

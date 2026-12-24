@@ -144,7 +144,7 @@ pub(crate) fn changed() {
 
 /// System tools: never removed (`bz remove` and Pengaturan > Aplikasi refuse).
 /// The registry's SISTEM category counts too.
-pub const SYSTEM: &[&str] = &["store", "taskmgr", "msetting", "mfiles", "mkonsol", "mtasks", "mjaring", "mwaktu", "managed", "mstudio"];
+pub const SYSTEM: &[&str] = &["store", "mpasar", "taskmgr", "msetting", "mfiles", "mkonsol", "mtasks", "mjaring", "mwaktu", "managed", "mstudio"];
 
 pub fn is_system(name: &str) -> bool {
     SYSTEM.contains(&name) || find(name).is_some_and(|p| p.category == "SISTEM")

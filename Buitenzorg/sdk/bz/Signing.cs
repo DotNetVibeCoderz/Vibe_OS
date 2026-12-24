@@ -45,15 +45,31 @@ static class Signing
     }
 
     /// <summary>The archive followed by its signature trailer, or null without a key.</summary>
-    public static byte[]? Sign(byte[] archive)
+    public static byte[]? Sign(byte[] archive, Ed25519PrivateKeyParameters? with = null)
     {
-        var key = Load();
+        var key = with ?? Load();
         if (key is null) return null;
         var signer = new Ed25519Signer();
         signer.Init(true, key);
         signer.BlockUpdate(archive, 0, archive.Length);
         var sig = signer.GenerateSignature();
         return archive.Concat(Magic).Concat(key.GeneratePublicKey().GetEncoded()).Concat(sig).ToArray();
+    }
+
+    /// <summary>A key given as text, for tests.</summary>
+    public static Ed25519PrivateKeyParameters Key(string hex) => new(Convert.FromHexString(hex), 0);
+
+    public static bool HasKey => Load() is not null;
+
+    /// <summary>`INDEX.SIG`: the signature of a repository's index, or null without a key.</summary>
+    public static string? SignIndex(byte[] index, Ed25519PrivateKeyParameters? with = null)
+    {
+        var key = with ?? Load();
+        if (key is null) return null;
+        var signer = new Ed25519Signer();
+        signer.Init(true, key);
+        signer.BlockUpdate(index, 0, index.Length);
+        return $"BZSIG 1 {Hex(key.GeneratePublicKey().GetEncoded())} {Hex(signer.GenerateSignature())}\n";
     }
 
     /// <summary>Split a signed archive: (archive, public key, signature valid);

@@ -1,0 +1,21 @@
+# Batik Malam -- indigo cloth, sogan brown, the cream of the wax.
+name=batik
+base=kebun
+dark=1
+desktop_top=#141B33
+desktop_bottom=#2B1D18
+gradient=1
+win_body=#171A29
+win_title_active=#A9713A
+win_title_inactive=#2C3048
+win_border=#0D0F1A
+border=1
+title_style=flat
+shadow_style=soft
+text=#F1E4CB
+title_text=#160E06
+taskbar_bg=#10131F
+accent=#D9A25A
+cursor=#FFF5E0
+shadow=#05060C
+glass=190

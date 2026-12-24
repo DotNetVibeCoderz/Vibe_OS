@@ -409,6 +409,12 @@ fn color(v: &str) -> Option<Color> {
     Some(rgb((n >> 16) as u8, (n >> 8) as u8, n as u8))
 }
 
+/// The `name` of a theme package's text.
+pub fn name_in(text: &str) -> Option<String> {
+    let v = text.lines().filter_map(|l| l.trim().split_once('=')).find(|(k, _)| k.trim() == "name")?.1.trim().to_ascii_lowercase();
+    (!v.is_empty()).then_some(v)
+}
+
 /// Parse a `.THM` theme package: `key=value` lines (`#` comments), colors as
 /// `#RRGGBB`; keys left out come from `base` (a built-in theme, default
 /// kebun). None without a valid `name` (letters, digits, `-`, <= 24).

@@ -1,0 +1,11 @@
+{
+  "id": "org.buitenzorg.kertas-sawah",
+  "name": "Sawah Terasering",
+  "type": "wallpaper",
+  "language": "csharp",
+  "version": "1.0.0",
+  "category": "WALLPAPER",
+  "author": "Gravicode Studios",
+  "license": "CC0-1.0",
+  "description": "Undakan sawah yang memantulkan langit pagi, berlapis sampai ke gunung."
+}

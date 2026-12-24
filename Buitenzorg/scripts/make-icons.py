@@ -547,7 +547,30 @@ def mgenai():
     save(img, "mgenai")
 
 
-ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol, mgenai]
+def mpasar():
+    # Pasar: a market stall -- a scalloped awning over a crate of leaves
+    img = background(0x2FA57C, 0x0B4A3A)
+    posts = shape(lambda d: [d.rounded_rectangle([x, 380, x + 44, 850], radius=16, fill=255) for x in (200, 780)])
+    paint(img, posts, 0xB98A55, gloss=0.2)
+    for i, (cx, cy, turn) in enumerate([(380, 560, 28), (644, 560, -28), (512, 520, 0)]):
+        leaf = new_mask()
+        ImageDraw.Draw(leaf).ellipse([cx - 74, cy - 130, cx + 74, cy + 130], fill=255)
+        leaf = leaf.rotate(turn, center=(cx, cy + 90), resample=Image.BICUBIC)
+        paint(img, leaf, (0x8ED08A, 0x6BBF7C, 0xB7E08C)[i], gloss=0.25)
+    crate = shape(lambda d: d.rounded_rectangle([256, 640, 768, 850], radius=30, fill=255))
+    paint(img, crate, 0xD9A566, gloss=0.3)
+    slat = shape(lambda d: d.rounded_rectangle([256, 734, 768, 752], radius=6, fill=255))
+    paint(img, slat, 0x9A6B38, shadow=False, gloss=0, rim=False, flat=True)
+    left, wide = 132, 152
+    for i in range(5):
+        x = left + i * wide
+        strip = shape(lambda d: (d.polygon([(x + 34 - i * 17, 190), (x + 34 - i * 17 + 118, 190), (x + wide, 380), (x, 380)], fill=255),
+                                 d.pieslice([x, 304, x + wide, 456], 0, 180, fill=255)))
+        paint(img, strip, 0xF3C969 if i % 2 == 0 else 0xF7F1E3, gloss=0.2)
+    save(img, "mpasar")
+
+
+ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol, mgenai, mpasar]
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

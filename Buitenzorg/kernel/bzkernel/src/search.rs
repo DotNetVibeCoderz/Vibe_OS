@@ -58,7 +58,8 @@ const SETTINGS: [(&str, &str, &str); 9] = [
 
 /// Other words people type for an app (English names, what it does), so a
 /// search does not need the app's Indonesian label: (launch name, words).
-const KEYWORDS: [(&str, &str); 47] = [
+const KEYWORDS: [(&str, &str); 48] = [
+    ("mpasar", "store toko pasar marketplace app aplikasi install pasang tema theme wallpaper model game unduh"),
     ("mcalc", "calculator kalkulator hitung math"),
     ("mnotes", "notes notepad editor teks text tulis"),
     ("mfiles", "files file explorer folder dokumen document manager"),

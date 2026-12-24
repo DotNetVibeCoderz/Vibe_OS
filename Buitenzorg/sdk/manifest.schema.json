@@ -12,7 +12,7 @@
       "description": "Reverse-DNS app id, e.g. com.example.myapp"
     },
     "name": { "type": "string", "minLength": 1 },
-    "type": { "enum": ["console", "desktop", "web", "widget"] },
+    "type": { "enum": ["console", "desktop", "web", "widget", "game", "theme", "wallpaper"], "description": "theme and wallpaper have no program: package/THEMES/X.THM, package/WALLS/X.BMP" },
     "language": { "enum": ["csharp", "js", "javascript", "ts", "typescript", "python"] },
     "entry": { "type": "string", "minLength": 1, "description": "The file that starts, e.g. main.js or MYAPP.DLL" },
     "version": {
@@ -46,7 +46,11 @@
       "default": [],
       "description": "Inputs the app works with; empty = any."
     },
-    "theme": { "type": "string", "default": "system" }
+    "theme": { "type": "string", "default": "system" },
+    "category": { "type": "string", "description": "What the App Store shows it under, e.g. GAME, MULTIMEDIA, PRODUKTIVITAS, UTILITAS" },
+    "author": { "type": "string" },
+    "license": { "type": "string", "description": "e.g. MIT" },
+    "description": { "type": "string", "description": "One or two sentences for the App Store" }
   },
   "additionalProperties": false
 }

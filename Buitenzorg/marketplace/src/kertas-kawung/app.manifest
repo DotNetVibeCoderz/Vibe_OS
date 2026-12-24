@@ -1,0 +1,11 @@
+{
+  "id": "org.buitenzorg.kertas-kawung",
+  "name": "Kawung Nila",
+  "type": "wallpaper",
+  "language": "csharp",
+  "version": "1.0.0",
+  "category": "WALLPAPER",
+  "author": "Gravicode Studios",
+  "license": "CC0-1.0",
+  "description": "Motif batik kawung di atas kain nila, digambar oleh rumus."
+}

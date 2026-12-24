@@ -99,7 +99,7 @@ const CATEGORIES: [Category; 6] = [
         name: "Utilitas",
         leaf: gfx::rgb(0x7C, 0xC4, 0xA4),
         // `hellogui` is a managed C# app (/disk/HELLOGUI.DLL, RustCLR).
-        apps: &[("mclock", "Jam"), ("mtasks", "Task Manager"), ("mhwlab", "Lab Perangkat"), ("hellogui", "Jam C#"), ("munduh", "Unduhan"), ("mkonsol", "Konsol")],
+        apps: &[("mpasar", "Pasar"), ("mclock", "Jam"), ("mtasks", "Task Manager"), ("mhwlab", "Lab Perangkat"), ("hellogui", "Jam C#"), ("munduh", "Unduhan"), ("mkonsol", "Konsol")],
     },
     Category {
         name: "Pengaturan",
@@ -157,7 +157,7 @@ fn fallback_color(name: &str) -> Color {
         "managed" => gfx::rgb(0x3F, 0x7A, 0x58),
         "editor" => gfx::rgb(0x2F, 0x7B, 0xE8),
         "calc" => gfx::rgb(0x3A, 0x3F, 0x47),
-        "store" => gfx::rgb(0x12, 0x9E, 0x6E),
+        "store" | "mpasar" => gfx::rgb(0x12, 0x9E, 0x6E),
         "imgview" => gfx::rgb(0xC8, 0x34, 0xB4),
         "clock" => gfx::rgb(0x34, 0x2E, 0x8C),
         "piano" => gfx::rgb(0xB8, 0x1E, 0x2E),
@@ -2147,13 +2147,14 @@ fn self_test_desktop() -> bool {
     handle_mouse(cx0, cy0, true);
     handle_mouse(cx0, cy0, false);
     let game = matches!(take_pending_launch().as_deref(), Some("m2048"));
-    // "Utilitas" -> its fourth card, on the second row: the managed C# app.
+    // "Utilitas" -> the managed C# app's card, on the second row.
     handle_mouse(40, height - 4, true);
     handle_mouse(40, height - 4, false);
     let (ux, uy) = rail_center(height, 3);
     handle_mouse(ux, uy, true);
     handle_mouse(ux, uy, false);
-    let (c3x, c3y) = card_center(height, 3);
+    let card = CATEGORIES[3].apps.iter().position(|a| a.0 == "hellogui").unwrap_or(0);
+    let (c3x, c3y) = card_center(height, card);
     handle_mouse(c3x, c3y, true);
     handle_mouse(c3x, c3y, false);
     let managed = matches!(take_pending_launch().as_deref(), Some("hellogui"));

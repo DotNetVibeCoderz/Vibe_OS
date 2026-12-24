@@ -2654,7 +2654,7 @@ fn model_cmd(args: &[&str]) -> (Vec<String>, Effect) {
     match args.first().copied() {
         None | Some("list") => {
             let mut out = vec![String::from("galeri model (Hugging Face):")];
-            for m in model::GALLERY {
+            for m in model::all() {
                 out.push(format!("{:<28} {:<15} {:>5} MB {:<11} {}", m.id, m.task, m.size_mb, m.format, model::describe(m)));
             }
             out.push(String::from("bz model pull ID | info ID | remove ID; llm ID [prompt]"));
@@ -3128,7 +3128,21 @@ fn bz_cmd(args: &[&str]) -> (Vec<String>, Effect) {
             out.extend(crate::repo::command(&["search", args.get(1).copied().unwrap_or("")]));
             (out, Effect::None)
         }
-        Some("repo") | Some("update") | Some("upgrade") => (crate::repo::command(args), Effect::None),
+        Some("repo") | Some("update") | Some("upgrade") | Some("market") | Some("pasar") => {
+            let mut a = args.to_vec();
+            if a[0] == "pasar" {
+                a[0] = "market";
+            }
+            (crate::repo::command(&a), Effect::None)
+        }
+        Some("apply") | Some("pakai") => match args.get(1).copied() {
+            Some(n) => match crate::bzpkg::look(n) {
+                Some(crate::bzpkg::Look::Theme(t)) => theme_cmd(Some(&t)),
+                Some(crate::bzpkg::Look::Wallpaper(path)) => bg_cmd(Some(&path)),
+                None => (vec![format!("bz apply: '{}' bukan paket tema atau wallpaper yang terpasang", n)], Effect::None),
+            },
+            None => (vec![String::from("bz apply NAMA   (pakai tema atau wallpaper dari paket)")], Effect::None),
+        },
         Some("buildsrv") => (crate::rbuild::command(args), Effect::None),
         Some("trust") => (crate::bzpkg::trust_command(&args[1..]), Effect::None),
         Some("perm") | Some("izin") => (crate::bzpkg::perm_command(&args[1..]), Effect::None),
@@ -3225,6 +3239,7 @@ fn pkg_install(name: Option<&str>) -> Vec<String> {
     if is_package_file(name) {
         return match crate::bzpkg::install_file(&resolve(Some(name))) {
             Ok((n, v, Some(old))) => vec![format!("diperbarui: {} {} -> {}", n, old, v), format!("  {}", crate::bzpkg::last_signer()), perm_line(&n)],
+            Ok((n, v, None)) if crate::bzpkg::look(&n).is_some() => vec![format!("terpasang: {} v{} (dari berkas; pakai dengan 'bz apply {}')", n, v, n), format!("  {}", crate::bzpkg::last_signer())],
             Ok((n, v, None)) => vec![format!("terpasang: {} v{} (dari berkas; jalankan '{}')", n, v, n), format!("  {}", crate::bzpkg::last_signer()), perm_line(&n)],
             Err(e) => vec![format!("bz install: {}", e)],
         };

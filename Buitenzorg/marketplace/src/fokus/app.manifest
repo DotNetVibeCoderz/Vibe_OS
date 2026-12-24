@@ -1,0 +1,13 @@
+{
+  "id": "org.buitenzorg.fokus",
+  "name": "Fokus",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "FOKUS.DLL",
+  "category": "PRODUKTIVITAS",
+  "author": "Gravicode Studios",
+  "license": "MIT",
+  "description": "Timer kerja dan jeda. Tiap sesi yang selesai menumbuhkan satu tanaman di kebun hari ini.",
+  "permissions": ["audio"]
+}

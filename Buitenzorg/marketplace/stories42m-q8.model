@@ -1,0 +1,9 @@
+name=stories42m-q8
+version=1.0
+title=TinyStories 42M
+url=https://huggingface.co/mradermacher/llama2.c-stories42M-GGUF/resolve/main/llama2.c-stories42M.Q8_0.gguf
+sha256=5b4cf70521a9b28afa36e36b1546ded0513e57bb359d22ffc241c953adc2fc6c
+size=62457696
+author=Andrej Karpathy
+license=MIT
+description=Pengarang cerita anak berbahasa Inggris, 42 juta parameter. Ceritanya lebih runtut daripada model 15M bawaan. 60 MB.

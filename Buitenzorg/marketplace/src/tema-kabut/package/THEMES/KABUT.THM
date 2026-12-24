@@ -1,0 +1,21 @@
+# Kabut Pagi -- a mountain morning before the sun is through.
+name=kabut
+base=clean
+dark=0
+desktop_top=#DCE5E8
+desktop_bottom=#A9BDBE
+gradient=1
+win_body=#F7FAFA
+win_title_active=#C3D3D4
+win_title_inactive=#E3EAEB
+win_border=#B7C6C8
+border=1
+title_style=flat
+shadow_style=soft
+text=#22312F
+title_text=#1C2B2A
+taskbar_bg=#EAF0F1
+accent=#3F7D5C
+cursor=#1B2726
+shadow=#8FA3A5
+glass=205

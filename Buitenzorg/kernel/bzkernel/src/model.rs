@@ -85,14 +85,50 @@ static DOWNLOADS: Mutex<Vec<(&'static str, u64)>> = Mutex::new(Vec::new());
 
 pub fn seed() {}
 
+/// Models the package repository offers (`repo.rs`), after the gallery's own.
+/// They stay for as long as the kernel runs: a few hundred bytes each.
+static OFFERED: Mutex<Vec<&'static Model>> = Mutex::new(Vec::new());
+
+/// A model of the repository: `url` is its GGUF file.
+pub fn offer(name: &str, url: &str, bytes: u64, sha256: &str, license: &str) {
+    let mut list = OFFERED.lock();
+    if GALLERY.iter().any(|m| m.id == name) || list.iter().any(|m| m.id == name && m.sha256 == sha256 && m.url == url) {
+        return;
+    }
+    let keep = |s: &str| -> &'static str { alloc::boxed::Box::leak(String::from(s).into_boxed_str()) };
+    let m: &'static Model = alloc::boxed::Box::leak(alloc::boxed::Box::new(Model {
+        id: keep(name),
+        task: "text-generation",
+        size_mb: bytes.div_ceil(1 << 20) as u32,
+        vram_mb: 0,
+        license: keep(license),
+        format: "gguf",
+        url: keep(url),
+        file: keep(&format!("/disk/MODELS/{}.gguf", name)),
+        bytes,
+        sha256: keep(sha256),
+    }));
+    // a newer version of it takes its place
+    list.retain(|x| x.id != m.id);
+    list.push(m);
+}
+
+/// The gallery, and what the repository adds.
+pub fn all() -> Vec<&'static Model> {
+    let mut v: Vec<&'static Model> = GALLERY.iter().collect();
+    v.extend(OFFERED.lock().iter().copied());
+    v
+}
+
 /// By full id, short name (case-insensitive), or the start of a short name
 /// (`stories15m` = the first stories15M entry).
 pub fn find(id: &str) -> Option<&'static Model> {
     let low = id.to_ascii_lowercase();
-    GALLERY
-        .iter()
+    let all = all();
+    all.iter()
         .find(|m| m.id.eq_ignore_ascii_case(id) || short(m.id).eq_ignore_ascii_case(id))
-        .or_else(|| if low.len() >= 4 { GALLERY.iter().find(|m| short(m.id).to_ascii_lowercase().starts_with(&low)) } else { None })
+        .or_else(|| if low.len() >= 4 { all.iter().find(|m| short(m.id).to_ascii_lowercase().starts_with(&low)) } else { None })
+        .copied()
 }
 
 /// Short name = the part after '/'.
@@ -215,7 +251,7 @@ pub fn pull(id: &str) -> Result<(&'static Model, u64), String> {
             ));
         }
     }
-    let url = format!("{}{}", HF, m.url);
+    let url = if m.url.contains("://") { String::from(m.url) } else { format!("{}{}", HF, m.url) };
     let pid = crate::app::spawn_with_args("munduh", &format!("--fetch {} {}", url, m.file)).map_err(|e| format!("pembantu HTTPS (munduh) tidak bisa dijalankan: {}", e))?;
     DOWNLOADS.lock().push((m.id, pid));
     crate::println!("[model] {}: downloading {} -> {} (pid {})", m.id, url, m.file, pid);

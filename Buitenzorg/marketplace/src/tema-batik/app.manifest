@@ -1,0 +1,11 @@
+{
+  "id": "org.buitenzorg.tema-batik",
+  "name": "Batik Malam",
+  "type": "theme",
+  "language": "csharp",
+  "version": "1.0.0",
+  "category": "TEMA",
+  "author": "Gravicode Studios",
+  "license": "MIT",
+  "description": "Gelap, dari warna kain batik: nila, sogan cokelat, dan krem malam lilin."
+}

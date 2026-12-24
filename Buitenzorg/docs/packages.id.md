@@ -106,7 +106,7 @@ Program setiap paket berjalan dalam sandbox berkas (2026-12-20):
 
 - **selalu bisa dibaca**: `/ram`, folder data paket itu, berkas paket itu
   sendiri, dan runtime yang dibutuhkan semua program (`.DLL`, `.PDB`, `.ELF`,
-  `.TTF`, `.OTF`, folder `FONTS`, `ROSLYN`, `AVALONIA`, `ICONS`, `THEMES`,
+  `.TTF`, `.OTF`, folder `FONTS`, `ROSLYN`, `DOTNET`, `AVALONIA`, `ICONS`, `THEMES`,
   `SHELLS`); daftar isi `/disk` (nama saja) dan daftar mount;
 - **dengan izin**: gambar / musik / video (`gallery`), berkas model (`ai.*`),
   berkas pengguna lainnya (`filesystem.read`);
@@ -164,14 +164,74 @@ menawarkan yang terbaru.
 appku` memasang lagi versi sebelumnya; rollback kedua maju kembali.
 `bz remove` ikut menghapus riwayatnya.
 
-Batasan: HTTP biasa ke alamat IPv4 (belum ada DNS maupun TLS -- SHA-256 di
-indeks melindungi dari berkas rusak, bukan dari server atau jaringan yang
-jahat); satu repo; rollback menyimpan satu versi ke belakang; `bz remove`
-tidak menghapus dependensi; `bz publish` menulis ke folder (belum unggah ke
-server jarak jauh). Pengujian: `MILESTONE: REPO
-OK` (versi, indeks, urutan dependensi, siklus) di setiap boot self-test;
+Alamat repo berupa `http://` + alamat IPv4, atau `https://` + nama.
+
+Batasan: satu repo pada satu waktu; rollback menyimpan satu versi ke belakang;
+`bz remove` tidak menghapus dependensi. Pengujian: `MILESTONE: REPO
+OK` (versi, indeks, urutan dependensi, siklus, indeks bertanda tangan) di setiap boot self-test;
 `bz repo --selftest` (CI) dan `bz repo --check` (smoke `[bzlink]`: update,
 install dengan dependensi, upgrade 1.0 -> 1.1, paket yang diubah ditolak).
+
+## Pasar: tokonya, dan apa yang bisa ditawarkan sebuah repo
+
+**Pasar** (`mpasar`, Start > Utilitas) menampilkan isi repo dan yang sudah
+terpasang: aplikasi, permainan, tema, wallpaper, dan model bahasa, lengkap dengan
+ikon, ukuran, pembuat, lisensi, dan izinnya dalam kalimat biasa. Dari sana barang
+dipasang, diperbarui, dihapus (ditanya dulu, dengan pilihan menghapus datanya), dan
+tema atau wallpaper langsung dipakai. `mpasar NAMA` membuka satu barang. Ia bekerja
+lewat perintah berikut, yang juga ada di Terminal:
+
+```text
+bz repo resmi               # repo milik proyek ini, di GitHub, beserta kuncinya
+bz update                   # indeks dan ikonnya
+bz market [app|theme|wallpaper|model]
+bz install kertas-sawah
+bz pakai kertas-sawah       # pakai tema atau wallpaper yang sudah terpasang
+bz install stories42m-q8    # model: diunduh di latar belakang, lalu bisa dipakai `ask`
+```
+
+| jenis | isi paket | `type` di app.manifest |
+|---|---|---|
+| aplikasi, permainan | sebuah program | `desktop`, `game`, `console`, ... |
+| tema | `package/THEMES/X.THM` ([tema](../assets/themes/README.md)) | `theme` |
+| wallpaper | `package/WALLS/X.BMP`, 24-bit | `wallpaper` |
+| model | tidak ada: hanya entri yang menunjuk ke berkas GGUF | (`bz publish --model`) |
+
+`category`, `author`, `license`, dan `description` di manifest tampil di toko;
+`icon.png` di sebelah manifest (persegi, 128 px cukup) menjadi gambarnya.
+
+**Untuk menawarkan sesuatu**, siapkan kunci (`bz keygen`) dan sebuah repo:
+
+```powershell
+bz pack temaku --sign -o TEMAKU.BZP
+bz publish TEMAKU.BZP --repo repo               # ke folder milik sendiri
+bz publish TEMAKU.BZP --to http://192.168.1.20:8080    # ke repo orang lain
+bz publish --model https://.../model.gguf --name mungil-id --title "..." --license MIT --repo repo
+bz repo serve repo --sign --open                # repo Anda: menerima paket dari siapa pun yang menandatanganinya
+bz repo serve repo --sign --accept KUNCI.TXT    # ... atau hanya dari kunci yang terdaftar (HEX NAMA)
+```
+
+Sebuah nama menjadi milik kunci yang pertama menerbitkannya (`OWNERS.TXT` di repo),
+jadi orang lain tidak bisa mengeluarkan "versi baru" dari paket Anda.
+
+**Indeksnya ditandatangani.** `--sign` menulis `INDEX.SIG` di sebelah `INDEX.TXT`.
+Perangkat mengingat kunci dari indeks bertanda tangan pertama yang diterimanya --
+atau kunci yang diberikan lewat `bz repo URL KUNCI`; `bz repo resmi` sudah
+membawanya -- dan sejak itu menolak indeks tanpa tanda tangan atau dengan kunci
+lain. Indeks memuat SHA-256 setiap paket, ikon, dan model, jadi semuanya ikut
+terlindungi, termasuk lewat HTTP biasa.
+
+Repo milik proyek adalah folder `marketplace/` di kode sumber.
+`scripts/build-marketplace.sh` membangun dan menandatanganinya; untuk mengusulkan
+isi baru, kirim pull request berisi folder di `marketplace/src`.
+
+Baris `INDEX.TXT` berlanjut setelah judul, untuk toko (perangkat lama
+mengabaikannya): `jenis TAB kategori TAB ukuran TAB pembuat TAB ikon TAB izin TAB
+lisensi TAB deskripsi`; ikon ditulis `ICONS/X.PNG:sha256`, dan `-` berarti "tidak
+disebutkan".
+
+Batasan: belum ada penilaian, ulasan, atau pembayaran; wallpaper berupa BMP tanpa
+kompresi; model harus GGUF bergaya llama (F32, F16, Q8_0, atau Q4_0).
 
 ## Paket bertanda tangan
 
@@ -203,14 +263,11 @@ paket tanpa tanda tangan dan paket dengan kunci tak dikenal tetap terpasang
 ```text
 "BZPK"  u16 versi (1)  u16 jumlah berkas  u32 panjang manifest
 manifest: baris key=value UTF-8 (name, version, title, kind, category,
-          description, entry)
+          author, license, description, permissions, formFactors, input,
+          depends, entry)
 per berkas: u8 panjang nama, nama UTF-8 atau path DIR/.../NAMA (<= 4 bagian; hanya 8.3 sebelum 2026-12-16), u32 ukuran, SHA-256 32 byte, data
 penutup:  SHA-256 32 byte dari semua byte sebelumnya
 ```
-
-Belum ada: tanda tangan (hash hanya mendeteksi kerusakan, bukan penerbit
-jahat), dependensi, indeks repository jarak jauh (`bz update`), sub-folder,
-izin per app dari manifest.
 
 Implementasi: `kernel/bzkernel/src/bzpkg.rs` (perangkat), `sdk/bz/Program.cs`
 (`Pack`, `Inspect`).
