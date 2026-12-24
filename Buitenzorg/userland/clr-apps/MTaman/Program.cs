@@ -266,16 +266,21 @@ public static class Taman
     }
 
     /// <summary>Measures the renderer: every game and show, moving, drawn into
-    /// a window `frames` times. Milliseconds a frame, after a few to warm up.</summary>
+    /// a window `frames` times. Milliseconds a frame, after a few to warm up, and
+    /// how much of the GPU's last picture differs from the CPU's: a wrong picture
+    /// is not a fast one.</summary>
     public static void Measure(int frames)
     {
         // (off the device there is no window: the picture is read instead)
         Buitenzorg.App.Window win = null;
         try { win = new Buitenzorg.App.Window("Taman Main: ukur", 680, 430); } catch (DllNotFoundException) { }
         var total = new long[2];
+        int wrong = 0, compared = 0;
         foreach (var e in new[] { new Entry("", "Menu", "", "", 0, null) }.Concat(Catalog.Games).Concat(Catalog.Gallery))
         {
             var ms = new string[2];
+            uint[] cpuPicture = null;
+            string same = "";
             for (int gpu = 0; gpu < 2; gpu++)
             {
                 SkiaGfx.AllowGpu = gpu == 1;
@@ -295,12 +300,47 @@ public static class Taman
                 long us = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1_000_000 / System.Diagnostics.Stopwatch.Frequency / frames;
                 total[gpu] += us;
                 ms[gpu] = (us / 1000) + "." + (us / 100 % 10);
+                var picture = Sample(app.Gfx);
+                if (gpu == 0) cpuPicture = picture;
+                else
+                {
+                    int tenths = Different(cpuPicture, picture);
+                    compared++;
+                    if (tenths > WrongAt) wrong++;
+                    same = "   beda " + (tenths / 10) + "." + (tenths % 10) + "%" + (tenths > WrongAt ? "  GAMBAR SALAH" : "");
+                }
                 (app.Gfx as IDisposable)?.Dispose();
             }
-            Console.WriteLine("ukur " + e.Name.PadRight(18) + " CPU " + ms[0].PadLeft(6) + " ms   GPU " + ms[1].PadLeft(6) + " ms");
+            Console.WriteLine("ukur " + e.Name.PadRight(18) + " CPU " + ms[0].PadLeft(6) + " ms   GPU " + ms[1].PadLeft(6) + " ms" + same);
         }
         Console.WriteLine("ukur jumlah: CPU " + total[0] / 1000 + " ms, GPU " + total[1] / 1000 + " ms");
+        Console.WriteLine(compared == 0 ? "ukur gambar: tidak ada GPU untuk SkiaSharp di mesin ini"
+            : "ukur gambar: " + (compared - wrong) + " dari " + compared + " sama dengan CPU");
         SkiaGfx.AllowGpu = true;
+    }
+
+    /// <summary>More than this many pixels in a thousand differ: the picture is wrong
+    /// (the edges of shapes are smoothed a little differently, that is all that may).</summary>
+    const int WrongAt = 30;
+
+    static uint[] Sample(IGfx g)
+    {
+        const int step = 5;
+        var px = new uint[(g.Width / step) * (g.Height / step)];
+        int n = 0;
+        for (int y = 0; y < g.Height / step; y++)
+            for (int x = 0; x < g.Width / step; x++) px[n++] = g.GetPixel(x * step + 2, y * step + 2);
+        return px;
+    }
+
+    /// <summary>Pixels in a thousand with a channel more than 24 apart.</summary>
+    static int Different(uint[] a, uint[] b)
+    {
+        int n = 0;
+        for (int i = 0; i < a.Length; i++)
+            for (int s = 0; s < 24; s += 8)
+                if (Math.Abs((int)(a[i] >> s & 255) - (int)(b[i] >> s & 255)) > 24) { n++; break; }
+        return n * 1000 / a.Length;
     }
 
     public static (Checks skia, Checks drawing) SelfTestBoth() => (SelfTest(Renderer.Skia), SelfTest(Renderer.Drawing));

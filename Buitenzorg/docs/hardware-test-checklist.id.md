@@ -38,6 +38,23 @@ echo 'let t = ticks(); let i = 0; while (i < 120) { vsync(); i = i + 1; } print(
 run /disk/V.JS
 ```
 
+### Baru 24-12-2026: GPU, suara, bahasa
+
+Tulis dulu image yang baru (dibangun 24-12-2026 atau sesudahnya): image
+sebelumnya bisa membeku saat audio USB terpasang dan desktop sibuk.
+
+| # | Lakukan | Yang diharapkan |
+|---|---|---|
+| 13 | `gfx3d` | Baris `backend native: ... (aktif)` dengan nama GPU Intel (**foto**). Bila `(mati)` atau barisnya tidak ada, ketik `dmesg gfx3d` untuk sebabnya |
+| 14 | `run mtaman --ukur`, tunggu sampai selesai | 20 baris: waktu CPU, waktu GPU, dan `beda N.N%`. Baris terakhir `ukur gambar: 20 dari 20 sama dengan CPU` (**foto** semua baris). `GAMBAR SALAH` di satu baris berarti GPU menggambar adegan itu keliru; `tidak ada GPU` berarti jalur Intel tidak ditawarkan |
+| 15 | Langkah 11 di atas, dengan lagu tetap berputar selama Anda berpindah halaman | Suara tidak putus, desktop tetap menjawab |
+| 16 | `langbench`, tunggu notifikasinya, jalankan sekali lagi, lalu `langbench hasil` | Tabel waktu dan memori tiap bahasa. Putaran kedua yang dipakai: yang pertama ikut memuat runtime (**foto**; juga tersimpan di `/disk/LANGBENCH.TXT`) |
+
+Bila alatnya ada: gamepad USB di salah satu permainan Managed Apps; headset
+USB (langkah 11 dengan keluaran **Audio USB**); disk NTFS, HFS+ atau APFS lewat
+USB lalu `mount` dan `ls /usb0`. Disk APFS dan HFS+ hanya dibaca. NTFS lewat USB
+bisa ditulis, jadi pakai disk yang isinya punya cadangan.
+
 Setelan resolusi tidak ada di daftar: ia hanya bekerja di std VGA QEMU /
 Bochs. Laptop memakai resolusi pilihan firmware-nya.
 

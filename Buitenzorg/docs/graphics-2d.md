@@ -101,7 +101,8 @@ Whether it is faster depends on the GPU, and that has not been measured on a
 real one yet. In QEMU, whose virtual GPU is itself drawn by the PC's CPU
 (virgl over llvmpipe), 20 scenes of Taman Main take 343 ms on the CPU path and
 349 ms on the GPU path: no gain. `run mtaman --ukur` prints both for each scene
-on your machine. The Raspberry Pi 4 (V3D) and Intel paths are built but untested
+on your machine, and how much of the GPU's picture differs from the CPU's
+(`beda`, in percent of the pixels; `GAMBAR SALAH` above 3 %). The Raspberry Pi 4 (V3D) and Intel paths are built but untested
 with SkiaSharp.
 
 ## Fonts

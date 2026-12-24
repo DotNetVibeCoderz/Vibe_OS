@@ -38,6 +38,23 @@ echo 'let t = ticks(); let i = 0; while (i < 120) { vsync(); i = i + 1; } print(
 run /disk/V.JS
 ```
 
+### New on 2026-12-24: GPU, sound, languages
+
+Write a new image first (built on 2026-12-24 or later): the ones before it can
+freeze when USB audio is plugged in and the desktop is busy.
+
+| # | Do this | Expected |
+|---|---|---|
+| 13 | `gfx3d` | A line `backend native: ... (aktif)` naming the Intel GPU (**photo**). If it says `(mati)` or is missing, `dmesg gfx3d` says why |
+| 14 | `run mtaman --ukur`, wait until it ends | 20 lines: CPU time, GPU time and `beda N.N%` (how much of the picture differs). The last line says `ukur gambar: 20 dari 20 sama dengan CPU`: 20 of 20 the same (**photo** of all lines). `GAMBAR SALAH` on a line means the GPU drew that scene wrong; `tidak ada GPU` means the Intel path was not offered |
+| 15 | Step 11 above, with the song playing on while you change pages | The sound does not break up and the desktop keeps answering |
+| 16 | `langbench`, wait for its notification, run it once more, then `langbench hasil` | A table of time and memory for each language. The second round counts: the first one loads the runtime too (**photo**; also saved in `/disk/LANGBENCH.TXT`) |
+
+If you have them: a USB gamepad in one of the Managed Apps games; a USB headset
+(step 11 with the output **Audio USB**); an NTFS, HFS+ or APFS disk on USB, then
+`mount` and `ls /usb0`. APFS and HFS+ are read only. NTFS on USB can be written,
+so use a disk whose files you have a copy of.
+
 The resolution setting is not on the list: it works on QEMU / Bochs std VGA
 only. A laptop keeps the resolution its firmware chose.
 
