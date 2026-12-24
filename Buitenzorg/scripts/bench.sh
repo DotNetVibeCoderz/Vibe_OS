@@ -26,10 +26,12 @@ log="$root/dist/bench-boot.log"
 # (~25 managed apps, codecs decoding whole songs under soft-float emulation).
 # 2026-11-19: raised 90 -> 120 s when the suite grew by the recorder, the
 # terminal app, permissions, MP3/MIDI/Ogg decoding (per-app times are in the
-# log: "NAME: N checks, 0 failed (MS ms)"). It still catches a regression like
-# the jump from ~46 to 112 s that commit c4f81f2 caused. The normal boot is
-# gated separately (smoke [fastboot]: desktop within 8 s of kernel start).
-BOOT_BUDGET_S="${BOOT_BUDGET_S:-120}"
+# log: "NAME: N checks, 0 failed (MS ms)"). 2026-12-24: 120 -> 160 s, when
+# Conformance went from 1188 to 2449 checks; GitHub's runners differ by up to
+# 1.9x in speed, and a slow one took 154 s. It still catches a
+# boot that takes twice as long, as after commit c4f81f2 (~46 -> 112 s); on a
+# slow runner much less is enough to fail. The normal boot is gated separately (smoke [fastboot]: desktop within 8 s of kernel start).
+BOOT_BUDGET_S="${BOOT_BUDGET_S:-160}"
 AIO_MIN_OPS="${AIO_MIN_OPS:-10000}"
 WAIT_S="${WAIT_S:-420}"
 
