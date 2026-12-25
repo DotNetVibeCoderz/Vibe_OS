@@ -261,9 +261,7 @@ pub fn data_dirs(name: &str) -> Vec<String> {
 /// Bytes below `path` (a file's size, or a folder's contents).
 pub fn tree_size(path: &str) -> u64 {
     match crate::vfs::stat(path) {
-        Ok(e) if e.is_dir => crate::vfs::list_entries(path)
-            .map(|es| es.iter().map(|c| tree_size(&alloc::format!("{}/{}", path, c.name))).sum())
-            .unwrap_or(0),
+        Ok(e) if e.is_dir => crate::vfs::tree_bytes(path),
         Ok(e) => e.size,
         Err(_) => 0,
     }

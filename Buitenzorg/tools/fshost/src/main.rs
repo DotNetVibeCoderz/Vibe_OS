@@ -344,7 +344,9 @@ fn main() {
             let t = std::time::Instant::now();
             let r = fs::self_test();
             std::println!("{r:?} in {:?}", t.elapsed());
-            std::process::exit((r.is_err() || !whole) as i32);
+            let names = vfs::long_name_self_test("/ram");
+            std::println!("{names:?}");
+            std::process::exit((r.is_err() || names.is_err() || !whole) as i32);
         }
         Some("fuzz") => std::process::exit(fuzz::run(&args[1], number(2, 1), number(3, 300)) as i32),
         Some("power-cut") => {

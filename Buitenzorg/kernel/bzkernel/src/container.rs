@@ -630,12 +630,6 @@ fn make_dirs(path: &str) {
     let _ = crate::vfs::mkdir(path);
 }
 
-fn tree_bytes(path: &str) -> u64 {
-    crate::vfs::list_entries(path)
-        .map(|v| v.iter().map(|e| if e.is_dir { tree_bytes(&format!("{}/{}", path, e.name)) } else { e.size }).sum())
-        .unwrap_or(0)
-}
-
 // ---- the syscalls' side: the program running now ---------------------------------
 
 /// The container of the ring-3 program running now.
@@ -869,7 +863,7 @@ fn load() {
         if let Ok(g) = crate::vfs::read(&format!("{}/{}", dir, GONE)) {
             *c.gone.lock() = String::from_utf8_lossy(&g).lines().filter(|l| l.starts_with('/')).map(|l| l.to_string()).collect();
         }
-        c.used.store(tree_bytes(&format!("{}/DISK", dir)) + tree_bytes(&format!("{}/RAM", dir)), Ordering::Relaxed);
+        c.used.store(crate::vfs::tree_bytes(&format!("{}/DISK", dir)) + crate::vfs::tree_bytes(&format!("{}/RAM", dir)), Ordering::Relaxed);
         found.push(c);
     }
     ALL.lock().extend(found);
@@ -936,35 +930,19 @@ pub fn run(c: &Arc<Container>, target: &str, args: &str) -> Result<u64, &'static
 /// What is different in it: (sign, path, bytes), `+` new, `~` replaces a
 /// system file, `-` deleted.
 pub fn changes(c: &Container) -> Vec<(char, String, u64)> {
-    fn walk(c: &Container, real: &str, virt: &str, out: &mut Vec<(char, String, u64)>) {
-        for e in crate::vfs::list_entries(real).unwrap_or_default() {
-            let (r, v) = (format!("{}/{}", real, e.name), format!("{}/{}", virt, e.name));
-            if e.is_dir {
-                walk(c, &r, &v, out);
-            } else {
-                let over = virt.starts_with("/disk") && perm::host_visible(&v, c.conf.lock().files) && exists(&v);
+    let mut out = Vec::new();
+    for (part, name) in [("DISK", "/disk"), ("RAM", "/ram")] {
+        let _ = crate::vfs::walk(&format!("{}/{}", c.dir(), part), &mut |place, e| {
+            if !e.is_dir {
+                let v = format!("{}{}", name, place);
+                let over = part == "DISK" && perm::host_visible(&v, c.conf.lock().files) && exists(&v);
                 out.push((if over { '~' } else { '+' }, v, e.size));
             }
-        }
+            Ok(())
+        });
     }
-    let mut out = Vec::new();
-    walk(c, &format!("{}/DISK", c.dir()), "/disk", &mut out);
-    walk(c, &format!("{}/RAM", c.dir()), "/ram", &mut out);
     out.extend(c.gone.lock().iter().map(|p| ('-', p.clone(), 0)));
     out
-}
-
-fn copy_tree(from: &str, to: &str) -> Result<(), &'static str> {
-    for e in crate::vfs::list_entries(from)? {
-        let (a, b) = (format!("{}/{}", from, e.name), format!("{}/{}", to, e.name));
-        if e.is_dir {
-            crate::vfs::mkdir(&b)?;
-            copy_tree(&a, &b)?;
-        } else {
-            crate::vfs::write(&b, &crate::vfs::read(&a)?)?;
-        }
-    }
-    Ok(())
 }
 
 fn size_text(b: u64) -> String {
@@ -1176,7 +1154,7 @@ fn command_inner(args: &[&str], path: &dyn Fn(&str) -> String) -> Result<Vec<Str
             let c = named(1)?;
             let d = create(need(2)?, Conf { temp: false, ..c.conf() })?;
             for part in ["DISK", "RAM"] {
-                copy_tree(&format!("{}/{}", c.dir(), part), &format!("{}/{}", d.dir(), part)).map_err(|e| format!("menyalin: {}", e))?;
+                crate::vfs::copy_tree(&format!("{}/{}", c.dir(), part), &format!("{}/{}", d.dir(), part)).map_err(|e| format!("menyalin: {}", e))?;
             }
             for p in c.gone.lock().clone() {
                 d.hide(&p);

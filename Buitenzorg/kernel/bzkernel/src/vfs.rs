@@ -430,6 +430,9 @@ pub fn write_at_self_test(base: &str) -> Result<String, &'static str> {
     Ok(alloc::format!("{writes} changes inside a file on {}", kind_of(base).unwrap_or("?")))
 }
 
+/// Folders inside each other in the test below.
+const NESTED: usize = 200;
+
 /// VFAT long names on the volume of `base`: names with spaces, mixed case,
 /// several dots, non-ASCII letters and 255 characters; look-up in any case
 /// and by the generated short name; short-name clashes (`~1`, `~2`); an 8.3
@@ -523,6 +526,26 @@ pub fn long_name_self_test(base: &str) -> Result<String, &'static str> {
         write(&format!("{}/{}{}", root, long.split_at(240).0, k), b"x")?;
     }
     remove_tree(&root)?;
+    // more folders inside each other than a kernel stack has room for calls
+    // (in memory: what is tested is the walk, not the disk)
+    let root = String::from("/ram/Uji Folder Bertingkat");
+    let _ = remove_tree(&root);
+    mkdir(&root)?;
+    let mut inner = root.clone();
+    for _ in 0..NESTED {
+        inner.push_str("/d");
+        mkdir(&inner)?;
+    }
+    write(&format!("{}/isi.txt", inner), b"dasar")?;
+    let copy = format!("{}/salinan", root);
+    copy_tree(&format!("{}/d", root), &{ mkdir(&copy)?; copy.clone() })?;
+    if tree_bytes(&root) != 10 || read(&format!("{}{}/isi.txt", copy, "/d".repeat(NESTED - 1)))? != b"dasar" {
+        return Err("folders deep inside each other are not measured or copied whole");
+    }
+    remove_tree(&root)?;
+    if stat(&root).is_ok() {
+        return Err("folders deep inside each other are not deleted");
+    }
     Ok(format!(
         "{}: {} names (spaces, dots, mixed case, Latin-1, Arabic), 255 characters, short names CATATA~1/~2, case-insensitive, 8.3 names upper case, invalid names refused, case-only rename, move, deep path of {} bytes, cleanup",
         base,
@@ -531,11 +554,65 @@ pub fn long_name_self_test(base: &str) -> Result<String, &'static str> {
     ))
 }
 
+/// A longer path than any file has: twice what a program can name
+/// (`bz_abi::PATH_MAX`), as a container's files are deeper on the disk than
+/// they are in the container.
+const DEEPEST: usize = 2048;
+
+/// Calls `visit` with everything below the folder `path`: its place in there
+/// (`/a/b.txt`) and its entry, a folder before what is in it.
+///
+/// Not recursive: a program can put some 500 folders inside each other
+/// (`PATH_MAX`), which is more than a kernel stack has room for.
+pub fn walk(path: &str, visit: &mut dyn FnMut(&str, &crate::fat::DirEntry) -> Result<(), &'static str>) -> Result<(), &'static str> {
+    let mut pending = alloc::vec![String::new()];
+    while let Some(folder) = pending.pop() {
+        for e in list_entries(&format!("{}{}", path, folder))? {
+            let place = format!("{}/{}", folder, e.name);
+            if place.len() > DEEPEST {
+                return Err("a folder is inside itself");
+            }
+            visit(&place, &e)?;
+            if e.is_dir {
+                pending.push(place);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Bytes in the files below the folder `path`, as far as it can be read.
+pub fn tree_bytes(path: &str) -> u64 {
+    let mut bytes = 0;
+    let _ = walk(path, &mut |_, e| {
+        bytes += if e.is_dir { 0 } else { e.size };
+        Ok(())
+    });
+    bytes
+}
+
+/// Copy everything below the folder `from` into the folder `to`.
+pub fn copy_tree(from: &str, to: &str) -> Result<(), &'static str> {
+    walk(from, &mut |place, e| {
+        let target = format!("{}{}", to, place);
+        if e.is_dir {
+            mkdir(&target)
+        } else {
+            write(&target, &read(&format!("{}{}", from, place))?)
+        }
+    })
+}
+
 /// Delete a folder and everything below it.
 pub fn remove_tree(path: &str) -> Result<(), &'static str> {
     if stat(path)?.is_dir {
-        for e in list_entries(path)? {
-            remove_tree(&format!("{}/{}", path, e.name))?;
+        let mut inside = Vec::new();
+        walk(path, &mut |place, _| {
+            inside.push(String::from(place));
+            Ok(())
+        })?;
+        for place in inside.iter().rev() {
+            remove(&format!("{}{}", path, place))?;
         }
     }
     remove(path)
