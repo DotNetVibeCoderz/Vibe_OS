@@ -7,7 +7,7 @@
 //! `PARALLEL_THREADS`).
 
 use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
+use alloc::vec::Vec;
 use core::arch::global_asm;
 use core::sync::atomic::AtomicU32;
 
@@ -30,10 +30,28 @@ pub const CLOCK_NANOS: u64 = 44;
 struct Start {
     entry: extern "C" fn(usize),
     arg: usize,
+    stack: (u64, u64),
 }
 
-/// Stacks of live threads, unmapped when they are joined: token -> (base, len).
-static STACKS: Mutex<BTreeMap<u64, (u64, u64)>> = Mutex::new(BTreeMap::new());
+/// The threads whose work is done, with their stacks (base, length): whoever
+/// joins one, or starts the next, takes the stack over once the kernel says the
+/// thread is off it. A program that never joins its threads loses nothing.
+static DONE: Mutex<Vec<(u64, (u64, u64))>> = Mutex::new(Vec::new());
+
+/// Stacks for the next threads. Making one means zeroing 512 pages.
+static SPARE: Mutex<Vec<(u64, u64)>> = Mutex::new(Vec::new());
+const SPARES: usize = 2;
+
+fn retire(tid: u64, stack: (u64, u64)) {
+    sys::syscall(THREAD_JOIN, tid, 0, 0);
+    let mut spare = SPARE.lock().unwrap();
+    if spare.len() < SPARES {
+        spare.push(stack);
+        return;
+    }
+    drop(spare);
+    sys::syscall(MUNMAP, stack.0, stack.1, 0);
+}
 
 // The kernel enters a thread at its entry with the argument in the first
 // argument register and the stack we gave it; align it and call Rust.
@@ -52,6 +70,8 @@ extern "C" {
 extern "C" fn bz_clr_thread_main(start: usize) -> ! {
     let start = unsafe { Box::from_raw(start as *mut Start) };
     (start.entry)(start.arg);
+    DONE.lock().unwrap().push((current_id(), start.stack));
+    drop(start);
     sys::syscall(THREAD_EXIT, 0, 0, 0);
     loop {}
 }
@@ -60,25 +80,36 @@ fn spawn(entry: extern "C" fn(usize), arg: usize, stack_size: usize) -> u64 {
     // Committed up front (the kernel does not grow stacks): honour the size
     // asked for -- RustCLR asks for std's 2 MiB default -- with a 1 MiB floor.
     let len = (stack_size as u64).max(1 << 20).next_multiple_of(4096);
-    let base = sys::syscall(sys::MMAP, len, sys::PROT_RW, 0);
+    loop {
+        let Some((tid, stack)) = DONE.lock().unwrap().pop() else { break };
+        retire(tid, stack);
+    }
+    let kept = {
+        let mut spare = SPARE.lock().unwrap();
+        spare.iter().position(|s| s.1 == len).map(|i| spare.swap_remove(i).0)
+    };
+    let base = kept.unwrap_or_else(|| sys::syscall(sys::MMAP, len, sys::PROT_RW, 0));
     if sys::is_err(base) || base == 0 {
         return 0;
     }
-    let start = Box::into_raw(Box::new(Start { entry, arg })) as u64;
+    let start = Box::into_raw(Box::new(Start { entry, arg, stack: (base, len) })) as u64;
     let tid = sys::syscall(THREAD_CREATE, bz_clr_thread as *const () as u64, start, (base + len) & !0xF);
     if sys::is_err(tid) || tid == 0 {
         drop(unsafe { Box::from_raw(start as *mut Start) });
         sys::syscall(MUNMAP, base, len, 0);
         return 0;
     }
-    STACKS.lock().unwrap().insert(tid, (base, len));
     tid
 }
 
 fn join(token: u64) {
     sys::syscall(THREAD_JOIN, token, 0, 0);
-    if let Some((base, len)) = STACKS.lock().unwrap().remove(&token) {
-        sys::syscall(MUNMAP, base, len, 0);
+    let mine = {
+        let mut done = DONE.lock().unwrap();
+        done.iter().position(|d| d.0 == token).map(|i| done.swap_remove(i).1)
+    };
+    if let Some(stack) = mine {
+        retire(token, stack);
     }
 }
 

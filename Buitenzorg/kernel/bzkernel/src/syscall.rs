@@ -342,6 +342,17 @@ pub fn security_self_test() -> bool {
     // Null must still be rejected everywhere.
     check("SYS_STAT(null)", dispatch_from_user(sysno::SYS_STAT, 0, 0, 0));
 
+    // Page protections and unmapping stop at the user half, and unmapping at
+    // what MMAP handed out (here: the program's image).
+    check("MPROTECT(kernel)", dispatch_from_user(sysno::MPROTECT, kernel_addr, 4096, 3));
+    check("MPROTECT(wrap)", dispatch_from_user(sysno::MPROTECT, 0x2000_0000, u64::MAX - 0x2000_0000, 3));
+    check("MUNMAP(kernel)", dispatch_from_user(sysno::MUNMAP, kernel_addr, 4096, 0));
+    check("MUNMAP(image)", dispatch_from_user(sysno::MUNMAP, 0x40_0000, 4096, 0));
+    if !crate::memory::arena_self_test() {
+        crate::println!("[sec] FAIL: the mmap arena lost or repeated a range");
+        ok = false;
+    }
+
     // Sanity: the validator must not reject legitimate kernel-side reads of
     // its own low-half mappings — there are none, so a known-bad case only.
     if crate::memory::validate_user_range(kernel_addr, 8, false) {
