@@ -1,77 +1,144 @@
-# Paket (`.bzpkg`)
+# Pemasang dan paket (`.bzpkg`)
 
-Sebuah app bisa dikirim sebagai satu berkas paket alih-alih dimasukkan ke image
-disk. `bz pack` di PC membuatnya; `bz install` di perangkat memasangnya.
+Sebuah aplikasi dikirim sebagai satu berkas: buka di perangkat Buitenzorg, dan
+aplikasinya terpasang. Jenis berkas yang sama membawa semua macam aplikasi --
+.NET, JavaScript, TypeScript, Python, C, Zig, Rust, halaman web, tema, wallpaper
+-- dan satu berkas berlaku untuk ketiga prosesor (x86-64, ARM64, RISC-V).
 
-## Membuat paket (host)
+```text
+proyek Anda   ->  bz pack / VS Code / Magic App Generator / Studio  ->  NAMA.bzpkg
+NAMA.bzpkg    ->  buka di Berkas  ->  Pasang  ->  Start > Terpasang
+```
+
+## Membuatnya
+
+| Dari | Caranya |
+|---|---|
+| baris perintah | `bz pack my-app` |
+| VS Code | klik kanan proyeknya > *Buitenzorg: Make Installer (.bzpkg)*; *Install Package on Device* sekalian memasangnya di perangkat |
+| Magic App Generator | **Bangun > Buat paket pemasang** (Ctrl+Shift+B), atau minta Jack; `MagicAppGen --pack DIR [--install]` tanpa jendela |
+| perangkat | Studio: **F8**; Terminal atau Konsol: `bz pack FOLDER` (skrip dan C#; C, Zig, dan Rust perlu PC) |
+
+Semuanya memakai satu pembuat paket (`userland/clr-apps/Buitenzorg.App/Packing.cs`),
+jadi hasilnya sama. Untuk memulai proyek:
+
+```sh
+bz new desktop-rust my-app      # atau console-/desktop- dengan csharp, c, zig, rust; js-app, ts-app, python-app, web-app, ...
+bz pack my-app                  # -> my-app.bzpkg
+```
+
+Yang dikerjakan tergantung isi proyeknya:
+
+| Proyek | Isi paket | Berjalan di |
+|---|---|---|
+| JavaScript, TypeScript, Python, `.csx` | skrip dan berkas datanya | semua prosesor |
+| `.csproj` (`dotnet publish`) | program, pustakanya, berkas datanya | semua prosesor |
+| C, Zig, Rust | satu program per prosesor, dibangun sekaligus ([C](c-programs.id.md), [Zig](zig.md), [Rust](rust.id.md)) | semua prosesor (`--arch x86_64` kalau mau sebagian) |
+| C# native (templat bflat) | satu program x86-64 | x86-64 |
+| `web` (HTML) | halaman dan berkasnya | semua prosesor |
+| folder `package/` | persis berkas itu, di tempat yang sama di `/disk` | sesuai isinya |
+
+### `app.manifest`
+
+```json
+{
+  "id": "com.example.my-app",
+  "name": "Aplikasi Saya",
+  "type": "desktop",
+  "language": "rust",
+  "version": "1.0.0",
+  "author": "...", "license": "MIT", "description": "Satu dua kalimat.",
+  "category": "GAME",
+  "permissions": ["network", "audio"]
+}
+```
+
+* **Nama paket** = bagian terakhir `id` (`com.example.my-app` -> `my-app`;
+  a-z 0-9 -, paling panjang 23 karakter; `--name` menggantinya).
+* `type`: `desktop`, `game`, `widget`, `web`; program `console` dibuka di Konsol.
+* `language`: `csharp`, `js`, `ts`, `python`, `c`, `zig`, `rust`.
+* `entry`: berkas yang dijalankan, kalau tidak ingin dicarikan (`main.js`,
+  `main.py`, `index.html`, ...).
+* `icon.png` di samping manifest (persegi, paling besar 1024 px) menjadi gambar
+  aplikasi di menu Start, taskbar, pencarian, dan toko.
+
+Pilihan: `-o BERKAS`, `--entry BERKAS`, `--name NAMA`, `--arch A,B`,
+`--depends a,b`, `--sign`. `bz inspect NAMA.bzpkg` menampilkan isi paket dan
+memeriksa setiap SHA-256.
+
+### Folder `package/`
+
+Untuk mengatur semuanya sendiri, taruh berkasnya di `package/`; tidak ada yang
+dibangun:
 
 ```text
 myapp/
-  app.manifest          id, name, type, version (manifest SDK)
-  package/              semua yang dikirim (nama panjang bisa: /disk FAT dengan nama VFAT)
-    MYAPP.ELF           app C# native (bflat), atau MYAPP.DLL (managed), atau MYAPP.SH
-    MYAPP.BMP           aset
-    MYAPP/Data/Level 1.map  sub-folder juga bisa (sampai 4 tingkat, total 255 byte)
+  app.manifest
+  package/
+    MYAPP.ELF               menjadi /disk/MYAPP.ELF
+    MYAPP/Data/Level 1.map  sub-folder dan nama panjang bisa
+    @aarch64/MYAPP.ELF      hanya untuk prosesor itu: menjadi /disk/MYAPP.ELF di sana
 ```
 
-Berkas di sub-folder `package/` masuk ke folder yang sama di bawah `/disk`
-(dibuat saat dipasang); entry boleh berada di dalamnya (`--entry
-MYAPP/MYAPP.SH`). Menghapus atau memperbarui paket juga menghapus folder yang
-ditinggalkannya kosong.
+`@x86_64/`, `@aarch64/`, dan `@riscv64/` berisi yang berbeda antarprosesor.
+Perangkat memasang foldernya sendiri dan melewatkan yang lain; paket yang tidak
+punya apa-apa untuknya ditolak, dengan menyebut prosesor tujuannya.
 
-```powershell
-dotnet run --project sdk/bz -- pack myapp -o MYAPP.BZP     # [--entry FILE] [--name NAMA]
-dotnet run --project sdk/bz -- inspect MYAPP.BZP           # daftar + cek setiap SHA-256
-```
+## Pasang, jalankan, hapus
 
-Nama paket = bagian terakhir `id` di manifest (`local.my-app` -> `my-app`;
-a-z 0-9 -, maks 23 karakter). **Entry** — yang dijalankan saat nama paket
-diketik — adalah `--entry`, kalau tidak berkas `.ELF`, `.DLL` atau `.SH`
-pertama.
+**Buka berkasnya.** Di **Berkas**, klik dua kali (dari stik USB atau hasil unduhan
+juga bisa): **Pemasang** menampilkan gambar, versi, pembuat, penanda tangan, dan
+apa saja yang boleh dilakukan aplikasinya dengan bahasa biasa. **Pasang**
+memasangnya, **Buka** menjalankannya. Setelah itu aplikasinya ada di
+**Start > Terpasang** dan di pencarian.
 
-## Pasang, jalankan, hapus (perangkat)
+**Hapus** dari tempat yang paling dekat. Semuanya bertanya dulu, dan menawarkan
+untuk ikut menghapus datanya:
 
-Salin berkas ke `/disk` dengan nama 8.3 (`MYAPP.BZP`), misalnya lewat layanan
-deploy (`deploy on` + panel perangkat di Magic App Generator), lalu:
+* klik kanan di menu Start > **Hapus aplikasi**;
+* Pemasang (buka lagi paketnya, atau daftar aplikasi terpasang);
+* **Pengaturan > Aplikasi**, atau Pasar;
+* VS Code: *Buitenzorg: Uninstall App from Device*.
+
+Di Terminal:
 
 ```sh
-bz info /disk/MYAPP.BZP       # manifest + berkas, semua hash dicek
-bz install /disk/MYAPP.BZP    # berkas ke /disk, pemasangan dicatat
-my-app arg1 arg2              # atau: run my-app
-bz list                       # registry bawaan + "terpasang dari berkas .bzpkg"
-bz install /disk/MYAPP.BZP    # versi lebih baru: pembaruan (berkas lama dihapus)
-bz remove my-app              # menghapus berkasnya (datanya tetap)
-bz remove my-app --data hapus # ... beserta folder /disk/APPDATA-nya
-bz apps                       # yang terpasang: ukuran, data, tanda
+bz info  /disk/my-app.bzpkg     # manifest + berkas, semua hash dicek
+bz install /disk/my-app.bzpkg   # versi lebih baru = pembaruan: berkas yang tidak dipakai lagi dihapus
+my-app arg1 "dua kata"          # atau: run my-app
+bz apps                         # yang terpasang: ukuran, data, tanda
+bz remove my-app                # berkas dan foldernya hilang, datanya tetap
+bz remove my-app --data hapus   # ... folder /disk/APPDATA-nya juga
 ```
 
-Setiap image membawa contoh, `/disk/HALOPKT.BZP` (`sdk/samples/halo-paket`).
+Dari PC, dengan `deploy on` di perangkat: `bz deploy my-app` membuat paket,
+mengirim, dan memasangnya sekaligus. Setiap image membawa contoh,
+`/disk/HALOPKT.BZP`.
 
-### Menghapus aplikasi
+### Aturan menghapus
 
-**Pengaturan > Aplikasi** menampilkan aplikasi yang terpasang (nama,
-kategori, versi, ukuran, data di `/disk/APPDATA`, izin). **Hapus** bertanya
-dulu dan menawarkan untuk ikut menghapus datanya; `bz remove` melakukan hal
-yang sama dari Terminal. Aturannya dijaga kernel (`pkg::uninstall`):
+Dijaga kernel (`pkg::uninstall`), dari mana pun diminta:
 
-* **Aplikasi sistem** (Pengaturan, Berkas, Konsol, Task Manager, Studio, Toko
-  Aplikasi, ... -- `pkg::SYSTEM` dan kategori SISTEM) tidak bisa dihapus.
-* Aplikasi **bawaan** hanya ditandai dihapus: hilang dari menu Mulai,
-  peluncur ponsel dan pencarian, dan Toko Aplikasi bisa memasangnya lagi.
-  Paket dari berkas kehilangan berkasnya.
+* **Aplikasi sistem** (Pengaturan, Berkas, Konsol, Pemasang, Studio, toko, ...
+  -- `pkg::SYSTEM` dan kategori SISTEM) tidak bisa dihapus.
+* Aplikasi **bawaan** hanya ditandai dihapus: hilang dari menu Start,
+  peluncur ponsel, dan pencarian, dan toko bisa memasangnya lagi.
+  Paket kehilangan berkasnya, juga folder yang menjadi kosong.
 * **Program aplikasi yang sedang berjalan** dihentikan dulu.
 * Folder datanya (`/disk/APPDATA/<nama>`, dan yang lama 8 huruf) **disimpan
   kecuali diminta** (`--data hapus` / kotak centang di dialog).
 
 Aplikasi membaca daftarnya lewat `Buitenzorg.App.Packages` (`List`,
-`Install`, `Remove(nama, hapusData)`; di bawahnya `bz apps --raw`).
+`Install`, `Remove(nama, hapusData)`; di bawahnya `bz apps --raw`);
+`PackageFile.Read(path)` menerangkan sebuah berkas paket.
 
 **Aturan keamanan:** SHA-256 arsip dan setiap berkas dicek sebelum apa pun
-ditulis; nama = nama panjang FAT apa pun tanpa `,` (path: paling banyak 4 nama,
+ditulis; nama = nama panjang FAT apa pun tanpa `,` (path: paling banyak 8 nama,
 tanpa `..`, 255 byte UTF-8), dibandingkan tanpa membedakan huruf besar/kecil
 seperti FAT; berkas milik paket lain, berkas sistem (`USERS.CFG`,
 `PKGS.CFG`, `CLRHOST.ELF`, ...) atau berkas yang sudah ada di `/disk` tapi bukan
 dari paket ini ditolak; paket tidak boleh memakai nama app registry bawaan.
+Paling banyak 1.024 berkas dan 64 MiB.
 
 Paket terpasang, dan app registry yang dipasang dengan `bz install NAMA`,
 disimpan di `/disk/PKGS.CFG` dan dipulihkan saat boot. Paket dari berkas juga
@@ -264,13 +331,19 @@ paket tanpa tanda tangan dan paket dengan kunci tak dikenal tetap terpasang
 "BZPK"  u16 versi (1)  u16 jumlah berkas  u32 panjang manifest
 manifest: baris key=value UTF-8 (name, version, title, kind, category,
           author, license, description, permissions, formFactors, input,
-          depends, entry)
-per berkas: u8 panjang nama, nama UTF-8 atau path DIR/.../NAMA (<= 4 bagian; hanya 8.3 sebelum 2026-12-16), u32 ukuran, SHA-256 32 byte, data
+          depends, entry, icon)
+per berkas: u8 panjang nama, nama UTF-8 atau path DIR/.../NAMA (<= 8 bagian, setelah
+          @x86_64/, @aarch64/, atau @riscv64/ kalau ada), u32 ukuran, SHA-256 32 byte, data
 penutup:  SHA-256 32 byte dari semua byte sebelumnya
 ```
 
-Implementasi: `kernel/bzkernel/src/bzpkg.rs` (perangkat), `sdk/bz/Program.cs`
-(`Pack`, `Inspect`).
+`entry` dan `icon` menyebut berkas tanpa `@prosesor/`. Sistem yang lebih lama
+mengabaikan kunci yang tidak dikenalnya; paket dengan folder `@prosesor/` ditolaknya.
+
+Implementasi: `kernel/bzkernel/src/bzpkg.rs` (pemasangan, aturannya),
+`userland/clr-apps/Buitenzorg.App/Packing.cs` (pembuat paket), `sdk/bz/ProjectPacker.cs`
+dan `NativeBuild.cs` (yang dibangun PC), `userland/clr-apps/MPasang` (Pemasang, dan
+`bz pack` di perangkat).
 
 ---
 

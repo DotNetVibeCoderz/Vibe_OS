@@ -36,7 +36,9 @@ test exists on both sides (`cargo test -p bz-abi`, `AbiContractTests.cs`).
 
 - Templates: `sdk/templates/console-csharp`, `sdk/templates/desktop-csharp` (with
   a `bzui.cs` helper, `app.manifest`, `.vscode/launch.json`).
-- `bz new desktop-csharp <name>` scaffolds a new app.
+- `bz new desktop-csharp <name>` scaffolds a new app; there are templates for C,
+  Zig, Rust, JavaScript, TypeScript, Python and the web too, and `bz pack` makes an
+  [installer](packages.md) of any of them.
 - `sdk/vscode-extension` — a skeleton VS Code extension (§13.1): New Project,
   Build & Run in QEMU, Validate Manifest, plus a `buitenzorg` debug type.
 

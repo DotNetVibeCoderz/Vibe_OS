@@ -26,6 +26,7 @@ desktop **Studio**, menu Mulai → Kantor → Studio, atau `run mstudio`.
 |---|---|
 | F5 | jalankan berkas aktif |
 | F6 | debug berkas aktif |
+| F8 | buat pemasang (`.bzpkg`) dari proyek ini, lalu tawarkan membukanya ([paket](packages.id.md)) |
 | F9 | breakpoint hidup / mati di baris kursor (atau klik nomor baris) |
 | F10 / F11 | henti debugger berikutnya / sebelumnya |
 | Ctrl+S / Ctrl+W | simpan / tutup tab |

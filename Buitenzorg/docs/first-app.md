@@ -17,15 +17,18 @@ Prerequisite: you can already build and boot the OS (see
 ## Path A — Scaffold with the `bz` SDK
 
 ```powershell
-dotnet run --project sdk\bz -- new desktop-csharp MyApp
-cd MyApp
-dotnet run                                    # runs on the host (simulation backend)
-dotnet run --project ..\sdk\bz -- manifest validate app.manifest
+dotnet run --project sdk\bz -- new console-csharp my-app
+dotnet run --project my-app                    # runs on the PC, with sample system data
+dotnet run --project sdk\bz -- pack my-app      # -> my-app.bzpkg, an installer
 ```
 
-Available templates: `console-csharp`, `desktop-csharp`, `js-app`, `ts-app`,
-`python-app`. This is great for developing logic on the host with the same API
-as the target.
+Copy `my-app.bzpkg` to the device (a USB stick, a download, `bz deploy my-app`)
+and open it in **Berkas**: Pemasang shows what it is and installs it. It is then in
+**Start > Terpasang**, and is removed there too. See [Packages](packages.md).
+
+The same works for every language: `console-csharp`, `utilities-csharp`,
+`game-csharp` (.NET), `js-app`, `ts-app`, `python-app`, `web-app`, and
+`desktop-` or `console-` with `c`, `zig` or `rust`. `bz help` lists them all.
 
 ## Path B — Add a native app to the OS image
 

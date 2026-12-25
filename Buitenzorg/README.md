@@ -246,7 +246,8 @@ bflat), builds, and boots in QEMU:
 
 cd kernel; cargo test -p bz-abi     # Rust-side ABI contract tests
 dotnet test Buitenzorg.slnx         # C#-side ABI contract + manifest tests
-dotnet run --project sdk\bz -- new console-csharp MyApp   # scaffold an app
+dotnet run --project sdk\bz -- new console-csharp my-app   # scaffold an app
+dotnet run --project sdk\bz -- pack my-app                 # -> my-app.bzpkg, an installer for the device
 ```
 
 Boot a specific medium with `cargo run --release -p bzimage -- --run --media nvme`

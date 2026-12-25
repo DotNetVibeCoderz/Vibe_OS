@@ -13,6 +13,10 @@ mem-port kode yang sudah ada:
 | `src/sdl.c` | subset SDL2: satu jendela, tekstur streaming yang ditampilkan dengan satu draw op `BLIT`, event keyboard (dan tombol gamepad USB, dipetakan ke tombol), `SDL_GetTicks`, `SDL_Delay` |
 | `user.ld` | tata letak program (image di 0x400000) yang diharapkan loader ELF kernel |
 
+**Proyek sendiri:** `bz new desktop-c my-app` (berjendela, `bz_window.h`) atau
+`console-c` (program terminal), lalu `bz pack my-app`: semua `.c` di proyek
+dikompilasi untuk ketiga prosesor dan menjadi [satu pemasang](packages.id.md).
+
 Program dikompilasi dengan **zig 0.13** (`zig cc`, target freestanding per
 arsitektur). Hanya C standar yang diasumsikan; belum ada `fork`, signal,
 socket atau thread POSIX di runtime ini.

@@ -100,8 +100,11 @@ script ts main.ts    # TypeScript (di-transpile, lalu diinterpretasi)
 Dua jalur. **Jalur cepat — pakai template SDK:**
 
 ```powershell
-dotnet run --project sdk\bz -- new console-csharp MyApp
+dotnet run --project sdk\bz -- new console-csharp my-app
+dotnet run --project sdk\bz -- pack my-app      # -> my-app.bzpkg: buka di perangkat untuk memasang
 ```
+
+([Paket](packages.id.md): semua bahasa, memasang, menghapus.)
 
 **Jalur native — tambah app C# ring-3** ke build (seperti suite app):
 

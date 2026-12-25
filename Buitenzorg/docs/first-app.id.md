@@ -16,15 +16,19 @@ Prasyarat: Anda sudah bisa build & boot OS (lihat [Getting Started](getting-star
 ## Jalur A — Scaffold dengan SDK `bz`
 
 ```powershell
-dotnet run --project sdk\bz -- new desktop-csharp MyApp
-cd MyApp
-dotnet run                                    # jalan di host (backend simulasi)
-dotnet run --project ..\sdk\bz -- manifest validate app.manifest
+dotnet run --project sdk\bz -- new console-csharp my-app
+dotnet run --project my-app                    # jalan di PC, dengan data sistem contoh
+dotnet run --project sdk\bz -- pack my-app      # -> my-app.bzpkg, sebuah pemasang
 ```
 
-Template tersedia: `console-csharp`, `desktop-csharp`, `js-app`, `ts-app`,
-`python-app`. Ini bagus untuk mengembangkan logika di host dengan API yang sama
-seperti target.
+Salin `my-app.bzpkg` ke perangkat (stik USB, unduhan, `bz deploy my-app`) lalu buka
+di **Berkas**: Pemasang menampilkan isinya dan memasangnya. Aplikasinya ada di
+**Start > Terpasang**, dan dihapus dari sana juga. Lihat [Paket](packages.id.md).
+
+Caranya sama untuk semua bahasa: `console-csharp`, `utilities-csharp`,
+`game-csharp` (.NET), `js-app`, `ts-app`, `python-app`, `web-app`, dan
+`desktop-` atau `console-` dengan `c`, `zig`, atau `rust`. `bz help` menampilkan
+semuanya.
 
 ## Jalur B — Menambah app native ke image OS
 

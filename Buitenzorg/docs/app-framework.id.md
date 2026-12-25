@@ -35,7 +35,9 @@ kedua sisi (`cargo test -p bz-abi`, `AbiContractTests.cs`).
 
 - Template: `sdk/templates/console-csharp`, `sdk/templates/desktop-csharp` (dengan
   helper `bzui.cs`, `app.manifest`, `.vscode/launch.json`).
-- `bz new desktop-csharp <nama>` men-scaffold app baru.
+- `bz new desktop-csharp <nama>` men-scaffold app baru; ada juga templat C, Zig,
+  Rust, JavaScript, TypeScript, Python, dan web, dan `bz pack` menjadikan semuanya
+  [pemasang](packages.id.md).
 - `sdk/vscode-extension` — skeleton ekstensi VS Code (§13.1): New Project, Build &
   Run in QEMU, Validate Manifest, plus tipe debug `buitenzorg`.
 

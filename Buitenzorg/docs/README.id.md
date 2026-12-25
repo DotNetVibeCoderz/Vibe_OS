@@ -28,11 +28,12 @@ dan **Bahasa Indonesia**; spec teknis dan tracker perencanaan di root repo dalam
 | [Aplikasi UI JS/TS/Python](script-ui.id.md) | Aplikasi berjendela tanpa C#: `window`, `button`, `text`, ... gaya immediate mode, berjalan sebagai proses sendiri. |
 | [Shell & Skrip](shell.id.md) | Edit baris, pipe/redirect, variabel, coreutils, alias, skrip `.SH` dengan if/for/while, profil saat mulai. |
 | [bz-link: perangkat yang berjalan dari PC](bz-link.id.md) | `bz deploy` app atau skrip ke OS yang sedang berjalan (tanpa build ulang image), `bz run`/`shell`/`push`/`pull`/`logs` lewat jaringan. |
-| [Paket (`.bzpkg`)](packages.id.md) | `bz pack` di host, `bz install/remove` di perangkat, format dan aturan keamanannya. |
+| [Paket (`.bzpkg`)](packages.id.md) | Satu berkas yang memasang aplikasi (.NET, JS, TS, Python, C, Zig, Rust) begitu dibuka: membuatnya dengan `bz pack`, VS Code, Magic App Generator, atau Studio, memasang, menghapus, format, dan aturan keamanannya. |
 | [Wadah (kontainer)](containers.id.md) | `wadah`: jalankan program di salinan sistemnya sendiri, dengan batas jaringan, memori, CPU, dan cakram. |
 | [Membaca, labirin 3D, CHIP-8](entertainment.id.md) | Baca (EPUB/TXT), Labirin Kebun (3D ray-cast), emulator CHIP-8 dengan dua program orisinal, mode game. |
 | [I/O asinkron](async-io.id.md) | `AIO_OP`, ring bergaya io_uring untuk program ring 3: berkas, timer, DNS dan TCP tanpa menunggu; API untuk C dan C# native. |
 | [Program C, SDL2 dan DOOM](c-programs.id.md) | Runtime C (`userland/c`) dan subset SDL2-nya; DOOM dengan Freedoom di ketiga arsitektur. |
+| [Program Rust](rust.id.md) | Proyek Cargo dengan crate `bz`: konsol, berkas, heap, jendela. |
 | [Fitur desktop](desktop-features.id.md) | Notifikasi dan pusat notifikasi, pencarian global, resolusi / ukuran teks / paket ikon / paket tema (disimpan di DESKTOP.CFG), permukaan tanpa salin, vsync, layar penuh. |
 | [Fon](fonts.id.md) | Fon TrueType / OpenType untuk desktop, terminal dan app; memilihnya, katalog, `font` / `bz font install`. |
 | [Internet dan peramban web](internet.id.md) | Peramban (HTTP/HTTPS), `nslookup`, dan `Buitenzorg.Net` (DNS, TCP, TLS, HttpClient) untuk program. |

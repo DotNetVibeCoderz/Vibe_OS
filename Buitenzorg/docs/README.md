@@ -30,12 +30,13 @@ The complete documentation index for **Buitenzorg OS**. Docs are written in
 | [UI Apps in JS/TS/Python](script-ui.md) | Windowed apps without C#: `window`, `button`, `text`, ... in immediate mode, run as their own process. |
 | [The Shell & Scripts](shell.md) | Line editing, pipes/redirection, variables, coreutils, aliases, `.SH` scripts with if/for/while, the startup profile. |
 | [bz-link: a running device from your PC](bz-link.md) | `bz deploy` an app or script to a running OS (no image rebuild), `bz run`/`shell`/`push`/`pull`/`logs` over the network. |
-| [Packages (`.bzpkg`)](packages.md) | `bz pack` on the host, `bz install/remove` on the device, the format and its safety rules. |
+| [Packages (`.bzpkg`)](packages.md) | One file that installs an app (.NET, JS, TS, Python, C, Zig, Rust) when opened: making it with `bz pack`, VS Code, Magic App Generator or Studio, installing, removing, the format and its safety rules. |
 | [Containers](containers.md) | `wadah`: run a program in a copy of the system of its own, with limits on network, memory, CPU and disk. |
 | [Reading, a 3D maze, CHIP-8](entertainment.md) | Baca (EPUB/TXT), Labirin Kebun (ray-cast 3D), the CHIP-8 emulator with two original programs, game mode. |
 | [Asynchronous I/O](async-io.md) | `AIO_OP`, io_uring-style rings for ring-3 programs: files, timers, DNS and TCP without waiting; the C and native C# APIs. |
 | [C programs, SDL2 and DOOM](c-programs.md) | The C runtime (`userland/c`) and its SDL2 subset; DOOM with Freedoom on all three architectures. |
 | [Zig programs](zig.md) | Native Zig programs on the C runtime: `bz.zig` (syscalls, clock, `std.mem.Allocator`), building with zig 0.13. |
+| [Rust programs](rust.md) | Cargo projects with the crate `bz`: console, files, heap, a window. |
 | [Language benchmark](language-benchmark.md) | The same workloads in C, Zig, Rust, C# (native and RustCLR), JavaScript and Python: time and peak memory (`langbench`). |
 | [Desktop features](desktop-features.md) | Notifications and the action center, global search, resolution / text size / icon packs / theme packages (kept in DESKTOP.CFG), zero-copy surfaces, vsync, full screen. |
 | [Fonts](fonts.md) | TrueType / OpenType fonts for the desktop, terminal and apps; choosing them, the catalog, `font` / `bz font install`. |

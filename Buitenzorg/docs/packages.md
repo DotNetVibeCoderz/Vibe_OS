@@ -1,77 +1,142 @@
-# Packages (`.bzpkg`)
+# Installers and packages (`.bzpkg`)
 
-An app can be shipped as one package file instead of being baked into the disk
-image. `bz pack` on your PC makes it; `bz install` on the device installs it.
+An app travels as one file: open it on a Buitenzorg device and it is installed.
+The same kind of file carries every sort of app -- .NET, JavaScript, TypeScript,
+Python, C, Zig, Rust, a web page, a theme, a wallpaper -- and one file serves all
+three processors (x86-64, ARM64, RISC-V).
 
-## Make a package (host)
+```text
+your project  ->  bz pack / VS Code / Magic App Generator / Studio  ->  NAME.bzpkg
+NAME.bzpkg    ->  open it in Berkas  ->  Pasang  ->  Start > Terpasang
+```
+
+## Make one
+
+| From | How |
+|---|---|
+| the command line | `bz pack my-app` |
+| VS Code | right-click the project > *Buitenzorg: Make Installer (.bzpkg)*; *Install Package on Device* also puts it on the device |
+| Magic App Generator | **Bangun > Buat paket pemasang** (Ctrl+Shift+B), or ask Jack; `MagicAppGen --pack DIR [--install]` without a window |
+| the device | Studio: **F8**; Terminal or Konsol: `bz pack FOLDER` (scripts and C#; C, Zig and Rust need a PC) |
+
+They share one packer (`userland/clr-apps/Buitenzorg.App/Packing.cs`), so the
+result is the same. A project to start from:
+
+```sh
+bz new desktop-rust my-app      # or console-/desktop- with csharp, c, zig, rust; js-app, ts-app, python-app, web-app, ...
+bz pack my-app                  # -> my-app.bzpkg
+```
+
+What the packer does with a project depends on what is in it:
+
+| Project | In the package | Runs on |
+|---|---|---|
+| JavaScript, TypeScript, Python, `.csx` | the scripts and data files | every processor |
+| `.csproj` (`dotnet publish`) | the program, its libraries, its data files | every processor |
+| C, Zig, Rust | one program per processor, all built at once ([C](c-programs.md), [Zig](zig.md), [Rust](rust.md)) | every processor (`--arch x86_64` for fewer) |
+| native C# (bflat template) | one x86-64 program | x86-64 |
+| `web` (HTML) | the page and its files | every processor |
+| a folder `package/` | exactly those files, at the same places under `/disk` | what is in it |
+
+### `app.manifest`
+
+```json
+{
+  "id": "com.example.my-app",
+  "name": "My App",
+  "type": "desktop",
+  "language": "rust",
+  "version": "1.0.0",
+  "author": "...", "license": "MIT", "description": "One or two sentences.",
+  "category": "GAME",
+  "permissions": ["network", "audio"]
+}
+```
+
+* The **package name** is the last part of the `id` (`com.example.my-app` ->
+  `my-app`; a-z 0-9 -, up to 23 characters; `--name` overrides it).
+* `type`: `desktop`, `game`, `widget`, `web`; `console` programs open in Konsol.
+* `language`: `csharp`, `js`, `ts`, `python`, `c`, `zig`, `rust`.
+* `entry`: the file that starts, when the packer should not look for it
+  (`main.js`, `main.py`, `index.html`, ...).
+* `icon.png` beside the manifest (square, at most 1024 px) is the app's picture
+  in the Start menu, the taskbar, the search and the store.
+
+Options: `-o FILE`, `--entry FILE`, `--name NAME`, `--arch A,B`,
+`--depends a,b`, `--sign`. `bz inspect NAME.bzpkg` lists a package and checks
+every SHA-256.
+
+### A `package/` folder
+
+For full control, put the files into `package/`; nothing is built:
 
 ```text
 myapp/
-  app.manifest          id, name, type, version (the SDK manifest)
-  package/              everything to ship (long names work: /disk is FAT with VFAT names)
-    MYAPP.ELF           a native C# app (bflat), or MYAPP.DLL (managed), or MYAPP.SH
-    MYAPP.BMP           assets
-    MYAPP/Data/Level 1.map  sub-folders work too (up to 4 levels, 255 bytes in all)
+  app.manifest
+  package/
+    MYAPP.ELF               goes to /disk/MYAPP.ELF
+    MYAPP/Data/Level 1.map  sub-folders and long names work
+    @aarch64/MYAPP.ELF      only for that processor: goes to /disk/MYAPP.ELF there
 ```
 
-Files in sub-folders of `package/` go to the same folders under `/disk`
-(created on install); the entry may sit in one (`--entry MYAPP/MYAPP.SH`).
-Removing or upgrading a package also removes the folders it left empty.
+`@x86_64/`, `@aarch64/` and `@riscv64/` hold what differs between processors. A
+device installs its own folder and leaves the others out; a package that has
+nothing for it is refused, with the processors it was made for.
 
-```powershell
-dotnet run --project sdk/bz -- pack myapp -o MYAPP.BZP     # [--entry FILE] [--name NAME]
-dotnet run --project sdk/bz -- inspect MYAPP.BZP           # list + verify every SHA-256
-```
+## Install, run, remove
 
-The package name is the last part of the manifest `id` (`local.my-app` ->
-`my-app`; a-z 0-9 -, up to 23 characters). The **entry** — what starts when the
-package name is typed — is `--entry`, else the first `.ELF`, `.DLL` or `.SH`.
+**Open the file.** In **Berkas**, double-click it (a USB stick or a download works
+too): **Pemasang** shows the picture, version, author, who signed it and what the
+app may do in plain words. **Pasang** installs it, **Buka** starts it. The app is
+then in **Start > Terpasang**, and in the search.
 
-## Install, run, remove (device)
+**Remove it** where it is convenient -- each asks first, and offers to delete the
+app's data too:
 
-Copy the file to `/disk` under an 8.3 name (`MYAPP.BZP`), e.g. with the deploy
-service (`deploy on` + Magic App Generator's device panel), then:
+* right-click it in the Start menu > **Hapus aplikasi**;
+* Pemasang (open the package again, or the list of installed apps);
+* **Pengaturan > Aplikasi**, or Pasar;
+* VS Code: *Buitenzorg: Uninstall App from Device*.
+
+In the Terminal:
 
 ```sh
-bz info /disk/MYAPP.BZP       # manifest + files, every hash checked
-bz install /disk/MYAPP.BZP    # files go to /disk, the install is recorded
-my-app arg1 arg2              # or: run my-app
-bz list                       # built-in registry + "installed from .bzpkg files"
-bz install /disk/MYAPP.BZP    # a newer version: an upgrade (old files removed)
-bz remove my-app              # deletes its files (its data stays)
-bz remove my-app --data hapus # ... and its /disk/APPDATA folder
-bz apps                       # what is installed: size, data, flags
+bz info  /disk/my-app.bzpkg     # manifest + files, every hash checked
+bz install /disk/my-app.bzpkg   # a newer version is an update: files it no longer has are removed
+my-app arg1 "two words"         # or: run my-app
+bz apps                         # what is installed: size, data, flags
+bz remove my-app                # its files and folders go, its data stays
+bz remove my-app --data hapus   # ... its /disk/APPDATA folder too
 ```
 
-Every image carries a sample, `/disk/HALOPKT.BZP` (`sdk/samples/halo-paket`).
+From the PC, with `deploy on` on the device: `bz deploy my-app` packs, sends and
+installs in one step. Every image carries a sample, `/disk/HALOPKT.BZP`.
 
-### Removing apps
+### The rules of removing
 
-**Pengaturan > Aplikasi** lists the installed apps (name, category, version,
-size, the data they keep in `/disk/APPDATA`, permissions). **Hapus** asks
-first and offers to delete the app's data too; `bz remove` does the same
-from the Terminal. The rules, enforced by the kernel (`pkg::uninstall`):
+They are the kernel's (`pkg::uninstall`), whichever way it is asked:
 
-* **System apps** (Pengaturan, Berkas, Konsol, Task Manager, Studio, the
-  App Store, ... -- `pkg::SYSTEM` and the SISTEM category) cannot be removed.
+* **System apps** (Pengaturan, Berkas, Konsol, Pemasang, Studio, the store, ...
+  -- `pkg::SYSTEM` and the SISTEM category) cannot be removed.
 * A **preloaded** app is only marked removed: it leaves the Start menu, the
-  mobile launchers and the search, and the App Store installs it again.
-  A package installed from a file loses its files.
+  mobile launchers and the search, and the store installs it again.
+  A package loses its files, and the folders that leaves empty.
 * The app's **running programs** are stopped first.
 * Its data folder (`/disk/APPDATA/<name>`, and the old 8-letter one) is
   **kept unless asked** (`--data hapus` / the dialog's check box).
 
 Apps read the list through `Buitenzorg.App.Packages` (`List`, `Install`,
-`Remove(name, deleteData)`; `bz apps --raw` underneath, tab-separated).
+`Remove(name, deleteData)`; `bz apps --raw` underneath, tab-separated);
+`PackageFile.Read(path)` describes a package file.
 
 **Safety rules:** the archive's own SHA-256 and every file's SHA-256 are
 checked before anything is written; a name is any FAT long name without
-`,` (a path: at most 4 of them, no `..`, 255 UTF-8 bytes); names are compared
+`,` (a path: at most 8 of them, no `..`, 255 UTF-8 bytes); names are compared
 without regard to case, as FAT does; an 8.3-shaped name is stored upper case,
 a long name keeps its case; a file another package
 owns, a system file (`USERS.CFG`, `PKGS.CFG`, `CLRHOST.ELF`, ...) or a file
 already on `/disk` that is not from this package is refused; a package cannot
-take the name of a built-in registry app.
+take the name of a built-in registry app. At most 1,024 files and 64 MiB.
 
 Installed packages, and registry apps installed with `bz install NAME`, are
 kept in `/disk/PKGS.CFG` and restored at boot. Packages from files show up in
@@ -280,13 +345,19 @@ accepted, also for `bz install NAME` from a repository and `bz rollback`.
 "BZPK"  u16 version (1)  u16 file count  u32 manifest length
 manifest: UTF-8 key=value lines (name, version, title, kind, category,
           author, license, description, permissions, formFactors, input,
-          depends, entry)
-per file: u8 name length, UTF-8 name or DIR/.../NAME path (<= 4 parts; 8.3 only before 2026-12-16), u32 size, 32-byte SHA-256, data
+          depends, entry, icon)
+per file: u8 name length, UTF-8 name or DIR/.../NAME path (<= 8 parts, after an
+          optional @x86_64/, @aarch64/ or @riscv64/), u32 size, 32-byte SHA-256, data
 trailer:  32-byte SHA-256 of all bytes before it
 ```
 
-Implementation: `kernel/bzkernel/src/bzpkg.rs` (device), `sdk/bz/Program.cs`
-(`Pack`, `Inspect`).
+`entry` and `icon` name members without the `@processor/`. An older system ignores
+keys it does not know; it refuses packages with `@processor/` folders.
+
+Implementation: `kernel/bzkernel/src/bzpkg.rs` (install, the rules),
+`userland/clr-apps/Buitenzorg.App/Packing.cs` (the packer), `sdk/bz/ProjectPacker.cs`
+and `NativeBuild.cs` (what a PC builds), `userland/clr-apps/MPasang` (Pemasang, and
+`bz pack` on the device).
 
 ---
 

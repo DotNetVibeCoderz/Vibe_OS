@@ -580,7 +580,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [~] Async I/O (io_uring-style) + zero-copy — *ring SQ/CQ + worker task + benchmark; zero-copy dengan buffer terdaftar (`ZERO-COPY AIO OK`); syscall submit dari ring 3 belum*
 - [x] Networking stack (TCP/IP) — *Ethernet/ARP/IPv4/ICMP/UDP/TCP + IPv6 (SLAAC, ND, ICMPv6, UDP, TCP), DHCP, DNS A/AAAA, TLS 1.2/1.3 (rustls, di clrhost), SSH server, SNTP*
 - [x] Security / permission broker + capability — *`perm.rs`: izin per paket (jaringan, audio, mikrofon, perangkat, sistem, tulis berkas) ditegakkan di dispatcher syscall; `bz perm`; validasi pointer syscall; tanda tangan paket Ed25519*
-- [~] Package manager (install/update/remove, sandbox, dependency) — *`.bzpkg` bertanda tangan, repo remote, dependensi, update/upgrade, rollback, izin; sandbox penuh (isolasi berkas/proses) belum*
+- [x] Package manager (install/update/remove, sandbox, dependency) — *`.bzpkg` bertanda tangan, repo remote, dependensi, update/upgrade, rollback, izin, sandbox berkas; **satu pemasang untuk semua bahasa** (.NET/JS/TS/Python/web/C/Zig/Rust, tiga prosesor dalam satu berkas) dengan app Pemasang + kategori Terpasang (2026-12-25)*
 - [x] Service C# jalan sebagai proses (ring-3, diluncurkan init manager) — *milestone v0.5*
 
 ### 🖼️ Graphics & Window System (v0.6, v0.11)

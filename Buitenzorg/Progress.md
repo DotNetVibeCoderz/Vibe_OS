@@ -850,3 +850,19 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Dari perangkat ke luar (QEMU x86):** HTTPS (sertifikat kedaluwarsa ditolak) dan PostgreSQL 18 dengan dan tanpa TLS.
 - [ ] **Belum:** paling banyak ±119 thread hidup sekaligus per program (lebih dari itu `OutOfMemoryException`); Microsoft.Data.SqlClient belum dicoba; dua program yang menulis satu berkas SQLite bersamaan tidak saling mengunci; pustaka C++ (`libstdc++`) dan pustaka x86-64 dengan stack protector ditolak; pustaka native tanpa jaringan; AES-GCM libsodium di ARM64 (batas paketnya).
 - [ ] **Belum:** semuanya diuji di QEMU, belum di laptop atau Raspberry Pi.
+
+## 2026-12-25 — Pemasang untuk semua bahasa (`.bzpkg`)
+- [x] **Satu berkas, tinggal dibuka:** `.bzpkg` di Berkas membuka app baru *Pemasang* (isi, pembuat, tanda tangan, izin, kebutuhan), lalu Pasang dan Buka.
+- [x] **Semua bahasa dengan pemasang yang sama:** .NET, JavaScript, TypeScript, Python, web, C, Zig, Rust. Program terkompilasi dibawa untuk x86-64, ARM64, dan RISC-V dalam satu berkas; perangkat mengambil yang cocok, yang tidak cocok ditolak dengan alasan.
+- [x] **Dibuat dari mana saja:** `bz pack FOLDER`, ekstensi VS Code (buat, pasang, copot, periksa), MagicAppGen (menu, `--pack`, asisten), dan Studio di perangkat (F8); semuanya memakai satu pengepak (`Packing.cs`).
+- [x] **Template C, Zig, Rust** (konsol dan desktop) dengan pustaka jendela kecil; panduan `docs/rust.md`.
+- [x] **Kategori Terpasang** di menu Start, pencarian, dan daftar app HP; ikon paket sendiri atau huruf pertamanya. Program terminal dibuka di Konsol.
+- [x] **Copot pemasangan:** klik kanan di menu Start, Pemasang, Pengaturan > Aplikasi, Pasar, `bz remove`; data app disimpan kecuali diminta ikut dihapus.
+- [x] **Klik ganda di Berkas** membuka berkas dan folder (dulu hanya Enter, tombol putar, atau klik kanan).
+- [x] **Bug lama Peramban:** teks setelah `</b>`, `</a>`, `</code>` ditulis menumpuk dari awal baris.
+- [x] **Uji (QEMU):** boot self-test x86-64 179/179; ARM64 dan RISC-V tanpa kegagalan (Conformance 2617, Pemasang 19 cek).
+  - x86-64: tiga belas paket dari template (JS, TS, Python, web, C#, C, Zig, Rust) dipasang; klik ganda di Berkas, Pasang, Buka, lalu dihapus dari menu Start, Pengaturan, dan Pasar.
+  - ARM64 dan RISC-V: berkas paket C, Zig, Rust, dan Python yang sama jalan; paket khusus x86-64 ditolak dengan pesan.
+  - Dari PC lewat jaringan: `bz deploy` dan `MagicAppGen --pack --install`.
+  - Di PC: 49 app managed di .NET dan RustCLR, ekstensi VS Code 11 + 8 cek, `bz` (repo, dap, lsp, debug, font, build-server).
+- [ ] **Belum:** dicoba di laptop atau Raspberry Pi; tombol di jendela VS Code sungguhan (perintahnya diuji dengan pengganti modul `vscode`) dan asisten MagicAppGen; C, Zig, dan Rust hanya bisa dikompilasi di PC.

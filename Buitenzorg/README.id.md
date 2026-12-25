@@ -231,7 +231,8 @@ QEMU, bflat), build, lalu boot di QEMU:
 
 cd kernel; cargo test -p bz-abi     # test kontrak ABI sisi Rust
 dotnet test Buitenzorg.slnx         # test kontrak ABI + manifest sisi C#
-dotnet run --project sdk\bz -- new console-csharp MyApp   # scaffold app
+dotnet run --project sdk\bz -- new console-csharp my-app   # scaffold app
+dotnet run --project sdk\bz -- pack my-app                 # -> my-app.bzpkg, pemasang untuk perangkat
 ```
 
 Boot media tertentu dengan `cargo run --release -p bzimage -- --run --media nvme`

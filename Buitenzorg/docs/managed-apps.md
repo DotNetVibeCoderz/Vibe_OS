@@ -89,6 +89,7 @@ area, `WIN_EVENT` (45) delivers pointer events to the window's owner, and
 
 ### Long lists, templates by type, the right button
 
+- **A double click** on a row raises `DataGrid.ItemActivated`; one click only selects.
 - **Long lists.** `ItemsControl`, `ListBox` and `DataGrid` with 64 items or more make controls only for
   the rows on screen, and drop them when they scroll away. 100,000 rows cost about 20 controls. Rows may
   differ in height. `ScrollIntoView(index)` goes to a row, and PageUp / PageDown / Home / End work. Set

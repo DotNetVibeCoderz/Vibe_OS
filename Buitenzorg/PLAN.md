@@ -711,6 +711,10 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
 > (`perm.rs`: network / audio / devices / system / filesystem.write), `bz perm`,
 > galat `DENIED`, anak tak pernah mendapat lebih dari induknya
 > (`MILESTONE: PERMISSIONS OK`).
+> **Pemasang untuk semua bahasa ✓ 2026-12-25:** satu berkas `.bzpkg` untuk .NET,
+> JS, TS, Python, web, C, Zig, dan Rust, dengan program untuk ketiga prosesor;
+> dibuka dari Berkas (app *Pemasang*), dihapus dari menu Start; dibuat dengan
+> `bz pack`, VS Code, MagicAppGen, atau Studio (F8).
 - **Format paket `.bzpkg`**: arsip berisi `app.manifest` + ELF/skrip + aset +
   hash SHA-256 (tanda tangan menyusul). `bz install ./app.bzpkg` dari berkas.
 - **Host CLI**: `bz pack` (buat `.bzpkg` dari proyek), `bz publish` (ke repo).

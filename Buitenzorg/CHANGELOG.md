@@ -13,6 +13,19 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Installers for every language (2026-12-25)
+
+- **An app is one file: open `NAME.bzpkg` in Berkas and press *Pasang*.** The new app *Pemasang* shows what is in the package, who made it, whether it is signed, which permissions it asks for and what it needs, then installs it and opens it ([guide](docs/packages.md)).
+- **The same installer for .NET, JavaScript, TypeScript, Python, web pages, C, Zig and Rust.** Compiled programs travel for x86-64, ARM64 and RISC-V in one file, and the device takes its own; a package without a program for it is refused with the reason.
+- **Make one from anywhere:** `bz pack FOLDER` finds out what the project is and builds it; VS Code (*Make Installer*, *Install Package on Device*, *Uninstall*, *Inspect*), Magic App Generator (Ctrl+Shift+B, `--pack DIR --install`, or ask Jack) and Studio on the device (F8). All of them share one packer.
+- **Templates for C, Zig and Rust**, console and desktop: `bz new desktop-rust my-app` ([Rust guide](docs/rust.md)). Desktop ones have a small window library (`bz_window.h`, `bz.zig`, the crate `bz`).
+- **Installed apps have a place:** the category *Terpasang* in the Start menu, search, and the phone's app list, with the package's own icon or its first letter. Console programs open in Konsol.
+- **Uninstall** with a right click in the Start menu, in Pemasang, in Pengaturan > Aplikasi, in Pasar, or with `bz remove NAME`. Data the app saved is kept unless you say otherwise.
+- Packages may hold 1024 files (was 64) and a picture; paths with spaces reach managed programs whole.
+- **Fixed: Peramban wrote text over itself** after every `</b>`, `</a>` or `</code>`: the line started over.
+- **A double click opens a file or a folder in Berkas** (`DataGrid.ItemActivated` for other programs); before, only Enter, the play button and the right-click menu did.
+- `Shell.IsAvailable` no longer needs the permission `system`.
+
 ### Databases, native NuGet packages, less memory (2026-12-25)
 
 - **Database clients from NuGet run unmodified:** SQLite (Microsoft.Data.Sqlite, EF Core), PostgreSQL (Npgsql), MySQL / MariaDB (MySqlConnector) and LiteDB ([what is checked where](docs/managed-apps.md#databases)).

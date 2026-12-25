@@ -26,6 +26,7 @@ read its output and its errors — without leaving the desktop. Open it from the
 |---|---|
 | F5 | run the current file |
 | F6 | debug the current file |
+| F8 | make an installer (`.bzpkg`) of the project, and offer to open it ([packages](packages.md)) |
 | F9 | breakpoint on / off on the caret's line (or click a line number) |
 | F10 / F11 | next / previous debugger stop |
 | Ctrl+S / Ctrl+W | save / close the tab |

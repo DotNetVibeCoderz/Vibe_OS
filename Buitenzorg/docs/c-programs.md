@@ -13,6 +13,10 @@ for porting existing code:
 | `src/sdl.c` | an SDL2 subset: one window, a streaming texture shown with one `BLIT` draw op, keyboard events (and the USB gamepad's buttons, mapped to keys), `SDL_GetTicks`, `SDL_Delay` |
 | `user.ld` | the program layout (image at 0x400000) the kernel's ELF loader expects |
 
+**A project of your own:** `bz new desktop-c my-app` (a window, `bz_window.h`) or
+`console-c` (a terminal program), then `bz pack my-app`: it compiles every `.c` of the
+project for all three processors and makes [one installer](packages.md) of them.
+
 Programs are compiled with **zig 0.13** (`zig cc`, a freestanding target per
 architecture). The same runtime also carries programs written in Zig itself:
 see [zig.md](zig.md). There is no POSIX `fork` or signal delivery; pthreads

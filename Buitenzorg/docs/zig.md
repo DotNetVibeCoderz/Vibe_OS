@@ -7,6 +7,16 @@ crt0 sets up the stack and arguments, then calls the program's exported
 `main`, so the program gets the same heap, `exit` and POSIX layer as a C
 program.
 
+## A project of your own
+
+`bz new desktop-zig my-app` (a window) or `console-zig` (a terminal program) makes a
+project; `bz pack my-app` builds it for all three processors and makes
+[one installer](packages.md) of them, `my-app.bzpkg`. There the module is imported
+as `@import("bz")`. It has a window too: `bz.Window.open(title, w, h)`, its
+`next()` for events, and `clear` / `rect` / `text` / `present`.
+
+The rest of this page is about the programs that live in the source tree.
+
 ## Toolchain
 
 The Zig compiler is the one the C runtime already uses: **zig 0.13**,

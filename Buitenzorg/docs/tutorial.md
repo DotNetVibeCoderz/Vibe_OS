@@ -100,8 +100,11 @@ script ts main.ts    # TypeScript (transpiled, then interpreted)
 Two paths. **Fast path — use an SDK template:**
 
 ```powershell
-dotnet run --project sdk\bz -- new console-csharp MyApp
+dotnet run --project sdk\bz -- new console-csharp my-app
+dotnet run --project sdk\bz -- pack my-app      # -> my-app.bzpkg: open it on the device to install
 ```
+
+([Packages](packages.md): every language, installing, removing.)
 
 **Native path — add a ring-3 C# app** to the build (like the suite apps):
 
