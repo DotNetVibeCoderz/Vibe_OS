@@ -846,6 +846,7 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Uji:** boot self-test x86-64 178/178, ARM64 dan RISC-V tanpa kegagalan; Conformance 2617, Framework 1787, 48 app managed.
 - [x] **Bug kernel (lama):** mengukur, menyalin, atau menghapus folder memakai rekursi (±390 byte stack per tingkat); ratusan folder bertingkat buatan sebuah paket bisa menghabiskan stack kernel. Kini `vfs::walk` tanpa rekursi, diuji 200 tingkat di `LONG NAMES OK`.
 - [x] **Disk yang lambat menjawab:** driver virtio, AHCI, dan NVMe menghitung putaran, jadi batasnya tidak tentu (virtio menyerah setelah 8,6 detik di QEMU); kini 30 detik (`arch::cpu::wait_for`), dan disk yang tetap diam ditolak dengan pesan. Diuji dengan disk QEMU yang diperlambat.
+- [x] **`csc` kehabisan memori di CI:** menyalin DLL referensi lewat 24 byte per byte meminta 96 MiB sekaligus. Kini array disalin langsung (RustCLR `b8f9c34`); uji `csc` 28/28, heap 650 → 440 MB, 52 detik di WHPX.
 - [x] **Dari perangkat ke luar (QEMU x86):** HTTPS (sertifikat kedaluwarsa ditolak) dan PostgreSQL 18 dengan dan tanpa TLS.
 - [ ] **Belum:** paling banyak ±119 thread hidup sekaligus per program (lebih dari itu `OutOfMemoryException`); Microsoft.Data.SqlClient belum dicoba; dua program yang menulis satu berkas SQLite bersamaan tidak saling mengunci; pustaka C++ (`libstdc++`) dan pustaka x86-64 dengan stack protector ditolak; pustaka native tanpa jaringan; AES-GCM libsodium di ARM64 (batas paketnya).
 - [ ] **Belum:** semuanya diuji di QEMU, belum di laptop atau Raspberry Pi.

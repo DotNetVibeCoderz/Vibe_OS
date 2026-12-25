@@ -20,6 +20,7 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **`System.Net.Http` and TLS** are there for managed programs: `HttpClient` with HTTPS and HTTP/2, `SslStream`.
 - **A managed program needs far less memory:** the C# benchmark went from 91 to 12.2 MiB, about what native C# takes (11.5 MiB). Memory gets a frame when it is first touched, all managed programs share one copy of the runtime (17 MB, counted once), and RustCLR's heap was rebuilt. The benchmark's time went from 248 to 161 ms ([figures](docs/language-benchmark.md)).
 - **Threads of a managed program** cost about 0.5 MB each instead of 9, and start much faster: 400 of them took 3.7 s on the device and take 0.4 (RustCLR `72af7fc`).
+- **`csc` needs a third less memory** (650 -> 440 MB for its self-test): copying an array no longer goes through 24 bytes an element (RustCLR `b8f9c34`). With the changes above it had begun to run out of memory on projects with packages.
 - **Disks are faster:** IDE disks move data by DMA, writes go many sectors at a time, and the last sectors read stay in memory. The drive is flushed only where the journal's order matters; a power cut at any write is simulated on the PC (`fshost power-cut`).
 - **New for programs:** writing inside a file (`FS_WRITE_AT`), cutting it to a size (`TRUNCATE`) and memory committed on touch (`LAZY`), see [abi.md](docs/abi.md). ABI count 86.
 - **Crash reports** name the library a program stopped in.

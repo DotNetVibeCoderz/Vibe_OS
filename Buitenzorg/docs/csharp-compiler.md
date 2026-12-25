@@ -167,20 +167,20 @@ server.)
 Roslyn is about 9 MB of IL. RustCLR compiles its hot methods to machine code and
 interprets the rest. "First program" is a cold compile of 30 lines, measured on
 2026-12-24 (i7-8650U); "self-test" is the 28 checks with projects, packages,
-generators, targets and a web project, measured on 2026-12-25 on the same PC while
-it had other work to do:
+generators, targets and a web project, measured on 2026-12-25 on the same PC (ARM64
+and RISC-V while it had other work to do):
 
 | Where | First program | Self-test |
 |---|---|---|
-| PC, `rustnet run` | 14 s | 57 s |
-| QEMU x86-64, WHPX (2 CPUs) | 17 s | 88 s |
+| PC, `rustnet run` | 14 s | 48 s |
+| QEMU x86-64, WHPX (2 CPUs) | 17 s | 52 s |
 | QEMU ARM64, TCG (2 CPUs) | 194 s | 840 s |
 | QEMU RISC-V, TCG (2 CPUs) | 263 s | 1364 s |
 
 Later compiles in the same process start warm: a one-class project took 1.6 s under
 WHPX. A web project takes about two minutes on the PC the first time, most of it
 the Razor compiler and the generators being compiled themselves. The self-test ends
-with 650 MB of memory in use, so give the VM 2 GB of RAM.
+with 440 MB of memory in use, so give the VM 2 GB of RAM.
 
 This is why `csc --selftest` is not part of the self-test boot. It has a
 boot of its own instead: a normal boot with `bz.test=csc` (QEMU:

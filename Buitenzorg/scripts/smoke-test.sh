@@ -196,7 +196,7 @@ timeout --foreground 1200 "$qemu" -smp 2 -drive "format=raw,file=$root/dist/csc-
 cpid=$!
 for _ in $(seq 1100); do
   sleep 1
-  grep -qE "MILESTONE: CSC OK|Csc: [0-9]+ checks|could not start" "$csclog" 2>/dev/null && break
+  grep -qE "MILESTONE: CSC OK|Csc: [0-9]+ checks|could not start|\[clr\] PANIC" "$csclog" 2>/dev/null && break
 done
 kill "$cpid" 2>/dev/null || true
 wait "$cpid" 2>/dev/null || true

@@ -204,7 +204,7 @@ $cargs = @('-smp', '2', '-drive', "format=raw,file=$cscImg", '-m', '2048M', '-fw
 $p = Start-Process -FilePath $qemu -ArgumentList $cargs -PassThru
 foreach ($i in 1..1100) {
     Start-Sleep -Seconds 1
-    if ((Test-Path $cscLog) -and (Select-String -Path $cscLog -Pattern "MILESTONE: CSC OK|Csc: \d+ checks|could not start" -Quiet)) { break }
+    if ((Test-Path $cscLog) -and (Select-String -Path $cscLog -Pattern "MILESTONE: CSC OK|Csc: \d+ checks|could not start|\[clr\] PANIC" -Quiet)) { break }
 }
 Start-Sleep -Seconds 1
 Stop-Process -Id $p.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
