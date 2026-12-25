@@ -5,7 +5,8 @@
 //! search starts and kept for ~10 s).
 //!
 //! A hit carries the action the desktop performs: an app's launch name, a
-//! system action (`@theme`), or `open:PATH`, which opens Berkas at that file.
+//! system action (`@theme`), or `open:PATH`, which opens Berkas at that file
+//! (a package file: the installer).
 
 use alloc::format;
 use alloc::string::String;
@@ -58,7 +59,8 @@ const SETTINGS: [(&str, &str, &str); 9] = [
 
 /// Other words people type for an app (English names, what it does), so a
 /// search does not need the app's Indonesian label: (launch name, words).
-const KEYWORDS: [(&str, &str); 48] = [
+const KEYWORDS: [(&str, &str); 49] = [
+    ("mpasang", "install installer setup pasang paket package bzpkg uninstall hapus copot aplikasi"),
     ("mpasar", "store toko pasar marketplace app aplikasi install pasang tema theme wallpaper model game unduh"),
     ("mcalc", "calculator kalkulator hitung math"),
     ("mnotes", "notes notepad editor teks text tulis"),
@@ -182,6 +184,12 @@ fn score(label: &str, extra: &str, q: &str) -> Option<u8> {
 
 /// Results for `query` (case-insensitive), best first: apps, settings, then
 /// folders and files. At most `max`.
+/// A package file by its name (`.bzpkg`, or `.BZP` where names are short).
+pub fn is_package(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.ends_with(".bzpkg") || n.ends_with(".bzp")
+}
+
 pub fn query(query: &str, max: usize) -> Vec<Hit> {
     let q = lower(query.trim());
     if q.is_empty() {
@@ -213,7 +221,8 @@ pub fn query(query: &str, max: usize) -> Vec<Hit> {
             let name = path.rsplit('/').next().unwrap_or(&path);
             if let Some(s) = score(name, "", &q) {
                 let kind = if dir { Kind::Folder } else { Kind::File };
-                ranked.push((2 + !dir as u8, s, Hit { label: String::from(name), detail: path.clone(), kind, action: format!("open:{}", path), icon: String::from("mfiles") }));
+                let icon = String::from(if !dir && is_package(name) { "mpasang" } else { "mfiles" });
+                ranked.push((2 + !dir as u8, s, Hit { label: String::from(name), detail: path.clone(), kind, action: format!("open:{}", path), icon }));
             }
         }
     }

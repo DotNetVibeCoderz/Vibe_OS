@@ -274,7 +274,7 @@ public sealed class StoreApp
     {
         var s = Column();
         s.Children.Add(new Button("Kembali", _ => Back()) { Name = "back" }.WithClass("subtle"));
-        s.Children.Add(new Band(i));
+        s.Children.Add(Art.Band(i));
         var row = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
         void Act(string text, string name, string look, Action run) => row.Children.Add(new Button(text, _ => run()) { Name = name, IsEnabled = !Busy }.WithClass(look));
         string size = i.Size > 0 ? " (" + Packages.SizeText(i.Size) + ")" : "";
@@ -299,8 +299,8 @@ public sealed class StoreApp
             foreach (var p in i.Origin == "bawaan" ? Array.Empty<string>() : i.Permissions)
             {
                 var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                line.Children.Add(new Icon(p is "system" or "devices" ? IconKind.Warning : IconKind.Check, 12) { VerticalAlignment = VerticalAlignment.Center });
-                line.Children.Add(new TextBlock(Item.Explain(p)));
+                line.Children.Add(new Icon(Packages.IsStrong(p) ? IconKind.Warning : IconKind.Check, 12) { VerticalAlignment = VerticalAlignment.Center });
+                line.Children.Add(new TextBlock(Packages.Explain(p)));
                 may.Children.Add(line);
             }
             s.Children.Add(new Border { Child = may }.WithClass("inset"));

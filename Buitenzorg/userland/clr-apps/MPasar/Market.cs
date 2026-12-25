@@ -46,23 +46,6 @@ public sealed class Item
         if (s.StartsWith("unduh:")) { item.State = ItemState.Downloading; int.TryParse(s.Substring(6), out item.Percent); }
         return item;
     }
-
-    /// <summary>What a permission lets an app do, in plain words.</summary>
-    public static string Explain(string permission) => permission switch
-    {
-        "filesystem.read" => "Membaca berkas Anda",
-        "filesystem.write" => "Mengubah dan membuat berkas",
-        "network" => "Memakai jaringan dan internet",
-        "ai.llm" or "ai.vision" or "ai.genai" => "Memakai model AI di perangkat ini",
-        "ai.cloud" => "Memakai layanan AI awan dengan kunci Anda",
-        "camera" => "Memakai kamera",
-        "microphone" => "Merekam lewat mikrofon",
-        "gallery" => "Melihat galeri foto",
-        "audio" => "Memutar suara",
-        "devices" => "Mengakses perangkat keras (GPIO, USB)",
-        "system" => "Menjalankan perintah sistem",
-        _ => permission,
-    };
 }
 
 /// <summary>What an action did: the kernel's words when it did not work.</summary>

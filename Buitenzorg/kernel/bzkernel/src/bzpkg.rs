@@ -9,13 +9,24 @@
 //! manifest: UTF-8 "key=value" lines -- name, version, title, kind,
 //!           category, description, entry (the file `run <name>` starts)
 //! per file: u8 name length, UTF-8 name -- any FAT long name without ','
-//!           (8.3 upper-case only until 2026-12-16) -- or a path of up to 4
-//!           such names separated by '/' (sub-folders, 2026-11-19; 255
-//!           bytes in all), matched without regard to case like FAT,
+//!           (8.3 upper-case only until 2026-12-16) -- or a path of up to 8
+//!           such names separated by '/' (sub-folders, 2026-11-19; 4 of them
+//!           until 2026-12-25; 255 bytes in all), matched without regard to
+//!           case like FAT,
 //!           u32 size,
 //!           32-byte SHA-256 of the data, the data
 //! trailer:  32-byte SHA-256 of every byte before it
 //! ```
+//!
+//! **Native programs** (2026-12-25): one archive serves every processor. A
+//! member under `@x86_64/`, `@aarch64/` or `@riscv64/` is for that one only
+//! and is installed without the prefix (`@aarch64/HALO.ELF` -> `HALO.ELF`);
+//! the others are left out. An archive with nothing for this processor -- its
+//! entry is missing here, or is an ELF for another one -- is refused with the
+//! processors it is for.
+//!
+//! **What an installer shows:** `author=`, `license=`, and `icon=`, the member
+//! that is its picture (a PNG; `icons.rs` draws it in the Start menu).
 //!
 //! **Signatures** (optional, 2026-11-19): a signed archive is the archive
 //! above followed by `"BZSG"`, the signer's 32-byte Ed25519 public key and a
@@ -32,17 +43,31 @@
 //! file that already exists is refused unless it belongs to an older version
 //! of the same package (an upgrade). `/disk/PKGS.CFG` lists installed
 //! packages, one per line: `pkg<TAB>name<TAB>version<TAB>title<TAB>entry
-//! <TAB>FILE,FILE<TAB>category` for packages from files, `reg<TAB>name` for
-//! registry packages installed with `bz install NAME`.
+//! <TAB>FILE,FILE<TAB>category` for packages from files (then granted and
+//! requested permissions, form factors, inputs, kind, icon and author),
+//! `reg<TAB>name` for registry packages installed with `bz install NAME`.
 
-use alloc::{format, string::String, vec, vec::Vec};
+use alloc::{collections::BTreeSet, format, string::String, vec, vec::Vec};
 use sha2::{Digest, Sha256};
 use spin::Mutex;
 
 pub const STATE_FILE: &str = "/disk/PKGS.CFG";
 const MAGIC: &[u8; 4] = b"BZPK";
-const MAX_TOTAL: usize = 32 * 1024 * 1024;
-const MAX_FILES: usize = 64;
+const MAX_TOTAL: usize = 64 * 1024 * 1024;
+const MAX_FILES: usize = 1024;
+const MAX_ICON: usize = 1024 * 1024;
+
+/// The processors a package can bring programs for: the name of its folder
+/// (`@x86_64/`) and the machine number in an ELF header.
+const ARCHES: [(&str, u16); 3] = [("x86_64", 62), ("aarch64", 183), ("riscv64", 243)];
+/// This one.
+pub const ARCH: &str = if cfg!(target_arch = "x86_64") {
+    "x86_64"
+} else if cfg!(target_arch = "aarch64") {
+    "aarch64"
+} else {
+    "riscv64"
+};
 
 #[derive(Clone)]
 pub struct Installed {
@@ -59,9 +84,15 @@ pub struct Installed {
     /// `formFactors=` / `input=` (pkg::form bits, 0 = any).
     pub forms: u8,
     pub inputs: u8,
+    /// `console` programs open in Konsol from the Start menu.
+    pub kind: String,
+    /// Its picture (one of `files`), or empty.
+    pub icon: String,
+    pub author: String,
 }
 
-pub struct Archive {
+/// A checked archive; the files are parts of its bytes.
+pub struct Archive<'a> {
     pub name: String,
     pub version: String,
     pub title: String,
@@ -69,7 +100,16 @@ pub struct Archive {
     pub category: String,
     pub description: String,
     pub entry: String,
-    pub files: Vec<(String, Vec<u8>)>,
+    pub author: String,
+    pub license: String,
+    /// The member that is its picture, or empty.
+    pub icon: String,
+    /// What is installed on this device (`@arch/` prefixes gone).
+    pub files: Vec<(String, &'a [u8])>,
+    /// The processors its programs are for (empty = any).
+    pub arches: Vec<&'static str>,
+    /// Why it cannot run on this one, if so.
+    pub unfit: Option<String>,
     /// `permissions=` of the manifest.
     pub permissions: u32,
     /// `formFactors=` / `input=` of the manifest (0 = any).
@@ -151,7 +191,7 @@ fn save_trust(keys: &[([u8; 32], String)], require: bool) -> Result<(), &'static
 
 /// Parse and verify an archive, signed or not: every hash, and the signature
 /// when there is one.
-pub fn verify(bytes: &[u8]) -> Result<(Archive, Signer), &'static str> {
+pub fn verify(bytes: &[u8]) -> Result<(Archive<'_>, Signer), &'static str> {
     let n = bytes.len();
     if n > SIG_LEN + 44 && &bytes[n - SIG_LEN..n - SIG_LEN + 4] == SIG_MAGIC {
         let body = &bytes[..n - SIG_LEN];
@@ -252,11 +292,11 @@ pub fn valid_file_name(n: &str) -> bool {
     crate::fat::valid_name(n) && !n.contains(',') && !n.contains('\t')
 }
 
-/// A file's place in a package: a name, or up to 4 of them joined by '/'
+/// A file's place in a package: a name, or up to 8 of them joined by '/'
 /// (at most 255 bytes: the archive stores the length in one byte).
 pub fn valid_file_path(n: &str) -> bool {
     let parts: Vec<&str> = n.split('/').collect();
-    n.len() <= 255 && parts.len() <= 4 && parts.iter().all(|p| valid_file_name(p))
+    n.len() <= 255 && parts.len() <= 8 && parts.iter().all(|p| valid_file_name(p))
 }
 
 /// Two member paths name the same file: FAT matches names without regard to
@@ -335,7 +375,7 @@ impl<'a> Reader<'a> {
 }
 
 /// Parse and verify an archive (every hash), without writing anything.
-pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
+pub fn parse(bytes: &[u8]) -> Result<Archive<'_>, &'static str> {
     if bytes.len() < 12 + 32 || &bytes[..4] != MAGIC {
         return Err("bukan berkas .bzpkg (magic BZPK tidak ada)");
     }
@@ -365,14 +405,20 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
         category: String::from("LAINNYA"),
         description: String::new(),
         entry: String::new(),
+        author: String::new(),
+        license: String::new(),
+        icon: String::new(),
         files: Vec::new(),
+        arches: Vec::new(),
+        unfit: None,
         permissions: 0,
         forms: 0,
         inputs: 0,
     };
     for line in manifest.lines() {
         let Some((k, v)) = line.split_once('=') else { continue };
-        let v = String::from(v.trim());
+        // (a tab would end a column of PKGS.CFG)
+        let v = v.trim().replace('\t', " ");
         match k.trim() {
             "name" => a.name = v,
             "version" => a.version = v,
@@ -380,6 +426,9 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
             "kind" => a.kind = v,
             "category" => a.category = v.to_uppercase(),
             "description" => a.description = v,
+            "author" => a.author = v,
+            "license" => a.license = v,
+            "icon" => a.icon = v,
             // spelled as the member it names (below): `entry=hello.elf` of an
             // older archive is its HELLO.ELF
             "entry" => a.entry = v,
@@ -398,11 +447,21 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
     if a.title.is_empty() {
         a.title = a.name.clone();
     }
+    let mut seen = BTreeSet::new();
+    // names of members for other processors: where the entry may be instead
+    let mut elsewhere: Vec<&str> = Vec::new();
     for _ in 0..count {
         let n = r.u8()? as usize;
-        let name = core::str::from_utf8(r.take(n)?).map_err(|_| "nama berkas bukan UTF-8")?;
+        let member = core::str::from_utf8(r.take(n)?).map_err(|_| "nama berkas bukan UTF-8")?;
+        let (arch, name) = match member.strip_prefix('@').and_then(|m| m.split_once('/')) {
+            Some((arch, name)) => match ARCHES.iter().find(|(n, _)| n.eq_ignore_ascii_case(arch)) {
+                Some((n, _)) => (Some(*n), name),
+                None => return Err("prosesor tidak dikenal di dalam arsip (@x86_64/, @aarch64/, @riscv64/)"),
+            },
+            None => (None, member),
+        };
         if !valid_file_path(name) {
-            return Err("nama berkas tidak sah (nama FAT tanpa koma; folder: maks 4 tingkat dipisah /)");
+            return Err("nama berkas tidak sah (nama FAT tanpa koma; folder: maks 8 tingkat dipisah /)");
         }
         let size = r.u32()? as usize;
         let hash: [u8; 32] = r.take(32)?.try_into().unwrap();
@@ -411,21 +470,55 @@ pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
         if got != hash {
             return Err("SHA-256 sebuah berkas tidak cocok");
         }
-        if a.files.iter().any(|(f, _)| same_file(f, name)) {
+        if let Some(arch) = arch {
+            if !a.arches.contains(&arch) {
+                a.arches.push(arch);
+            }
+            if arch != ARCH {
+                elsewhere.push(name);
+                continue;
+            }
+        }
+        if !seen.insert(name.to_lowercase()) {
             return Err("berkas ganda di dalam arsip");
         }
-        a.files.push((String::from(name), data.to_vec()));
+        a.files.push((String::from(name), data));
     }
     if r.p != body.len() {
         return Err("data berlebih setelah berkas terakhir");
     }
     if !a.entry.is_empty() {
         match a.files.iter().find(|(f, _)| same_file(f, &a.entry)) {
-            Some((f, _)) => a.entry = f.clone(),
+            Some((f, data)) => {
+                // an ELF outside the @arch folders says itself what it is for
+                if let Some(arch) = elf_arch(data).filter(|_| a.arches.is_empty()) {
+                    a.arches.push(arch);
+                    if arch != ARCH {
+                        a.unfit = Some(other_processor(&a.arches));
+                    }
+                }
+                a.entry = f.clone();
+            }
+            None if elsewhere.iter().any(|f| same_file(f, &a.entry)) => a.unfit = Some(other_processor(&a.arches)),
             None => return Err("entry tidak ada di dalam arsip"),
         }
     }
+    match a.files.iter().find(|(f, d)| same_file(f, &a.icon) && d.len() <= MAX_ICON) {
+        Some((f, _)) => a.icon = f.clone(),
+        None => a.icon.clear(),
+    }
     Ok(a)
+}
+
+/// The processor an ELF program is for.
+fn elf_arch(data: &[u8]) -> Option<&'static str> {
+    let machine = u16::from_le_bytes([*data.get(18)?, *data.get(19)?]);
+    data.starts_with(b"\x7fELF").then_some(())?;
+    ARCHES.iter().find(|(_, m)| *m == machine).map(|(n, _)| *n)
+}
+
+fn other_processor(arches: &[&str]) -> String {
+    format!("paket ini dibuat untuk prosesor {}, perangkat ini {}", arches.join(", "), ARCH)
 }
 
 // ---- state --------------------------------------------------------------------
@@ -453,6 +546,9 @@ fn with_state<R>(f: impl FnOnce(&mut Vec<Installed>) -> R) -> R {
                         // form factors / inputs (any, for records from before them)
                         forms: rest.get(3).and_then(|v| u8::from_str_radix(v, 16).ok()).unwrap_or(0),
                         inputs: rest.get(4).and_then(|v| u8::from_str_radix(v, 16).ok()).unwrap_or(0),
+                        kind: String::from(rest.get(5).copied().unwrap_or("")),
+                        icon: String::from(rest.get(6).copied().unwrap_or("")),
+                        author: String::from(rest.get(7).copied().unwrap_or("")),
                     }),
                     _ => {}
                 }
@@ -471,7 +567,7 @@ fn save(state: &[Installed]) -> Result<(), &'static str> {
     }
     for p in state {
         text.push_str(&format!(
-            "pkg\t{}\t{}\t{}\t{}\t{}\t{}\t{:x}\t{:x}\t{:x}\t{:x}\n",
+            "pkg\t{}\t{}\t{}\t{}\t{}\t{}\t{:x}\t{:x}\t{:x}\t{:x}\t{}\t{}\t{}\n",
             p.name,
             p.version,
             p.title,
@@ -481,7 +577,10 @@ fn save(state: &[Installed]) -> Result<(), &'static str> {
             p.perms,
             p.requested,
             p.forms,
-            p.inputs
+            p.inputs,
+            p.kind,
+            p.icon,
+            p.author
         ));
     }
     crate::vfs::write(STATE_FILE, text.as_bytes())
@@ -498,7 +597,61 @@ pub fn load() {
     if n + reg.len() > 0 {
         crate::println!("[pkg] {} package(s) from files, {} registry package(s) restored from {}", n, reg.len(), STATE_FILE);
     }
+    refresh_shown();
     crate::repo::restore();
+}
+
+// ---- what the Start menu shows --------------------------------------------------
+
+/// (package, title, opens in Konsol) of every installed app, by title. A copy
+/// of its own: the window manager asks while it draws, and an install keeps
+/// [`STATE`] for as long as it writes files.
+static SHOWN: Mutex<Vec<(&'static str, &'static str, bool)>> = Mutex::new(Vec::new());
+
+/// `s` for ever. The menus hand names around as `&'static str`; each distinct
+/// one is kept once, so installing and removing the same app costs nothing.
+fn keep(s: &str) -> &'static str {
+    static KEPT: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut kept = KEPT.lock();
+    if let Some(k) = kept.get(s) {
+        return k;
+    }
+    let k: &'static str = String::from(s).leak();
+    kept.insert(k);
+    k
+}
+
+/// Packages came or went: the menus' list and the icons again.
+fn refresh_shown() {
+    let apps: Vec<Installed> = installed().into_iter().filter(|p| !p.entry.is_empty() && kind_of(&p.files) == "app").collect();
+    let mut list: Vec<_> = apps.iter().map(|p| (keep(&p.name), keep(&p.title), p.kind == "console" || p.entry.to_ascii_uppercase().ends_with(".SH"))).collect();
+    list.sort_by_key(|(_, title, _)| title.to_lowercase());
+    *SHOWN.lock() = list;
+    let pictures = apps.iter().filter(|p| !p.icon.is_empty());
+    crate::icons::set_apps(pictures.filter_map(|p| Some((p.name.clone(), crate::vfs::read(&format!("/disk/{}", p.icon)).ok()?))).collect());
+    crate::pkg::changed();
+}
+
+/// Put another list in its place and get the one that was there (the window
+/// manager's self-test).
+pub fn swap_shown(list: Vec<(&'static str, &'static str, bool)>) -> Vec<(&'static str, &'static str, bool)> {
+    core::mem::replace(&mut *SHOWN.lock(), list)
+}
+
+/// Installed apps as (launch name, label), for the Start menu, the mobile
+/// launchers and the search.
+pub fn shown() -> Vec<(&'static str, &'static str)> {
+    SHOWN.lock().iter().map(|(n, t, _)| (*n, *t)).collect()
+}
+
+/// The label of installed app `name`.
+pub fn title_of(name: &str) -> Option<&'static str> {
+    SHOWN.lock().iter().find(|(n, _, _)| *n == name).map(|(_, t, _)| *t)
+}
+
+/// An installed program that talks to a terminal: from a menu it opens in Konsol.
+pub fn is_console(name: &str) -> bool {
+    SHOWN.lock().iter().any(|(n, _, console)| *n == name && *console)
 }
 
 /// A registry package was installed / removed with `bz`: remember it.
@@ -532,6 +685,14 @@ pub fn package_of(target: &str) -> Option<(String, u32)> {
     }
     let rel = target.strip_prefix("/disk/")?;
     with_state(|s| s.iter().find(|p| p.files.iter().any(|f| same_file(f, rel))).map(|p| (p.name.clone(), p.perms)))
+}
+
+/// The package whose program `target` starts: its name, or the path of its
+/// entry. That program goes by the package's name in `ps`; by its file's, half
+/// of all scripts would be called `main`.
+pub fn started_by(target: &str) -> Option<String> {
+    let rel = target.strip_prefix("/disk/");
+    with_state(|s| s.iter().find(|p| p.name == target || rel.is_some_and(|r| same_file(&p.entry, r))).map(|p| p.name.clone()))
 }
 
 /// `bz perm [NAME [+id|-id ...]]`: show or change what packages may do.
@@ -590,7 +751,7 @@ pub fn install_file(path: &str) -> Result<(String, String, Option<String>), Stri
     if let Ok((name, _, _)) = &r {
         keep_history(name, &bytes);
         files_changed(&find(name).map(|p| p.files).unwrap_or_default());
-        crate::pkg::changed();
+        refresh_shown();
     }
     r
 }
@@ -628,37 +789,69 @@ pub fn rollback(name: &str) -> Result<(String, String), String> {
     let bytes = crate::vfs::read(&old).map_err(|_| format!("tidak ada versi sebelumnya dari '{}' ({})", name, old))?;
     let (n, v, _) = install_bytes(&bytes)?;
     keep_history(&n, &bytes);
+    refresh_shown();
     Ok((cur.version, v))
+}
+
+/// Why `a` cannot be installed here, if so: asked before anything is written,
+/// and by the installer window before it offers to.
+fn refusal(a: &Archive, signer: &Signer, state: &[Installed]) -> Option<String> {
+    if trust().1 && !matches!(signer, Signer::Trusted(_)) {
+        return Some(format!("{} -- ditolak: tanda tangan terpercaya diwajibkan ('bz trust')", signer.describe()));
+    }
+    if let Some(why) = &a.unfit {
+        return Some(why.clone());
+    }
+    if crate::pkg::find(&a.name).is_some() {
+        return Some(format!("'{}' adalah paket bawaan sistem", a.name));
+    }
+    let before = state.iter().find(|p| p.name == a.name);
+    if before.is_none() && crate::app::is_system_name(&a.name) {
+        return Some(format!("nama '{}' sudah dipakai program sistem", a.name));
+    }
+    let mine: BTreeSet<String> = before.map(|p| p.files.iter().map(|f| f.to_lowercase()).collect()).unwrap_or_default();
+    // owned by another package, protected, or a system file already there
+    for (f, _) in &a.files {
+        if protected(f) {
+            return Some(format!("{} adalah berkas sistem", f));
+        }
+        if let Some(owner) = state.iter().find(|p| p.name != a.name && p.files.iter().any(|x| same_file(x, f))) {
+            return Some(format!("{} milik paket '{}'", f, owner.name));
+        }
+        if !mine.contains(&f.to_lowercase()) && crate::vfs::stat(&format!("/disk/{}", f)).is_ok() {
+            return Some(format!("{} sudah ada di /disk (bukan dari paket ini)", f));
+        }
+    }
+    let need: u64 = a.files.iter().map(|(_, d)| d.len() as u64).sum();
+    match crate::vfs::free_space("/disk") {
+        Ok((free, _)) if free < need => Some(format!("/disk tidak cukup: perlu {} KB, sisa {} KB", need / 1024 + 1, free / 1024)),
+        _ => None,
+    }
 }
 
 fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), String> {
     let (a, signer) = verify(bytes).map_err(String::from)?;
-    if trust().1 && !matches!(signer, Signer::Trusted(_)) {
-        return Err(format!("{} -- ditolak: tanda tangan terpercaya diwajibkan ('bz trust')", signer.describe()));
-    }
-    *LAST_SIGNER.lock() = signer.describe();
-    if crate::pkg::find(&a.name).is_some() {
-        return Err(format!("'{}' adalah paket bawaan sistem", a.name));
-    }
     with_state(|state| {
+        if let Some(why) = refusal(&a, &signer, state) {
+            return Err(why);
+        }
+        *LAST_SIGNER.lock() = signer.describe();
         let previous = state.iter().position(|p| p.name == a.name);
         let old_files: Vec<String> = previous.map(|i| state[i].files.clone()).unwrap_or_default();
-        // owned by another package, protected, or a system file already there
-        for (f, _) in &a.files {
-            if protected(f) {
-                return Err(format!("{} adalah berkas sistem", f));
+        for (i, (f, data)) in a.files.iter().enumerate() {
+            let written = make_parents(f)
+                .and_then(|_| crate::vfs::write(&format!("/disk/{}", f), data).map_err(|e| format!("menulis {}: {}", f, e)));
+            if let Err(e) = written {
+                // a first install that stops half-way leaves nothing behind
+                if previous.is_none() {
+                    let names: Vec<String> = a.files[..=i].iter().map(|(n, _)| n.clone()).collect();
+                    for n in &names {
+                        let _ = crate::vfs::remove(&format!("/disk/{}", n));
+                    }
+                    prune_folders(&names);
+                }
+                return Err(e);
             }
-            if let Some(owner) = state.iter().find(|p| p.name != a.name && p.files.iter().any(|x| same_file(x, f))) {
-                return Err(format!("{} milik paket '{}'", f, owner.name));
-            }
-            let target = format!("/disk/{}", f);
-            if !old_files.iter().any(|x| same_file(x, f)) && crate::vfs::stat(&target).is_ok() {
-                return Err(format!("{} sudah ada di /disk (bukan dari paket ini)", f));
-            }
-        }
-        for (f, data) in &a.files {
-            make_parents(f)?;
-            crate::vfs::write(&format!("/disk/{}", f), data).map_err(|e| format!("menulis {}: {}", f, e))?;
         }
         // files of the old version that the new one no longer has
         let mut gone = Vec::new();
@@ -682,6 +875,9 @@ fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), Strin
             requested: a.permissions,
             forms: a.forms,
             inputs: a.inputs,
+            kind: a.kind.clone(),
+            icon: a.icon.clone(),
+            author: a.author.clone(),
         };
         let upgraded = match previous {
             Some(i) => Some(core::mem::replace(&mut state[i], rec).version),
@@ -741,6 +937,7 @@ pub fn remove(name: &str) -> Result<usize, String> {
     let files = find(name).map(|p| p.files).unwrap_or_default();
     let removed = remove_files(name);
     files_changed(&files);
+    refresh_shown();
     removed
 }
 
@@ -780,11 +977,72 @@ pub fn info_file(path: &str) -> Result<Vec<String>, String> {
         crate::pkg::label(a.inputs, &crate::pkg::form::INPUTS),
         if crate::pkg::fits(a.forms, a.inputs) { "" } else { " -- tidak cocok untuk perangkat ini" }
     ));
-    for (f, d) in &a.files {
+    if !a.author.is_empty() || !a.license.is_empty() {
+        out.push(format!("  oleh {}, lisensi {}", if a.author.is_empty() { "-" } else { &a.author }, if a.license.is_empty() { "-" } else { &a.license }));
+    }
+    out.push(format!("  prosesor: {}", if a.arches.is_empty() { String::from("semua") } else { a.arches.join(", ") }));
+    out.push(format!("  izin yang diminta: {}", crate::perm::names(a.permissions)));
+    const SHOW: usize = 40;
+    for (f, d) in a.files.iter().take(SHOW) {
         out.push(format!("  {:<12} {:>8} B", f, d.len()));
+    }
+    if a.files.len() > SHOW {
+        out.push(format!("  ... dan {} berkas lagi", a.files.len() - SHOW));
     }
     out.push(String::from("  semua SHA-256 cocok"));
     out.push(format!("  {}", signer.describe()));
+    if let Some(why) = with_state(|s| refusal(&a, &signer, s)) {
+        out.push(format!("  tidak bisa dipasang: {}", why));
+    }
+    Ok(out)
+}
+
+/// The same for the installer window (`bz info FILE --raw`): a line
+/// `@p<TAB>key<TAB>value` for each thing known. `icon` is the member as the
+/// archive spells it; `has` = the version installed now; `why` = it cannot be
+/// installed, because.
+pub fn info_raw(path: &str) -> Result<Vec<String>, String> {
+    let bytes = crate::vfs::read(path).map_err(|e| format!("{}: {}", path, e))?;
+    let (a, signer) = verify(&bytes).map_err(String::from)?;
+    let mut out = Vec::new();
+    let mut say = |key: &str, value: &str| {
+        if !value.is_empty() {
+            out.push(format!("@p\t{}\t{}", key, value.replace(['\t', '\n'], " ")));
+        }
+    };
+    say("name", &a.name);
+    say("version", &a.version);
+    say("title", &a.title);
+    say("kind", &a.kind);
+    say("what", kind_of(&a.files.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>()));
+    say("category", &a.category);
+    say("author", &a.author);
+    say("license", &a.license);
+    say("description", &a.description);
+    if a.permissions != 0 {
+        say("permissions", &crate::perm::names(a.permissions).replace(", ", ","));
+    }
+    say("arch", &a.arches.join(", "));
+    say("icon", &a.icon);
+    say("entry", &a.entry);
+    say("files", &format!("{}", a.files.len()));
+    say("size", &format!("{}", a.files.iter().map(|(_, d)| d.len()).sum::<usize>()));
+    if !crate::pkg::fits(a.forms, a.inputs) {
+        say("fits", &format!("{}; {}", crate::pkg::label(a.forms, &crate::pkg::form::NAMES), crate::pkg::label(a.inputs, &crate::pkg::form::INPUTS)));
+    }
+    match &signer {
+        Signer::Unsigned => say("signer", "none"),
+        Signer::Trusted(n) => say("signer", &format!("trusted {}", n)),
+        Signer::Untrusted(k) => say("signer", &format!("unknown {}", hex(&k[..8]))),
+    }
+    if let Some(p) = find(&a.name) {
+        say("has", &p.version);
+        let order = crate::repo::compare_versions(&a.version, &p.version);
+        say("order", if order.is_gt() { "newer" } else if order.is_lt() { "older" } else { "same" });
+    }
+    if let Some(why) = with_state(|s| refusal(&a, &signer, s)) {
+        say("why", &why);
+    }
     Ok(out)
 }
 
@@ -918,12 +1176,13 @@ formFactors=kulkas
     let upgrade_pruned = crate::vfs::stat("/disk/BZTDIR/DATA/LAMA").is_err() && crate::vfs::stat("/disk/BZTDIR/DATA/A.TXT").is_ok();
     let n = remove("bztdir")?;
     let removed = n == 2 && crate::vfs::stat("/disk/BZTDIR").is_err();
-    let bad_path = parse(&build("name=bztbad\nversion=1\n", &[("A/B/C/D/E.TXT", b"x")])).is_err()
+    let bad_path = parse(&build("name=bztbad\nversion=1\n", &[("A/B/C/D/E/F/G/H/I.TXT", b"x")])).is_err()
         && parse(&build("name=bztbad\nversion=1\n", &[("../X.TXT", b"x")])).is_err();
     if !(dir_ok && upgrade_pruned && removed && bad_path) {
         let _ = remove("bztdir");
         return Err(format!("sub-folders: install {} upgrade {} remove {} bad paths {}", dir_ok, upgrade_pruned, removed, bad_path));
     }
+    native_self_test(file)?;
     // signatures: a signed archive installs as untrusted, a changed byte or a
     // changed signature is refused, `require=on` refuses an untrusted signer
     // until its key is trusted (the user's TRUST.CFG is restored afterwards)
@@ -961,4 +1220,58 @@ formFactors=kulkas
         ));
     }
     Ok(String::from("build, verify, install, upgrade 1.0 -> 2.0, corrupted archive refused, file clash refused, remove, Ed25519 signature verified / tampering refused / require=on enforced"))
+}
+
+/// Programs for a processor each, the icon, the menus: one archive with a
+/// program for all three installs this one's; one for another processor only
+/// is refused and says for which; the app is in the Start menu's list with its
+/// picture and gone after the removal; a system program's name is refused.
+fn native_self_test(file: &str) -> Result<(), String> {
+    let elf = |arch: &str| {
+        let mut e = Vec::from(&b"\x7fELF"[..]);
+        e.resize(64, 0);
+        let machine = ARCHES.iter().find(|(n, _)| *n == arch).map_or(0, |(_, m)| *m);
+        e[18..20].copy_from_slice(&machine.to_le_bytes());
+        e.extend_from_slice(arch.as_bytes());
+        e
+    };
+    let (x86, arm, riscv) = (elf("x86_64"), elf("aarch64"), elf("riscv64"));
+    let icon = crate::png::encode(3, 2, &[0xFFFF_0000, 0xFF00_FF00, 0xFF00_00FF, 0x8000_0000, 0xFFFF_FFFF, 0]);
+    let manifest = "name=bztnat\nversion=1\ntitle=Zeta Uji\nkind=console\nauthor=Uji\nentry=APPS/bztnat/bztnat.elf\nicon=APPS/bztnat/icon.png\n";
+    let all = build(manifest, &[
+        ("@x86_64/APPS/bztnat/BZTNAT.ELF", &x86),
+        ("@aarch64/APPS/bztnat/BZTNAT.ELF", &arm),
+        ("@riscv64/APPS/bztnat/BZTNAT.ELF", &riscv),
+        ("APPS/bztnat/icon.png", &icon),
+    ]);
+    crate::vfs::write(file, &all).map_err(|e| format!("write: {}", e))?;
+    let raw = info_raw(file)?.join("\n");
+    install_file(file)?;
+    let mine = crate::vfs::read("/disk/APPS/bztnat/BZTNAT.ELF").is_ok_and(|b| b == elf(ARCH));
+    *STATE.lock() = None; // re-read PKGS.CFG
+    let kept = find("bztnat").is_some_and(|p| p.files.len() == 2 && p.kind == "console" && p.author == "Uji" && !p.icon.is_empty());
+    let listed = title_of("bztnat") == Some("Zeta Uji") && is_console("bztnat") && crate::icons::has_app("bztnat");
+    let found = crate::search::query("zeta uji", 3).first().is_some_and(|h| h.action == "bztnat");
+    let n = remove("bztnat")?;
+    let gone = n == 2 && title_of("bztnat").is_none() && !crate::icons::has_app("bztnat") && crate::vfs::stat("/disk/APPS/bztnat").is_err();
+    let told = raw.contains("@p\ticon\tAPPS/bztnat/icon.png") && raw.contains("@p\tarch\tx86_64, aarch64, riscv64") && !raw.contains("@p\twhy");
+    // one for another processor: by its folder, and by the ELF itself
+    let (other, bytes) = if ARCH == "riscv64" { ("x86_64", &x86) } else { ("riscv64", &riscv) };
+    let folder = format!("@{}/X.ELF", other);
+    let mut refused = true;
+    for member in [folder.as_str(), "X.ELF"] {
+        crate::vfs::write(file, &build("name=bztoth\nversion=1\nentry=X.ELF\n", &[(member, bytes)])).map_err(|e| format!("write: {}", e))?;
+        refused &= install_file(file).err().is_some_and(|e| e.contains(other)) && info_raw(file)?.iter().any(|l| l.starts_with("@p\twhy"));
+    }
+    crate::vfs::write(file, &build("name=mcalc\nversion=1\nentry=X.SH\n", &[("X.SH", b"x")])).map_err(|e| format!("write: {}", e))?;
+    let taken = install_file(file).is_err();
+    // more files than the old limit
+    let names: Vec<String> = (0..200).map(|i| format!("BZTMANY/{}.TXT", i)).collect();
+    let many: Vec<(&str, &[u8])> = names.iter().map(|n| (n.as_str(), b"x".as_slice())).collect();
+    let many = parse(&build("name=bztmany\nversion=1\n", &many)).is_ok_and(|a| a.files.len() == 200);
+    if mine && kept && listed && found && gone && told && refused && taken && many {
+        return Ok(());
+    }
+    let _ = remove("bztnat");
+    Err(format!("native: mine {mine} kept {kept} listed {listed} found {found} gone {gone} told {told} refused {refused} taken {taken} many {many}"))
 }

@@ -747,6 +747,12 @@ public sealed class DataGrid : Control
     public int SelectedIndex { get; private set; } = -1;
     public object? SelectedItem => SelectedIndex >= 0 && SelectedIndex < _items.Count ? _items[SelectedIndex] : null;
     public event Action<DataGrid>? SelectionChanged;
+    /// <summary>A row was clicked twice in a row (a double click or double tap): open <see cref="SelectedItem"/>.</summary>
+    public event Action<DataGrid>? ItemActivated;
+    /// <summary>Two presses on one row this close together (ms) are a double click.</summary>
+    public const int DoubleClickMs = 500;
+    object? _pressed;
+    long _pressedAt;
 
     public DataGrid()
     {
@@ -834,10 +840,22 @@ public sealed class DataGrid : Control
     Control MakeRow(int i)
     {
         var row = new DataGridRow { Grid = this, Item = _items[i], Index = i };
-        row.PointerPressed += (_, e) => { Select(i); Focus(); };
+        row.PointerPressed += (_, e) => Press(i);
         row.OtherButtonPressed += (_, e) => { if (e.Button == PointerButton.Right && SelectedIndex != i) Select(i); };
         row.IsSelected = i == SelectedIndex;
         return row;
+    }
+
+    void Press(int i)
+    {
+        var item = _items[i];
+        bool again = ReferenceEquals(_pressed, item) && Clock.Now - _pressedAt <= DoubleClickMs;
+        if (!again || SelectedIndex != i) Select(i);
+        Focus();
+        // counted from the end of the first press: what SelectionChanged does may take a while
+        _pressed = again ? null : item;
+        _pressedAt = Clock.Now;
+        if (again) ItemActivated?.Invoke(this);
     }
 
     DataGridRow? RowAt(int i) => (_rows.IsVirtual ? _rows.Row(i) : i >= 0 && i < _rows.Children.Count ? _rows.Children[i] : null) as DataGridRow;

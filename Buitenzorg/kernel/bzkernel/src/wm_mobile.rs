@@ -67,7 +67,7 @@ pub(super) fn label_of(name: &str) -> &'static str {
             return a.1;
         }
     }
-    DESKTOP.iter().find(|a| a.0 == name).map(|a| a.1).unwrap_or("")
+    DESKTOP.iter().find(|a| a.0 == name).map(|a| a.1).or_else(|| crate::bzpkg::title_of(name)).unwrap_or("")
 }
 
 /// Every launchable app in Start-menu order (no system @actions, no duplicates).

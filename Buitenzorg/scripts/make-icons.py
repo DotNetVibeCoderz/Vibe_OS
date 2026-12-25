@@ -570,7 +570,26 @@ def mpasar():
     save(img, "mpasar")
 
 
-ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol, mgenai, mpasar]
+def mpasang():
+    # Pemasang: a parcel being set down -- an open box, an arrow into it
+    img = background(0x3E8FB0, 0x123A52)
+    back = shape(lambda d: d.polygon([(220, 520), (512, 420), (804, 520), (512, 630)], fill=255))
+    paint(img, back, 0x8A5B2E, gloss=0.05)
+    arrow = shape(lambda d: (d.rounded_rectangle([452, 130, 572, 430], radius=26, fill=255),
+                             d.polygon([(350, 390), (674, 390), (512, 585)], fill=255)))
+    paint(img, arrow, 0xB7E08C, gloss=0.3)
+    left = shape(lambda d: d.polygon([(220, 520), (512, 630), (512, 890), (220, 770)], fill=255))
+    paint(img, left, 0xD9A566, gloss=0.2)
+    right = shape(lambda d: d.polygon([(804, 520), (512, 630), (512, 890), (804, 770)], fill=255))
+    paint(img, right, 0xC08A4C, gloss=0.15)
+    flap_l = shape(lambda d: d.polygon([(220, 520), (512, 630), (420, 720), (130, 600)], fill=255))
+    paint(img, flap_l, 0xEBC08A, gloss=0.25)
+    flap_r = shape(lambda d: d.polygon([(804, 520), (512, 630), (604, 720), (894, 600)], fill=255))
+    paint(img, flap_r, 0xE0B077, gloss=0.25)
+    save(img, "mpasang")
+
+
+ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol, mgenai, mpasar, mpasang]
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

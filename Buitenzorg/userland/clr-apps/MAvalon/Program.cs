@@ -183,10 +183,11 @@ public static class Program
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Check("slider drives the progress bar", Math.Abs(w.Meter.Value - 75) < 0.01);
 
-        // Transitions (Fluent's pointer-over brushes) settle within a few
-        // frames; after that an idle window must not keep drawing.
+        // Transitions (Fluent's pointer-over brushes) run by the clock, however
+        // fast the frames are; after that an idle window must not keep drawing.
         bool settled = false;
-        for (int k = 0; k < 40 && !settled; k++)
+        long until = Environment.TickCount64 + 3000;
+        for (int k = 0; (k < 40 || Environment.TickCount64 < until) && !settled; k++)
         {
             int f = host.Frames;
             host.Render();

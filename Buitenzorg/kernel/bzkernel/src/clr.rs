@@ -27,11 +27,22 @@ pub fn spawn(dll: &str, args: &str) -> Result<u64, &'static str> {
 
 /// [`spawn`] with the grant the program gets (`perm.rs`).
 pub fn spawn_granted(dll: &str, args: &str, grant: crate::perm::Grant) -> Result<u64, &'static str> {
-    let line = if args.is_empty() { alloc::string::String::from(dll) } else { format!("{} {}", dll, args) };
+    spawn_as(None, dll, args, grant)
+}
+
+/// A word for a managed program's command line: quoted when it holds spaces
+/// (`words_of` in clrhost takes the quotes off).
+pub fn quote(word: &str) -> alloc::string::String {
+    if word.contains(char::is_whitespace) { format!("\"{}\"", word) } else { alloc::string::String::from(word) }
+}
+
+/// [`spawn_granted`] under a name of its own (a package's program).
+pub fn spawn_as(called: Option<&str>, dll: &str, args: &str, grant: crate::perm::Grant) -> Result<u64, &'static str> {
+    let line = if args.is_empty() { quote(dll) } else { format!("{} {}", quote(dll), args) };
     // The process is named after the assembly (`/disk/MCALC.DLL` -> `mcalc`),
     // not the host, so `ps`, the task managers and PROC_LIST tell apps apart.
     let file = dll.rsplit('/').next().unwrap_or(dll);
-    let name = file.split('.').next().unwrap_or(file).to_lowercase();
+    let name = called.map(alloc::string::String::from).unwrap_or_else(|| file.split('.').next().unwrap_or(file).to_lowercase());
     let image = host_image()?;
     crate::app::spawn_image_granted(&name, &image, &line, grant)
 }

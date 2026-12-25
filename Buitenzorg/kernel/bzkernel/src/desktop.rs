@@ -492,17 +492,40 @@ pub fn run() -> ! {
                     input = true;
                     other = true;
                 } else if let Some(path) = app_name.strip_prefix("open:") {
-                    // a search hit: Berkas opens at the file
-                    let args = alloc::format!("--open {}", path);
-                    match app::spawn_with_args("mfiles", &args) {
-                        Ok(pid) => println!("[desktop] opened '{}' in Berkas (pid {})", path, pid),
+                    // a search hit: Berkas opens at the file, Pemasang a package
+                    let package = crate::search::is_package(path);
+                    let path_word = crate::clr::quote(path);
+                    let args = if package { path_word } else { alloc::format!("--open {}", path_word) };
+                    match app::spawn_with_args(if package { "mpasang" } else { "mfiles" }, &args) {
+                        Ok(pid) => println!("[desktop] opened '{}' (pid {})", path, pid),
                         Err(e) => println!("[desktop] open '{}' failed: {}", path, e),
                     }
                     input = true;
                     other = true;
+                } else if let Some((what, name)) = app_name.split_once(':').filter(|(w, _)| matches!(*w, "hapus" | "kelola")) {
+                    // the Start menu's app menu: a package goes through the
+                    // installer (it asks first), a built-in app has its page
+                    // in Settings
+                    let package = crate::bzpkg::find(name).is_some();
+                    let args = match (package, what) {
+                        (true, "hapus") => alloc::format!("--hapus {}", name),
+                        (true, _) => alloc::format!("--app {}", name),
+                        (false, _) => alloc::format!("--page 8 --app {}", name),
+                    };
+                    if let Err(e) = app::spawn_with_args(if package { "mpasang" } else { "msetting" }, &args) {
+                        crate::notify::post("Desktop", &alloc::format!("{} tidak bisa dikelola", name), e);
+                    }
+                    input = true;
+                    other = true;
                 } else {
-                // Start it as its own process; the desktop keeps running.
-                match app::spawn_named(&app_name) {
+                // Start it as its own process; the desktop keeps running. A
+                // program that talks to a terminal gets one.
+                let started = if crate::bzpkg::is_console(&app_name) {
+                    app::spawn_with_args("mkonsol", &alloc::format!("--jalankan {}", app_name))
+                } else {
+                    app::spawn_named(&app_name)
+                };
+                match started {
                     Ok(pid) => println!("[desktop] launched '{}' as pid {}", app_name, pid),
                     Err(e) => {
                         println!("[desktop] launch '{}' failed: {}", app_name, e);

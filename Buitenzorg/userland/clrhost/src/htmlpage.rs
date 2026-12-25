@@ -684,7 +684,10 @@ impl Lay<'_> {
             block = fblock;
             self.frames.pop();
         }
-        self.x = self.left();
+        // after an inline element (</b>, </a>) the line goes on where it was
+        if self.line.is_empty() {
+            self.x = self.left();
+        }
         Some(block)
     }
 
@@ -738,10 +741,12 @@ impl Lay<'_> {
                 last.text.push_str(&text);
                 let joined = last.text.clone();
                 let w = self.tw(st, &joined);
+                // the pen goes to the end of the run as it is drawn: the words'
+                // own widths, rounded one by one, add up to less
                 if let Some(last) = self.line.last_mut() {
                     last.w = w;
+                    self.x = last.x + w;
                 }
-                self.x += width;
                 return;
             }
         }

@@ -253,7 +253,8 @@ impl Wm {
     /// pointer highlighted.
     pub(super) fn draw_ctx_menu(&self, canvas: &mut Canvas, th: &theme::Theme) {
         let Some((x, y)) = self.ctx_menu else { return };
-        let h = ctx_height();
+        let items: &[(&str, &str)] = if self.ctx_app.is_some() { &APP_ITEMS } else { &CTX_ITEMS };
+        let h = ctx_height(items.len());
         blend_rounded(canvas, x + 3, y + 4, CTX_W, h, 10, th.shadow, 100);
         panel(canvas, th, x, y, CTX_W, h, 10);
         if th.glass > 0 {
@@ -261,7 +262,7 @@ impl Wm {
         }
         outline_rounded(canvas, x, y, CTX_W, h, 10, 1, th.win_border);
         let (cx, cy) = self.cursor;
-        for (i, (name, label)) in CTX_ITEMS.iter().enumerate() {
+        for (i, (name, label)) in items.iter().enumerate() {
             let (rx, ry, rw, rh) = ctx_item_rect(x, y, i);
             if hit(cx, cy, (rx, ry, rw, rh)) {
                 fill_rounded(canvas, rx, ry, rw, rh, 6, shift(th.taskbar_bg, 40));
@@ -270,7 +271,7 @@ impl Wm {
                 draw_app_icon(canvas, name, label, rx + 6, ry + (rh - crate::icons::size(false)) / 2, false);
             }
             canvas.draw_text(rx + 34, ry + (rh - 16) / 2, label, th.text, rx + rw);
-            if i == 0 || i == 3 {
+            if i == 0 || (i == 3 && self.ctx_app.is_none()) {
                 canvas.fill_rect(rx + 4, ry + rh - 1, rw - 8, 1, th.win_border);
             }
         }
@@ -339,9 +340,9 @@ impl Wm {
             let style = if sel { gfx::TextStyle::Strong } else { gfx::TextStyle::Body };
             canvas.draw_text_styled(rx + 16, ry + (rh - 16) / 2, cat.name, if sel { text } else { muted }, rx + rw - 22, style);
             // How many apps the category holds.
-            let n = [b'0' + cat_apps(i).len() as u8];
-            let ns = core::str::from_utf8(&n).unwrap();
-            canvas.draw_text_styled(rx + rw - 14, ry + (rh - 16) / 2, ns, muted, rx + rw, gfx::TextStyle::Body);
+            let n = alloc::format!("{}", cat_apps(i).len());
+            let nw = gfx::text_width(&n, gfx::TextStyle::Body);
+            canvas.draw_text_styled(rx + rw - 5 - nw, ry + (rh - 16) / 2, &n, muted, rx + rw, gfx::TextStyle::Body);
         }
         canvas.fill_rect(x + SM_RAIL_W, y + SM_HDR + 10, 1, SM_H - SM_HDR - SM_FTR - 20, line);
 
@@ -354,9 +355,40 @@ impl Wm {
         canvas.draw_text_styled(px, y + SM_HDR + 18, cat.name, text, x + SM_W - 16, gfx::TextStyle::Heading);
         canvas.fill_rect(px + 1, y + SM_HDR + 50, 36, 3, cat.leaf);
 
-        for (j, (name, label)) in cat_apps(self.start_cat).iter().enumerate() {
+        let (cards, page, pages) = self.start_cards();
+        if cards.is_empty() {
+            for (i, (line, ink)) in [
+                ("Belum ada aplikasi yang dipasang.", text),
+                ("Buka Pasar untuk memilih aplikasi,", muted),
+                ("atau buka berkas .bzpkg di Berkas.", muted),
+            ].iter().enumerate() {
+                canvas.draw_text_styled(px, y + SM_HDR + 74 + i as i32 * 22, line, *ink, x + SM_W - 16, gfx::TextStyle::Body);
+            }
+        }
+        // Previous / next page, with where we are between the two buttons.
+        if pages > 1 {
+            for i in 0..2 {
+                let (bx, by, bw, bh) = pager_rect(self.height, i);
+                let can = if i == 0 { page > 0 } else { page + 1 < pages };
+                if can && hit(mx, my, (bx, by, bw, bh)) {
+                    fill_rounded(canvas, bx, by, bw, bh, 7, shift(th.taskbar_bg, 26));
+                }
+                outline_rounded(canvas, bx, by, bw, bh, 7, 1, line);
+                let ink = if can { text } else { line };
+                let (cx, cy, d) = (bx + bw / 2, by + bh / 2, if i == 0 { 1 } else { -1 });
+                for t in 0..2 {
+                    canvas.draw_line(cx + 2 * d + t, cy - 5, cx - 3 * d + t, cy, ink);
+                    canvas.draw_line(cx - 3 * d + t, cy, cx + 2 * d + t, cy + 5, ink);
+                }
+            }
+            let at = alloc::format!("{}/{}", page + 1, pages);
+            let (l, r) = (pager_rect(self.height, 0), pager_rect(self.height, 1));
+            let mid = (l.0 + l.2 + r.0) / 2;
+            canvas.draw_text_styled(mid - gfx::text_width(&at, gfx::TextStyle::Body) / 2, l.1 + 5, &at, muted, r.0, gfx::TextStyle::Body);
+        }
+        for (j, (name, label)) in cards.iter().enumerate() {
             let (cx, cy, cw, ch) = card_rect(self.height, j);
-            let pad = self.pad_card == Some(j);
+            let pad = self.pad_card == Some(page * SM_PAGE + j);
             let hot = hit(mx, my, (cx, cy, cw, ch)) || pad;
             if hot {
                 fill_rounded(canvas, cx, cy, cw, ch, 10, shift(th.taskbar_bg, 24));
@@ -368,7 +400,16 @@ impl Wm {
             }
             let isz = crate::icons::size(true);
             draw_app_icon(canvas, name, label, cx + (cw - isz) / 2, cy + 10, true);
-            let lw = grid_width(label).min(cw - 6);
+            // an installed app may have a long name: cut with dots, not in mid letter
+            let cells = ((cw - 6) / grid_width("m").max(1)).max(3) as usize;
+            let short: alloc::string::String;
+            let label: &str = if label.chars().count() > cells {
+                short = label.chars().take(cells - 2).chain("..".chars()).collect();
+                &short
+            } else {
+                label
+            };
+            let lw = grid_width(label);
             canvas.draw_text(cx + (cw - lw) / 2, cy + 10 + isz + 10, label, if hot { text } else { muted }, cx + cw - 3);
         }
         }

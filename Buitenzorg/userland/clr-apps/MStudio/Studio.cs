@@ -163,6 +163,7 @@ public sealed partial class Studio
         menu.Add(new MenuItem("Jalankan")
             .Add(new MenuItem("Jalankan berkas", _ => Run(), "F5", IconKind.Play))
             .Add(new MenuItem("Debug berkas", _ => Debug(), "F6"))
+            .Add(new MenuItem("Buat paket (.bzpkg)", _ => PackProject(), "F8", IconKind.Save))
             .Add(new MenuItem("Breakpoint di baris ini", _ => ToggleBreakpoint(), "F9"))
             .Add(new MenuItem("Henti berikutnya", _ => NextStop(), "F10"))
             .Add(new MenuItem("Henti sebelumnya", _ => PrevStop(), "F11"))
@@ -200,6 +201,7 @@ public sealed partial class Studio
             case (char)7: GoToLineDialog(); break;        // Ctrl+G
             case (char)2: _split.IsPaneOpen = !_split.IsPaneOpen; break; // Ctrl+B
             case (char)20: ToggleTheme(); break;          // Ctrl+T
+            case Keys.F8: PackProject(); break;
             case Keys.F5: if (LiveDebug && !LiveRunning) ContinueLive(); else Run(); break;
             case Keys.F6: if (LiveDebug) PauseLive(); else Debug(); break;
             case Keys.F9: ToggleBreakpoint(); break;
@@ -468,11 +470,11 @@ public sealed partial class Studio
         string dir = path.Substring(0, slash);
         string build = dir + "/BUILD.TXT";
         if (Files.GetInfo(build) == null)
-            return Files.List(dir).Any(f => f.Name.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) ? "csc " + dir + " --run" : null;
+            return Files.List(dir).Any(f => f.Name.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)) ? "csc " + Programs.Quote(dir) + " --run" : null;
         string how = Files.ReadAllText(build);
-        if (how.Contains("bz build")) return "bz build " + dir + " --run";
+        if (how.Contains("bz build")) return "bz build " + Programs.Quote(dir) + " --run";
         // Roslyn on the device itself (the cs-csc template)
-        if (how.Contains("csc ")) return "csc " + dir + " --run";
+        if (how.Contains("csc ")) return "csc " + Programs.Quote(dir) + " --run";
         return null;
     }
 
@@ -512,6 +514,11 @@ public sealed partial class Studio
             UpdateStatus();
             return started;
         }
+        if (cmd.StartsWith("csc "))
+        {
+            Work(cmd, null);
+            return new ShellResult(true, "");
+        }
         Log("$ " + cmd);
         long t0 = Clock.Now;
         var r = Shell.Run(cmd);
@@ -523,6 +530,68 @@ public sealed partial class Studio
         if (Problems.Count > 0) Bottom.SelectedIndex = 1;
         UpdateStatus();
         return r;
+    }
+
+    bool _working;
+
+    /// <summary>A command that takes a while (the compiler, the packer): next to
+    /// the window, its lines in Keluaran as they come, its errors in Masalah.</summary>
+    void Work(string cmd, Action<bool>? then)
+    {
+        if (_working) { Log("Tunggu: perintah sebelumnya belum selesai."); return; }
+        _working = true;
+        Problems.Clear();
+        MarkProblems();
+        Bottom.SelectedIndex = 0;
+        Log("$ " + cmd);
+        string file = Current?.Path ?? "";
+        long t0 = Clock.Now;
+        void Line(string l) { Log(l); ParseProblem(file, l); }
+        void Done(bool ok)
+        {
+            _working = false;
+            MarkProblems();
+            Log((ok && Problems.Count == 0 ? "selesai" : "selesai dengan masalah (" + Math.Max(1, Problems.Count) + ")") + " dalam " + (Clock.Now - t0) + " ms");
+            if (Problems.Count > 0) Bottom.SelectedIndex = 1;
+            UpdateStatus();
+            then?.Invoke(ok && Problems.Count == 0);
+        }
+        if (_notes == null) { Done(Shell.RunToEnd(cmd, Line)); return; }
+        new System.Threading.Thread(() =>
+        {
+            bool ok;
+            try { ok = Shell.RunToEnd(cmd, l => Dispatcher.Post(() => Line(l))); }
+            catch (Exception e) { ok = false; Dispatcher.Post(() => Line("error: " + e.Message)); }
+            Dispatcher.Post(() => Done(ok));
+        }) { IsBackground = true }.Start();
+    }
+
+    /// <summary>The project the open file belongs to: the folder with app.manifest above it, else its own.</summary>
+    public string ProjectFolder()
+    {
+        if (Current == null) return "";
+        string own = Current.Path.Substring(0, Math.Max(0, Current.Path.LastIndexOf('/')));
+        for (string d = own; d.StartsWith(Folder) && d.Length > Folder.Length; d = d.Substring(0, d.LastIndexOf('/')))
+            if (Files.GetInfo(d + "/app.manifest") != null) return d;
+        return own;
+    }
+
+    /// <summary>F8: make an installer of the project (`bz pack`), then offer to open it.</summary>
+    public void PackProject()
+    {
+        string dir = ProjectFolder();
+        if (dir.Length == 0) { Log("Buka satu berkas dari proyek yang akan dipaketkan."); return; }
+        SaveAll();
+        Work("bz pack " + Programs.Quote(dir), ok =>
+        {
+            string made = Output.FindLast(l => l.StartsWith("paket: "))?.Substring(7) ?? "";
+            if (!ok || made.Length == 0) return;
+            OpenFolder(Folder);
+            var body = new StackPanel { Spacing = 8 };
+            body.Children.Add(new TextBlock(made) { TextWrapping = TextWrapping.Wrap }.WithClass("strong"));
+            body.Children.Add(new TextBlock("Salin berkas ini ke perangkat Buitenzorg lain, lalu buka untuk memasangnya.") { TextWrapping = TextWrapping.Wrap }.WithClass("muted"));
+            Dialog.Show(W, "Paket sudah jadi", body, "Pasang di sini", "Tutup", yes => { if (yes && _notes != null) Programs.Start("mpasang", Programs.Quote(made)); });
+        });
     }
 
     /// <summary>"error: parse: baris N: ..." (script interpreter) or "sh: FILE: ..." lines.</summary>
@@ -658,6 +727,16 @@ public sealed partial class Studio
         st.W.SimulateKeys(Keys.F9.ToString());
         c.That(st.Current.Breakpoints.Count == 0 && ed.ExecLine == 0, "F9 again cleared it");
 
+        // an installer (F8): really made on the device
+        st.W.SimulateKeys(Keys.F8.ToString());
+        c.That(string.Join("\n", st.Output).Contains("$ bz pack " + st.ProjectFolder()), "F8 packs the project's folder");
+        if (Shell.IsAvailable)
+        {
+            string made = st.Output.FindLast(l => l.StartsWith("paket: ")) ?? "";
+            c.That(made.EndsWith(".bzpkg") && st.W.Popups.Count == 1 && PackageFile.Read(made.Substring(7)) is { CanInstall: true }, "the package can be installed (" + made + ")");
+            st.W.SimulateKeys(Keys.Escape.ToString());
+            if (made.Length > 7) Files.Delete(made.Substring(7));
+        }
         // run (F5): real output on the device, the simulation elsewhere
         st.W.SimulateKeys(Keys.F5.ToString());
         string all = string.Join("\n", st.Output);

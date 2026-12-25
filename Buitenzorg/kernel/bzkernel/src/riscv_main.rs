@@ -53,6 +53,7 @@ mod journal;
 mod framebuffer;
 mod gfx;
 mod icons;
+mod png;
 mod font;
 mod ipc;
 mod keyboard;

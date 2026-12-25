@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -5,7 +9,7 @@ namespace Buitenzorg.Runtime.Apps;
 
 /// <summary>
 /// Unified app manifest (requirements.md §11): one model for all four app
-/// variants (console/desktop/web/widget) and all languages (C#/JS/TS/Python).
+/// variants (console/desktop/web/widget) and all languages (C#, JS, TS, Python, C, Zig, Rust).
 /// </summary>
 public sealed class AppManifest
 {
@@ -19,9 +23,14 @@ public sealed class AppManifest
     [JsonPropertyName("type")]
     public string Type { get; set; } = "console";
 
-    /// <summary>csharp | js | ts | python</summary>
+    /// <summary>csharp | js | ts | python | c | zig | rust</summary>
     [JsonPropertyName("language")]
     public string Language { get; set; } = "csharp";
+
+    /// <summary>The file that starts, e.g. main.js or MYAPP.DLL; empty = found by `bz pack`.</summary>
+    [JsonPropertyName("entry")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public string? Entry { get; set; }
 
     [JsonPropertyName("version")]
     public string Version { get; set; } = "0.1.0";
@@ -59,7 +68,7 @@ public sealed class AppManifest
     /// <summary>theme and wallpaper are packages without a program: THEMES/X.THM, WALLS/X.BMP.</summary>
     public static readonly string[] ValidTypes = ["console", "desktop", "web", "widget", "game", "theme", "wallpaper"];
     /// <summary>The long names mean the short ones.</summary>
-    public static readonly string[] ValidLanguages = ["csharp", "js", "javascript", "ts", "typescript", "python"];
+    public static readonly string[] ValidLanguages = ["csharp", "js", "javascript", "ts", "typescript", "python", "c", "zig", "rust"];
 
     /// <summary>Known permission ids (§11); grows with the platform.</summary>
     public static readonly string[] KnownPermissions =

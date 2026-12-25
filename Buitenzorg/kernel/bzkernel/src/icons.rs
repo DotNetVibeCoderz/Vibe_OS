@@ -10,6 +10,9 @@
 //! ship one as `ICONS/NAME.BIN`). Selecting one (`icons NAME`, the ICON_PACK
 //! setting) lays it over the built-in pack: an app the pack has an icon for
 //! uses it, the others keep theirs. A pack must use the built-in sizes.
+//!
+//! **Installed packages** bring their own (`icon=` in the manifest, a PNG):
+//! [`set_apps`], called when one comes or goes (`bzpkg::refresh_shown`).
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -31,6 +34,16 @@ struct Pack {
 }
 
 static PACK: Once<Pack> = Once::new();
+
+/// The icon of an installed package: its own `icon.png`, cut to the shape and
+/// sizes of the built-in ones.
+struct AppIcon {
+    name: String,
+    big: Vec<u32>,
+    small: Vec<u32>,
+}
+
+static APPS: Mutex<Vec<AppIcon>> = Mutex::new(Vec::new());
 /// The selected icon pack (name, icons) laid over [`PACK`].
 static OVERLAY: Mutex<Option<(String, Pack)>> = Mutex::new(None);
 /// Bumped whenever the overlay changes (frame caches key on it).
@@ -71,6 +84,28 @@ pub fn load() -> usize {
         Some(pack) => PACK.call_once(|| pack).icons.len(),
         None => 0,
     }
+}
+
+/// The icons of the installed packages, as (package, PNG); the ones from
+/// before are forgotten. Returns how many could be read.
+pub fn set_apps(pictures: Vec<(String, Vec<u8>)>) -> usize {
+    let (big, small) = (size(true) as usize, size(false) as usize);
+    let icons: Vec<AppIcon> = pictures
+        .into_iter()
+        .filter_map(|(name, bytes)| {
+            let p = crate::png::decode(&bytes)?;
+            Some(AppIcon { name, big: crate::png::icon(&p, big), small: crate::png::icon(&p, small) })
+        })
+        .collect();
+    let n = icons.len();
+    *APPS.lock() = icons;
+    GENERATION.fetch_add(1, Ordering::Relaxed);
+    n
+}
+
+/// Whether installed package `name` has an icon of its own.
+pub fn has_app(name: &str) -> bool {
+    APPS.lock().iter().any(|i| i.name == name)
 }
 
 /// Whether the icon pack has been loaded (a frame-cache input).
@@ -161,16 +196,25 @@ pub fn draw(canvas: &mut Canvas, name: &str, x: i32, y: i32, big: bool) -> bool 
             }
         }
     }
-    let Some(pack) = PACK.get() else { return false };
-    let Some(icon) = pack.icons.iter().find(matches) else {
-        return false;
-    };
-    blit(canvas, pack, icon, x, y, big);
+    if let Some(pack) = PACK.get() {
+        if let Some(icon) = pack.icons.iter().find(matches) {
+            blit(canvas, pack, icon, x, y, big);
+            return true;
+        }
+    }
+    let Some(apps) = APPS.try_lock() else { return false };
+    let Some(icon) = apps.iter().find(|i| i.name == name) else { return false };
+    let px = if big { &icon.big } else { &icon.small };
+    pixels(canvas, px, px.len().isqrt(), x, y);
     true
 }
 
 fn blit(canvas: &mut Canvas, pack: &Pack, icon: &Icon, x: i32, y: i32, big: bool) {
     let (px, n) = if big { (&icon.big, pack.big) } else { (&icon.small, pack.small) };
+    pixels(canvas, px, n, x, y);
+}
+
+fn pixels(canvas: &mut Canvas, px: &[u32], n: usize, x: i32, y: i32) {
     for row in 0..n {
         for col in 0..n {
             let argb = px[row * n + col];

@@ -37,6 +37,7 @@ public static class Folder
         new AppInfo("mbuah", "Panen Buah 3D", "Tangkap buah yang jatuh, hindari batu", IconKind.Leaf, 0xE0352B),
         new AppInfo("mweb", "Peramban", "Jelajahi web: HTTP dan HTTPS", IconKind.Search, 0x5FA8D3),
         new AppInfo("mpasar", "Pasar", "Pasang aplikasi, permainan, tema, wallpaper, model AI", IconKind.Leaf, 0x129E6E),
+        new AppInfo("mpasang", "Pemasang", "Pasang dan hapus aplikasi dari paket .bzpkg", IconKind.Plus, 0x3E8FB0),
         new AppInfo("munduh", "Unduhan", "Unduh berkas, jeda dan lanjutkan", IconKind.Save, 0x5FA8D3),
         new AppInfo("mkonsol", "Konsol", "Terminal: tab, warna, salin/tempel, job", IconKind.Menu, 0x7CC4A4),
         new AppInfo("mlabirin", "Labirin Kebun", "Labirin 3D: kumpulkan bunga emas", IconKind.Leaf, 0x7CC4A4),
@@ -300,6 +301,7 @@ public static class Folder
         Report(MObrol.ObrolApp.SelfTest()); // IRC over TCP_OP against a local server thread
         Report(MXaml.XamlApp.SelfTest()); // Buitenzorg.UI XAML loader: markup -> controls, bindings, styles, events
         Report(MGpu.GpuApp.SelfTest()); // Buitenzorg.GPU: render passes over GFX3D, compute passes over COMPUTE_OP
+        Report(MPasang.InstallerApp.SelfTest()); // packages made here: opened, installed, updated, refused, removed through the window
         Report(MAsisten.AsistenApp.SelfTest()); // Buitenzorg.AI: the local LLM (streamed = whole), Sobel / histogram
         Report(MGenAI.GalleryApp.SelfTest(false)); // Buitenzorg.AI clients: local image / chat / music, JSON, the vault (no network)
         if (all)

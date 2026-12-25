@@ -115,6 +115,11 @@ pub fn in_cage(id: u32) -> Vec<u64> {
     APPS.lock().iter().filter(|a| a.grant.cage.as_ref().is_some_and(|c| c.id == id)).map(|a| a.pid).collect()
 }
 
+/// The running programs of installed package `name`.
+pub fn of_package(name: &str) -> Vec<u64> {
+    APPS.lock().iter().filter(|a| a.grant.pkg == name).map(|a| a.pid).collect()
+}
+
 /// Program `pid`'s grant (everything for a pid with no record: the kernel).
 pub fn grant(pid: u64) -> crate::perm::Grant {
     APPS.lock().iter().find(|a| a.pid == pid).map(|a| a.grant.clone()).unwrap_or_else(crate::perm::Grant::system)

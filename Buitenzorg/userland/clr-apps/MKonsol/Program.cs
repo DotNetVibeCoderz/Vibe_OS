@@ -10,6 +10,9 @@
 // behind SHELL_RUN is shared. A command runs on a background thread; it cannot
 // be interrupted (the shell runs it to the end) -- programs started with `run`
 // keep running on their own and are listed by `jobs`.
+//
+// `mkonsol --jalankan NAME` is how the Start menu opens an installed console
+// program: it runs in the first tab, what it prints appears as it comes.
 
 using System.Text;
 using System.Threading;
@@ -486,13 +489,56 @@ public sealed class KonsolApp
         if (Builtin(t, line)) return;
         string wrapped = "cd \"" + t.Cwd + "\"; " + line + "; echo \"@@ $? $PWD\"";
         t.Busy = true;
-        if (Synchronous) { Finish(t, Runner(wrapped)); return; }
+        if (Synchronous) { Finish(t, Runner(wrapped), line); return; }
         new Thread(() =>
         {
             ShellResult r;
             try { r = Runner(wrapped); } catch (Exception e) { r = new ShellResult(false, "konsol: " + e.Message + "\n"); }
-            Dispatcher.Post(() => { Finish(t, r); View.InvalidateVisual(); });
+            Dispatcher.Post(() => { Finish(t, r, line); View.InvalidateVisual(); });
         }).Start();
+    }
+
+    /// <summary>Tests: what reads a program's output (`logs PID --since N`).</summary>
+    public Func<string, ShellResult> Log = Shell.Run;
+
+    /// <summary>Start an installed console program in this tab and show what it prints until it ends.</summary>
+    public void RunApp(string name)
+    {
+        var t = Current;
+        long pid;
+        try { pid = Programs.Start(name); }
+        catch (Exception)
+        {
+            // a package whose entry is a shell script: a line of the shell
+            t.Input = name;
+            Submit();
+            return;
+        }
+        Print(PromptText() + name, KonsolView.PromptColor);
+        t.Jobs.Add(new Job { Number = t.NextJob++, Pid = pid, Command = name });
+        t.Busy = true;
+        if (Synchronous) { Follow(t, pid, a => a()); return; }
+        new Thread(() => Follow(t, pid, a => Dispatcher.Post(() => { a(); View.InvalidateVisual(); }))) { IsBackground = true }.Start();
+    }
+
+    void Follow(Tab t, long pid, Action<Action> post)
+    {
+        long code = Programs.Follow(pid, l => post(() => PrintTo(t, l)), Log);
+        post(() =>
+        {
+            PrintTo(t, code == 0 ? "[selesai]" : "[berhenti, status " + code + "]", code == 0 ? 0x8A968E : KonsolView.ErrorColor);
+            t.LastStatus = code == 0 ? 0 : 1;
+            t.Busy = false;
+        });
+    }
+
+    void PrintTo(Tab t, string text, int color = -1)
+    {
+        int back = CurrentIndex, at = Tabs.IndexOf(t);
+        if (at < 0) return; // its tab was closed
+        CurrentIndex = at;
+        Print(text, color);
+        CurrentIndex = back;
     }
 
     /// <summary>Konsol's own commands: clear, exit, jobs, kill %N.</summary>
@@ -521,7 +567,7 @@ public sealed class KonsolApp
     }
 
     /// <summary>A finished command: its output, its status, the tab's new folder.</summary>
-    public void Finish(Tab t, ShellResult r)
+    public void Finish(Tab t, ShellResult r, string line = "")
     {
         t.Busy = false;
         var lines = new List<string>(r.Lines);
@@ -540,16 +586,22 @@ public sealed class KonsolApp
         var prev = Current;
         int idx = Tabs.IndexOf(t);
         if (idx >= 0) CurrentIndex = idx;
+        long follow = 0;
         foreach (var l in lines)
         {
-            Print(l);
+            bool tool = l.StartsWith("app 'mcsc' ") || l.StartsWith("app 'mpasang' ") && line.Contains("pack");
+            if (tool) follow = Programs.PidIn(l); else Print(l);
             // `run X`: a job of this tab
-            int p = l.IndexOf("(pid ");
-            if (p >= 0 && l.EndsWith(")") && long.TryParse(l.Substring(p + 5, l.Length - p - 6), out long pid))
-                t.Jobs.Add(new Job { Number = t.NextJob++, Pid = pid, Command = l });
+            if (Programs.PidIn(l) is > 0 and var pid) t.Jobs.Add(new Job { Number = t.NextJob++, Pid = pid, Command = l });
         }
         if (status != 0) Print("[status " + status + "]", KonsolView.ErrorColor);
         t.LastStatus = status;
+        // the compiler and the packer are commands, not apps: their lines belong here
+        if (follow > 0 && !Synchronous)
+        {
+            t.Busy = true;
+            new Thread(() => Follow(t, follow, a => Dispatcher.Post(() => { a(); View.InvalidateVisual(); }))) { IsBackground = true }.Start();
+        }
         int back = Tabs.IndexOf(prev);
         if (back >= 0) CurrentIndex = back;
     }
@@ -635,6 +687,13 @@ public sealed class KonsolApp
         app.W.SimulateKeys("jobs\n");
         c.That(app.Current.Jobs.Count == 1 && app.Current.Jobs[0].Pid == 4242 && All().Contains("[1] pid 4242"), "jobs lists programs started with run");
 
+        // an installed program followed to its end
+        int calls = 0;
+        app.Log = _ => new ShellResult(true, calls++ == 0 ? "@next 5 running\nsatu\n" : "@next 9 exit 0x0\ndua\n");
+        app.Current.Busy = true;
+        app.Follow(app.Current, 4243, a => a());
+        c.That(All().Contains("satu\ndua\n[selesai]") && !app.Current.Busy, "a console program's output as it comes, and its end");
+
         // font size, scrollback, clear
         int lh = Fonts.LineHeight(0);
         app.W.SimulateKeys(Keys.F2.ToString());
@@ -670,7 +729,8 @@ public static class Program
             Console.WriteLine(c.ToString());
             return c.Ok ? 0 : 1;
         }
-        var (w, _) = KonsolApp.Build();
+        var (w, konsol) = KonsolApp.Build();
+        if (args.Length > 1 && args[0] == "--jalankan") konsol.RunApp(args[1]);
         app.Run(w);
         return 0;
     }

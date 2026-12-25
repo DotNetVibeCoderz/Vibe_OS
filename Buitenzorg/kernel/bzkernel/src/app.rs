@@ -208,13 +208,24 @@ pub fn reap_closed_windows() {
     }
 }
 
+/// Is it a machine-code program? (Those get their arguments as they are; the
+/// managed host knows quoted words.)
+pub fn is_native(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(".elf") || app_file(name).is_some()
+}
+
 /// The 8.3 ELF a name starts: a built-in app, or the entry of a package
 /// installed from a `.bzpkg` file.
 fn app_file(name: &str) -> Option<alloc::string::String> {
+    // an installed package first: its name is its own (`bzpkg` refuses one a
+    // system program answers to)
+    if let Some(entry) = crate::bzpkg::entry_for(name) {
+        return Some(entry).filter(|e| e.to_ascii_uppercase().ends_with(".ELF"));
+    }
     if let Some(f) = builtin_app_file(name) {
         return Some(alloc::string::String::from(f));
     }
-    crate::bzpkg::entry_for(name).filter(|e| e.to_ascii_uppercase().ends_with(".ELF"))
+    None
 }
 
 /// Read a named app's ELF from `/disk`.
@@ -505,16 +516,21 @@ pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Resu
     // A managed (.NET) app: `x.dll`, or a name with no native ELF whose
     // /disk/<NAME>.DLL exists. It runs in the RustCLR host, CLRHOST.ELF.
     // a UI script (/path/APP.JS|TS|PY): the script host in CLRHOST.ELF
+    let called = pkg.as_ref().and_then(|_| crate::bzpkg::started_by(target));
     if let Some(script) = crate::clr::script_for(target) {
-        return crate::clr::spawn_granted(&script, args, grant);
+        return crate::clr::spawn_as(called.as_deref(), &script, args, grant);
     }
     if app_file(target).is_none() {
         // a package whose entry is a managed app or a UI script
         if let Some(entry) = crate::bzpkg::entry_for(target).filter(|e| e.to_ascii_uppercase().ends_with(".DLL") || crate::clr::script_for(&alloc::format!("/{}", e)).is_some()) {
-            return crate::clr::spawn_granted(&alloc::format!("/disk/{}", entry), args, grant);
+            return crate::clr::spawn_as(called.as_deref(), &alloc::format!("/disk/{}", entry), args, grant);
+        }
+        // a package of pages: the browser shows its first one
+        if let Some(page) = crate::bzpkg::entry_for(target).filter(|e| is_page(e)) {
+            return crate::clr::spawn_as(called.as_deref(), "/disk/MWEB.DLL", &crate::clr::quote(&alloc::format!("/disk/{}", page)), grant);
         }
         if let Some(dll) = crate::clr::dll_for(target) {
-            return crate::clr::spawn_granted(&dll, args, grant);
+            return crate::clr::spawn_as(called.as_deref(), &dll, args, grant);
         }
     }
     let (name, bytes) = if target.starts_with('/') {
@@ -526,7 +542,7 @@ pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Resu
             // 16 MB: the copy every managed program starts from will do.
             return spawn_image_granted(&name.to_lowercase(), &crate::clr::host_image()?, args, grant);
         }
-        (alloc::string::String::from(name).to_lowercase(), vfs::read(&file).map_err(|_| "file not found")?)
+        (called.unwrap_or_else(|| name.to_lowercase()), vfs::read(&file).map_err(|_| "file not found")?)
     } else {
         (alloc::string::String::from(target), read_app(target)?)
     };
@@ -590,6 +606,18 @@ fn builtin_app_file(name: &str) -> Option<&'static str> {
     }
 }
 
+fn is_page(file: &str) -> bool {
+    let f = file.to_ascii_lowercase();
+    f.ends_with(".htm") || f.ends_with(".html")
+}
+
+/// A name the system's own programs answer to: no package may take it.
+pub fn is_system_name(name: &str) -> bool {
+    crate::wm::is_built_in(name)
+        || crate::pkg::SYSTEM.contains(&name)
+        || builtin_app_file(name).is_some_and(|f| vfs::stat(&alloc::format!("/disk/{}", f)).is_ok())
+}
+
 /// True if `name` is a launchable app.
 pub fn is_app(name: &str) -> bool {
     // an ELF by absolute path (`run /disk/MYAPP.ELF`): spawn_with_args takes one
@@ -597,5 +625,5 @@ pub fn is_app(name: &str) -> bool {
         || app_file(name).is_some()
         || crate::clr::dll_for(name).is_some()
         || crate::clr::script_for(name).is_some()
-        || crate::bzpkg::entry_for(name).is_some_and(|e| e.to_ascii_uppercase().ends_with(".DLL") || crate::clr::script_for(&alloc::format!("/{}", e)).is_some())
+        || crate::bzpkg::entry_for(name).is_some_and(|e| is_page(&e) || e.to_ascii_uppercase().ends_with(".DLL") || crate::clr::script_for(&alloc::format!("/{}", e)).is_some())
 }

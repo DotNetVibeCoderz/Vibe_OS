@@ -2136,7 +2136,9 @@ fn run_cmd(arg: Option<&str>, app_args: &[&str]) -> (Vec<String>, Effect) {
     }
     // Start it as its own process: the desktop and shell stay responsive while
     // it runs, and several apps can run side by side.
-    match app::spawn_with_args(name, &app_args.join(" ")) {
+    // words with spaces in them (`"/disk/Proyek Saya"`) stay whole
+    let line = if app::is_native(name) { app_args.join(" ") } else { app_args.iter().map(|a| crate::clr::quote(a)).collect::<Vec<_>>().join(" ") };
+    match app::spawn_with_args(name, &line) {
         Ok(pid) => {
             crate::terminal::spawned(pid); // a job of the terminal tab that ran this
             (vec![format!("app '{}' berjalan (pid {})", name, pid)], Effect::Redraw)
@@ -3164,9 +3166,20 @@ fn bz_cmd(args: &[&str]) -> (Vec<String>, Effect) {
             (crate::rbuild::command(&a), Effect::Redraw)
         }
         Some("install") | Some("add") => (pkg_install(args.get(1).copied()), Effect::None),
+        // `bz pack FOLDER [-o FILE] [--name N] [--title T]`: Pemasang makes
+        // the package (MPasang/ProjectPacker.cs)
+        Some("pack") | Some("paket") => {
+            let mut owned = vec![String::from("--pack")];
+            for (i, a) in args[1..].iter().enumerate() {
+                let is_path = !a.starts_with('-') && (i == 0 || !args[i].starts_with('-') || args[i] == "-o");
+                owned.push(if is_path { resolve(Some(a)) } else { String::from(*a) });
+            }
+            let refs: Vec<&str> = owned.iter().map(|s| s.as_str()).collect();
+            run_cmd(Some("mpasang"), &refs)
+        }
         Some("remove") | Some("uninstall") => (pkg_remove(&args[1..]), Effect::Redraw),
         Some("apps") | Some("aplikasi") => (apps_cmd(&args[1..]), Effect::None),
-        Some("info") => (pkg_info(args.get(1).copied()), Effect::None),
+        Some("info") => (pkg_info(args.get(1).copied(), args.get(2) == Some(&"--raw")), Effect::None),
         Some("run") => run_cmd(args.get(1).copied(), &args[args.len().min(2)..]),
         Some("model") => model_cmd(&args[1..]),
         Some("power") => power_cmd(&args[1..]),
@@ -3208,12 +3221,15 @@ fn pkg_list(filter: Option<&str>) -> Vec<String> {
 
 /// A package-file argument: a path, or a name with a .BZP/.BZPKG extension.
 fn is_package_file(arg: &str) -> bool {
-    let u = arg.to_ascii_uppercase();
-    arg.contains('/') || u.ends_with(".BZP") || u.ends_with(".BZPKG")
+    arg.contains('/') || crate::search::is_package(arg)
 }
 
-fn pkg_info(arg: Option<&str>) -> Vec<String> {
+fn pkg_info(arg: Option<&str>, raw: bool) -> Vec<String> {
     match arg {
+        Some(a) if raw => match crate::bzpkg::info_raw(&resolve(Some(a))) {
+            Ok(lines) => lines,
+            Err(e) => vec![format!("@error\t{}", e)],
+        },
         Some(a) if is_package_file(a) => match crate::bzpkg::info_file(&resolve(Some(a))) {
             Ok(lines) => lines,
             Err(e) => vec![format!("bz info: {}", e)],
@@ -3297,10 +3313,12 @@ fn apps_cmd(args: &[&str]) -> Vec<String> {
         return raw;
     }
     let mut out = vec![String::from("aplikasi terpasang (nama, ukuran, data, tanda: s sistem, p bawaan, f dari berkas, r berjalan):")];
-    for l in raw {
+    let wide = |at: usize, least: usize| raw.iter().filter_map(|l| l.split('\t').nth(at)).map(|s| s.chars().count()).fold(least, usize::max);
+    let (name, title) = (wide(1, 12), wide(2, 28).min(40));
+    for l in &raw {
         let f: Vec<&str> = l.split('\t').collect();
         if f.len() >= 9 {
-            out.push(format!("  {:<12} {:<28} {:>9} B  data {:>8} B  [{}]", f[1], f[2], f[5], f[8], f[7]));
+            out.push(format!("  {:<name$} {:<title$} {:>9} B  data {:>8} B  [{}]", f[1], f[2], f[5], f[8], f[7]));
         }
     }
     out

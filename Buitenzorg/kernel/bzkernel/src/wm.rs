@@ -65,7 +65,7 @@ struct Category {
     apps: &'static [(&'static str, &'static str)],
 }
 
-const CATEGORIES: [Category; 6] = [
+const CATEGORIES: [Category; 7] = [
     Category {
         name: "Kantor",
         leaf: gfx::rgb(0x7F, 0xB3, 0xE0),
@@ -99,7 +99,7 @@ const CATEGORIES: [Category; 6] = [
         name: "Utilitas",
         leaf: gfx::rgb(0x7C, 0xC4, 0xA4),
         // `hellogui` is a managed C# app (/disk/HELLOGUI.DLL, RustCLR).
-        apps: &[("mpasar", "Pasar"), ("mclock", "Jam"), ("mtasks", "Task Manager"), ("mhwlab", "Lab Perangkat"), ("hellogui", "Jam C#"), ("munduh", "Unduhan"), ("mkonsol", "Konsol")],
+        apps: &[("mpasar", "Pasar"), ("mclock", "Jam"), ("mtasks", "Task Manager"), ("mhwlab", "Lab Perangkat"), ("hellogui", "Jam C#"), ("munduh", "Unduhan"), ("mkonsol", "Konsol"), ("mpasang", "Pemasang")],
     },
     Category {
         name: "Pengaturan",
@@ -111,7 +111,13 @@ const CATEGORIES: [Category; 6] = [
         leaf: gfx::rgb(0xE8, 0x8F, 0x7A),
         apps: &[("mbaca", "Baca"), ("mlabirin", "Labirin Kebun"), ("mchip8", "CHIP-8"), ("mlompat", "Lompat Kodok"), ("mruang", "Ruang 3D"), ("mnes", "NES"), ("mtaman", "Taman Main")],
     },
+    // what the user installed from packages (`bzpkg::shown`)
+    Category { name: "Terpasang", leaf: gfx::rgb(0xE3, 0x9A, 0xC0), apps: &[] },
 ];
+/// The category of installed packages.
+const INSTALLED: usize = CATEGORIES.len() - 1;
+/// App cards on one page of a category.
+const SM_PAGE: usize = 9;
 
 /// The desktop's right-click menu, as (launch-name or @action, label).
 const CTX_ITEMS: [(&str, &str); 8] = [
@@ -124,6 +130,8 @@ const CTX_ITEMS: [(&str, &str); 8] = [
     ("managed", "Semua aplikasi"),
     ("@tiling", "Mode ubin (tiling)"),
 ];
+/// The same menu over an app in the Start menu (`Wm::ctx_app`).
+const APP_ITEMS: [(&str, &str); 3] = [("@buka", "Buka"), ("@kelola", "Tentang aplikasi"), ("@hapus", "Hapus aplikasi")];
 const CTX_W: i32 = 230;
 const CTX_ITEM_H: i32 = 30;
 const CTX_PAD: i32 = 6;
@@ -133,8 +141,8 @@ fn ctx_item_rect(x: i32, y: i32, i: usize) -> (i32, i32, i32, i32) {
     (x + CTX_PAD, y + CTX_PAD + i as i32 * CTX_ITEM_H, CTX_W - 2 * CTX_PAD, CTX_ITEM_H)
 }
 
-fn ctx_height() -> i32 {
-    2 * CTX_PAD + CTX_ITEMS.len() as i32 * CTX_ITEM_H
+fn ctx_height(items: usize) -> i32 {
+    2 * CTX_PAD + items as i32 * CTX_ITEM_H
 }
 
 /// Desktop launcher icons (top-left), as (launch-name, label).
@@ -157,6 +165,7 @@ fn fallback_color(name: &str) -> Color {
         "managed" => gfx::rgb(0x3F, 0x7A, 0x58),
         "editor" => gfx::rgb(0x2F, 0x7B, 0xE8),
         "calc" => gfx::rgb(0x3A, 0x3F, 0x47),
+        "mpasang" => gfx::rgb(0x2B, 0x6F, 0x8E),
         "store" | "mpasar" => gfx::rgb(0x12, 0x9E, 0x6E),
         "imgview" => gfx::rgb(0xC8, 0x34, 0xB4),
         "clock" => gfx::rgb(0x34, 0x2E, 0x8C),
@@ -168,7 +177,14 @@ fn fallback_color(name: &str) -> Color {
         "audiopanel" => gfx::rgb(0xE0, 0x7A, 0x14),
         "@wallpaper" => gfx::rgb(0x1F, 0x7A, 0x52),
         "@theme" => gfx::rgb(0xD0, 0x4A, 0x78),
-        _ => gfx::rgb(0x4C, 0x9A, 0x6A),
+        // an installed package without a picture: a colour of its own, the one
+        // Pemasang and Pasar give it (Buitenzorg.UI AppPicture.TintOf)
+        _ => {
+            const OWN: [u32; 8] = [0x7CC4A4, 0xE9B44C, 0x7FB2D9, 0xD98C6B, 0xA9C46C, 0xC59BD1, 0x5FB7B0, 0xD9B77F];
+            let h = name.bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
+            let c = OWN[(h & 0x7FFF_FFFF) as usize % OWN.len()];
+            gfx::rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
+        }
     }
 }
 
@@ -199,9 +215,12 @@ fn draw_app_icon(canvas: &mut Canvas, name: &str, label: &str, x: i32, y: i32, b
     let sz = crate::icons::size(big);
     let c = fallback_color(name);
     fill_rounded_gradient(canvas, x, y, sz, sz, if big { 10 } else { 4 }, shift(c, 30), c);
-    let initial = label.get(..1).unwrap_or("?");
-    let gw = gfx::glyph_width() as i32;
-    canvas.draw_text(x + (sz - gw) / 2, y + (sz - 16) / 2, initial, gfx::rgb(0xFF, 0xFF, 0xFF), x + sz);
+    let mut buf = [0u8; 4];
+    let initial: &str = label.chars().next().and_then(|c| c.to_uppercase().next()).unwrap_or('?').encode_utf8(&mut buf);
+    let style = if big { gfx::TextStyle::Heading } else { gfx::TextStyle::Strong };
+    // dark on the light tiles, light on the dark ones
+    let ink = if (c >> 16 & 0xFF) * 3 + (c >> 8 & 0xFF) * 6 + (c & 0xFF) > 1300 { gfx::rgb(0x0B, 0x1A, 0x12) } else { gfx::rgb(0xFF, 0xFF, 0xFF) };
+    canvas.draw_text_styled(x + (sz - gfx::text_width(initial, style)) / 2, y + (sz - gfx::line_height(style)) / 2, initial, ink, x + sz, style);
 }
 
 /// Day/month names for the tray and start-menu date.
@@ -599,6 +618,10 @@ struct Wm {
     last_icon: (usize, u64),
     /// The open right-click menu's top-left corner.
     ctx_menu: Option<(i32, i32)>,
+    /// The app it is about (a right click in the Start menu); None = the desktop's.
+    ctx_app: Option<String>,
+    /// Page of the shown category's cards.
+    start_page: usize,
     /// The on-screen display (volume, screenshot): text, level 0..=100 or -1
     /// for none, and the tick it disappears at.
     osd: Option<(String, i32, u64)>,
@@ -731,6 +754,8 @@ pub fn init(width: usize, height: usize) {
         closed_owners: Vec::new(),
         last_icon: (usize::MAX, 0),
         ctx_menu: None,
+        ctx_app: None,
+        start_page: 0,
         osd: None,
         last_title: (0, 0),
         confirm: None,
@@ -766,7 +791,15 @@ pub fn app_removed(name: &str) -> bool {
 
 /// Start-menu category `i`'s entries, without removed apps.
 fn cat_apps(i: usize) -> Vec<(&'static str, &'static str)> {
+    if i == INSTALLED {
+        return crate::bzpkg::shown();
+    }
     CATEGORIES[i].apps.iter().copied().filter(|a| !app_removed(a.0)).collect()
+}
+
+/// Is `name` one of the apps the image came with a place in the menus for?
+pub fn is_built_in(name: &str) -> bool {
+    CATEGORIES.iter().flat_map(|c| c.apps).chain(DESKTOP.iter()).any(|a| a.0 == name)
 }
 
 /// The label the Start menu / desktop shows for a launch name ("" if none).
@@ -965,6 +998,8 @@ pub fn pad_button(b: u8, app_focused: bool, select_held: bool) -> bool {
         }
         _ => return false,
     }
+    // the page with the chosen card
+    wm.start_page = wm.pad_card.unwrap_or(0) / SM_PAGE;
     true
 }
 
@@ -2156,6 +2191,14 @@ pub fn other_button(x: i32, y: i32, button: u64, down: bool) {
 pub fn right_click(x: i32, y: i32) {
     let mut guard = WM.lock();
     let Some(wm) = guard.as_mut() else { return };
+    // over an app in the Start menu: what can be done with it
+    if let Some(name) = wm.start_app_at(x, y) {
+        let at = |items| (x.min(wm.width - CTX_W - 4).max(0), y.min(wm.height - TASKBAR_H - ctx_height(items) - 4).max(0));
+        wm.ctx_menu = Some(at(APP_ITEMS.len()));
+        wm.ctx_app = Some(name);
+        return;
+    }
+    wm.ctx_app = None;
     wm.start_open = false;
     if !wm.has_taskbar() {
         wm.ctx_menu = None;
@@ -2164,7 +2207,7 @@ pub fn right_click(x: i32, y: i32) {
     let on_desktop = y < wm.height - TASKBAR_H && wm.window_at(x, y).is_none();
     wm.ctx_menu = if on_desktop {
         let mx = x.min(wm.width - CTX_W - 4).max(0);
-        let my = y.min(wm.height - TASKBAR_H - ctx_height() - 4).max(0);
+        let my = y.min(wm.height - TASKBAR_H - ctx_height(CTX_ITEMS.len()) - 4).max(0);
         Some((mx, my))
     } else {
         None
@@ -2235,6 +2278,42 @@ fn right_button_self_test() -> bool {
     asked == [BUTTON_DOWN << 8 | BUTTON_RIGHT, MOVE << 8 | BUTTON_RIGHT, BUTTON_UP << 8 | BUTTON_RIGHT] && not == [MOVE << 8]
 }
 
+/// The Start menu's "Terpasang": eleven installed apps make two pages (wheel,
+/// buttons); a card starts its app; a right click on one offers to remove it.
+fn installed_self_test(height: i32) -> bool {
+    const FAKE: [(&str, &str, bool); 11] = [
+        ("uji-a", "Uji A", false), ("uji-b", "Uji B", false), ("uji-c", "Uji C", false), ("uji-d", "Uji D", false),
+        ("uji-e", "Uji E", false), ("uji-f", "Uji F", false), ("uji-g", "Uji G", false), ("uji-h", "Uji H", false),
+        ("uji-i", "Uji I", false), ("uji-j", "Uji J", false), ("uji-k", "Uji K", false),
+    ];
+    let before = crate::bzpkg::swap_shown(Vec::from(FAKE));
+    let click = |(x, y, w, h): (i32, i32, i32, i32)| {
+        handle_mouse(x + w / 2, y + h / 2, true);
+        handle_mouse(x + w / 2, y + h / 2, false);
+    };
+    let open = || {
+        click((38, height - 6, 4, 4));
+        click(rail_rect(height, INSTALLED));
+    };
+    open();
+    let turned = wheel(-1) && !wheel(-1);
+    click(card_rect(height, 1));
+    let second = take_pending_launch().as_deref() == Some("uji-k");
+    open();
+    click(pager_rect(height, 1));
+    click(pager_rect(height, 0));
+    let (x, y, w, h) = card_rect(height, 2);
+    right_click(x + w / 2, y + h / 2);
+    let at = WM.lock().as_ref().and_then(|w| w.ctx_menu).unwrap_or((0, 0));
+    click(ctx_item_rect(at.0, at.1, 2));
+    let removes = take_pending_launch().as_deref() == Some("hapus:uji-c") && !start_menu_open();
+    crate::bzpkg::swap_shown(before);
+    if !(turned && second && removes) {
+        crate::println!("[wm] installed apps: page turned {}, second page starts {}, right click removes {}", turned, second, removes);
+    }
+    turned && second && removes
+}
+
 fn self_test_desktop() -> bool {
     let height = { WM.lock().as_ref().map(|w| w.height).unwrap_or(0) };
     if height == 0 {
@@ -2277,6 +2356,7 @@ fn self_test_desktop() -> bool {
         handle_mouse(nx + nw / 2, ny + nh / 2, false);
         matches!(take_pending_launch().as_deref(), Some("mjaring"))
     };
+    let installed = installed_self_test(height);
     // Right-click on the desktop opens the menu; its fourth item tidies windows.
     // (Boot demos leave many windows: find a spot of bare desktop first.)
     let spot = {
@@ -2385,17 +2465,19 @@ fn self_test_desktop() -> bool {
         open && removed && closed
     };
     crate::println!(
-        "[wm] self-test: start menu {} / {} / {}, right-click menu {}, power confirm {}, search {}, title double-click {}, action center {}, network icon {}",
-        first, game, managed, ctx, power, searched, dbl, center, net
+        "[wm] self-test: start menu {} / {} / {}, installed apps {}, right-click menu {}, power confirm {}, search {}, title double-click {}, action center {}, network icon {}",
+        first, game, managed, installed, ctx, power, searched, dbl, center, net
     );
-    let launched = first && game && managed && ctx && power && searched && dbl && center && net;
+    let launched = first && game && managed && installed && ctx && power && searched && dbl && center && net;
     // Reset shell state so the real desktop starts clean.
     if let Some(wm) = WM.lock().as_mut() {
         wm.start_open = false;
         wm.start_cat = 0;
+        wm.start_page = 0;
         wm.pending = None;
         wm.last_icon = (usize::MAX, 0);
         wm.ctx_menu = None;
+        wm.ctx_app = None;
         wm.confirm = None;
         wm.pending_power = 0;
         wm.center_open = false;
@@ -2421,6 +2503,13 @@ fn card_rect(height: i32, j: usize) -> (i32, i32, i32, i32) {
     let (x, y) = menu_origin(height);
     let (col, row) = ((j % 3) as i32, (j / 3) as i32);
     (x + SM_RAIL_W + 14 + col * (SM_CELL_W + 4), y + SM_HDR + 70 + row * (SM_CELL_H + 4), SM_CELL_W, SM_CELL_H)
+}
+
+/// The buttons to the previous (0) and the next (1) page of cards, right of
+/// the category's name.
+fn pager_rect(height: i32, i: usize) -> (i32, i32, i32, i32) {
+    let (x, y) = menu_origin(height);
+    (x + SM_W - 16 - if i == 0 { 94 } else { 28 }, y + SM_HDR + 16, 28, 26)
 }
 
 fn rail_center(height: i32, i: usize) -> (i32, i32) {
@@ -3826,9 +3915,9 @@ pub fn handle_mouse(x: i32, y: i32, left: bool) {
     // Hover tracking (micro-interaction highlight on title-bar buttons).
     wm.hover = wm.title_button_at(cx, cy);
     // Start menu: resting on a category in the rail shows its apps.
-    if wm.start_open && wm.layout() == Layout::Desktop {
+    if wm.start_open && wm.layout() == Layout::Desktop && wm.ctx_menu.is_none() {
         if let Some(i) = (0..CATEGORIES.len()).find(|&i| hit(cx, cy, rail_rect(wm.height, i))) {
-            wm.start_cat = i;
+            wm.show_cat(i);
         }
     }
 
@@ -3947,6 +4036,9 @@ impl Wm {
     /// Wheel notches to the app window under the pointer (not over the shell).
     fn route_wheel(&mut self, notches: i64) -> bool {
         let (cx, cy) = self.cursor;
+        if self.start_open && self.layout() == Layout::Desktop {
+            return self.turn_page(if notches > 0 { -1 } else { 1 });
+        }
         if self.on_chrome(cx, cy) {
             return self.mobile_wheel(notches);
         }
@@ -4139,8 +4231,15 @@ impl Wm {
         }
         // Right-click menu open: an item runs, anywhere else just closes it.
         if let Some((mx, my)) = self.ctx_menu.take() {
-            if let Some(i) = (0..CTX_ITEMS.len()).find(|&i| hit(cx, cy, ctx_item_rect(mx, my, i))) {
-                self.pending = Some(String::from(CTX_ITEMS[i].0));
+            let app = self.ctx_app.take();
+            let items: &[(&str, &str)] = if app.is_some() { &APP_ITEMS } else { &CTX_ITEMS };
+            if let Some(i) = (0..items.len()).find(|&i| hit(cx, cy, ctx_item_rect(mx, my, i))) {
+                self.pending = Some(match (app, items[i].0) {
+                    (Some(name), "@buka") => name,
+                    (Some(name), what) => alloc::format!("{}:{}", &what[1..], name),
+                    (None, what) => String::from(what),
+                });
+                self.close_start();
             }
             return true;
         }
@@ -4150,7 +4249,7 @@ impl Wm {
             if cx >= x && cx < x + SM_W && cy >= y && cy < y + SM_H {
                 for i in 0..CATEGORIES.len() {
                     if hit(cx, cy, rail_rect(self.height, i)) {
-                        self.start_cat = i;
+                        self.show_cat(i);
                         self.search.clear();
                         self.results.clear();
                         return true;
@@ -4165,9 +4264,13 @@ impl Wm {
                         }
                     }
                 }
-                for (j, (name, _)) in cat_apps(self.start_cat).iter().enumerate() {
-                    if self.search.is_empty() && hit(cx, cy, card_rect(self.height, j)) {
-                        self.pending = Some(String::from(*name));
+                if let Some(i) = (0..2).find(|&i| self.search.is_empty() && hit(cx, cy, pager_rect(self.height, i))) {
+                    self.turn_page(i as i32 * 2 - 1);
+                    return true;
+                }
+                if self.search.is_empty() {
+                    if let Some((name, _)) = self.card_at(cx, cy) {
+                        self.pending = Some(String::from(name));
                         self.close_start();
                         return true;
                     }
@@ -4219,7 +4322,53 @@ impl Wm {
     }
 
     /// Close the Start menu and forget its search.
+    /// The cards of the shown category's page, the page (0-based) and how many
+    /// there are.
+    fn start_cards(&self) -> (Vec<(&'static str, &'static str)>, usize, usize) {
+        let apps = cat_apps(self.start_cat);
+        let pages = apps.len().div_ceil(SM_PAGE).max(1);
+        let page = self.start_page.min(pages - 1);
+        (apps.into_iter().skip(page * SM_PAGE).take(SM_PAGE).collect(), page, pages)
+    }
+
+    fn card_at(&self, x: i32, y: i32) -> Option<(&'static str, &'static str)> {
+        let (cards, _, _) = self.start_cards();
+        (0..cards.len()).find(|&j| hit(x, y, card_rect(self.height, j))).map(|j| cards[j])
+    }
+
+    /// The app of the open Start menu (a card, a search result) at (x, y).
+    fn start_app_at(&self, x: i32, y: i32) -> Option<String> {
+        if !self.start_open || self.layout() != Layout::Desktop || self.confirm.is_some() {
+            return None;
+        }
+        let name = if self.search.is_empty() {
+            self.card_at(x, y).map(|(name, _)| String::from(name))
+        } else {
+            let i = (0..self.results.len().min(MAX_RESULTS)).find(|&i| hit(x, y, result_rect(self.height, i)))?;
+            Some(self.results[i].action.clone()).filter(|_| self.results[i].kind == crate::search::Kind::App)
+        };
+        name.filter(|n| !n.starts_with('@'))
+    }
+
+    /// Show category `i` (its first page, when it was not shown).
+    fn show_cat(&mut self, i: usize) {
+        if self.start_cat != i {
+            self.start_cat = i;
+            self.start_page = 0;
+        }
+    }
+
+    /// The next (1) or the previous (-1) page of cards; false = there is none.
+    fn turn_page(&mut self, by: i32) -> bool {
+        let (_, page, pages) = self.start_cards();
+        let to = (page as i32 + by).clamp(0, pages as i32 - 1) as usize;
+        let turned = to != page;
+        self.start_page = to;
+        turned
+    }
+
     fn close_start(&mut self) {
+        self.start_page = 0;
         self.start_open = false;
         self.search_armed = false;
         self.search.clear();
@@ -4978,7 +5127,7 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
         global = gfx::mix(global, self.confirm.map_or(0, |c| c as u64 + 1));
         global = gfx::mix_bytes(gfx::mix(global, self.sel as u64), self.search.as_bytes());
         global = gfx::mix(global, self.results.len() as u64);
-        global = gfx::mix(global, self.pad_card.map_or(0, |c| c as u64 + 1) | (self.start_cat as u64) << 8 | (self.start_open as u64) << 16);
+        global = gfx::mix(global, self.pad_card.map_or(0, |c| c as u64 + 1) | (self.start_cat as u64) << 8 | (self.start_open as u64) << 16 | (self.start_page as u64) << 24);
         let fs = self.fs_window().map(|w| w.id);
         global = gfx::mix(global, fs.map_or(0, |i| i as u64 + 1));
         global = gfx::mix(global, self.osk_key());

@@ -317,6 +317,41 @@ public static class Programs
 
     /// <summary>Wait for a program to exit; its exit code.</summary>
     public static long WaitForExit(long pid) => Native.Wait(pid);
+
+    /// <summary>An argument as <see cref="Start"/> wants it: quoted when it holds spaces.</summary>
+    public static string Quote(string argument) => argument.Contains(' ') ? "\"" + argument + "\"" : argument;
+
+    /// <summary>What a program prints, line by line as it comes, until it ends; its
+    /// exit code. Blocks: call it next to the window. (<paramref name="log"/>
+    /// answers `logs PID --since N`; tests give their own.)</summary>
+    public static long Follow(long pid, Action<string> line, Func<string, ShellResult>? log = null)
+    {
+        log ??= Shell.Run;
+        long next = 0;
+        while (true)
+        {
+            var lines = log("logs " + pid + " --since " + next).Lines;
+            if (lines.Length > 0 && lines[0].StartsWith("@next "))
+            {
+                var w = lines[0].Split(' '); // @next N running | @next N exit 0xCODE
+                long.TryParse(w[1], out next);
+                int n = lines.Length;
+                while (n > 1 && lines[n - 1].Length == 0) n--;
+                for (int i = 1; i < n; i++) line(lines[i]);
+                if (w.Length > 3 && w[2] == "exit") return Convert.ToInt64(w[3].Substring(2), 16);
+            }
+            // a program that printed nothing has no log
+            else if (!Processes.List().Exists(p => p.Pid == pid)) return 0;
+            System.Threading.Thread.Sleep(200);
+        }
+    }
+
+    /// <summary>The pid in the shell's "app 'x' berjalan (pid N)", 0 = another line.</summary>
+    public static long PidIn(string line)
+    {
+        int p = line.IndexOf("(pid ");
+        return p >= 0 && line.EndsWith(")") && long.TryParse(line.Substring(p + 5, line.Length - p - 6), out long pid) ? pid : 0;
+    }
 }
 
 /// <summary>The result of <see cref="Shell.Run"/>.</summary>
@@ -356,12 +391,33 @@ public static class Shell
         return Simulate(line);
     }
 
-    /// <summary>True when commands really run (on Buitenzorg).</summary>
+    /// <summary>Run a command line; a program it starts (`csc`, `bz pack`, `run X`)
+    /// is followed to its end, its lines given as they come. True = all went
+    /// well. Blocks: call it next to the window.</summary>
+    public static bool RunToEnd(string line, Action<string> say)
+    {
+        var r = Run(line);
+        bool ok = r.Ok;
+        foreach (var l in r.Lines)
+        {
+            long pid = Programs.PidIn(l);
+            if (pid == 0) say(l);
+            else if (Programs.Follow(pid, say) != 0) ok = false;
+        }
+        return ok;
+    }
+
+    /// <summary>True on Buitenzorg, where commands really run (a package needs the
+    /// permission <c>system</c> for them; asking this needs none).</summary>
     public static bool IsAvailable
     {
         get
         {
-            if (_onDevice == null) Run("true");
+            if (_onDevice == null)
+            {
+                try { Native.IsInteractive(); _onDevice = true; }
+                catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { _onDevice = false; }
+            }
             return _onDevice == true;
         }
     }

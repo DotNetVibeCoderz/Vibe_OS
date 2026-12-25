@@ -51,7 +51,9 @@ public sealed class PageView : Control
     public override void Render(DrawingContext dc)
     {
         var b = Bounds;
-        dc.FillRect(b, Pal.Back);
+        // the page's own background goes under the whole view, as in every browser
+        bool own = Items.Count > 0 && Items[0].Kind == ItemKind.Bar && Items[0].X == 0 && Items[0].Y == 0 && Items[0].W == LayoutWidth - 8;
+        dc.FillRect(b, own ? Items[0].Color : Pal.Back);
         dc.PushClip(b);
         int top = Scroll, bottom = Scroll + b.Height;
         ImagesDrawn = 0;
@@ -1138,6 +1140,12 @@ public sealed class BrowserApp
         bool noScript = !items.Exists(i => i.Text.Contains("var"));
         c.That(heading && link && ent && noScript, "layout: heading, link, entities, script skipped");
         c.That(items.Exists(i => i.Kind == ItemKind.Image && i.W == 40 && i.H == 20) && height > 40, "image box from width/height");
+        // the words after </b>, </a>, </code> go on to the right of them, in the order written
+        var (run, _) = Html.Layout(Html.Parse("<p>satu <b>dua</b> tiga <a href=x>empat</a>, <code>lima</code> enam</p>"), 600, new Palette { Text = 1, Link = 2 });
+        run.RemoveAll(i => i.Kind != ItemKind.Text);
+        bool onward = run.Count >= 5;
+        for (int k = 1; k < run.Count; k++) onward &= run[k].Y == run[k - 1].Y && run[k].X >= run[k - 1].X + run[k - 1].W;
+        c.That(onward && string.Concat(run.ConvertAll(i => i.Text.Replace(" ", ""))) == "satuduatigaempat,limaenam", "text after an inline element does not start the line over");
         // CSS: <style>, a fetched sheet (AddCss), style="", class / id / descendant selectors
         var cp = Html.Parse("<style>.box{background:#123456;color:#ffffff;border:1px solid #ff0000} .hid{display:none} #t h2{text-align:center}" +
             " span.b{font-weight:bold} a:hover{color:red}</style><div class=box><p>isi kotak</p></div><p class=hid>rahasia <b>sekali</b></p>" +

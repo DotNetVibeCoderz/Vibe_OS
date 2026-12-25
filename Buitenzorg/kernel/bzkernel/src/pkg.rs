@@ -144,7 +144,7 @@ pub(crate) fn changed() {
 
 /// System tools: never removed (`bz remove` and Pengaturan > Aplikasi refuse).
 /// The registry's SISTEM category counts too.
-pub const SYSTEM: &[&str] = &["store", "mpasar", "taskmgr", "msetting", "mfiles", "mkonsol", "mtasks", "mjaring", "mwaktu", "managed", "mstudio"];
+pub const SYSTEM: &[&str] = &["store", "mpasar", "mpasang", "taskmgr", "msetting", "mfiles", "mkonsol", "mtasks", "mjaring", "mwaktu", "managed", "mstudio"];
 
 pub fn is_system(name: &str) -> bool {
     SYSTEM.contains(&name) || find(name).is_some_and(|p| p.category == "SISTEM")
@@ -207,21 +207,12 @@ pub struct Uninstalled {
     pub data_deleted: bool,
 }
 
-/// The file a package runs: a built-in's payload, a file package's entry.
-fn entry_of(name: &str) -> Option<String> {
-    if let Some(p) = crate::bzpkg::find(name) {
-        return Some(p.entry);
-    }
-    find(name).map(|p| String::from(p.elf))
-}
-
-/// Process names a package's programs run under: its own name, and the
-/// lower-case stem of its entry (`/disk/MTAMAN.DLL` -> `mtaman`).
+/// Process names a built-in app runs under: its own, and the lower-case stem
+/// of its file (`MTAMAN.DLL` -> `mtaman`).
 fn process_names(name: &str) -> Vec<String> {
     let mut v = alloc::vec![name.to_ascii_lowercase()];
-    if let Some(e) = entry_of(name) {
-        let file = e.rsplit('/').next().unwrap_or(&e);
-        let stem = file.split('.').next().unwrap_or(file).to_ascii_lowercase();
+    if let Some(p) = find(name) {
+        let stem = p.elf.split('.').next().unwrap_or(p.elf).to_ascii_lowercase();
         if !v.contains(&stem) {
             v.push(stem);
         }
@@ -231,6 +222,9 @@ fn process_names(name: &str) -> Vec<String> {
 
 /// Running programs of a package (pids).
 pub fn running(name: &str) -> Vec<u64> {
+    if crate::bzpkg::find(name).is_some() {
+        return crate::process::of_package(name);
+    }
     let names = process_names(name);
     let mut buf = alloc::vec![bz_abi::ProcInfo { pid: 0, state: 0, cpu_ticks: 0, kind: 0, name: [0; 32] }; 256];
     let n = crate::process::list(&mut buf);
@@ -306,13 +300,15 @@ pub fn uninstall(name: &str, delete_data: bool) -> Result<Uninstalled, String> {
 /// data-size`, flags = s system, p preloaded, f from a file, r running.
 pub fn apps_raw() -> Vec<String> {
     let mut out = Vec::new();
-    let line = |name: &str, title: &str, version: &str, category: &str, size: u64, perms: &str, mut flags: String| {
+    // `more`: how it starts (console / desktop / ...), its icon's path, its author
+    let line = |name: &str, title: &str, version: &str, category: &str, size: u64, perms: &str, mut flags: String, more: [&str; 3]| {
         if !running(name).is_empty() {
             flags.push('r');
         }
         let data: u64 = data_dirs(name).iter().map(|d| tree_size(d)).sum();
         let clean = |s: &str| s.replace(['\t', '\n'], " ");
-        alloc::format!("@app\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", name, clean(title), version, category, size, perms, if flags.is_empty() { String::from("-") } else { flags }, data)
+        let flags = if flags.is_empty() { String::from("-") } else { flags };
+        alloc::format!("@app\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", name, clean(title), version, category, size, perms, flags, data, more[0], more[1], clean(more[2]))
     };
     for p in REGISTRY.iter().filter(|p| is_installed(p.name)) {
         let mut flags = String::new();
@@ -325,14 +321,20 @@ pub fn apps_raw() -> Vec<String> {
         let label = crate::wm::app_label(p.name);
         let title = if label.is_empty() { p.description } else { label };
         let size = crate::vfs::stat(&alloc::format!("/disk/{}", p.elf)).map_or(0, |e| e.size);
-        out.push(line(p.name, title, p.version, p.category, size, "semua (bawaan)", flags));
+        out.push(line(p.name, title, p.version, p.category, size, "semua (bawaan)", flags, ["", "", ""]));
     }
     for p in crate::bzpkg::installed() {
         let size: u64 = p.files.iter().map(|f| tree_size(&alloc::format!("/disk/{}", f))).sum();
         let perms = crate::perm::names(p.perms);
         let title = if p.title.is_empty() { p.name.clone() } else { p.title.clone() };
         let flags = if is_system(&p.name) { String::from("sf") } else { String::from("f") };
-        out.push(line(&p.name, &title, &p.version, &p.category, size, &perms, flags));
+        let kind = match crate::bzpkg::kind_of(&p.files) {
+            "app" if crate::bzpkg::is_console(&p.name) => "console",
+            "app" => p.kind.as_str(),
+            look => look,
+        };
+        let icon = if p.icon.is_empty() { String::new() } else { alloc::format!("/disk/{}", p.icon) };
+        out.push(line(&p.name, &title, &p.version, &p.category, size, &perms, flags, [kind, &icon, &p.author]));
     }
     out
 }

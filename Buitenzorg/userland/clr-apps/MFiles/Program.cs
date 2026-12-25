@@ -35,18 +35,37 @@ public static class Kinds
         "GZ" or "XZ" or "BZ2" => "Berkas termampat",
         "CAB" => "Arsip CAB",
         "RAR" => "Arsip RAR",
+        "BZPKG" or "BZP" => "Paket aplikasi",
+        "JS" => "Skrip JavaScript",
+        "TS" => "Skrip TypeScript",
+        "PY" => "Skrip Python",
+        "CSX" => "Skrip C#",
+        "HTM" or "HTML" => "Halaman web",
         "" => "Berkas",
         var e => "Berkas " + e,
     };
 
     public static IconKind Glyph(FileEntry f) => f.IsDirectory ? IconKind.Folder : Extension(f.Name) switch
     {
-        "ELF" or "DLL" => IconKind.Play,
+        "ELF" or "DLL" or "JS" or "TS" or "PY" or "CSX" => IconKind.Play,
+        "BZPKG" or "BZP" => IconKind.Plus,
         "BMP" or "JPG" => IconKind.Sun,
         _ => IconKind.File,
     };
 
     public static bool IsProgram(FileEntry f) => Extension(f.Name) is "ELF" or "DLL";
+
+    /// <summary>What opens a file: a program (itself, or an app with the file as
+    /// its argument); "" = nothing here does.</summary>
+    public static (string App, string Args) Opener(FileEntry f) => Extension(f.Name) switch
+    {
+        "ELF" or "DLL" => (f.Path, ""),
+        // a script with a window of its own, or one that prints: Konsol shows that
+        "JS" or "TS" or "PY" or "CSX" => Files.ReadAllText(f.Path) is var text && (text.Contains("window(") || text.Contains("Ui.Window(")) ? (f.Path, "") : ("mkonsol", "--jalankan " + Programs.Quote(f.Path)),
+        "BZPKG" or "BZP" => ("mpasang", Programs.Quote(f.Path)),
+        "HTM" or "HTML" => ("mweb", Programs.Quote(f.Path)),
+        _ => ("", ""),
+    };
 }
 
 public sealed class FilesViewModel : ObservableObject
@@ -221,7 +240,7 @@ public sealed class FilesViewModel : ObservableObject
             if (t.Length > 420) t = t.Substring(0, 420) + " ...";
             Preview = head + "\n\n" + t;
         }
-        else Preview = Kinds.Describe(f) + ", " + head + (Kinds.IsProgram(f) ? "\nBuka untuk menjalankan." : "");
+        else Preview = Kinds.Describe(f) + ", " + head + (Kinds.IsProgram(f) ? "\nBuka untuk menjalankan." : Kinds.Extension(f.Name) is "BZPKG" or "BZP" ? "\nBuka untuk memasang." : "");
     }
 
     public static string FormatSize(long b) =>
@@ -233,7 +252,7 @@ public static class FilesApp
     public static (Window, FilesViewModel, DataGrid, TreeView) Build(bool headless = false)
     {
         var vm = new FilesViewModel();
-        var w = new Window("Berkas", 640, 440, headless);
+        var w = new Window("Berkas", 640, 490, headless);
         var notes = headless ? null : new WindowNotificationManager(w);
 
         // left: the mounts
@@ -317,16 +336,20 @@ public static class FilesApp
             if (grid.SelectedItem is not FileEntry f) return;
             if (f.IsDirectory) { vm.Open(f.Path); return; }
             if (Archive.IsArchive(f.Name)) { Extract(); return; }
-            if (Kinds.IsProgram(f))
+            var (app, args) = Kinds.Opener(f);
+            if (app.Length == 0)
             {
-                try
-                {
-                    Programs.Start(f.Path);
-                    notes?.Show(new Notification("Dijalankan", f.Name, NotificationType.Success, 2000));
-                }
-                catch (Exception e) { notes?.Show(new Notification("Gagal", e.Message, NotificationType.Error)); }
+                notes?.Show(new Notification("Belum ada yang membukanya", f.Name + ": isinya tampil di Pratinjau, atau buka lewat Studio.", NotificationType.Information, 4000));
+                return;
             }
+            try
+            {
+                Programs.Start(app, args);
+                if (args.Length == 0) notes?.Show(new Notification("Dijalankan", f.Name, NotificationType.Success, 2000));
+            }
+            catch (Exception e) { notes?.Show(new Notification("Tidak bisa dibuka", f.Name + ": " + e.Message, NotificationType.Error)); }
         }
+        grid.ItemActivated += _ => OpenSelected();
         grid.KeyDown += (_, e) =>
         {
             if (e.Key == Keys.Enter) { OpenSelected(); e.Handled = true; }
@@ -383,7 +406,7 @@ public static class FilesApp
 
         var preview = new TextBlock { TextWrapping = TextWrapping.Wrap }.WithClass("muted")
             .Bind(TextBlock.TextProperty, vm, () => vm.Preview.Length == 0 ? "Pilih berkas untuk melihat isinya." : vm.Preview, nameof(FilesViewModel.Preview));
-        var previewBox = new Expander("Pratinjau", new ScrollViewer { Content = preview, MaxHeight = 120 }, true) { Margin = new Thickness(0, 8, 0, 0) };
+        var previewBox = new Expander("Pratinjau", new ScrollViewer { Content = preview, Height = 54 }, true) { Margin = new Thickness(0, 8, 0, 0) };
 
         var right = new DockPanel { Margin = new Thickness(12) };
         right.Children.Add(bar.DockTo(Dock.Top));
@@ -460,6 +483,7 @@ public static class FilesApp
         grid.Select(row);
         c.That(vm.Preview.Contains("Kebun Raya"), "preview shows the text");
         c.Equal("Teks", Kinds.Describe(new FileEntry("A.TXT", "/a", false)), "kind of a .TXT");
+        c.That(Kinds.Opener(new FileEntry("halo.bzpkg", "/disk/halo.bzpkg", false)) == ("mpasang", "/disk/halo.bzpkg"), "a package opens in the installer");
         c.Equal("Program .NET", Kinds.Describe(new FileEntry("MCALC.DLL", "/disk/MCALC.DLL", false)), "kind of a .DLL");
         c.Equal("1.5 MB", FilesViewModel.FormatSize(1536 * 1024), "size formatting");
         // keyboard: the grid has focus after start-up; Down selects the first row
@@ -523,6 +547,21 @@ public static class FilesApp
         var (xerr, xwhat) = Find("KEMAS.ZIP") is FileEntry z ? vm.Extract(z) : ((string?)"no archive", "");
         c.That(xerr == null && Files.ReadAllText(dir + "/KEMAS/KEMAS/SUB/B.TXT").Contains("subfolder"), "Ekstrak brought back KEMAS/SUB/B.TXT (" + (xerr ?? xwhat) + ")");
         foreach (var leftover in new[] { "/KEMAS/KEMAS/A.TXT", "/KEMAS/KEMAS/SUB/B.TXT", "/KEMAS/KEMAS/SUB", "/KEMAS/KEMAS", "/KEMAS", "/KEMAS.ZIP", "/KEMAS.zip" }) Files.Delete(dir + leftover);
+        vm.Open(dir);
+        // one click selects, a double click opens
+        Files.CreateDirectory(dir + "/KLIK");
+        vm.Open(dir);
+        for (int i = 0; i < vm.Entries.Count; i++) { grid.Select(i); if (grid.SelectedItem is FileEntry { Name: "KLIK" }) break; }
+        grid.ScrollIntoView(grid.SelectedIndex);
+        w.RenderFrame();
+        Control? line = null;
+        foreach (var d in w.Descendants()) if (d is DataGridRow { IsSelected: true }) line = d;
+        if (line != null) w.SimulateClick(line);
+        bool stayed = vm.Path == dir;
+        if (line != null) w.SimulateClick(line);
+        c.That(line != null && stayed && vm.Path == dir + "/KLIK", "a click selects, a double click opens (" + vm.Path + ")");
+        vm.Open(dir);
+        Files.Delete(dir + "/KLIK");
         vm.Open(dir);
         Control? newFolder = null;
         foreach (var d in w.Descendants()) if (d is Button b && (b.Tag as string) == "Folder baru") newFolder = d;

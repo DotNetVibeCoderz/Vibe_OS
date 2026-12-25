@@ -231,6 +231,22 @@ impl Host for BzHost {
     }
 }
 
+/// The words of the command line. One in double quotes is whole, so a path may
+/// hold spaces; a quote inside a word (`a="b"`, `{"n":1}`) is a character.
+fn words_of(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = line.trim_start();
+    while !rest.is_empty() {
+        let quoted = rest.strip_prefix('"').and_then(|r| {
+            r.match_indices('"').map(|(i, _)| i).find(|&i| r[i + 1..].chars().next().map_or(true, char::is_whitespace)).map(|i| (&r[..i], &r[i + 1..]))
+        });
+        let (word, after) = quoted.unwrap_or_else(|| rest.split_at(rest.find(char::is_whitespace).unwrap_or(rest.len())));
+        out.push(String::from(word));
+        rest = after.trim_start();
+    }
+    out
+}
+
 extern "C" fn clr_main() -> ! {
     let line = sys::args();
     // `--archive OP ARGS`: the shell's archive commands (archcmd.rs); the
@@ -289,12 +305,12 @@ extern "C" fn clr_main() -> ! {
             }
         }
     }
-    let mut words = line.split_whitespace();
-    let Some(path) = words.next().map(String::from) else {
+    let mut words = words_of(&line).into_iter();
+    let Some(path) = words.next() else {
         sys::print("usage: clrhost <assembly.dll> [args...]\n");
         sys::exit(2);
     };
-    let mut prog_args: Vec<String> = words.map(String::from).collect();
+    let mut prog_args: Vec<String> = words.collect();
     // `--clrprof[=N]` (anywhere in the arguments, taken out before the
     // program sees them): RustCLR's sampling profiler, report on exit
     let prof_top = prog_args.iter().position(|a| a == "--clrprof" || a.starts_with("--clrprof=")).map(|i| {

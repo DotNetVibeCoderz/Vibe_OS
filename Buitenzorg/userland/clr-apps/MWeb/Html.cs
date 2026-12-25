@@ -614,7 +614,8 @@ public static class Html
                 block = f.Block;
                 frames.RemoveAt(frames.Count - 1);
             }
-            x = Left();
+            // after an inline element (</b>, </a>) the line goes on where it was
+            if (lineItems.Count == 0) x = Left();
             return block;
         }
 
