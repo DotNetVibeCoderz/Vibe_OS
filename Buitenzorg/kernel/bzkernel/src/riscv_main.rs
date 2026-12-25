@@ -981,7 +981,11 @@ fn storage_self_test() {
     let batang = vfs::read("/disk/BATANG.TXT").ok().and_then(|b| alloc::string::String::from_utf8(b).ok());
     let (y, mo, d, h, mi, s) = rtc::read();
     let stamp = alloc::format!("BZRISCV written {:04}-{:02}-{:02} {:02}:{:02}:{:02}\n", y, mo, d, h, mi, s);
-    let wrote = vfs::write("/disk/RISCV.TXT", stamp.as_bytes()).is_ok();
+    let wrote = vfs::write("/disk/RISCV.TXT", stamp.as_bytes());
+    if let Err(e) = wrote {
+        println!("[riscv] /disk/RISCV.TXT is not written: {}", e);
+    }
+    let wrote = wrote.is_ok();
     let back = vfs::read("/disk/RISCV.TXT").ok();
     println!(
         "[riscv] /disk: {} entries, BATANG.TXT {}, RISCV.TXT = {}",

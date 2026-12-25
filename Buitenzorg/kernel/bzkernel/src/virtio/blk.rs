@@ -5,7 +5,7 @@
 use alloc::{boxed::Box, format, string::String};
 
 use super::{Buf, Transport, Virtqueue};
-use crate::driver::{BlockDevice, SECTOR_SIZE};
+use crate::driver::{BlockDevice, COMMAND_SECONDS, SECTOR_SIZE};
 
 const T_IN: u32 = 0;
 const T_OUT: u32 = 1;
@@ -27,6 +27,8 @@ pub struct VirtioBlk {
     dma: *mut u8,
     /// The page a run of sectors is read into.
     run: Option<(u64, *mut u8)>,
+    /// It did not answer in time: see [`COMMAND_SECONDS`].
+    silent: bool,
 }
 
 // The DMA pages and the queue are owned by this driver instance.
@@ -47,7 +49,7 @@ impl VirtioBlk {
             if features & F_FLUSH != 0 { " flush" } else { "" },
             if features & F_RO != 0 { " read-only" } else { "" },
         );
-        Ok(VirtioBlk { t, q, capacity, read_only: features & F_RO != 0, flush: features & F_FLUSH != 0, dma_phys, dma, run: crate::memory::alloc_dma_frame() })
+        Ok(VirtioBlk { t, q, capacity, read_only: features & F_RO != 0, flush: features & F_FLUSH != 0, dma_phys, dma, run: crate::memory::alloc_dma_frame(), silent: false })
     }
 
     fn request(&mut self, kind: u32, lba: u64, with_data: bool) -> Result<(), &'static str> {
@@ -55,6 +57,9 @@ impl VirtioBlk {
     }
 
     fn request_with(&mut self, kind: u32, lba: u64, data: Option<(u64, usize)>) -> Result<(), &'static str> {
+        if self.silent {
+            return Err("virtio-blk: the disk stopped answering");
+        }
         unsafe {
             (self.dma.add(HDR) as *mut u32).write_volatile(kind);
             (self.dma.add(HDR + 4) as *mut u32).write_volatile(0);
@@ -63,11 +68,14 @@ impl VirtioBlk {
         }
         let hdr = Buf { phys: self.dma_phys + HDR as u64, len: 16, device_writes: false };
         let status = Buf { phys: self.dma_phys + STATUS as u64, len: 1, device_writes: true };
-        if let Some((phys, len)) = data {
-            let data = Buf { phys, len: len as u32, device_writes: kind == T_IN };
-            self.q.submit_wait(self.t.as_ref(), &[hdr, data, status])?;
-        } else {
-            self.q.submit_wait(self.t.as_ref(), &[hdr, status])?;
+        let data = data.map(|(phys, len)| Buf { phys, len: len as u32, device_writes: kind == T_IN });
+        let answered = match data {
+            Some(data) => self.q.submit_wait_for(COMMAND_SECONDS, self.t.as_ref(), &[hdr, data, status]),
+            None => self.q.submit_wait_for(COMMAND_SECONDS, self.t.as_ref(), &[hdr, status]),
+        };
+        if let Err(e) = answered {
+            self.silent = true;
+            return Err(e);
         }
         match unsafe { self.dma.add(STATUS).read_volatile() } {
             0 => Ok(()),

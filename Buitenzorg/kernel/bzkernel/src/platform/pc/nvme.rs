@@ -6,7 +6,7 @@
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::ptr::{read_volatile, write_volatile};
 
-use crate::driver::{self, BlockDevice, SECTOR_SIZE};
+use crate::driver::{self, BlockDevice, COMMAND_SECONDS, SECTOR_SIZE};
 use crate::pci::PciDevice;
 
 const REG_CAP: usize = 0x00;
@@ -43,13 +43,15 @@ struct Queue {
     tail: u16,
     head: u16,
     phase: bool,
+    /// It did not answer in time: see [`COMMAND_SECONDS`].
+    silent: bool,
 }
 
 impl Queue {
     fn new(id: u16) -> Result<Queue, &'static str> {
         let (sq_phys, sq) = crate::memory::alloc_dma_frame().ok_or("out of memory")?;
         let (cq_phys, cq) = crate::memory::alloc_dma_frame().ok_or("out of memory")?;
-        Ok(Queue { id, sq, cq, sq_phys, cq_phys, tail: 0, head: 0, phase: true })
+        Ok(Queue { id, sq, cq, sq_phys, cq_phys, tail: 0, head: 0, phase: true, silent: false })
     }
 }
 
@@ -85,6 +87,9 @@ impl Controller {
 
     /// Submit one command on `q` and poll its completion. `dw` = dwords 10..15.
     fn submit(&self, q: &mut Queue, opcode: u8, nsid: u32, prp1: u64, prp2: u64, dw: [u32; 6]) -> Result<(), &'static str> {
+        if q.silent {
+            return Err("NVMe: the disk stopped answering");
+        }
         let cid = q.tail;
         unsafe {
             let e = q.sq.add(q.tail as usize * 64) as *mut u32;
@@ -103,19 +108,21 @@ impl Controller {
         }
         q.tail = (q.tail + 1) % QUEUE;
         self.wr32(DOORBELLS + 2 * q.id as usize * self.stride, q.tail as u32);
-        for _ in 0..WAIT {
-            let status = unsafe { read_volatile((q.cq.add(q.head as usize * 16 + 12)) as *const u32) };
-            if (status >> 16) & 1 == u32::from(q.phase) {
-                q.head = (q.head + 1) % QUEUE;
-                if q.head == 0 {
-                    q.phase = !q.phase;
-                }
-                self.wr32(DOORBELLS + (2 * q.id as usize + 1) * self.stride, q.head as u32);
-                return if (status >> 17) & 0x7FFF == 0 { Ok(()) } else { Err("NVMe: command failed") };
-            }
-            core::hint::spin_loop();
+        let entry = unsafe { q.cq.add(q.head as usize * 16 + 12) } as *const u32;
+        let phase = u32::from(q.phase);
+        let status = crate::arch::cpu::wait_for(COMMAND_SECONDS, || {
+            Some(unsafe { read_volatile(entry) }).filter(|status| (status >> 16) & 1 == phase)
+        });
+        let Some(status) = status else {
+            q.silent = true;
+            return Err("NVMe: command timed out");
+        };
+        q.head = (q.head + 1) % QUEUE;
+        if q.head == 0 {
+            q.phase = !q.phase;
         }
-        Err("NVMe: command timed out")
+        self.wr32(DOORBELLS + (2 * q.id as usize + 1) * self.stride, q.head as u32);
+        if (status >> 17) & 0x7FFF == 0 { Ok(()) } else { Err("NVMe: command failed") }
     }
 }
 

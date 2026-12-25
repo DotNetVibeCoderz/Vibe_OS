@@ -11,7 +11,7 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 use spin::Mutex;
 use x86_64::instructions::port::Port;
 
-use crate::driver::{self, BlockDevice, SECTOR_SIZE};
+use crate::driver::{self, BlockDevice, COMMAND_SECONDS, SECTOR_SIZE};
 use crate::pci::PciDevice;
 
 const STATUS_BSY: u8 = 0x80;
@@ -32,14 +32,6 @@ const CMD_WRITE_DMA: u8 = 0xCA;
 const BM_ACTIVE: u8 = 0x01;
 const BM_ERROR: u8 = 0x02;
 const BM_INTERRUPT: u8 = 0x04;
-
-/// How long a command may keep the drive busy: ATA allows FLUSH CACHE 30 s,
-/// and an emulated disk is as slow as the host's storage under load.
-const COMMAND_SECONDS: u64 = 30;
-/// The fewest status polls before giving up, whatever the clock says; also
-/// the whole limit while probing (a position without a drive must not cost
-/// 30 s of boot).
-const MIN_POLLS: u64 = 1_000_000;
 
 const DMA_PAGES: usize = 16;
 const DMA_SECTORS: usize = DMA_PAGES * 4096 / SECTOR_SIZE;
@@ -171,24 +163,10 @@ impl Channel {
         }
     }
 
-    /// Poll the status until `done` takes it; None after `seconds` (0 = after
-    /// `MIN_POLLS`). Counting polls alone gave up after a few seconds at
-    /// most -- less than one slow write takes.
+    /// Poll the status until `done` takes it; None after `seconds` (0 while
+    /// probing: a position without a drive must not cost 30 s of boot).
     fn poll(&self, seconds: u64, done: impl Fn(u8) -> bool) -> Option<u8> {
-        let start = crate::arch::cpu::timestamp();
-        let limit = seconds * crate::arch::cpu::counter_hz();
-        let mut polls = 0u64;
-        loop {
-            let status = unsafe { self.reg(7).read() };
-            if done(status) {
-                return Some(status);
-            }
-            polls += 1;
-            if polls >= MIN_POLLS && crate::arch::cpu::timestamp().wrapping_sub(start) >= limit {
-                return None;
-            }
-            core::hint::spin_loop();
-        }
+        crate::arch::cpu::wait_for(seconds, || Some(unsafe { self.reg(7).read() }).filter(|s| done(*s)))
     }
 
     fn wait_not_busy(&self) -> Result<u8, &'static str> {

@@ -26,6 +26,7 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - **Fixed: a program larger than 16 MB damaged the kernel's page tables** on PCs started from the BIOS image; the system stopped some time after the program had ended.
 - **Fixed:** a page table could be used by a second CPU before it was cleared.
 - **Fixed:** hundreds of folders inside each other overflowed a kernel stack when they were measured, copied or deleted; a package could stop the system that way.
+- **Fixed: a disk that needs several seconds for one write** (the first flush of an emulated disk, a real one under load) was taken for broken on virtio, AHCI and NVMe. They have 30 seconds now, as IDE had; after that the disk takes no more requests, instead of mixing up its answers.
 - `CONFORM.DLL` has 2617 checks.
 - Not there: SQL Server's client is untested; two programs writing the same SQLite file at once are not protected from each other; the network is not available to native libraries.
 

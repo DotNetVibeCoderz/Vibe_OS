@@ -7,7 +7,7 @@
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use core::ptr::{read_volatile, write_volatile};
 
-use crate::driver::{self, BlockDevice, SECTOR_SIZE};
+use crate::driver::{self, BlockDevice, COMMAND_SECONDS, SECTOR_SIZE};
 use crate::pci::PciDevice;
 
 const CAP: usize = 0x00;
@@ -51,8 +51,8 @@ const PRDT_OFF: usize = TABLE_OFF + 0x80;
 
 const BOUNCE_PAGES: usize = 16;
 const MAX_SECTORS: usize = BOUNCE_PAGES * 4096 / SECTOR_SIZE;
-/// Polls of a register before giving up: seconds on real hardware and in QEMU
-/// (an uncached read takes around a microsecond).
+/// Polls of a register before giving up while the port is set up: seconds on
+/// real hardware and in QEMU (an uncached read takes around a microsecond).
 const WAIT_LONG: u32 = 20_000_000;
 const WAIT_SHORT: u32 = 2_000_000;
 
@@ -61,6 +61,8 @@ struct Port {
     ctl_phys: u64,
     ctl: *mut u8,
     pages: Vec<(u64, *mut u8)>,
+    /// It did not answer in time: see [`COMMAND_SECONDS`].
+    silent: bool,
 }
 
 impl Port {
@@ -110,6 +112,9 @@ impl Port {
     /// Slot 0: `cmd` on `count` sectors at `lba`; `bytes` of data in the bounce
     /// pages (0 = no data).
     fn command(&mut self, cmd: u8, lba: u64, count: u16, bytes: usize, write: bool) -> Result<(), &'static str> {
+        if self.silent {
+            return Err("AHCI: the disk stopped answering");
+        }
         let table_phys = self.ctl_phys + TABLE_OFF as u64;
         let prdts = bytes.div_ceil(4096);
         unsafe {
@@ -155,16 +160,19 @@ impl Port {
         }
         self.wr(PX_IS, u32::MAX);
         self.wr(PX_CI, 1);
-        for _ in 0..WAIT_LONG {
+        let answer = crate::arch::cpu::wait_for(COMMAND_SECONDS, || {
             if self.rd(PX_IS) & IS_TFES != 0 {
-                return Err("AHCI: task file error");
+                Some(Err("AHCI: task file error"))
+            } else if self.rd(PX_CI) & 1 != 0 {
+                None
+            } else if self.rd(PX_TFD) & TFD_ERR != 0 {
+                Some(Err("AHCI: drive reported an error"))
+            } else {
+                Some(Ok(()))
             }
-            if self.rd(PX_CI) & 1 == 0 {
-                return if self.rd(PX_TFD) & TFD_ERR != 0 { Err("AHCI: drive reported an error") } else { Ok(()) };
-            }
-            core::hint::spin_loop();
-        }
-        Err("AHCI: command timed out")
+        });
+        self.silent = answer.is_none();
+        answer.unwrap_or(Err("AHCI: command timed out"))
     }
 
     fn page_bytes(&self, page: usize) -> *mut u8 {
@@ -322,7 +330,7 @@ fn bring_up(regs: *mut u8, cap: u32, index: usize) -> Result<AhciDisk, &'static 
         }
         pages.push(page);
     }
-    let mut port = Port { regs, ctl_phys, ctl, pages };
+    let mut port = Port { regs, ctl_phys, ctl, pages, silent: false };
     port.start()?;
     let (model, sectors) = identify(&mut port)?;
     if sectors == 0 {

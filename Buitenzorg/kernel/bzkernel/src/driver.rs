@@ -7,6 +7,16 @@ use spin::Mutex;
 
 pub const SECTOR_SIZE: usize = 512;
 
+/// How long a command may keep a disk busy, in seconds: ATA allows a flush 30,
+/// and an emulated disk is as slow as the host's storage under load (its first
+/// flush may have to write the whole image: 9 s were seen).
+///
+/// A driver whose disk did not answer in that time takes no more requests: the
+/// device may still use the memory of the last one, and its late answer would
+/// pass for the answer to the next.
+#[allow(dead_code)]
+pub const COMMAND_SECONDS: u64 = 30;
+
 pub trait BlockDevice: Send {
     fn name(&self) -> String;
     fn sector_count(&self) -> u64;

@@ -192,6 +192,29 @@ pub mod cpu {
         (timestamp() as u128 * 1_000_000_000 / counter_hz() as u128) as u64
     }
 
+    /// The fewest looks [`wait_for`] takes, whatever the clock says: a virtual
+    /// machine may stand still for longer than any limit.
+    const MIN_LOOKS: u64 = 1_000_000;
+
+    /// What `look` finds, looking for `seconds` (0 = `MIN_LOOKS` times); None
+    /// = nothing came. For drivers: counting alone is seconds on one machine
+    /// and less than one slow write of a disk on another.
+    pub fn wait_for<T>(seconds: u64, mut look: impl FnMut() -> Option<T>) -> Option<T> {
+        let start = timestamp();
+        let limit = seconds * counter_hz();
+        let mut looks = 0u64;
+        loop {
+            if let Some(found) = look() {
+                return Some(found);
+            }
+            looks += 1;
+            if looks >= MIN_LOOKS && timestamp().wrapping_sub(start) >= limit {
+                return None;
+            }
+            core::hint::spin_loop();
+        }
+    }
+
     /// Ask for an interrupt on this CPU at `deadline_ns` ([`nanos`]) -- a
     /// one-shot timer for timed waits. False when this CPU has none free
     /// (the wait then ends on the next periodic tick).

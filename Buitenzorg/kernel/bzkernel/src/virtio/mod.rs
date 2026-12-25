@@ -239,18 +239,17 @@ impl Virtqueue {
     /// Post `bufs`, notify, and wait (polling) for that request to complete.
     /// Returns the length the device wrote.
     pub fn submit_wait(&mut self, t: &dyn Transport, bufs: &[Buf]) -> Result<u32, &'static str> {
+        self.submit_wait_for(10, t, bufs)
+    }
+
+    /// [`Self::submit_wait`] for at most `seconds`.
+    pub fn submit_wait_for(&mut self, seconds: u64, t: &dyn Transport, bufs: &[Buf]) -> Result<u32, &'static str> {
         let head = self.push(bufs)?;
         t.notify(self.index);
-        for _ in 0..200_000_000u64 {
-            if let Some((id, len)) = self.pop_used() {
-                if id == head {
-                    return Ok(len);
-                }
-                continue; // a stale completion of an older request
-            }
-            core::hint::spin_loop();
-        }
-        Err("virtio: request timed out")
+        // another id: a stale completion of an older request
+        crate::arch::cpu::wait_for(seconds, || self.pop_used().filter(|(id, _)| *id == head))
+            .map(|(_, len)| len)
+            .ok_or("virtio: request timed out")
     }
 }
 
