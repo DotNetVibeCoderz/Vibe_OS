@@ -58,6 +58,7 @@ mod vp8;
 mod vp8_tables;
 mod movie;
 mod movieapi;
+mod native;
 mod fontapi;
 mod fshost;
 mod aiapi;
@@ -104,8 +105,8 @@ extern "C" fn bz_clr_entry() -> ! {
         sys::print("[clr] cannot reserve the heap\n");
         sys::exit(0xC1);
     }
-    // A fresh stack, committed up front (the kernel does not grow stacks).
-    let base = sys::syscall(sys::MMAP, STACK, sys::PROT_RW, 0);
+    // A fresh stack, whose pages come as it grows into them.
+    let base = sys::syscall(sys::MMAP, STACK, sys::PROT_RW | sys::PROT_LAZY, 0);
     if sys::is_err(base) || base == 0 {
         sys::print("[clr] cannot map the interpreter stack\n");
         sys::exit(0xC2);
@@ -154,6 +155,16 @@ impl Host for BzHost {
     fn file_write(&mut self, path: &str, data: &[u8], append: bool) -> bool {
         fshost::write(path, data, append)
     }
+    fn file_read_at(&mut self, path: &str, at: u64, room: &mut [u8]) -> Option<usize> {
+        // SAFETY: `room` is as long as it says.
+        unsafe { fshost::read_at(path, room.as_mut_ptr(), room.len(), at) }.ok()
+    }
+    fn file_write_at(&mut self, path: &str, at: u64, data: &[u8]) -> bool {
+        fshost::write_at(path, data, at).is_ok()
+    }
+    fn file_set_length(&mut self, path: &str, length: u64) -> bool {
+        fshost::set_length(path, length)
+    }
     fn path_kind(&mut self, path: &str) -> rustclr_core::PathKind {
         fshost::kind(path)
     }
@@ -171,6 +182,7 @@ impl Host for BzHost {
     }
     // Environment.Exit on a thread other than the first
     fn exit_process(&mut self, code: i32) {
+        native::finish();
         sys::exit(code as u32 as u64)
     }
     fn dir_create(&mut self, path: &str) -> bool {
@@ -340,6 +352,8 @@ extern "C" fn clr_main() -> ! {
     bzapi::install(&mut interp);
     g3d::install(&mut interp);
     gpuapi::install(&mut interp);
+    // Everybody else's [DllImport]: native libraries of NuGet packages.
+    native::install(&mut interp);
     // The program after the libraries it references (a TypeRef binds only to a
     // type the loader already has): beside it, or /disk (`DiskFiles`).
     let id = match interp.loader.load_program(&path) {
@@ -393,11 +407,12 @@ extern "C" fn clr_main() -> ! {
             0xE0
         }
     };
+    native::finish();
     let gc = interp.heap.stats();
     let (committed, used) = heap::HEAP.stats();
     let jit_note = if jit_on { format!("; JIT: {} calls ran compiled", interp.stats.native_tier_calls) } else { String::new() };
     sys::print(&format!(
-        "[clr] {} exited with {}: {} IL instructions, {} calls, {} managed allocations, {} collections ({} objects freed), peak {} KiB live; Rust heap {} KiB in use of {} MiB committed; {} ms{}\n",
+        "[clr] {} exited with {}: {} IL instructions, {} calls, {} managed allocations, {} collections ({} objects freed), peak {} KiB live; Rust heap {} KiB in use of {} MiB opened; {} ms{}\n",
         name,
         code,
         interp.stats.instructions_executed,

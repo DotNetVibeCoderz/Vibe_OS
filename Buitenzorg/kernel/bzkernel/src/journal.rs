@@ -13,8 +13,13 @@
 //! (2) a header sector marked *committed* with a checksum over (1), (3) the
 //! images to their home locations, (4) the header back to *empty*. A crash
 //! before (2) leaves the old state (the journal is ignored); after (2) the
-//! next mount replays (3). Sector writes of every driver complete
-//! synchronously; ATA additionally flushes its cache per sector.
+//! next mount replays (3).
+//!
+//! A drive may write what it holds in any order, so it is flushed where the
+//! order matters, and only there: after (1) -- which also brings the bulk data
+//! to the medium --, after (2), and after (3). (4) needs none: if it is lost,
+//! the next mount replays images that are home already; if the next transaction
+//! has begun to overwrite them, the checksum says so and they are ignored.
 //!
 //! Journal file layout (sector index within the file's chain):
 //! 0 = header (`BZJRNL01`, seq u64, count u32, state u32 [1 committed],
@@ -42,11 +47,13 @@ pub struct Tx<'a> {
     dev: &'a mut dyn BlockDevice,
     pending: BTreeMap<u64, Box<[u8; SECTOR_SIZE]>>,
     order: Vec<u64>,
+    /// Bulk data the drive may still hold.
+    unflushed: bool,
 }
 
 impl<'a> Tx<'a> {
     pub fn new(dev: &'a mut dyn BlockDevice) -> Self {
-        Self { dev, pending: BTreeMap::new(), order: Vec::new() }
+        Self { dev, pending: BTreeMap::new(), order: Vec::new(), unflushed: false }
     }
 
     pub fn len(&self) -> usize {
@@ -56,9 +63,12 @@ impl<'a> Tx<'a> {
     /// Write everything out through the journal in `lbas` (the journal file's
     /// sectors), or directly in write order without one.
     pub fn commit(self, journal: Option<&Journal>) -> Result<usize, &'static str> {
-        let Tx { dev, mut pending, order } = self;
+        let Tx { dev, mut pending, order, unflushed } = self;
         let n = pending.len();
         if n == 0 {
+            if unflushed {
+                dev.flush()?;
+            }
             return Ok(0);
         }
         let j = match journal {
@@ -66,6 +76,9 @@ impl<'a> Tx<'a> {
             _ => {
                 if journal.is_some() {
                     crate::println!("[journal] {} sectors do not fit; written unjournaled", n);
+                }
+                if unflushed {
+                    dev.flush()?;
                 }
                 for lba in order {
                     if let Some(s) = pending.remove(&lba) {
@@ -85,14 +98,15 @@ impl<'a> Tx<'a> {
                 s[i * 8..i * 8 + 8].copy_from_slice(&lba.to_le_bytes());
             }
             hash.feed(&s);
-            dev.write_sector(j.lbas[1 + ls], &s)?;
+            dev.write_later(j.lbas[1 + ls], &s)?;
         }
         // ... and the images
         for (i, lba) in homes.iter().enumerate() {
             let img = &pending[lba];
             hash.feed(&img[..]);
-            dev.write_sector(j.lbas[1 + list_secs + i], img)?;
+            dev.write_later(j.lbas[1 + list_secs + i], &img[..])?;
         }
+        dev.flush()?;
         if CRASH.load(Ordering::SeqCst) == 2 {
             CRASH.store(0, Ordering::SeqCst);
             return Err("simulated crash before commit");
@@ -106,10 +120,11 @@ impl<'a> Tx<'a> {
         }
         // 3. home locations
         for lba in &homes {
-            dev.write_sector(*lba, &pending[lba])?;
+            dev.write_later(*lba, &pending[lba][..])?;
         }
+        dev.flush()?;
         // 4. empty again
-        dev.write_sector(j.lbas[0], &header(seq, 0, 0, 0))?;
+        dev.write_later(j.lbas[0], &header(seq, 0, 0, 0))?;
         Ok(n)
     }
 }
@@ -172,12 +187,23 @@ impl BlockDevice for Tx<'_> {
         self.pending.insert(lba, Box::new(*buf));
         Ok(())
     }
-    fn write_data(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
-        if let Some(s) = self.pending.get_mut(&lba) {
-            s.copy_from_slice(buf); // a sector already journaled stays journaled
+    fn write_data(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
+        let n = (buf.len() / SECTOR_SIZE) as u64;
+        if self.pending.range(lba..lba + n).next().is_some() {
+            // a sector already journaled stays journaled
+            for (i, one) in buf.chunks_exact(SECTOR_SIZE).enumerate() {
+                match self.pending.get_mut(&(lba + i as u64)) {
+                    Some(s) => s.copy_from_slice(one),
+                    None => {
+                        self.unflushed = true;
+                        self.dev.write_later(lba + i as u64, one)?;
+                    }
+                }
+            }
             return Ok(());
         }
-        self.dev.write_sector(lba, buf)
+        self.unflushed = true;
+        self.dev.write_later(lba, buf)
     }
 }
 
@@ -252,8 +278,9 @@ impl Journal {
             return Err("journal checksum mismatch (ignored)");
         }
         for (lba, img) in homes.iter().zip(imgs.iter()) {
-            dev.write_sector(*lba, img)?;
+            dev.write_later(*lba, img)?;
         }
+        dev.flush()?;
         dev.write_sector(self.lbas[0], &header(seq, 0, 0, 0))?;
         Ok(count)
     }

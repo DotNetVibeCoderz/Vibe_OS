@@ -78,7 +78,11 @@ pub fn validate_user_range(ptr: u64, len: u64, need_write: bool) -> bool {
                     return false;
                 }
             }
-            None => return false,
+            None => {
+                if !commit_touched(page, need_write) {
+                    return false;
+                }
+            }
         }
         if page == last {
             break;
@@ -138,6 +142,24 @@ pub fn map_user_region(
     Ok((base + count * 4096, pages))
 }
 
+/// Give the program its own copy of the page at `va`, which it shares with
+/// others (`elf::load`), with the same protection: before it is written to.
+pub fn make_private(va: u64, ctx: &mut MemCtx) -> bool {
+    let page = va & !0xFFF;
+    let Some((_, write)) = paging::user_access(page) else { return false };
+    let flags = Flags { write, user: true, exec: paging::user_exec(page) };
+    let Some(own) = ctx.frames.alloc() else { return false };
+    let Some(shared) = paging::unmap(&mut ctx.mapper, page) else {
+        ctx.frames.free(own);
+        return false;
+    };
+    unsafe { core::ptr::copy_nonoverlapping(phys_to_virt(shared) as *const u8, phys_to_virt(own) as *mut u8, 4096) };
+    if flags.exec {
+        crate::arch::cpu::sync_code(phys_to_virt(own), 4096);
+    }
+    paging::map(&mut ctx.mapper, &mut ctx.frames, page, own, flags).is_ok()
+}
+
 /// Unmap a set of user pages (this CPU's TLB is flushed); returns their
 /// frames, which the caller hands to [`release_frames`] once it has let go of
 /// the paging context.
@@ -190,11 +212,61 @@ struct MmapArena {
     free: alloc::vec::Vec<(u64, u64)>,
     pages: alloc::vec::Vec<u64>,
     peak: usize,
+    /// (first, end, protection), sorted, apart: a page in here that has no
+    /// frame yet gets one when it is touched (`mmap_prot::LAZY`).
+    lazy: alloc::vec::Vec<(u64, u64, u64)>,
 }
 
 impl MmapArena {
     const fn new() -> MmapArena {
-        MmapArena { next: USER_MMAP_BASE, free: alloc::vec::Vec::new(), pages: alloc::vec::Vec::new(), peak: 0 }
+        MmapArena {
+            next: USER_MMAP_BASE,
+            free: alloc::vec::Vec::new(),
+            pages: alloc::vec::Vec::new(),
+            peak: 0,
+            lazy: alloc::vec::Vec::new(),
+        }
+    }
+
+    /// Pages of `[at, end)` get frames on touch no more.
+    fn lazy_drop(&mut self, at: u64, end: u64) {
+        let mut cut = 0;
+        while cut < self.lazy.len() {
+            let (a, e, prot) = self.lazy[cut];
+            if e <= at || end <= a {
+                cut += 1;
+                continue;
+            }
+            self.lazy.remove(cut);
+            if end < e {
+                self.lazy.insert(cut, (end, e, prot));
+            }
+            if a < at {
+                self.lazy.insert(cut, (a, at, prot));
+                cut += 1;
+            }
+        }
+    }
+
+    /// Pages of `[at, end)` without a frame get one with `prot` on touch.
+    fn lazy_set(&mut self, at: u64, end: u64, prot: u64) {
+        self.lazy_drop(at, end);
+        let (mut at, mut end) = (at, end);
+        self.lazy.retain(|&(a, e, p)| {
+            let joins = p == prot && (e == at || a == end);
+            if joins {
+                at = at.min(a);
+                end = end.max(e);
+            }
+            !joins
+        });
+        let i = self.lazy.partition_point(|&(a, _, _)| a < at);
+        self.lazy.insert(i, (at, end, prot));
+    }
+
+    fn lazy_at(&self, va: u64) -> Option<(u64, u64, u64)> {
+        let i = self.lazy.partition_point(|&(a, _, _)| a <= va).checked_sub(1)?;
+        Some(self.lazy[i]).filter(|&(_, end, _)| va < end)
     }
 
     /// `size` bytes of addresses (whole pages): the smallest range given back
@@ -276,7 +348,18 @@ pub fn arena_self_test() -> bool {
     let lowered = a.next == all[2] && a.free.is_empty();
     // more stacks than the addresses would hold if each were used once
     let many = (0..5000).all(|_| a.take(512 * P).map(|s| a.give(s, 512 * P)).is_some());
-    fresh && one && split && refused && foreign && lowered && many
+    // pages waiting for a touch: neighbours join, a hole splits, another
+    // protection stays apart
+    a.lazy_set(8 * P, 16 * P, 3);
+    a.lazy_set(0, 8 * P, 3);
+    a.lazy_set(16 * P, 20 * P, 1);
+    let joined = a.lazy == [(0, 16 * P, 3), (16 * P, 20 * P, 1)];
+    a.lazy_drop(4 * P, 5 * P);
+    let hole = a.lazy_at(4 * P).is_none() && a.lazy_at(5 * P) == Some((5 * P, 16 * P, 3)) && a.lazy_at(4 * P - 1) == Some((0, 4 * P, 3));
+    a.lazy_set(4 * P, 5 * P, 3);
+    a.lazy_drop(15 * P, 100 * P);
+    let lazy = joined && hole && a.lazy == [(0, 15 * P, 3)] && a.lazy_at(15 * P).is_none();
+    fresh && one && split && refused && foreign && lowered && many && lazy
 }
 
 /// Peak committed arena pages of spaces destroyed lately: (space id, pages),
@@ -359,6 +442,72 @@ fn prot_has_access(prot: u64) -> bool {
     prot & (READ | WRITE | EXEC) != 0
 }
 
+/// Frames nobody has. A program is not promised more than that lazily, so it
+/// hears "no" from MMAP / MPROTECT, where it can answer, in all but close races.
+fn frames_left() -> u64 {
+    (total_usable_mib() << 8).saturating_sub(frames_in_use())
+}
+
+/// Whether `count` pages may wait for a touch: `prot` asks for it, and neither
+/// a container's limit nor the machine's memory stands in the way (a limit is
+/// counted in committed pages, so a container commits at once). Not for code:
+/// what was written has to be there to be made runnable.
+fn may_wait(count: u64, prot: u64) -> bool {
+    use bz_abi::mmap_prot::{EXEC, LAZY};
+    prot & (LAZY | EXEC) == LAZY && crate::container::page_budget() == u64::MAX && count <= frames_left()
+}
+
+/// Pages committed around a touched one: 64 KiB, so a heap that fills up takes
+/// one fault where it would take sixteen.
+const TOUCH_PAGES: u64 = 16;
+
+/// The page at `va` of the space in use has no frame: give it one if it was
+/// committed with `LAZY` and its protection allows the access. For the page
+/// fault handlers (the fault came from the program, so this CPU holds no lock
+/// of the kernel) and for the checks of syscall pointers.
+pub fn commit_touched(va: u64, write: bool) -> bool {
+    let page = va & !0xFFF;
+    if !(USER_MMAP_BASE..USER_MMAP_LIMIT).contains(&page) {
+        return false;
+    }
+    let full = with_ctx(|ctx| {
+        // under the paging lock: MUNMAP forgets the range under it too
+        let Some((start, end, prot)) = with_arena(|a| a.lazy_at(page)).flatten() else { return None };
+        if write && prot & bz_abi::mmap_prot::WRITE == 0 {
+            return None;
+        }
+        let block = page & !(TOUCH_PAGES * 4096 - 1);
+        let mut fresh = alloc::vec::Vec::new();
+        for va in (block.max(start)..(block + TOUCH_PAGES * 4096).min(end)).step_by(4096) {
+            // another thread of the program may have been here first
+            if !paging::is_mapped(&mut ctx.mapper, va) {
+                match map_user_region_flags(va, 1, flags_from_prot(prot), ctx) {
+                    Ok(mut pages) => fresh.append(&mut pages),
+                    Err(_) => break,
+                }
+            }
+        }
+        with_arena(|a| {
+            a.pages.append(&mut fresh);
+            a.note_peak();
+        });
+        Some(!paging::is_mapped(&mut ctx.mapper, page))
+    });
+    if full == Some(true) {
+        crate::println!("[kernel] out of memory: process {} touched {:#x}", crate::aspace::current_id(), va);
+    }
+    full == Some(false)
+}
+
+/// A ring-3 access to `va` faulted. True: it may be tried again.
+pub fn touched(va: u64, write: bool) -> bool {
+    match paging::user_access(va & !0xFFF) {
+        // another CPU gave the page its frame meanwhile
+        Some((user, writable)) => user && (writable || !write),
+        None => commit_touched(va, write),
+    }
+}
+
 /// SYS_MMAP handler. With an access protection, commits `ceil(size/4096)` pages
 /// immediately. With `NONE`, only **reserves** the address range (no frames) —
 /// the .NET GC reserves a large heap up front this way and commits sub-ranges
@@ -375,6 +524,10 @@ pub fn user_mmap(size: u64, prot: u64) -> u64 {
     let Some(base) = with_arena(|a| a.take(count * 4096)).flatten() else { return bz_abi::syserr::INVAL };
     if !prot_has_access(prot) {
         // Reserve only: no frames are allocated (lazy reservation).
+        return base;
+    }
+    if may_wait(count, prot) {
+        with_arena(|a| a.lazy_set(base, base + count * 4096, prot));
         return base;
     }
     let flags = flags_from_prot(prot);
@@ -397,8 +550,11 @@ pub fn user_mmap(size: u64, prot: u64) -> u64 {
 /// the addresses out again -- last, when no other CPU can reach the old frames.
 fn unmap_and_give(base: u64, count: u64) {
     let pages: alloc::vec::Vec<u64> = (0..count).map(|i| base + i * 4096).collect();
-    let frames = with_ctx(|ctx| unmap_user_pages(&pages, ctx));
     let end = base + count * 4096;
+    let frames = with_ctx(|ctx| {
+        with_arena(|a| a.lazy_drop(base, end));
+        unmap_user_pages(&pages, ctx)
+    });
     with_arena(|a| a.pages.retain(|&p| p < base || p >= end));
     release_frames(frames);
     with_arena(|a| a.give(base, count * 4096));
@@ -419,17 +575,31 @@ pub fn user_mprotect(addr: u64, size: u64, prot: u64) -> u64 {
     let reserved = with_arena(|a| a.holds(addr, count * 4096)).unwrap_or(false);
     let flags = flags_from_prot(prot);
     let has_access = prot_has_access(prot);
+    let wait = has_access && reserved && may_wait(count, prot);
     // pages its container may still commit
     let mut budget = if has_access { crate::container::page_budget() } else { 0 };
     let r = with_ctx(|ctx| {
+        // what is not mapped below follows this call from now on
+        with_arena(|a| {
+            let end = addr + count * 4096;
+            if wait {
+                a.lazy_set(addr, end, prot);
+            } else {
+                a.lazy_drop(addr, end);
+            }
+        });
         for i in 0..count {
             let va = addr + i * 4096;
             if paging::is_mapped(&mut ctx.mapper, va) {
+                // its own copy of a page of the program file it shares
+                if paging::is_shared(va) && !make_private(va, ctx) {
+                    return bz_abi::syserr::INVAL;
+                }
                 // Already committed: just re-flag.
                 if !paging::protect(&mut ctx.mapper, va, flags) {
                     return bz_abi::syserr::INVAL;
                 }
-            } else if has_access {
+            } else if has_access && !wait {
                 // Reserved but not committed: map a fresh zeroed frame.
                 if budget == 0 || !reserved {
                     return bz_abi::syserr::INVAL;
@@ -445,7 +615,8 @@ pub fn user_mprotect(addr: u64, size: u64, prot: u64) -> u64 {
                     Err(_) => return bz_abi::syserr::INVAL,
                 }
             }
-            // else: prot NONE on an uncommitted page — nothing to do.
+            // else: prot NONE on an uncommitted page, or one that waits for a
+            // touch — nothing to do.
         }
         0
     });

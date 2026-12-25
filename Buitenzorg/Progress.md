@@ -835,3 +835,15 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Tombol kanan dan tengah untuk aplikasi**: `WIN_CTL BUTTONS` 11, event `BUTTON_DOWN` 14 / `BUTTON_UP` 15, tombol menu di papan ketik; `ContextFlyout` di Buitenzorg.UI, menu konteks bawaan di Avalonia.
 - [x] **Uji:** Galeri 40 cek, Formulir XAML 13, Avalonia 19 (dotnet dan rustnet); klik kanan sungguhan di QEMU.
 - [ ] **Belum:** `TreeView` tidak divirtualisasi.
+
+## 2026-12-25 — Sisa celah .NET: database, paket native, kecepatan dan memori
+- [x] **Klien database dari NuGet, tanpa diubah:** Microsoft.Data.Sqlite + EF Core dan LiteDB (di perangkat), Npgsql dan MySqlConnector (ke server sungguhan). TLS dan `HttpClient` ikut.
+- [x] **Paket NuGet dengan pustaka native Linux** (`userland/clrhost/src/native/`): pemuat ELF `.so` + fungsi pustaka C di atas syscall. Diuji di perangkat: SQLite (tiga arsitektur), LibGit2Sharp, libsodium.
+- [x] **ABI:** `FS_WRITE_AT` 85, `TRUNCATE`, `MmapProt.Lazy` (`COUNT` 86).
+- [x] **Disk:** DMA di IDE, tulis banyak sektor sekaligus, ingatan sektor per disk, flush hanya di tempat yang perlu; listrik padam disimulasikan di PC (`fshost power-cut`, 4 x 10.000 putaran).
+- [x] **Memori:** halaman diberi frame saat pertama disentuh, kode runtime dipakai bersama semua program managed, heap RustCLR dibangun ulang. Benchmark C# managed: 91 → 12,2 MiB dan 248 → 161 ms (C# native 11,5 MiB, 93 ms). Satu thread: 9 → ±0,5 MiB; memulai 400 thread di perangkat 3,7 → 0,37 detik.
+- [x] **Bug kernel x86 (lama):** program di atas 16 MB dipetakan ke tabel halaman kernel sendiri (sisa bootloader BIOS di 0x1400000); kernel berhenti beberapa saat setelah program selesai. Ruang alamat baru kini kosong (`SECURITY OK` memeriksanya).
+- [x] **Uji:** boot self-test x86-64 178/178, ARM64 dan RISC-V tanpa kegagalan; Conformance 2617, Framework 1787, 48 app managed.
+- [x] **Dari perangkat ke luar (QEMU x86):** HTTPS (sertifikat kedaluwarsa ditolak) dan PostgreSQL 18 dengan dan tanpa TLS.
+- [ ] **Belum:** paling banyak ±119 thread hidup sekaligus per program (lebih dari itu `OutOfMemoryException`); Microsoft.Data.SqlClient belum dicoba; dua program yang menulis satu berkas SQLite bersamaan tidak saling mengunci; pustaka C++ (`libstdc++`) dan pustaka x86-64 dengan stack protector ditolak; pustaka native tanpa jaringan; AES-GCM libsodium di ARM64 (batas paketnya).
+- [ ] **Belum:** semuanya diuji di QEMU, belum di laptop atau Raspberry Pi.

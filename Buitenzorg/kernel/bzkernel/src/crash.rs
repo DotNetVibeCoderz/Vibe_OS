@@ -197,6 +197,9 @@ pub fn on_exit(pid: u64) {
 
 /// `name+0xoff` for `addr`, if a symbol covers it.
 fn symbolize(s: &Syms, addr: u64) -> Option<String> {
+    if !s.exec.iter().any(|&(from, to)| addr >= from && addr < to) {
+        return None;
+    }
     let i = s.funcs.partition_point(|f| f.0 <= addr);
     let (start, size, name) = s.funcs.get(i.checked_sub(1)?)?;
     let next = s.funcs.get(i).map_or(u64::MAX, |f| f.0);
@@ -278,15 +281,34 @@ pub fn find_symbol(pid: u64, name: &str) -> Result<u64, String> {
     }
 }
 
+/// Code outside the program's own image: `address` in a shared library
+/// (clrhost loads those of NuGet packages), whose file starts at a page with
+/// the ELF magic, or in what a JIT made.
+fn elsewhere(address: u64) -> Option<String> {
+    const FAR: u64 = 64 << 20;
+    if !crate::arch::paging::user_exec(address) {
+        return None;
+    }
+    let mut page = address & !0xFFF;
+    while address - page < FAR && page > 0 {
+        match user_bytes::<4>(page) {
+            Some(b) if &b == b"\x7fELF" => return Some(alloc::format!("library at {:#x} + {:#x}", page, address - page)),
+            Some(_) => page -= 0x1000,
+            None => break,
+        }
+    }
+    Some(String::from("compiled by the runtime"))
+}
+
 /// The backtrace lines of a program stopped at `pc` / `sp` (the current,
 /// i.e. its own, address space must be installed).
 pub fn backtrace(pid: u64, pc: u64, sp: u64, link: Option<u64>) -> Vec<String> {
     let syms = SYMS.lock().get(&pid).cloned();
-    let at = |a: u64| syms.as_ref().and_then(|s| symbolize(s, a)).unwrap_or_else(|| String::from("?"));
+    let at = |a: u64| syms.as_ref().and_then(|s| symbolize(s, a)).or_else(|| elsewhere(a)).unwrap_or_else(|| String::from("?"));
     let Some(s) = &syms else {
         return alloc::vec![String::from("(no symbols: the program's ELF has no symbol table)")];
     };
-    let in_code = |a: u64| s.exec.iter().any(|&(lo, hi)| a >= lo && a < hi);
+    let in_code = |a: u64| s.exec.iter().any(|&(lo, hi)| a >= lo && a < hi) || crate::arch::paging::user_exec(a);
     let mut frames: Vec<u64> = alloc::vec![pc];
     if let Some(l) = link.filter(|&l| in_code(l) && l != pc && after_call(l)) {
         frames.push(l);
@@ -324,7 +346,7 @@ pub fn record(pid: u64, what: &str, pc: u64, sp: u64, addr: Option<u64>, link: O
         let _ = write!(r, ", address {:#x}", a);
     }
     let _ = writeln!(r);
-    let at = |a: u64| syms.as_ref().and_then(|s| symbolize(s, a)).unwrap_or_else(|| String::from("?"));
+    let at = |a: u64| syms.as_ref().and_then(|s| symbolize(s, a)).or_else(|| elsewhere(a)).unwrap_or_else(|| String::from("?"));
     let _ = writeln!(r, "pc {:#x}  {}", pc, at(pc));
     let _ = writeln!(r, "sp {:#x}", sp);
     if let Some(l) = link {

@@ -369,8 +369,13 @@ pub mod sysno {
     /// results ([`crate::AioCqe`]) from a second one. Permissions and pointer
     /// checks are those of the call made directly.
     pub const AIO_OP: u64 = 84;
+    /// Write into a file that exists: `a0` = path, `a1` = data, `a2` =
+    /// `offset << 24 | length` (at most 1 MiB). What is there is replaced, the
+    /// file grows when the data goes past its end, and a gap before it reads
+    /// as zeros. Returns the bytes written, 0 if the filesystem refused.
+    pub const FS_WRITE_AT: u64 = 85;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 85;
+    pub const COUNT: u64 = 86;
 }
 
 /// Operations of [`sysno::WIN_CTL`] (the low 8 bits of `a0`).
@@ -721,6 +726,8 @@ pub mod fs_op {
     pub const RENAME: u64 = 2;
     /// Size, kind and date of `a1` into the 4 `u64`s at `a2`.
     pub const STAT: u64 = 3;
+    /// Cut the file `a1` to `a2` bytes, or fill it up to that with zeros.
+    pub const TRUNCATE: u64 = 4;
 }
 
 /// Operations of the [`sysno::SCREEN_OP`] syscall.
@@ -1021,6 +1028,10 @@ pub mod mmap_prot {
     pub const WRITE: u64 = 2;
     /// Executable.
     pub const EXEC: u64 = 4;
+    /// With an access flag: a page gets its frame when it is first touched, by
+    /// the program or by a syscall it is handed to. A kernel that does not know
+    /// the flag commits every page at once.
+    pub const LAZY: u64 = 8;
 }
 
 /// Error values returned in the high range of a syscall result.
@@ -1727,7 +1738,10 @@ mod tests {
         assert_eq!(secret_op::MAX_VALUE, 4096);
         assert_eq!(sysno::SCREEN_OP, 83);
         assert_eq!(screen_op::VIEWERS, 5);
-        assert_eq!(sysno::COUNT, 85);
+        assert_eq!(sysno::AIO_OP, 84);
+        assert_eq!(sysno::FS_WRITE_AT, 85);
+        assert_eq!(fs_op::TRUNCATE, 4);
+        assert_eq!(sysno::COUNT, 86);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1748,7 +1762,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 85, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 86, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

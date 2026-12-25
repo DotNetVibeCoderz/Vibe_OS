@@ -291,7 +291,7 @@ fn redirect_to_handler(frame: &mut InterruptStackFrame, kind: u64) -> bool {
     let Some(handler) = crate::process::fault_handler(pid, kind) else { return false };
     let rip = frame.instruction_pointer.as_u64();
     let sp = frame.stack_pointer.as_u64().wrapping_sub(8);
-    if sp >= crate::memory::USER_ADDR_MAX || !matches!(crate::arch::paging::user_access(sp), Some((true, true))) {
+    if !crate::memory::validate_user_range(sp, 8, true) {
         return false;
     }
     unsafe {
@@ -324,6 +324,12 @@ extern "x86-interrupt" fn page_fault_handler(mut frame: InterruptStackFrame, cod
     use x86_64::registers::control::Cr2;
     if from_user(&frame) {
         let addr = Cr2::read().ok(); // read on the faulting CPU, before moving
+        // memory it may use that has no frame yet (`mmap_prot::LAZY`)
+        if !code.contains(PageFaultErrorCode::PROTECTION_VIOLATION)
+            && addr.is_some_and(|a| crate::memory::touched(a.as_u64(), code.contains(PageFaultErrorCode::CAUSED_BY_WRITE)))
+        {
+            return;
+        }
         // a load or store through null (+ a field offset): the program's
         // NullReferenceException handler, when it has one
         if addr.is_some_and(|a| a.as_u64() < 0x10000)

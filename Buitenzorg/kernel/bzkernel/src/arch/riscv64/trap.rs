@@ -217,6 +217,11 @@ extern "C" fn bz_trap(f: &mut TrapFrame) {
             crate::user_debug(f); // ebreak: the debugger (or the end of the program)
             return;
         }
+        // Memory it may use that has no frame yet (`mmap_prot::LAZY`).
+        if (cause == 13 || cause == 15) && crate::memory::touched(f.stval, cause == 15) {
+            super::cpu::flush_tlb(); // a hart may remember that there was no page
+            return;
+        }
         crate::user_fault(cause, f.stval, f.sepc, f.x[2], f.x[1]);
     }
     panic!(

@@ -833,7 +833,7 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
    job control, paket persisten.
 3. **Setelah NIC + TCP:** bz-link via jaringan, repo paket remote, remote build
    server C#, `BzHttp` jadi klien sungguhan.
-4. ~~**Jangka panjang:** compiler C# di dalam OS~~ ✓ 2026-12-16: `csc` (Roslyn di RustCLR); proyek + NuGet ✓ 2026-12-23; situs web, generator, target ✓ 2026-12-25.
+4. ~~**Jangka panjang:** compiler C# di dalam OS~~ ✓ 2026-12-16: `csc` (Roslyn di RustCLR); proyek + NuGet ✓ 2026-12-23; situs web, generator, target ✓ 2026-12-25. Klien database (SQLite, LiteDB, PostgreSQL, MySQL) dan paket dengan pustaka native Linux ✓ 2026-12-25.
 
 **Milestone:** dari VS Code di host, `bz deploy --target serial` mengirim app ke
 Buitenzorg yang sedang berjalan (QEMU) **tanpa build ulang image**, app jalan,

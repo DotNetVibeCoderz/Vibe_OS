@@ -48,15 +48,31 @@ pub fn spawn_host(name: &str, line: &str) -> Result<u64, &'static str> {
 /// of that size each time, which a heap fragmented by a long boot (the self-test
 /// starts ~70 such processes) no longer had -- the Pi's 32 MiB heap ran out
 /// on CI. It is a system file (packages may not replace it), so the copy
-/// stays valid for the whole session.
-pub fn host_image() -> Result<alloc::sync::Arc<alloc::vec::Vec<u8>>, &'static str> {
-    static CACHE: spin::Mutex<Option<alloc::sync::Arc<alloc::vec::Vec<u8>>>> = spin::Mutex::new(None);
-    if let Some(img) = CACHE.lock().as_ref() {
-        return Ok(img.clone());
+/// stays valid for the whole session. Its code and constants are mapped into
+/// each of those processes from this copy (`elf::Resident`), so a second
+/// managed program costs its own data only.
+pub fn host_image() -> Result<&'static [u8], &'static str> {
+    if let Some(image) = HOST_IMAGE.get() {
+        return Ok(image.bytes());
     }
-    let img = alloc::sync::Arc::new(crate::vfs::read(HOST).map_err(|_| "managed runtime (CLRHOST.ELF) not found")?);
-    *CACHE.lock() = Some(img.clone());
-    Ok(img)
+    const PIECE: usize = 1 << 20;
+    let size = crate::vfs::stat(HOST).map_err(|_| "managed runtime (CLRHOST.ELF) not found")?.size as usize;
+    let image = crate::elf::Resident::new(size, |to| {
+        for (i, piece) in to.chunks_mut(PIECE).enumerate() {
+            let from = crate::vfs::read_at(HOST, (i * PIECE) as u64, piece.len())?;
+            piece.copy_from_slice(from.get(..piece.len()).ok_or("managed runtime (CLRHOST.ELF) is cut short")?);
+        }
+        Ok(())
+    })?;
+    // two launches at once may both have read it: the first copy stays
+    Ok(HOST_IMAGE.call_once(|| image).bytes())
+}
+
+static HOST_IMAGE: spin::Once<crate::elf::Resident> = spin::Once::new();
+
+/// Whether `image` is [`host_image`]'s copy, whose frames may be shared.
+pub fn is_host_image(image: &[u8]) -> bool {
+    HOST_IMAGE.get().is_some_and(|host| core::ptr::eq(host.bytes(), image))
 }
 
 /// A JavaScript / TypeScript / Python file `target` names (an absolute VFS

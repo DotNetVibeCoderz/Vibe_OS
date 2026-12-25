@@ -21,6 +21,10 @@ impl RamDisk {
 }
 
 impl BlockDevice for RamDisk {
+    fn in_memory(&self) -> bool {
+        true
+    }
+
     fn name(&self) -> String {
         format!("ramdisk:{}", self.name)
     }
@@ -73,6 +77,10 @@ impl InitrdDisk {
 }
 
 impl BlockDevice for InitrdDisk {
+    fn in_memory(&self) -> bool {
+        true
+    }
+
     fn name(&self) -> String {
         String::from("initrd (boot image ramdisk)")
     }
@@ -141,6 +149,10 @@ impl SparseDisk {
 }
 
 impl BlockDevice for SparseDisk {
+    fn in_memory(&self) -> bool {
+        true
+    }
+
     fn name(&self) -> String {
         format!("sparse:{}", self.name)
     }

@@ -153,7 +153,7 @@ UHD Graphics 620 8086:5917):
 | Penyimpanan | IDE, SATA (AHCI), NVMe, flash disk di xHCI | sektor 512 byte; mode RAID/Intel RST tidak didukung (set SATA ke AHCI); hub USB 3 belum |
 | Jaringan | keluarga Intel e1000 (82540, 82545, 82574, ...), Intel I217/I218/I219 on-board (terbukti: I219-LM, Latitude 7290), virtio-net | Wi-Fi: **CYW43455 Raspberry Pi 4** dan **Intel Wireless 8260/8265** (WPA2 terbukti; WPA3-SAE, roaming, hemat daya, 802.11n/ac sejak 2026-12-20 belum diuji, lihat [internet.id.md](internet.id.md#wi-fi)); Realtek RTL8139 jalan (QEMU); `ipconfig` menyebut sebab jaringan mati, `netup` mencoba lagi |
 | Suara | Intel HD Audio, AC'97, virtio-sound | HD Audio: keluaran (speaker/headphone/line out) dan masukan (mikrofon/line in), codec pertama yang ditemukan; dipilih di Pengaturan > Suara |
-| Sistem berkas | FAT12/16/32 | tanpa jurnal: gunakan `shutdown` |
+| Sistem berkas | FAT12/16/32 di `/disk`, yang lain sebagai mount | perubahan folder dan nama dijurnal dan selamat saat listrik padam; isi berkas yang sedang ditulis saat itu bisa hilang. `shutdown` menuliskan semuanya |
 
 ## 🆘 Pemecahan masalah
 

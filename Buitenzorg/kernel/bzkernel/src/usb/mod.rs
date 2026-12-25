@@ -217,10 +217,19 @@ impl crate::driver::BlockDevice for UsbDisk {
     }
 
     fn write_sector(&mut self, lba: u64, buf: &[u8; crate::driver::SECTOR_SIZE]) -> Result<(), &'static str> {
-        if lba >= self.sectors {
+        self.write_later(lba, buf)?;
+        self.flush()
+    }
+
+    fn write_later(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
+        if lba + (buf.len() / crate::driver::SECTOR_SIZE) as u64 > self.sectors {
             return Err("USB disk: write past the end");
         }
         CONTROLLERS.lock()[self.controller].msd_write(self.device, lba, buf)
+    }
+
+    fn flush(&mut self) -> Result<(), &'static str> {
+        CONTROLLERS.lock()[self.controller].msd_flush(self.device)
     }
 }
 

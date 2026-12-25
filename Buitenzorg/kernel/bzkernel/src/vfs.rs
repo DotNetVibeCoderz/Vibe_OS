@@ -44,7 +44,7 @@ pub(crate) fn attach(name: &str, device: Box<dyn BlockDevice>, volume: Box<dyn F
     MOUNTS.lock().push(Mount {
         name: String::from(name),
         read_only,
-        device,
+        device: crate::blockcache::over(device),
         volume,
     });
 }
@@ -190,6 +190,27 @@ pub fn append(path: &str, data: &[u8]) -> Result<(), &'static str> {
         }
         m.volume.append_file(m.device.as_mut(), file, data)
     })
+}
+
+fn change_file(path: &str, f: impl FnOnce(&mut Mount, &str) -> Result<(), &'static str>) -> Result<(), &'static str> {
+    let (mount, file) = split_path(path)?;
+    if file.is_empty() {
+        return Err("path names a directory, not a file");
+    }
+    with_mount(mount, |m| match m.read_only {
+        true => Err("mount is read-only"),
+        false => f(m, file),
+    })
+}
+
+/// Write `data` at byte `offset` of the file at `path`, which has to exist.
+pub fn write_at(path: &str, offset: u64, data: &[u8]) -> Result<(), &'static str> {
+    change_file(path, |m, file| m.volume.write_range(m.device.as_mut(), file, offset, data))
+}
+
+/// Cut the file at `path` to `size` bytes, or fill it up to that with zeros.
+pub fn truncate(path: &str, size: u64) -> Result<(), &'static str> {
+    change_file(path, |m, file| m.volume.truncate_file(m.device.as_mut(), file, size))
 }
 
 /// Delete the file (or empty folder) at `path`, freeing its clusters.
@@ -368,6 +389,47 @@ pub fn folder_self_test(base: &str) -> Result<String, &'static str> {
     Ok(format!("{}: nested mkdir, 20 files in a sub-folder (chain grew), move, rename, non-empty delete refused, append (5568 bytes in 6 pieces, no leak), cleanup", base))
 }
 
+/// Writing inside a file against the same changes in memory: over what is
+/// there, across cluster boundaries, past the end, after a gap; then cutting
+/// it short and filling it up.
+pub fn write_at_self_test(base: &str) -> Result<String, &'static str> {
+    let path = alloc::format!("{base}/SISIP.TMP");
+    let mut want: Vec<u8> = (0..70_000u32).map(|n| (n * 7 >> 3) as u8).collect();
+    write(&path, &want)?;
+    let free = free_space(base)?.0;
+    let mut writes = 0;
+    let mut check = |want: &[u8], what: &'static str| match read(&path) {
+        Ok(now) if now == want => {
+            writes += 1;
+            Ok(())
+        }
+        _ => Err(what),
+    };
+    for (offset, len) in [(0, 1), (511, 2), (512, 512), (4095, 4098), (32_760, 9000), (69_999, 1), (69_990, 5000), (80_000, 700)] {
+        let data: Vec<u8> = (0..len).map(|n: usize| (n * 13 + offset) as u8).collect();
+        write_at(&path, offset as u64, &data)?;
+        if want.len() < offset + len {
+            want.resize(offset + len, 0);
+        }
+        want[offset..offset + len].copy_from_slice(&data);
+        check(&want, "a write inside a file left other bytes than it should")?;
+    }
+    for size in [80_001, 65_536, 65_537, 4096, 100, 9000, 0, 33_000] {
+        truncate(&path, size as u64)?;
+        want.resize(size, 0);
+        check(&want, "a file cut or filled up reads differently")?;
+    }
+    write(&path, &alloc::vec![0; 70_000])?;
+    if free_space(base)?.0 != free {
+        return Err("clusters were lost while a file was cut and filled up");
+    }
+    remove(&path)?;
+    if write_at(&path, 0, b"x").is_ok() || truncate(&path, 1).is_ok() {
+        return Err("a file that does not exist was written");
+    }
+    Ok(alloc::format!("{writes} changes inside a file on {}", kind_of(base).unwrap_or("?")))
+}
+
 /// VFAT long names on the volume of `base`: names with spaces, mixed case,
 /// several dots, non-ASCII letters and 255 characters; look-up in any case
 /// and by the generated short name; short-name clashes (`~1`, `~2`); an 8.3
@@ -488,6 +550,7 @@ pub fn journal_info(name: &str) -> Option<usize> {
 /// a committed journal transaction is replayed).
 fn remount(name: &str) -> Result<(), &'static str> {
     with_mount(name, |m| {
+        m.device.forget();
         m.volume = Box::new(FatVolume::mount(m.device.as_mut())?);
         Ok(())
     })

@@ -29,12 +29,40 @@ pub trait BlockDevice: Send {
         Err("block device is read-only")
     }
 
-    /// Write a sector of bulk file data. The same as `write_sector` on a
-    /// device; a journal transaction (`journal::Tx`) sends it straight to the
-    /// device instead of journaling it.
-    fn write_data(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
-        self.write_sector(lba, buf)
+    /// Write `buf.len() / SECTOR_SIZE` consecutive sectors, which may stay in
+    /// the drive's own memory -- and be lost with the power, in any order --
+    /// until the next `flush` or `write_sector`. A driver whose `write_sector`
+    /// flushes each time, or that can write several at once, overrides both.
+    fn write_later(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
+        for (i, sector) in buf.chunks_exact(SECTOR_SIZE).enumerate() {
+            self.write_sector(lba + i as u64, sector.try_into().unwrap())?;
+        }
+        Ok(())
     }
+
+    /// Everything written so far is on the medium when this returns.
+    fn flush(&mut self) -> Result<(), &'static str> {
+        Ok(())
+    }
+
+    /// Write consecutive sectors of bulk file data. On a device they are on
+    /// the medium when this returns; a journal transaction (`journal::Tx`)
+    /// sends them straight to the device instead of journaling them, and
+    /// flushes when it commits.
+    fn write_data(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
+        self.write_later(lba, buf)?;
+        self.flush()
+    }
+
+
+    /// Read everything from the disk again, as after a boot.
+    fn forget(&mut self) {}
+
+    /// Whether the sectors are in memory anyway (a RAM disk).
+    fn in_memory(&self) -> bool {
+        false
+    }
+
     /// The GPT partition GUID when this device is one partition of a GPT disk.
     fn partition_guid(&self) -> Option<[u8; 16]> {
         None

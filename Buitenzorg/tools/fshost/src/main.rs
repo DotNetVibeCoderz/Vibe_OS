@@ -27,6 +27,8 @@ pub static LOUD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 mod apfs;
 #[path = "../../../kernel/bzkernel/src/decmpfs.rs"]
 mod decmpfs;
+#[path = "../../../kernel/bzkernel/src/blockcache.rs"]
+mod blockcache;
 #[path = "../../../kernel/bzkernel/src/driver.rs"]
 mod driver;
 #[path = "../../../kernel/bzkernel/src/exfat.rs"]
@@ -74,6 +76,7 @@ mod deploy {
 }
 
 mod fuzz;
+mod powercut;
 
 use driver::{BlockDevice, SECTOR_SIZE};
 use fs::FileSystem;
@@ -125,6 +128,97 @@ impl BlockDevice for ImageFile {
     }
     fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
         self.0.seek(SeekFrom::Start(lba * SECTOR_SIZE as u64)).and_then(|_| self.0.write_all(buf)).map_err(|_| "cannot write the image")
+    }
+}
+
+/// A disk that refuses some writes, half done.
+struct Moody(Vec<u8>, u64);
+
+impl BlockDevice for Moody {
+    fn name(&self) -> String {
+        "moody".into()
+    }
+    fn sector_count(&self) -> u64 {
+        (self.0.len() / SECTOR_SIZE) as u64
+    }
+    fn read_sector(&mut self, lba: u64, buf: &mut [u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        let at = lba as usize * SECTOR_SIZE;
+        buf.copy_from_slice(self.0.get(at..at + SECTOR_SIZE).ok_or("past the end")?);
+        Ok(())
+    }
+    fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        self.1 += 1;
+        let at = lba as usize * SECTOR_SIZE;
+        let there = self.0.get_mut(at..at + SECTOR_SIZE).ok_or("past the end")?;
+        if self.1 % 13 == 0 {
+            there[..100].copy_from_slice(&buf[..100]);
+            return Err("the disk is moody");
+        }
+        there.copy_from_slice(buf);
+        Ok(())
+    }
+}
+
+/// What the sector cache answers is what the disk has, also after writes the
+/// disk refused.
+fn check_cache() {
+    use std::sync::{Arc, Mutex};
+    struct Shared(Arc<Mutex<Moody>>);
+    impl BlockDevice for Shared {
+        fn name(&self) -> String {
+            self.0.lock().unwrap().name()
+        }
+        fn sector_count(&self) -> u64 {
+            self.0.lock().unwrap().sector_count()
+        }
+        fn read_sector(&mut self, lba: u64, buf: &mut [u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+            self.0.lock().unwrap().read_sector(lba, buf)
+        }
+        fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+            self.0.lock().unwrap().write_sector(lba, buf)
+        }
+    }
+    const SECTORS: usize = 5003; // more than are kept, and no whole number of runs
+    let disk = Arc::new(Mutex::new(Moody((0..SECTORS * SECTOR_SIZE).map(|n| (n * 7 / 3) as u8).collect(), 0)));
+    let mut cached = blockcache::over(Box::new(Shared(disk.clone())));
+    let mut seed = 1u64;
+    let mut next = |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % below as u64) as usize
+    };
+    for round in 0..200_000 {
+        // near each other mostly, as files are
+        let lba = if round % 5 == 0 { next(SECTORS + 2) } else { SECTORS - 40 + next(42) };
+        match next(4) {
+            0 => {
+                let some = vec![round as u8; (1 + next(12)) * SECTOR_SIZE];
+                let _ = match round % 2 {
+                    0 => cached.write_sector(lba as u64, some[..SECTOR_SIZE].try_into().unwrap()),
+                    _ => cached.write_data(lba as u64, &some),
+                };
+            }
+            1 => {
+                let n = 1 + next(12);
+                let mut got = vec![0; n * SECTOR_SIZE];
+                let answer = cached.read_sectors(lba as u64, &mut got);
+                let disk = disk.lock().unwrap();
+                match disk.0.get(lba * SECTOR_SIZE..(lba + n) * SECTOR_SIZE) {
+                    Some(there) => assert!(answer.is_ok() && got == there, "{n} sectors at {lba}"),
+                    None => assert!(answer.is_err()),
+                }
+            }
+            _ => {
+                let mut got = [0; SECTOR_SIZE];
+                let answer = cached.read_sector(lba as u64, &mut got);
+                let disk = disk.lock().unwrap();
+                match disk.0.get(lba * SECTOR_SIZE..(lba + 1) * SECTOR_SIZE) {
+                    Some(there) => assert!(answer.is_ok() && got == there, "sector {lba}"),
+                    None => assert!(answer.is_err()),
+                }
+            }
+        }
     }
 }
 
@@ -241,13 +335,22 @@ fn main() {
     let number = |i: usize, or: u64| args.get(i).map_or(or, |a| a.parse().expect("a number"));
     match args.first().map(String::as_str) {
         None => {
+            check_cache();
+            LOUD.store(false, std::sync::atomic::Ordering::Relaxed);
+            let whole = powercut::run(1000, 1);
+            LOUD.store(true, std::sync::atomic::Ordering::Relaxed);
+            vfs::mount_ram();
             vfs::attach("disk", Box::new(ramdisk::RamDisk::new("host", 1)), Box::new(TestImages), true);
             let t = std::time::Instant::now();
             let r = fs::self_test();
             std::println!("{r:?} in {:?}", t.elapsed());
-            std::process::exit(r.is_err() as i32);
+            std::process::exit((r.is_err() || !whole) as i32);
         }
         Some("fuzz") => std::process::exit(fuzz::run(&args[1], number(2, 1), number(3, 300)) as i32),
+        Some("power-cut") => {
+            LOUD.store(false, std::sync::atomic::Ordering::Relaxed);
+            std::process::exit(!powercut::run(number(1, 1000) as usize, number(2, 1)) as i32);
+        }
         Some("ntfs-ops") => {
             LOUD.store(false, std::sync::atomic::Ordering::Relaxed);
             let mut dev = ramdisk::RamDisk::from_sparse("ntfs", &image("NTFS")).expect("the image");

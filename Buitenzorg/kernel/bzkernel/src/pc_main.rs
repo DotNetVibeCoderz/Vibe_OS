@@ -65,6 +65,7 @@ mod ipv6;
 mod pkg;
 mod process;
 mod profile;
+mod blockcache;
 mod ramdisk;
 mod screensaver;
 mod script;
@@ -384,7 +385,7 @@ fn fast_boot() -> ! {
     task::init();
     let devices = pci::scan();
     framebuffer::upgrade_x86_display(&devices);
-    let _ = ata::init() + ahci::init(&devices) + nvme::init(&devices) + virtio::init_block();
+    let _ = ata::init(&devices) + ahci::init(&devices) + nvme::init(&devices) + virtio::init_block();
     boot::phase("pci+disks");
     virtio::input::init();
     if let Some((w, h)) = framebuffer::dimensions() {
@@ -1732,7 +1733,7 @@ fn batang_demo() {
 
     // Legacy IDE first (it is the boot disk on the IDE media), then virtio-blk
     // (multi-arch M2: the disk interface every architecture shares).
-    let disks = ata::init() + ahci::init(&devices) + nvme::init(&devices) + virtio::init_block();
+    let disks = ata::init(&devices) + ahci::init(&devices) + nvme::init(&devices) + virtio::init_block();
     if disks == 0 {
         println!("[kernel] storage: no IDE/SATA/NVMe or virtio disk (the boot medium may be USB)");
     } else {
@@ -1809,7 +1810,7 @@ fn run_user_elf(image: &[u8]) -> Result<u64, &'static str> {
     // Map under the paging lock, but run the program without it: its own
     // syscalls (mmap, ...) take the lock too.
     let (program, stack_top, stack_pages) = memory::with_ctx(|ctx| {
-        let program = elf::load(image, ctx)?;
+        let program = elf::load(image, false, ctx)?;
         let (stack_top, stack_pages) =
             memory::map_user_region(USER_STACK_BASE, USER_STACK_PAGES, ctx)?;
         Ok::<_, &'static str>((program, stack_top, stack_pages))

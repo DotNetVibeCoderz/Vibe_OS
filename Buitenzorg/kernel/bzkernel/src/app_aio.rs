@@ -82,6 +82,7 @@ pub fn allowed(nr: u64) -> bool {
             | sysno::FS_READ_AT
             | sysno::FS_WRITE
             | sysno::FS_APPEND
+            | sysno::FS_WRITE_AT
             | sysno::FS_OP
             | sysno::SLEEP_UNTIL
             | sysno::PROC_WAIT
@@ -93,7 +94,7 @@ pub fn allowed(nr: u64) -> bool {
 }
 
 fn is_file(nr: u64) -> bool {
-    matches!(nr, sysno::FS_LIST | sysno::FS_LIST_LONG | sysno::FS_READ | sysno::FS_READ_AT | sysno::FS_WRITE | sysno::FS_APPEND | sysno::FS_OP)
+    matches!(nr, sysno::FS_LIST | sysno::FS_LIST_LONG | sysno::FS_READ | sysno::FS_READ_AT | sysno::FS_WRITE | sysno::FS_APPEND | sysno::FS_WRITE_AT | sysno::FS_OP)
 }
 
 /// Requests served since the start.

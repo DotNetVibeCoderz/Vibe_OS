@@ -28,6 +28,9 @@ pub const PROC_ARGS: u64 = 42;
 
 pub const PROT_NONE: u64 = 0;
 pub const PROT_RW: u64 = 1 | 2;
+/// With PROT_RW: a page gets its frame when it is first touched (a kernel that
+/// does not know the flag commits all of them at once).
+pub const PROT_LAZY: u64 = 8;
 
 /// Error results live at the top of the u64 range (bz-abi `syserr`).
 pub fn is_err(r: u64) -> bool {

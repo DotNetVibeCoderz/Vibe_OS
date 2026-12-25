@@ -186,13 +186,29 @@ impl BlockDevice for NvmeDisk {
     }
 
     fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
-        if lba >= self.sectors {
-            return Err("NVMe: write past the end of the namespace");
-        }
-        unsafe { core::ptr::copy_nonoverlapping(buf.as_ptr(), self.pages[0].1, SECTOR_SIZE) };
-        self.io(IO_WRITE, lba, 1)?;
+        self.write_later(lba, buf)?;
+        self.flush()
+    }
+
+    fn flush(&mut self) -> Result<(), &'static str> {
         let nsid = self.nsid;
         self.ctl.submit(&mut self.io, IO_FLUSH, nsid, 0, 0, [0; 6])
+    }
+
+    fn write_later(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
+        if lba + (buf.len() / SECTOR_SIZE) as u64 > self.sectors {
+            return Err("NVMe: write past the end of the namespace");
+        }
+        let mut lba = lba;
+        for run in buf.chunks(MAX_SECTORS * SECTOR_SIZE) {
+            for (i, page) in run.chunks(4096).enumerate() {
+                unsafe { core::ptr::copy_nonoverlapping(page.as_ptr(), self.pages[i].1, page.len()) };
+            }
+            let n = run.len() / SECTOR_SIZE;
+            self.io(IO_WRITE, lba, n)?;
+            lba += n as u64;
+        }
+        Ok(())
     }
 }
 

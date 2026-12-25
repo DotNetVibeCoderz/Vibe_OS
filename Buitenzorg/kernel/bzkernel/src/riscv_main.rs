@@ -67,6 +67,7 @@ mod pkg;
 mod platform;
 mod process;
 mod profile;
+mod blockcache;
 mod ramdisk;
 mod screensaver;
 mod script;

@@ -190,11 +190,45 @@ library RustCLR has. Written for it: `System`, collections, LINQ (lazy, as on .N
 compression, `BigInteger`, generic math, System.Drawing and SkiaSharp. .NET's own
 code, run as it is: `System.Xml` (documents, XPath, schemas, XSLT, LINQ to XML,
 `XmlSerializer`), `System.Data` (`DataSet`, `DataTable`), `System.Text.Json`, PLINQ,
-Dataflow and Pipelines. That second part is `/disk/DOTNET/LIBRARY.PAK` (2.3 MB,
-MIT); a program that uses none of it never reads the file.
+Dataflow and Pipelines. That second part is `/disk/DOTNET/LIBRARY.PAK` (2.8 MB,
+MIT); a program that uses none of it never reads the file. `System.Net.Http`
+(`HttpClient`, HTTPS and HTTP/2) and ASP.NET Core run too.
 
-Not there: Windows itself (WPF, Windows Forms, the registry, WMI, COM),
-`System.Net.Http` (use `Buitenzorg.App.HttpClient`), database providers, and code
+### Databases
+
+Database clients are NuGet packages, and they run unmodified:
+
+| Database | Package | Checked |
+|---|---|---|
+| **SQLite** | Microsoft.Data.Sqlite, EF Core | on the device, all three architectures |
+| **PostgreSQL** | Npgsql | against a server, on a PC and on the device (x86-64, with and without TLS) |
+| **MySQL, MariaDB** | MySqlConnector | against a server, on a PC |
+| **LiteDB** | LiteDB | on the device (x86-64) |
+
+SQL Server's client (Microsoft.Data.SqlClient) is untested. Two programs that
+write the same SQLite file at the same moment are not protected from each other:
+there are no file locks between processes.
+
+### NuGet packages with native libraries
+
+A package that brings a library for Linux (`runtimes/linux-musl-x64/native/*.so`,
+or `linux-x64` when there is no musl build) works: Buitenzorg loads the library
+into the program and gives it the C library functions it asks for. Checked on the
+device: SQLite (`e_sqlite3`), LibGit2Sharp, libsodium.
+
+What is refused, with the reason in the message:
+
+- C++ libraries that need `libstdc++.so.6`;
+- x86-64 libraries built with a stack protector that reads the thread register
+  (`__stack_chk_fail`).
+
+Native code has no network, pipes or child processes: such calls fail with an
+error code. Managed code has the network (`System.Net`).
+
+AES-GCM of libsodium needs a CPU with AES-NI and AVX. On ARM64 it is always off,
+because the package's own ARM64 build leaves it out; .NET's `AesGcm` works.
+
+Not there: Windows itself (WPF, Windows Forms, the registry, WMI, COM), and code
 that relies on how CoreCLR is built inside. A missing member throws `MissingMethodException` with its name. Details:
 [limitations.md](https://github.com/DotNetVibeCoderz/Vibe_Runtime/blob/main/RustNetRuntime/docs/limitations.md)
 of the runtime.
@@ -202,8 +236,12 @@ of the runtime.
 ## Limits (honest)
 
 - **Speed.** Methods are compiled when they have run a while; until then they are
-  interpreted. Under QEMU's software emulation a click takes a noticeable fraction
+  interpreted. How that compares: [language-benchmark.md](language-benchmark.md). Under QEMU's software emulation a click takes a noticeable fraction
   of a second; on KVM, WHPX or real hardware it is much faster. The toolkit caches
   layout and styles and draws with kernel ops for this reason.
+- **Threads.** A program can have about 119 threads alive at once: its address space is
+  1 GiB, 768 MiB of that is set aside for the heap, and each thread has a 2 MiB stack.
+  Starting one more throws `OutOfMemoryException`. Tasks (`Task.Run`, `async`) share a
+  few threads and are not limited by this.
 - Long lists have controls only for the rows on screen. A `TreeView` does not: every node is a control
   the program made.

@@ -156,6 +156,7 @@ pub fn bkl_free(nr: u64, a0: u64) -> bool {
             | sysno::COMPUTE_OP
             | sysno::FS_WRITE
             | sysno::FS_APPEND
+            | sysno::FS_WRITE_AT
             | sysno::FS_OP
             | sysno::USER_OP
             | sysno::GFX3D
@@ -352,6 +353,11 @@ pub fn security_self_test() -> bool {
         crate::println!("[sec] FAIL: the mmap arena lost or repeated a range");
         ok = false;
     }
+    #[cfg(target_arch = "x86_64")]
+    if !crate::aspace::self_test() {
+        crate::println!("[sec] FAIL: a new address space is not empty");
+        ok = false;
+    }
 
     // Sanity: the validator must not reject legitimate kernel-side reads of
     // its own low-half mappings — there are none, so a known-bad case only.
@@ -533,6 +539,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::IS_INTERACTIVE => crate::interactive::is_active() as u64,
         sysno::FS_WRITE => sys_fs_write(a0, a1, a2),
         sysno::FS_APPEND => sys_fs_append(a0, a1, a2),
+        sysno::FS_WRITE_AT => sys_fs_write_at(a0, a1, a2),
         sysno::AUDIO_READ => sys_audio_read(a0, a1, a2),
         sysno::FS_OP => sys_fs_op(a0, a1, a2),
         sysno::USER_OP => sys_user_op(a0, a1, a2),
@@ -870,6 +877,7 @@ fn sys_fs_op(op: u64, path_ptr: u64, a2: u64) -> u64 {
             let Some(to) = read_user_path_checked(a2) else { return syserr::INVAL };
             crate::container::fs_op(op, &path, &to).map_or_else(|e| e, |_| 0)
         }
+        fs_op::TRUNCATE => crate::container::truncate(&path, a2).map_or_else(|e| e, |_| 0),
         fs_op::STAT => {
             if !user_write(a2, 32) {
                 return syserr::INVAL;
@@ -1247,6 +1255,24 @@ fn sys_fs_append(path_ptr: u64, buf_ptr: u64, len: u64) -> u64 {
     }
     let data = copy_user_bytes(buf_ptr, len as usize);
     match crate::container::append(&path, &data) {
+        Ok(()) => len,
+        Err(syserr::DENIED) => syserr::DENIED,
+        Err(_) => 0,
+    }
+}
+
+/// FS_WRITE_AT: bytes into a file that exists (`a2` = offset << 24 | length).
+fn sys_fs_write_at(path_ptr: u64, buf_ptr: u64, a2: u64) -> u64 {
+    let (offset, len) = (a2 >> 24, a2 & 0xFF_FFFF);
+    if len > 1024 * 1024 || !user_read(buf_ptr, len) {
+        return syserr::INVAL;
+    }
+    let Some(path) = read_user_path_checked(path_ptr) else { return syserr::INVAL };
+    if from_user() && !crate::perm::may_write(&path) {
+        return syserr::DENIED;
+    }
+    let data = copy_user_bytes(buf_ptr, len as usize);
+    match crate::container::write_at(&path, offset, &data) {
         Ok(()) => len,
         Err(syserr::DENIED) => syserr::DENIED,
         Err(_) => 0,

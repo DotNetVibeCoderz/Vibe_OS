@@ -56,6 +56,9 @@ pub struct PageMap {
     kernel_root: u64,
 }
 
+/// Left to the kernel by the CPU (RSW): the frame is not this address space's own.
+const SHARED: u64 = 1 << 8;
+
 fn pte_addr(pte: u64) -> u64 {
     (pte & PPN_MASK) << 2
 }
@@ -199,6 +202,8 @@ fn walk(root: u64, va: u64, mut frames: Option<&mut BootInfoFrameAllocator>) -> 
             let new = fr.alloc().ok_or("out of frames for page tables")?;
             unsafe {
                 core::ptr::write_bytes(table(new) as *mut u8, 0, 4096);
+                // no hart sees the table before its zeros
+                core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
                 e.write_volatile(pte_for(new) | V);
             }
             t = new;
@@ -243,6 +248,8 @@ pub fn map(map: &mut PageMap, frames: &mut BootInfoFrameAllocator, va: u64, pa: 
         if e.read_volatile() & V != 0 {
             return Err("page already mapped");
         }
+        // nor the page before what was put in it
+        core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
         e.write_volatile(pte_for(pa) | leaf_bits(f));
     }
     sfence_page(va);
@@ -256,6 +263,36 @@ pub fn map_device(map: &mut PageMap, frames: &mut BootInfoFrameAllocator, va: u6
     unsafe { e.write_volatile(pte_for(pa) | V | R | W | A | D | G) };
     sfence_page(va);
     Ok(())
+}
+
+/// [`map`] of a frame the address space does not own: it outlives the space.
+pub fn map_shared(m: &mut PageMap, frames: &mut BootInfoFrameAllocator, va: u64, pa: u64, f: Flags) -> Result<(), &'static str> {
+    map(m, frames, va, pa, f)?;
+    let e = walk(root_for(m, va), va, None)?;
+    unsafe { e.write_volatile(e.read_volatile() | SHARED) };
+    Ok(())
+}
+
+/// Whether the page at the user address `va` was mapped by [`map_shared`].
+pub fn is_shared(va: u64) -> bool {
+    va < USER_TOP && lookup(active_root(), va).is_some_and(|d| d & SHARED != 0)
+}
+
+/// The physical address a kernel virtual address maps to (any page size).
+pub fn translate(map: &PageMap, va: u64) -> Option<u64> {
+    let mut t = root_for(map, va);
+    for level in 0..levels() {
+        let d = unsafe { table(t).add(index(va, level)).read_volatile() };
+        if d & V == 0 {
+            return None;
+        }
+        t = pte_addr(d);
+        if d & (R | W | X) != 0 {
+            let within = (1u64 << (12 + 9 * (levels() - 1 - level))) - 1;
+            return Some(t & !within | va & within);
+        }
+    }
+    None
 }
 
 /// Unmap the page at `va`; returns the frame it pointed at.
@@ -313,6 +350,11 @@ pub fn user_access(va: u64) -> Option<(bool, bool)> {
     Some((d & U != 0, d & W != 0))
 }
 
+/// Whether a program may run code at `va`.
+pub fn user_exec(va: u64) -> bool {
+    va < USER_TOP && lookup(active_root(), va).is_some_and(|d| d & U != 0 && d & X != 0)
+}
+
 /// Free every page and table of a root's lower (user) half, and the root.
 /// Returns the number of frames freed.
 pub fn free_user_half(root: u64, free: &mut dyn FnMut(u64)) -> u64 {
@@ -325,7 +367,7 @@ pub fn free_user_half(root: u64, free: &mut dyn FnMut(u64)) -> u64 {
             }
             if d & (R | W | X) == 0 && level < last {
                 walk_free(pte_addr(d), level + 1, last, free, n);
-            } else if level == last {
+            } else if level == last && d & SHARED == 0 {
                 free(pte_addr(d));
                 *n += 1;
             }

@@ -33,7 +33,7 @@ fn load_program(pid: u64, image: &[u8]) -> Result<(aspace::Space, u64, u64), &'s
     let prev = task::current_space();
     aspace::install(space);
     let loaded = memory::with_ctx(|ctx| {
-        let program = elf::load(image, ctx)?;
+        let program = elf::load(image, crate::clr::is_host_image(image), ctx)?;
         let (stack_top, _) = memory::map_user_region(USER_STACK_BASE, USER_STACK_PAGES, ctx)?;
         crate::process::set_image_pages(pid, program.pages.len() as u64 + USER_STACK_PAGES);
         Ok::<_, &'static str>((program.entry, stack_top))
@@ -522,6 +522,10 @@ pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Resu
         let name = file.split('.').next().unwrap_or(file);
         // (in a container: the file its programs see there)
         let file = crate::container::program_path(cage.as_ref(), target).ok_or("file not found")?;
+        if file == crate::clr::HOST {
+            // 16 MB: the copy every managed program starts from will do.
+            return spawn_image_granted(&name.to_lowercase(), &crate::clr::host_image()?, args, grant);
+        }
         (alloc::string::String::from(name).to_lowercase(), vfs::read(&file).map_err(|_| "file not found")?)
     } else {
         (alloc::string::String::from(target), read_app(target)?)

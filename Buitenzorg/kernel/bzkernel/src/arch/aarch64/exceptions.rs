@@ -177,6 +177,31 @@ pub fn probe_read32(addr: u64) -> Option<u32> {
     if PROBE_FAULT[c].load(Ordering::SeqCst) { None } else { Some(v as u32) }
 }
 
+/// What an identification register shows a program (`mrs x, id_aa64isar0_el1`
+/// and its neighbours), None when this is no such read. The CPU refuses it
+/// at EL0; Linux answers it, and native libraries choose their code by it.
+/// Shown is what a program may use as it is: neither pointer authentication
+/// (no keys are set) nor SVE (its registers are not switched).
+fn identification(instruction: u32) -> Option<u64> {
+    if instruction & 0xFFFF_F000 != 0xD538_0000 {
+        return None; // op0 3, op1 0, CRn 0
+    }
+    let (isar0, isar1, pfr0, midr): (u64, u64, u64, u64);
+    unsafe {
+        asm!("mrs {}, id_aa64isar0_el1", out(reg) isar0, options(nomem, nostack));
+        asm!("mrs {}, id_aa64isar1_el1", out(reg) isar1, options(nomem, nostack));
+        asm!("mrs {}, id_aa64pfr0_el1", out(reg) pfr0, options(nomem, nostack));
+        asm!("mrs {}, midr_el1", out(reg) midr, options(nomem, nostack));
+    }
+    Some(match (instruction >> 8 & 15, instruction >> 5 & 7) {
+        (0, 0) => midr,
+        (4, 0) => pfr0 & 0x00FF_0000 | 0x11, // FP and AdvSIMD; EL0 and EL1 run AArch64
+        (6, 0) => isar0 & !(0xF << 56),
+        (6, 1) => isar1 & 0x00FF_F0FF_00FF_F00F,
+        _ => 0,
+    })
+}
+
 const KINDS: [&str; 4] = ["synchronous", "IRQ", "FIQ", "SError"];
 const ORIGINS: [&str; 4] = ["EL1 (SP_EL0)", "EL1", "EL0 (AArch64)", "EL0 (AArch32)"];
 
@@ -225,6 +250,25 @@ extern "C" fn bz_exception(index: u64, frame: *mut u64) {
                 crate::el0_syscall(f.add(8).read(), f.read(), f.add(1).read(), f.add(2).read())
             };
             unsafe { frame.write(r) };
+            return;
+        }
+        // An instruction the CPU does not run at EL0 (EC 0), or a refused
+        // system register (0x18).
+        if esr >> 26 == 0 || esr >> 26 == 0x18 {
+            let instruction = unsafe { core::ptr::read_volatile(elr as *const u32) };
+            if let Some(value) = identification(instruction) {
+                unsafe {
+                    if instruction & 31 != 31 {
+                        frame.add((instruction & 31) as usize).write(value);
+                    }
+                    frame.add(31).write(elr + 4);
+                }
+                return;
+            }
+        }
+        // Memory it may use that has no frame yet (`mmap_prot::LAZY`): a data
+        // abort for a missing translation. ISS.WnR: a write.
+        if esr >> 26 == 0x24 && esr & 0x3C == 0x04 && crate::memory::touched(far, esr & (1 << 6) != 0) {
             return;
         }
         // BRK / a finished software step: the debugger

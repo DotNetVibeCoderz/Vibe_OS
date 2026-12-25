@@ -31,9 +31,38 @@ pub struct LoadedProgram {
     pub pages: Vec<u64>,
 }
 
+/// A program file in frames of its own that stay for good, so that everyone
+/// who runs it can share them: its read-only parts are mapped, not copied.
+pub struct Resident(&'static [u8]);
+
+impl Resident {
+    /// `len` bytes, page by page aligned, filled by `fill`.
+    pub fn new(len: usize, fill: impl FnOnce(&mut [u8]) -> Result<(), &'static str>) -> Result<Resident, &'static str> {
+        let layout = core::alloc::Layout::from_size_align(len.next_multiple_of(4096), 4096).map_err(|_| "bad program size")?;
+        if len == 0 {
+            return Err("not an ELF file");
+        }
+        let at = unsafe { alloc::alloc::alloc_zeroed(layout) };
+        if at.is_null() {
+            return Err("out of memory");
+        }
+        if let Err(e) = fill(unsafe { core::slice::from_raw_parts_mut(at, len) }) {
+            unsafe { alloc::alloc::dealloc(at, layout) };
+            return Err(e);
+        }
+        crate::arch::cpu::sync_code(at as u64, layout.size());
+        Ok(Resident(unsafe { core::slice::from_raw_parts(at, len) }))
+    }
+
+    pub fn bytes(&self) -> &'static [u8] {
+        self.0
+    }
+}
+
 /// Load `image` into the currently installed address space, allocating frames
 /// from the paging context. Returns the entry point virtual address.
-pub fn load(image: &[u8], ctx: &mut MemCtx) -> Result<LoadedProgram, &'static str> {
+/// `resident`: `image` is a [`Resident`]'s, whose frames may be shared.
+pub fn load(image: &[u8], resident: bool, ctx: &mut MemCtx) -> Result<LoadedProgram, &'static str> {
     if image.len() < 64 || &image[0..4] != b"\x7FELF" {
         return Err("not an ELF file");
     }
@@ -63,12 +92,30 @@ pub fn load(image: &[u8], ctx: &mut MemCtx) -> Result<LoadedProgram, &'static st
         let vaddr = read_u64(image, ph + 16);
         let filesz = read_u64(image, ph + 32) as usize;
         let memsz = read_u64(image, ph + 40) as usize;
+        let file = image.get(offset..offset.saturating_add(filesz)).ok_or("segment file range out of bounds")?;
+        if resident && flags & PF_W == 0 && filesz == memsz && (file.as_ptr() as u64 ^ vaddr) & 0xFFF == 0 {
+            share_segment(file, vaddr, flags & PF_X != 0, ctx)?;
+            continue;
+        }
         map_segment(
             image, offset, vaddr, filesz, memsz, flags, ctx, &mut pages,
         )?;
     }
 
     Ok(LoadedProgram { entry, pages })
+}
+
+/// Map a read-only segment onto the frames its file is in. The rest of the
+/// first and the last page shows what is beside it in the file, which is no
+/// secret from a program that may read the file.
+fn share_segment(file: &[u8], vaddr: u64, exec: bool, ctx: &mut MemCtx) -> Result<(), &'static str> {
+    let at = file.as_ptr() as u64;
+    let flags = Flags { write: false, user: true, exec };
+    for page in (vaddr & !0xFFF..vaddr + file.len() as u64).step_by(4096) {
+        let phys = paging::translate(&ctx.mapper, (at & !0xFFF) + (page - (vaddr & !0xFFF))).ok_or("program file not in memory")?;
+        paging::map_shared(&mut ctx.mapper, &mut ctx.frames, page, phys, flags)?;
+    }
+    Ok(())
 }
 
 /// Map one PT_LOAD segment: allocate frames page by page, copy file bytes,

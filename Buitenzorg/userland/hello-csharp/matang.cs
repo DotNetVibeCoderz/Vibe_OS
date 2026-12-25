@@ -46,18 +46,32 @@ class Matang
         for (ulong i = 0; i < size; i++)
             if (p[i] != (byte)(i * 31 + 7)) { roundtrip = false; break; }
 
-        // 2) Re-protect read-only, then unmap (both return 0 on success).
-        bool reprotect = bz_mprotect(addr, size, PROT_READ) == 0;
-        bool unmapped = bz_munmap(addr, size) == 0;
-
-        // 3) A second, independent mapping must get a distinct address and work.
+        // 2) A second mapping, while the first is there, must have a place of
+        //    its own.
         ulong addr2 = bz_mmap(4096, PROT_READ | PROT_WRITE);
-        bool second = Ok(addr2) && addr2 != addr;
+        bool second = Ok(addr2) && (addr2 + 4096 <= addr || addr2 >= addr + size);
         if (second)
         {
             *(int*)addr2 = 0x1234_5678;
-            second = *(int*)addr2 == 0x1234_5678;
+            second = *(int*)addr2 == 0x1234_5678 && p[0] == 7 && p[size - 1] == unchecked((byte)((size - 1) * 31 + 7));
         }
+
+        // 3) Re-protect read-only, then unmap (both return 0 on success).
+        bool reprotect = bz_mprotect(addr, size, PROT_READ) == 0;
+        bool unmapped = bz_munmap(addr, size) == 0;
+
+        // 4) The kernel may give the same address again; what was there may
+        //    not come with it.
+        ulong addr3 = bz_mmap(size, PROT_READ | PROT_WRITE);
+        bool clean = Ok(addr3) && addr3 != addr2;
+        if (clean)
+        {
+            byte* q = (byte*)addr3;
+            for (ulong i = 0; i < size; i++)
+                if (q[i] != 0) { clean = false; break; }
+            q[0] = 1;
+        }
+        second = second && clean;
 
         if (roundtrip && second)
             Console.WriteLine("MILESTONE: MMAP OK");

@@ -204,14 +204,14 @@ pub fn init() {
         }
         assert!(e & (1 << 7) == 0, "aspace: 1 GiB page in the user half");
         BASE_PD[slot].store(e, Ordering::SeqCst);
-        // Report kernel-owned 2 MiB slots inside the user half: a process shares
-        // these (see `create`), so a user mapping must never land in one.
+        // Report the loader's 2 MiB slots inside the user half: the kernel's
+        // own space keeps them, a process does not have them (see `create`).
         let pd = memory::phys_to_virt(e & PTE_ADDR_MASK) as *const u64;
         for i in 0..512 {
             let pde = unsafe { core::ptr::read_volatile(pd.add(i)) };
             if pde & PTE_PRESENT != 0 && pde & PTE_USER == 0 {
                 let va = (slot as u64) << 30 | (i as u64) << 21;
-                crate::println!("[aspace] kernel mapping in user half at {:#x} (shared)", va);
+                crate::println!("[aspace] loader mapping in the user half at {:#x} (kernel space only)", va);
             }
         }
     }
@@ -226,29 +226,34 @@ fn alloc_zeroed_frame() -> Option<u64> {
     })
 }
 
-/// Create a fresh, empty user address space with id `id`. Kernel-owned entries
-/// of the base directories (no USER bit — e.g. bootloader identity mappings)
-/// are shared; everything a previous user program mapped is not.
+/// Create a fresh, empty user address space with id `id`.
+///
+/// Nothing of the base directories is in it. The BIOS loader leaves two of its
+/// own 2 MiB blocks there, for the moment it hands over (its context switch,
+/// its GDT), and processes used to share them: a program large enough to reach
+/// the second one (at 0x1400000 or so) was then mapped into the *kernel's*
+/// page table, which went to the frame allocator with the program.
 pub fn create(id: u64) -> Result<Space, &'static str> {
     if !ready() {
         return Err("address spaces not initialized");
     }
     let mut pd = [0u64; 2];
     for slot in 0..2 {
-        let phys = alloc_zeroed_frame().ok_or("out of frames")?;
-        let base = memory::phys_to_virt(BASE_PD[slot].load(Ordering::Relaxed) & PTE_ADDR_MASK)
-            as *const u64;
-        let dst = memory::phys_to_virt(phys) as *mut u64;
-        for i in 0..512 {
-            let pde = unsafe { core::ptr::read_volatile(base.add(i)) };
-            if pde & PTE_PRESENT != 0 && pde & PTE_USER == 0 {
-                unsafe { core::ptr::write_volatile(dst.add(i), pde) };
-            }
-        }
-        pd[slot] = phys;
+        pd[slot] = alloc_zeroed_frame().ok_or("out of frames")?;
     }
     memory::mmap_space_create(id);
     Ok(Space { id, pd })
+}
+
+/// A new space has nothing mapped, whatever the loader left in the kernel's.
+pub fn self_test() -> bool {
+    const PROBE: u64 = u64::MAX - 1; // no process has this id
+    let Ok(space) = create(PROBE) else { return false };
+    let empty = space.pd.iter().all(|&pd| {
+        let pd = memory::phys_to_virt(pd) as *const u64;
+        (0..512).all(|i| unsafe { pd.add(i).read_volatile() } == 0)
+    });
+    destroy(space) == 2 && empty
 }
 
 /// Tear down a dead space: free every user page, every page table under its
@@ -256,10 +261,8 @@ pub fn create(id: u64) -> Result<Space, &'static str> {
 /// not be installed (callers switch to another space first) and none of its
 /// tasks may ever run again. Returns the number of frames freed.
 ///
-/// Directory entries shared from the kernel's base directories (bootloader
-/// identity maps such as 0x0 and 0x1200000) are skipped: those frames are not
-/// the process's. An entry is shared if it equals the base entry at the same
-/// index, *or* lacks the USER bit — either test alone would already do.
+/// An entry that equals the kernel's base entry at the same index, or lacks the
+/// USER bit, would not be the process's and is skipped; `create` leaves none.
 pub fn destroy(space: Space) -> u64 {
     if space.id == 0 {
         return 0;
@@ -285,7 +288,7 @@ pub fn destroy(space: Space) -> u64 {
             let pt = memory::phys_to_virt(pt_phys) as *const u64;
             for j in 0..512 {
                 let pte = unsafe { core::ptr::read_volatile(pt.add(j)) };
-                if pte & PTE_PRESENT != 0 && pte & PTE_USER != 0 {
+                if pte & PTE_PRESENT != 0 && pte & PTE_USER != 0 && pte & crate::arch::x86::paging::PTE_SHARED == 0 {
                     memory::free_frame(pte & PTE_ADDR_MASK);
                     freed += 1;
                 }

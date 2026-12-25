@@ -144,11 +144,18 @@ fn poke(addr: u64, bytes: &[u8]) -> bool {
     }
     let rw = Flags { write: true, user: true, exec: true };
     let rx = Flags { write: false, user: true, exec: true };
-    crate::memory::with_ctx(|ctx| {
-        for &pg in &pages {
-            paging::protect(&mut ctx.mapper, pg, rw);
-        }
+    let own = crate::memory::with_ctx(|ctx| {
+        pages.iter().all(|&pg| {
+            // a breakpoint in this program, not in all that run the same file
+            if paging::is_shared(pg) && !crate::memory::make_private(pg, ctx) {
+                return false;
+            }
+            paging::protect(&mut ctx.mapper, pg, rw)
+        })
     });
+    if !own {
+        return false;
+    }
     crate::arch::cpu::flush_tlb();
     for (i, b) in bytes.iter().enumerate() {
         unsafe { core::ptr::write_volatile((addr + i as u64) as *mut u8, *b) };

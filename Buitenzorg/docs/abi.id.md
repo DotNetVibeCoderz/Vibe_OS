@@ -68,6 +68,7 @@ Keduanya dijaga selaras oleh test kontrak identik (`cargo test -p bz-abi` ↔
 | 82 | `SECRET_OP` | op ([`secret_op`]: GET 0, SET 1, DELETE 2, LIST 3, MASKED 4) \| kapasitas << 8 | ptr nama (NUL-term, <= 64 byte) | GET/LIST/MASKED: panjang (buffer di a2, diisi bila muat); SET/DELETE: 0 (a2 = nilai, NUL-term, <= 4096 byte). Brankas rahasia (`vault.rs`): nilai terenkripsi di `/disk`, tidak pernah dicatat di log. SET/DELETE butuh `system`, GET butuh `ai.cloud` dan paket hanya mencapai nama berawalan `ai/`; ditolak = `DENIED` |
 | 83 | `SCREEN_OP` | op ([`screen_op`]: INFO 0, CAPTURE 1, KEY 2, POINTER 3, TEXT 4, VIEWERS 5) | CAPTURE: buffer `u32`; KEY: kode set-1 (`\| 0x100` setelah E0); POINTER: `x \| y << 16`; TEXT: skalar Unicode; VIEWERS: jumlah | CAPTURE: panjang buffer dalam piksel; KEY: 1 ditekan / 0 dilepas; POINTER: tombol (bit 0 kiri, 1 kanan, 2 tengah) `\|` takik roda (i8) << 8 | INFO/CAPTURE: `lebar \| tinggi << 16 \| frame << 32` (desktop yang tersusun, 0x00RRGGBB, tanpa penunjuk); lainnya 0. Untuk server remote desktop (VNC, RDP): masukan masuk ke antrean yang sama dengan keyboard dan mouse lokal. Hanya `system` |
 | 84 | `AIO_OP` | op ([`aio_op`]: SETUP 0, ENTER 1, CLOSE 2) \| ring << 8 | SETUP: memori ring (rata 64 byte); ENTER: jumlah hasil yang ditunggu | SETUP (a2 = jumlah permintaan, pangkat dua 2..=1024): id ring; ENTER (a2 = paling lama sekian nanodetik, 0 = tanpa batas): jumlah hasil yang bisa dibaca; CLOSE: 0. I/O asinkron (gaya io_uring): `AioRing` (64 byte), lalu `AioSqe` (64 byte, masing-masing satu syscall dengan argumennya), lalu `AioCqe` dua kali jumlahnya (16 byte). Lihat [async-io.id.md](async-io.id.md) |
+| 85 | `FS_WRITE_AT` | path (NUL-term) berkas yang sudah ada | data | byte tertulis (a2 = `offset << 24 \| panjang`, paling banyak 1 MiB per panggilan), 0 bila filesystem menolak. Isi lama di tempat itu diganti, berkas memanjang bila data melewati akhirnya; celah sebelum `offset` terbaca sebagai nol. FAT (`/disk`, `/ram`) hanya mengubah cluster yang bersangkutan; di filesystem lain yang bisa ditulis, berkasnya ditulis ulang. Aturan izinnya sama dengan `FS_WRITE` |
 BERKAS
 SHA256`, perlu `system`), REMOVE (nama 8.3, perlu `system`), GENERATION. Alias id 0xFFF0 UI, 0xFFF1 UI tebal, 0xFFF2 judul UI, 0xFFFE monospace. Draw op 14 `DRAW_TEXT_FONT` menggambar dengan satu fon (`_pad` = id \| px << 16, `w` > 0 memotong, `h` > 0 = lebar sel monospace); setting 10 `UI_FONT` / 11 `MONO_FONT` memilih fon desktop |
 
@@ -182,6 +183,15 @@ rentang alamat (tanpa frame) — pola yang dipakai GC .NET untuk memesan heap be
 di muka. `MPROTECT` dengan akses (READ/WRITE) **meng-commit on demand**: halaman
 yang belum ter-map dapat frame zeroed baru; yang sudah ter-map hanya di-re-flag.
 Jadi reservasi 256 MiB tak menghabiskan RAM fisik sampai benar-benar dipakai.
+
+**Saat disentuh (`LAZY=8`, 2026-12-25):** bersama flag akses, `MMAP` dan
+`MPROTECT` langsung menjawab, dan sebuah halaman baru mendapat frame (berisi nol,
+64 KiB sekali) saat pertama kali disentuh program, atau saat menjadi bagian buffer
+yang diberikan ke syscall. Dipakai untuk heap dan stack: stack 16 MiB hanya memakan
+yang benar-benar dipakai. Panggilannya tetap gagal bila frame bebas di mesin lebih
+sedikit daripada halaman rentangnya; program yang menyentuh halaman saat frame sudah
+habis dihentikan. Dengan `EXEC`, dan di wadah yang memorinya dibatasi, flag ini
+diabaikan: halaman langsung di-commit. Kernel yang lebih tua juga mengabaikannya.
 
 ## Struct bersama
 

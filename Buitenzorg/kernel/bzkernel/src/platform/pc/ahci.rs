@@ -214,12 +214,28 @@ impl BlockDevice for AhciDisk {
     }
 
     fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
-        if lba >= self.sectors {
+        self.write_later(lba, buf)?;
+        self.flush()
+    }
+
+    fn flush(&mut self) -> Result<(), &'static str> {
+        self.port.command(ATA_FLUSH_EXT, 0, 0, 0, false)
+    }
+
+    fn write_later(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
+        if lba + (buf.len() / SECTOR_SIZE) as u64 > self.sectors {
             return Err("AHCI: write past the end of the disk");
         }
-        unsafe { core::ptr::copy_nonoverlapping(buf.as_ptr(), self.port.page_bytes(0), SECTOR_SIZE) };
-        self.port.command(ATA_WRITE_DMA_EXT, lba, 1, SECTOR_SIZE, true)?;
-        self.port.command(ATA_FLUSH_EXT, 0, 0, 0, false)
+        let mut lba = lba;
+        for run in buf.chunks(MAX_SECTORS * SECTOR_SIZE) {
+            for (i, page) in run.chunks(4096).enumerate() {
+                unsafe { core::ptr::copy_nonoverlapping(page.as_ptr(), self.port.page_bytes(i), page.len()) };
+            }
+            let n = run.len() / SECTOR_SIZE;
+            self.port.command(ATA_WRITE_DMA_EXT, lba, n as u16, n * SECTOR_SIZE, true)?;
+            lba += n as u64;
+        }
+        Ok(())
     }
 }
 

@@ -38,8 +38,10 @@ The script interpreter has no arrays, so JavaScript and Python run `fib` only.
 - **Wall time.** The time from spawn to exit, measured by the kernel. It
   includes loading the program and starting its runtime.
 - **Memory.** The peak footprint: image + stack pages, plus the most
-  mmap-arena pages the process ever had committed at once
-  (`memory::take_peak`). This counts committed memory, not touched memory.
+  mmap-arena pages the process ever had at once (`memory::take_peak`). Pages
+  count when they are touched. The code of the managed runtime
+  (`CLRHOST.ELF`, 17 MB) is in memory **once** for all programs that run on it
+  and is not in these figures.
 - **Relative speed.** Each row also shows how many times slower than the
   fastest language that workload was (1.0x = fastest).
 
@@ -70,28 +72,35 @@ Measured on the development PC: an i7-8650U (the same CPU as the Dell Latitude
 7290), with Buitenzorg's BIOS image in QEMU with **WHPX** (Hyper-V hardware
 virtualisation), 2 CPUs and 2 GB. The code runs at the CPU's own speed; the table
 is one run (the second after boot), and times vary by about 10-20 % between runs
-(this run: 2026-12-23, after the RustCLR JIT was rewritten).
+(this run: 2026-12-25, after RustCLR's heap was rebuilt).
 
 Times in milliseconds. In brackets: how many times slower than the fastest
 language for that workload. Wall = spawn to exit.
 
 | Language | fib(30) | sieve | sort | trees | total | wall | memory |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Zig (ReleaseFast) | 2.6 (1.2x) | **7.4** (1.0x) | **16.0** (1.0x) | 12.9 (2.1x) | **39.1** | 184 | 4.8 MiB |
-| Rust (no_std, -O3) | 2.8 (1.3x) | 7.5 (1.0x) | 23.3 (1.5x) | **6.2** (1.0x) | 39.9 | **65** | **3.6 MiB** |
-| C (zig cc -O2) | **2.2** (1.0x) | **7.4** (1.0x) | 19.2 (1.2x) | 14.7 (2.4x) | 43.6 | 180 | 4.8 MiB |
-| C# native (bflat) | 3.2 (1.5x) | 10.6 (1.4x) | 28.1 (1.8x) | 54.2 (8.7x) | 96.3 | 138 | 11.5 MiB |
-| C# RustCLR + JIT | 11.9 (5.4x) | 16.4 (2.2x) | 60.6 (3.8x) | 159 (26x) | 248 | 309 | 91.1 MiB |
-| C# RustCLR, interpreter | 623 (283x) | 1175 (159x) | 3911 (244x) | 587 (95x) | 6296 | 6355 | 91.1 MiB |
-| JavaScript (interpreter) | 3526 (1600x) | - | - | - | - | 3553 | 35.1 MiB |
-| Python (interpreter) | 3594 (1630x) | - | - | - | - | 3627 | 35.1 MiB |
+| Rust (no_std, -O3) | 3.0 (1.5x) | **6.9** (1.0x) | 21.7 (1.2x) | **7.3** (1.0x) | **39.1** | **45** | **3.6 MiB** |
+| Zig (ReleaseFast) | 2.3 (1.1x) | 7.5 (1.0x) | **17.1** (1.0x) | 13.3 (1.8x) | 40.4 | 48 | 4.8 MiB |
+| C (zig cc -O2) | **2.0** (1.0x) | 11.5 (1.6x) | 17.6 (1.0x) | 13.2 (1.8x) | 44.5 | 56 | 4.8 MiB |
+| C# native (bflat) | 3.1 (1.5x) | 9.1 (1.3x) | 27.3 (1.5x) | 52.9 (7.1x) | 92.6 | 100 | 11.5 MiB |
+| C# RustCLR + JIT | 11.7 (5.8x) | 16.3 (2.3x) | 60.9 (3.5x) | 72.2 (9.8x) | 161 | 192 | 12.2 MiB |
+| C# RustCLR, interpreter | 688 (343x) | 1307 (187x) | 3555 (207x) | 534 (73x) | 6083 | 6113 | 9.9 MiB |
+| JavaScript (interpreter) | 3596 (1790x) | - | - | - | - | 3602 | 1.8 MiB |
+| Python (interpreter) | 3591 (1787x) | - | - | - | - | 3599 | 1.8 MiB |
 
-This is the second round after boot. In the first round `trees` took 342 ms for
-RustCLR + JIT; the other workloads ran at about the same speed.
+In the first round after boot RustCLR + JIT took 378 ms of wall time instead of
+192: the runtime is read from the disk then, and stays in memory for the next
+program.
 
 RustCLR + JIT over time, same machine: 5597 ms in total when only `fib`
 compiled, 855 ms once unsigned arithmetic and integer arrays did, 294 ms with
-`trees`, 248 ms now.
+`trees`, 248 ms on 2026-12-23, 161 ms now. Its memory went from 91 to 12.2 MiB:
+
+- a page of the heap or the stack takes memory when it is first touched, not when
+  it is reserved;
+- the runtime's code is shared by all managed programs;
+- a small object holds its fields itself, and garbage is collected when the heap
+  is twice what survived the last time, not much later.
 
 The same workloads under QEMU without acceleration, RustCLR + JIT, before and
 after 2026-12-23 (before, the JIT on these machines could not allocate, so
@@ -124,7 +133,7 @@ What the numbers say:
 - **C# on RustCLR** is an interpreter with a JIT tier. The JIT compiles all
   four workloads on all three architectures. They run 4-70 times faster than
   interpreted, and `fib`, `sieve` and `sort` stay within 2-6x of C. `trees` is
-  26x slower than Rust: every node is an allocation in the garbage-collected
+  10x slower than Rust, and 1.4x slower than native C#: every node is an allocation in the garbage-collected
   heap, made through a call into the runtime. A method with a loop compiles on
   its first call; a loop that is already running moves to compiled code after
   1,024 turns.
@@ -134,8 +143,9 @@ What the numbers say:
   or calling a `List<T>`, the interpreter runs in the middle of the compiled
   method. `rustnet jit X.DLL` lists those places.
 
-  Its footprint (~90 MB) is the runtime itself: the RustCLR host with the full
-  BCL, a 16 MiB interpreter stack and the managed heap.
+  Its footprint is the program's own: what the runtime knows about the types and
+  methods in use, and the managed heap. More threads add about half a megabyte
+  each.
 - **JavaScript and Python** run on the kernel's tree-walking interpreter
   (`script.rs`) inside the same host. They are the slowest. They are meant
   for UI scripts and automation, not computation.

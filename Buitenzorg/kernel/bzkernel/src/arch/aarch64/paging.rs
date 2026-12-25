@@ -47,6 +47,8 @@ const NG: u64 = 1 << 11;
 const PXN: u64 = 1 << 53;
 const UXN: u64 = 1 << 54;
 const ADDR: u64 = 0x0000_FFFF_FFFF_F000;
+/// Left to the kernel by the CPU: the frame is not this address space's own.
+pub const SHARED: u64 = 1 << 55;
 
 /// Handle on the kernel's page tables (the TTBR1 root).
 pub struct PageMap {
@@ -140,6 +142,8 @@ fn walk(root: u64, va: u64, mut frames: Option<&mut BootInfoFrameAllocator>) -> 
             let new = fr.alloc().ok_or("out of frames for page tables")?;
             unsafe {
                 core::ptr::write_bytes(table(new) as *mut u8, 0, 4096);
+                // no CPU sees the table before its zeros
+                core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
                 e.write_volatile(new | VALID | TABLE);
             }
             t = new;
@@ -176,6 +180,8 @@ pub fn map(map: &mut PageMap, frames: &mut BootInfoFrameAllocator, va: u64, pa: 
         if e.read_volatile() & VALID != 0 {
             return Err("page already mapped");
         }
+        // no CPU sees the page before what was put in it
+        core::sync::atomic::fence(core::sync::atomic::Ordering::Release);
         e.write_volatile((pa & ADDR) | leaf_bits(f));
     }
     tlbi_page(va);
@@ -188,6 +194,37 @@ pub fn map_device(map: &mut PageMap, frames: &mut BootInfoFrameAllocator, va: u6
     unsafe { e.write_volatile((pa & ADDR) | VALID | TABLE | ATTR_DEVICE | AF | PXN | UXN) };
     tlbi_page(va);
     Ok(())
+}
+
+/// [`map`] of a frame the address space does not own: it outlives the space.
+pub fn map_shared(m: &mut PageMap, frames: &mut BootInfoFrameAllocator, va: u64, pa: u64, f: Flags) -> Result<(), &'static str> {
+    map(m, frames, va, pa, f)?;
+    let e = walk(root_for(m, va), va, None)?;
+    unsafe { e.write_volatile(e.read_volatile() | SHARED) };
+    Ok(())
+}
+
+/// Whether the page at the user address `va` was mapped by [`map_shared`].
+pub fn is_shared(va: u64) -> bool {
+    va < USER_TOP && lookup(ttbr0(), va).is_some_and(|d| d & SHARED != 0)
+}
+
+/// The physical address a kernel virtual address maps to (any page size).
+pub fn translate(map: &PageMap, va: u64) -> Option<u64> {
+    let mut t = root_for(map, va);
+    for level in 0..4 {
+        let shift = 39 - 9 * level;
+        let d = unsafe { table(t).add(((va >> shift) & 0x1FF) as usize).read_volatile() };
+        if d & VALID == 0 {
+            return None;
+        }
+        t = d & ADDR;
+        if level == 3 || d & TABLE == 0 {
+            let within = (1u64 << shift) - 1;
+            return Some(t & !within | va & within);
+        }
+    }
+    None
 }
 
 /// Unmap the page at `va`; returns the frame it pointed at.
@@ -255,4 +292,9 @@ pub fn user_access(va: u64) -> Option<(bool, bool)> {
     }
     let d = lookup(ttbr0(), va)?;
     Some((d & AP_EL0 != 0, d & AP_RO == 0))
+}
+
+/// Whether a program may run code at `va`.
+pub fn user_exec(va: u64) -> bool {
+    va < USER_TOP && lookup(ttbr0(), va).is_some_and(|d| d & AP_EL0 != 0 && d & UXN == 0)
 }

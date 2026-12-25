@@ -13,6 +13,21 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Databases, native NuGet packages, less memory (2026-12-25)
+
+- **Database clients from NuGet run unmodified:** SQLite (Microsoft.Data.Sqlite, EF Core), PostgreSQL (Npgsql), MySQL / MariaDB (MySqlConnector) and LiteDB ([what is checked where](docs/managed-apps.md#databases)).
+- **NuGet packages that bring a native Linux library** work: SQLite, LibGit2Sharp and libsodium are checked on the device. Libraries that need the C++ runtime are refused, and so are x86-64 ones with a stack protector ([limits](docs/managed-apps.md#nuget-packages-with-native-libraries)).
+- **`System.Net.Http` and TLS** are there for managed programs: `HttpClient` with HTTPS and HTTP/2, `SslStream`.
+- **A managed program needs far less memory:** the C# benchmark went from 91 to 12.2 MiB, about what native C# takes (11.5 MiB). Memory gets a frame when it is first touched, all managed programs share one copy of the runtime (17 MB, counted once), and RustCLR's heap was rebuilt. The benchmark's time went from 248 to 161 ms ([figures](docs/language-benchmark.md)).
+- **Threads of a managed program** cost about 0.5 MB each instead of 9, and start about three times as fast (RustCLR `72af7fc`).
+- **Disks are faster:** IDE disks move data by DMA, writes go many sectors at a time, and the last sectors read stay in memory. The drive is flushed only where the journal's order matters; a power cut at any write is simulated on the PC (`fshost power-cut`).
+- **New for programs:** writing inside a file (`FS_WRITE_AT`), cutting it to a size (`TRUNCATE`) and memory committed on touch (`LAZY`), see [abi.md](docs/abi.md). ABI count 86.
+- **Crash reports** name the library a program stopped in.
+- **Fixed: a program larger than 16 MB damaged the kernel's page tables** on PCs started from the BIOS image; the system stopped some time after the program had ended.
+- **Fixed:** a page table could be used by a second CPU before it was cleared.
+- `CONFORM.DLL` has 2617 checks.
+- Not there: SQL Server's client is untested; two programs writing the same SQLite file at once are not protected from each other; the network is not available to native libraries.
+
 ### Web projects, source generators and MSBuild targets on the device (2026-12-25)
 
 - **`csc` builds ASP.NET Core sites**: `Microsoft.NET.Sdk.Web`, `.Razor` and `.Worker`, with the real Razor compiler, scoped CSS, static assets and `appsettings.json`. The `dotnet new` templates `webapi`, `mvc`, `webapp`, `blazor` and `worker` build unchanged, and their pages are byte for byte those of the .NET SDK (checked on a PC). `csc FOLDER --run` serves the site ([guide](docs/csharp-compiler.md#web-razor-and-worker-projects)).
@@ -38,7 +53,7 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 - Pictures drawn left of or above a bitmap's edge no longer show a column too many.
 - **Fixed:** a program that used a `HashSet<T>` as an `ICollection<T>` and later as an `ISet<T>` stopped with a stack error. `csc` did so on larger sources with lambdas.
 - **Fixed: `/disk` was nearly full on the BIOS and UEFI images** (1 MB free). They now have about 35 MB free, like the others.
-- Still not there: WPF, Windows Forms and the rest of Windows, `System.Net.Http`, database providers ([what is](docs/managed-apps.md#how-much-of-net-is-there)).
+- Still not there: WPF, Windows Forms and the rest of Windows ([what is](docs/managed-apps.md#how-much-of-net-is-there)).
 
 ### Containers (2026-12-24)
 

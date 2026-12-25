@@ -39,6 +39,8 @@ const PTE_WRITABLE: u64 = 1 << 1;
 const PTE_USER: u64 = 1 << 2;
 const PTE_HUGE: u64 = 1 << 7;
 const PTE_NX: u64 = 1 << 63;
+/// Left to the kernel by the CPU: the frame is not this address space's own.
+pub const PTE_SHARED: u64 = 1 << 9;
 const PTE_ADDR_MASK: u64 = 0x000F_FFFF_FFFF_F000;
 
 /// Architecture-neutral protection of one page.
@@ -74,8 +76,13 @@ fn frame(pa: u64) -> PhysFrame<Size4KiB> {
 // The generic frame allocator, seen through the x86_64 crate's traits (the
 // mapper allocates intermediate page tables through them).
 unsafe impl FrameAllocator<Size4KiB> for BootInfoFrameAllocator {
+    /// Zeroed: the mapper links a new page table first and clears it after,
+    /// and in between another CPU that runs a thread of the same program would
+    /// translate through whatever the frame held before.
     fn allocate_frame(&mut self) -> Option<PhysFrame> {
-        self.alloc().map(frame)
+        let phys = self.alloc()?;
+        unsafe { core::ptr::write_bytes(phys_to_virt(phys) as *mut u8, 0, 4096) };
+        Some(frame(phys))
     }
 }
 
@@ -215,6 +222,19 @@ pub fn map_device(map: &mut PageMap, frames: &mut BootInfoFrameAllocator, va: u6
     Ok(())
 }
 
+/// [`map`] of a frame the address space does not own: it outlives the space.
+pub fn map_shared(m: &mut PageMap, frames: &mut BootInfoFrameAllocator, va: u64, pa: u64, f: Flags) -> Result<(), &'static str> {
+    map(m, frames, va, pa, f)?;
+    let entry = leaf_at(va).ok_or("page mapping failed")?;
+    unsafe { entry.write_volatile(entry.read_volatile() | PTE_SHARED) };
+    Ok(())
+}
+
+/// Whether the page at the user address `va` was mapped by [`map_shared`].
+pub fn is_shared(va: u64) -> bool {
+    leaf(va).is_some_and(|val| val & PTE_SHARED != 0)
+}
+
 /// Unmap the page at `va`; returns the frame it pointed at.
 pub fn unmap(map: &mut PageMap, va: u64) -> Option<u64> {
     let mut local;
@@ -284,17 +304,31 @@ pub fn make_user_path(vaddr: u64) {
 /// entry: `Some((user_accessible, writable))`, or `None` if unmapped. Never
 /// changes anything.
 pub fn user_access(vaddr: u64) -> Option<(bool, bool)> {
+    leaf(vaddr).map(|val| (val & PTE_USER != 0, val & PTE_WRITABLE != 0))
+}
+
+/// Whether a program may run code at `vaddr`.
+pub fn user_exec(vaddr: u64) -> bool {
+    vaddr < crate::memory::USER_ADDR_MAX && leaf(vaddr).is_some_and(|val| val & PTE_USER != 0 && val & PTE_NX == 0)
+}
+
+/// The entry that maps `vaddr`.
+fn leaf(vaddr: u64) -> Option<u64> {
+    leaf_at(vaddr).map(|entry| unsafe { entry.read_volatile() })
+}
+
+fn leaf_at(vaddr: u64) -> Option<*mut u64> {
     let (l4_frame, _) = Cr3::read();
     let mut table_phys = l4_frame.start_address().as_u64();
     for level in [39u64, 30, 21, 12] {
         let idx = ((vaddr >> level) & 0x1FF) as usize;
-        let entry = (phys_to_virt(table_phys) as *const u64).wrapping_add(idx);
+        let entry = (phys_to_virt(table_phys) as *mut u64).wrapping_add(idx);
         let val = unsafe { core::ptr::read_volatile(entry) };
         if val & PTE_PRESENT == 0 {
             return None;
         }
         if level == 12 || val & PTE_HUGE != 0 {
-            return Some((val & PTE_USER != 0, val & PTE_WRITABLE != 0));
+            return Some(entry);
         }
         table_phys = val & PTE_ADDR_MASK;
     }

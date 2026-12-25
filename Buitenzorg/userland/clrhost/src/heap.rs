@@ -2,7 +2,8 @@
 //! managed objects' storage), over an address range reserved once with
 //! `MMAP(PROT_NONE)` -- no frames yet -- and committed in chunks with
 //! `MPROTECT` as it fills (the kernel's reserve-then-commit model, the one
-//! the .NET GC uses). Freed memory is reused.
+//! the .NET GC uses), each page of a chunk when it is first touched. Freed
+//! memory is reused.
 //!
 //! Two layers. Blocks up to 4 KiB (nearly every allocation the interpreter
 //! makes) come from **size classes**: one intrusive free list per class, fed
@@ -25,7 +26,7 @@ use crate::sys;
 
 /// Address space reserved for the heap (frames are committed on demand).
 const RESERVE: u64 = 768 << 20;
-/// Committed up front and per growth step.
+/// Opened up front and per growth step.
 const CHUNK: u64 = 8 << 20;
 
 /// Block sizes of the size classes (multiples of 16, so every block is
@@ -126,7 +127,7 @@ impl Inner {
         if self.committed + step > RESERVE {
             return false;
         }
-        if sys::syscall(sys::MPROTECT, self.base + self.committed, step, sys::PROT_RW) != 0 {
+        if sys::syscall(sys::MPROTECT, self.base + self.committed, step, sys::PROT_RW | sys::PROT_LAZY) != 0 {
             return false;
         }
         unsafe { self.large.extend(step as usize) };
@@ -177,7 +178,7 @@ pub fn init() -> bool {
     if sys::is_err(base) || base == 0 {
         return false;
     }
-    if sys::syscall(sys::MPROTECT, base, CHUNK, sys::PROT_RW) != 0 {
+    if sys::syscall(sys::MPROTECT, base, CHUNK, sys::PROT_RW | sys::PROT_LAZY) != 0 {
         return false;
     }
     HEAP.with(|h| {

@@ -15,9 +15,11 @@ class GcMem
 {
     [DllImport("*")] public static extern ulong bz_mmap(ulong size, ulong prot);
     [DllImport("*")] public static extern ulong bz_mprotect(ulong addr, ulong size, ulong prot);
+    [DllImport("*")] public static extern ulong bz_clock_rtc(ulong time);
 
     const ulong PROT_NONE = 0;
     const ulong PROT_RW = 1 | 2;
+    const ulong PROT_LAZY = 8;
     const ulong ERR_LOW = 0xFFFF_FFFF_FFFF_FFFEUL;
 
     static bool Ok(ulong r) => r < ERR_LOW && r != 0;
@@ -54,7 +56,26 @@ class GcMem
             ok1 = *(int*)page2 == 0x5678;
         }
 
-        if (ok0 && ok1)
+        // 64 MiB more that get their frames when they are touched (LAZY): by
+        // the program, and by the kernel filling a buffer. Everything is zero
+        // before that, and a page made read-only keeps what it holds.
+        ulong lazy = region + 64UL * 1024 * 1024;
+        const ulong LAZY = 64UL * 1024 * 1024;
+        bool ok2 = bz_mprotect(lazy, LAZY, PROT_RW | PROT_LAZY) == 0;
+        if (ok2)
+        {
+            for (ulong at = 0; at < LAZY; at += 8 * 1024 * 1024)
+            {
+                ok2 &= *(long*)(lazy + at) == 0;
+                *(long*)(lazy + at) = (long)at + 7;
+            }
+            ulong clock = lazy + LAZY - 4096 * 40; // nobody was here yet
+            ok2 &= bz_clock_rtc(clock) == 0 && *(ushort*)clock >= 2020;
+            ok2 &= bz_mprotect(lazy, LAZY, 1 | PROT_LAZY) == 0;
+            ok2 &= *(long*)(lazy + 8 * 1024 * 1024) == 8 * 1024 * 1024 + 7 && *(long*)(lazy + 4096 * 333) == 0;
+        }
+
+        if (ok0 && ok1 && ok2)
             Console.WriteLine("MILESTONE: GCMEM OK");
         else
             Console.WriteLine("GcMem: commit-on-demand GAGAL");

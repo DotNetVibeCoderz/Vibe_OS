@@ -17,7 +17,7 @@
 //! | `microphone` | AUDIO_READ (recording) |
 //! | `devices` | HW_GPIO, HW_I2C, HW_SPI, HW_UART, HW_LED |
 //! | `system` | SHELL_RUN, USER_OP, PKG_SET, SETTING (set), PROC_KILL of another process |
-//! | `filesystem.write` | FS_WRITE / FS_APPEND / FS_OP outside `/ram` and the package's own `/disk/APPDATA/<name>` |
+//! | `filesystem.write` | FS_WRITE / FS_APPEND / FS_WRITE_AT / FS_OP outside `/ram` and the package's own `/disk/APPDATA/<name>` |
 //! | `filesystem.read` | FS_READ / FS_READ_AT / FS_LIST(_LONG) of user files (other folders, other disks) |
 //! | `gallery` | reading pictures, music and video anywhere on the disks |
 //! | `ai.*` | reading model files (`.GGU`, `.GGUF`) |

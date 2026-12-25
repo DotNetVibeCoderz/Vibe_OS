@@ -157,7 +157,7 @@ UHD Graphics 620 8086:5917):
 | Storage | IDE, SATA (AHCI), NVMe, USB sticks on xHCI | 512-byte sectors; no RAID/Intel RST mode (set SATA to AHCI); a USB 3 hub is not supported |
 | Network | Intel e1000 family (82540, 82545, 82574, ...), on-board Intel I217/I218/I219 (verified: I219-LM, Latitude 7290), virtio-net | Wi-Fi: **Raspberry Pi 4 CYW43455** (verified on a board: scan, WPA2-PSK via the host supplicant, DHCP, DNS) and **Intel Wireless 8260/8265** (verified: 8265 in the Latitude 7290 -- `wifi scan`, `wifi connect SSID PASSWORD` with WPA2-PSK, DHCP, rejoins at start; log in `/disk/WIFILOG.TXT`; WPA3-SAE, roaming, power save and 802.11n/ac added 2026-12-20, untested on hardware -- see [internet.md](internet.md#wi-fi)); other wireless controllers are only listed (`wifi pci`, vendor:device); `ipconfig` says why the network is off, `netup` retries. Realtek RTL8139 works (QEMU), RTL8169 family untested |
 | Sound | Intel HD Audio, AC'97, virtio-sound | HD Audio: output (speaker/headphone/line out) and input (microphone/line in), first codec found; chosen in Pengaturan > Suara |
-| File system | FAT12/16/32 | no journal: use `shutdown` |
+| File system | FAT12/16/32 on `/disk`, others as mounts | changes to folders and names are journaled and survive a power cut; the contents of a file being written at that moment may not. `shutdown` writes everything out |
 
 ## 🆘 Troubleshooting
 

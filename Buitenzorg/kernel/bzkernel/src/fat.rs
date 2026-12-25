@@ -1087,10 +1087,7 @@ impl FatVolume {
         self.invalidate_fsinfo(dev)?;
         let new = *self.alloc_clusters(dev, 1)?.first().ok_or("not enough free clusters")?;
         let first = self.cluster_to_sector(new);
-        let zero = [0u8; SECTOR_SIZE];
-        for s in 0..self.sectors_per_cluster {
-            dev.write_data(first + s, &zero)?;
-        }
+        dev.write_data(first, &alloc::vec![0u8; self.sectors_per_cluster as usize * SECTOR_SIZE])?;
         self.fat_set(dev, new, self.eoc())?;
         let mut last = head;
         let mut steps = 0u64;
@@ -1246,9 +1243,8 @@ impl FatVolume {
         // 1. the folder's own cluster: "." and "..", the rest zero
         let new = *self.alloc_clusters(dev, 1)?.first().ok_or("not enough free clusters")?;
         let first = self.cluster_to_sector(new);
-        let zero = [0u8; SECTOR_SIZE];
-        for s in 1..self.sectors_per_cluster {
-            dev.write_data(first + s, &zero)?;
+        if self.sectors_per_cluster > 1 {
+            dev.write_data(first + 1, &alloc::vec![0u8; (self.sectors_per_cluster as usize - 1) * SECTOR_SIZE])?;
         }
         let mut sector = [0u8; SECTOR_SIZE];
         let parent_cluster = match dir {
@@ -1329,6 +1325,29 @@ impl FatVolume {
         Ok(())
     }
 
+    /// `data` into fresh clusters, those side by side in one go; what is left
+    /// of the last one reads as zeros.
+    fn write_clusters(&self, dev: &mut dyn BlockDevice, chain: &[u32], data: &[u8]) -> Result<(), &'static str> {
+        let cluster_bytes = self.sectors_per_cluster as usize * SECTOR_SIZE;
+        let mut i = 0;
+        while i < chain.len() {
+            let n = 1 + chain[i..].windows(2).take_while(|w| w[1] == w[0] + 1).count();
+            let part = &data[(i * cluster_bytes).min(data.len())..((i + n) * cluster_bytes).min(data.len())];
+            let at = self.cluster_to_sector(chain[i]);
+            let (whole, tail) = part.split_at(part.len() / SECTOR_SIZE * SECTOR_SIZE);
+            if !whole.is_empty() {
+                dev.write_data(at, whole)?;
+            }
+            if whole.len() < n * cluster_bytes {
+                let mut last = alloc::vec![0u8; n * cluster_bytes - whole.len()];
+                last[..tail.len()].copy_from_slice(tail);
+                dev.write_data(at + (whole.len() / SECTOR_SIZE) as u64, &last)?;
+            }
+            i += n;
+        }
+        Ok(())
+    }
+
     /// Create or overwrite the file at a volume-relative path with `data`.
     pub fn write_file(&self, dev: &mut dyn BlockDevice, name: &str, data: &[u8]) -> Result<(), &'static str> {
         self.guard(name)?;
@@ -1352,18 +1371,7 @@ impl FatVolume {
         let cluster_bytes = self.sectors_per_cluster * self.bytes_per_sector;
         let needed = (data.len() as u64).div_ceil(cluster_bytes);
         let chain = self.alloc_clusters(dev, needed)?;
-        for (i, &cluster) in chain.iter().enumerate() {
-            let first = self.cluster_to_sector(cluster);
-            for s in 0..self.sectors_per_cluster {
-                let mut sector = [0u8; SECTOR_SIZE];
-                let file_off = (i as u64 * cluster_bytes + s * self.bytes_per_sector) as usize;
-                if file_off < data.len() {
-                    let len = core::cmp::min(SECTOR_SIZE, data.len() - file_off);
-                    sector[..len].copy_from_slice(&data[file_off..file_off + len]);
-                }
-                dev.write_data(first + s, &sector)?;
-            }
-        }
+        self.write_clusters(dev, &chain, data)?;
         // 2. Link the chain (each entry -> next, last -> end of chain).
         for i in 0..chain.len() {
             let value = if i + 1 < chain.len() { chain[i + 1] } else { self.eoc() };
@@ -1437,38 +1445,14 @@ impl FatVolume {
         let used = size - (count - 1) * cluster_bytes; // 1..=cluster_bytes
         let mut done = 0usize;
         if used < cluster_bytes {
-            let base = self.cluster_to_sector(last);
-            let mut pos = used; // byte offset inside the cluster
-            while pos < cluster_bytes && done < data.len() {
-                let s = pos / bps;
-                let in_sec = (pos % bps) as usize;
-                let mut sector = [0u8; SECTOR_SIZE];
-                if in_sec != 0 {
-                    dev.read_sector(base + s, &mut sector)?;
-                }
-                let n = core::cmp::min(SECTOR_SIZE - in_sec, data.len() - done);
-                sector[in_sec..in_sec + n].copy_from_slice(&data[done..done + n]);
-                dev.write_data(base + s, &sector)?;
-                done += n;
-                pos += n as u64;
-            }
+            done = data.len().min((cluster_bytes - used) as usize);
+            crate::fs::write_bytes(dev, self.cluster_to_sector(last) * bps + used, &data[..done])?;
         }
         // 3. the rest into new clusters, linked behind the old chain
         let rest = &data[done..];
         if !rest.is_empty() {
             let chain = self.alloc_clusters(dev, (rest.len() as u64).div_ceil(cluster_bytes))?;
-            for (i, &cluster) in chain.iter().enumerate() {
-                let first = self.cluster_to_sector(cluster);
-                for s in 0..self.sectors_per_cluster {
-                    let mut sector = [0u8; SECTOR_SIZE];
-                    let o = (i as u64 * cluster_bytes + s * bps) as usize;
-                    if o < rest.len() {
-                        let n = core::cmp::min(SECTOR_SIZE, rest.len() - o);
-                        sector[..n].copy_from_slice(&rest[o..o + n]);
-                    }
-                    dev.write_data(first + s, &sector)?;
-                }
-            }
+            self.write_clusters(dev, &chain, rest)?;
             for i in 0..chain.len() {
                 let value = if i + 1 < chain.len() { chain[i + 1] } else { self.eoc() };
                 self.fat_set(dev, chain[i], value)?;
@@ -1483,6 +1467,120 @@ impl FatVolume {
         sector[off + 24..off + 26].copy_from_slice(&date.to_le_bytes());
         sector[off + 28..off + 32].copy_from_slice(&(total as u32).to_le_bytes());
         dev.write_sector(lba, &sector)?;
+        Ok(())
+    }
+
+    /// Write `data` at byte `offset` of a file that exists. What is there is
+    /// overwritten where it lies; what goes past the end is appended.
+    pub fn write_range(&self, dev: &mut dyn BlockDevice, name: &str, offset: u64, data: &[u8]) -> Result<(), &'static str> {
+        self.guard(name)?;
+        let size = self.file_size(dev, name)?;
+        if offset > size {
+            self.transact(dev, |v, d| v.fill_in(d, name, offset - size))?;
+        }
+        self.transact(dev, |v, d| v.write_range_in(d, name, offset, data))
+    }
+
+    fn file_size(&self, dev: &mut dyn BlockDevice, name: &str) -> Result<u64, &'static str> {
+        let (_, _, _, e) = self.lookup(dev, name).map_err(|_| "file not found")?;
+        match e.is_dir {
+            true => Err("that is a folder"),
+            false => Ok(e.size as u64),
+        }
+    }
+
+    fn fill_in(&self, dev: &mut dyn BlockDevice, name: &str, mut count: u64) -> Result<(), &'static str> {
+        let zeros = alloc::vec![0u8; count.min(256 * 1024) as usize];
+        while count > 0 {
+            let n = count.min(zeros.len() as u64);
+            self.append_file_in(dev, name, &zeros[..n as usize])?;
+            count -= n;
+        }
+        Ok(())
+    }
+
+    /// The cluster that holds byte `at` of a chain.
+    fn cluster_at(&self, dev: &mut dyn BlockDevice, first: u32, at: u64) -> Result<u32, &'static str> {
+        let steps = at / (self.sectors_per_cluster * self.bytes_per_sector);
+        if steps > self.cluster_count {
+            return Err("cluster chain shorter than the file");
+        }
+        let mut cluster = first;
+        for _ in 0..steps {
+            cluster = self.next_cluster(dev, cluster)?.ok_or("cluster chain shorter than the file")?;
+        }
+        Ok(cluster)
+    }
+
+    fn write_range_in(&self, dev: &mut dyn BlockDevice, name: &str, offset: u64, data: &[u8]) -> Result<(), &'static str> {
+        let (_, _, _, e) = self.lookup(dev, name).map_err(|_| "file not found")?;
+        let size = e.size as u64;
+        let here = (size.saturating_sub(offset)).min(data.len() as u64) as usize;
+        let (over, rest) = data.split_at(here);
+        if !over.is_empty() {
+            let bps = self.bytes_per_sector;
+            let cluster_bytes = self.sectors_per_cluster * bps;
+            let mut cluster = self.cluster_at(dev, e.cluster, offset)?;
+            let mut pos = offset % cluster_bytes;
+            let mut done = 0;
+            while done < over.len() {
+                // as many clusters as lie side by side
+                let first = cluster;
+                let mut room = cluster_bytes - pos;
+                let mut next = None;
+                while room < (over.len() - done) as u64 {
+                    let after = self.next_cluster(dev, cluster)?.ok_or("cluster chain shorter than the file")?;
+                    if after != cluster + 1 {
+                        next = Some(after);
+                        break;
+                    }
+                    cluster = after;
+                    room += cluster_bytes;
+                }
+                let n = (over.len() - done).min(room as usize);
+                crate::fs::write_bytes(dev, self.cluster_to_sector(first) * bps + pos, &over[done..done + n])?;
+                done += n;
+                pos = 0;
+                cluster = next.unwrap_or(cluster);
+            }
+        }
+        match rest.is_empty() {
+            true => Ok(()),
+            false => self.append_file_in(dev, name, rest),
+        }
+    }
+
+    /// Cut a file to `size` bytes, or fill it up to that with zeros.
+    pub fn truncate_file(&self, dev: &mut dyn BlockDevice, name: &str, size: u64) -> Result<(), &'static str> {
+        self.guard(name)?;
+        if size > u32::MAX as u64 {
+            return Err("file would exceed 4 GiB");
+        }
+        let now = self.file_size(dev, name)?;
+        self.transact(dev, |v, d| match size {
+            _ if size >= now => v.fill_in(d, name, size - now),
+            0 => v.write_file_in(d, name, &[]),
+            _ => v.cut_in(d, name, size),
+        })
+    }
+
+    fn cut_in(&self, dev: &mut dyn BlockDevice, name: &str, size: u64) -> Result<(), &'static str> {
+        let (_, lba, off, e) = self.lookup(dev, name)?;
+        let last = self.cluster_at(dev, e.cluster, size - 1)?;
+        self.invalidate_fsinfo(dev)?;
+        // The entry first: until the chain is cut the file only has clusters
+        // to spare.
+        let mut sector = [0u8; SECTOR_SIZE];
+        dev.read_sector(lba, &mut sector)?;
+        let (time, date) = fat_timestamp();
+        sector[off + 22..off + 24].copy_from_slice(&time.to_le_bytes());
+        sector[off + 24..off + 26].copy_from_slice(&date.to_le_bytes());
+        sector[off + 28..off + 32].copy_from_slice(&(size as u32).to_le_bytes());
+        dev.write_sector(lba, &sector)?;
+        if let Some(rest) = self.next_cluster(dev, last)? {
+            self.fat_set(dev, last, self.eoc())?;
+            self.free_chain(dev, rest)?;
+        }
         Ok(())
     }
 

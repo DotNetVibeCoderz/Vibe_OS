@@ -74,7 +74,7 @@ Both are held in lockstep by identical contract tests (`cargo test -p bz-abi` �
 | 51 | `HW_UART` | `hw_uart` operation (0 open, 1 write, 2 read, 3 close) | ptr `HwTransfer` | bytes written / read (read does not block), 0 for open / close |
 | 52 | `HW_LED` | 0 activity (green) / 1 power (red) | 1 on / 0 off | 0 |
 | 53 | `SETTING` | `setting_op` (0 get, 1 set, 2 count, 3 name, 4 description) | `setting_key` (\| index << 16 for name / description) | value / count / text length; 0 after set (a2 = value or 64-byte buffer) |
-| 54 | `FS_OP` | `fs_op` (0 mkdir, 1 remove, 2 rename/move, 3 stat) | path (NUL-terminated, absolute, folders allowed) | 0 or `INVAL`; a2 = second path (rename) or, for stat, a pointer to 4 u64: size, is-folder, FAT date << 16 \| time, 0 |
+| 54 | `FS_OP` | `fs_op` (0 mkdir, 1 remove, 2 rename/move, 3 stat, 4 truncate) | path (NUL-terminated, absolute, folders allowed) | 0 or `INVAL`; a2 = second path (rename) or, for stat, a pointer to 4 u64: size, is-folder, FAT date << 16 \| time, 0; for truncate, the new size (a file that gets longer is filled with zeros) |
 | 55 | `USER_OP` | `user_op` (0 list, 1 verify, 2 add, 3 remove, 4 passwd, 5 reset, 6 avatar) | request: NUL-terminated `\n`-separated fields (see `user_op`) | 0 or `INVAL`; list writes `name\tadmin\tavatar\n` lines into a2 (2048 bytes) and returns their length. Changing accounts needs an administrator's password (own password: the current one); passwords are PBKDF2-HMAC-SHA256 with salt in `/disk/USERS.CFG` |
 | 56 | `GFX3D` | pointer to a `Gfx3dCmd` | — | new resource id (CREATE / MESH / TEXTURE), `pixels << 32 \| triangles` (DRAW), a pixel (READ_PIXEL), 0, or `INVAL`. The 3D API (G3): see **3D (GFX3D)** below |
 | 57 | `RANDOM` | output buffer | length (1..=4096) | length written, or `INVAL`. Bytes from the kernel's ChaCha20 DRBG (`rng.rs`, seeded from RDRAND when present, cycle jitter, clocks and a seed file); used by `BzGuid.NewGuid` |
@@ -107,6 +107,7 @@ SHA256`, needs `system`), REMOVE (8.3 name, needs `system`), GENERATION (changes
 | 82 | `SECRET_OP` | op ([`secret_op`]: GET 0, SET 1, DELETE 2, LIST 3, MASKED 4) \| capacity << 8 | name ptr (NUL-term, <= 64 bytes) | GET/LIST/MASKED: length (buffer in a2, filled when it fits); SET/DELETE: 0 (a2 = value, NUL-term, <= 4096 bytes). The secret vault (`vault.rs`): values encrypted on `/disk`, never logged. SET/DELETE need `system`, GET needs `ai.cloud` and a package only reaches names starting with `ai/`; refused = `DENIED` |
 | 83 | `SCREEN_OP` | op ([`screen_op`]: INFO 0, CAPTURE 1, KEY 2, POINTER 3, TEXT 4, VIEWERS 5) | CAPTURE: `u32` buffer; KEY: set-1 code (`\| 0x100` after E0); POINTER: `x \| y << 16`; TEXT: Unicode scalar; VIEWERS: count | CAPTURE: buffer length in pixels; KEY: 1 pressed / 0 released; POINTER: buttons (bit 0 left, 1 right, 2 middle) `\|` wheel notches (i8) << 8 | INFO/CAPTURE: `width \| height << 16 \| frame << 32` (the composed desktop, 0x00RRGGBB, no pointer); others 0. For remote-desktop servers (VNC, RDP): input goes into the same queues as a local keyboard and mouse. `system` only |
 | 84 | `AIO_OP` | op ([`aio_op`]: SETUP 0, ENTER 1, CLOSE 2) \| ring << 8 | SETUP: ring memory (64-byte aligned); ENTER: results to wait for | SETUP (a2 = requests, a power of two 2..=1024): the ring's id; ENTER (a2 = nanoseconds at most, 0 = no limit): results that can be read; CLOSE: 0. Asynchronous I/O (io_uring-style): `AioRing` (64 bytes), then the `AioSqe`s (64 bytes, each a system call with its arguments), then twice as many `AioCqe`s (16 bytes). See [async-io.md](async-io.md) |
+| 85 | `FS_WRITE_AT` | path (NUL-terminated) of a file that exists | data | bytes written (a2 = `offset << 24 \| length`, at most 1 MiB a call), 0 when the filesystem refused. Replaces what is there, grows the file when the data goes past its end; a gap before `offset` reads as zeros. FAT (`/disk`, `/ram`) changes only the clusters concerned; on the other writable filesystems the file is written again. The permission rules are those of `FS_WRITE` |
 
 Errors are returned in the high `u64` range: `NOSYS = u64::MAX`,
 `INVAL = u64::MAX - 1`, `DENIED = u64::MAX - 2` (the calling program lacks a
@@ -218,13 +219,26 @@ the kernel's Big Kernel Lock.
 **Memory PAL (v0.15).** `prot` (`mmap_prot` flags, OR them): `NONE=0`, `READ=1`,
 `WRITE=2`, `EXEC=4`. `MMAP` maps `ceil(size/4096)` anonymous pages in the user
 mmap arena (0x2000_0000..0x6000_0000), reset per process. This is the memory
-foundation the .NET runtime/GC uses for the managed heap.
+foundation the .NET runtime/GC uses for the managed heap. `MUNMAP` gives the
+addresses back too: a later `MMAP` of the same size or less may return them, so
+a program may map and unmap for as long as it runs. `MUNMAP`
+refuses a range outside the arena; `MPROTECT` commits fresh pages only where
+the program reserved them, and elsewhere only changes pages that are mapped.
 
 **Reserve/commit (increment 5):** `MMAP` with `prot=NONE` only **reserves**
 address space (no frames) — the pattern the .NET GC uses to pre-book a large
 heap. `MPROTECT` with access (READ/WRITE) **commits on demand**: an unmapped page
 gets a fresh zeroed frame; an already-mapped page is only re-flagged. So a 256
 MiB reservation does not consume physical RAM until it is actually touched.
+
+**On touch (`LAZY=8`, 2026-12-25):** with an access flag, `MMAP` and `MPROTECT`
+answer at once and a page gets its frame (zeroed, 64 KiB at a time) when the
+program first touches it, or when it is part of a buffer handed to a syscall.
+Used for heaps and stacks: a 16 MiB stack costs what the program really uses.
+The call still fails when the machine has fewer free frames than the range has
+pages; a program that touches a page when none is left is ended. With `EXEC`, and
+in a container with a memory limit, the flag is ignored: pages are committed at
+once. A kernel older than the flag ignores it too.
 
 ## Shared structs
 

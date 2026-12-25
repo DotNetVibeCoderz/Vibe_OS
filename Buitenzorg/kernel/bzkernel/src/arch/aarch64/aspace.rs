@@ -67,6 +67,9 @@ pub fn install(space: Space) {
     unsafe {
         asm!(
             "msr ttbr0_el1, {}",
+            // A program may write this one: it is not for the next to see, and
+            // native libraries count on it being the same on every CPU.
+            "msr tpidr_el0, xzr",
             "isb",
             "tlbi vmalle1",
             "dsb nsh",
@@ -97,7 +100,7 @@ pub fn destroy(space: Space) -> u64 {
             }
             if level < 3 && d & TABLE != 0 {
                 free_table(d & ADDR, level + 1, freed);
-            } else if level == 3 {
+            } else if level == 3 && d & super::paging::SHARED == 0 {
                 memory::free_frame(d & ADDR);
                 *freed += 1;
             }

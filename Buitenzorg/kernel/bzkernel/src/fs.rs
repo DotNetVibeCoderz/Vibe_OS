@@ -56,6 +56,21 @@ pub trait FileSystem: Send {
     fn append_file(&self, _dev: &mut dyn BlockDevice, _path: &str, _data: &[u8]) -> Result<(), &'static str> {
         Err(READ_ONLY)
     }
+    /// Write `data` at byte `offset` of a file that exists. A driver without a
+    /// way of its own writes the file anew.
+    fn write_range(&self, dev: &mut dyn BlockDevice, path: &str, offset: u64, data: &[u8]) -> Result<(), &'static str> {
+        rewrite(self, dev, path, |held| {
+            let (offset, end) = (offset as usize, offset as usize + data.len());
+            if held.len() < end {
+                held.resize(end, 0);
+            }
+            held[offset..end].copy_from_slice(data);
+        }, offset + data.len() as u64)
+    }
+    /// Cut a file to `size` bytes, or fill it up to that with zeros.
+    fn truncate_file(&self, dev: &mut dyn BlockDevice, path: &str, size: u64) -> Result<(), &'static str> {
+        rewrite(self, dev, path, |held| held.resize(size as usize, 0), size)
+    }
     fn delete_file(&self, _dev: &mut dyn BlockDevice, _path: &str) -> Result<(), &'static str> {
         Err(READ_ONLY)
     }
@@ -69,6 +84,19 @@ pub trait FileSystem: Send {
     fn free_bytes(&self, _dev: &mut dyn BlockDevice) -> Result<u64, &'static str> {
         Ok(0)
     }
+}
+
+/// Reads a file whole, changes it in memory and writes it back.
+fn rewrite<F: FileSystem + ?Sized>(fs: &F, dev: &mut dyn BlockDevice, path: &str, change: impl FnOnce(&mut Vec<u8>), size: u64) -> Result<(), &'static str> {
+    if size > 256 * 1024 * 1024 {
+        return Err("file too large to write whole");
+    }
+    if !fs.writable() {
+        return Err(READ_ONLY);
+    }
+    let mut held = fs.read_file(dev, path)?;
+    change(&mut held);
+    fs.write_file(dev, path, &held)
 }
 
 impl FileSystem for FatVolume {
@@ -98,6 +126,12 @@ impl FileSystem for FatVolume {
     }
     fn append_file(&self, dev: &mut dyn BlockDevice, path: &str, data: &[u8]) -> Result<(), &'static str> {
         FatVolume::append_file(self, dev, path, data)
+    }
+    fn write_range(&self, dev: &mut dyn BlockDevice, path: &str, offset: u64, data: &[u8]) -> Result<(), &'static str> {
+        FatVolume::write_range(self, dev, path, offset, data)
+    }
+    fn truncate_file(&self, dev: &mut dyn BlockDevice, path: &str, size: u64) -> Result<(), &'static str> {
+        FatVolume::truncate_file(self, dev, path, size)
     }
     fn delete_file(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(), &'static str> {
         FatVolume::delete_file(self, dev, path)
@@ -162,11 +196,15 @@ pub fn write_bytes(dev: &mut dyn BlockDevice, offset: u64, data: &[u8]) -> Resul
         let at = offset + pos as u64;
         let lba = at / ss;
         let skip = (at % ss) as usize;
+        let whole = (data.len() - pos) / SECTOR_SIZE * SECTOR_SIZE;
+        if skip == 0 && whole > 0 {
+            dev.write_data(lba, &data[pos..pos + whole])?;
+            pos += whole;
+            continue;
+        }
         let n = (SECTOR_SIZE - skip).min(data.len() - pos);
         let mut sector = [0u8; SECTOR_SIZE];
-        if n != SECTOR_SIZE {
-            dev.read_sector(lba, &mut sector)?;
-        }
+        dev.read_sector(lba, &mut sector)?;
         sector[skip..skip + n].copy_from_slice(&data[pos..pos + n]);
         dev.write_data(lba, &sector)?;
         pos += n;
@@ -483,11 +521,20 @@ impl BlockDevice for Slice {
         }
         self.disk.lock().write_sector(self.start + lba, buf)
     }
-    fn write_data(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
-        if lba >= self.sectors {
+    fn write_data(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
+        if lba + (buf.len() / SECTOR_SIZE) as u64 > self.sectors {
             return Err("write past the end of the partition");
         }
         self.disk.lock().write_data(self.start + lba, buf)
+    }
+    fn write_later(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
+        if lba + (buf.len() / SECTOR_SIZE) as u64 > self.sectors {
+            return Err("write past the end of the partition");
+        }
+        self.disk.lock().write_later(self.start + lba, buf)
+    }
+    fn flush(&mut self) -> Result<(), &'static str> {
+        self.disk.lock().flush()
     }
 }
 
@@ -1156,6 +1203,7 @@ pub fn self_test() -> Result<String, &'static str> {
     }
     drop(parts);
     let names = crate::vfs::mount_all("fstest", Box::new(disk), false)?;
+    let mut inside = Vec::new();
     let r = (|| {
         if names.len() != 3
             || crate::vfs::kind_of("/fstest") != Some("ext2")
@@ -1180,6 +1228,12 @@ pub fn self_test() -> Result<String, &'static str> {
         if crate::vfs::read("/fstest-2/Dari VFS.txt")? != b"lewat VFS" {
             return Err("/fstest-2 (exFAT) through the VFS is wrong");
         }
+        // inside a file: FAT in place, the others by writing it anew
+        for base in ["/fstest", "/fstest-2", "/ram", "/disk"] {
+            if base.starts_with("/fs") || crate::vfs::kind_of(base).is_some_and(|k| k.starts_with("FAT")) {
+                inside.push(crate::vfs::write_at_self_test(base).inspect_err(|e| crate::println!("[fs] {}: {}", base, e))?);
+            }
+        }
         Ok(())
     })();
     let gone = crate::vfs::unmount("fstest");
@@ -1188,7 +1242,8 @@ pub fn self_test() -> Result<String, &'static str> {
         return Err("unmounting the disk left a partition mounted");
     }
     Ok(alloc::format!(
-        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT, ext2 and ext4 writes survive a remount without leaking (a journal needing recovery refuses them); NTFS writes files and folders of any size, splitting and merging the index, and refuses a dirty volume; a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3",
-        done.join(", ")
+        "{} read from images Linux's mkfs tools made (long and Unicode names, 150-entry folders, a 200000-byte file, a hole; an ext4 journal replayed in memory, NTFS LZNT1 compression, UDF); exFAT, ext2 and ext4 writes survive a remount without leaking (a journal needing recovery refuses them); NTFS writes files and folders of any size, splitting and merging the index, and refuses a dirty volume; a disk with a primary and two logical partitions (an EBR chain) mounts as /fstest + /fstest-2 + /fstest-3; {}",
+        done.join(", "),
+        inside.join(", ")
     ))
 }

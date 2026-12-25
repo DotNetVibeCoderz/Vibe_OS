@@ -467,6 +467,27 @@ impl Container {
         }
     }
 
+    /// FS_WRITE_AT and TRUNCATE: `change` works on the layer's own copy of the
+    /// file, which may become `size` bytes long.
+    fn change(&self, virt: &str, size: impl Fn(u64) -> u64, change: impl Fn(&str) -> Result<(), &'static str>) -> Res<()> {
+        let was = self.stat(virt).filter(|e| !e.is_dir).ok_or(syserr::INVAL)?.size as u64;
+        match self.place(virt) {
+            Place::Shared(p, true) => change(&p).map_err(|_| syserr::INVAL),
+            Place::Shared(_, false) => Err(syserr::DENIED),
+            Place::Nothing => Err(syserr::INVAL),
+            Place::Layer { upper, lower } => {
+                let now = size(was);
+                if !self.room(now.saturating_sub(was)) {
+                    return Err(syserr::INVAL);
+                }
+                self.copy_up(virt, &upper, lower)?;
+                change(&upper).map_err(|_| syserr::INVAL)?;
+                self.resize(was, now);
+                Ok(())
+            }
+        }
+    }
+
     fn mkdir(&self, virt: &str) -> Res<()> {
         if self.real(virt).is_some() {
             return Err(syserr::INVAL);
@@ -671,7 +692,23 @@ pub fn append(path: &str, data: &[u8]) -> Res<()> {
     }
 }
 
-/// FS_OP except STAT.
+/// FS_WRITE_AT.
+pub fn write_at(path: &str, offset: u64, data: &[u8]) -> Res<()> {
+    match caller() {
+        None => crate::vfs::write_at(path, offset, data).map_err(|_| syserr::INVAL),
+        Some(c) => c.change(path, |was| was.max(offset + data.len() as u64), |p| crate::vfs::write_at(p, offset, data)),
+    }
+}
+
+/// FS_OP TRUNCATE.
+pub fn truncate(path: &str, size: u64) -> Res<()> {
+    match caller() {
+        None => crate::vfs::truncate(path, size).map_err(|_| syserr::INVAL),
+        Some(c) => c.change(path, |_| size, |p| crate::vfs::truncate(p, size)),
+    }
+}
+
+/// FS_OP except STAT and TRUNCATE.
 pub fn fs_op(op: u64, path: &str, to: &str) -> Res<()> {
     use bz_abi::fs_op;
     let plain = |r: Result<(), &'static str>| r.map_err(|_| syserr::INVAL);

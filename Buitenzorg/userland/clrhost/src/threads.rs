@@ -38,7 +38,7 @@ struct Start {
 /// thread is off it. A program that never joins its threads loses nothing.
 static DONE: Mutex<Vec<(u64, (u64, u64))>> = Mutex::new(Vec::new());
 
-/// Stacks for the next threads. Making one means zeroing 512 pages.
+/// Stacks for the next threads, with the pages the last ones used.
 static SPARE: Mutex<Vec<(u64, u64)>> = Mutex::new(Vec::new());
 const SPARES: usize = 2;
 
@@ -70,15 +70,16 @@ extern "C" {
 extern "C" fn bz_clr_thread_main(start: usize) -> ! {
     let start = unsafe { Box::from_raw(start as *mut Start) };
     (start.entry)(start.arg);
+    crate::native::tls::leave();
     DONE.lock().unwrap().push((current_id(), start.stack));
     drop(start);
     sys::syscall(THREAD_EXIT, 0, 0, 0);
     loop {}
 }
 
-fn spawn(entry: extern "C" fn(usize), arg: usize, stack_size: usize) -> u64 {
-    // Committed up front (the kernel does not grow stacks): honour the size
-    // asked for -- RustCLR asks for std's 2 MiB default -- with a 1 MiB floor.
+pub fn spawn(entry: extern "C" fn(usize), arg: usize, stack_size: usize) -> u64 {
+    // The size asked for -- RustCLR asks for std's 2 MiB default -- with a
+    // 1 MiB floor; its pages come as the thread grows into them.
     let len = (stack_size as u64).max(1 << 20).next_multiple_of(4096);
     loop {
         let Some((tid, stack)) = DONE.lock().unwrap().pop() else { break };
@@ -88,7 +89,7 @@ fn spawn(entry: extern "C" fn(usize), arg: usize, stack_size: usize) -> u64 {
         let mut spare = SPARE.lock().unwrap();
         spare.iter().position(|s| s.1 == len).map(|i| spare.swap_remove(i).0)
     };
-    let base = kept.unwrap_or_else(|| sys::syscall(sys::MMAP, len, sys::PROT_RW, 0));
+    let base = kept.unwrap_or_else(|| sys::syscall(sys::MMAP, len, sys::PROT_RW | sys::PROT_LAZY, 0));
     if sys::is_err(base) || base == 0 {
         return 0;
     }
@@ -102,7 +103,7 @@ fn spawn(entry: extern "C" fn(usize), arg: usize, stack_size: usize) -> u64 {
     tid
 }
 
-fn join(token: u64) {
+pub fn join(token: u64) {
     sys::syscall(THREAD_JOIN, token, 0, 0);
     let mine = {
         let mut done = DONE.lock().unwrap();

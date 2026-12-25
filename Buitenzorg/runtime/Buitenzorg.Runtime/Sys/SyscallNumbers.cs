@@ -264,8 +264,11 @@ public static class SyscallNumbers
     /// <summary>The longest path in bytes (UTF-8, without the NUL) a syscall takes (mirrors <c>bz_abi::PATH_MAX</c>).</summary>
     public const int PathMax = 1024;
 
+    /// <summary>Write into a file that exists: a0 = path, a1 = data, a2 = offset &lt;&lt; 24 | length (at most 1 MiB); the file grows when needed.</summary>
+    public const ulong FsWriteAt = 85;
+
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 85;
+    public const ulong Count = 86;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.ScreenOp"/> (mirrors <c>bz_abi::screen_op</c>).</summary>
@@ -480,6 +483,8 @@ public static class FsOp
     public const ulong Remove = 1;
     public const ulong Rename = 2;
     public const ulong Stat = 3;
+    /// <summary>Cut the file a1 to a2 bytes, or fill it up to that with zeros.</summary>
+    public const ulong Truncate = 4;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.Setting"/>.</summary>
@@ -641,6 +646,9 @@ public static class MmapProt
     public const ulong Write = 2;
     /// <summary>Executable.</summary>
     public const ulong Exec = 4;
+
+    /// <summary>With an access flag: a page gets its frame when it is first touched.</summary>
+    public const ulong Lazy = 8;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.AioOp"/> and the flag of a request (mirrors <c>bz_abi::aio_op</c>).</summary>

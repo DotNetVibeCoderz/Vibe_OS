@@ -1161,16 +1161,30 @@ impl Xhci {
         Ok(())
     }
 
-    /// Write one sector to device `di` and flush it to the medium.
+    /// Write whole sectors to device `di`; `msd_flush` brings them to the medium.
     pub fn msd_write(&mut self, di: usize, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
         if !self.devices.alive(di) {
             return Err("USB disk was unplugged");
         }
-        let m = self.devices[di].msd.as_ref().ok_or("mass storage: gone")?;
-        unsafe { core::ptr::copy_nonoverlapping(buf.as_ptr(), m.pages[0].va, 512) };
-        let a = (lba as u32).to_be_bytes();
-        self.msd_scsi(di, &[0x2A, 0, a[0], a[1], a[2], a[3], 0, 0, 1, 0], 512, true)?;
-        // SYNCHRONIZE CACHE: not every stick implements it
+        let mut at = lba as u32;
+        for run in buf.chunks(MSD_MAX_SECTORS * 512) {
+            let m = self.devices[di].msd.as_ref().ok_or("mass storage: gone")?;
+            for (k, chunk) in run.chunks(4096).enumerate() {
+                unsafe { core::ptr::copy_nonoverlapping(chunk.as_ptr(), m.pages[k].va, chunk.len()) };
+            }
+            let n = run.len() / 512;
+            let (a, c) = (at.to_be_bytes(), (n as u16).to_be_bytes());
+            self.msd_scsi(di, &[0x2A, 0, a[0], a[1], a[2], a[3], 0, c[0], c[1], 0], n * 512, true)?;
+            at += n as u32;
+        }
+        Ok(())
+    }
+
+    /// SYNCHRONIZE CACHE: not every stick implements it.
+    pub fn msd_flush(&mut self, di: usize) -> Result<(), &'static str> {
+        if !self.devices.alive(di) {
+            return Err("USB disk was unplugged");
+        }
         let _ = self.msd_scsi(di, &[0x35, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0, false);
         Ok(())
     }

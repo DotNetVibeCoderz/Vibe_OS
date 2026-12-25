@@ -25,9 +25,11 @@ pub struct VirtioBlk {
     flush: bool,
     dma_phys: u64,
     dma: *mut u8,
+    /// The page a run of sectors is read into.
+    run: Option<(u64, *mut u8)>,
 }
 
-// The DMA page and the queue are owned by this driver instance.
+// The DMA pages and the queue are owned by this driver instance.
 unsafe impl Send for VirtioBlk {}
 
 impl VirtioBlk {
@@ -45,10 +47,14 @@ impl VirtioBlk {
             if features & F_FLUSH != 0 { " flush" } else { "" },
             if features & F_RO != 0 { " read-only" } else { "" },
         );
-        Ok(VirtioBlk { t, q, capacity, read_only: features & F_RO != 0, flush: features & F_FLUSH != 0, dma_phys, dma })
+        Ok(VirtioBlk { t, q, capacity, read_only: features & F_RO != 0, flush: features & F_FLUSH != 0, dma_phys, dma, run: crate::memory::alloc_dma_frame() })
     }
 
     fn request(&mut self, kind: u32, lba: u64, with_data: bool) -> Result<(), &'static str> {
+        self.request_with(kind, lba, with_data.then_some((self.dma_phys + DATA as u64, SECTOR_SIZE)))
+    }
+
+    fn request_with(&mut self, kind: u32, lba: u64, data: Option<(u64, usize)>) -> Result<(), &'static str> {
         unsafe {
             (self.dma.add(HDR) as *mut u32).write_volatile(kind);
             (self.dma.add(HDR + 4) as *mut u32).write_volatile(0);
@@ -56,9 +62,9 @@ impl VirtioBlk {
             self.dma.add(STATUS).write_volatile(0xFF);
         }
         let hdr = Buf { phys: self.dma_phys + HDR as u64, len: 16, device_writes: false };
-        let data = Buf { phys: self.dma_phys + DATA as u64, len: SECTOR_SIZE as u32, device_writes: kind == T_IN };
         let status = Buf { phys: self.dma_phys + STATUS as u64, len: 1, device_writes: true };
-        if with_data {
+        if let Some((phys, len)) = data {
+            let data = Buf { phys, len: len as u32, device_writes: kind == T_IN };
             self.q.submit_wait(self.t.as_ref(), &[hdr, data, status])?;
         } else {
             self.q.submit_wait(self.t.as_ref(), &[hdr, status])?;
@@ -92,19 +98,61 @@ impl BlockDevice for VirtioBlk {
         Ok(())
     }
 
+    fn read_sectors(&mut self, lba: u64, buf: &mut [u8]) -> Result<(), &'static str> {
+        if lba + (buf.len() / SECTOR_SIZE) as u64 > self.capacity {
+            return Err("virtio-blk: sector out of range");
+        }
+        let mut lba = lba;
+        for chunk in buf.chunks_mut(4096) {
+            match self.run {
+                Some((phys, at)) => {
+                    self.request_with(T_IN, lba, Some((phys, chunk.len())))?;
+                    core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst); // the device wrote it
+                    unsafe { core::ptr::copy_nonoverlapping(at, chunk.as_mut_ptr(), chunk.len()) };
+                }
+                None => {
+                    let mut sector = [0u8; SECTOR_SIZE];
+                    for (i, one) in chunk.chunks_exact_mut(SECTOR_SIZE).enumerate() {
+                        self.read_sector(lba + i as u64, &mut sector)?;
+                        one.copy_from_slice(&sector);
+                    }
+                }
+            }
+            lba += (chunk.len() / SECTOR_SIZE) as u64;
+        }
+        Ok(())
+    }
+
     fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        self.write_later(lba, buf)?;
+        self.flush()
+    }
+
+    fn flush(&mut self) -> Result<(), &'static str> {
+        if self.flush {
+            self.request(T_FLUSH, 0, false)?;
+        }
+        Ok(())
+    }
+
+    fn write_later(&mut self, lba: u64, buf: &[u8]) -> Result<(), &'static str> {
         if self.read_only {
             return Err("virtio-blk: read-only device");
         }
-        if lba >= self.capacity {
+        if lba + (buf.len() / SECTOR_SIZE) as u64 > self.capacity {
             return Err("virtio-blk: sector out of range");
         }
-        for (i, b) in buf.iter().enumerate() {
-            unsafe { self.dma.add(DATA + i).write_volatile(*b) };
-        }
-        self.request(T_OUT, lba, true)?;
-        if self.flush {
-            self.request(T_FLUSH, 0, false)?;
+        // without a page for a run: one sector at a time
+        let (phys, at, most) = match self.run {
+            Some((phys, at)) => (phys, at, 4096),
+            None => (self.dma_phys + DATA as u64, unsafe { self.dma.add(DATA) }, SECTOR_SIZE),
+        };
+        let mut lba = lba;
+        for part in buf.chunks(most) {
+            unsafe { core::ptr::copy_nonoverlapping(part.as_ptr(), at, part.len()) };
+            core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst); // before the device looks
+            self.request_with(T_OUT, lba, Some((phys, part.len())))?;
+            lba += (part.len() / SECTOR_SIZE) as u64;
         }
         Ok(())
     }
