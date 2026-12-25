@@ -1,0 +1,9 @@
+{
+  "id": "com.example.desktop-rust",
+  "name": "desktop-rust",
+  "type": "desktop",
+  "language": "rust",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Program jendela dalam bahasa Rust"
+}

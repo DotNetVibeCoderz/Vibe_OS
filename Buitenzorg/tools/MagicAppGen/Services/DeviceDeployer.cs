@@ -68,6 +68,23 @@ public sealed class DeviceDeployer : IDisposable
         return LastPid;
     }
 
+    /// <summary>Send a .bzpkg and install it (`bz install`), as opening it on the
+    /// device does. Returns what the device answered; Ok when it is installed.</summary>
+    public async Task<(bool Ok, string Text)> InstallAsync(string package, IProgress<(string File, double Fraction)>? progress = null, CancellationToken ct = default)
+    {
+        string remote = "/disk/" + Path.GetFileName(package);
+        await UploadAsync(new[] { new DeployFile(package, remote) }, progress, ct);
+        await SkipLogAsync(ct);
+        await RunAsync("bz install " + remote, ct);
+        var text = "";
+        for (int i = 0; i < 20 && !text.Contains("terpasang") && !text.Contains("diperbarui") && !text.Contains("bz install:"); i++)
+        {
+            await Task.Delay(250, ct);
+            text += await PollLogAsync(ct);
+        }
+        return (text.Contains("terpasang: ") || text.Contains("diperbarui: "), text.Trim());
+    }
+
     /// <summary>Move the log cursor to the end of what the device has printed so far.</summary>
     public async Task SkipLogAsync(CancellationToken ct = default)
     {

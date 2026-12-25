@@ -37,8 +37,25 @@ public sealed class ProjectBuilder
     {
         AppKind.Native => Task.Run(() => BuildNative(p, ct), ct),
         AppKind.Managed => BuildManagedAsync(p, ct),
+        AppKind.Compiled => Task.Run(() => BuildCompiled(p), ct),
         _ => Task.FromResult(BuildScript(p)),
     };
+
+    // ---- C, Zig, Rust -------------------------------------------------------
+
+    BuildResult BuildCompiled(AppProject p)
+    {
+        string arch = _settings.NativeArch.Equals("arm64", StringComparison.OrdinalIgnoreCase) ? "aarch64" : "x86_64";
+        Environment.SetEnvironmentVariable("BZ_ROOT", Root);
+        byte[] elf;
+        try { elf = Buitenzorg.Packing.NativeBuild.Build(p.Dir, p.ScriptLang, p.LaunchName, arch); }
+        catch (Buitenzorg.App.PackingException e) { return BuildResult.Fail(e.Message); }
+        Directory.CreateDirectory(p.OutDir);
+        var file = Path.Combine(p.OutDir, p.Name83 + ".ELF");
+        File.WriteAllBytes(file, elf);
+        _log($"[build] {p.KindLabel} ({arch}): {Path.GetFileName(file)} ({elf.Length:N0} byte)");
+        return new BuildResult(true, $"{Path.GetFileName(file)} siap", new[] { new DeployFile(file, p.RemotePath) }, Array.Empty<string>());
+    }
 
     // ---- scripts ------------------------------------------------------------
 

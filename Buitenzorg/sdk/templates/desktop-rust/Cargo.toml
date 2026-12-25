@@ -1,0 +1,17 @@
+[package]
+name = "__CRATE__"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Buitenzorg: entry point, println!, heap, files, windows
+bz = { path = "__BZROOT__/sdk/native/rust/bz" }
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+
+[profile.dev]
+panic = "abort"
+
+[workspace]

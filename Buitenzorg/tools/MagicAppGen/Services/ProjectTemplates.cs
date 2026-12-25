@@ -19,19 +19,21 @@ public sealed record ProjectTemplate(
 {
     /// <summary>The file the editor should open after scaffolding.</summary>
     public string MainFile => Files.Keys.FirstOrDefault(f => f.EndsWith("Program.cs"))
+        ?? Files.Keys.FirstOrDefault(f => f.EndsWith("main.rs"))
         ?? Files.Keys.First(f => !f.EndsWith(".manifest") && !f.EndsWith(".md") && !f.EndsWith(".csproj"));
 
     public string KindLabel => Kind switch
     {
         AppKind.Native => "Native",
         AppKind.Managed => "Managed",
+        AppKind.Compiled => "Native",
         _ => "Skrip",
     };
 
     /// <summary>What the build produces on /disk, e.g. "NAME.DLL".</summary>
     public string Artifact => Kind switch
     {
-        AppKind.Native => "ELF",
+        AppKind.Native or AppKind.Compiled => "ELF",
         AppKind.Managed => "DLL",
         _ => Language switch { "Python" => "PY", "TypeScript" => "TS", _ => "JS" },
     };
@@ -55,17 +57,43 @@ public static class ProjectTemplates
     {
         Directory.CreateDirectory(dir);
         var name83 = AppProject.To83(appName);
-        var root = (buitenzorgRoot ?? Models.Settings.FindRepoRoot() ?? "").TrimEnd('\\', '/');
-        string Fill(string s) => s.Replace("__APPNAME__", appName).Replace("__NAME83__", name83).Replace("__BZROOT__", root);
+        var root = (buitenzorgRoot ?? Models.Settings.FindRepoRoot() ?? "").Replace('\\', '/').TrimEnd('/');
+        string Fill(string s) => s.Replace("__APPNAME__", appName).Replace("__NAME83__", name83).Replace("__BZROOT__", root)
+            .Replace("__CRATE__", char.IsLetter(Buitenzorg.App.PackageSpec.NameFrom(appName).FirstOrDefault()) ? Buitenzorg.App.PackageSpec.NameFrom(appName) : "app-" + Buitenzorg.App.PackageSpec.NameFrom(appName));
         string main = "";
         foreach (var (name, body) in t.Files)
         {
             var path = Path.Combine(dir, Fill(name));
             if (name == t.MainFile) main = path;
             if (File.Exists(path)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, Fill(body));
+            // the app's own id: an installer is named after it
+            if (name != "app.manifest") continue;
+            var manifest = Buitenzorg.Runtime.Apps.AppManifest.Load(path);
+            manifest.Id = PackageBuilder.ManifestId(appName);
+            manifest.Name = appName;
+            File.WriteAllText(path, manifest.ToJson());
         }
         return main;
+    }
+
+    /// <summary>The C, Zig and Rust templates of `bz new`, carried in this program.</summary>
+    static IEnumerable<ProjectTemplate> Compiled()
+    {
+        var asm = typeof(ProjectTemplates).Assembly;
+        foreach (var (lang, label) in new[] { ("c", "C"), ("zig", "Zig"), ("rust", "Rust") })
+            foreach (var (type, title, what) in new[] { ("desktop", "Jendela", "jendela sendiri: gambar, tetikus, papan ketik"), ("console", "Konsol", "program terminal dengan argumen") })
+            {
+                var files = new Dictionary<string, string>();
+                string prefix = $"templat/{type}-{lang}/";
+                foreach (var name in asm.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal))
+                {
+                    using var r = new StreamReader(asm.GetManifestResourceStream(name)!);
+                    files[name[prefix.Length..]] = r.ReadToEnd();
+                }
+                if (files.Count > 0) yield return new ProjectTemplate($"{type}-{lang}", $"{title} {label}", label, $"{label}: {what}; x86-64, ARM64, dan RISC-V", files, AppKind.Compiled);
+            }
     }
 
     static string Manifest(string id, string name, string type, string lang) => $$"""
@@ -1514,6 +1542,7 @@ public static class ProjectTemplates
                 ["README.md"] = ScriptReadme("JavaScript", "js"),
             }, AppKind.Script));
 
+        list.AddRange(Compiled());
         return list;
     }
 }

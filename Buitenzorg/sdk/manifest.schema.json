@@ -13,8 +13,8 @@
     },
     "name": { "type": "string", "minLength": 1 },
     "type": { "enum": ["console", "desktop", "web", "widget", "game", "theme", "wallpaper"], "description": "theme and wallpaper have no program: package/THEMES/X.THM, package/WALLS/X.BMP" },
-    "language": { "enum": ["csharp", "js", "javascript", "ts", "typescript", "python"] },
-    "entry": { "type": "string", "minLength": 1, "description": "The file that starts, e.g. main.js or MYAPP.DLL" },
+    "language": { "enum": ["csharp", "js", "javascript", "ts", "typescript", "python", "c", "zig", "rust"] },
+    "entry": { "type": "string", "minLength": 1, "description": "The file that starts, e.g. main.js or MYAPP.DLL; without it `bz pack` finds main.* or the built program" },
     "version": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+(\\.\\d+)?(\\.\\d+)?$"

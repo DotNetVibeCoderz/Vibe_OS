@@ -68,9 +68,10 @@ public sealed class AiService
         "TypeScript run by the in-kernel interpreter, which supports only ints, strings, bools, variables, " +
         "if/else, while, for (C-style or range()), functions with recursion, print/console.log/str/len - no " +
         "lists, objects, classes, imports or floats. Prefer MANAGED C# for anything with a real UI unless the " +
-        "user asks for native. Call GetApiReference before writing code so you use exact signatures, then " +
+        "user asks for native. (4) C, ZIG or RUST when the user asks for one: start from the desktop-c/zig/rust or console-c/zig/rust " +
+        "template (GetTemplateSource shows the API: bz_window.h, bz.zig, the crate bz). Call GetApiReference before writing code so you use exact signatures, then " +
         "build with BuildProject (or CompileCheck for native) and fix errors until it builds. You can deploy " +
-        "and run on the user's device with DeployToDevice and read its console with ReadDeviceLog. Reply in " +
+        "and run on the user's device with DeployToDevice and read its console with ReadDeviceLog; PackProject makes an installer (.bzpkg) to give to others. Reply in " +
         "the user's language (often Indonesian), briefly.";
 
     /// <summary>Send a user turn (optionally with an attached image) and stream

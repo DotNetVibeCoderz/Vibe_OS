@@ -1,0 +1,9 @@
+{
+  "id": "com.example.desktop-c",
+  "name": "desktop-c",
+  "type": "desktop",
+  "language": "c",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Program jendela dalam bahasa C"
+}

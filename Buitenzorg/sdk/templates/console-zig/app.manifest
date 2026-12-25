@@ -1,0 +1,9 @@
+{
+  "id": "com.example.console-zig",
+  "name": "console-zig",
+  "type": "console",
+  "language": "zig",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Program konsol dalam bahasa Zig"
+}

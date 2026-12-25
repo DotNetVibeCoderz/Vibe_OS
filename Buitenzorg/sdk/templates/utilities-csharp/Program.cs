@@ -65,7 +65,7 @@ public sealed class UtilWindow
     public UtilWindow(bool headless = false)
     {
         W = new Window("__APPNAME__", 560, 460, headless);
-        _procList = new ListBox { ItemsSource = Procs };
+        _procList = new ListBox { ItemTemplate = o => new TextBlock(((ProcessInfo)o!).Name + "   pid " + ((ProcessInfo)o!).Pid), ItemsSource = Procs };
 
         var tabs = new TabControl();
         tabs.Add("Proses", ProcessPage(), IconKind.Cpu);

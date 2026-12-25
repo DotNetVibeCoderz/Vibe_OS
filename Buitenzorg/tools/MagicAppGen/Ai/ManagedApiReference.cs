@@ -203,6 +203,8 @@ internal static class ManagedApiReference
         "DEPLOY to a device (BZDP over UDP port 7070): the device runs `deploy on` (shows a 4-digit pairing code);\n" +
         "MagicAppGen's Deploy panel / the DeployToDevice tool builds the project, uploads native -> /disk/NAME.ELF,\n" +
         "managed -> /disk/NAME.DLL (+ BZAPP.DLL/BZUI.DLL when the device's copies are older), scripts -> /disk/NAME.PY|JS|TS,\n" +
-        "then runs `run name [args]` or `script py /disk/NAME.PY`, and streams the console log. QEMU needs\n" +
+        "then runs `run name [args]` or `script py /disk/NAME.PY`, and streams the console log.\n" +
+        "An INSTALLER for any device: the PackProject tool (menu Bangun > Buat paket, `bz pack DIR`) makes out/NAME.bzpkg;\n" +
+        "opening it on the device installs the app into Start > Terpasang, and it can be removed there again. QEMU needs\n" +
         "`-netdev user,id=n0,hostfwd=udp::7070-:7070` to reach the guest from the PC.";
 }

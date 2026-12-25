@@ -120,6 +120,7 @@ public partial class MainWindow : Window
         switch (e.Key)
         {
             case Key.S when ctrl: OnSave(this, e); e.Handled = true; break;
+            case Key.B when ctrl && shift: OnPack(this, e); e.Handled = true; break;
             case Key.B when ctrl: OnBuild(this, e); e.Handled = true; break;
             case Key.G when ctrl: OnGoToLine(this, e); e.Handled = true; break;
             case Key.O when ctrl && shift: OnOpenProject(this, e); e.Handled = true; break;
@@ -476,6 +477,52 @@ public partial class MainWindow : Window
             if (r is null || !deploy) return;
             await DeployStep(r);
             if (run) await RunStep();
+        }
+        catch (BzdpTimeoutException ex) { DeviceUnreachable(ex.Message); }
+        catch (BzdpException ex) { MarkActiveFailed(); ShowError($"Perangkat menolak: {ex.Message}"); }
+        catch (Exception ex) { MarkActiveFailed(); ShowError(ex.Message); }
+        finally { _busy = false; SetFlowEnabled(true); UploadProgress.IsVisible = false; }
+    }
+
+    async void OnPack(object? sender, RoutedEventArgs e) => await PackFlow(install: false);
+    async void OnPackInstall(object? sender, RoutedEventArgs e) => await PackFlow(install: true);
+
+    /// <summary>The project as an installer, out/NAME.bzpkg; `install` = also put it on the device.</summary>
+    async Task PackFlow(bool install)
+    {
+        if (_busy || !RequireProject()) return;
+        _busy = true;
+        SetFlowEnabled(false);
+        DeviceErrorCard.IsVisible = false;
+        BottomTabs.SelectedIndex = 0;
+        if (install) ShowSide(device: true);
+        try
+        {
+            await SaveIfNeeded();
+            _project = AppProject.Open(_project!.Dir) ?? _project;
+            SetStep(1, StepState.Active, "membuat paket…");
+            Status($"Membuat paket {_project.LaunchName}…", Tone.Busy);
+            var r = await new PackageBuilder(_settings, Log).PackAsync(_project);
+            RefreshTree();
+            if (!r.Ok)
+            {
+                SetStep(1, StepState.Failed, "gagal — lihat Keluaran");
+                ShowError("Paket belum jadi:\n" + Clip(r.Message, 900));
+                return;
+            }
+            SetStep(1, StepState.Done, Path.GetFileName(r.File));
+            Status($"Paket jadi: {r.File}. Salin ke perangkat, lalu buka untuk memasangnya.", Tone.Ok);
+            if (!install) return;
+            SetStep(2, StepState.Active, $"menyapa {_settings.Device.Host}…");
+            var dep = Deployer();
+            if (dep.Info is null) ShowDeviceInfo(await dep.ConnectAsync());
+            UploadProgress.Value = 0;
+            UploadProgress.IsVisible = true;
+            var (ok, text) = await dep.InstallAsync(r.File, new Progress<(string File, double Fraction)>(x => UploadProgress.Value = x.Fraction));
+            Log(text);
+            SetStep(2, ok ? StepState.Done : StepState.Failed, ok ? $"{r.Name} terpasang" : "ditolak — lihat Keluaran");
+            if (ok) Status($"{r.Name} terpasang di perangkat: ada di menu Start, kategori Terpasang", Tone.Ok);
+            else ShowError("Perangkat menolak paket ini:\n" + Clip(text, 900));
         }
         catch (BzdpTimeoutException ex) { DeviceUnreachable(ex.Message); }
         catch (BzdpException ex) { MarkActiveFailed(); ShowError($"Perangkat menolak: {ex.Message}"); }
@@ -841,6 +888,7 @@ public partial class MainWindow : Window
             "ReadFile" => "membaca berkas",
             "CompileCheck" or "BuildProject" => "membangun",
             "DeployToDevice" => "mengirim ke perangkat",
+            "PackProject" => "membuat paket",
             "ReadDeviceLog" => "membaca konsol perangkat",
             "SearchInternet" or "ScrapeWebPage" => "mencari di web",
             _ => name,
@@ -850,7 +898,7 @@ public partial class MainWindow : Window
         // chips go into the wrap panel at the top of the turn
         if (_currentTurn.Children[0] is WrapPanel wp) wp.Children.Add(chip);
         Status($"Jack sedang {label}…", Tone.Busy);
-        if (name is "WriteFile" or "ScaffoldProject" or "BuildProject") _refreshAfterTurn = true;
+        if (name is "WriteFile" or "ScaffoldProject" or "BuildProject" or "PackProject") _refreshAfterTurn = true;
         ScrollChat();
     });
 

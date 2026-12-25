@@ -1,0 +1,9 @@
+{
+  "id": "com.example.desktop-zig",
+  "name": "desktop-zig",
+  "type": "desktop",
+  "language": "zig",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Program jendela dalam bahasa Zig"
+}

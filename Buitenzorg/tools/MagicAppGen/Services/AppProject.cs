@@ -9,7 +9,7 @@ using System.Xml.Linq;
 
 namespace MagicAppGen.Services;
 
-/// <summary>The three ways an app runs on Buitenzorg OS.</summary>
+/// <summary>The ways an app runs on Buitenzorg OS.</summary>
 public enum AppKind
 {
     /// <summary>bflat --stdlib:zero + the bzstart shim → /disk/NAME.ELF (machine code, no GC).</summary>
@@ -18,6 +18,8 @@ public enum AppKind
     Managed,
     /// <summary>Python / JavaScript / TypeScript run by the in-kernel interpreter.</summary>
     Script,
+    /// <summary>C, Zig or Rust → /disk/NAME.ELF (sdk/bz/NativeBuild.cs).</summary>
+    Compiled,
 }
 
 /// <summary>One file to put on the device.</summary>
@@ -26,7 +28,8 @@ public sealed record DeployFile(string LocalPath, string RemotePath);
 /// <summary>
 /// A project folder on the host, classified by what is in it: a <c>.csproj</c>
 /// makes it managed, a <c>main.py</c>/<c>.js</c>/<c>.ts</c> (with no C#) a
-/// script, any other <c>.cs</c> native. Knows its 8.3 device name, its build
+/// script, <c>Cargo.toml</c> / <c>main.zig</c> / a <c>.c</c> file (or the
+/// manifest's language) Rust, Zig or C, any other <c>.cs</c> native. Knows its 8.3 device name, its build
 /// output folder and how the device shell starts it.
 /// </summary>
 public sealed class AppProject
@@ -35,7 +38,7 @@ public sealed class AppProject
     public AppKind Kind { get; }
     /// <summary>8.3 base name in upper case, e.g. "CATATAN" (the file on /disk is NAME.ELF/.DLL/.PY).</summary>
     public string Name83 { get; }
-    /// <summary>"py", "js" or "ts" for scripts; empty otherwise.</summary>
+    /// <summary>"py", "js" or "ts" for scripts, "c", "zig" or "rust" for those; empty for C#.</summary>
     public string ScriptLang { get; }
     public string MainFile { get; }
     public string OutDir => Path.Combine(Dir, "out");
@@ -49,6 +52,7 @@ public sealed class AppProject
     {
         AppKind.Native => "C# native",
         AppKind.Managed => "C# managed",
+        AppKind.Compiled => ScriptLang switch { "zig" => "Zig", "rust" => "Rust", _ => "C" },
         _ => ScriptLang switch { "py" => "Python", "ts" => "TypeScript", _ => "JavaScript" },
     };
 
@@ -57,7 +61,7 @@ public sealed class AppProject
 
     public string RemotePath => Kind switch
     {
-        AppKind.Native => $"/disk/{Name83}.ELF",
+        AppKind.Native or AppKind.Compiled => $"/disk/{Name83}.ELF",
         AppKind.Managed => $"/disk/{Name83}.DLL",
         _ => $"/disk/{Name83}.{ScriptLang.ToUpperInvariant()}",
     };
@@ -95,9 +99,18 @@ public sealed class AppProject
             return new AppProject(dir, AppKind.Managed, To83(asm), "", main);
         }
         var cs = files.Where(f => f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)).ToArray();
-        string name = ManifestName(dir) ?? new DirectoryInfo(dir).Name;
+        string name = ManifestValue(dir, "name") ?? new DirectoryInfo(dir).Name;
         if (cs.Length == 0)
         {
+            var src = Path.Combine(dir, "src");
+            string? Source(params string[] names) => names.SelectMany(n => new[] { Path.Combine(dir, n), Path.Combine(src, n) }).FirstOrDefault(File.Exists);
+            string lang = ManifestValue(dir, "language") ?? "";
+            if (File.Exists(Path.Combine(dir, "Cargo.toml"))) lang = "rust";
+            else if (lang is not ("c" or "zig" or "rust"))
+                lang = Source("main.zig") != null ? "zig" : files.Any(f => f.EndsWith(".c", StringComparison.OrdinalIgnoreCase)) || Source("main.c") != null ? "c" : "";
+            if (lang.Length > 0)
+                return new AppProject(dir, AppKind.Compiled, To83(name), lang, Source(lang switch { "rust" => "main.rs", "zig" => "main.zig", _ => "main.c" })
+                    ?? files.FirstOrDefault(f => f.EndsWith(".c", StringComparison.OrdinalIgnoreCase)) ?? Path.Combine(dir, "app.manifest"));
             foreach (var ext in new[] { "py", "ts", "js" })
             {
                 var main = files.FirstOrDefault(f => Path.GetFileName(f).Equals($"main.{ext}", StringComparison.OrdinalIgnoreCase))
@@ -120,14 +133,14 @@ public sealed class AppProject
         catch { return null; }
     }
 
-    static string? ManifestName(string dir)
+    static string? ManifestValue(string dir, string key)
     {
         var m = Path.Combine(dir, "app.manifest");
         if (!File.Exists(m)) return null;
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(m));
-            return doc.RootElement.TryGetProperty("name", out var n) ? n.GetString() : null;
+            return doc.RootElement.TryGetProperty(key, out var n) ? n.GetString() : null;
         }
         catch { return null; }
     }

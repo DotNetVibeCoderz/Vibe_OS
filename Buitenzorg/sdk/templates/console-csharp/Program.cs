@@ -1,15 +1,16 @@
-// Console System App template (requirements.md §13.2):
-// stdin/stdout, arguments, and the syscall/sys-info API.
+// __APPNAME__ -- a console program for Buitenzorg OS in C# (.NET 10). It runs
+// on the device's RustCLR and, unchanged, with `dotnet run` on a PC.
+// Buitenzorg.App adds the system: processes, settings, sound, windows, ...
 
-using Buitenzorg.Runtime.Sys;
+using Buitenzorg.App;
 
-if (args is ["--ticks"])
-{
-    Console.WriteLine(BzSys.Ticks());
-    return;
-}
+int n = args.Length > 0 && int.TryParse(args[0], out int given) ? given : 10;
+Console.WriteLine("Halo dari __APPNAME__ (C#)");
 
-Console.WriteLine($"Halo dari Buitenzorg! (ABI v{BzSys.AbiVersion()})");
-Console.WriteLine(BzSys.IsOnBuitenzorg
-    ? "running on Buitenzorg OS"
-    : "running on the host simulation backend");
+var fib = new List<long> { 0, 1 };
+while (fib.Count < n) fib.Add(fib[^1] + fib[^2]);
+Console.WriteLine($"fib: {string.Join(' ', fib.Take(n))}");
+
+Console.WriteLine(Shell.IsAvailable
+    ? $"{Processes.List().Count} proses berjalan di Buitenzorg"
+    : "berjalan di PC (Shell dan Processes disimulasikan)");

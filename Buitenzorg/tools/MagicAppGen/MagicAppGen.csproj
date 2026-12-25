@@ -51,5 +51,14 @@
   <ItemGroup>
     <!-- the DAP client shared with Buitenzorg Studio (builds for RustCLR and .NET) -->
     <Compile Include="..\..\userland\clr-apps\MStudio\DapClient.cs" Link="Services\DapClient.cs" />
+    <!-- `bz pack` itself: the same installers from here -->
+    <Compile Include="..\..\sdk\bz\ProjectPacker.cs" Link="Services\ProjectPacker.cs" />
+    <Compile Include="..\..\sdk\bz\NativeBuild.cs" Link="Services\NativeBuild.cs" />
+    <Compile Include="..\..\userland\clr-apps\Buitenzorg.App\Packing.cs" Link="Services\Packing.cs" />
+    <Compile Include="..\..\userland\clr-apps\Buitenzorg.App\AiJson.cs" Link="Services\AiJson.cs" />
+    <Compile Include="..\..\runtime\Buitenzorg.Runtime\Apps\AppManifest.cs" Link="Services\AppManifest.cs" />
+    <!-- the C, Zig and Rust templates of `bz new` -->
+    <EmbeddedResource Include="..\..\sdk\templates\*-c\**\*;..\..\sdk\templates\*-zig\**\*;..\..\sdk\templates\*-rust\**\*"
+                      LogicalName="templat/$([System.String]::Copy('%(RelativeDir)').Replace('..\..\sdk\templates\','').Replace('../../sdk/templates/','').Replace('\','/'))%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

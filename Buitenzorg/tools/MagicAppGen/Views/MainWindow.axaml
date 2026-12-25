@@ -41,6 +41,10 @@
             <MenuItem Header="Uji mandiri di PC (managed)" Click="OnSelfTest" />
             <MenuItem Header="Kirim ke perangkat" Click="OnDeploy" />
             <MenuItem Header="Bangun &amp; jalankan di perangkat" Click="OnBuildDeployRun" InputGesture="F5" />
+            <Separator />
+            <MenuItem Header="Buat paket pemasang (.bzpkg)" Click="OnPack" InputGesture="Ctrl+Shift+B" />
+            <MenuItem Header="Buat paket &amp; pasang di perangkat" Click="OnPackInstall" />
+            <Separator />
             <MenuItem Header="Hentikan aplikasi" Click="OnStop" InputGesture="Shift+F5" />
             <Separator />
             <MenuItem Header="Debug di PC (rustnet)" Click="OnDebugLocal" InputGesture="F6" />

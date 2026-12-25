@@ -8,6 +8,9 @@
     <Compile Include="..\..\userland\clr-apps\MStudio\Completion.cs" Link="Completion.cs" />
     <Compile Include="..\..\userland\clr-apps\MStudio\Api.cs" Link="Api.cs" />
     <Compile Include="..\..\userland\clr-apps\MStudio\Syntax.cs" Link="Syntax.cs" />
+    <!-- packages (.bzpkg): the packer the device has too -->
+    <Compile Include="..\..\userland\clr-apps\Buitenzorg.App\Packing.cs" Link="Packing.cs" />
+    <Compile Include="..\..\userland\clr-apps\Buitenzorg.App\AiJson.cs" Link="AiJson.cs" />
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
     <!-- bz-link over a serial port (serial://COM5) -->

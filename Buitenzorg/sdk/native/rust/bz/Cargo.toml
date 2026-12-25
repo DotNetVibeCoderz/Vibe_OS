@@ -1,0 +1,11 @@
+[package]
+name = "bz"
+version = "0.1.0"
+edition = "2021"
+description = "Buitenzorg OS for Rust programs: system calls, console, heap, files, windows"
+license = "MIT"
+
+# no dependencies, no std: core + alloc only
+[dependencies]
+
+[workspace]

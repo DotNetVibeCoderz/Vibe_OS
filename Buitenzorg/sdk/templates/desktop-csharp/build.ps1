@@ -16,7 +16,9 @@
 param(
     [string]$RepoRoot,
     [string[]]$Libs = @("bzgfx.cs", "bzui.cs"),
-    [switch]$Run
+    [switch]$Run,
+    # `bz pack` only wants the program
+    [switch]$NoDeploy
 )
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
@@ -67,6 +69,8 @@ Write-Host "==> rust-lld: link -> userapp.elf"
 & $lld -flavor gnu -o (Join-Path $here "userapp.elf") -T (Join-Path $ul "user.ld") `
     --static --no-dynamic-linker -e _start (Join-Path $here "userapp.o") $bzstart
 if ($LASTEXITCODE -ne 0) { throw "link failed" }
+
+if ($NoDeploy) { exit 0 }
 
 # Deploy: drop the ELF where build.rs embeds it as /disk/USERAPP.ELF.
 Copy-Item (Join-Path $here "userapp.elf") (Join-Path $ul "userapp.elf") -Force

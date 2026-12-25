@@ -8,12 +8,16 @@ pipeline yang sama dengan yang membangun app suite bawaan.
 
 | Perintah | Fungsi | Status |
 |----------|--------|--------|
-| **New Project (pick template)** | scaffold via `bz new <template> <name>` dengan **pemilih template** (desktop-csharp, console-csharp, ai-csharp, js-app, ts-app, python-app, ai-js) | ✅ berfungsi |
+| **New Project (pick template)** | scaffold via `bz new <template> <name>` dengan **pemilih template** (.NET, C, Zig, Rust, JavaScript, TypeScript, Python, web) | ✅ berfungsi |
 | **Build & Run in QEMU** | build app C# + image kernel, lalu boot di QEMU (loop dev) | ✅ berfungsi |
 | **Deploy (build image + smoke test)** | `build.ps1` + `smoke-test.ps1` (verifikasi 4 media) | ✅ berfungsi |
 | **Debug Kernel (QEMU + GDB server)** | boot QEMU ditahan dengan server GDB (`-s -S`) di `:1234` untuk di-attach | ✅ GDB kernel-level |
 | **F5 / Run and Debug** (tipe `buitenzorg`) | debug skrip / program native di perangkat lewat `bz dap` | ✅ DAP |
 | **Connect to Device (bz-link)** | `bz device connect` (UDP, `tcp://`, `serial://COM5`) | ✅ |
+| **Make Installer (.bzpkg)** | `bz pack` untuk proyek berkas aktif (atau klik kanan di Explorer): satu berkas yang dibuka di perangkat untuk memasang aplikasinya, dari bahasa apa pun | ✅ |
+| **Install Package on Device** | kirim dan pasang sebuah `.bzpkg` (klik kanan), atau proyek ini setelah dipaketkan | ✅ |
+| **Uninstall App from Device** | `bz remove NAMA`; datanya tetap ada | ✅ |
+| **Inspect Package** | klik kanan `.bzpkg`: isi, izin, tanda tangan, dan SHA-256 tiap berkas | ✅ |
 | **Deploy to Device** | `bz deploy` berkas aktif (atau folder proyek) ke perangkat yang hidup, lalu jalankan | ✅ |
 | **Run Command on Device** | `bz run "..."` -- keluarannya di panel Output | ✅ |
 | **Show Device Logs** | `bz logs -f` (log sistem) atau `bz logs APP -f` (satu program) | ✅ |
@@ -44,7 +48,7 @@ mengenal Language Server Protocol bisa memakai `bz lsp` langsung (stdio).
 cd sdk/vscode-extension
 npm install
 npm run compile              # tsc -> out/, skema manifest -> schemas/
-npm test                     # pelengkapan kode terhadap bz lsp yang sebenarnya
+npm test                     # pelengkapan kode dan pembuatan paket terhadap bz yang sebenarnya
 ```
 Lalu tekan **F5** di VS Code (Extension Development Host) untuk mencobanya, atau
 paket-kan dengan `vsce package` untuk menghasilkan `.vsix` dan

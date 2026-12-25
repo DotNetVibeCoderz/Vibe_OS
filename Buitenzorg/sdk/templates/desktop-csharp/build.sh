@@ -54,6 +54,9 @@ echo "==> rust-lld: link -> userapp.elf"
 "$lld" -flavor gnu -o "$here/userapp.elf" -T "$ul/user.ld" \
     --static --no-dynamic-linker -e _start "$here/userapp.o" "$ul/bzstart.o"
 
+# `bz pack` only wants the program
+if [ "${1:-}" = "--no-deploy" ]; then exit 0; fi
+
 # Deploy: drop the ELF where build.rs embeds it as /disk/USERAPP.ELF.
 cp -f "$here/userapp.elf" "$ul/userapp.elf"
 echo "==> deployed: $ul/userapp.elf ($(wc -c < "$here/userapp.elf") bytes)"

@@ -2,7 +2,7 @@
   "name": "buitenzorg-sdk",
   "displayName": "Buitenzorg SDK",
   "description": "Build, run, deploy and debug Buitenzorg OS apps from VS Code: completion for the Buitenzorg API, breakpoints in JS/TS/Python/C# scripts and native programs on a device over bz-link.",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "buitenzorg",
   "engines": {
     "vscode": "^1.90.0"
@@ -59,6 +59,22 @@
       {
         "command": "buitenzorg.deviceLogs",
         "title": "Buitenzorg: Show Device Logs (follow)"
+      },
+      {
+        "command": "buitenzorg.pack",
+        "title": "Buitenzorg: Make Installer (.bzpkg)"
+      },
+      {
+        "command": "buitenzorg.installPackage",
+        "title": "Buitenzorg: Install Package on Device"
+      },
+      {
+        "command": "buitenzorg.uninstall",
+        "title": "Buitenzorg: Uninstall App from Device"
+      },
+      {
+        "command": "buitenzorg.inspectPackage",
+        "title": "Buitenzorg: Inspect Package"
       }
     ],
     "debuggers": [
@@ -202,11 +218,36 @@
           "description": "Completion, signatures and hover for the Buitenzorg API (`bz lsp`)."
         }
       }
+    },
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "buitenzorg.pack",
+          "when": "resourceFilename == app.manifest || explorerResourceIsFolder",
+          "group": "7_buitenzorg@1"
+        },
+        {
+          "command": "buitenzorg.installPackage",
+          "when": "resourceExtname == .bzpkg || resourceFilename == app.manifest",
+          "group": "7_buitenzorg@2"
+        },
+        {
+          "command": "buitenzorg.inspectPackage",
+          "when": "resourceExtname == .bzpkg",
+          "group": "7_buitenzorg@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "buitenzorg.inspectPackage",
+          "when": "false"
+        }
+      ]
     }
   },
   "scripts": {
     "compile": "node -e \"require('fs').cpSync('../manifest.schema.json','schemas/app.manifest.schema.json')\" && tsc -p ./",
-    "test": "node test/lsp.test.js"
+    "test": "node test/lsp.test.js && node test/pack.test.js"
   },
   "devDependencies": {
     "typescript": "^5.4.0",

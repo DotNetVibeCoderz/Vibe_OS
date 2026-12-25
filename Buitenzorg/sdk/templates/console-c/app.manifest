@@ -1,0 +1,9 @@
+{
+  "id": "com.example.console-c",
+  "name": "console-c",
+  "type": "console",
+  "language": "c",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Program konsol dalam bahasa C"
+}

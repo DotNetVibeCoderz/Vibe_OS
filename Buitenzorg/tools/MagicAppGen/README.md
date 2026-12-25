@@ -54,7 +54,9 @@ bar) talks to a Buitenzorg device with the **Buitenzorg Deploy Protocol v1**
 over UDP (port 7070): *Sapa* (HELLO), **Bangun, kirim & jalankan** (F5),
 separate *Bangun* / *Kirim* / *Henti* (KILL), the live **Konsol perangkat**
 (polls LOG), and *Lihat isi /disk* (LIST). On the device run `deploy on` in the
-terminal; it shows the pairing code. For QEMU forward the port:
+terminal; it shows the pairing code. **Bangun > Buat paket pemasang** (Ctrl+Shift+B)
+makes `out/NAME.bzpkg` instead: one file, for all three processors where the language
+allows, that installs the app when it is opened on any device. For QEMU forward the port:
 `-netdev user,id=n0,hostfwd=udp::7070-:7070`.
 
 Device profiles (name, host, UDP port, pairing code), the native architecture
@@ -72,6 +74,7 @@ the device side is `Services/FakeBzdpDevice.cs`.
 dotnet run -- --list-templates
 dotnet run -- --scaffold managed-ui C:\path\to\Catatan Catatan
 dotnet run -- --build C:\path\to\Catatan --selftest           # build to out/, run --selftest (managed)
+dotnet run -- --pack C:\path\to\Catatan [--install --host ...]   # out/catatan.bzpkg, the installer (and install it on the device)
 dotnet run -- --deploy C:\path\to\Catatan --host 192.168.1.50 [--port 7070] [--code 1234] [--run] [--args "..."] [--watch 5] [--with-libs]
 dotnet run -- --fake-device [--port 7070] [--code 1234] [--drop 0.1]   # a loopback device for testing
 dotnet run -- --bzdp-selftest                                 # client vs. fake device (clean, lossy, errors, full flow)
@@ -108,6 +111,7 @@ Each provider row in Settings has an **Uji** button for a live round trip.
 | `ListTemplates()` / `GetTemplateSource(id)` / `ScaffoldProject(...)` | The starter catalog |
 | `WriteFile` / `ReadFile` | Project file I/O |
 | `BuildProject(dir)` | Build any kind; managed also runs `--selftest` on the host |
+| `PackProject(dir, install)` | An installer, `out/NAME.bzpkg`, of any project ([packages](../../docs/packages.md)) |
 | `CompileCheck(cs)` / `DeployApp(cs)` | Native-only bflat check / embed as `USERAPP.ELF` |
 | `DeployToDevice(dir, run, args)` / `ReadDeviceLog()` / `StopDeviceApp(pid)` / `ListDeviceFiles(path)` | BZDP to the active device |
 | `BuildApp()` / `RunApp()` | `scripts/build.ps1` / `scripts/smoke-test.ps1` |

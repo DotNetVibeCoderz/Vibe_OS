@@ -5,6 +5,6 @@
   "language": "csharp",
   "version": "0.1.0",
   "entry": "__NAME83__.DLL",
-  "permissions": ["system"],
+  "permissions": ["system", "filesystem.read"],
   "theme": "system"
 }

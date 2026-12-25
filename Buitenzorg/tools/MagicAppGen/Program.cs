@@ -20,6 +20,7 @@ internal static class Program
         //   --list-templates
         //   --scaffold <template-id> <folder> [AppName]
         //   --build <folder>                        build a project into <folder>/out
+        //   --pack <folder> [--install --host <ip> ...]   make out/NAME.bzpkg, the installer (and install it)
         //   --deploy <folder> --host <ip> [--port 7070] [--code NNNN] [--run] [--args "..."] [--watch <s>]
         //   --fake-device [--port 7070] [--code NNNN] [--drop 0.2]    a loopback BZDP device
         //   --bzdp-selftest                         client vs. fake device, end to end
@@ -61,6 +62,8 @@ internal static class Program
             }
             case "--build" when args.Length >= 2:
                 return await BuildCmd(args[1], Flag(args, "--selftest"));
+            case "--pack" when args.Length >= 2:
+                return await PackCmd(args);
             case "--deploy" when args.Length >= 2:
                 return await DeployCmd(args);
             case "--fake-device":
@@ -116,15 +119,42 @@ internal static class Program
         return 0;
     }
 
-    static async Task<int> DeployCmd(string[] args)
+    /// <summary>The device of the settings, with --host / --port / --code over it.</summary>
+    static DeviceProfile DeviceOf(Settings settings, string[] args)
     {
-        var settings = Settings.Load();
-        var dir = args[1];
         var dev = settings.Device.Clone();
         dev.Name = "cli";
         if (Opt(args, "--host") is { } h) dev.Host = h;
         if (int.TryParse(Opt(args, "--port"), out var port)) dev.Port = port;
         if (int.TryParse(Opt(args, "--code"), out var code)) dev.Code = code;
+        return dev;
+    }
+
+    static async Task<int> PackCmd(string[] args)
+    {
+        var settings = Settings.Load();
+        var p = AppProject.Open(args[1]);
+        if (p is null) { Log($"no Buitenzorg project in {args[1]}"); return 1; }
+        var r = await new PackageBuilder(settings, Log).PackAsync(p);
+        if (!r.Ok) { Log(r.Message); return 1; }
+        Console.WriteLine(r.File);
+        if (!Flag(args, "--install")) return 0;
+        try
+        {
+            using var d = new DeviceDeployer(DeviceOf(settings, args), Log);
+            Console.WriteLine($"device: {(await d.ConnectAsync()).Text}");
+            var (ok, text) = await d.InstallAsync(r.File);
+            Console.WriteLine(text);
+            return ok ? 0 : 1;
+        }
+        catch (Exception ex) { Log($"[install] {ex.Message}"); return 3; }
+    }
+
+    static async Task<int> DeployCmd(string[] args)
+    {
+        var settings = Settings.Load();
+        var dir = args[1];
+        var dev = DeviceOf(settings, args);
         if (Flag(args, "--with-libs")) settings.DeployRuntimeLibraries = true;
 
         var p = AppProject.Open(dir);

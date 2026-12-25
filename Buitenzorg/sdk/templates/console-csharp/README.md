@@ -1,19 +1,13 @@
-# Console System App (C#)
+# __APPNAME__ -- a console app in C#
 
-Template app Buitenzorg varian **console** (requirements.md §11.1, §13.2).
-
-## Menjalankan (host simulation)
+Created by `bz new console-csharp`: plain .NET 10 plus `Buitenzorg.App`.
 
 ```
-dotnet run
-dotnet run -- --ticks
+dotnet run -- 20          # on the PC
+bz pack .                 # an installer: one .bzpkg for every processor
+bz deploy .               # pack, send to the connected device, install and start
 ```
 
-Saat runtime managed Buitenzorg sudah berjalan di bare metal (roadmap v0.4
-"Tunas"), app yang sama berjalan tanpa perubahan di atas kernel — `BzSys`
-otomatis memilih backend syscall native.
-
-## File
-
-- `app.manifest` — manifest terpadu (id, type, language, permissions, theme)
-- `Program.cs` — stdin/stdout + akses syscall API
+Opening the `.bzpkg` on Buitenzorg installs it; the app is then in the Start
+menu under *Terpasang* and opens in Konsol. NuGet packages come along by
+themselves. Guides: `docs/packages.md`, `docs/first-app.md`.

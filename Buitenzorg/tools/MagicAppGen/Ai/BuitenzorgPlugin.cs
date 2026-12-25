@@ -261,6 +261,31 @@ public sealed class BuitenzorgPlugin
         catch (Exception ex) { return $"error: {ex.Message}"; }
     }
 
+    [KernelFunction, Description(
+        "Make an installer (.bzpkg) of a project, C# / JavaScript / TypeScript / Python / C / Zig / Rust: the user opens the " +
+        "file on a Buitenzorg device to install the app, and removes it from Pengaturan > Aplikasi or the Start menu. " +
+        "Name, version, description, permissions and icon.png come from the project folder (app.manifest). " +
+        "Optionally installs it on the user's device. Returns the file's path or what is wrong.")]
+    public async Task<string> PackProject(
+        [Description("project folder path")] string projectDir,
+        [Description("also install it on the device in Settings")] bool install = false)
+    {
+        try
+        {
+            var p = AppProject.Open(projectDir);
+            if (p is null) return $"error: no Buitenzorg project in {projectDir}";
+            var r = await new PackageBuilder(_settings, _log).PackAsync(p);
+            if (!r.Ok) return $"PACK FAILED:\n{r.Message}";
+            var text = $"OK: {r.File} ({r.Message})";
+            if (!install) return text;
+            var dev = Device();
+            await dev.ConnectAsync();
+            var (ok, answer) = await dev.InstallAsync(r.File);
+            return text + (ok ? "\ninstalled on the device:\n" : "\nthe device refused it:\n") + answer;
+        }
+        catch (Exception ex) { return $"error: {ex.Message}"; }
+    }
+
     [KernelFunction, Description("Read new console output from the device (what apps and the shell printed since the last read).")]
     public async Task<string> ReadDeviceLog()
     {

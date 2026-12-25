@@ -50,9 +50,10 @@ public partial class NewProjectDialog : Window
         {
             AppKind.Managed => "Dibangun dengan `dotnet build` (.NET SDK 10) terhadap pustaka di repo Buitenzorg. Bisa diuji di PC dengan --selftest.",
             AppKind.Native => $"Dibangun dengan bflat --stdlib:zero untuk {_settings.NativeArch}. Tanpa GC: ikuti aturan zerolib (lihat README proyek).",
+            AppKind.Compiled => "Dibangun dengan " + (t.Language == "Rust" ? "cargo (rustup)" : "zig 0.13 (scripts/fetch-doom mengunduhnya)") + ". Buat paket membangunnya untuk x86-64, ARM64, dan RISC-V sekaligus.",
             _ => "Tidak perlu dibangun: Bangun hanya memeriksa sintaks yang didukung interpreter kernel lalu menyalin skrip.",
         };
-        if (t.Kind == AppKind.Managed && string.IsNullOrWhiteSpace(_settings.BuitenzorgRoot))
+        if (t.Kind is AppKind.Managed or AppKind.Compiled && string.IsNullOrWhiteSpace(_settings.BuitenzorgRoot))
             NoteText.Text += " Repo Buitenzorg belum ditemukan — atur di Pengaturan.";
     }
 
@@ -66,8 +67,8 @@ public partial class NewProjectDialog : Window
 
     /// <summary>Managed first (the recommended path), then native, then scripts.</summary>
     static System.Collections.Generic.List<ProjectTemplate> Ordered(string tag) =>
-        ProjectTemplates.All.Where(t => tag == "all" || t.Kind.ToString() == tag)
-            .OrderBy(t => t.Kind switch { AppKind.Managed => 0, AppKind.Native => 1, _ => 2 }).ToList();
+        ProjectTemplates.All.Where(t => tag == "all" || t.Kind.ToString() == tag || (tag == "Native" && t.Kind == AppKind.Compiled))
+            .OrderBy(t => t.Kind switch { AppKind.Managed => 0, AppKind.Native => 1, AppKind.Compiled => 2, _ => 3 }).ToList();
 
     void OnSelectionChanged(object? sender, SelectionChangedEventArgs e) => Refresh();
     void OnNameChanged(object? sender, TextChangedEventArgs e) => Refresh();

@@ -1,0 +1,9 @@
+{
+  "id": "com.example.console-rust",
+  "name": "console-rust",
+  "type": "console",
+  "language": "rust",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Program konsol dalam bahasa Rust"
+}
