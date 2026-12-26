@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Adwam for Buitenzorg OS (C# .NET 10 Managed JIT / RustCLR)
+    Ported from Android APK adwam-1.44.0.apk (id.haho.adwam / id.haho.muslimdaily).
+    Built on Buitenzorg.UI + System.Drawing (rustybuzz Arabic RTL shaping on-device)
+    + Buitenzorg.Media (native Opus decoding on-device).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Adwam</AssemblyName>
+    <RootNamespace>Adwam</RootNamespace>
+    <NoWarn>CA1416</NoWarn>
+    <BuitenzorgRoot Condition="'$(BuitenzorgRoot)' == ''">..\..\..\..\Buitenzorg</BuitenzorgRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(BuitenzorgRoot)\userland\clr-apps\Buitenzorg.UI\Buitenzorg.UI.csproj" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
+  </ItemGroup>
+  <!-- RustBCL provides System.Drawing natively on Buitenzorg OS; omit Windows-only GDI+ assemblies when publishing a .bzpkg -->
+  <Target Name="ExcludeWinGdiOnPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('System.Private.Windows.'))" />
+    </ItemGroup>
+  </Target>
+</Project>

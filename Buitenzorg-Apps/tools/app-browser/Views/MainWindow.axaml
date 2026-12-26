@@ -1,0 +1,255 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="BuitenzorgAppBrowser.Views.MainWindow"
+        Title="Buitenzorg App Browser"
+        Width="1360" Height="860"
+        MinWidth="960" MinHeight="640"
+        WindowStartupLocation="CenterScreen">
+
+  <Grid Background="{DynamicResource BgBase}">
+    <!-- Subtle Ambient Ethereal Botanical Glow (Fixed Background Layer) -->
+    <Border IsHitTestVisible="False">
+      <Border.Background>
+        <RadialGradientBrush Center="82%,8%" GradientOrigin="82%,8%" RadiusX="55%" RadiusY="55%">
+          <GradientStop Color="#1C5ED3A4" Offset="0"/>
+          <GradientStop Color="#0ADFBA5E" Offset="0.45"/>
+          <GradientStop Color="#00060B09" Offset="1"/>
+        </RadialGradientBrush>
+      </Border.Background>
+    </Border>
+
+    <!-- Main 2-Column Editorial Split Layout -->
+    <Grid ColumnDefinitions="268,*">
+
+      <!-- LEFT RAIL: Floating Double-Bezel Sidebar -->
+      <Border Grid.Column="0" Margin="14,14,0,14" Classes="bezel-outer">
+        <Border Classes="bezel-core" Padding="16">
+          <DockPanel LastChildFill="True">
+
+            <!-- Brand Identity Header -->
+            <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,18">
+              <Border Classes="eyebrow" HorizontalAlignment="Left">
+                <TextBlock Classes="eyebrow-text" Text="BUITENZORG ECOSYSTEM"/>
+              </Border>
+              <StackPanel Spacing="2">
+                <TextBlock Text="App Browser" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+                <TextBlock Text="Catalog · Source · .bzpkg" FontSize="11.5" Foreground="{DynamicResource InkMuted}"/>
+              </StackPanel>
+
+              <!-- Repo Quick Stats Bento Strip -->
+              <Grid ColumnDefinitions="*,*" Margin="0,6,0,0">
+                <Border Grid.Column="0" Margin="0,0,4,0" Background="{DynamicResource SurfaceSubtle}" CornerRadius="12" Padding="10,8">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="APPS" FontSize="9" FontWeight="Bold" LetterSpacing="1.4" Foreground="{DynamicResource InkFaint}"/>
+                    <TextBlock x:Name="StatAppsCount" Text="0" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AccentLeaf}"/>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Margin="4,0,0,0" Background="{DynamicResource SurfaceSubtle}" CornerRadius="12" Padding="10,8">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="TOTAL SIZE" FontSize="9" FontWeight="Bold" LetterSpacing="1.4" Foreground="{DynamicResource InkFaint}"/>
+                    <TextBlock x:Name="StatRepoSize" Text="0 B" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AccentGold}" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </StackPanel>
+
+            <!-- Bottom Actions: Repo Picker + Theme Toggle + OS Badge -->
+            <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+              <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,0,0,4"/>
+              <TextBlock x:Name="RepoPathLabel" Text="Repo: —" FontSize="10.5" Foreground="{DynamicResource InkFaint}" TextTrimming="CharacterEllipsis"/>
+              <Grid ColumnDefinitions="*,Auto">
+                <Button Grid.Column="0" Classes="pill-ghost" Content="Switch Repo…" Click="OnBrowseRepoClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                <Button Grid.Column="1" Classes="pill-ghost" Content="↻" ToolTip.Tip="Rescan repository" Click="OnRefreshClick" Margin="6,0,0,0"/>
+              </Grid>
+              <Button x:Name="ThemeToggleBtn" Classes="pill-ghost" Content="Switch to Light Mode" Click="OnToggleThemeClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+              <TextBlock x:Name="OsRuntimeBadge" Text="Multi-OS · .NET 10 + Avalonia" FontSize="10" Foreground="{DynamicResource InkFaint}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+            </StackPanel>
+
+            <!-- Scrollable Categories + Filter Facets -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Spacing="16">
+                <!-- Categories -->
+                <StackPanel Spacing="6">
+                  <TextBlock Text="CATEGORIES" FontSize="10" FontWeight="Bold" LetterSpacing="1.8" Foreground="{DynamicResource AccentGold}" Margin="4,0,0,4"/>
+                  <StackPanel x:Name="CategoryListPanel" Spacing="3"/>
+                </StackPanel>
+
+                <!-- Origin Filter -->
+                <StackPanel Spacing="6">
+                  <TextBlock Text="ORIGIN" FontSize="10" FontWeight="Bold" LetterSpacing="1.8" Foreground="{DynamicResource AccentGold}" Margin="4,0,0,4"/>
+                  <WrapPanel Orientation="Horizontal">
+                    <Button x:Name="FilterOriginAll" Classes="pill-ghost active" Content="All" Tag="All" Click="OnOriginFilterClick" Margin="0,0,6,6"/>
+                    <Button x:Name="FilterOriginPorted" Classes="pill-ghost" Content="Ported" Tag="Ported" Click="OnOriginFilterClick" Margin="0,0,6,6"/>
+                    <Button x:Name="FilterOriginOriginal" Classes="pill-ghost" Content="Original" Tag="Original" Click="OnOriginFilterClick" Margin="0,0,6,6"/>
+                  </WrapPanel>
+                </StackPanel>
+
+                <!-- Package Filter -->
+                <StackPanel Spacing="6">
+                  <TextBlock Text="INSTALLER (.BZPKG)" FontSize="10" FontWeight="Bold" LetterSpacing="1.8" Foreground="{DynamicResource AccentGold}" Margin="4,0,0,4"/>
+                  <WrapPanel Orientation="Horizontal">
+                    <Button x:Name="FilterPkgAll" Classes="pill-ghost active" Content="All" Tag="All" Click="OnPackageFilterClick" Margin="0,0,6,6"/>
+                    <Button x:Name="FilterPkgReady" Classes="pill-ghost" Content="Packaged" Tag="Packaged" Click="OnPackageFilterClick" Margin="0,0,6,6"/>
+                    <Button x:Name="FilterPkgSource" Classes="pill-ghost" Content="Source Only" Tag="SourceOnly" Click="OnPackageFilterClick" Margin="0,0,6,6"/>
+                  </WrapPanel>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Border>
+
+      <!-- RIGHT WORKSPACE -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="14">
+
+        <!-- TOP FLOATING ISLAND CONTROL BAR -->
+        <Border Grid.Row="0" Classes="bezel-outer" Margin="0,0,0,14">
+          <Border Classes="bezel-core" Padding="14,10">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+              <!-- Back Button (visible only in App Detail View) -->
+              <Button x:Name="BackToCatalogBtn" Grid.Column="0" Classes="pill-ghost" Content="← Catalog" Click="OnBackToCatalogClick" IsVisible="False" Margin="0,0,12,0"/>
+
+              <!-- Search Box -->
+              <TextBox x:Name="SearchBox" Grid.Column="1" Classes="search-pill"
+                       Watermark="Search apps by name, category, author, features, or README…"
+                       TextChanged="OnSearchTextChanged"/>
+
+              <!-- Sort Selector -->
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="SORT" FontSize="10" FontWeight="Bold" LetterSpacing="1.6" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center"/>
+                <ComboBox x:Name="SortCombo" Width="178" CornerRadius="999" SelectedIndex="0" SelectionChanged="OnSortChanged">
+                  <ComboBoxItem Content="App Name"/>
+                  <ComboBoxItem Content="Created Date"/>
+                  <ComboBoxItem Content="Last Modified"/>
+                  <ComboBoxItem Content="Total Size"/>
+                  <ComboBoxItem Content="Package (.bzpkg) Size"/>
+                  <ComboBoxItem Content="Category"/>
+                </ComboBox>
+              </StackPanel>
+
+              <!-- Sort Direction Button -->
+              <Button x:Name="SortDirBtn" Grid.Column="3" Classes="pill-ghost" Content="Asc ↑" Click="OnSortDirClick" Margin="8,0,0,0"/>
+            </Grid>
+          </Border>
+        </Border>
+
+        <!-- BODY VIEW 1: CATALOG BENTO SHOWCASE -->
+        <ScrollViewer x:Name="CatalogScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="18" Margin="0,0,4,16">
+            <!-- Editorial Header Strip -->
+            <StackPanel Spacing="6" Margin="4,2,4,0">
+              <TextBlock x:Name="CatalogHeading" Text="All Buitenzorg Apps" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+              <TextBlock x:Name="CatalogSubheading" Text="Browse native Buitenzorg OS applications, inspect verified .bzpkg installers, read documentation, and explore screenshots." FontSize="13" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <!-- Dynamic Bento App Cards Container -->
+            <WrapPanel x:Name="AppCardsPanel" Orientation="Horizontal"/>
+
+            <!-- Empty State -->
+            <Border x:Name="EmptyStateCard" IsVisible="False" Classes="bezel-outer" Margin="0,24,0,0">
+              <Border Classes="bezel-core" Padding="36">
+                <StackPanel Spacing="10" HorizontalAlignment="Center">
+                  <TextBlock Text="No matching applications" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
+                  <TextBlock Text="Adjust your search term, category, or filter chips to discover apps in this repository." FontSize="13" Foreground="{DynamicResource InkMuted}" HorizontalAlignment="Center"/>
+                  <Button Classes="pill-ghost" Content="Reset Filters" Click="OnResetFiltersClick" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                </StackPanel>
+              </Border>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- BODY VIEW 2: APP DETAIL WORKSPACE -->
+        <Grid x:Name="DetailContainer" Grid.Row="1" IsVisible="False" RowDefinitions="Auto,Auto,*">
+          <!-- Hero Double-Bezel Header -->
+          <Border Grid.Row="0" Classes="bezel-outer" Margin="0,0,0,12">
+            <Border Classes="bezel-core" Padding="22,18">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <!-- App Icon -->
+                <Border Grid.Column="0" Width="76" Height="76" CornerRadius="20" Background="{DynamicResource SurfaceSubtle}" BorderBrush="{DynamicResource AccentGold}" BorderThickness="1.5" ClipToBounds="True" Margin="0,0,20,0">
+                  <Image x:Name="DetailIcon" Stretch="UniformToFill"/>
+                </Border>
+
+                <!-- App Identity & Badges -->
+                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                  <WrapPanel Orientation="Horizontal">
+                    <Border Classes="eyebrow" Margin="0,0,8,4">
+                      <TextBlock x:Name="DetailCategoryBadge" Classes="eyebrow-text" Text="LIFESTYLE"/>
+                    </Border>
+                    <Border Background="{DynamicResource AccentLeafSoft}" CornerRadius="999" Padding="10,4" Margin="0,0,8,4">
+                      <TextBlock x:Name="DetailOriginBadge" Text="PORTED" FontSize="10" FontWeight="Bold" LetterSpacing="1.4" Foreground="{DynamicResource AccentLeaf}"/>
+                    </Border>
+                    <Border Background="{DynamicResource SurfaceSubtle}" CornerRadius="999" Padding="10,4" Margin="0,0,8,4">
+                      <TextBlock x:Name="DetailLangBadge" Text="C# (.NET JIT)" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}"/>
+                    </Border>
+                  </WrapPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <TextBlock x:Name="DetailTitle" Text="Adwam" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource InkPrimary}"/>
+                    <TextBlock x:Name="DetailVersion" Text="v1.44.0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentGold}" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+                  </StackPanel>
+                  <TextBlock x:Name="DetailDesc" Text="" FontSize="13" Foreground="{DynamicResource InkMuted}" TextWrapping="Wrap" MaxWidth="680"/>
+                </StackPanel>
+
+                <!-- Button-in-Button CTA Actions -->
+                <StackPanel Grid.Column="2" Spacing="8" VerticalAlignment="Center" Margin="16,0,0,0">
+                  <Button Classes="pill-cta" Click="OnOpenSourceFolderClick">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                      <TextBlock Text="Open Source" VerticalAlignment="Center"/>
+                      <Border Width="24" Height="24" CornerRadius="12" Background="#28000000">
+                        <TextBlock Text="↗" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"/>
+                      </Border>
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="OpenPackageBtn" Classes="pill-ghost" Content="Open Package (.bzpkg) ↗" Click="OnOpenPackageFolderClick" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </Border>
+
+          <!-- Metric Strip + Tab Navigation Pills -->
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+            <WrapPanel Grid.Column="0" Orientation="Horizontal">
+              <Button x:Name="TabBtn0" Classes="pill-ghost active" Content="Overview (README)" Tag="0" Click="OnDetailTabClick" Margin="0,0,8,4"/>
+              <Button x:Name="TabBtn1" Classes="pill-ghost" Content="Screenshots" Tag="1" Click="OnDetailTabClick" Margin="0,0,8,4"/>
+              <Button x:Name="TabBtn2" Classes="pill-ghost" Content="Documentation" Tag="2" Click="OnDetailTabClick" Margin="0,0,8,4"/>
+              <Button x:Name="TabBtn3" Classes="pill-ghost" Content="Marketing Kit" Tag="3" Click="OnDetailTabClick" Margin="0,0,8,4"/>
+              <Button x:Name="TabBtn4" Classes="pill-ghost" Content="Package &amp; Source" Tag="4" Click="OnDetailTabClick" Margin="0,0,8,4"/>
+            </WrapPanel>
+            <TextBlock x:Name="DetailMetricsText" Grid.Column="1" Text="" FontSize="11.5" Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+          </Grid>
+
+          <!-- Dynamic Detail Content Panel -->
+          <Border Grid.Row="2" Classes="bezel-outer">
+            <Border Classes="bezel-core" Padding="20">
+              <ContentControl x:Name="DetailContentHost"/>
+            </Border>
+          </Border>
+        </Grid>
+
+        <!-- FOOTER STATUS BAR -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="6,10,6,0">
+          <TextBlock x:Name="StatusLabel" Grid.Column="0" Text="" FontSize="11.5" Foreground="{DynamicResource InkFaint}"/>
+          <TextBlock Grid.Column="1" Text="Buitenzorg OS App Ecosystem · Cross-Platform Avalonia UI" FontSize="11" Foreground="{DynamicResource InkFaint}"/>
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <!-- FULL-SCREEN IMAGE LIGHTBOX OVERLAY -->
+    <Border x:Name="LightboxOverlay" IsVisible="False" Background="#E6040907" Padding="32">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+          <StackPanel Spacing="2">
+            <TextBlock x:Name="LightboxTitle" Text="" FontSize="18" FontWeight="Bold" Foreground="#EFF6F1"/>
+            <TextBlock x:Name="LightboxMeta" Text="" FontSize="12" Foreground="#95B0A6"/>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="pill-ghost" Content="Close  ✕" Click="OnCloseLightboxClick"/>
+        </Grid>
+        <Border Grid.Row="1" Classes="bezel-outer" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <Border Classes="bezel-core" Padding="8">
+            <Image x:Name="LightboxImage" Stretch="Uniform" MaxWidth="1120" MaxHeight="660"/>
+          </Border>
+        </Border>
+        <TextBlock Grid.Row="2" Text="Click Close or press Escape to return" FontSize="11.5" Foreground="#8EA99F" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,217 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!--
+    Buitenzorg App Browser — High-End Visual Design System
+    Archetype: Ethereal Botanical Obsidian Glass + Double-Bezel (Doppelrand) Architecture
+    Typography: Plus Jakarta Sans (SIL OFL) + JetBrains Mono (SIL OFL) — zero banned defaults
+    Motion: Custom spring cubic-bezier SplineEasing(0.32, 0.72, 0, 1)
+  -->
+
+  <Styles.Resources>
+    <ResourceDictionary>
+      <FontFamily x:Key="UiFont">avares://BuitenzorgAppBrowser/Assets/Fonts#Plus Jakarta Sans</FontFamily>
+      <FontFamily x:Key="MonoFont">avares://BuitenzorgAppBrowser/Assets/Fonts#JetBrains Mono</FontFamily>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="BgBase" Color="#060B09"/>
+          <SolidColorBrush x:Key="BgElevated" Color="#0B1512"/>
+          <SolidColorBrush x:Key="BezelOuter" Color="#0DFFFFFF"/>
+          <SolidColorBrush x:Key="BezelOuterBorder" Color="#18FFFFFF"/>
+          <SolidColorBrush x:Key="CardCore" Color="#0F1B17"/>
+          <SolidColorBrush x:Key="CardCoreHover" Color="#14251F"/>
+          <SolidColorBrush x:Key="CardInnerHighlight" Color="#22FFFFFF"/>
+          <SolidColorBrush x:Key="SurfaceSubtle" Color="#12211C"/>
+          <SolidColorBrush x:Key="Hairline" Color="#1E352D"/>
+          <SolidColorBrush x:Key="InkPrimary" Color="#EFF6F1"/>
+          <SolidColorBrush x:Key="InkMuted" Color="#8EA99F"/>
+          <SolidColorBrush x:Key="InkFaint" Color="#567268"/>
+          <SolidColorBrush x:Key="AccentLeaf" Color="#5ED3A4"/>
+          <SolidColorBrush x:Key="AccentLeafSoft" Color="#1A3D30"/>
+          <SolidColorBrush x:Key="AccentGold" Color="#DFBA5E"/>
+          <SolidColorBrush x:Key="AccentGoldSoft" Color="#2C2514"/>
+          <SolidColorBrush x:Key="OnAccent" Color="#071711"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="BgBase" Color="#EEF3EE"/>
+          <SolidColorBrush x:Key="BgElevated" Color="#F7FAF7"/>
+          <SolidColorBrush x:Key="BezelOuter" Color="#0A000000"/>
+          <SolidColorBrush x:Key="BezelOuterBorder" Color="#14000000"/>
+          <SolidColorBrush x:Key="CardCore" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="CardCoreHover" Color="#F4F9F5"/>
+          <SolidColorBrush x:Key="CardInnerHighlight" Color="#FFFFFFFF"/>
+          <SolidColorBrush x:Key="SurfaceSubtle" Color="#E6EFE8"/>
+          <SolidColorBrush x:Key="Hairline" Color="#CEDCD2"/>
+          <SolidColorBrush x:Key="InkPrimary" Color="#0E231C"/>
+          <SolidColorBrush x:Key="InkMuted" Color="#48665B"/>
+          <SolidColorBrush x:Key="InkFaint" Color="#7D988E"/>
+          <SolidColorBrush x:Key="AccentLeaf" Color="#127252"/>
+          <SolidColorBrush x:Key="AccentLeafSoft" Color="#D6ECE3"/>
+          <SolidColorBrush x:Key="AccentGold" Color="#9A721E"/>
+          <SolidColorBrush x:Key="AccentGoldSoft" Color="#F4EBD3"/>
+          <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <!-- Global Typography -->
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+    <Setter Property="Background" Value="{DynamicResource BgBase}"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+  </Style>
+
+  <!-- Eyebrow Micro-Badge -->
+  <Style Selector="Border.eyebrow">
+    <Setter Property="Background" Value="{DynamicResource AccentGoldSoft}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentGold}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="999"/>
+    <Setter Property="Padding" Value="10,4"/>
+  </Style>
+  <Style Selector="TextBlock.eyebrow-text">
+    <Setter Property="FontSize" Value="10"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="LetterSpacing" Value="1.8"/>
+    <Setter Property="Foreground" Value="{DynamicResource AccentGold}"/>
+  </Style>
+
+  <!-- Double-Bezel Outer Enclosure -->
+  <Style Selector="Border.bezel-outer">
+    <Setter Property="Background" Value="{DynamicResource BezelOuter}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BezelOuterBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="24"/>
+    <Setter Property="Padding" Value="5"/>
+  </Style>
+
+  <!-- Double-Bezel Inner Core -->
+  <Style Selector="Border.bezel-core">
+    <Setter Property="Background" Value="{DynamicResource CardCore}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="19"/>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.35" Easing="0.32,0.72,0,1"/>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.35" Easing="0.32,0.72,0,1"/>
+      </Transitions>
+    </Setter>
+  </Style>
+
+  <!-- Interactive App Card Button -->
+  <Style Selector="Button.app-card">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    <Setter Property="RenderTransform" Value="scale(1)"/>
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.4" Easing="0.32,0.72,0,1"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.app-card:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="Button.app-card:pointerover">
+    <Setter Property="RenderTransform" Value="translateY(-3px)"/>
+  </Style>
+  <Style Selector="Button.app-card:pressed">
+    <Setter Property="RenderTransform" Value="scale(0.985)"/>
+  </Style>
+  <Style Selector="Button.app-card:pointerover Border.bezel-core">
+    <Setter Property="Background" Value="{DynamicResource CardCoreHover}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentLeaf}"/>
+  </Style>
+
+  <!-- Button-in-Button Pill CTA -->
+  <Style Selector="Button.pill-cta">
+    <Setter Property="Background" Value="{DynamicResource AccentLeaf}"/>
+    <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+    <Setter Property="CornerRadius" Value="999"/>
+    <Setter Property="Padding" Value="18,8,8,8"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="FontSize" Value="12.5"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="RenderTransform" Value="scale(1)"/>
+    <Setter Property="Transitions">
+      <Transitions>
+        <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.35" Easing="0.32,0.72,0,1"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.pill-cta:pointerover">
+    <Setter Property="RenderTransform" Value="scale(1.02)"/>
+  </Style>
+  <Style Selector="Button.pill-cta:pressed">
+    <Setter Property="RenderTransform" Value="scale(0.97)"/>
+  </Style>
+
+  <!-- Subtle Ghost Pill Button -->
+  <Style Selector="Button.pill-ghost">
+    <Setter Property="Background" Value="{DynamicResource CardCore}"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="999"/>
+    <Setter Property="Padding" Value="14,7"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.3" Easing="0.32,0.72,0,1"/>
+        <BrushTransition Property="BorderBrush" Duration="0:0:0.3" Easing="0.32,0.72,0,1"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.pill-ghost:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardCoreHover}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentGold}"/>
+  </Style>
+  <Style Selector="Button.pill-ghost.active">
+    <Setter Property="Background" Value="{DynamicResource AccentLeafSoft}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AccentLeaf}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentLeaf}"/>
+  </Style>
+
+  <!-- Floating Search Input -->
+  <Style Selector="TextBox.search-pill">
+    <Setter Property="Background" Value="{DynamicResource CardCore}"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkPrimary}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="999"/>
+    <Setter Property="Padding" Value="16,9"/>
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+
+  <!-- Sidebar Category Button -->
+  <Style Selector="Button.nav-cat">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Padding" Value="12,9"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Transitions">
+      <Transitions>
+        <BrushTransition Property="Background" Duration="0:0:0.3" Easing="0.32,0.72,0,1"/>
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="Button.nav-cat:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardCoreHover}"/>
+  </Style>
+  <Style Selector="Button.nav-cat.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentLeafSoft}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AccentLeaf}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
+</Styles>

@@ -1,0 +1,59 @@
+# Ported source binaries / APKs / original reference artifacts
+ported/
+*.apk
+*.ipa
+*.aab
+
+# .NET / C# / Avalonia build outputs (src/ & tools/)
+**/bin/
+**/obj/
+**/publish/
+**/out/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.pdb
+*.nupkg
+*.snupkg
+.vs/
+.idea/
+
+# Native / Polyglot build outputs (Rust, C, Zig, JS/TS, Python)
+**/target/
+**/zig-cache/
+**/zig-out/
+**/node_modules/
+**/dist/
+**/__pycache__/
+*.py[cod]
+*.elf
+*.o
+*.a
+*.so
+*.dylib
+src/**/*.dll
+src/**/*.exe
+src/**/*.bzpkg
+src/**/*.bzp
+
+# Keep official installer packages under packages/ (overrides parent NuGet `**/[Pp]ackages/*` rule)
+!packages/
+!packages/*/
+!packages/*/*/
+!packages/**/*.bzpkg
+!packages/**/*.bzp
+!packages/**/*.sha256
+!packages/**/*.md
+!packages/**/*.png
+
+# Local tool / MCP / editor / OS junk
+GptImageFlare_History.json
+NanoBanana2_History.json
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+Desktop.ini

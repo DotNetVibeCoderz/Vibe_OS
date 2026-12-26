@@ -1,0 +1,15 @@
+{
+  "id": "id.haho.adwam",
+  "name": "Adwam",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.44.0",
+  "entry": "Adwam.dll",
+  "category": "GAYA HIDUP",
+  "author": "Buitenzorg-Apps (ported from Adwam by Haho)",
+  "license": "MIT",
+  "description": "Pendamping ibadah harian Muslim: jadwal shalat Kemenag RI dan global, ceklis fardhu/rawatib, kiblat, 75 ribu masjid, 406 doa Hisnul Muslim + audio Opus, dan hafalan Leitner.",
+  "permissions": ["audio"],
+  "formFactors": ["desktop", "tablet", "phone"],
+  "input": ["pointer", "keyboard", "touch"]
+}
