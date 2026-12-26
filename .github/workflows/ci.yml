@@ -44,6 +44,10 @@ jobs:
       # The kernel's file systems on the build machine: the self-test, random
       # changes to an NTFS volume checked against a model, and damaged images
       # (errors are fine, a panic is not).
+      - name: Terminal on the host
+        working-directory: Buitenzorg/tools/vttest
+        run: cargo run -q
+
       - name: File systems on the host
         working-directory: Buitenzorg/tools/fshost
         run: |

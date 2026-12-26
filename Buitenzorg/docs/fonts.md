@@ -13,6 +13,7 @@ managed app and script UI apps alike.
 |---|---|---|
 | **Plus Jakarta Sans** Regular + Bold (Tokotype, Jakarta) | the desktop: window titles, Start menu, taskbar, managed apps | SIL OFL 1.1 |
 | **JetBrains Mono** Regular + Bold | the terminal, text windows, code editor, Konsol | SIL OFL 1.1 |
+| **Twemoji** (Twemoji Mozilla) | colour emoji in terminals | CC BY 4.0 (artwork by Twitter and contributors) |
 
 They live in `/disk/FONTS` with their licences (`PJSANS.TXT`, `JBMONO.TXT`)
 and the catalog of installable fonts (`CATALOG.TXT`). Without font files the

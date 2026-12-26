@@ -13,6 +13,26 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### A real terminal, touch pad gestures, mouse events (2026-12-26)
+
+- **The Terminal is a terminal emulator now**, in the class of Windows Terminal: 24-bit colours, text styles, colour emoji, box drawing without gaps, links, full-screen programs, mouse reports, Sixel pictures. **Spectre.Console, PrettyConsole and RazorConsole run unmodified**, menus and live displays included; the three packages *Etalase Spectre*, *Etalase Pretty* and *Etalase Razor* in Pasar show it, and `bz new terminal-csharp` starts one of your own ([guide](docs/terminal.md)).
+- **Resizing lays the text out again**, the history too, and the text fills the window. Every window can be resized by dragging its edges and corners.
+- **16 colour schemes** (`terminal tema`), your own by changing single colours, and Windows Terminal's schemes by `terminal impor`; letter size, line height, padding, cursor and a see-through background. Konsol has a panel for all of it.
+- **Konsol shows the same terminals**, so interactive programs work there; other apps can have one with `TerminalView`.
+- **Programs read what is typed**: `Console.ReadLine` / `ReadKey`, `stdin` and `termios` in C, `bz.readLine` in Zig. Before, only windowed programs could. Pipes and `<` feed programs as well.
+- **`Ctrl+C` ends a program and the loop it runs in**; `Ctrl+Z`, `jobs`, `fg` for the background; `sleep 5` waits (alone it still puts the computer to sleep).
+- **Copy and paste everywhere:** right click in the terminal and in text boxes, `Ctrl+Insert` / `Shift+Insert` / `Shift+Delete` beside `Ctrl+C` / `V` / `X`, undo and redo in text boxes, and files in Berkas.
+- **Precision touch pads** (HID over I2C, Intel laptops): two fingers scroll by pixels, a pinch zooms, two-finger tap = right click, three fingers change the workspace; choices in Pengaturan > Perangkat. **Untested on hardware**: QEMU has no such device.
+- **Buitenzorg.UI has the usual mouse events**: `MouseDown`, `MouseUp`, `MouseMove`, `MouseClick`, `MouseDoubleClick` for all three buttons, `Tapped`, `RightTapped`, `SizeChanged`, `ScrollGesture`, `ZoomRequested`, window `Activated` / `Deactivated` ([list](docs/managed-apps.md#events)). The gallery's page *Penunjuk* shows them live.
+- **Title bar buttons show the window's state**: a maximized window has the restore icon.
+- **New for programs:** `TTY_OP`, terminal drawing (`draw_op` 15), more window events; ABI count 87.
+- **Smooth corners and circles** in every app and the desktop: rounded boxes, their outlines (which had gaps) and ellipses are anti-aliased.
+- **Fixed: a strip of an older picture** could stay on the screen beside the pointer when a program drew at the moment the pointer moved.
+- **Fixed:** `NAME=$(command)` in the shell kept only the first word; `NAME.SH` packages start with `run NAME`.
+- `gfx3d` and `mtaman --ukur` say which GPU calls were refused.
+- `CONFORM.DLL` has 2627 checks.
+- Not there: a terminal of this kind over SSH, reading from the terminal in native C# (bflat), right-to-left text.
+
 ### Installers for every language (2026-12-25)
 
 - **An app is one file: open `NAME.bzpkg` in Berkas and press *Pasang*.** The new app *Pemasang* shows what is in the package, who made it, whether it is signed, which permissions it asks for and what it needs, then installs it and opens it ([guide](docs/packages.md)).

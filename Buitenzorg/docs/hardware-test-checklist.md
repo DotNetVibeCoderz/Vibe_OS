@@ -50,6 +50,19 @@ freeze when USB audio is plugged in and the desktop is busy.
 | 15 | Step 11 above, with the song playing on while you change pages | The sound does not break up and the desktop keeps answering |
 | 16 | `langbench`, wait for its notification, run it once more, then `langbench hasil` | A table of time and memory for each language. The second round counts: the first one loads the runtime too (**photo**; also saved in `/disk/LANGBENCH.TXT`) |
 
+Results on the laptop (2026-12-26): 13 and 16 are good. In 14 the pictures are
+right, but the CPU's and the GPU's times are exactly the same: Skia is still
+drawn by the CPU. Step 20 below looks for the reason.
+
+### New on 2026-12-26: touch pad, terminal, GPU
+
+| # | Do | Expect |
+|---|---|---|
+| 17 | `touchpad` in the Terminal | The first line names the touch pad (HID over I2C). If it says `tidak ada touchpad presisi`, type `dmesg i2c` (**photo** of both). If the pointer misbehaves or stands still: `touchpad off`, then `restart` -- it is a plain mouse again |
+| 18 | With two fingers: move up and down in Peramban and the Terminal, pinch in Gambar and the Terminal, tap for the right-click menu; three fingers left / right | The content follows the fingers, pictures and letters grow and shrink, the menu opens, the workspace changes. Direction and speed are in Pengaturan > Perangkat |
+| 19 | Drag the edge of the Terminal window, also while a program runs; install **Etalase Spectre** from Pasar and run it; `terminal tema Dracula` | The text is laid out again and fills the window; tables, charts, menus and emoji are drawn whole (**photo**) |
+| 20 | `run mtaman --ukur`, wait for it to finish | Below the table there are now lines `ukur GPU: ...`: how often the GPU drew and, if there are any, the calls that were refused and why (**photo** of the last lines) |
+
 If you have them: a USB gamepad in one of the Managed Apps games; a USB headset
 (step 11 with the output **Audio USB**); an NTFS, HFS+ or APFS disk on USB, then
 `mount` and `ls /usb0`. APFS and HFS+ are read only. NTFS on USB can be written,

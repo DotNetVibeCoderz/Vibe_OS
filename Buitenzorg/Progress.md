@@ -866,3 +866,20 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - Dari PC lewat jaringan: `bz deploy` dan `MagicAppGen --pack --install`.
   - Di PC: 49 app managed di .NET dan RustCLR, ekstensi VS Code 11 + 8 cek, `bz` (repo, dap, lsp, debug, font, build-server).
 - [ ] **Belum:** dicoba di laptop atau Raspberry Pi; tombol di jendela VS Code sungguhan (perintahnya diuji dengan pengganti modul `vscode`) dan asisten MagicAppGen; C, Zig, dan Rust hanya bisa dikompilasi di PC.
+
+## 2026-12-26 — Terminal sungguhan, gestur touchpad, event mouse
+- [x] **Satu mesin terminal di kernel**, sekelas Windows Terminal: warna 24-bit, gaya teks, emoji berwarna, kotak tanpa celah, tautan, program satu layar penuh, laporan mouse, Sixel. Dipakai jendela Terminal, Konsol, dan app lain lewat `TerminalView`.
+- [x] **Spectre.Console 0.57, PrettyConsole 6, RazorConsole 0.7 tanpa diubah**, termasuk menu dan tampilan langsung; contohnya jadi tiga paket di Pasar (*Etalase Spectre / Pretty / Razor*).
+- [x] **Teks ditata ulang saat jendela diubah ukurannya**, riwayat ikut; teks mengisi seluruh jendela. Tepi dan sudut semua jendela bisa diseret.
+- [x] **16 skema warna**, racikan sendiri per warna, impor skema Windows Terminal; huruf, tinggi baris, jarak, kursor, transparan (`terminal`, panel di Konsol).
+- [x] **Program membaca yang diketik:** `System.Console` lengkap di RustCLR, `stdin` + `termios` di C, `bz.readLine` di Zig; pipa dan `<` juga masuk ke program. `Ctrl+C` menghentikan program beserta perulangannya.
+- [x] **Salin/tempel:** klik kanan di Terminal dan kotak teks, `Ctrl/Shift+Insert`, `Shift+Delete`, urungkan/ulangi, dan berkas di app Berkas.
+- [x] **Event Buitenzorg.UI:** `MouseDown/Up/Move/Click/DoubleClick` untuk ketiga tombol, `Tapped`, `RightTapped`, `SizeChanged`, `ScrollGesture`, `ZoomRequested`, `Activated/Deactivated`; halaman *Penunjuk* di Galeri menampilkannya langsung.
+- [x] **Ikon tombol jendela mengikuti keadaannya** (maximize menjadi restore).
+- [x] **Sudut dan lingkaran halus** di semua app dan desktop (`shape.rs`); garis tepi bulat dulu berlubang.
+- [x] **Bug lama:** sebaris gambar lama tertinggal di sebelah penunjuk bila app menggambar tepat saat penunjuk bergerak (dua CPU); `NAMA=$(perintah)` hanya menyimpan kata pertama.
+- [~] **Touchpad presisi** (HID lewat I2C di laptop Intel): gulir dua jari per piksel, cubit untuk zoom, ketuk dua jari = klik kanan, tiga jari pindah desktop. Protokol dan gesturnya diuji di ketiga kernel (`TOUCHPAD OK`, 23 cek); **driver-nya belum pernah jalan di perangkat** (tidak ada modelnya di QEMU).
+- [x] **Uji:** boot self-test x86-64 180/180, @ARM@ (Conformance 2627).
+  - Di PC: 49 app managed di .NET dan RustCLR; `tools/vttest` 97 cek (kini juga di CI); ABI kedua sisi; ekstensi VS Code 11 + 8.
+  - Di QEMU, lewat mouse dan papan ketiknya: ketiga etalase, paket dari `bz new terminal-csharp` (menu, isian, validasi), menyeret tepi dan sudut saat program berjalan, memilih + klik kanan untuk menyalin dan menempel, ketiga tombol mouse, roda, `Ctrl`+roda, ikon jendela di tiga tema.
+- [ ] **Belum:** terminal jenis ini lewat SSH; membaca terminal di C# native (bflat); teks kanan ke kiri di terminal.

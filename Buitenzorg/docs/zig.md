@@ -48,6 +48,8 @@ starts it.
 |------|--------------|
 | `bz.syscall(nr, a0, a1, a2)` | A raw system call (kernel/abi numbers). |
 | `bz.write(s)`, `bz.print(fmt, args)` | Console output (`DEBUG_WRITE`), with `std.fmt`. |
+| `bz.readLine(&buf)` | The next line typed in the terminal or fed by a pipe; `null` at the end (`Ctrl+D`). |
+| `bz.terminalSize()` | `cols` and `rows` of the terminal, `null` without one. |
 | `bz.nanos()` | The monotonic clock (`CLOCK_NANOS`). |
 | `bz.exit(code)` | Ends the program. |
 | `bz.allocator` | A `std.mem.Allocator` over the C runtime's `malloc`/`free`. |

@@ -32,9 +32,26 @@ pengaturan membuka Pengaturan, berkas/folder dibuka di Berkas
 
 * Membuka dan menutup jendela beranimasi (membesar / mengecil dari tengah);
   pengaturan `ANIMATIONS` mematikannya.
-* Klik dua kali bilah judul untuk memaksimalkan atau mengembalikan jendela.
+* Klik dua kali bilah judul untuk memaksimalkan atau mengembalikan jendela;
+  ikon tombol di sebelah × mengikuti keadaannya.
+* Seret tepi atau sudut mana pun untuk mengubah ukurannya.
 * Matikan dan mulai ulang dari menu Start meminta konfirmasi dulu (Enter
   setuju, Esc batal).
+
+### Touchpad
+
+Touchpad presisi (HID lewat I2C, seperti di laptop Intel) melaporkan tiap jari:
+
+| Jari | |
+|---|---|
+| Satu | menggerakkan penunjuk; ketuk = klik, ketuk lalu seret = menyeret |
+| Dua | menggulir per piksel dan meluncur; cubit = zoom (Peramban, Gambar, terminal); ketuk = tombol kanan |
+| Tiga | ke samping: desktop berikutnya; ke atas: menu Start |
+
+`touchpad` menampilkan yang ditemukan; `touchpad tap off`, `touchpad natural off`
+(isi tidak lagi mengikuti jari), `touchpad speed 7`, atau Pengaturan > Perangkat.
+`touchpad off` lalu mulai ulang menjadikannya mouse biasa. Ditulis dari
+spesifikasinya dan **belum dicoba di perangkat**; touchpad lain jalan sebagai mouse.
 
 ## Personalisasi (Pengaturan > Tampilan)
 

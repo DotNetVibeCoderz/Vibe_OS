@@ -76,7 +76,8 @@ NVMe / USB)** lewat marker `MILESTONE: … OK` yang dicek smoke test.
 | v0.15 | Matang | **Managed runtime C#** — heap berfungsi + `Buitenzorg.Bcl` (koleksi, LINQ, System.IO/Text/Regex/Net/Tasks, …) |
 | v0.16 | Panen | **Audio AC'97** · toolkit `Buitenzorg.UI` · **8 app bawaan** · desktop shell (start menu + jam tray) · decoder JPEG |
 | v2.x (berjalan) | Sulur | **Setiap layar**: profil perangkat, multi-sentuh + gestur, keyboard layar, 12 shell (ponsel, tablet, TV, jam, kios), rotasi + safe area, kios dengan assigned access + watchdog, mode headless, app yang menyatakan form factor-nya, Mikro (.NET di Cortex-M) |
-| **v1.0** | Buitenzorg | *Kandidat rilis* — security hardening, pembekuan ABI, debugger GDB + profiler, benchmark CI, image USB/VM, penyimpanan native AHCI/NVMe/USB + e1000, lisensi MIT. Belum di-boot di PC fisik ([cara uji](docs/install-hardware.id.md)) |
+| **v1.0** | Buitenzorg | *Dirilis 5-11-2026* — security hardening, pembekuan ABI, debugger GDB + profiler, benchmark CI, image USB/VM, penyimpanan native AHCI/NVMe/USB + e1000, lisensi MIT. Jalan di Dell Latitude 7290 dan Raspberry Pi 4 ([perangkat](docs/install-hardware.id.md)) |
+| sejak v1.0 | | ARM64 + RISC-V · app .NET managed (RustCLR), NuGet, `csc` di perangkat · satu pemasang untuk semua bahasa · wadah · AI lokal · **terminal sekelas Windows Terminal** ([perubahan](CHANGELOG.md)) |
 
 <details>
 <summary><b>Contoh boot log</b> (output serial, klik untuk buka)</summary>

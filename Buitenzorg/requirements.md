@@ -550,7 +550,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 
 ### 🔌 Drivers (v0.3, v0.11)
 - [ ] Driver framework (kernel-space & user-space terisolasi) — *registry block-device kernel-space + enumerasi PCI jalan; isolasi user-space belum*
-- [x] Keyboard / mouse / touchpad — *PS/2 (+ roda IntelliMouse), USB HID (xHCI, hub, hot-plug), virtio-input, gamepad HID; touchpad laptop lewat PS/2 terverifikasi di Dell Latitude 7290*
+- [x] Keyboard / mouse / touchpad — *PS/2 (+ roda IntelliMouse), USB HID (xHCI, hub, hot-plug), virtio-input, gamepad HID; touchpad laptop lewat PS/2 terverifikasi di Dell Latitude 7290; touchpad presisi HID lewat I2C dengan gestur (`dw_i2c.rs`, `touchpad.rs`, 2026-12-26, belum dicoba di perangkat)*
 - [x] Framebuffer graphics (text console + font bitmap + direct pixel drawing, BGR/RGB/gray)
 - [x] Storage: NVMe / SATA / IDE / USB — *driver native polled, `/disk` baca-tulis di semuanya; `/disk` hanya pada volume berpenanda `BZDISK.ID`*
 - [x] Network (Ethernet) — *virtio-net, Intel e1000, e1000e/I219 (terverifikasi di Latitude 7290), Realtek RTL8139/8169, GENET Pi 4 + DHCP*
@@ -603,7 +603,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [x] Notifikasi & action center — *`notify.rs` + syscall `NOTIFY` 73: toast + action center di lonceng tray; `NOTIFY OK`*
 - [x] Settings app — *Pengaturan (`msetting`)*
 - [x] Global search — *`search.rs`: kotak cari Start menu + `cari` (app, pengaturan, berkas); `SEARCH OK`*
-- [x] **Default terminal emulator** (tab, split, truecolor, GPU-accel) — *scrollback 1000 baris, tab, job control, warna ANSI, clipboard; Konsol (`mkonsol`). Split pane dan truecolor belum*
+- [x] **Default terminal emulator** (tab, split, truecolor, GPU-accel) — *mesin terminal kernel (`vt.rs`, `tty.rs`, `terminal.rs`) sekelas Windows Terminal: truecolor, emoji, kotak, layar penuh, mouse, Sixel, tata ulang saat diubah ukurannya, 16 skema warna + racikan sendiri; tab, job control, papan klip; dipakai juga oleh Konsol (`mkonsol`) dan `TerminalView` (2026-12-26). Split pane belum*
 - [x] Shell + command populer (Unix + alias Windows) — *ls/dir, cat/type, cd, pwd, echo, clear/cls, ver/uname, mounts, theme, ws, bz*
 - [x] Pipes/redirection/env/history/tab-completion/alias — *pipes, `> >> <`, `; && ||`, variabel + `$?`, glob, history, tab-completion, alias, `$(...)`, `$((...))`, fungsi, job control (`&`, `jobs`, `fg`)*
 - [x] `bz` CLI (app/paket/tema/model/VM) — *`bz` di shell OS (install/remove/info/perm/trust/repo/model/vm/power/...) + `bz` host (`sdk/bz`: new/pack/deploy/logs/dap/gdb/build/repo/pi)*

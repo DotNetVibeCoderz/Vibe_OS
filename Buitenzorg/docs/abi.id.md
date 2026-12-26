@@ -69,6 +69,7 @@ Keduanya dijaga selaras oleh test kontrak identik (`cargo test -p bz-abi` ↔
 | 83 | `SCREEN_OP` | op ([`screen_op`]: INFO 0, CAPTURE 1, KEY 2, POINTER 3, TEXT 4, VIEWERS 5) | CAPTURE: buffer `u32`; KEY: kode set-1 (`\| 0x100` setelah E0); POINTER: `x \| y << 16`; TEXT: skalar Unicode; VIEWERS: jumlah | CAPTURE: panjang buffer dalam piksel; KEY: 1 ditekan / 0 dilepas; POINTER: tombol (bit 0 kiri, 1 kanan, 2 tengah) `\|` takik roda (i8) << 8 | INFO/CAPTURE: `lebar \| tinggi << 16 \| frame << 32` (desktop yang tersusun, 0x00RRGGBB, tanpa penunjuk); lainnya 0. Untuk server remote desktop (VNC, RDP): masukan masuk ke antrean yang sama dengan keyboard dan mouse lokal. Hanya `system` |
 | 84 | `AIO_OP` | op ([`aio_op`]: SETUP 0, ENTER 1, CLOSE 2) \| ring << 8 | SETUP: memori ring (rata 64 byte); ENTER: jumlah hasil yang ditunggu | SETUP (a2 = jumlah permintaan, pangkat dua 2..=1024): id ring; ENTER (a2 = paling lama sekian nanodetik, 0 = tanpa batas): jumlah hasil yang bisa dibaca; CLOSE: 0. I/O asinkron (gaya io_uring): `AioRing` (64 byte), lalu `AioSqe` (64 byte, masing-masing satu syscall dengan argumennya), lalu `AioCqe` dua kali jumlahnya (16 byte). Lihat [async-io.id.md](async-io.id.md) |
 | 85 | `FS_WRITE_AT` | path (NUL-term) berkas yang sudah ada | data | byte tertulis (a2 = `offset << 24 \| panjang`, paling banyak 1 MiB per panggilan), 0 bila filesystem menolak. Isi lama di tempat itu diganti, berkas memanjang bila data melewati akhirnya; celah sebelum `offset` terbaca sebagai nol. FAT (`/disk`, `/ram`) hanya mengubah cluster yang bersangkutan; di filesystem lain yang bisa ditulis, berkasnya ditulis ulang. Aturan izinnya sama dengan `FS_WRITE` |
+| 86 | `TTY_OP` | operasi ([`tty_op`]) \| terminal << 8 (0 = milik program sendiri) | sesuai operasi | terminal tempat program berjalan: ukuran, kursor, tombol satu per satu, Ctrl+C, apakah alirannya dialihkan; untuk aplikasi yang menampilkan terminal: buka, ubah ukuran, tombol, penunjuk, tempel, keadaan. Lihat [Terminal](#terminal-tty_op-86). `INVAL` = tidak punya terminal |
 BERKAS
 SHA256`, perlu `system`), REMOVE (nama 8.3, perlu `system`), GENERATION. Alias id 0xFFF0 UI, 0xFFF1 UI tebal, 0xFFF2 judul UI, 0xFFFE monospace. Draw op 14 `DRAW_TEXT_FONT` menggambar dengan satu fon (`_pad` = id \| px << 16, `w` > 0 memotong, `h` > 0 = lebar sel monospace); setting 10 `UI_FONT` / 11 `MONO_FONT` memilih fon desktop |
 
@@ -249,3 +250,30 @@ State: `0=runnable, 1=running, 2=finished`. Kind: `0=kernel task, 1=user app`.
 ---
 
 ← [Indeks dokumentasi](README.id.md) · *Buitenzorg OS — dibuat oleh Gravicode Studios, dipimpin oleh Kang Fadhil.*
+
+## Terminal (`TTY_OP`, 86)
+
+Terminal ada di kernel (`tty.rs`): layar, riwayat, shell di dalamnya, dan baris yang sedang
+diketik. Terminal desktop, Konsol, dan aplikasi lain hanya menampilkannya. `a0` = operasi |
+terminal << 8.
+
+**Untuk program yang dijalankan di sebuah terminal** (terminal 0 = miliknya sendiri; `INVAL` bila
+tidak punya):
+
+| Op | Nama | Argumen | Hasil |
+|---|---|---|---|
+| 0 | `SIZE` | -- | kolom \| baris << 16 |
+| 1 | `CURSOR` | -- | kolom \| baris << 16, mulai 0 |
+| 2 | `MODE` | 0 baris utuh, 1 tombol satu per satu, 2 tombol termasuk Ctrl+C | 0; kembali ke baris saat program selesai |
+| 3 | `READ` | buffer, panjang \| milidetik << 32 (0xFFFFFFFF = tanpa batas) | byte (UTF-8), 0 = tidak ada sampai waktu habis, `u64::MAX - 16` = habis |
+| 4 | `CATCH` | 1 = program mengurus Ctrl+C sendiri | 0 |
+| 5 | `SIGNAL` | milidetik menunggu | 0 tidak ada, 1 Ctrl+C, 2 Ctrl+Break, 3 jendela ditutup, 4 ukuran berubah |
+| 6 | `STREAMS` | -- | bit: 1 masukan dari terminal, 2 keluaran ke terminal, 4 keluaran dibaca perintah lain |
+
+Keluaran lewat `DEBUG_WRITE`, dengan urutan escape yang dijelaskan di [terminal.id.md](terminal.id.md).
+
+**Untuk aplikasi yang menampilkan terminal** (izin `system`): `OPEN` 16 (lebar \| tinggi << 16 dalam
+piksel, ukuran fon), `CLOSE` 17, `RESIZE` 18, `KEY` 19 (karakter, 1 Shift \| 2 Alt \| 4 Ctrl),
+`POINTER` 20, `WHEEL` 21, `PASTE` 22, `STATE` 23 (mengisi `TtyState`, 56 byte), `TEXT` 24 (judul,
+pilihan, folder, semuanya, tautan), `EDIT` 25 (salin, pilih semua, batal pilih, gulir, bersihkan, fokus),
+`RUN` 26 (satu baris perintah). Draw op 15 `DRAW_TERMINAL` dari `WIN_CMD` menggambarnya: `x`, `y`, `_pad` = nomornya.

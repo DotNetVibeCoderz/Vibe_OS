@@ -13,6 +13,7 @@ dan app UI skrip.
 |---|---|---|
 | **Plus Jakarta Sans** Regular + Bold (Tokotype, Jakarta) | desktop: judul jendela, menu Mulai, taskbar, app managed | SIL OFL 1.1 |
 | **JetBrains Mono** Regular + Bold | terminal, jendela teks, editor kode, Konsol | SIL OFL 1.1 |
+| **Twemoji** (Twemoji Mozilla) | emoji berwarna di terminal | CC BY 4.0 (gambar oleh Twitter dan kontributor) |
 
 Fon ada di `/disk/FONTS` bersama lisensinya (`PJSANS.TXT`, `JBMONO.TXT`) dan
 katalog fon yang bisa dipasang (`CATALOG.TXT`). Tanpa berkas fon, fon bitmap

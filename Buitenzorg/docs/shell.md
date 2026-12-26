@@ -15,7 +15,7 @@ over the OS's own commands plus a set of coreutils.
 | ↑ / ↓ | command history (kept in `/disk/HISTORY.TXT`, 200 lines) |
 | Tab | complete a command or a file name |
 | Ctrl+L / Ctrl+C | clear the screen / drop the line |
-| Ctrl+V | paste the system clipboard (line breaks become `; `) |
+| Ctrl+V, Shift+Insert, right click | paste the system clipboard; a line break in it runs the line |
 | PageUp / PageDown, mouse wheel | scroll back |
 
 ## Command lines
@@ -37,10 +37,12 @@ arithmetic: `+ - * / %`, comparisons `< <= > >= == !=` (1 or 0), `&& || !`,
 parentheses, numbers and variables (`$X` or just `X`; unset = 0); dividing by
 zero fails the command.
 
-**Colours:** the Terminal draws ANSI colour codes (`ESC[31m` ... `ESC[0m`:
-foreground 30-37 / 90-97, background 40-47, bold = bright) that programs print;
-`echo -e '\e[32mhijau\e[0m biasa'` tries them (single quotes keep the
-backslashes; `-e` also knows `\n` and `\t`).
+**Colours:** `echo -e '\e[32mhijau\e[0m biasa'` prints in green (single quotes
+keep the backslashes; `-e` also knows `\n` and `\t`); what else the screen
+understands is in [the terminal](terminal.md).
+
+`sleep 5` waits (`0.5`, `2m`, `1h` work too); `sleep` alone puts the computer
+to sleep. `Ctrl+C` ends a waiting command, and the script or loop it is in.
 
 Quotes: `'...'` is literal, `"..."` expands `$NAME`, `${NAME}`, `$?`; `\`
 escapes one character. `PATH` (default `/disk:/ram`), `PWD`, `HOME`, `USER` and
@@ -60,15 +62,14 @@ prints it, Ctrl+V pastes it on the command line.
 ## Tabs and jobs
 
 **Tabs.** One Terminal window holds up to 8 sessions. Each has its own
-scrollback, input line, working directory and variables; the command history
-is shared. With more than one tab the first row is the tab bar
-(`[1:/disk]  2:/ram*` -- `*` = jobs running).
+history of output, input line, working directory and variables; the command
+history is shared.
 
 | Key / command | |
 |---|---|
-| Ctrl+T, `tab new` | a new tab |
-| Ctrl+N / Ctrl+P, `tab N` | next / previous tab, tab N |
-| Ctrl+D on an empty line, `tab close` | close the tab (its running programs go on) |
+| Ctrl+T, `+`, `tab new` | a new tab |
+| Ctrl+Tab / Ctrl+Shift+Tab, a click, `tab N` | next / previous tab, tab N |
+| Ctrl+D on an empty line, `exit`, the ×, `tab close` | close the tab, and the program in front of it |
 | `tab` | list the tabs |
 
 **Jobs.** A program started from a tab (`run hello`, or just `hello`) is a
@@ -79,28 +80,18 @@ is shared. With more than one tab the first row is the tab bar
 | `run X` | foreground: the prompt waits until X ends; **Ctrl+C** ends it, **Ctrl+Z** lets it go on in the background |
 | `run X &` | background: the prompt comes back at once (`[1] 1004`); the tab says `[1]  Selesai (kode 0)` when it ends |
 | `jobs` | the tab's jobs, running or finished, with their exit codes |
-| `fg [%N]` | wait for a running job again (the newest by default) |
+| `fg [%N]` | wait for a running job again (the newest by default); it gets the keyboard back |
 | `kill %N` | end job N |
 
-A window app started in the foreground keeps the prompt waiting until its
-window closes -- add `&`, or press Ctrl+Z. Limits: there is no stdin (a
-program reads the keyboard only through its own window), so `fg` only waits;
-jobs belong to the Terminal (`jobs` from `bz run` says so); a closed tab's
-programs keep running, unlisted. The self-test boot drives all of it with
-keystrokes (`MILESTONE: TERMINAL TABS OK`).
+A program in front reads what is typed (`Console.ReadLine`, `scanf`,
+`bz.readLine`) and takes a file or another command's output: `sort < A.TXT`,
+`ls | program`. A program that opens a window goes to the background by itself.
+The self-test boot drives all of it with keystrokes
+(`MILESTONE: TERMINAL TABS OK`).
 
-## Konsol: the terminal app
-
-**Konsol** (`run mkonsol`, Start > Utilitas) is a terminal in its own window,
-next to the desktop's built-in Terminal: tabs (Ctrl+T new, Ctrl+W close,
-Ctrl+N / Ctrl+P switch, or click the strip; `+` adds one), each with its own
-folder and history; 2000 lines of scrollback (wheel, PageUp/PageDown); ANSI
-colours; drag over lines and press Ctrl+C to copy, Ctrl+V pastes; F2 switches
-between the normal and the large font; Tab completes file names; Up/Down walk
-the history (it starts with the Terminal's `/disk/HISTORY.TXT`). Commands run
-in the same shell as the Terminal; programs started with `run` are listed by
-`jobs` and stopped with `kill %N`. A command cannot be interrupted while it
-runs (Ctrl+C only clears the input line).
+**Konsol** (`run mkonsol`, Start > Utilitas) shows the same kind of terminals in
+an app, with a panel for colours and letters. How a terminal looks, its keys and
+what programs can do in it: [the terminal](terminal.md).
 
 ## Aliases and `which`
 

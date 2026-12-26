@@ -15,7 +15,7 @@ perintah OS sendiri plus sekumpulan coreutils.
 | ↑ / ↓ | riwayat perintah (disimpan di `/disk/HISTORY.TXT`, 200 baris) |
 | Tab | lengkapi nama perintah atau berkas |
 | Ctrl+L / Ctrl+C | bersihkan layar / batalkan baris |
-| Ctrl+V | tempel papan klip sistem (baris baru menjadi `; `) |
+| Ctrl+V, Shift+Insert, klik kanan | tempel papan klip sistem; ganti baris di dalamnya menjalankan baris itu |
 | PageUp / PageDown, roda mouse | gulir ke atas |
 
 ## Baris perintah
@@ -37,10 +37,13 @@ kutip dipecah menjadi kata, dengan kutip tetap satu string; boleh bersarang).
 `< <= > >= == !=` (1 atau 0), `&& || !`, kurung, angka dan variabel (`$X` atau
 cukup `X`; yang tidak ada = 0); pembagian dengan nol menggagalkan perintah.
 
-**Warna:** Terminal menggambar kode warna ANSI (`ESC[31m` ... `ESC[0m`: warna
-teks 30-37 / 90-97, latar 40-47, tebal = terang) yang dicetak program;
-`echo -e '\e[32mhijau\e[0m biasa'` untuk mencobanya (kutip tunggal menjaga
-garis miring terbalik; `-e` juga mengenal `\n` dan `\t`).
+**Warna:** `echo -e '\e[32mhijau\e[0m biasa'` mencetak warna hijau (kutip tunggal
+menjaga garis miring terbalik; `-e` juga mengenal `\n` dan `\t`); apa lagi yang
+dimengerti layarnya ada di [terminal](terminal.id.md).
+
+`sleep 5` menunggu (`0.5`, `2m`, `1h` juga bisa); `sleep` saja menidurkan
+komputer. `Ctrl+C` menghentikan perintah yang menunggu, beserta skrip atau
+perulangan yang memuatnya.
 
 Kutip: `'...'` apa adanya, `"..."` mengembangkan `$NAMA`, `${NAMA}`, `$?`; `\`
 meloloskan satu karakter. `PATH` (bawaan `/disk:/ram`), `PWD`, `HOME`, `USER`
@@ -60,15 +63,14 @@ menyalin, `paste` mencetaknya, Ctrl+V menempelkannya di baris perintah.
 ## Tab dan job
 
 **Tab.** Satu jendela Terminal menampung sampai 8 sesi. Masing-masing punya
-scrollback, baris input, direktori kerja dan variabelnya sendiri; riwayat
-perintah dipakai bersama. Kalau tab lebih dari satu, baris pertama adalah
-bilah tab (`[1:/disk]  2:/ram*` -- `*` = ada job berjalan).
+riwayat keluaran, baris input, direktori kerja, dan variabelnya sendiri; riwayat
+perintah dipakai bersama.
 
 | Tombol / perintah | |
 |---|---|
-| Ctrl+T, `tab new` | tab baru |
-| Ctrl+N / Ctrl+P, `tab N` | tab berikutnya / sebelumnya, tab N |
-| Ctrl+D di baris kosong, `tab close` | tutup tab (program yang berjalan tetap jalan) |
+| Ctrl+T, `+`, `tab new` | tab baru |
+| Ctrl+Tab / Ctrl+Shift+Tab, klik, `tab N` | tab berikutnya / sebelumnya, tab N |
+| Ctrl+D di baris kosong, `exit`, ×, `tab close` | tutup tab, beserta program di depannya |
 | `tab` | daftar tab |
 
 **Job.** Program yang dijalankan dari sebuah tab (`run hello`, atau cukup
@@ -76,31 +78,22 @@ bilah tab (`[1:/disk]  2:/ram*` -- `*` = ada job berjalan).
 
 | | |
 |---|---|
-| `run X` | foreground: prompt menunggu sampai X selesai; **Ctrl+C** menghentikannya, **Ctrl+Z** membiarkannya jalan di latar belakang |
+| `run X` | di depan: prompt menunggu sampai X selesai; **Ctrl+C** menghentikannya, **Ctrl+Z** membiarkannya jalan di latar belakang |
 | `run X &` | latar belakang: prompt langsung kembali (`[1] 1004`); tab memberi tahu `[1]  Selesai (kode 0)` saat selesai |
 | `jobs` | job tab ini, yang berjalan maupun selesai, dengan kode keluarnya |
-| `fg [%N]` | tunggu lagi job yang berjalan (yang terbaru bila tanpa argumen) |
+| `fg [%N]` | tunggu lagi job yang berjalan (yang terbaru bila tanpa argumen); papan ketik kembali kepadanya |
 | `kill %N` | hentikan job N |
 
-Aplikasi berjendela yang dijalankan di foreground membuat prompt menunggu
-sampai jendelanya ditutup -- tambahkan `&`, atau tekan Ctrl+Z. Batasan: tidak
-ada stdin (program membaca keyboard hanya lewat jendelanya sendiri), jadi `fg`
-hanya menunggu; job milik Terminal (`jobs` dari `bz run` mengatakannya);
-program dari tab yang ditutup tetap berjalan tanpa terdaftar. Boot self-test
-menjalankan semuanya lewat penekanan tombol (`MILESTONE: TERMINAL TABS OK`).
+Program di depan membaca yang diketik (`Console.ReadLine`, `scanf`,
+`bz.readLine`) dan menerima berkas atau keluaran perintah lain: `sort < A.TXT`,
+`ls | program`. Program yang membuka jendela pindah sendiri ke latar belakang.
+Boot self-test menjalankan semuanya lewat penekanan tombol
+(`MILESTONE: TERMINAL TABS OK`).
 
-## Konsol: aplikasi terminal
-
-**Konsol** (`run mkonsol`, Mulai > Utilitas) adalah terminal di jendelanya
-sendiri, di samping Terminal bawaan desktop: tab (Ctrl+T baru, Ctrl+W tutup,
-Ctrl+N / Ctrl+P pindah, atau klik strip; `+` menambah), masing-masing dengan
-folder dan riwayat sendiri; scrollback 2000 baris (roda, PageUp/PageDown);
-warna ANSI; seret di atas baris lalu Ctrl+C untuk menyalin, Ctrl+V menempel;
-F2 mengganti huruf normal/besar; Tab melengkapi nama berkas; Atas/Bawah
-menelusuri riwayat (dimulai dari `/disk/HISTORY.TXT` Terminal). Perintah
-berjalan di shell yang sama dengan Terminal; program yang dimulai dengan `run`
-didaftar oleh `jobs` dan dihentikan dengan `kill %N`. Perintah yang sedang
-berjalan tidak bisa disela (Ctrl+C hanya mengosongkan baris input).
+**Konsol** (`run mkonsol`, Mulai > Utilitas) menampilkan terminal yang sama di
+dalam sebuah app, dengan panel untuk warna dan huruf. Tampilan terminal,
+tombolnya, dan apa yang bisa dilakukan program di dalamnya:
+[terminal](terminal.id.md).
 
 ## Alias dan `which`
 

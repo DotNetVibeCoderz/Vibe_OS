@@ -39,11 +39,28 @@ setting opens Pengaturan, a file or folder opens in Berkas
 
 * Opening and closing a window is animated (it grows / shrinks from its
   centre); the `ANIMATIONS` setting turns it off.
-* Double-click a title bar to maximize or restore the window.
+* Double-click a title bar to maximize or restore the window; the button beside
+  the × shows which of the two it does.
+* Drag any edge or corner to change the size.
 * Shutdown and restart from the Start menu ask first (Enter confirms, Esc
   cancels).
 * Window corners are rounded and anti-aliased, the title bar and a program's
   client area included.
+
+### Touch pad
+
+A precision touch pad (HID over I2C, as in Intel laptops) reports every finger:
+
+| Fingers | |
+|---|---|
+| One | moves the pointer; a tap clicks, a tap and a drag drags |
+| Two | scroll, by the pixel, and coast on; a pinch zooms (Peramban, Gambar, the terminal); a tap is the right button |
+| Three | sideways: the next desktop; up: the Start menu |
+
+`touchpad` shows what was found; `touchpad tap off`, `touchpad natural off` (the
+content no longer follows the fingers), `touchpad speed 7`, or Pengaturan >
+Perangkat. `touchpad off` and a restart make it a plain mouse again. Written after the
+specifications and **not yet tried on hardware**; other pads work as a mouse.
 
 ### Tiling
 

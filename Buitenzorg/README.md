@@ -76,7 +76,8 @@ USB)** via `MILESTONE: … OK` markers that the smoke test greps for.
 | v0.15 | Matang | **Managed C# runtime** — working heap + `Buitenzorg.Bcl` (collections, LINQ, System.IO/Text/Regex/Net/Tasks, …) |
 | v0.16 | Panen | **AC'97 audio** · `Buitenzorg.UI` toolkit · **8 preloaded apps** · desktop shell (start menu + tray clock) · JPEG decoder |
 | v2.x (in progress) | Sulur | **Every screen**: device profiles, multi-touch + gestures, on-screen keyboard, 12 shells (phone, tablet, TV, watch, kiosk), rotation + safe area, kiosk with assigned access + watchdog, headless mode, apps that declare their form factors, Mikro (.NET on a Cortex-M) |
-| **v1.0** | Buitenzorg | *Release candidate* — security hardening, ABI freeze, GDB debugger + profiler, CI benchmark, USB/VM images, native AHCI/NVMe/USB storage + e1000, MIT license. Not yet booted on a physical PC ([how to test](docs/install-hardware.md)) |
+| **v1.0** | Buitenzorg | *Released 2026-11-05* — security hardening, ABI freeze, GDB debugger + profiler, CI benchmark, USB/VM images, native AHCI/NVMe/USB storage + e1000, MIT license. Runs on a Dell Latitude 7290 and a Raspberry Pi 4 ([hardware](docs/install-hardware.md)) |
+| since v1.0 | | ARM64 + RISC-V · managed .NET apps (RustCLR), NuGet, `csc` on the device · one installer for every language · containers · local AI · **a terminal in the class of Windows Terminal** ([changelog](CHANGELOG.md)) |
 
 <details>
 <summary><b>Sample boot log</b> (serial output, click to expand)</summary>

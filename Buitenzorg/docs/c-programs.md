@@ -13,6 +13,11 @@ for porting existing code:
 | `src/sdl.c` | an SDL2 subset: one window, a streaming texture shown with one `BLIT` draw op, keyboard events (and the USB gamepad's buttons, mapped to keys), `SDL_GetTicks`, `SDL_Delay` |
 | `user.ld` | the program layout (image at 0x400000) the kernel's ELF loader expects |
 
+**Asking in the terminal:** `scanf`, `fgets(.., stdin)`, `getchar` and `read(0, ..)`
+wait for a line; `termios.h` (`tcgetattr` / `tcsetattr`, without `ICANON` and `ECHO`)
+gives single keys, `ioctl(TIOCGWINSZ)` the size. Pipes and `<` arrive in `stdin`
+too, `isatty(0)` tells ([the terminal](terminal.md#programs)).
+
 **A project of your own:** `bz new desktop-c my-app` (a window, `bz_window.h`) or
 `console-c` (a terminal program), then `bz pack my-app`: it compiles every `.c` of the
 project for all three processors and makes [one installer](packages.md) of them.

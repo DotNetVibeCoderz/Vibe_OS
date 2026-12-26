@@ -50,6 +50,19 @@ sebelumnya bisa membeku saat audio USB terpasang dan desktop sibuk.
 | 15 | Langkah 11 di atas, dengan lagu tetap berputar selama Anda berpindah halaman | Suara tidak putus, desktop tetap menjawab |
 | 16 | `langbench`, tunggu notifikasinya, jalankan sekali lagi, lalu `langbench hasil` | Tabel waktu dan memori tiap bahasa. Putaran kedua yang dipakai: yang pertama ikut memuat runtime (**foto**; juga tersimpan di `/disk/LANGBENCH.TXT`) |
 
+Hasil di laptop (26-12-2026): 13 dan 16 baik. Di 14 gambarnya benar, tetapi
+waktu CPU dan GPU sama persis: Skia ternyata tetap digambar CPU. Penyebabnya
+dicari dengan langkah 20 di bawah.
+
+### Baru 26-12-2026: touchpad, terminal, GPU
+
+| # | Lakukan | Yang diharapkan |
+|---|---|---|
+| 17 | `touchpad` di Terminal | Baris pertama menyebut touchpad-nya (HID lewat I2C). Bila tertulis `tidak ada touchpad presisi`, ketik `dmesg i2c` (**foto** keduanya). Bila penunjuk kacau atau diam: `touchpad off`, lalu `restart` -- kembali menjadi mouse biasa |
+| 18 | Dengan dua jari: geser naik-turun di Peramban dan Terminal, cubit di Gambar dan Terminal, ketuk untuk menu klik kanan; tiga jari ke kiri / kanan | Isi bergulir mengikuti jari, gambar dan huruf membesar / mengecil, menu terbuka, ruang kerja berpindah. Arah gulir dan laju diatur di Pengaturan > Perangkat |
+| 19 | Ubah ukuran jendela Terminal dengan menyeret tepinya, juga saat sebuah program berjalan; pasang **Etalase Spectre** dari Pasar lalu jalankan; `terminal tema Dracula` | Teks menata diri dan mengisi jendela; tabel, grafik, menu dan emoji tergambar utuh (**foto**) |
+| 20 | `run mtaman --ukur`, tunggu sampai selesai | Di bawah tabel kini ada baris `ukur GPU: ...`: berapa kali GPU menggambar, dan bila ada, panggilan yang ditolak beserta sebabnya (**foto** baris-baris terakhir) |
+
 Bila alatnya ada: gamepad USB di salah satu permainan Managed Apps; headset
 USB (langkah 11 dengan keluaran **Audio USB**); disk NTFS, HFS+ atau APFS lewat
 USB lalu `mount` dan `ls /usb0`. Disk APFS dan HFS+ hanya dibaca. NTFS lewat USB

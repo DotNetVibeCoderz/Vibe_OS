@@ -688,6 +688,12 @@ belum bisa ditulis persisten** (FAT12 write hanya di `/ram`).
 > here-document (`<<EOF`, `<<'EOF'`, `<<-EOF`). **App Terminal mandiri ✓
 > (2026-11-19):** Konsol (`mkonsol`) -- tab dengan folder sendiri, scrollback,
 > warna ANSI, salin/tempel, dua ukuran huruf, `jobs`/`kill %N`.
+> **Terminal sungguhan ✓ 2026-12-26:** satu mesin terminal di kernel sekelas
+> Windows Terminal untuk jendela Terminal, Konsol, dan app lain; Spectre.Console,
+> PrettyConsole, dan RazorConsole jalan tanpa diubah; 16 skema warna yang bisa
+> diracik; teks ditata ulang saat jendela diubah ukurannya. Touchpad presisi
+> (HID lewat I2C) dan event mouse lengkap di Buitenzorg.UI.
+
 - **Line editing**: kursor kiri/kanan, Home/End, Ctrl+A/E/U/K/W, **history**
   (↑/↓, `history`, simpan ke berkas), **tab-completion** perintah + path.
 - **Pipes `|`, redirection `>`/`>>`/`<`**, `&&`/`||`/`;`, variabel environment

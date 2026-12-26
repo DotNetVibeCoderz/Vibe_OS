@@ -87,6 +87,39 @@ area, `WIN_EVENT` (45) delivers pointer events to the window's owner, and
 `TEXT_METRICS` (46) reports the font metrics layout needs. See
 [abi.md](abi.md).
 
+### Events
+
+Every control has these; the `On...` method of the same name is what a control of
+your own overrides. An event goes from the control under the pointer up to its
+window until somebody sets `e.Handled`. The `Mouse...` and `Tapped` events come
+also when a control has handled the `Pointer...` event before them.
+
+| Event | When |
+|---|---|
+| `MouseDown`, `MouseUp` | any button; `e.Button` is `Left`, `Middle` or `Right`, `e.ClickCount` 1, 2, 3 ... |
+| `MouseMove` | the pointer moves over it (or it was pressed there and is still held) |
+| `MouseClick`, `MouseDoubleClick` | pressed and released on it, with any button |
+| `PointerPressed`, `PointerReleased`, `PointerMoved`, `PointerEntered`, `PointerExited` | the same for the left button and the finger, with Avalonia's names |
+| `Click` (buttons) | clicked, tapped, or `Enter` / `Space` |
+| `Tapped`, `DoubleTapped`, `RightTapped` | a click or a finger; a long press is a `RightTapped` |
+| `Hold` | a finger or the button rests on it for 0.6 s |
+| `MouseWheel` | `e.WheelDelta` notches, > 0 = away from you |
+| `ScrollGesture` | two fingers on a precision touch pad: `e.DeltaX`, `e.DeltaY` in pixels. Whoever does not handle it gets wheel notches instead |
+| `ZoomRequested` | a pinch on the touch pad or the screen, or `Ctrl` + wheel: `e.Factor` (1.1 = 10 % larger), `e.X`, `e.Y` |
+| `KeyDown` | `e.Key`, `e.Modifiers` |
+| `SizeChanged` | its size changed; for the window also `Window.Resized` |
+| `GotFocus`, `LostFocus` | keyboard focus; for the window `Activated`, `Deactivated` |
+| `CloseRequested` (window) | the × was clicked: save, or refuse |
+
+`e.Modifiers` says whether `Shift`, `Alt` or `Ctrl` was held. `ScrollViewer`
+follows two fingers pixel by pixel; pictures (Gambar), pages (Peramban) and the
+terminal zoom with a pinch. **Buitenzorg.UI Gallery** has a page that shows every
+event as it happens.
+
+`TextBox` knows `Ctrl+Z` / `Ctrl+Y`, `Ctrl+X` / `C` / `V` / `A` and the older
+`Shift+Delete`, `Ctrl+Insert`, `Shift+Insert`, a double click for the word, a
+triple click for the line, and a menu on the right button.
+
 ### Long lists, templates by type, the right button
 
 - **A double click** on a row raises `DataGrid.ItemActivated`; one click only selects.
