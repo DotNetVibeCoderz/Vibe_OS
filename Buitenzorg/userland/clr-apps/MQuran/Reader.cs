@@ -494,6 +494,12 @@ public sealed class Reader : Control
         e.Handled = true;
     }
 
+    protected override void OnScrollGesture(ScrollEventArgs e)
+    {
+        ScrollSmooth(-e.DeltaY);
+        e.Handled = true;
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         var k = e.Key;

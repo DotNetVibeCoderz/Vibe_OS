@@ -336,6 +336,26 @@ public static class Keys
     public const char CtrlSpace = (char)0xF715;
     /// <summary>The menu key (beside the right Ctrl): the context menu of the focused control.</summary>
     public const char Menu = (char)0xF716;
+    /// <summary>With Ctrl it copies, with Shift it pastes (<see cref="KeyEventArgs.Modifiers"/>).</summary>
+    public const char Insert = (char)0xF717;
+    public const char CtrlY = (char)25;
+    public const char ShiftDelete = (char)0xF726;
+
+    /// <summary>What the tests hold down instead of a keyboard.</summary>
+    public static KeyModifiers? Simulated { get; set; }
+
+    /// <summary>Shift, Alt and Ctrl as they are held now.</summary>
+    public static KeyModifiers Held()
+    {
+        if (Simulated is KeyModifiers s) return s;
+        try
+        {
+            bool Down(int code) => Native.KeyState(code) != 0;
+            return (Down(0x2A) || Down(0x36) ? KeyModifiers.Shift : 0) | (Down(0x38) ? KeyModifiers.Alt : 0)
+                | (Down(0x1D) || Down(0x11D) ? KeyModifiers.Ctrl : 0);
+        }
+        catch (Exception) { return KeyModifiers.None; } // not on the device
+    }
 
     public static bool IsShifted(char c) => c >= (char)0xF720 && c <= (char)0xF728;
     /// <summary>The plain key of a shifted navigation key (others unchanged).</summary>

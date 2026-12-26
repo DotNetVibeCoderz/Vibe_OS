@@ -6,6 +6,7 @@
 
 using Buitenzorg.UI;
 using FileEntry = Buitenzorg.App.FileEntry;
+using Clipboard = Buitenzorg.App.Clipboard;
 using Files = Buitenzorg.App.Files;
 using Programs = Buitenzorg.App.Programs;
 using Archive = Buitenzorg.IO.Compression.Archive;
@@ -165,6 +166,80 @@ public sealed class FilesViewModel : ObservableObject
         return null;
     }
 
+    // ---- copy, cut and paste. The clipboard holds the path as text, so the Terminal
+    // or another window of Berkas can take it; "cut" is remembered here.
+
+    static string _cut = "";
+
+    /// <summary>Ctrl+C or Ctrl+X on `f`.</summary>
+    public string? Take(FileEntry f, bool cut)
+    {
+        _cut = cut ? f.Path : "";
+        return Clipboard.SetText(f.Path) ? null : "Papan klip tidak bisa diisi.";
+    }
+
+    /// <summary>What Ctrl+V would paste: a path that is there, or null.</summary>
+    public static string? Taken
+    {
+        get
+        {
+            string p = Clipboard.GetText().Trim();
+            return p.StartsWith('/') && p.IndexOf('\n') < 0 && p.IndexOf('/', 1) > 0 && Files.GetInfo(p) != null ? p : null;
+        }
+    }
+
+    /// <summary>Ctrl+V: the file or folder that was copied or cut comes here. A copy beside
+    /// the original gets a name of its own.</summary>
+    public string? Paste(out string done)
+    {
+        done = "";
+        if (!CanEdit) return "Pilih media dulu.";
+        if (Taken is not string from) return "Belum ada berkas yang disalin.";
+        bool cut = from == _cut;
+        string name = from.Substring(from.LastIndexOf('/') + 1), here = Path.TrimEnd('/');
+        bool sameFolder = string.Equals(from.Substring(0, from.LastIndexOf('/')), here, StringComparison.OrdinalIgnoreCase);
+        if (cut && sameFolder) return "Sudah berada di folder ini.";
+        if (Files.GetInfo(from)!.IsDirectory && (here + "/").StartsWith(from + "/", StringComparison.OrdinalIgnoreCase)) return "Folder tidak bisa ditempel ke dalam dirinya sendiri.";
+        string to = Free(name);
+        bool ok = cut && Files.Move(from, to);
+        if (!ok) ok = Files.Copy(from, to) && (!cut || Remove(from));
+        if (!ok) return "Tidak bisa menempel " + name + " di " + Path + " (ruang kosong atau izin).";
+        if (cut) { _cut = ""; Clipboard.SetText(to); }
+        done = to.Substring(to.LastIndexOf('/') + 1);
+        Open(Path);
+        return null;
+    }
+
+    string Free(string name)
+    {
+        if (Files.GetInfo(Child(name)) == null) return Child(name);
+        int dot = name.LastIndexOf('.');
+        string stem = dot > 0 ? name.Substring(0, dot) : name, end = dot > 0 ? name.Substring(dot) : "";
+        for (int i = 1; ; i++)
+        {
+            string p = Child(stem + (i == 1 ? " - salinan" : " - salinan " + i) + end);
+            if (Files.GetInfo(p) == null) return p;
+        }
+    }
+
+    // what was moved to another disk by copying it
+    static bool Remove(string path)
+    {
+        var folders = new List<string>();
+        var todo = new Queue<string>();
+        if (Files.GetInfo(path)?.IsDirectory != true) return Files.Delete(path);
+        todo.Enqueue(path);
+        while (todo.Count > 0)
+        {
+            string f = todo.Dequeue();
+            folders.Add(f);
+            foreach (var e in Files.List(f))
+                if (e.IsDirectory) todo.Enqueue(f + "/" + e.Name); else if (!Files.Delete(f + "/" + e.Name)) return false;
+        }
+        for (int i = folders.Count - 1; i >= 0; i--) if (!Files.Delete(folders[i])) return false;
+        return true;
+    }
+
     public string? Delete(FileEntry f)
     {
         if (!Files.Delete(f.Path))
@@ -292,6 +367,14 @@ public static class FilesApp
         void NewFolder() => Ask("Folder baru", "Nama folder (mis. Arsip Foto).", "", "Buat", vm.NewFolder, "Folder dibuat");
         void NewFile() => Ask("Berkas baru", "Nama berkas (mis. Catatan Harian.txt).", "Baru.txt", "Buat", vm.NewFile, "Berkas dibuat");
         void Rename() { if (Selected() is FileEntry f) Ask("Ganti nama", "Nama baru untuk " + f.Name + ".", f.Name, "Ganti", n => vm.Rename(f, n), "Nama diganti"); }
+        void Take(bool cut) { if (Selected() is FileEntry f) Toast(vm.Take(f, cut), (cut ? "Dipotong: " : "Disalin: ") + f.Name); }
+        void Paste()
+        {
+            string? error = vm.Paste(out string name);
+            Toast(error, "Ditempel: " + name);
+            for (int i = 0; error == null && i < vm.Entries.Count; i++)
+                if (vm.Entries[i].Name == name) { grid.Select(i); grid.ScrollIntoView(i); }
+        }
         void Move()
         {
             if (Selected() is not FileEntry f) return;
@@ -355,10 +438,16 @@ public static class FilesApp
             if (e.Key == Keys.Enter) { OpenSelected(); e.Handled = true; }
             else if (e.Key == Keys.F2) { Rename(); e.Handled = true; }
             else if (e.Key == Keys.Delete) { Delete(); e.Handled = true; }
+            else if (e.Key == Keys.CtrlC || e.Key == Keys.CtrlX) { Take(e.Key == Keys.CtrlX); e.Handled = true; }
+            else if (e.Key == Keys.CtrlV) { Paste(); e.Handled = true; }
         };
 
         var menu = new MenuFlyout()
             .Add(new MenuItem("Buka", _ => OpenSelected(), "Enter", IconKind.Play))
+            .Add(MenuItem.Separator())
+            .Add(new MenuItem("Potong", _ => Take(true), "Ctrl+X"))
+            .Add(new MenuItem("Salin", _ => Take(false), "Ctrl+C"))
+            .Add(new MenuItem("Tempel", _ => Paste(), "Ctrl+V"))
             .Add(MenuItem.Separator())
             .Add(new MenuItem("Folder baru", _ => NewFolder(), "", IconKind.Folder))
             .Add(new MenuItem("Berkas baru", _ => NewFile(), "Ctrl+N", IconKind.Plus))
@@ -429,6 +518,7 @@ public static class FilesApp
             {
                 case Keys.Backspace: vm.Open(vm.Parent); e.Handled = true; break;   // up one folder
                 case (char)14: NewFile(); e.Handled = true; break;                  // Ctrl+N
+                case Keys.CtrlV: Paste(); e.Handled = true; break;                  // into an empty folder too
                 case Keys.F5: vm.Open(vm.Path); e.Handled = true; break;
             }
         };
@@ -521,6 +611,38 @@ public static class FilesApp
         c.That(vm.Delete(Find("BACA2.TXT")!) == null, "delete a file");
         vm.Open(dir);
         c.That(vm.Delete(Find("ARSIP")!) == null && Files.GetInfo(dir + "/ARSIP") == null, "delete the empty folder");
+        // copy, cut and paste: a file beside itself, a folder with everything in it
+        string clip = Clipboard.GetText();
+        void Clear(string p)
+        {
+            if (Files.GetInfo(p) is not { } i) return;
+            if (i.IsDirectory) foreach (var e in Files.List(p)) Clear(p + "/" + e.Name);
+            Files.Delete(p);
+        }
+        Clear(dir + "/TEMPEL"); Clear(dir + "/TEMPEL2");
+        Files.CreateDirectory(dir + "/TEMPEL");
+        Files.CreateDirectory(dir + "/TEMPEL/DALAM");
+        Files.CreateDirectory(dir + "/TEMPEL2");
+        Files.WriteAllText(dir + "/TEMPEL/A.TXT", "Akar.");
+        Files.WriteAllText(dir + "/TEMPEL/DALAM/B.TXT", "Batang.");
+        vm.Open(dir + "/TEMPEL");
+        for (int i = 0; i < vm.Entries.Count; i++) if (vm.Entries[i].Name == "A.TXT") grid.Select(i);
+        grid.Focus();
+        w.SimulateKeys(Keys.CtrlC.ToString() + Keys.CtrlV);
+        c.That(Find("A - salinan.TXT") != null && Files.ReadAllText(dir + "/TEMPEL/A - salinan.TXT") == "Akar.", "Ctrl+C, Ctrl+V beside the original");
+        vm.Open(dir);
+        c.That(vm.Take(Find("TEMPEL")!, false) == null, "copy a folder");
+        vm.Open(dir + "/TEMPEL");
+        c.That(vm.Paste(out _) != null, "not into itself");
+        vm.Open(dir + "/TEMPEL2");
+        c.That(vm.Paste(out _) == null && Files.ReadAllText(dir + "/TEMPEL2/TEMPEL/DALAM/B.TXT") == "Batang.", "a folder is pasted with everything in it");
+        vm.Open(dir + "/TEMPEL");
+        c.That(vm.Take(Find("A.TXT")!, true) == null, "cut");
+        vm.Open(dir + "/TEMPEL2");
+        c.That(vm.Paste(out string moved) == null && moved == "A.TXT" && Files.GetInfo(dir + "/TEMPEL/A.TXT") == null && Files.ReadAllText(dir + "/TEMPEL2/A.TXT") == "Akar.", "cut and paste moves");
+        Clear(dir + "/TEMPEL"); Clear(dir + "/TEMPEL2");
+        Clipboard.SetText(clip);
+        vm.Open(dir);
         // archives: compress a folder through the toolbar's form, extract it back
         foreach (var leftover in new[] { "/KEMAS/A.TXT", "/KEMAS/SUB/B.TXT", "/KEMAS/SUB", "/KEMAS", "/KEMAS.ZIP", "/KEMAS.zip" }) Files.Delete(dir + leftover);
         Files.CreateDirectory(dir + "/KEMAS");

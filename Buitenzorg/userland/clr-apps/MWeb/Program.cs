@@ -150,6 +150,12 @@ public sealed class PageView : Control
         e.Handled = true;
     }
 
+    protected override void OnScrollGesture(ScrollEventArgs e)
+    {
+        ScrollTo(Scroll - e.DeltaY);
+        e.Handled = true;
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         int page = Math.Max(40, Bounds.Height - 40);

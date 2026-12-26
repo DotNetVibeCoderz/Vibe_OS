@@ -47,8 +47,13 @@ public sealed partial class Window : Control
 
     public int ClientWidth { get; private set; }
     public int ClientHeight { get; private set; }
-    /// <summary>Raised after the client area changed size (maximize / restore).</summary>
+    /// <summary>Raised after the client area changed size: an edge was dragged, the window was
+    /// maximized or restored. <see cref="Control.SizeChanged"/> says from what to what.</summary>
     public event Action? Resized;
+    /// <summary>The window got the keyboard, or lost it to another one.</summary>
+    public event Action? Activated;
+    public event Action? Deactivated;
+    public bool IsActive { get; private set; } = true;
     public bool IsClosed { get; private set; }
     public Control? FocusedControl => _focused;
     public IReadOnlyList<Popup> Popups => _popups;
@@ -77,6 +82,8 @@ public sealed partial class Window : Control
         if (_id != 0) { try { Native.WinCtl(8 | ((long)_id << 8), 1); } catch (Exception) { } }
         // the right and the middle button (an older kernel keeps them to itself)
         if (_id != 0) { try { Native.WinCtl(11 | ((long)_id << 8), 1); } catch (Exception) { } }
+        // two fingers on a touch pad in pixels, and the keyboard coming and going
+        if (_id != 0) { try { Native.WinCtl(12 | ((long)_id << 8), 3); } catch (Exception) { } }
         // touch contacts + gestures as their own events (Touch.cs)
         if (_id != 0) { try { Native.WinCtl(9 | ((long)_id << 8), 1); } catch (Exception) { } }
         Attach(this);
@@ -95,6 +102,7 @@ public sealed partial class Window : Control
         InvalidateSubtree();
         InvalidateLayout();
         foreach (var p in _popups) PlacePopup(p);
+        UpdateLayout();
         Resized?.Invoke();
         int sc = SizeClass;
         foreach (var a in _adaptive)
@@ -192,6 +200,23 @@ public sealed partial class Window : Control
             Arrange(new Rect(0, 0, ClientWidth, ClientHeight));
             foreach (var p in _popups) PlacePopup(p);
         }
+        RaiseSizes();
+    }
+
+    readonly List<(Control Who, Size Old)> _sized = new();
+    internal void NoteSize(Control c, Size old)
+    {
+        foreach (var s in _sized) if (s.Who == c) return; // the first old size counts
+        _sized.Add((c, old));
+    }
+
+    // after the layout, so that a handler sees where everything is and may change it
+    void RaiseSizes()
+    {
+        if (_sized.Count == 0) return;
+        var all = _sized.ToArray();
+        _sized.Clear();
+        foreach (var s in all) s.Who.RaiseSizeChanged(s.Old);
     }
 
     /// <summary>Lay out if needed, draw everything, and present the window.</summary>
@@ -345,6 +370,60 @@ public sealed partial class Window : Control
         }
     }
 
+    enum Mouse { Down, Up, Move, Wheel, Click, DoubleClick, Tapped, DoubleTapped, RightTapped }
+
+    /// <summary>The Mouse* and *Tapped events: apart from the Pointer ones, which a button
+    /// or a list handles for itself, so that a window can still count clicks.</summary>
+    static void Raise(Control? c, PointerEventArgs from, Mouse what)
+    {
+        var e = new PointerEventArgs
+        {
+            X = from.X, Y = from.Y, Button = from.Button, ClickCount = from.ClickCount, Modifiers = from.Modifiers, IsTouch = from.IsTouch,
+            LeftButton = from.LeftButton, RightButton = from.RightButton, MiddleButton = from.MiddleButton, WheelDelta = from.WheelDelta, Source = c,
+        };
+        for (; c != null && !e.Handled; c = c.Parent)
+            switch (what)
+            {
+                case Mouse.Down: c.OnMouseDown(e); break;
+                case Mouse.Up: c.OnMouseUp(e); break;
+                case Mouse.Move: c.OnMouseMove(e); break;
+                case Mouse.Wheel: c.OnMouseWheel(e); break;
+                case Mouse.Click: c.OnMouseClick(e); break;
+                case Mouse.DoubleClick: c.OnMouseDoubleClick(e); break;
+                case Mouse.Tapped: c.OnTapped(e); break;
+                case Mouse.DoubleTapped: c.OnDoubleTapped(e); break;
+                default: c.OnRightTapped(e); break;
+            }
+    }
+
+    // the last press: presses near it in time and place count on
+    PointerButton _lastButton;
+    long _lastPress = -10000;
+    Point _lastPressAt;
+    int _clicks;
+
+    int CountPress(PointerButton b, int x, int y, bool touch)
+    {
+        int near = touch ? 24 : 5;
+        bool again = b == _lastButton && Clock.Now - _lastPress <= 450 && Math.Abs(x - _lastPressAt.X) <= near && Math.Abs(y - _lastPressAt.Y) <= near;
+        _clicks = again ? _clicks + 1 : 1;
+        _lastButton = b;
+        _lastPress = Clock.Now;
+        _lastPressAt = new Point(x, y);
+        return _clicks;
+    }
+
+    /// <summary>Pressed and released over <paramref name="c"/>.</summary>
+    void Clicked(Control c, PointerEventArgs e)
+    {
+        Raise(c, e, Mouse.Click);
+        if (e.ClickCount == 2) Raise(c, e, Mouse.DoubleClick);
+        int near = e.IsTouch ? 12 : 5;
+        if (Math.Abs(e.X - _lastPressAt.X) > near || Math.Abs(e.Y - _lastPressAt.Y) > near) return; // dragged
+        if (e.Button == PointerButton.Right) Raise(c, e, Mouse.RightTapped);
+        else if (e.Button == PointerButton.Left) Raise(c, e, e.ClickCount == 2 ? Mouse.DoubleTapped : Mouse.Tapped);
+    }
+
     /// <summary>The wheel turned over (x, y): bubbles from the control under the pointer
     /// until a scrollable one takes it (bz-abi pointer_event WHEEL).</summary>
     /// <summary>Relative pointer mode on / off (games: mouse look). While on and the
@@ -381,9 +460,54 @@ public sealed partial class Window : Control
     {
         _pointer = new Point(x, y);
         HideTip();
-        var e = new PointerEventArgs { X = x, Y = y, WheelDelta = notches };
-        Bubble(Enabled(Hit(x, y)), e, 3);
+        var at = Enabled(Hit(x, y));
+        // Ctrl and the wheel: a tenth larger or smaller a notch, if somebody wants to zoom
+        if ((Held & KeyModifiers.Ctrl) != 0 && notches != 0 && DispatchZoom(x, y, Math.Pow(1.1, notches), false)) return;
+        var e = new PointerEventArgs { X = x, Y = y, WheelDelta = notches, Modifiers = Held };
+        Bubble(at, e, 3);
+        Raise(at, e, Mouse.Wheel);
         UpdateLayout();
+    }
+
+    int _scrolled;
+
+    /// <summary>Two fingers moved on a touch pad (bz-abi pointer_event SCROLL). What no control
+    /// takes by the pixel arrives as notches of the wheel.</summary>
+    public void DispatchScroll(int x, int y, int dx, int dy)
+    {
+        _pointer = new Point(x, y);
+        HideTip();
+        var e = new ScrollEventArgs { X = x, Y = y, DeltaX = dx, DeltaY = dy };
+        var c = Enabled(Hit(x, y));
+        e.Source = c;
+        for (; c != null && !e.Handled; c = c.Parent) c.OnScrollGesture(e);
+        if (e.Handled) { _scrolled = 0; UpdateLayout(); return; }
+        _scrolled += dy;
+        int notches = _scrolled / 48;
+        _scrolled -= notches * 48;
+        if (notches != 0) DispatchWheel(x, y, notches);
+    }
+
+    /// <summary>Asks for another size, from the control at (x, y) outwards. True = somebody zoomed.</summary>
+    public bool DispatchZoom(int x, int y, double factor, bool pinch)
+    {
+        var e = new ZoomEventArgs { X = x, Y = y, Factor = factor, IsPinch = pinch };
+        var c = Enabled(Hit(x, y));
+        e.Source = c;
+        for (; c != null && !e.Handled; c = c.Parent) c.OnZoomRequested(e);
+        if (e.Handled) UpdateLayout();
+        return e.Handled;
+    }
+
+    /// <summary>Shift, Alt and Ctrl of the event being handled (tests set it).</summary>
+    public KeyModifiers Held { get; set; }
+
+    /// <summary>The window has the keyboard, or lost it.</summary>
+    public void SetActive(bool on)
+    {
+        if (on == IsActive) return;
+        IsActive = on;
+        if (on) Activated?.Invoke(); else Deactivated?.Invoke();
     }
 
     /// <summary>Handle a packed pointer event (bz-abi pointer_event).</summary>
@@ -392,7 +516,7 @@ public sealed partial class Window : Control
     void DispatchPointer(int kind, int x, int y, bool left, bool touch)
     {
         _pointer = new Point(x, y);
-        var e = new PointerEventArgs { X = x, Y = y, LeftButton = left, IsTouch = touch, RightButton = _right, MiddleButton = _middle };
+        var e = new PointerEventArgs { X = x, Y = y, LeftButton = left, IsTouch = touch, RightButton = _right, MiddleButton = _middle, Modifiers = Held };
         switch (kind)
         {
             case 1: // move
@@ -400,7 +524,9 @@ public sealed partial class Window : Control
                 if (_captured != null)
                 {
                     if (Math.Abs(x - _pressPos.X) + Math.Abs(y - _pressPos.Y) > 4) _pressAt = 0;
-                    Bubble(_captured, e, 2);
+                    var held = _captured;
+                    Bubble(held, e, 2);
+                    Raise(held, e, Mouse.Move);
                     break;
                 }
                 var t = Enabled(Hit(x, y));
@@ -409,6 +535,7 @@ public sealed partial class Window : Control
                 _tipOwner = FindTipOwner(t);
                 _tipSince = Clock.Now;
                 Bubble(t, e, 2);
+                Raise(t, e, Mouse.Move);
                 break;
             }
             case 2: // down
@@ -433,7 +560,9 @@ public sealed partial class Window : Control
                 _holdFired = false;
                 for (var c = t; c != null; c = c.Parent)
                     if (c.Focusable && c.IsEffectivelyEnabled) { SetFocus(c, false); break; }
+                e.ClickCount = CountPress(PointerButton.Left, x, y, touch);
                 Bubble(t, e, 0);
+                Raise(t, e, Mouse.Down);
                 break;
             }
             case 3: // up
@@ -441,7 +570,13 @@ public sealed partial class Window : Control
                 var c = _captured;
                 _captured = null;
                 _pressAt = 0;
-                if (c != null && !_holdFired) Bubble(c, e, 1);
+                e.ClickCount = _clicks;
+                if (c != null && !_holdFired)
+                {
+                    Bubble(c, e, 1);
+                    Raise(c, e, Mouse.Up);
+                    if (IsInside(Hit(x, y), c)) Clicked(c, e);
+                }
                 SetHover(Enabled(Hit(x, y)));
                 break;
             }
@@ -463,7 +598,7 @@ public sealed partial class Window : Control
         _pointer = new Point(x, y);
         HideTip();
         if (button == PointerButton.Right) _right = down; else if (button == PointerButton.Middle) _middle = down;
-        var e = new PointerEventArgs { X = x, Y = y, Button = button, RightButton = _right, MiddleButton = _middle };
+        var e = new PointerEventArgs { X = x, Y = y, Button = button, RightButton = _right, MiddleButton = _middle, Modifiers = Held, ClickCount = _clicks };
         if (down)
         {
             var t = Enabled(Hit(x, y));
@@ -478,13 +613,17 @@ public sealed partial class Window : Control
             _otherCaptured = t;
             for (var c = t; c != null; c = c.Parent)
                 if (c.Focusable && c.IsEffectivelyEnabled) { SetFocus(c, false); break; }
+            e.ClickCount = CountPress(button, x, y, false);
             Bubble(t, e, 4);
+            Raise(t, e, Mouse.Down);
             return;
         }
         var held = _otherCaptured;
         if (!_right && !_middle) _otherCaptured = null;
         if (held == null) return;
         Bubble(held, e, 5);
+        Raise(held, e, Mouse.Up);
+        if (IsInside(Hit(x, y), held)) Clicked(held, e);
         // released where it was pressed: a click
         if (!e.Handled && button == PointerButton.Right && IsInside(Enabled(Hit(x, y)), held)) RequestContext(held, x, y);
     }
@@ -746,7 +885,11 @@ public sealed partial class Window : Control
                 int kind = (int)((ev >> 56) & 0xFF);
                 int x = (short)(ev & 0xFFFF), y = (short)((ev >> 16) & 0xFFFF);
                 bool left = ((ev >> 32) & 1) != 0;
+                if (kind == 5) Held = (KeyModifiers)((ev >> 32) & 7);
+                else if (kind <= 3 || kind == 14 || kind == 15) Held = (KeyModifiers)((ev >> 40) & 7);
                 if (kind == 5) DispatchWheel(x, y, (short)((ev >> 40) & 0xFFFF));
+                else if (kind == 16) DispatchScroll(x, y, (int)((ev >> 32) & 0xFFF) << 20 >> 20, (int)((ev >> 44) & 0xFFF) << 20 >> 20);
+                else if (kind == 17) SetActive(x != 0);
                 else if (kind == 6) Resize(x, y);
                 else if (kind == 7) DispatchRelative(x, y);
                 else if (kind == 8) RequestClose();

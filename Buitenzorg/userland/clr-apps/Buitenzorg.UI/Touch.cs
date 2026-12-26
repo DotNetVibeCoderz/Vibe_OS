@@ -211,8 +211,16 @@ public sealed partial class Window
         var c = Enabled(Hit(x, y));
         e.Source = c;
         for (; c != null && !e.Handled; c = c.Parent) c.OnGesture(e);
+        if (kind == GestureKind.Pinch)
+        {
+            // by how much since the last one
+            if (phase == GesturePhase.Begin) _pinched = 1000;
+            if (!e.Handled && parameter > 0 && parameter != _pinched) DispatchZoom(x, y, (double)parameter / _pinched, true);
+            if (parameter > 0) _pinched = parameter;
+        }
         UpdateLayout();
     }
+    int _pinched = 1000;
 
     static void Bubble(Control? c, TouchEventArgs e)
     {

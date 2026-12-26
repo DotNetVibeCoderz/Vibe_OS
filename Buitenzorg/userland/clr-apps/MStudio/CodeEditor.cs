@@ -628,6 +628,15 @@ public sealed class CodeEditor : Control
         if (k == Keys.CtrlC) { Copy(); e.Handled = true; return; }
         if (k == Keys.CtrlX) { Cut(); e.Handled = true; return; }
         if (k == Keys.CtrlV) { Paste(); e.Handled = true; return; }
+        // the older keys for the same
+        if (k == Keys.ShiftDelete && HasSelection) { Cut(); e.Handled = true; return; }
+        if (k == Keys.Insert)
+        {
+            if ((e.Modifiers & KeyModifiers.Ctrl) != 0) Copy();
+            else if ((e.Modifiers & KeyModifiers.Shift) != 0) Paste();
+            e.Handled = true;
+            return;
+        }
         // Shift + a navigation key extends the selection; a plain one drops it
         if (Keys.IsNavigation(k) && k != Keys.Delete && Keys.Unshift(k) != Keys.Delete)
         {
@@ -713,8 +722,38 @@ public sealed class CodeEditor : Control
         _aLine = _line;
         _aCol = _col;
         _dragging = true;
+        if ((e.ClickCount - 1) % 3 != 0)
+        {
+            // twice: the word; three times: the line
+            _dragging = false;
+            string text = _lines[_line];
+            int from = 0, to = text.Length;
+            if (e.ClickCount % 3 == 2)
+            {
+                bool Part(char ch) => char.IsLetterOrDigit(ch) || ch == '_';
+                from = to = Math.Min(_col, text.Length);
+                while (from > 0 && Part(text[from - 1])) from--;
+                while (to < text.Length && Part(text[to])) to++;
+            }
+            _aCol = from;
+            MoveTo(_line, to);
+        }
         e.Handled = true;
         base.OnPointerPressed(e);
+    }
+
+    /// <summary>The right button: cut, copy, paste.</summary>
+    protected override void OnContextRequested(PointerEventArgs e)
+    {
+        var menu = new MenuFlyout();
+        void Item(string name, string key, Action act) => menu.Add(new MenuItem(name, _ => { act(); InvalidateVisual(); }, key));
+        Item("Urungkan", "Ctrl+Z", () => Undo());
+        Item(HasSelection ? "Potong" : "Potong baris", "Ctrl+X", Cut);
+        Item(HasSelection ? "Salin" : "Salin baris", "Ctrl+C", Copy);
+        if (Buitenzorg.App.Clipboard.ContainsText) Item("Tempel", "Ctrl+V", Paste);
+        Item("Pilih semua", "Ctrl+A", SelectAll);
+        ContextFlyout = menu;
+        base.OnContextRequested(e);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)

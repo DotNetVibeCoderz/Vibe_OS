@@ -246,6 +246,14 @@ public sealed class DrawingContext
     /// <summary>Copy a 3D picture (Buitenzorg.Graphics3D) to (x, y) -- one kernel
     /// copy from the render context; only when wholly inside the clip. Off the
     /// device (the simulated rasterizer) the pixels are blitted instead.</summary>
+    /// <summary>A terminal as it is now, its top left corner at (x, y).</summary>
+    public void DrawTerminal(Buitenzorg.App.Terminal terminal, int x, int y)
+    {
+        Ops++;
+        if (_win == 0 || terminal.Id <= 0) return;
+        if (Native.WinDrawEx(_win, 15, x, y, terminal.Width, terminal.Height, 0, terminal.Id, 0, "") != 0) Refused++;
+    }
+
     public void Present3D(Buitenzorg.Graphics3D.Device3D device, int x, int y)
     {
         if (!_clip.Covers(new Rect(x, y, device.Width, device.Height))) return;

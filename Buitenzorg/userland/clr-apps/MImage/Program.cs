@@ -184,6 +184,20 @@ public sealed class PhotoView : Control
         ZoomBy(e.WheelDelta > 0 ? 1.25 : 0.8);
         e.Handled = true;
     }
+
+    /// <summary>Two fingers on a touch pad move a picture larger than the view.</summary>
+    protected override void OnScrollGesture(ScrollEventArgs e)
+    {
+        if (Zoom > 0) PanBy(-e.DeltaX / Zoom, -e.DeltaY / Zoom);
+        e.Handled = true;
+    }
+
+    /// <summary>Two fingers apart or together, on a touch pad or a screen.</summary>
+    protected override void OnZoomRequested(ZoomEventArgs e)
+    {
+        ZoomBy(e.Factor);
+        e.Handled = true;
+    }
 }
 
 /// <summary>A strip of thumbnails (one per picture, 72 x 54) under the photo: made

@@ -10,8 +10,13 @@ public class PointerEventArgs
     public int X { get; internal set; }
     public int Y { get; internal set; }
     public bool LeftButton { get; internal set; }
-    /// <summary>The button of a <see cref="Control.OtherButtonPressed"/> / released event.</summary>
+    /// <summary>The button that was pressed, released or clicked.</summary>
     public PointerButton Button { get; internal set; }
+    /// <summary>1 for a click, 2 for a double click, 3 for the one after it: presses of
+    /// one button close together in time and place (press, release and click events).</summary>
+    public int ClickCount { get; internal set; }
+    /// <summary>Shift, Alt and Ctrl as they were held.</summary>
+    public KeyModifiers Modifiers { get; internal set; }
     /// <summary>The right button is held (moves).</summary>
     public bool RightButton { get; internal set; }
     /// <summary>The wheel's button is held (moves).</summary>
@@ -26,9 +31,48 @@ public class PointerEventArgs
 
 public enum PointerButton { Left, Right, Middle }
 
+[Flags]
+public enum KeyModifiers { None = 0, Shift = 1, Alt = 2, Ctrl = 4 }
+
+/// <summary>Two fingers moved on a touch pad (<see cref="Control.ScrollGesture"/>).</summary>
+public sealed class ScrollEventArgs
+{
+    public int X { get; internal set; }
+    public int Y { get; internal set; }
+    /// <summary>How far the content moves, in pixels: right, down.</summary>
+    public int DeltaX { get; internal set; }
+    public int DeltaY { get; internal set; }
+    public bool Handled { get; set; }
+    public Control? Source { get; internal set; }
+}
+
+/// <summary>Larger or smaller (<see cref="Control.ZoomRequested"/>).</summary>
+public sealed class ZoomEventArgs
+{
+    /// <summary>The point that stays where it is.</summary>
+    public int X { get; internal set; }
+    public int Y { get; internal set; }
+    /// <summary>Times the size it has now: 1.1 = a tenth larger.</summary>
+    public double Factor { get; internal set; }
+    /// <summary>Fingers (a touch screen or a touch pad); false = Ctrl and the wheel.</summary>
+    public bool IsPinch { get; internal set; }
+    public bool Handled { get; set; }
+    public Control? Source { get; internal set; }
+}
+
+/// <summary>A control or a window has another size.</summary>
+public sealed class SizeChangedEventArgs
+{
+    public Size OldSize { get; internal set; }
+    public Size NewSize { get; internal set; }
+}
+
 public class KeyEventArgs
 {
     public char Key { get; internal set; }
+    /// <summary>Shift, Alt and Ctrl as they are held now.</summary>
+    public KeyModifiers Modifiers => _held ??= Keys.Held();
+    internal KeyModifiers? _held;
     public bool Handled { get; set; }
     public Control? Source { get; internal set; }
 }
@@ -490,8 +534,19 @@ public partial class Control : UIObject
         if (va == VerticalAlignment.Center) y += (inner.Height - h) / 2;
         else if (va == VerticalAlignment.Bottom) y += inner.Height - h;
         else if (va == VerticalAlignment.Stretch && h < inner.Height) y += (inner.Height - h) / 2;
+        var was = Bounds;
         Bounds = new Rect(x, y, w, h);
+        if (SizeChanged != null && (was.Width != w || was.Height != h)) _root?.NoteSize(this, new Size(was.Width, was.Height));
         ArrangeOverride(Bounds);
+    }
+
+    /// <summary>The control has another size than after the last layout. For a window: its
+    /// client area (its edge was dragged, it was maximized or restored, the device turned).</summary>
+    public event Action<Control, SizeChangedEventArgs>? SizeChanged;
+    internal void RaiseSizeChanged(Size old)
+    {
+        var now = new Size(Bounds.Width, Bounds.Height);
+        if (old.Width != now.Width || old.Height != now.Height) SizeChanged?.Invoke(this, new SizeChangedEventArgs { OldSize = old, NewSize = now });
     }
 
     /// <summary>Moves this subtree by (dx, dy) without arranging it again: when
@@ -596,6 +651,46 @@ public partial class Control : UIObject
     protected internal virtual void OnPointerReleased(PointerEventArgs e) => PointerReleased?.Invoke(this, e);
     protected internal virtual void OnPointerMoved(PointerEventArgs e) => PointerMoved?.Invoke(this, e);
     protected internal virtual void OnPointerWheelChanged(PointerEventArgs e) => PointerWheelChanged?.Invoke(this, e);
+
+    // ---- the mouse, whichever button (e.Button), as other toolkits have it. They come
+    // after the Pointer events above, also when a control handled those, and bubble
+    // to the window until somebody handles them.
+
+    /// <summary>A button of the mouse went down (or a finger).</summary>
+    public event Action<Control, PointerEventArgs>? MouseDown;
+    /// <summary>It went up again; sent to the control it went down over.</summary>
+    public event Action<Control, PointerEventArgs>? MouseUp;
+    public event Action<Control, PointerEventArgs>? MouseMove;
+    /// <summary>The wheel turned (<see cref="PointerEventArgs.WheelDelta"/>).</summary>
+    public event Action<Control, PointerEventArgs>? MouseWheel;
+    /// <summary>Pressed and released over the same control, any button
+    /// (<see cref="PointerEventArgs.Button"/>, <see cref="PointerEventArgs.ClickCount"/>).</summary>
+    public event Action<Control, PointerEventArgs>? MouseClick;
+    /// <summary>The second click of two close together.</summary>
+    public event Action<Control, PointerEventArgs>? MouseDoubleClick;
+    /// <summary>A left click or a short touch that stayed in place.</summary>
+    public event Action<Control, PointerEventArgs>? Tapped;
+    public event Action<Control, PointerEventArgs>? DoubleTapped;
+    /// <summary>A right click, or a touch held for a while.</summary>
+    public event Action<Control, PointerEventArgs>? RightTapped;
+    /// <summary>Two fingers on a touch pad moved the content by pixels. Unhandled, it
+    /// becomes notches of the wheel.</summary>
+    public event Action<Control, ScrollEventArgs>? ScrollGesture;
+    /// <summary>Ctrl and the wheel, or two fingers moving apart or together.</summary>
+    public event Action<Control, ZoomEventArgs>? ZoomRequested;
+
+    protected internal virtual void OnMouseDown(PointerEventArgs e) => MouseDown?.Invoke(this, e);
+    protected internal virtual void OnMouseUp(PointerEventArgs e) => MouseUp?.Invoke(this, e);
+    protected internal virtual void OnMouseMove(PointerEventArgs e) => MouseMove?.Invoke(this, e);
+    protected internal virtual void OnMouseWheel(PointerEventArgs e) => MouseWheel?.Invoke(this, e);
+    protected internal virtual void OnMouseClick(PointerEventArgs e) => MouseClick?.Invoke(this, e);
+    protected internal virtual void OnMouseDoubleClick(PointerEventArgs e) => MouseDoubleClick?.Invoke(this, e);
+    protected internal virtual void OnTapped(PointerEventArgs e) => Tapped?.Invoke(this, e);
+    protected internal virtual void OnDoubleTapped(PointerEventArgs e) => DoubleTapped?.Invoke(this, e);
+    protected internal virtual void OnRightTapped(PointerEventArgs e) => RightTapped?.Invoke(this, e);
+    protected internal virtual void OnScrollGesture(ScrollEventArgs e) => ScrollGesture?.Invoke(this, e);
+    protected internal virtual void OnZoomRequested(ZoomEventArgs e) => ZoomRequested?.Invoke(this, e);
+
     protected internal virtual void OnPointerEntered() => PointerEntered?.Invoke(this);
     protected internal virtual void OnPointerExited() => PointerExited?.Invoke(this);
     protected internal virtual void OnKeyDown(KeyEventArgs e) => KeyDown?.Invoke(this, e);

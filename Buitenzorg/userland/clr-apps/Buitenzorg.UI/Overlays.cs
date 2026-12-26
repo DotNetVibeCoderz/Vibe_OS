@@ -33,7 +33,14 @@ public abstract class FlyoutBase
         var w = target.Window;
         if (w == null || IsOpen) return;
         _popup = new Popup(CreatePresenter()) { PlacementTarget = placement == PlacementMode.Pointer ? null : target, Placement = placement, PointerPosition = pointer };
-        _popup.Closed += () => { _popup = null; Closed?.Invoke(); };
+        var had = w.FocusedControl;
+        _popup.Closed += () =>
+        {
+            _popup = null;
+            // the keyboard goes back to where it was before the menu
+            if (had != null && had.IsAttached && (w.FocusedControl == null || !w.FocusedControl.IsAttached)) had.Focus();
+            Closed?.Invoke();
+        };
         _popup.Open(w);
         Opened?.Invoke();
     }

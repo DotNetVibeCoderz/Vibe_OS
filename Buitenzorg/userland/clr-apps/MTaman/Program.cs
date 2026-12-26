@@ -317,6 +317,10 @@ public static class Taman
         Console.WriteLine(compared == 0 ? "ukur gambar: tidak ada GPU untuk SkiaSharp di mesin ini"
             : "ukur gambar: " + (compared - wrong) + " dari " + compared + " sama dengan CPU");
         SkiaGfx.AllowGpu = true;
+        // a surface the 3D device refuses goes on with the CPU and says nothing
+        if (compared > 0 && Buitenzorg.App.Shell.IsAvailable)
+            foreach (var line in Buitenzorg.App.Shell.Run("gfx3d").Lines)
+                if (line.Contains("draw,") || line.Contains("ditolak") || line.Contains("waktu:")) Console.WriteLine("ukur GPU: " + line.Trim());
     }
 
     /// <summary>More than this many pixels in a thousand differ: the picture is wrong

@@ -219,8 +219,22 @@ public static class GalleryApp
         return Page(Section("Daftar panjang", "100.000 baris dari dua tipe. Tiap tipe punya template sendiri; kontrol hanya ada untuk baris yang terlihat.", new StackPanel { Spacing = 8, Children = { l, picked } }));
     }
 
+    /// <summary>What the mouse, a touch pad or a finger sends.</summary>
+    static Control PointerPage(out PointerPad pad)
+    {
+        var p = new PointerPad();
+        var log = new TextBlock("Belum ada.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint");
+        p.Changed += () => log.Text = string.Join("\n", p.Log);
+        var g = new Grid { ColumnDefinitions = "*,190", ColumnSpacing = 14 };
+        g.Children.Add(p.Col(0));
+        g.Children.Add(log.Col(1));
+        pad = p;
+        return Page(Section("Penunjuk", "Klik dengan tombol mana pun, geser dengan dua jari atau roda mouse, cubit atau Ctrl + roda.", g));
+    }
+
     public sealed class Parts
     {
+        public PointerPad Pad = null!;
         public ListBox Long = null!;
         public TextBlock LongCount = null!;
         public Window Window = null!;
@@ -250,6 +264,7 @@ public static class GalleryApp
             ("Tata letak", IconKind.Grid, Layout()),
             ("Lapisan", IconKind.Info, Overlays(w, notes)),
             ("Daftar panjang", IconKind.Menu, LongList(out parts.Long, out parts.LongCount)),
+            ("Penunjuk", IconKind.Play, PointerPage(out parts.Pad)),
         };
         var host = new Border();
         var nav = new ListBox { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(6) };
@@ -302,6 +317,119 @@ public static class GalleryApp
         foreach (var d in l.Descendants())
             if (d is ListBoxItem i && i.Bounds.Y <= v.Y && i.Bounds.Bottom > v.Y) return i.DataContext?.ToString() ?? "";
         return "-";
+    }
+
+    /// <summary>The mouse, a touch pad and the clipboard, on a window of its own.</summary>
+    static void MouseTest(Checks c)
+    {
+        var w = new Window("Uji", 400, 300, headless: true);
+        var box = new TextBox { Text = "satu dua tiga", Width = 200 };
+        var ok = new Button("Tekan") { Width = 100 };
+        var stack = new StackPanel { Spacing = 10 };
+        stack.Children.Add(box);
+        stack.Children.Add(ok);
+        w.Content = stack;
+        w.UpdateLayout();
+        var log = new List<string>();
+        w.MouseDown += (_, e) => log.Add("down " + e.Button);
+        w.MouseUp += (_, e) => log.Add("up " + e.Button);
+        w.MouseClick += (_, e) => log.Add("click " + e.Button + e.ClickCount + (ReferenceEquals(e.Source, ok) || e.Source?.FindAncestor<Button>() == ok ? " tombol" : ""));
+        w.MouseDoubleClick += (_, e) => log.Add("double");
+        w.Tapped += (_, e) => log.Add("tap");
+        w.RightTapped += (_, e) => log.Add("rtap");
+        int moves = 0;
+        w.MouseMove += (_, e) => moves++;
+        w.SimulateClick(ok);
+        c.Equal("down Left,up Left,click Left1 tombol,tap", string.Join(",", log), "a click on a button, as the window sees it");
+        log.Clear();
+        w.SimulateClick(ok);
+        c.That(log.Contains("click Left2 tombol") && log.Contains("double"), "the second click is a double click: " + string.Join(",", log));
+        log.Clear();
+        w.SimulateRightClick(ok);
+        c.Equal("down Right,up Right,click Right1 tombol,rtap", string.Join(",", log), "the right button tells itself apart");
+        log.Clear();
+        w.DispatchButton(PointerButton.Middle, true, 390, 290);
+        w.DispatchButton(PointerButton.Middle, false, 390, 290);
+        c.That(log.Contains("click Middle1") && moves > 0, "so does the middle one, beside every control");
+        log.Clear();
+        // pressed here, released there: no click
+        w.SimulatePointer(2, ok.Bounds.Center.X, ok.Bounds.Center.Y);
+        w.SimulatePointer(3, 395, 295);
+        c.That(!log.Exists(l => l.StartsWith("click")), "released elsewhere is not a click");
+
+        // sizes: the window's own and a control's
+        SizeChangedEventArgs? whole = null;
+        int part = 0;
+        w.SizeChanged += (_, e) => whole = e;
+        stack.SizeChanged += (_, e) => part = e.NewSize.Width;
+        w.Resize(500, 320);
+        c.That(whole != null && whole.OldSize.Width == 400 && whole.NewSize.Width == 500 && part == 500, "a resize says from what to what");
+
+        // zoom: Ctrl and the wheel, and two fingers; otherwise the wheel is a wheel
+        double zoom = 1;
+        int wheel = 0;
+        w.MouseWheel += (_, e) => wheel += e.WheelDelta;
+        w.DispatchWheel(10, 200, 1);
+        w.ZoomRequested += (_, e) => { zoom *= e.Factor; e.Handled = true; };
+        w.Held = KeyModifiers.Ctrl;
+        w.DispatchWheel(10, 200, 2);
+        w.Held = KeyModifiers.None;
+        c.That(wheel == 1 && Math.Abs(zoom - 1.21) < 0.001, "Ctrl and the wheel zoom, " + zoom.ToString("0.000"));
+        zoom = 1;
+        w.DispatchGesture(GestureKind.Pinch, GesturePhase.Begin, 1000, 10, 200);
+        w.DispatchGesture(GestureKind.Pinch, GesturePhase.Update, 1500, 10, 200);
+        w.DispatchGesture(GestureKind.Pinch, GesturePhase.End, 2000, 10, 200);
+        c.That(Math.Abs(zoom - 2) < 0.001, "two fingers apart: twice as large");
+        // two fingers on a touch pad: pixels for who wants them, else notches
+        w.DispatchScroll(10, 200, 0, 30);
+        w.DispatchScroll(10, 200, 0, 30);
+        c.That(wheel == 2, "60 pixels are one notch");
+        bool here = true;
+        w.Deactivated += () => here = false;
+        w.SetActive(false);
+        c.That(!here && !w.IsActive, "the window knows that it lost the keyboard");
+
+        // the clipboard: every way to it
+        string before = Buitenzorg.App.Clipboard.GetText();
+        w.SimulateClickAt(box.Bounds.X + 60, box.Bounds.Center.Y);
+        w.SimulateClickAt(box.Bounds.X + 60, box.Bounds.Center.Y);
+        c.Equal("dua", box.SelectedText, "a double click selects the word");
+        w.SimulateRightClick(box);
+        var names = new List<string>();
+        foreach (var d in w.Popups[0].Child.Descendants()) if (d is MenuItem m) names.Add(m.Header);
+        c.Equal("Urungkan,Potong,Salin,Tempel,Pilih semua", string.Join(",", names), "the text box's menu");
+        w.SimulateClick(w.Popups[0].Child.Descendants().First(d => d is MenuItem m && m.Header == "Potong"));
+        c.That(box.Text == "satu  tiga" && Buitenzorg.App.Clipboard.GetText() == "dua", "cut with the mouse");
+        w.SimulateKeys(Keys.End.ToString());
+        Keys.Simulated = KeyModifiers.Shift;
+        w.SimulateKeys(Keys.Insert.ToString());
+        Keys.Simulated = null;
+        c.Equal("satu  tigadua", box.Text, "Shift+Insert pastes");
+        w.SimulateKeys(Keys.CtrlZ.ToString() + Keys.CtrlZ);
+        c.Equal("satu dua tiga", box.Text, "Ctrl+Z twice");
+        w.SimulateKeys(Keys.CtrlY.ToString());
+        c.Equal("satu  tiga", box.Text, "Ctrl+Y");
+        Buitenzorg.App.Clipboard.SetText(before);
+    }
+
+    /// <summary>The page that shows what the pointer sends.</summary>
+    static void PointerTest(Checks c, Parts p)
+    {
+        var w = p.Window;
+        var pad = p.Pad;
+        p.Nav.SelectedIndex = 7;
+        w.UpdateLayout();
+        int x = pad.Bounds.Center.X, y = pad.Bounds.Center.Y;
+        w.SimulateRightClick(pad);
+        c.That(pad.Log.Contains("MouseDown kanan  klik ke-1") && pad.Log.Contains("RightTapped"), "the pad logs a right click: " + string.Join(", ", pad.Log));
+        w.DispatchScroll(x, y, 12, -40);
+        c.That(pad.Left == 12 && pad.Top == -40 && pad.Log[0] == "ScrollGesture 12, -40", "two fingers move the bed");
+        w.DispatchZoom(x, y, 2, true);
+        c.That(pad.Zoom == 2 && Math.Abs((x - pad.Bounds.X - pad.Left) / 2 - (x - pad.Bounds.X - 12)) < 0.01, "a pinch doubles it about the pointer");
+        w.DispatchWheel(x, y, -1);
+        c.That(pad.Log[0] == "MouseWheel -1", "the wheel");
+        w.RenderFrame();
+        p.Nav.SelectedIndex = 0;
     }
 
     /// <summary>Virtual rows, templates by type, and a menu on the row that was clicked.</summary>
@@ -396,6 +524,7 @@ public static class GalleryApp
             totalOps += w.LastFrameOps;
             c.That(w.LastFrameOps > 25, "page " + i + " drew " + w.LastFrameOps + " ops");
         }
+        PointerTest(c, p);
         // Tombol: DropDownButton opens its menu flyout; Escape closes it
         p.Nav.SelectedIndex = 0;
         w.UpdateLayout();
@@ -463,6 +592,7 @@ public static class GalleryApp
         c.That(w.Popups.Count == 1, "a second one moved it, " + w.Popups.Count + " open");
         w.SimulateClickAt(w.ClientWidth - 10, w.ClientHeight - 10);
         c.That(w.Popups.Count == 0, "a left click outside closed it");
+        MouseTest(c);
         LongListTest(c, p);
         p.Nav.SelectedIndex = 5;
         w.UpdateLayout();

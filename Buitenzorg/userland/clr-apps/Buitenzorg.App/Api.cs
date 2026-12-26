@@ -23,6 +23,10 @@ internal static class Native
     [DllImport("buitenzorg")] internal static extern int ScreenWidth();
     [DllImport("buitenzorg")] internal static extern int ScreenHeight();
     [DllImport("buitenzorg")] internal static extern int IsInteractive();
+    [DllImport("buitenzorg")] internal static extern long TtyOp(long operationAndTerminal, long a, long b);
+    [DllImport("buitenzorg")] internal static extern long TtySend(long operationAndTerminal, string text);
+    [DllImport("buitenzorg")] internal static extern string TtyText(long terminal, int which);
+    [DllImport("buitenzorg")] internal static extern long TtyState(long terminal, int field);
     [DllImport("buitenzorg")] internal static extern int IdleInhibit(int on);
     [DllImport("buitenzorg")] internal static extern string ClipboardGet();
     [DllImport("buitenzorg")] internal static extern int ClipboardSet(string text);
@@ -579,6 +583,59 @@ public static class Files
     }
 
     /// <summary>Size, kind and last change; null if it does not exist.</summary>
+    /// <summary>Copies a file, or a folder with everything in it. What is there already
+    /// is not overwritten: false, and nothing changes. A copy that fails half way is
+    /// taken back.</summary>
+    public static bool Copy(string from, string to)
+    {
+        var what = GetInfo(from);
+        if (what == null || GetInfo(to) != null) return false;
+        if (!what.IsDirectory) return CopyFile(from, to);
+        if ((to.TrimEnd('/') + "/").StartsWith(from.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase)) return false;
+        var made = new List<string>();
+        var todo = new Queue<(string From, string To)>();
+        todo.Enqueue((from.TrimEnd('/'), to.TrimEnd('/')));
+        bool ok = true;
+        while (ok && todo.Count > 0)
+        {
+            var (f, t) = todo.Dequeue();
+            if (!(ok = CreateDirectory(t))) break;
+            made.Add(t);
+            foreach (var e in List(f))
+            {
+                if (e.IsDirectory) { todo.Enqueue((f + "/" + e.Name, t + "/" + e.Name)); continue; }
+                if (!(ok = CopyFile(f + "/" + e.Name, t + "/" + e.Name))) break;
+                made.Add(t + "/" + e.Name);
+            }
+        }
+        for (int i = made.Count - 1; !ok && i >= 0; i--) Delete(made[i]);
+        return ok;
+    }
+
+    static bool CopyFile(string from, string to)
+    {
+        long size = Size(from);
+        if (size <= 4 << 20)
+        {
+            var all = ReadAllBytes(from);
+            return all != null && WriteAllBytes(to, all);
+        }
+        try
+        {
+            // a piece at a time: a film does not fit into memory
+            using var source = System.IO.File.OpenRead(from);
+            var piece = new byte[1 << 20];
+            bool first = true;
+            for (int n; (n = source.Read(piece, 0, piece.Length)) > 0; first = false)
+            {
+                bool wrote = first ? WriteAllBytes(to, n == piece.Length ? piece : piece[..n]) : AppendAllBytes(to, piece, 0, n);
+                if (!wrote) { Delete(to); return false; }
+            }
+            return Size(to) == size;
+        }
+        catch (Exception) { Delete(to); return false; }
+    }
+
     public static FileInfoData? GetInfo(string path)
     {
         path = path.TrimEnd('/');

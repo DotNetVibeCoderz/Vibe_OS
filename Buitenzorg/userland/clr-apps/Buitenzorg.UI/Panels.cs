@@ -693,6 +693,19 @@ public sealed class ScrollViewer : ContentControl
         base.OnPointerWheelChanged(e);
     }
 
+    /// <summary>Two fingers on a touch pad: by the pixel, across too.</summary>
+    protected internal override void OnScrollGesture(ScrollEventArgs e)
+    {
+        base.OnScrollGesture(e);
+        if (e.Handled) return;
+        int y = VerticalOffset, x = HorizontalOffset;
+        if (CanScroll) VerticalOffset = y - e.DeltaY;
+        if (HorizontalScroll && Content is Control p)
+            HorizontalOffset = Math.Clamp(x - e.DeltaX, 0, Math.Max(0, p.DesiredSize.Width - (Bounds.Width - Bar - 2)));
+        if (HorizontalOffset != x) InvalidateMeasure();
+        if (VerticalOffset != y || HorizontalOffset != x) e.Handled = true;
+    }
+
     protected internal override void OnKeyDown(KeyEventArgs e)
     {
         int step = 40;

@@ -1,713 +1,425 @@
-// Konsol -- the standalone terminal app (Buitenzorg.UI): tabs, each with its
-// own working folder and history; scrollback; ANSI colours; copy (drag over
-// lines, Ctrl+C) and paste (Ctrl+V); two font sizes (F2); Tab completion of
-// file names; jobs started with `run` listed by `jobs`, stopped by `kill %N`.
+// Konsol -- a terminal window with tabs and a panel for how terminals look: 16
+// colour schemes and your own, the font's size, the cursor, a see-through
+// background. The terminals are the system's (docs/terminal.md), the same ones
+// the desktop's Terminal has, so full-screen programs, Spectre.Console menus,
+// pipes, jobs and Ctrl+C work here as they do there.
 //
-// Commands run in the system shell through SHELL_RUN, with the user's rights
-// (pipes, redirection, scripts, coreutils, `bz` -- everything the kernel's
-// Terminal has). Each line is sent as `cd "<tab folder>"; <line>; echo "@@ $?
-// $PWD"`, so every tab keeps its folder and `$?` although the shell state
-// behind SHELL_RUN is shared. A command runs on a background thread; it cannot
-// be interrupted (the shell runs it to the end) -- programs started with `run`
-// keep running on their own and are listed by `jobs`.
-//
-// `mkonsol --jalankan NAME` is how the Start menu opens an installed console
-// program: it runs in the first tab, what it prints appears as it comes.
+// `mkonsol --jalankan NAME [ARGS]` is how the Start menu opens an installed
+// console program: it runs in the first tab.
 
-using System.Text;
-using System.Threading;
 using Buitenzorg.App;
 using Buitenzorg.UI;
-using Files = Buitenzorg.App.Files;
 using Window = Buitenzorg.UI.Window;
 
 namespace MKonsol;
 
-public struct Run
+/// <summary>The tabs, the "+" and the button of the panel.</summary>
+public sealed class TabStrip : Control
 {
-    public string Text;
-    public int Color;
-    public Run(string text, int color) { Text = text; Color = color; }
-}
-
-public sealed class TLine
-{
-    public readonly List<Run> Runs = new List<Run>();
-    public string Plain
-    {
-        get { var sb = new StringBuilder(); foreach (var r in Runs) sb.Append(r.Text); return sb.ToString(); }
-    }
-}
-
-public sealed class Job
-{
-    public int Number;
-    public long Pid;
-    public string Command = "";
-}
-
-public sealed class Tab
-{
-    public string Cwd = "/disk";
-    public readonly List<TLine> Lines = new List<TLine>();
-    public readonly List<string> History = new List<string>();
-    public int HistoryAt = -1;
-    public string Input = "";
-    public int Caret;
-    public int Scroll; // lines scrolled back from the bottom
-    public bool Busy;
-    public int LastStatus;
-    public readonly List<Job> Jobs = new List<Job>();
-    public int NextJob = 1;
-    public string Title
-    {
-        get
-        {
-            string t = Cwd.TrimEnd('/');
-            int s = t.LastIndexOf('/');
-            return s >= 0 && s + 1 < t.Length ? t.Substring(s + 1) : t.Length == 0 ? "/" : t;
-        }
-    }
-}
-
-public sealed class KonsolView : Control
-{
-    /// <summary>Typed text: the on-screen keyboard shows while this has the focus.</summary>
-    public override InputScope TextInputScope => InputScope.Text;
-
-    public const int Background = 0x161B18, Foreground = 0xD8E2DA, PromptColor = 0x7CC4A4, ErrorColor = 0xE5735F, StripColor = 0x222A25;
-    /// <summary>ANSI SGR 30..37 and 90..97 (the kernel Terminal's palette).</summary>
-    public static readonly int[] Ansi =
-    {
-        0x555E58, 0xE5735F, 0x8BC97A, 0xE9C46A, 0x6FA8DC, 0xC792EA, 0x6CC4C4, 0xD8E2DA,
-        0x7A847E, 0xFF8A75, 0xA9E59A, 0xFFDB7F, 0x8FC2F2, 0xDDB2F7, 0x8FE0E0, 0xFFFFFF,
-    };
-    public const int StripH = 28;
-
     readonly KonsolApp _app;
-    public int Style; // 0 = 16 px, 2 = 24 px (F2)
-    int _selA = -1, _selB = -1;
-    bool _dragging;
-    long _lastKey;
-    bool _caretOn = true;
-    DispatcherTimer? _blink;
+    public const int H = 36;
+    int _hover = -1;
+    public TabStrip(KonsolApp app) { _app = app; Height = H; }
 
-    public KonsolView(KonsolApp app) { _app = app; Focusable = true; AcceptsTab = true; }
+    protected override Size MeasureOverride(Size a) => new(a.Width, H);
 
-    int Gw => Fonts.GlyphWidth(Style);
-    int Lh => Fonts.LineHeight(Style) + 2;
-    Tab T => _app.Current;
+    int TabWidth => Math.Clamp((Bounds.Width - 100) / Math.Max(1, _app.Tabs.Count), 60, 210);
+    /// <summary>The rectangle of tab <paramref name="i"/>; one past the last = the "+".</summary>
+    public Rect TabRect(int i) => new(Bounds.X + 8 + i * TabWidth, Bounds.Y + 6, i < _app.Tabs.Count ? TabWidth - 4 : 28, H - 6);
+    public Rect PanelButton => new(Bounds.Right - 40, Bounds.Y + 6, 30, H - 10);
+    Rect CloseRect(int i) { var r = TabRect(i); return new(r.Right - 24, r.Y + 6, 18, 18); }
 
-    protected override Size MeasureOverride(Size a) => new Size(Math.Min(a.Width, 640), Math.Min(a.Height, 400));
-
-    public int VisibleLines => Math.Max(1, (Bounds.Height - StripH - 8) / Lh);
-
-    /// <summary>Text with ANSI SGR colour codes as coloured runs.</summary>
-    public static List<Run> ParseAnsi(string s)
+    /// <summary>A tab, the count for "+", -2 for the panel, -1 for nothing; closing asks for the ×.</summary>
+    int At(int x, int y, out bool close)
     {
-        var runs = new List<Run>();
-        int color = Foreground;
-        var cur = new StringBuilder();
-        for (int i = 0; i < s.Length; i++)
-        {
-            char ch = s[i];
-            if (ch == (char)27 && i + 1 < s.Length && s[i + 1] == '[')
+        close = false;
+        if (PanelButton.Contains(x, y)) return -2;
+        for (int i = 0; i <= _app.Tabs.Count; i++)
+            if (TabRect(i).Contains(x, y))
             {
-                int end = i + 2;
-                while (end < s.Length && (char.IsDigit(s[end]) || s[end] == ';')) end++;
-                if (end < s.Length && s[end] == 'm')
-                {
-                    if (cur.Length > 0) { runs.Add(new Run(cur.ToString(), color)); cur.Clear(); }
-                    foreach (var p in s.Substring(i + 2, end - i - 2).Split(';'))
-                    {
-                        int.TryParse(p, out int n);
-                        if (n == 0 || n == 39) color = Foreground;
-                        else if (n >= 30 && n <= 37) color = Ansi[n - 30];
-                        else if (n >= 90 && n <= 97) color = Ansi[n - 90 + 8];
-                    }
-                }
-                i = end;
-                continue;
+                close = i < _app.Tabs.Count && TabWidth >= 100 && CloseRect(i).Contains(x, y);
+                return i;
             }
-            if (ch == '\t') { cur.Append("    "); continue; }
-            if (ch == '\r') continue;
-            cur.Append(ch);
-        }
-        if (cur.Length > 0 || runs.Count == 0) runs.Add(new Run(cur.ToString(), color));
-        return runs;
-    }
-
-    // ---- input ----------------------------------------------------------------------
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        _lastKey = Clock.Now;
-        _caretOn = true;
-        _blink?.Start();
-        if (_app.Key(e.Key)) { e.Handled = true; InvalidateVisual(); return; }
-        base.OnKeyDown(e);
-    }
-
-    /// <summary>The content line under a y coordinate (Lines index; Lines.Count = the prompt).</summary>
-    int LineAt(int y)
-    {
-        int total = T.Lines.Count + 1;
-        int first = Math.Max(0, total - VisibleLines - T.Scroll);
-        return Math.Max(0, Math.Min(total - 1, first + (y - Bounds.Y - StripH - 4) / Lh));
+        return -1;
     }
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
-        Focus();
-        var r = Bounds;
-        if (e.Y < r.Y + StripH)
-        {
-            // the tab strip: a tab, or "+"
-            int x = r.X + 6;
-            for (int i = 0; i < _app.Tabs.Count; i++)
-            {
-                int w = TabWidth(i);
-                if (e.X >= x && e.X < x + w) { _app.Select(i); e.Handled = true; InvalidateVisual(); return; }
-                x += w + 4;
-            }
-            if (e.X >= x && e.X < x + 24) { _app.NewTab(); e.Handled = true; InvalidateVisual(); }
-            return;
-        }
-        _selA = _selB = LineAt(e.Y);
-        _dragging = true;
+        int i = At(e.X, e.Y, out bool close);
+        if (i == -2) _app.TogglePanel();
+        else if (i == _app.Tabs.Count) _app.NewTab();
+        else if (close) _app.CloseTab(i);
+        else if (i >= 0) _app.Select(i);
+        _app.View.Focus();
         e.Handled = true;
         InvalidateVisual();
-        base.OnPointerPressed(e);
+    }
+
+    protected override void OnOtherButtonPressed(PointerEventArgs e)
+    {
+        // the middle button closes a tab, as everywhere
+        int i = At(e.X, e.Y, out _);
+        if (e.Button == PointerButton.Middle && i >= 0 && i < _app.Tabs.Count) _app.CloseTab(i);
+        e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (_dragging && e.LeftButton)
-        {
-            int l = LineAt(e.Y);
-            if (l != _selB) { _selB = l; InvalidateVisual(); }
-            e.Handled = true;
-        }
+        int i = At(e.X, e.Y, out _);
+        if (i != _hover) { _hover = i; InvalidateVisual(); }
         base.OnPointerMoved(e);
     }
+    protected override void OnPointerExited() { _hover = -1; InvalidateVisual(); base.OnPointerExited(); }
 
-    protected override void OnPointerReleased(PointerEventArgs e)
-    {
-        _dragging = false;
-        base.OnPointerReleased(e);
-    }
-
-    protected override void OnPointerWheelChanged(PointerEventArgs e)
-    {
-        _app.ScrollBy(e.WheelDelta * 3);
-        e.Handled = true;
-        InvalidateVisual();
-        base.OnPointerWheelChanged(e);
-    }
-
-    public bool HasSelection => _selA >= 0;
-
-    /// <summary>Select content lines a..b (tests; a drag does the same).</summary>
-    public void SelectLines(int a, int b) { _selA = a; _selB = b; InvalidateVisual(); }
-    public void ClearSelection() { _selA = _selB = -1; InvalidateVisual(); }
-
-    /// <summary>The selected lines' text (the prompt line counts as its text).</summary>
-    public string SelectedText()
-    {
-        if (_selA < 0) return "";
-        int a = Math.Min(_selA, _selB), b = Math.Max(_selA, _selB);
-        var sb = new StringBuilder();
-        for (int i = a; i <= b; i++)
-        {
-            if (sb.Length > 0) sb.Append('\n');
-            sb.Append(i < T.Lines.Count ? T.Lines[i].Plain : _app.PromptText() + T.Input);
-        }
-        return sb.ToString();
-    }
-
-    protected override void OnGotFocus()
-    {
-        base.OnGotFocus();
-        _blink ??= new DispatcherTimer(530);
-        _blink.Tick += Blink;
-        _blink.Start();
-        _lastKey = Clock.Now;
-    }
-
-    protected override void OnLostFocus()
-    {
-        base.OnLostFocus();
-        if (_blink != null) { _blink.Tick -= Blink; _blink.Stop(); }
-        InvalidateVisual();
-    }
-
-    // an idle caret stops blinking (each blink recomposes the desktop)
-    void Blink()
-    {
-        if (Clock.Now - _lastKey > 10000) { _caretOn = true; _blink?.Stop(); }
-        else _caretOn = !_caretOn;
-        InvalidateVisual();
-    }
-
-    // ---- drawing --------------------------------------------------------------------
-
-    int TabWidth(int i) => Math.Min(160, Fonts.Measure((i + 1) + ": " + _app.Tabs[i].Title, 0) + 20);
+    /// <summary>A disc about (x, y).</summary>
+    internal static void Dot(DrawingContext dc, int x, int y, int r, int color) => dc.Ellipse(new Rect(x - r, y - r, 2 * r + 1, 2 * r + 1), color, true);
 
     public override void Render(DrawingContext dc)
     {
         var r = Bounds;
-        dc.FillRect(r, Background);
-        // tab strip
-        dc.FillRect(new Rect(r.X, r.Y, r.Width, StripH), StripColor);
-        int x = r.X + 6;
+        dc.FillRect(r, Theme.SurfaceLo);
         for (int i = 0; i < _app.Tabs.Count; i++)
         {
-            int w = TabWidth(i);
-            bool cur = i == _app.CurrentIndex;
-            dc.FillRoundRect(new Rect(x, r.Y + 4, w, StripH - 6), 6, cur ? 0x2F3A33 : StripColor);
-            string label = (i + 1) + ": " + _app.Tabs[i].Title + (_app.Tabs[i].Busy ? " *" : "");
-            dc.Text(x + 10, r.Y + 8, label, cur ? Foreground : 0x8A968E, 0);
-            x += w + 4;
-        }
-        dc.Text(x + 6, r.Y + 8, "+", 0x8A968E, 1);
-        // lines + prompt, bottom-aligned
-        int gw = Gw, lh = Lh;
-        int total = T.Lines.Count + 1;
-        int vis = VisibleLines;
-        int first = Math.Max(0, total - vis - T.Scroll);
-        int y = r.Y + StripH + 4;
-        int a = Math.Min(_selA, _selB), b = Math.Max(_selA, _selB);
-        dc.PushClip(new Rect(r.X, r.Y + StripH, r.Width, r.Height - StripH));
-        for (int i = first; i < total && i < first + vis; i++, y += lh)
-        {
-            if (_selA >= 0 && i >= a && i <= b) dc.FillRect(new Rect(r.X + 2, y - 1, r.Width - 4, lh), 0x33463A);
-            int cx = r.X + 8;
-            if (i < T.Lines.Count)
+            var t = TabRect(i);
+            bool front = i == _app.CurrentIndex;
+            if (front || i == _hover)
             {
-                foreach (var run in T.Lines[i].Runs)
-                {
-                    if (run.Text.Length > 0) dc.MonoText(cx, y, run.Text, run.Color, Style);
-                    cx += run.Text.Length * gw;
-                }
+                int back = front ? _app.Background : Theme.Surface;
+                dc.FillRoundRect(t, 8, back);
+                if (front) dc.FillRect(new Rect(t.X, t.Bottom - 8, t.Width, 8), back);
             }
-            else
+            var tab = _app.Tabs[i];
+            int x = t.X + 12;
+            if (tab.Busy) { Dot(dc, x + 3, t.Y + 15, 3, Theme.Accent); x += 14; }
+            bool cross = TabWidth >= 100;
+            int color = front ? _app.TextColor : Theme.TextFaint;
+            dc.PushClip(new Rect(t.X, t.Y, t.Width - (cross ? 28 : 6), t.Height));
+            dc.Text(x, t.Y + 7, tab.Title, color);
+            dc.PopClip();
+            if (cross && (front || i == _hover))
             {
-                string p = _app.PromptText();
-                dc.MonoText(cx, y, p, PromptColor, Style);
-                cx += p.Length * gw;
-                if (T.Busy) dc.MonoText(cx, y, "(berjalan ...)", 0x8A968E, Style);
-                else
-                {
-                    dc.MonoText(cx, y, T.Input, Foreground, Style);
-                    if (IsFocused && _caretOn) dc.FillRect(new Rect(cx + T.Caret * gw, y, 2, lh - 2), PromptColor);
-                }
+                var c = CloseRect(i);
+                dc.Line(c.X + 5, c.Y + 5, c.X + 12, c.Y + 12, color);
+                dc.Line(c.X + 12, c.Y + 5, c.X + 5, c.Y + 12, color);
             }
         }
-        dc.PopClip();
-        if (T.Scroll > 0)
-            dc.Text(r.X + r.Width - 8 - Fonts.Measure("-- " + T.Scroll + " baris di bawah --", 0), r.Y + r.Height - 20, "-- " + T.Scroll + " baris di bawah --", 0x8A968E, 0);
+        var plus = TabRect(_app.Tabs.Count);
+        if (_hover == _app.Tabs.Count) dc.FillRoundRect(plus, 6, Theme.Surface);
+        int cx = plus.X + plus.Width / 2, cy = plus.Y + 15;
+        dc.Line(cx - 5, cy, cx + 5, cy, Theme.Text);
+        dc.Line(cx, cy - 5, cx, cy + 5, Theme.Text);
+        var p = PanelButton;
+        if (_hover == -2 || _app.IsPanelOpen) dc.FillRoundRect(p, 6, Theme.Surface);
+        // the schemes: three discs of the present one
+        for (int k = 0; k < 3; k++) Dot(dc, p.X + 8 + k * 7, p.Y + 13, 4, _app.Sample(k));
     }
+}
+
+/// <summary>One scheme in the list: its colours are its picture.</summary>
+public sealed class SchemeRow : Control
+{
+    readonly TerminalScheme _s;
+    readonly Action _pick;
+    public bool Chosen { get; set; }
+    public string SchemeName => _s.Name;
+    bool _over;
+    public SchemeRow(TerminalScheme s, Action pick) { _s = s; _pick = pick; Height = 40; Focusable = true; Margin = new Thickness(0, 0, 0, 6); }
+    protected override Size MeasureOverride(Size a) => new(a.Width, 40);
+    protected override void OnPointerPressed(PointerEventArgs e) { _pick(); e.Handled = true; }
+    protected override void OnPointerEntered() { _over = true; InvalidateVisual(); base.OnPointerEntered(); }
+    protected override void OnPointerExited() { _over = false; InvalidateVisual(); base.OnPointerExited(); }
+    protected override void OnKeyDown(KeyEventArgs e) { if (e.Key is Keys.Enter or Keys.Space) { _pick(); e.Handled = true; } base.OnKeyDown(e); }
+    public override void Render(DrawingContext dc)
+    {
+        var r = Bounds;
+        dc.FillRoundRect(r, 7, Chosen || IsFocused ? Theme.Accent : _over ? Theme.TextFaint : Theme.Stroke);
+        dc.FillRoundRect(new Rect(r.X + (Chosen ? 2 : 1), r.Y + (Chosen ? 2 : 1), r.Width - (Chosen ? 4 : 2), r.Height - (Chosen ? 4 : 2)), 6, _s.Background);
+        dc.PushClip(new Rect(r.X, r.Y, r.Width - 96, r.Height));
+        dc.Text(r.X + 12, r.Y + 12, _s.Name, _s.Text);
+        dc.PopClip();
+        int[] show = { 1, 3, 2, 6, 4, 5 };
+        for (int i = 0; i < show.Length; i++) TabStrip.Dot(dc, r.Right - 86 + i * 14, r.Y + 20, 5, _s.Colors[show[i]]);
+    }
+}
+
+public sealed class Tab
+{
+    public Terminal Terminal { get; }
+    public string Title = "";
+    public bool Busy;
+    public Tab(Terminal t) { Terminal = t; }
 }
 
 public sealed class KonsolApp
 {
-    public const int MaxLines = 2000;
     public Window W { get; }
-    public KonsolView View { get; }
-    public readonly List<Tab> Tabs = new List<Tab>();
+    public TerminalView View { get; } = new();
+    public List<Tab> Tabs { get; } = new();
     public int CurrentIndex { get; private set; }
     public Tab Current => Tabs[CurrentIndex];
-    /// <summary>Tests: run commands on the calling thread.</summary>
-    public bool Synchronous;
-    /// <summary>What runs a command line (the system shell; tests replace it).</summary>
-    public Func<string, ShellResult> Runner = Shell.Run;
-    readonly List<string> _sharedHistory = new List<string>();
+    public TabStrip Strip { get; }
+    public Border Panel { get; }
+    public bool IsPanelOpen => Panel.IsVisible;
+    TerminalStyle _style = new();
+    TerminalScheme? _scheme;
+    readonly StackPanel _schemes = new();
+    public List<SchemeRow> Rows { get; } = new();
+    readonly TextBlock _said = new("") { TextWrapping = TextWrapping.Wrap };
+    readonly DispatcherTimer _titles = new(400);
+    bool _filling;
+
+    public int Background => _scheme?.Background ?? Theme.Surface;
+    public int TextColor => _scheme?.Text ?? Theme.Text;
+    public int Sample(int k) => _scheme == null ? Theme.Accent : _scheme.Colors[k == 0 ? 1 : k == 1 ? 3 : 2];
 
     public KonsolApp(bool headless)
     {
-        W = new Window("Konsol", 760, 460, headless);
-        View = new KonsolView(this);
-        W.Content = View;
-        W.UnhandledKey += e => { if (Key(e.Key)) { e.Handled = true; View.InvalidateVisual(); } };
-        // the kernel Terminal's history as a start
-        foreach (var l in Files.ReadAllText("/disk/HISTORY.TXT").Split('\n'))
-            if (l.Trim().Length > 0) _sharedHistory.Add(l.Trim());
-        NewTab();
+        W = new Window("Konsol", 860, 520, headless);
+        Strip = new TabStrip(this);
+        Panel = new Border { Width = 270, IsVisible = false, Background = Theme.Surface, Padding = new Thickness(16, 12) };
+        var middle = new Grid { ColumnDefinitions = "*,Auto" };
+        middle.Children.Add(View.Col(0));
+        middle.Children.Add(Panel.Col(1));
+        var all = new Grid { RowDefinitions = "36,*" };
+        all.Children.Add(Strip.Row(0));
+        all.Children.Add(middle.Row(1));
+        W.Content = all;
+        W.UnhandledKey += e => { if (Shortcut(e.Key, e.Modifiers)) e.Handled = true; };
+        View.KeyFilter = Shortcut;
+        View.Changed += _ => Look();
+        _titles.Tick += Look;
+        ReadStyle();
         Application.Current?.Apply(W);
         W.UpdateLayout();
+        NewTab();
+        _titles.Start();
         View.Focus();
     }
 
+    // ---- tabs -------------------------------------------------------------------------
+
     public void NewTab()
     {
-        var t = new Tab();
-        t.History.AddRange(_sharedHistory);
-        if (Tabs.Count > 0) t.Cwd = Current.Cwd;
-        Tabs.Add(t);
-        CurrentIndex = Tabs.Count - 1;
-        if (Tabs.Count == 1) Print("Konsol -- shell Buitenzorg. Ctrl+T tab baru, Ctrl+W tutup, Ctrl+N/P pindah tab, F2 ukuran huruf, 'jobs'.", 0x8A968E);
-    }
-
-    public void Select(int i) { if (i >= 0 && i < Tabs.Count) CurrentIndex = i; }
-
-    public void CloseTab()
-    {
-        if (Tabs.Count == 1) { Current.Lines.Clear(); return; }
-        Tabs.RemoveAt(CurrentIndex);
-        if (CurrentIndex >= Tabs.Count) CurrentIndex = Tabs.Count - 1;
-    }
-
-    public string PromptText() => Current.Cwd + " $ ";
-
-    public void ScrollBy(int lines)
-    {
-        int max = Math.Max(0, Current.Lines.Count + 1 - View.VisibleLines);
-        Current.Scroll = Math.Max(0, Math.Min(max, Current.Scroll + lines));
-    }
-
-    void Add(Tab t, TLine l)
-    {
-        t.Lines.Add(l);
-        if (t.Lines.Count > MaxLines) t.Lines.RemoveRange(0, t.Lines.Count - MaxLines);
-    }
-
-    public void Print(string text, int color = -1)
-    {
-        foreach (var l in text.Split('\n'))
+        var b = View.Bounds;
+        var t = Terminal.Open(Math.Max(b.Width, 200), Math.Max(b.Height, 100));
+        if (t == null)
         {
-            var line = new TLine();
-            if (color >= 0) line.Runs.Add(new Run(l, color));
-            else line.Runs.AddRange(KonsolView.ParseAnsi(l));
-            Add(Current, line);
-        }
-    }
-
-    /// <summary>A key for the terminal; false = not ours.</summary>
-    public bool Key(char k)
-    {
-        var t = Current;
-        switch (k)
-        {
-            case (char)20: NewTab(); return true;                       // Ctrl+T
-            case (char)23: CloseTab(); return true;                     // Ctrl+W
-            case (char)14: Select((CurrentIndex + 1) % Tabs.Count); return true;               // Ctrl+N
-            case (char)16: Select((CurrentIndex + Tabs.Count - 1) % Tabs.Count); return true;  // Ctrl+P
-            case (char)12: t.Lines.Clear(); t.Scroll = 0; return true;  // Ctrl+L
-            case Keys.F2: View.Style = View.Style == 0 ? 2 : 0; return true;
-            case Keys.PageUp: ScrollBy(View.VisibleLines - 1); return true;
-            case Keys.PageDown: ScrollBy(-(View.VisibleLines - 1)); return true;
-        }
-        if (k == Keys.CtrlC)
-        {
-            if (View.HasSelection) { Clipboard.SetText(View.SelectedText()); View.ClearSelection(); }
-            else if (!t.Busy) { Print(PromptText() + t.Input + "^C", 0x8A968E); t.Input = ""; t.Caret = 0; }
-            return true;
-        }
-        if (t.Busy) return k != Keys.Tab; // typed while a command runs: dropped
-        if (k == Keys.CtrlV)
-        {
-            string p = Clipboard.GetText().Replace("\r", "").Replace("\n", "; ").TrimEnd(' ', ';');
-            t.Input = t.Input.Insert(t.Caret, p);
-            t.Caret += p.Length;
-            return true;
-        }
-        t.Scroll = 0;
-        View.ClearSelection();
-        switch (k)
-        {
-            case Keys.Enter: Submit(); return true;
-            case Keys.Backspace: case Keys.Rubout:
-                if (t.Caret > 0) { t.Input = t.Input.Remove(t.Caret - 1, 1); t.Caret--; }
-                return true;
-            case Keys.Delete: if (t.Caret < t.Input.Length) t.Input = t.Input.Remove(t.Caret, 1); return true;
-            case Keys.Left: if (t.Caret > 0) t.Caret--; return true;
-            case Keys.Right: if (t.Caret < t.Input.Length) t.Caret++; return true;
-            case Keys.Home: case Keys.CtrlA: t.Caret = 0; return true;
-            case Keys.End: case (char)5: t.Caret = t.Input.Length; return true;
-            case (char)21: t.Input = t.Input.Substring(t.Caret); t.Caret = 0; return true; // Ctrl+U
-            case Keys.Up: History(-1); return true;
-            case Keys.Down: History(1); return true;
-            case Keys.Tab: Complete(); return true;
-        }
-        if (Keys.IsPrintable(k))
-        {
-            t.Input = t.Input.Insert(t.Caret, k.ToString());
-            t.Caret++;
-            return true;
-        }
-        return false;
-    }
-
-    void History(int d)
-    {
-        var t = Current;
-        if (t.History.Count == 0) return;
-        int at = t.HistoryAt < 0 ? t.History.Count : t.HistoryAt;
-        at = Math.Max(0, Math.Min(t.History.Count, at + d));
-        t.HistoryAt = at;
-        t.Input = at == t.History.Count ? "" : t.History[at];
-        t.Caret = t.Input.Length;
-    }
-
-    /// <summary>Tab: complete the last word as a file name (in its folder, or the tab's).</summary>
-    void Complete()
-    {
-        var t = Current;
-        string before = t.Input.Substring(0, t.Caret);
-        int sp = before.LastIndexOf(' ') + 1;
-        string word = before.Substring(sp);
-        int slash = word.LastIndexOf('/');
-        string dir = slash >= 0 ? (word.StartsWith("/") ? (slash == 0 ? "/" : word.Substring(0, slash)) : t.Cwd + "/" + word.Substring(0, slash)) : t.Cwd;
-        string stem = word.Substring(slash + 1).ToUpperInvariant();
-        var hits = new List<string>();
-        try { foreach (var f in Files.List(dir)) if (f.Name.ToUpperInvariant().StartsWith(stem)) hits.Add(f.Name + (f.IsDirectory ? "/" : "")); }
-        catch (Exception) { }
-        if (hits.Count == 1)
-        {
-            string add = hits[0].Substring(stem.Length);
-            t.Input = t.Input.Insert(t.Caret, add);
-            t.Caret += add.Length;
-        }
-        else if (hits.Count > 1)
-        {
-            Print(PromptText() + t.Input, KonsolView.PromptColor);
-            Print(string.Join("  ", hits), 0x8A968E);
-        }
-    }
-
-    /// <summary>Run the input line (Enter).</summary>
-    public void Submit()
-    {
-        var t = Current;
-        string line = t.Input.Trim();
-        Print(PromptText() + t.Input, KonsolView.PromptColor);
-        t.Input = "";
-        t.Caret = 0;
-        t.HistoryAt = -1;
-        if (line.Length == 0) return;
-        if (t.History.Count == 0 || t.History[t.History.Count - 1] != line) t.History.Add(line);
-        if (Builtin(t, line)) return;
-        string wrapped = "cd \"" + t.Cwd + "\"; " + line + "; echo \"@@ $? $PWD\"";
-        t.Busy = true;
-        if (Synchronous) { Finish(t, Runner(wrapped), line); return; }
-        new Thread(() =>
-        {
-            ShellResult r;
-            try { r = Runner(wrapped); } catch (Exception e) { r = new ShellResult(false, "konsol: " + e.Message + "\n"); }
-            Dispatcher.Post(() => { Finish(t, r, line); View.InvalidateVisual(); });
-        }).Start();
-    }
-
-    /// <summary>Tests: what reads a program's output (`logs PID --since N`).</summary>
-    public Func<string, ShellResult> Log = Shell.Run;
-
-    /// <summary>Start an installed console program in this tab and show what it prints until it ends.</summary>
-    public void RunApp(string name)
-    {
-        var t = Current;
-        long pid;
-        try { pid = Programs.Start(name); }
-        catch (Exception)
-        {
-            // a package whose entry is a shell script: a line of the shell
-            t.Input = name;
-            Submit();
+            if (Tabs.Count == 0) W.Content = new TextBlock("Terminal tidak bisa dibuka (izin system).") { Margin = new Thickness(24) };
             return;
         }
-        Print(PromptText() + name, KonsolView.PromptColor);
-        t.Jobs.Add(new Job { Number = t.NextJob++, Pid = pid, Command = name });
-        t.Busy = true;
-        if (Synchronous) { Follow(t, pid, a => a()); return; }
-        new Thread(() => Follow(t, pid, a => Dispatcher.Post(() => { a(); View.InvalidateVisual(); }))) { IsBackground = true }.Start();
+        Tabs.Add(new Tab(t));
+        Select(Tabs.Count - 1);
     }
 
-    void Follow(Tab t, long pid, Action<Action> post)
+    public void Select(int i)
     {
-        long code = Programs.Follow(pid, l => post(() => PrintTo(t, l)), Log);
-        post(() =>
+        if (i < 0 || i >= Tabs.Count) return;
+        CurrentIndex = i;
+        View.Terminal = Current.Terminal;
+        Look();
+        Strip.InvalidateVisual();
+    }
+
+    public void CloseTab(int i)
+    {
+        if (i < 0 || i >= Tabs.Count) return;
+        Tabs[i].Terminal.Dispose();
+        Tabs.RemoveAt(i);
+        if (Tabs.Count == 0) { View.Terminal = null; _titles.Stop(); W.Close(); return; }
+        Select(Math.Min(i < CurrentIndex ? CurrentIndex - 1 : CurrentIndex, Tabs.Count - 1));
+    }
+
+    /// <summary>What the tabs say, and shells that ended.</summary>
+    void Look()
+    {
+        bool changed = false;
+        for (int i = Tabs.Count - 1; i >= 0; i--)
         {
-            PrintTo(t, code == 0 ? "[selesai]" : "[berhenti, status " + code + "]", code == 0 ? 0x8A968E : KonsolView.ErrorColor);
-            t.LastStatus = code == 0 ? 0 : 1;
-            t.Busy = false;
-        });
+            var t = Tabs[i];
+            var flags = t.Terminal.Flags;
+            if ((flags & TerminalFlags.Ended) != 0) { CloseTab(i); if (Tabs.Count == 0) return; changed = true; continue; }
+            string title = t.Terminal.Title;
+            bool busy = (flags & TerminalFlags.Busy) != 0;
+            if (title == t.Title && busy == t.Busy) continue;
+            (t.Title, t.Busy) = (title, busy);
+            changed = true;
+        }
+        if (changed) Strip.InvalidateVisual();
     }
 
-    void PrintTo(Tab t, string text, int color = -1)
+    /// <summary>Konsol's own keys; everything else is the terminal's. While a program runs, only the
+    /// ones with Shift.</summary>
+    public bool Shortcut(char k, KeyModifiers m)
     {
-        int back = CurrentIndex, at = Tabs.IndexOf(t);
-        if (at < 0) return; // its tab was closed
-        CurrentIndex = at;
-        Print(text, color);
-        CurrentIndex = back;
-    }
-
-    /// <summary>Konsol's own commands: clear, exit, jobs, kill %N.</summary>
-    bool Builtin(Tab t, string line)
-    {
-        var w = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        switch (w[0])
+        if (Tabs.Count == 0) return false;
+        bool shift = (m & KeyModifiers.Shift) != 0, ctrl = (m & KeyModifiers.Ctrl) != 0, idle = !Current.Terminal.Flags.HasFlag(TerminalFlags.Busy);
+        switch (k)
         {
-            case "clear": case "cls": t.Lines.Clear(); return true;
-            case "exit": CloseTab(); return true;
-            case "jobs":
-                if (t.Jobs.Count == 0) Print("(tidak ada job -- program yang dimulai dengan 'run' tercatat di sini)", 0x8A968E);
-                var alive = new HashSet<long>();
-                try { foreach (var p in Processes.List()) alive.Add(p.Pid); } catch (Exception) { }
-                foreach (var j in t.Jobs)
-                    Print("[" + j.Number + "] pid " + j.Pid + "  " + (alive.Contains(j.Pid) ? "berjalan" : "selesai ") + "  " + j.Command);
-                return true;
-            case "kill" when w.Length == 2 && w[1].StartsWith("%") && int.TryParse(w[1].Substring(1), out int n):
-                var job = t.Jobs.Find(j => j.Number == n);
-                if (job == null) { Print("kill: tidak ada job %" + n, KonsolView.ErrorColor); return true; }
-                var r = Runner("kill " + job.Pid);
-                foreach (var l in r.Lines) Print(l);
-                return true;
+            case (char)20 when shift || idle: NewTab(); return true;                              // Ctrl+T
+            case (char)23 when shift: CloseTab(CurrentIndex); return true;                        // Ctrl+Shift+W
+            case Keys.Tab when ctrl: Select((CurrentIndex + (shift ? Tabs.Count - 1 : 1)) % Tabs.Count); return true;
+            case (char)14 when idle && Tabs.Count > 1: Select((CurrentIndex + 1) % Tabs.Count); return true;
+            case (char)16 when idle && Tabs.Count > 1: Select((CurrentIndex + Tabs.Count - 1) % Tabs.Count); return true;
+            case ',' when ctrl: TogglePanel(); return true;
         }
         return false;
     }
 
-    /// <summary>A finished command: its output, its status, the tab's new folder.</summary>
-    public void Finish(Tab t, ShellResult r, string line = "")
+    // ---- how terminals look -------------------------------------------------------------
+
+    void ReadStyle()
     {
-        t.Busy = false;
-        var lines = new List<string>(r.Lines);
-        while (lines.Count > 0 && lines[lines.Count - 1].Length == 0) lines.RemoveAt(lines.Count - 1);
-        int status = r.Ok ? 0 : 1;
-        int marker = -1;
-        for (int i = lines.Count - 1; i >= 0; i--) if (lines[i].StartsWith("@@ ")) { marker = i; break; }
-        if (marker >= 0)
-        {
-            string m = lines[marker].Substring(3);
-            int sp = m.IndexOf(' ');
-            if (int.TryParse(sp < 0 ? m : m.Substring(0, sp), out int st)) status = st;
-            if (sp > 0 && m.Substring(sp + 1).StartsWith("/")) t.Cwd = m.Substring(sp + 1).Trim();
-            lines.RemoveAt(marker);
-        }
-        var prev = Current;
-        int idx = Tabs.IndexOf(t);
-        if (idx >= 0) CurrentIndex = idx;
-        long follow = 0;
-        foreach (var l in lines)
-        {
-            bool tool = l.StartsWith("app 'mcsc' ") || l.StartsWith("app 'mpasang' ") && line.Contains("pack");
-            if (tool) follow = Programs.PidIn(l); else Print(l);
-            // `run X`: a job of this tab
-            if (Programs.PidIn(l) is > 0 and var pid) t.Jobs.Add(new Job { Number = t.NextJob++, Pid = pid, Command = l });
-        }
-        if (status != 0) Print("[status " + status + "]", KonsolView.ErrorColor);
-        t.LastStatus = status;
-        // the compiler and the packer are commands, not apps: their lines belong here
-        if (follow > 0 && !Synchronous)
-        {
-            t.Busy = true;
-            new Thread(() => Follow(t, follow, a => Dispatcher.Post(() => { a(); View.InvalidateVisual(); }))) { IsBackground = true }.Start();
-        }
-        int back = Tabs.IndexOf(prev);
-        if (back >= 0) CurrentIndex = back;
+        _style = TerminalStyle.Load();
+        bool dark = Theme.Variant == ThemeVariant.Dark;
+        _scheme = _style.Schemes.Find(s => s.Name == _style.Scheme) ?? _style.Schemes.Find(s => s.Name == (dark ? "Kebun" : "Kebun Siang")) ?? (_style.Schemes.Count > 0 ? _style.Schemes[0] : null);
+        foreach (var r in Rows) { r.Chosen = r.SchemeName == _style.Scheme; r.InvalidateVisual(); }
+        Strip.InvalidateVisual();
     }
 
-    // ---- self-test ------------------------------------------------------------------
-
-    /// <summary>Off the device the system shell is a simulation: a tiny one that
-    /// knows `cd`, `echo` (with $? and $PWD) and `false` answers instead.</summary>
-    static ShellResult FakeShell(string wrapped)
+    public void Apply(string what, string value)
     {
-        string cwd = "/disk";
-        int status = 0;
-        var o = new StringBuilder();
-        foreach (var raw in wrapped.Replace("; ", "\u0001").Split('\u0001'))
+        string? why = TerminalStyle.Set(what, value);
+        _said.Text = why ?? "";
+        ReadStyle();
+    }
+
+    public void TogglePanel()
+    {
+        if (!Panel.IsVisible) Fill();
+        Panel.IsVisible = !Panel.IsVisible;
+        W.InvalidateLayout();
+        W.UpdateLayout();
+        if (!Panel.IsVisible) View.Focus();
+    }
+
+    void Fill()
+    {
+        ReadStyle();
+        _filling = true;
+        var s = new StackPanel { Spacing = 8 };
+        TextBlock Head(string t) => new TextBlock(t) { Margin = new Thickness(0, 8, 0, 0) }.WithClass("strong");
+        Slider Slide(string name, int value, int min, int max, int step, string unit, string key)
         {
-            string c = raw.Trim();
-            if (c.StartsWith("cd ")) { string d = c.Substring(3).Trim('"'); if (d.StartsWith("/")) { cwd = d; status = 0; } else status = 1; }
-            else if (c == "false") status = 1;
-            else if (c.StartsWith("echo ")) { o.Append(c.Substring(5).Trim('"').Replace("$?", status.ToString()).Replace("$PWD", cwd)).Append('\n'); status = 0; }
-            else if (c.StartsWith("run ")) { o.Append("app '" + c.Substring(4) + "' berjalan (pid 4242)\n"); status = 0; }
-            else { o.Append("sh: " + c + ": tidak dikenal\n"); status = 1; }
+            var label = new TextBlock(name + "  " + value + unit);
+            var slider = new Slider { Minimum = min, Maximum = max, Value = value, TickFrequency = step, IsSnapToTickEnabled = true };
+            slider.ValueChanged += x => { label.Text = name + "  " + (int)x.Value + unit; if (!_filling) Apply(key, ((int)x.Value).ToString()); };
+            s.Children.Add(label);
+            s.Children.Add(slider);
+            return slider;
         }
-        return new ShellResult(true, o.ToString());
+        s.Children.Add(Head("Skema warna"));
+        _schemes.Children.Clear();
+        Rows.Clear();
+        s.Children.Add(new Button(_style.Scheme == "otomatis" ? "Mengikuti tema desktop" : "Ikuti tema desktop", _ => { Apply("tema", "otomatis"); }).WithClass("subtle"));
+        foreach (var scheme in _style.Schemes)
+        {
+            string name = scheme.Name;
+            var row = new SchemeRow(scheme, () => Apply("tema", name)) { Chosen = name == _style.Scheme };
+            Rows.Add(row);
+            _schemes.Children.Add(row);
+        }
+        s.Children.Add(_schemes);
+        s.Children.Add(Head("Huruf"));
+        Slide("Ukuran", _style.FontPx, 8, 32, 1, " px", "huruf");
+        Slide("Tinggi baris", _style.LineHeight, 80, 160, 5, "%", "baris");
+        Slide("Jarak tepi", _style.Padding, 0, 32, 2, " px", "jarak");
+        s.Children.Add(Head("Latar"));
+        Slide("Kepekatan", _style.Opacity, 30, 100, 5, "%", "pekat");
+        s.Children.Add(Head("Kursor"));
+        var shapes = new ComboBox(new[] { "batang", "blok", "garis" });
+        shapes.SelectedIndex = Math.Max(0, Array.IndexOf(new[] { "batang", "blok", "garis" }, _style.Cursor));
+        shapes.SelectionChanged += c => { if (!_filling && c.SelectedIndex >= 0) Apply("kursor", new[] { "batang", "blok", "garis" }[c.SelectedIndex]); };
+        s.Children.Add(shapes);
+        var blink = new CheckBox("Berkedip", _style.Blink);
+        blink.Click += _ => Apply("kedip", blink.IsChecked == true ? "ya" : "tidak");
+        s.Children.Add(blink);
+        // a scheme of one's own: one colour after the other
+        s.Children.Add(Head("Racik warna sendiri"));
+        s.Children.Add(new TextBlock("Satu warna diubah, hasilnya skema Racikan.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint"));
+        string[] names = { "latar", "teks", "kursor", "pilihan", "hitam", "merah", "hijau", "kuning", "biru", "ungu", "sian", "putih" };
+        var which = new ComboBox(names, 0);
+        var hex = new TextBox { Text = Hex(ColorOf(0)), MaxLength = 7 };
+        which.SelectionChanged += c => { if (c.SelectedIndex >= 0) hex.Text = Hex(ColorOf(c.SelectedIndex)); };
+        var use = new Button("Pakai", _ => Apply("warna " + names[Math.Max(0, which.SelectedIndex)], hex.Text.Trim())).WithClass("accent");
+        s.Children.Add(which);
+        s.Children.Add(hex);
+        s.Children.Add(use);
+        s.Children.Add(_said);
+        s.Children.Add(new Button("Kembali ke awal", _ => { Apply("awal", ""); Fill(); }).WithClass("subtle"));
+        Panel.Child = new ScrollViewer { Content = s };
+        _filling = false;
+    }
+
+    int ColorOf(int i) => _scheme == null ? 0 : i switch { 0 => _scheme.Background, 1 => _scheme.Text, 2 => _scheme.Cursor, 3 => _scheme.Selection, _ => _scheme.Colors[i - 4] };
+    static string Hex(int c) => "#" + c.ToString("X6");
+
+    // ---- self-test ------------------------------------------------------------------------
+
+    static bool Wait(Func<bool> done, int ms = 6000)
+    {
+        long end = Clock.Now + ms;
+        while (!done()) { if (Clock.Now > end) return false; Thread.Sleep(15); }
+        return true;
     }
 
     public static Checks SelfTest()
     {
         var c = new Checks("Konsol");
-        var app = new KonsolApp(true) { Synchronous = true };
-        bool device = Shell.Run("echo $((40+2))").Output.Trim() == "42";
-        if (!device) app.Runner = FakeShell;
-        string All()
-        {
-            var sb = new StringBuilder();
-            foreach (var l in app.Current.Lines) sb.Append(l.Plain).Append('\n');
-            return sb.ToString();
-        }
-
+        var app = new KonsolApp(true);
+        bool device = Shell.IsAvailable;
+        Terminal T() => app.Current.Terminal;
+        c.That(Wait(() => T().Text.Contains('$')), "a shell with its prompt");
         app.W.SimulateKeys("echo halo konsol\n");
-        c.That(All().Contains("halo konsol") && !All().Contains("@@ "), "a command runs, the status marker is hidden");
-        app.W.SimulateKeys("false\n");
-        c.That(app.Current.LastStatus != 0 && All().Contains("[status 1]"), "a failed command shows its status");
-
-        // tabs keep their own folder
-        string dir = Files.ScratchDirectory + "/KONSOLT";
-        if (Files.GetInfo(dir) == null) Files.CreateDirectory(dir);
-        app.W.SimulateKeys("cd " + dir + "\n");
-        c.That(app.Current.Cwd == dir && app.PromptText().StartsWith(dir), "cd changes this tab's folder (" + app.Current.Cwd + ")");
-        app.W.SimulateKeys(((char)20).ToString()); // Ctrl+T
-        app.W.SimulateKeys("cd /disk\n");
-        c.That(app.Tabs.Count == 2 && app.Current.Cwd == "/disk" && app.Tabs[0].Cwd == dir, "a second tab with its own folder");
+        c.That(Wait(() => T().Text.Contains("\nhalo konsol")), "a command typed and its output");
+        T().Run("echo dari tombol");
+        c.That(Wait(() => T().Text.Contains("\ndari tombol")), "a command line handed over");
+        int cols = T().Columns;
         if (device)
         {
-            app.W.SimulateKeys("echo $PWD | wc -c\n");
-            c.That(All().Contains("6"), "pipes run in the tab's folder (/disk)");
+            app.W.Resize(640, 400);
+            c.That(T().Width == app.View.Bounds.Width && T().Columns < cols, "the terminal follows the window's size: " + cols + " -> " + T().Columns + " columns");
+            T().Run("cd /disk/FONTS");
+            c.That(Wait(() => T().Folder == "/disk/FONTS"), "a folder of its own");
+            T().Run("false");
+            c.That(Wait(() => T().LastStatus == 1), "the status of the last command");
+            T().Run("sleep 30");
+            c.That(Wait(() => T().Flags.HasFlag(TerminalFlags.Busy)), "a command that runs");
+            T().Key(Keys.CtrlC, 4);
+            c.That(Wait(() => !T().Flags.HasFlag(TerminalFlags.Busy)), "Ctrl+C ends it");
         }
-        app.W.SimulateKeys(((char)16).ToString()); // Ctrl+P
-        c.That(app.CurrentIndex == 0 && app.Current.Cwd == dir, "Ctrl+P back to the first tab, its folder kept");
-
-        // history, editing
-        app.W.SimulateKeys(Keys.Up.ToString());
-        c.That(app.Current.Input.StartsWith("cd "), "Up recalls the last command (" + app.Current.Input + ")");
-        app.W.SimulateKeys(((char)21).ToString() + "eXcho" + Keys.Home + Keys.Right + Keys.Delete + Keys.End + " ok");
-        c.That(app.Current.Input == "echo ok", "line editing: caret, delete (" + app.Current.Input + ")");
-        app.W.SimulateKeys("\n");
-
-        // ANSI colours
-        var runs = KonsolView.ParseAnsi("\u001b[31mmerah\u001b[0m biasa \u001b[92mhijau");
-        c.That(runs.Count == 3 && runs[0].Text == "merah" && runs[0].Color == KonsolView.Ansi[1] && runs[1].Color == KonsolView.Foreground && runs[2].Color == KonsolView.Ansi[10],
-            "ANSI colour codes become coloured runs");
-
-        // copy a line, paste it into the input
-        int idx = app.Current.Lines.FindIndex(l => l.Plain == "ok");
-        app.View.SelectLines(idx, idx);
-        app.W.SimulateKeys(Keys.CtrlC.ToString());
-        c.That(Clipboard.GetText() == "ok", "selected lines copied (Ctrl+C)");
+        var first = T();
+        app.W.SimulateKeys(((char)20).ToString()); // Ctrl+T
+        c.That(app.Tabs.Count == 2 && app.CurrentIndex == 1 && app.View.Terminal == T() && T() != first, "Ctrl+T: a second tab");
+        c.That(Wait(() => T().Text.Contains('$')) && !T().Text.Contains("halo konsol"), "with its own text");
+        app.W.SimulateClickAt(app.Strip.TabRect(0).X + 14, app.Strip.TabRect(0).Center.Y);
+        c.That(app.CurrentIndex == 0 && app.View.IsFocused, "a click on the first tab");
+        // copy and paste
+        string clip = Clipboard.GetText();
+        T().SelectAll();
+        c.That(T().Copy() && Clipboard.GetText().Contains("halo konsol"), "select all, copy");
+        T().SelectNothing();
+        Clipboard.SetText("echo ditempel");
         app.W.SimulateKeys(Keys.CtrlV.ToString());
-        c.That(app.Current.Input == "ok", "paste into the input (Ctrl+V)");
-        app.W.SimulateKeys(((char)21).ToString());
-
-        // jobs: a `run` line is recorded
-        app.Finish(app.Current, new ShellResult(true, "app 'jam' berjalan (pid 4242)\n@@ 0 " + dir + "\n"));
-        app.W.SimulateKeys("jobs\n");
-        c.That(app.Current.Jobs.Count == 1 && app.Current.Jobs[0].Pid == 4242 && All().Contains("[1] pid 4242"), "jobs lists programs started with run");
-
-        // an installed program followed to its end
-        int calls = 0;
-        app.Log = _ => new ShellResult(true, calls++ == 0 ? "@next 5 running\nsatu\n" : "@next 9 exit 0x0\ndua\n");
-        app.Current.Busy = true;
-        app.Follow(app.Current, 4243, a => a());
-        c.That(All().Contains("satu\ndua\n[selesai]") && !app.Current.Busy, "a console program's output as it comes, and its end");
-
-        // font size, scrollback, clear
-        int lh = Fonts.LineHeight(0);
-        app.W.SimulateKeys(Keys.F2.ToString());
-        c.That(app.View.Style == 2 && Fonts.LineHeight(2) > lh, "F2: larger font");
-        app.W.SimulateKeys(Keys.F2.ToString());
-        for (int i = 0; i < 60; i++) app.Print("baris " + i);
-        app.W.SimulateKeys(Keys.PageUp.ToString());
-        c.That(app.Current.Scroll > 0, "PageUp scrolls back (" + app.Current.Scroll + " lines)");
-        app.W.SimulateKeys("clear\n");
-        c.That(app.Current.Lines.Count == 0 && app.Current.Scroll == 0, "clear empties the tab");
-        app.W.SimulateKeys(((char)23).ToString()); // Ctrl+W
-        c.That(app.Tabs.Count == 1, "Ctrl+W closes the tab");
+        if (!device) T().Paste();
+        app.W.SimulateKeys("\n");
+        c.That(Wait(() => T().Text.Contains("\nditempel")), "Ctrl+V pastes");
+        Clipboard.SetText(clip);
+        // the panel
+        app.W.SimulateClickAt(app.Strip.PanelButton.Center.X, app.Strip.PanelButton.Center.Y);
+        c.That(app.IsPanelOpen && app.Rows.Count >= (device ? 16 : 2) && app.View.Bounds.Width < app.W.ClientWidth - 200, "the panel shows " + app.Rows.Count + " schemes");
+        string before = app._style.Scheme;
+        var row = app.Rows.Find(r => r.SchemeName == "Campbell")!;
+        app.W.SimulateClick(row);
+        c.That(device ? app._style.Scheme == "Campbell" && app.Background == 0x0C0C0C : TerminalStyle.Last == "tema Campbell", "a click takes a scheme");
+        app.Apply("tema", before);
+        c.That(!device || app._style.Scheme == before, "and the one before is back");
+        app.TogglePanel();
+        c.That(!app.IsPanelOpen && app.View.Bounds.Width == app.W.ClientWidth, "the panel closes");
         app.W.RenderFrame();
-        Files.Delete(dir);
+        app.W.SimulateKeys("exit\n");
+        c.That(Wait(() => { app.Look(); return app.Tabs.Count == 1; }), "exit closes the tab");
+        app.CloseTab(0);
+        c.That(app.W.IsClosed, "the last tab closes the window");
         return c;
     }
 
@@ -730,8 +442,10 @@ public static class Program
             return c.Ok ? 0 : 1;
         }
         var (w, konsol) = KonsolApp.Build();
-        if (args.Length > 1 && args[0] == "--jalankan") konsol.RunApp(args[1]);
+        if (args.Length > 1 && args[0] == "--jalankan")
+            konsol.Current.Terminal.Run("run " + string.Join(" ", args.Skip(1).Select(Programs.Quote)));
         app.Run(w);
+        foreach (var t in konsol.Tabs) t.Terminal.Dispose();
         return 0;
     }
 }

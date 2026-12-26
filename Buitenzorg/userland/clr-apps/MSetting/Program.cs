@@ -117,6 +117,8 @@ public static class SettingsApp
         public string CatalogPath = FontCatalog.DefaultPath;
         // Perangkat & shell
         public ComboBox Profile = null!, Osk = null!, OskHand = null!;
+        public CheckBox PadTap = null!, PadNatural = null!;
+        public Slider PadSpeed = null!;
         public ToggleSwitch ShellAuto = null!;
         public ListBox Shells = null!;
         public Button Back = null!;
@@ -723,6 +725,20 @@ public static class SettingsApp
         var row2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row2.Children.Add(new TextBlock("Keyboard satu tangan") { VerticalAlignment = VerticalAlignment.Center });
         row2.Children.Add(parts.OskHand);
+        // a laptop's precision touch pad
+        var pad = Buitenzorg.App.TouchPadSettings.Read();
+        var row3 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = pad.Name.Length > 0 };
+        parts.PadTap = new CheckBox("Ketuk = klik", pad.TapToClick);
+        parts.PadTap.IsCheckedChanged += t => { pad.TapToClick = t.IsChecked; pad.Save(); };
+        parts.PadNatural = new CheckBox("Isi mengikuti jari", pad.Natural);
+        parts.PadNatural.IsCheckedChanged += t => { pad.Natural = t.IsChecked; pad.Save(); };
+        parts.PadSpeed = new Slider { Minimum = 1, Maximum = 10, Value = pad.Speed, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 120 };
+        parts.PadSpeed.ValueChanged += s => { if ((int)s.Value != pad.Speed) { pad.Speed = (int)s.Value; pad.Save(); } };
+        row3.Children.Add(new TextBlock("Touchpad") { VerticalAlignment = VerticalAlignment.Center });
+        row3.Children.Add(parts.PadTap);
+        row3.Children.Add(parts.PadNatural);
+        row3.Children.Add(new TextBlock("Laju") { VerticalAlignment = VerticalAlignment.Center });
+        row3.Children.Add(parts.PadSpeed);
 
         var names = AppSettings.Choices(AppSettings.ShellPackKey);
         var titles = AppSettings.Choices(AppSettings.ShellPackKey, descriptions: true);
@@ -747,7 +763,7 @@ public static class SettingsApp
         parts.ShellStatus.Classes.Add("faint");
         Sync(parts);
         return Page("Perangkat", "Profil menentukan shell dan keyboard layar. Ctrl+Alt+Backspace selalu kembali ke Kebun.",
-            row, row2, parts.ShellAuto, parts.Shells, parts.ShellStatus);
+            row, row2, row3, parts.ShellAuto, parts.Shells, parts.ShellStatus);
     }
 
     /// <summary>Shows what the kernel decided (a choice may be refused, e.g. a locked Kios).</summary>
@@ -1178,6 +1194,17 @@ public static class SettingsApp
         p.OskHand.SelectedIndex = 2;
         int handNow = AppSettings.OskHand;
         p.OskHand.SelectedIndex = handWas;
+        // the touch pad's choices reach the system, whether there is one or not
+        var padWas = Buitenzorg.App.TouchPadSettings.Read();
+        (bool natural, int speed) = (padWas.Natural, padWas.Speed);
+        p.PadNatural.IsChecked = !natural;
+        p.PadSpeed.Value = speed == 7 ? 3 : 7;
+        var padNow = Buitenzorg.App.TouchPadSettings.Read();
+        bool padOk = padNow.Natural == !natural && padNow.Speed == (speed == 7 ? 3 : 7);
+        p.PadNatural.IsChecked = natural;
+        p.PadSpeed.Value = speed;
+        padNow = Buitenzorg.App.TouchPadSettings.Read();
+        c.That(padOk && padNow.Natural == natural && padNow.Speed == speed, "the touch pad's choices are taken and put back");
         c.That(p.OskHand.Items.Count == 3 && handNow == 2 && AppSettings.OskHand == handWas, "one-handed keyboard: " + p.OskHand.Items.Count + " choices, set " + handNow);
         p.Nav.SelectedIndex = 7;
         w.RenderFrame();

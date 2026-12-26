@@ -23,6 +23,48 @@ internal static class SettingsNative
     [DllImport("buitenzorg")] internal static extern int AudioAppVolume(long pid, int volume);
 }
 
+/// <summary>The precision touch pad of a laptop, if there is one (shell <c>touchpad</c>).</summary>
+public sealed class TouchPadSettings
+{
+    /// <summary>What it is; empty = none (an older pad works as a mouse).</summary>
+    public string Name = "";
+    public bool TapToClick = true;
+    /// <summary>The content follows the fingers.</summary>
+    public bool Natural = true;
+    /// <summary>1 to 10.</summary>
+    public int Speed = 5;
+    static TouchPadSettings? _sim;
+
+    public static TouchPadSettings Read()
+    {
+        if (!Shell.IsAvailable) return _sim ??= new TouchPadSettings { Name = "simulasi" };
+        var t = new TouchPadSettings();
+        foreach (var line in Shell.Run("touchpad --raw").Lines)
+        {
+            int eq = line.IndexOf('=');
+            if (eq < 0) continue;
+            string v = line.Substring(eq + 1).Trim();
+            switch (line.Substring(0, eq))
+            {
+                case "pad": t.Name = v; break;
+                case "tap": t.TapToClick = v == "on"; break;
+                case "natural": t.Natural = v == "on"; break;
+                case "speed": if (int.TryParse(v, out int n)) t.Speed = n; break;
+            }
+        }
+        return t;
+    }
+
+    /// <summary>Uses and keeps these choices.</summary>
+    public void Save()
+    {
+        if (!Shell.IsAvailable) { _sim = this; return; }
+        Shell.Run("touchpad tap " + (TapToClick ? "on" : "off"));
+        Shell.Run("touchpad natural " + (Natural ? "on" : "off"));
+        Shell.Run("touchpad speed " + Speed);
+    }
+}
+
 /// <summary>The desktop's settings (what the shell's theme / bg / saver / anim / cursor change).</summary>
 public static class Settings
 {

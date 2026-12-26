@@ -739,8 +739,70 @@ public class TextBox : Control
         if (clip.Length > 0) ReplaceSelection(clip);
     }
 
+    // Undo keeps whole texts: a box is short, a document has an editor of its own.
+    sealed record Was(string Text, int Caret);
+    readonly List<Was> _undo = new(), _redo = new();
+    /// <summary>What the last edit was: typing one word is one step.</summary>
+    char _step;
+    long _stepAt;
+
+    void Remember(char step)
+    {
+        bool same = step != '\0' && step == _step && _undo.Count > 0 && Clock.Now - _stepAt < 2000;
+        _step = step;
+        _stepAt = Clock.Now;
+        if (same) return;
+        _undo.Add(new Was(Text, CaretIndex));
+        if (_undo.Count > 100) _undo.RemoveAt(0);
+        _redo.Clear();
+    }
+
+    public bool CanUndo => _undo.Count > 0 && !IsReadOnly;
+    public bool CanRedo => _redo.Count > 0 && !IsReadOnly;
+    /// <summary>Ctrl+Z.</summary>
+    public void Undo() => Step(_undo, _redo);
+    /// <summary>Ctrl+Y.</summary>
+    public void Redo() => Step(_redo, _undo);
+
+    void Step(List<Was> from, List<Was> to)
+    {
+        if (from.Count == 0 || IsReadOnly) return;
+        var was = from[^1];
+        from.RemoveAt(from.Count - 1);
+        to.Add(new Was(Text, CaretIndex));
+        _step = '\0';
+        _anchor = -1;
+        CaretIndex = was.Caret;
+        Text = was.Text;
+        CaretIndex = Math.Min(was.Caret, Text.Length);
+        InvalidateVisual();
+    }
+
+    /// <summary>A right click, a long press or the menu key: cut, copy, paste -- unless the
+    /// box has a <see cref="Control.ContextFlyout"/> of its own.</summary>
+    protected internal override void OnContextRequested(PointerEventArgs e)
+    {
+        if (ContextFlyout == null)
+        {
+            var menu = new MenuFlyout();
+            void Item(string name, string key, bool on, Action act) =>
+                menu.Add(new MenuItem(name, _ => { act(); InvalidateVisual(); }, key) { IsEnabled = on });
+            bool some = SelectionLength > 0 && PasswordChar == '\0';
+            if (!IsReadOnly) Item("Urungkan", "Ctrl+Z", CanUndo, Undo);
+            if (!IsReadOnly) Item("Potong", "Ctrl+X", some, Cut);
+            Item("Salin", "Ctrl+C", some, Copy);
+            if (!IsReadOnly) Item("Tempel", "Ctrl+V", Buitenzorg.App.Clipboard.GetText().Length > 0, Paste);
+            Item("Pilih semua", "Ctrl+A", Text.Length > 0, SelectAll);
+            e.Handled = true;
+            menu.ShowAt(this, PlacementMode.Pointer, new Point(e.X, e.Y));
+            return;
+        }
+        base.OnContextRequested(e);
+    }
+
     void ReplaceSelection(string with)
     {
+        Remember('\0');
         int s = SelectionStart, n = SelectionLength;
         string t = Text.Remove(s, n).Insert(s, with);
         _anchor = -1;
@@ -871,6 +933,18 @@ public class TextBox : Control
         if (k == Keys.CtrlC) { Copy(); e.Handled = true; return; }
         if (k == Keys.CtrlX) { Cut(); e.Handled = true; InvalidateVisual(); return; }
         if (k == Keys.CtrlV) { Paste(); e.Handled = true; InvalidateVisual(); return; }
+        if (k == Keys.CtrlZ && !IsReadOnly) { Undo(); e.Handled = true; return; }
+        if (k == Keys.CtrlY && !IsReadOnly) { Redo(); e.Handled = true; return; }
+        // the older keys for the same
+        if (k == Keys.ShiftDelete && SelectionLength > 0) { Cut(); e.Handled = true; InvalidateVisual(); return; }
+        if (k == Keys.Insert)
+        {
+            if ((e.Modifiers & KeyModifiers.Ctrl) != 0) Copy();
+            else if ((e.Modifiers & KeyModifiers.Shift) != 0) Paste();
+            e.Handled = true;
+            InvalidateVisual();
+            return;
+        }
         // Shift + a navigation key extends the selection; a plain one drops it
         bool shift = Keys.IsShifted(k);
         if (Keys.IsNavigation(k) && k != Keys.Delete)
@@ -899,10 +973,14 @@ public class TextBox : Control
             CaretIndex = IndexOf(target, lc.col);
         }
         else if (IsReadOnly) { base.OnKeyDown(e); return; }
-        else if (k == Keys.Backspace) { if (c > 0) Edit(t.Remove(c - 1, 1), c - 1); }
-        else if (k == Keys.Delete) { if (c < t.Length) Edit(t.Remove(c, 1), c); }
-        else if (k == Keys.Enter && AcceptsReturn) Edit(t.Insert(c, "\n"), c + 1);
-        else if (Keys.IsPrintable(k)) Edit(t.Insert(c, k.ToString()), c + 1);
+        else if (k == Keys.Backspace) { if (c > 0) { Remember('b'); Edit(t.Remove(c - 1, 1), c - 1); } }
+        else if (k == Keys.Delete) { if (c < t.Length) { Remember('d'); Edit(t.Remove(c, 1), c); } }
+        else if (k == Keys.Enter && AcceptsReturn) { Remember('\0'); Edit(t.Insert(c, "\n"), c + 1); }
+        else if (Keys.IsPrintable(k))
+        {
+            if (MaxLength <= 0 || t.Length < MaxLength) Remember(k == ' ' ? 's' : 'w');
+            Edit(t.Insert(c, k.ToString()), c + 1);
+        }
         else { base.OnKeyDown(e); return; }
         e.Handled = true;
         _caretOn = true;
@@ -917,6 +995,25 @@ public class TextBox : Control
         CaretIndex = IndexOf(line, col);
         _anchor = CaretIndex;
         _dragging = true;
+        if ((e.ClickCount - 1) % 3 != 0)
+        {
+            // twice: the word; three times: the line
+            _dragging = false;
+            string text = Text;
+            int from = Math.Min(CaretIndex, text.Length), to = from;
+            if (e.ClickCount % 3 == 0)
+            {
+                while (from > 0 && text[from - 1] != '\n') from--;
+                while (to < text.Length && text[to] != '\n') to++;
+            }
+            else
+            {
+                bool Part(char ch) => char.IsLetterOrDigit(ch) || ch == '_';
+                while (from > 0 && Part(text[from - 1])) from--;
+                while (to < text.Length && Part(text[to])) to++;
+            }
+            Select(from, to - from);
+        }
         _caretOn = true;
         _lastKey = Clock.Now;
         _blink?.Start();
