@@ -1,0 +1,10 @@
+{
+  "id": "com.example.__NAME83__",
+  "name": "__APPNAME__",
+  "type": "console",
+  "language": "csharp",
+  "version": "0.1.0",
+  "entry": "__NAME83__.dll",
+  "description": "Catatan panen di terminal.",
+  "permissions": []
+}

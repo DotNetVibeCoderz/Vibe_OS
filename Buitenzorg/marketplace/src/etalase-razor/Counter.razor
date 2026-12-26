@@ -1,0 +1,15 @@
+@using RazorConsole.Components
+@using RazorConsole.Core.Renderables
+@using Spectre.Console
+
+<Box Border="BoxBorder.Rounded" Padding="new (1)">
+    <Rows>
+        <Markup Content="@($"Hitungan sekarang {count}")" Foreground="@Color.Green" />
+        <Newline />
+        <TextButton Content="Tambah" OnClick="() => count++" FocusedColor="@Color.Blue" />
+    </Rows>
+</Box>
+
+@code {
+    private int count;
+}

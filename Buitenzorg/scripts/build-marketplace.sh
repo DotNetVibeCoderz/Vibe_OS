@@ -28,9 +28,12 @@ for dir in "$market"/src/*/; do
     if [ -n "$project" ]; then
         dll="$(basename "$project" .csproj)"
         dotnet build "$project" -c Release -v q -nologo > /dev/null
-        dotnet "$dir/bin/Release/net10.0/$dll.dll" --selftest
-        mkdir -p "$dir/package"
-        cp "$dir/bin/Release/net10.0/$dll.dll" "$dir/package/$(echo "$dll" | tr '[:lower:]' '[:upper:]').DLL"
+        dotnet "$dir/bin/Release/net10.0/$dll.dll" --selftest < /dev/null
+        # libraries of NuGet: `bz pack` publishes the project itself
+        if ! grep -q PackageReference "$project"; then
+            mkdir -p "$dir/package"
+            cp "$dir/bin/Release/net10.0/$dll.dll" "$dir/package/$(echo "$dll" | tr '[:lower:]' '[:upper:]').DLL"
+        fi
     fi
     version="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$dir/app.manifest" | head -1)"
     # one version of each on offer: an older one stays in git's history

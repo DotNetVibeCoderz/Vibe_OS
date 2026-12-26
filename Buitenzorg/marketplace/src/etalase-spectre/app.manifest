@@ -1,0 +1,13 @@
+{
+  "id": "org.buitenzorg.etalase-spectre",
+  "name": "Etalase Spectre",
+  "type": "console",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KSpectre.dll",
+  "category": "KONSOL",
+  "author": "Gravicode Studios",
+  "license": "MIT",
+  "description": "Tabel, pohon, grafik, kalender, warna, emoji, bilah kemajuan dan menu dari Spectre.Console, di Terminal.",
+  "permissions": []
+}

@@ -218,7 +218,51 @@ def model():
     icon(img, "model")
 
 
-ALL = [congklak, fokus, batik, kabut, model, kawung, sawah]
+def terminal(top, bottom):
+    """A terminal window; what stands in it is the package's own."""
+    img = art.background(top, bottom)
+    art.paint(img, art.shape(lambda d: d.rounded_rectangle([140, 200, 884, 824], radius=64, fill=255)), 0x121A17, gloss=0.08)
+    for i, color in enumerate((0xE8735F, 0xF3C969, 0x7CC4A4)):
+        art.paint(img, art.shape(lambda d, i=i: d.ellipse([204 + i * 62, 252, 244 + i * 62, 292], fill=255)), color, shadow=False, gloss=0, rim=False, flat=True)
+    return img
+
+
+def flat(img, color, fn):
+    art.paint(img, art.shape(fn), color, shadow=False, gloss=0, rim=False, flat=True)
+
+
+def etalase_spectre():
+    """Bars of a chart."""
+    img = terminal(0x3A5BA8, 0x14224A)
+    for i, (w, color) in enumerate(((520, 0x7CC4A4), (400, 0xF3C969), (600, 0x6FA8DC), (270, 0xE8735F))):
+        flat(img, color, lambda d, i=i, w=w: d.rounded_rectangle([212, 366 + i * 104, 212 + w, 434 + i * 104], radius=14, fill=255))
+    icon(img, "etalase-spectre")
+
+
+def etalase_pretty():
+    """Words in colours, and how far it is."""
+    img = terminal(0xB4567E, 0x3D1635)
+    for y, words in ((372, ((170, 0xF08FB4), (260, 0xF3C969))), (460, ((300, 0x8FE0C0), (140, 0xC792EA))), (548, ((120, 0x6FA8DC), (330, 0xD8E2DA)))):
+        x = 212
+        for w, color in words:
+            flat(img, color, lambda d, x=x, w=w, y=y: d.rounded_rectangle([x, y, x + w, y + 44], radius=22, fill=255))
+            x += w + 34
+    flat(img, 0x33403A, lambda d: d.rounded_rectangle([212, 676, 812, 740], radius=32, fill=255))
+    flat(img, 0x7CC4A4, lambda d: d.rounded_rectangle([212, 676, 632, 740], radius=32, fill=255))
+    icon(img, "etalase-pretty")
+
+
+def etalase_razor():
+    """A box with a button in it."""
+    img = terminal(0x7A5BC4, 0x261A52)
+    flat(img, 0xD8E2DA, lambda d: d.rounded_rectangle([212, 372, 812, 756], radius=36, outline=255, width=20))
+    flat(img, 0x7CC4A4, lambda d: d.rounded_rectangle([286, 446, 620, 492], radius=22, fill=255))
+    flat(img, 0x8E6CF0, lambda d: d.rounded_rectangle([286, 566, 606, 684], radius=26, fill=255))
+    flat(img, 0xFFFFFF, lambda d: d.rounded_rectangle([346, 608, 546, 642], radius=17, fill=255))
+    icon(img, "etalase-razor")
+
+
+ALL = [congklak, fokus, batik, kabut, model, kawung, sawah, etalase_spectre, etalase_pretty, etalase_razor]
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

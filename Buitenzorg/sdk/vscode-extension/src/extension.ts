@@ -40,7 +40,7 @@ function ps(script: string): string {
   return isWin ? `pwsh -File ${script}` : `bash ${script}`;
 }
 
-const TEMPLATES = ["desktop-csharp", "console-csharp", "desktop-c", "console-c", "desktop-zig", "console-zig", "desktop-rust", "console-rust", "ai-csharp", "game-csharp", "widget-csharp", "js-app", "ts-app", "python-app", "ai-js", "game-js", "web-app", "notes-web", "minesweeper-csharp", "utilities-csharp", "phone-csharp", "tv-csharp", "watch-csharp", "kiosk-csharp"];
+const TEMPLATES = ["desktop-csharp", "terminal-csharp", "console-csharp", "desktop-c", "console-c", "desktop-zig", "console-zig", "desktop-rust", "console-rust", "ai-csharp", "game-csharp", "widget-csharp", "js-app", "ts-app", "python-app", "ai-js", "game-js", "web-app", "notes-web", "minesweeper-csharp", "utilities-csharp", "phone-csharp", "tv-csharp", "watch-csharp", "kiosk-csharp"];
 
 export function activate(context: vscode.ExtensionContext): void {
   const out = vscode.window.createOutputChannel("Buitenzorg");

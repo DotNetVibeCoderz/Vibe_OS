@@ -1,0 +1,13 @@
+{
+  "id": "org.buitenzorg.etalase-razor",
+  "name": "Etalase Razor",
+  "type": "console",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KRazor.dll",
+  "category": "KONSOL",
+  "author": "Gravicode Studios",
+  "license": "MIT",
+  "description": "Komponen Razor di Terminal: tombol yang dipilih dengan Tab dan ditekan dengan Enter (RazorConsole).",
+  "permissions": []
+}

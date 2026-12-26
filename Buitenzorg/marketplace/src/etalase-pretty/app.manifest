@@ -1,0 +1,13 @@
+{
+  "id": "org.buitenzorg.etalase-pretty",
+  "name": "Etalase Pretty",
+  "type": "console",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KPretty.dll",
+  "category": "KONSOL",
+  "author": "Gravicode Studios",
+  "license": "MIT",
+  "description": "Teks berwarna, tabel, bilah kemajuan, menu dan isian dari PrettyConsole, di Terminal.",
+  "permissions": []
+}
