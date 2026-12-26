@@ -461,10 +461,18 @@ impl Tty {
     }
 
     /// The line is done: `mark` ("^C") goes behind it. Returns its text.
+    /// From here on Ctrl+C is for the command, also one typed ahead of it and
+    /// one that comes before the command has begun: only the next prompt
+    /// forgets it.
     pub fn finish_line(&self, mark: &str) -> String {
         let mut t = self.inner.lock();
         t.end_line(mark);
         t.at_prompt = false;
+        t.stop = t.keys.iter().any(|k| k.0 == '\u{3}');
+        if t.stop {
+            t.keys.clear();
+            t.put(b"^C\n");
+        }
         t.touch();
         t.line.editor.take()
     }
@@ -473,7 +481,6 @@ impl Tty {
     pub fn begin_command(&self, line: &str) {
         let mut t = self.inner.lock();
         t.running = String::from(line);
-        t.stop = false;
         t.touch();
     }
 
@@ -485,6 +492,13 @@ impl Tty {
             t.suspend = false;
             t.windowed = false;
             t.presses = (0, 0);
+            if pid != 0 && t.stop {
+                // Ctrl+C while it was being loaded
+                t.touch();
+                drop(t);
+                self.interrupt();
+                return;
+            }
             if pid == 0 {
                 // whatever it left switched on
                 t.screen.reset_modes();

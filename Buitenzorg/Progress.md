@@ -877,9 +877,9 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **Event Buitenzorg.UI:** `MouseDown/Up/Move/Click/DoubleClick` untuk ketiga tombol, `Tapped`, `RightTapped`, `SizeChanged`, `ScrollGesture`, `ZoomRequested`, `Activated/Deactivated`; halaman *Penunjuk* di Galeri menampilkannya langsung.
 - [x] **Ikon tombol jendela mengikuti keadaannya** (maximize menjadi restore).
 - [x] **Sudut dan lingkaran halus** di semua app dan desktop (`shape.rs`); garis tepi bulat dulu berlubang.
-- [x] **Bug lama:** sebaris gambar lama tertinggal di sebelah penunjuk bila app menggambar tepat saat penunjuk bergerak (dua CPU); `NAMA=$(perintah)` hanya menyimpan kata pertama.
+- [x] **Bug lama:** sebaris gambar lama tertinggal di sebelah penunjuk bila app menggambar tepat saat penunjuk bergerak (dua CPU); `NAMA=$(perintah)` hanya menyimpan kata pertama. `Ctrl+C` yang ditekan sebelum perintah sempat mulai tidak lagi hilang (ketahuan di boot RISC-V).
 - [~] **Touchpad presisi** (HID lewat I2C di laptop Intel): gulir dua jari per piksel, cubit untuk zoom, ketuk dua jari = klik kanan, tiga jari pindah desktop. Protokol dan gesturnya diuji di ketiga kernel (`TOUCHPAD OK`, 23 cek); **driver-nya belum pernah jalan di perangkat** (tidak ada modelnya di QEMU).
-- [x] **Uji:** boot self-test x86-64 180/180, @ARM@ (Conformance 2627).
+- [x] **Uji:** boot self-test x86-64 180/180, ARM64 dan RISC-V semua tanda yang perangkatnya dipasang (Conformance 2627 di ketiganya); `csc` 28/28 di x86-64.
   - Di PC: 49 app managed di .NET dan RustCLR; `tools/vttest` 97 cek (kini juga di CI); ABI kedua sisi; ekstensi VS Code 11 + 8.
   - Di QEMU, lewat mouse dan papan ketiknya: ketiga etalase, paket dari `bz new terminal-csharp` (menu, isian, validasi), menyeret tepi dan sudut saat program berjalan, memilih + klik kanan untuk menyalin dan menempel, ketiga tombol mouse, roda, `Ctrl`+roda, ikon jendela di tiga tema.
 - [ ] **Belum:** terminal jenis ini lewat SSH; membaca terminal di C# native (bflat); teks kanan ke kiri di terminal.

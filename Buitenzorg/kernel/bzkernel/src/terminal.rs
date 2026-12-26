@@ -632,6 +632,23 @@ pub fn self_test(program: &str, expect: &str) -> bool {
     let stopped = wait_until(20_000, || front.as_ref().is_some_and(|t| t.is_idle()));
     check("Ctrl+C ends a program and the loop it is in", runs && stopped);
 
+    // ... also when it is pressed before the command has begun, or while its
+    // program is being loaded
+    let mut in_time = true;
+    if let Some(t) = &front {
+        type_command("clear");
+        for (i, cmd) in ["sleep 30", "sleep 30", "sleep 30", program, program].iter().enumerate() {
+            t.enter(&format!("{} && echo terlambat", cmd));
+            if i > 0 {
+                in_time &= wait_until(10_000, || t.is_busy());
+            }
+            wait_until(if i == 2 { 20 } else { 0 }, || false);
+            key('\u{3}', CTRL);
+            in_time &= wait_until(10_000, || t.is_idle());
+        }
+    }
+    check("Ctrl+C is not lost when it comes early", in_time && front.is_some() && !has(1, "terlambat"));
+
     // another size: the same text, laid out again
     type_command("clear");
     let long: String = (0..60).map(|i| format!("{:02} ", i)).collect();
