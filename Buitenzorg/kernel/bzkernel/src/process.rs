@@ -26,6 +26,10 @@ struct App {
     image_pages: u64,
     /// Started at (ms since kernel start).
     started_ms: u64,
+    /// The terminal or pipes it reads and prints to, and its command.
+    io: crate::tty::Io,
+    /// It opened a window.
+    window: bool,
 }
 
 static APPS: Mutex<Vec<App>> = Mutex::new(Vec::new());
@@ -53,8 +57,44 @@ pub fn app_start(name: &str) -> u64 {
         fault: [0; 2],
         image_pages: 0,
         started_ms: crate::arch::cpu::nanos() / 1_000_000,
+        io: crate::tty::Io::default(),
+        window: false,
     });
     pid
+}
+
+/// Connect program `pid` to a terminal or pipes (before its task can run).
+/// Without a command to belong to it is the first of its own.
+pub fn set_io(pid: u64, mut io: crate::tty::Io) {
+    if io.group == 0 {
+        io.group = pid;
+    }
+    if let Some(a) = APPS.lock().iter_mut().find(|a| a.pid == pid) {
+        a.io = io;
+    }
+}
+
+/// What program `pid` is connected to.
+pub fn io(pid: u64) -> crate::tty::Io {
+    APPS.lock().iter().find(|a| a.pid == pid).map(|a| a.io.clone()).unwrap_or_default()
+}
+
+/// The command program `pid` belongs to (the pid of its first program).
+pub fn group(pid: u64) -> u64 {
+    APPS.lock().iter().find(|a| a.pid == pid).map_or(0, |a| a.io.group)
+}
+
+/// The programs of command `group`, and whether each has opened a window.
+pub fn of_group(group: u64) -> Vec<(u64, bool)> {
+    APPS.lock().iter().filter(|a| a.io.group == group).map(|a| (a.pid, a.window)).collect()
+}
+
+/// Program `pid` opened a window.
+pub fn window_opened(pid: u64) {
+    let first = APPS.lock().iter_mut().find(|a| a.pid == pid).is_some_and(|a| !core::mem::replace(&mut a.window, true));
+    if first {
+        crate::tty::window_opened(pid);
+    }
 }
 
 /// Record how many pages a program's image and stack took.
@@ -158,6 +198,15 @@ pub fn app_exit(pid: u64, code: u64) {
     crate::appnet::on_exit(pid);
     crate::syscall::capture_release(pid);
     set_idle_inhibit(pid, false);
+    // the code first: whoever sees that the program is gone asks for it
+    {
+        let mut ex = EXITED.lock();
+        if ex.len() >= 32 {
+            ex.remove(0);
+        }
+        ex.push((pid, code));
+    }
+    let io = io(pid);
     let cage = {
         let mut apps = APPS.lock();
         let c = apps.iter().find(|a| a.pid == pid).and_then(|a| a.grant.cage.clone());
@@ -167,12 +216,8 @@ pub fn app_exit(pid: u64, code: u64) {
     if let Some((last, c)) = cage {
         crate::container::on_exit(&c, last);
     }
-    let mut ex = EXITED.lock();
-    if ex.len() >= 32 {
-        ex.remove(0);
-    }
-    ex.push((pid, code));
-    drop(ex);
+    crate::tty::program_ended(pid, &io);
+    crate::tty::close_all_of(pid);
     // Wake every PROC_WAIT sleeping on this program.
     crate::task::futex_wake(wait_key(pid), u64::MAX);
 }

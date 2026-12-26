@@ -374,8 +374,137 @@ pub mod sysno {
     /// file grows when the data goes past its end, and a gap before it reads
     /// as zeros. Returns the bytes written, 0 if the filesystem refused.
     pub const FS_WRITE_AT: u64 = 85;
+    /// Terminals: `a0` = operation ([`crate::tty_op`]) | terminal << 8. A
+    /// program asks about the one it was started in with terminal 0; the
+    /// operations from [`crate::tty_op::OPEN`] on are for the app that shows a
+    /// terminal and need `system`.
+    pub const TTY_OP: u64 = 86;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 86;
+    pub const COUNT: u64 = 87;
+}
+
+/// Operations of [`sysno::TTY_OP`] (the low 8 bits of `a0`). All of them
+/// answer `INVAL` when there is no such terminal.
+///
+/// Output is `DEBUG_WRITE`: text with the escape sequences xterm and Windows
+/// Terminal know (docs/terminal.md).
+pub mod tty_op {
+    /// Columns | rows << 16. `INVAL`: the output goes nowhere a user sees.
+    pub const SIZE: u64 = 0;
+    /// Where the cursor is: column | row << 16, from 0.
+    pub const CURSOR: u64 = 1;
+    /// How keys arrive (`a1`): [`LINES`], [`KEYS`] or [`ALL_KEYS`]. Lines
+    /// again when the program that chose ends.
+    pub const MODE: u64 = 2;
+    /// Read what was typed: `a1` = buffer, `a2` = its length | milliseconds
+    /// to wait << 32 (0xFFFF_FFFF = as long as it takes). Returns the bytes
+    /// (UTF-8; a line ends in `\n`), 0 when nothing came in time, or [`END`].
+    pub const READ: u64 = 3;
+    /// The program looks after Ctrl+C itself (`a1` = 1): it asks with
+    /// [`SIGNAL`] instead of being ended.
+    pub const CATCH: u64 = 4;
+    /// Wait `a1` milliseconds (0xFFFF_FFFF = as long as it takes) for a
+    /// signal: 0 none, 1 Ctrl+C, 2 Ctrl+Break, 3 the window closes, 4 the
+    /// terminal has another size.
+    pub const SIGNAL: u64 = 5;
+    /// Where the program's streams go: 1 the input is a terminal, 2 the
+    /// output is one, 4 another command reads the output.
+    pub const STREAMS: u64 = 6;
+
+    /// Open a terminal with a shell in it: `a1` = width | height << 16 in
+    /// pixels, `a2` = font size in pixels (0 = the user's). Returns its number.
+    pub const OPEN: u64 = 16;
+    /// Close it: what runs in it is asked to end, then ended.
+    pub const CLOSE: u64 = 17;
+    /// Another size: `a1`, `a2` as for [`OPEN`]; the text is laid out again.
+    pub const RESIZE: u64 = 18;
+    /// A key: `a1` = character (U+F700.. as KEY_READ has them), `a2` =
+    /// 1 Shift | 2 Alt | 4 Ctrl.
+    pub const KEY: u64 = 19;
+    /// The pointer: `a1` = x | y << 16 (signed, in the terminal) | kind << 32
+    /// (0 down, 1 up, 2 moved) | button << 40 (0 left, 1 middle, 2 right) |
+    /// modifiers << 48. Returns [`asked`] bits.
+    pub const POINTER: u64 = 20;
+    /// The wheel: `a1` = x | y << 16 | notches << 32 (signed 16 bits, away
+    /// from the user = up) | modifiers << 48.
+    pub const WHEEL: u64 = 21;
+    /// Paste: `a1` = text, `a2` = its length; 0, 0 = the clipboard.
+    pub const PASTE: u64 = 22;
+    /// `a1` = a [`crate::TtyState`] to fill.
+    pub const STATE: u64 = 23;
+    /// `a1` = buffer, `a2` = its length | which << 32 ([`text`]). Returns the
+    /// whole length; the buffer is filled when it fits.
+    pub const TEXT: u64 = 24;
+    /// `a1` = one of [`edit`], `a2` = its number.
+    pub const EDIT: u64 = 25;
+    /// Run a command line (`a1`, `a2` = text, length) as if it was typed.
+    pub const RUN: u64 = 26;
+
+    /// Modes of [`MODE`].
+    pub const LINES: u64 = 0;
+    /// Each key as it comes, not shown; Ctrl+C still interrupts.
+    pub const KEYS: u64 = 1;
+    /// Ctrl+C is a key too.
+    pub const ALL_KEYS: u64 = 2;
+
+    /// [`READ`]: there is nothing more to read, ever.
+    pub const END: u64 = u64::MAX - 16;
+
+    /// Texts of [`TEXT`].
+    pub mod text {
+        /// The title a program set, else what runs, else the folder.
+        pub const TITLE: u64 = 0;
+        /// The selected text.
+        pub const SELECTION: u64 = 1;
+        /// The folder its shell is in.
+        pub const FOLDER: u64 = 2;
+        /// The history and the screen.
+        pub const ALL: u64 = 3;
+        /// The link that was opened ([`super::asked::OPEN`]).
+        pub const LINK: u64 = 4;
+    }
+
+    /// Edits of [`EDIT`].
+    pub mod edit {
+        /// The selection to the clipboard; returns its length in bytes.
+        pub const COPY: u64 = 0;
+        /// Select everything.
+        pub const SELECT_ALL: u64 = 1;
+        /// Drop the selection.
+        pub const SELECT_NOTHING: u64 = 2;
+        /// Scroll by `a2` rows (signed, up = positive).
+        pub const SCROLL: u64 = 3;
+        /// An empty screen without a history.
+        pub const CLEAR: u64 = 4;
+        /// `a2` = 1: this terminal has the keyboard.
+        pub const FOCUS: u64 = 5;
+    }
+
+    /// What a click asked of the app that shows the terminal.
+    pub mod asked {
+        /// Text went to the clipboard.
+        pub const COPIED: u64 = 1;
+        /// The clipboard was pasted.
+        pub const PASTED: u64 = 2;
+        /// A link was clicked with Ctrl: open it ([`super::text::LINK`]).
+        pub const OPEN: u64 = 4;
+    }
+
+    /// [`crate::TtyState::flags`].
+    pub mod flags {
+        /// A command runs.
+        pub const BUSY: u32 = 1;
+        /// Text is selected.
+        pub const SELECTED: u32 = 2;
+        /// A full-screen program has the terminal.
+        pub const ALTERNATE: u32 = 4;
+        /// A program asked for the mouse.
+        pub const MOUSE: u32 = 8;
+        /// The shell in it has ended (`exit`).
+        pub const ENDED: u32 = 16;
+        /// The bell rang since the last question.
+        pub const BELL: u32 = 32;
+    }
 }
 
 /// Operations of [`sysno::WIN_CTL`] (the low 8 bits of `a0`).
@@ -432,6 +561,17 @@ pub mod win_ctl {
     /// [`crate::pointer_event::BUTTON_DOWN`] / `BUTTON_UP`. Without it a
     /// right click on the window does nothing. Returns 0.
     pub const BUTTONS: u64 = 11;
+    /// More events: `a1` = bits of [`crate::win_events`], the others are
+    /// off. Returns 0.
+    pub const EVENTS: u64 = 12;
+}
+
+/// Events a window asks for with [`win_ctl::EVENTS`].
+pub mod win_events {
+    /// Two fingers on a touch pad, in pixels ([`crate::pointer_event::SCROLL`]).
+    pub const SCROLL: u64 = 1;
+    /// The keyboard comes and goes ([`crate::pointer_event::ACTIVE`]).
+    pub const FOCUS: u64 = 2;
 }
 
 /// Modes of [`win_ctl::TEXT_INPUT`]: which on-screen keyboard layout.
@@ -1096,6 +1236,36 @@ pub struct DrawCmd {
     pub text_len: u64,
 }
 
+/// What a terminal is doing ([`tty_op::STATE`]).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TtyState {
+    /// Changes when it must be drawn again.
+    pub generation: u64,
+    /// The program in the foreground, 0 = none.
+    pub pid: u64,
+    /// Columns of the screen.
+    pub cols: u32,
+    /// Rows of the screen.
+    pub rows: u32,
+    /// Rows above the screen.
+    pub history: u32,
+    /// Rows the view is scrolled up.
+    pub back: u32,
+    /// Pixels a column is wide.
+    pub cell_w: u32,
+    /// Pixels a row is high.
+    pub cell_h: u32,
+    /// Font size in pixels.
+    pub px: u32,
+    /// [`tty_op::flags`].
+    pub flags: u32,
+    /// Exit status of the last command.
+    pub status: u32,
+    /// Zero.
+    pub _pad: u32,
+}
+
 /// Flags in the `a2` (dims) argument of [`sysno::WIN_CREATE`].
 pub mod win_flags {
     /// The requested width/height are the *client* area (the window grows by
@@ -1158,6 +1328,19 @@ pub mod pointer_event {
     pub const BUTTON_RIGHT: u64 = 2;
     /// The wheel's button.
     pub const BUTTON_MIDDLE: u64 = 4;
+    /// Two fingers moved on a touch pad (window with
+    /// [`crate::win_ctl::EVENTS`] bit [`crate::win_events::SCROLL`]; others get
+    /// WHEEL notches): bits 32-43 = pixels across, bits 44-55 = pixels down,
+    /// both signed; positive = the content moves right / down (scroll up).
+    pub const SCROLL: u64 = 16;
+    /// The window got the keyboard (x = 1) or lost it (x = 0) (window with
+    /// [`crate::win_events::FOCUS`]).
+    pub const ACTIVE: u64 = 17;
+    /// Keys held during a MOVE / DOWN / UP / BUTTON_* (`<< MODIFIERS`) and a
+    /// WHEEL (`<< WHEEL_MODIFIERS`): 1 Shift, 2 Alt, 4 Ctrl.
+    pub const MODIFIERS: u64 = 40;
+    /// Where a WHEEL has them (its notches are in bits 40-55).
+    pub const WHEEL_MODIFIERS: u64 = 32;
     /// Bit in the buttons byte of DOWN / MOVE / UP: the event comes from the
     /// first contact of a touch screen, not a mouse.
     pub const FROM_TOUCH: u64 = 0x80;
@@ -1245,6 +1428,9 @@ pub mod draw_op {
     /// the line (baseline at y + ascent); `w` > 0 clips the text at x + w;
     /// `h` > 0 puts every character in a cell `h` px wide (a monospace grid).
     pub const DRAW_TEXT_FONT: u64 = 14;
+    /// Draw a terminal ([`crate::tty_op`]) of the caller's at (x, y): `_pad`
+    /// = its number. It is as big as it was opened or resized.
+    pub const DRAW_TERMINAL: u64 = 15;
 }
 
 /// The head of an asynchronous I/O ring ([`sysno::AIO_OP`]), in the program's
@@ -1741,7 +1927,16 @@ mod tests {
         assert_eq!(sysno::AIO_OP, 84);
         assert_eq!(sysno::FS_WRITE_AT, 85);
         assert_eq!(fs_op::TRUNCATE, 4);
-        assert_eq!(sysno::COUNT, 86);
+        assert_eq!(sysno::TTY_OP, 86);
+        assert_eq!(tty_op::STREAMS, 6);
+        assert_eq!(tty_op::OPEN, 16);
+        assert_eq!(tty_op::RUN, 26);
+        assert_eq!(tty_op::text::LINK, 4);
+        assert_eq!(tty_op::edit::FOCUS, 5);
+        assert_eq!(tty_op::flags::BELL, 32);
+        assert_eq!(draw_op::DRAW_TERMINAL, 15);
+        assert_eq!(core::mem::size_of::<TtyState>(), 56);
+        assert_eq!(sysno::COUNT, 87);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1762,7 +1957,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 86, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 87, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

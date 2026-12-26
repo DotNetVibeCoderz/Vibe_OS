@@ -44,6 +44,7 @@ int vprintf(const char *fmt, va_list ap);
 int vfprintf(FILE *f, const char *fmt, va_list ap);
 int vsprintf(char *s, const char *fmt, va_list ap);
 int vsnprintf(char *s, size_t n, const char *fmt, va_list ap);
+int scanf(const char *fmt, ...);
 int sscanf(const char *s, const char *fmt, ...);
 int fscanf(FILE *f, const char *fmt, ...);
 int remove(const char *path);

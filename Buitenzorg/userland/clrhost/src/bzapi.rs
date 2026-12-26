@@ -475,7 +475,7 @@ fn text_metrics(_i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> 
     Ok(Some(Value::I64(sys::syscall(TEXT_METRICS, int(a, 0) as u64, 0, 0) as i64)))
 }
 
-fn ret_string(i: &mut Interpreter, s: &str) -> ExecResult<Option<Value>> {
+pub(crate) fn ret_string(i: &mut Interpreter, s: &str) -> ExecResult<Option<Value>> {
     Ok(Some(Value::Obj(i.alloc_string(s))))
 }
 

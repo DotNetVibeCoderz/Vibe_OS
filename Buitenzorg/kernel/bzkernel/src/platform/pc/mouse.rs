@@ -180,6 +180,10 @@ pub fn handle_byte(byte: u8) {
         }
         _ => {
             PHASE.store(0, Ordering::Relaxed);
+            // the touch pad speaks for itself (touchpad.rs)
+            if crate::touchpad::owns_pointer() {
+                return;
+            }
             let wheel = PACKET_LEN.load(Ordering::Relaxed) == 4;
             let (ybyte, z) = if wheel { (PACKET[2].load(Ordering::Relaxed), byte) } else { (byte, 0) };
             let flags = PACKET[0].load(Ordering::Relaxed);

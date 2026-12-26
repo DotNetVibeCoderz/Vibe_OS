@@ -97,6 +97,32 @@ pub fn init(rsdp_addr: u64) -> bool {
     parse_fadt(fadt)
 }
 
+static DSDT: AtomicU64 = AtomicU64::new(0);
+
+/// Physical address of the DSDT.
+pub fn dsdt() -> Option<u64> {
+    Some(DSDT.load(Ordering::SeqCst)).filter(|&d| d != 0)
+}
+
+/// Every ACPI table with signature `sig` (there are several SSDTs).
+pub fn tables(sig: &[u8; 4]) -> alloc::vec::Vec<u64> {
+    let rsdp_addr = RSDP.load(Ordering::SeqCst);
+    if rsdp_addr == 0 {
+        return alloc::vec::Vec::new();
+    }
+    let revision = unsafe { *(phys_to_virt(rsdp_addr + 15) as *const u8) };
+    let (sdt, wide) = if revision >= 2 { (read_u64(rsdp_addr, 24), true) } else { (read_u32(rsdp_addr, 16) as u64, false) };
+    if sdt == 0 {
+        return alloc::vec::Vec::new();
+    }
+    let size = if wide { 8 } else { 4 };
+    let count = (read_u32(sdt, 4) as u64).saturating_sub(36) / size;
+    (0..count)
+        .map(|i| if wide { read_u64(sdt, 36 + i * 8) } else { read_u32(sdt, 36 + i * 4) as u64 })
+        .filter(|&t| t != 0 && &signature(t) == sig)
+        .collect()
+}
+
 /// Physical address of the ACPI table with signature `sig` (e.g. `b"APIC"` for
 /// the MADT), found through the RSDP recorded by [`init`].
 pub fn find_table(sig: &[u8; 4]) -> Option<u64> {
@@ -166,6 +192,7 @@ fn parse_fadt(fadt: u64) -> bool {
         if x != 0 { x } else { read_u32(fadt, 40) as u64 }
     };
     if dsdt != 0 {
+        DSDT.store(dsdt, Ordering::SeqCst);
         scan_s5(dsdt);
     }
     ACPI_OK.store(pm1a != 0, Ordering::SeqCst);

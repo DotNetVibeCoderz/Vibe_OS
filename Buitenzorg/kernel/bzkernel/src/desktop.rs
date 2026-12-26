@@ -19,11 +19,7 @@ pub fn ensure_session_windows() {
     if framebuffer::dimensions().is_none() {
         return;
     }
-    if wm::window_id("Terminal").is_none() {
-        let id = wm::create_window("Terminal", 90, 90, 620, 380, &[]);
-        let rows = (380 - 40) / (gfx::glyph_height() as i32 + 3);
-        terminal::attach(id, rows as usize);
-    }
+    terminal::open_window();
     if wm::window_id("Welcome").is_none() {
         wm::create_window(
             "Welcome",
@@ -44,6 +40,7 @@ pub fn ensure_session_windows() {
 /// the C# compiler compiling and running programs (`csc --selftest`, ~200 s
 /// under x86 TCG; it prints `MILESTONE: CSC OK`). Smoke step `[csc]`.
 /// `bz.test=s3`: 1 = armed, 2 = done.
+static TERMINAL_TEST: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 static S3_TEST: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
 
 /// Run the S3 test once the desktop has run for ~4 s: suspend, then check
@@ -88,6 +85,8 @@ fn long_test() {
         // ACPI S3 from the desktop loop a few seconds after the first frame
         // (`s3_test_tick`); the smoke test wakes the machine with QEMU's
         // `system_wakeup`
+        // the Terminal's part of the self-test boot, a few seconds in
+        Some("terminal") => TERMINAL_TEST.store(true, core::sync::atomic::Ordering::Relaxed),
         Some("s3") => S3_TEST.store(1, core::sync::atomic::Ordering::Relaxed),
         Some(other) => crate::println!("[test] unknown bz.test={}", other),
         None => {}
@@ -134,8 +133,8 @@ pub fn run() -> ! {
         let right = wi - 24 - 380;
         wm::switch_workspace(0);
         let term_h = he - 34 - 80;
-        wm::place_window("Terminal", 112, 40, (right - 136).min(700), term_h);
-        terminal::start_session(((term_h - 24 - 14) / 19) as usize);
+        wm::place_window("Terminal", 112, 40, (right - 136).min(900), term_h);
+        terminal::start_session();
         wm::place_window("Welcome", right, 40, 380, 190);
         // The demo "Notes" window becomes a short how-to for the session.
         if let Some(id) = wm::window_id("Notes") {
@@ -256,10 +255,15 @@ pub fn run() -> ! {
         }
         crate::shellpack::tick(crate::arch::cpu::nanos() / 1_000_000);
         s3_test_tick();
+        if TERMINAL_TEST.load(core::sync::atomic::Ordering::Relaxed) && crate::arch::cpu::nanos() / 1_000_000 > 4000 + FIRST_FRAME_MS.load(core::sync::atomic::Ordering::Relaxed) {
+            TERMINAL_TEST.store(false, core::sync::atomic::Ordering::Relaxed);
+            crate::terminal::self_test("helloclr", "Hello from managed C#");
+        }
         if wm::shell_poll() {
             input = true;
             other = true;
         }
+        wm::focus_tick();
         if wm::tiling_tick() {
             input = true;
             other = true;
@@ -382,7 +386,7 @@ pub fn run() -> ! {
                 input = true;
                 other = true;
                 if !saver_active {
-                    terminal::feed_char(c);
+                    terminal::key(c, keyboard::mods());
                 }
             }
         }
@@ -406,8 +410,7 @@ pub fn run() -> ! {
         let left = buttons & 0x01 != 0;
         let notches = mouse::take_wheel();
         if notches != 0 && !saver_active {
-            // an app window takes it; else the terminal under the pointer scrolls
-            let taken = wm::wheel(notches) || wm::window_at_cursor().is_some_and(|id| terminal::wheel(id, notches));
+            let taken = wm::wheel(notches);
             if wheel_logs < 5 {
                 wheel_logs += 1;
                 println!("[desktop] wheel {:+} at ({}, {}): {}", notches, mx, my, if taken { "scrolled the window under the pointer" } else { "nothing to scroll" });
@@ -591,7 +594,7 @@ pub fn run() -> ! {
             saver_active = true;
             preview_until = now + 18;
             screensaver::set_showing(true);
-        } else if screensaver::enabled() && now.saturating_sub(last_input) > screensaver::timeout() && !process::idle_inhibited() {
+        } else if screensaver::enabled() && now.saturating_sub(last_input) > screensaver::timeout() && !process::idle_inhibited() && !terminal::is_watched() {
             saver_active = true;
             screensaver::set_showing(true);
         } else {

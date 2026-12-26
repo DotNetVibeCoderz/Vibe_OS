@@ -109,6 +109,7 @@ fn spawn_image_full(
     let pid = process::app_start(name);
     process::set_args(pid, args);
     process::set_grant(pid, grant);
+    process::set_io(pid, crate::session::io_for_spawn());
     match load_program(pid, image) {
         Ok((space, entry, stack_top)) => {
             crate::crash::on_load(pid, image); // symbols for a crash report

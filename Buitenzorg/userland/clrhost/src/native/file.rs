@@ -374,6 +374,12 @@ pub extern "C" fn close(fd: c_int) -> c_int {
 }
 
 pub fn read_some(fd: c_int, to: usize, bytes: usize) -> Outcome<usize> {
+    if fd == 0 && bytes > 0 {
+        // the keyboard, or what is piped in; nothing more = 0
+        let into = unsafe { core::slice::from_raw_parts_mut(to as *mut u8, bytes) };
+        let n = crate::console::terminal(rustclr_core::terminal::TerminalOp::Read { into, timeout_ms: u32::MAX });
+        return Ok(n.max(0) as usize);
+    }
     let open = known(fd)?;
     let mut at = open.at.lock().unwrap();
     let n = read_at(&open, to, bytes, *at)?;
@@ -496,12 +502,27 @@ unsafe extern "C" fn fcntl(fd: c_int, what: c_int, with: usize) -> c_int {
 extern "C" fn nothing_to_do() -> c_int {
     0
 }
-extern "C" fn isatty(_fd: c_int) -> c_int {
-    tls::errno().set(ENOTTY);
-    0
+extern "C" fn isatty(fd: c_int) -> c_int {
+    let yes = match fd {
+        0 => crate::console::input_is_terminal(),
+        1 | 2 => crate::console::is_terminal(),
+        _ => false,
+    };
+    if !yes {
+        tls::errno().set(ENOTTY);
+    }
+    yes as c_int
 }
-extern "C" fn ioctl(_fd: c_int) -> c_int {
-    failed(ENOTTY)
+extern "C" fn ioctl(fd: c_int, what: u64, to: *mut u16) -> c_int {
+    const TIOCGWINSZ: u64 = 0x5413;
+    let size = crate::console::terminal(rustclr_core::terminal::TerminalOp::Size);
+    if what != TIOCGWINSZ || !(0..=2).contains(&fd) || size < 0 || to.is_null() {
+        return failed(ENOTTY);
+    }
+    // rows, columns, and their pixels, which nobody asks for
+    let all = [(size >> 16) as u16, size as u16, 0, 0];
+    unsafe { core::ptr::copy_nonoverlapping(all.as_ptr(), to, 4) };
+    0
 }
 
 // -- stat -------------------------------------------------------------------

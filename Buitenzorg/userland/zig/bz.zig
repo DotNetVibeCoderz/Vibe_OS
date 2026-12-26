@@ -25,6 +25,7 @@ pub const PROC_ARGS: u64 = 42;
 pub const FUTEX_WAIT_TIMEOUT: u64 = 43;
 pub const CLOCK_NANOS: u64 = 44;
 pub const WIN_EVENT: u64 = 45;
+pub const TTY_OP: u64 = 86;
 
 /// The system call itself is a small assembly function with the C calling
 /// convention (number + three arguments). Every register the kernel may
@@ -90,6 +91,22 @@ pub fn print(comptime fmt: []const u8, args: anytype) void {
     var buf: [512]u8 = undefined;
     const s = std.fmt.bufPrint(&buf, fmt, args) catch buf[0..];
     write(s);
+}
+
+/// A line typed in the terminal (or the next piece of what `<` or a pipe
+/// gives), without its line break; null = there is no more.
+pub fn readLine(buf: []u8) ?[]const u8 {
+    const forever: u64 = 0xFFFF_FFFF;
+    const n = syscall(TTY_OP, 3, @intFromPtr(buf.ptr), buf.len | forever << 32);
+    if (isError(n) or n == 0) return null;
+    return std.mem.trimRight(u8, buf[0..n], "\r\n");
+}
+
+/// Columns and rows of the terminal the program was started in; null = none.
+pub fn terminalSize() ?struct { cols: u32, rows: u32 } {
+    const s = syscall(TTY_OP, 0, 0, 0);
+    if (isError(s)) return null;
+    return .{ .cols = @truncate(s & 0xFFFF), .rows = @truncate(s >> 16) };
 }
 
 /// Nanoseconds of the monotonic clock (CLOCK_NANOS).

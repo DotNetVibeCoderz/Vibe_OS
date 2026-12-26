@@ -410,6 +410,21 @@ pub fn timing_lines() -> Vec<alloc::string::String> {
     ]
 }
 
+/// Calls of programs that were refused: how many, and the last one.
+static REFUSED: Mutex<(u64, u32, &str)> = Mutex::new((0, 0, ""));
+
+pub fn note_refused(op: u32, why: &'static str) {
+    let mut r = REFUSED.lock();
+    *r = (r.0 + 1, op, why);
+}
+
+/// For `gfx3d` in the shell; None = nothing was refused.
+pub fn refusals() -> Option<alloc::string::String> {
+    let (n, op, why) = *REFUSED.lock();
+    const NAMES: [&str; 11] = ["buat konteks", "lepas", "bersihkan", "mesh", "tekstur", "cahaya", "gambar", "tampilkan", "baca piksel", "baca", "info"];
+    (n > 0).then(|| alloc::format!("{} panggilan ditolak, terakhir '{}': {}", n, NAMES.get(op as usize).copied().unwrap_or("?"), why))
+}
+
 fn reserve(bytes: usize) -> Result<(), &'static str> {
     let mut cur = USED.load(Ordering::Relaxed);
     loop {
@@ -465,6 +480,7 @@ fn create_with(owner: u64, w: u32, h: u32, mode: u8) -> Result<u32, &'static str
             Ok(t) => Some(t),
             Err(e) => {
                 crate::println!("[gfx3d] {} target {}x{}: {} -- drawing in software", nb.name, w, h, e);
+                note_refused(bz_abi::gfx3d_op::CREATE, e);
                 None
             }
         },
@@ -1212,6 +1228,7 @@ fn native_draw(c: &mut Ctx, m: &Mesh, d: &Draw, n: &Native, h: usize) -> (u32, u
     T_SUBMIT.fetch_add(crate::arch::cpu::nanos() - t1, Ordering::Relaxed);
     if let Err(e) = r {
         crate::println!("[gfx3d] {} draw: {}", n.name, e);
+        note_refused(bz_abi::gfx3d_op::DRAW, e);
         return (0, 0);
     }
     c.dirty = true;

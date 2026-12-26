@@ -1034,10 +1034,7 @@ fn command_inner(args: &[&str], path: &dyn Fn(&str) -> String) -> Result<Vec<Str
         find(n).ok_or_else(|| format!("tidak ada wadah '{}'", n))
     };
     let started = |c: &Container, app: &str, r: Result<u64, &'static str>| match r {
-        Ok(pid) => {
-            crate::terminal::spawned(pid);
-            Ok(vec![format!("'{}' berjalan di wadah {} (pid {})", app, c.name, pid)])
-        }
+        Ok(pid) => Ok(crate::session::follow(pid, &format!("wadah {}: {}", c.name, app), vec![format!("'{}' berjalan di wadah {} (pid {})", app, c.name, pid)])),
         Err(e) => Err(format!("{}: {}", app, e)),
     };
     // a program is a path in the container, or an app's name
@@ -1119,6 +1116,7 @@ fn command_inner(args: &[&str], path: &dyn Fn(&str) -> String) -> Result<Vec<Str
         "jalan" | "run" => {
             let c = named(1)?;
             let app = need(2)?;
+            crate::session::connect();
             started(&c, app, run(&c, app, &args[3..].join(" ")))
         }
         "coba" | "try" => {
@@ -1127,6 +1125,7 @@ fn command_inner(args: &[&str], path: &dyn Fn(&str) -> String) -> Result<Vec<Str
             let [app, more @ ..] = &rest[..] else { return Err(String::from("wadah coba [PILIHAN] PROGRAM [ARG]")) };
             let name = (1..).map(|i| format!("coba-{}", i)).find(|n| find(n).is_none()).unwrap_or_default();
             let c = create(&name, conf)?;
+            crate::session::connect();
             let r = run(&c, app, &more.join(" "));
             if r.is_err() {
                 let _ = delete(&c);

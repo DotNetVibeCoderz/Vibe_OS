@@ -200,6 +200,7 @@ pub fn needed(nr: u64, a0: u64, me: u64) -> u32 {
         SECRET_OP if matches!(a0 & 0xFF, bz_abi::secret_op::SET | bz_abi::secret_op::DELETE) => SYSTEM,
         SECRET_OP if a0 & 0xFF == bz_abi::secret_op::GET => CLOUD_AI,
         SCREEN_OP => SYSTEM,
+        TTY_OP if a0 & 0xFF >= bz_abi::tty_op::OPEN => SYSTEM,
         PROC_KILL if a0 != me => SYSTEM,
         _ => 0,
     }
@@ -212,7 +213,7 @@ fn gated(nr: u64) -> bool {
     matches!(
         nr,
         NET_SOCKET | NET_BIND | NET_SEND | NET_RECV | NET_CLOSE | TCP_OP | DNS_RESOLVE | DNS_RESOLVE6 | AUDIO_SET_VOLUME | AUDIO_TONE | AUDIO_PLAY
-            | AUDIO_WRITE | AUDIO_READ | HW_GPIO | HW_I2C | HW_SPI | HW_UART | HW_LED | SHELL_RUN | USER_OP | PKG_SET | SETTING | PROC_KILL | FONT_OP | SECRET_OP | SCREEN_OP
+            | AUDIO_WRITE | AUDIO_READ | HW_GPIO | HW_I2C | HW_SPI | HW_UART | HW_LED | SHELL_RUN | USER_OP | PKG_SET | SETTING | PROC_KILL | FONT_OP | SECRET_OP | SCREEN_OP | TTY_OP
     )
 }
 

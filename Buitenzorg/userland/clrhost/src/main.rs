@@ -42,6 +42,7 @@ mod dom;
 mod zipapi;
 mod crypto;
 mod cryptoapi;
+mod console;
 mod raycast;
 #[allow(dead_code)]
 mod nes;
@@ -60,6 +61,7 @@ mod movie;
 mod movieapi;
 mod native;
 mod fontapi;
+mod ttyapi;
 mod fshost;
 mod aiapi;
 mod llm;
@@ -131,7 +133,10 @@ impl Host for BzHost {
         dapserver::output("stderr", text);
     }
     fn read_line(&mut self) -> Option<String> {
-        None
+        console::read_line()
+    }
+    fn terminal(&mut self, op: rustclr_core::terminal::TerminalOp<'_>) -> i64 {
+        console::terminal(op)
     }
     fn monotonic_millis(&mut self) -> u64 {
         sys::syscall(threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000 - self.t0
@@ -380,7 +385,7 @@ extern "C" fn clr_main() -> ! {
         }
     };
     let name = interp.loader.assembly(id).name.clone();
-    sys::print(&format!(
+    console::note(&format!(
         "[clr] RustCLR managed runtime: {} loaded ({} types, {} methods, {} native bindings)\n",
         name,
         interp.loader.registry.type_count(),
@@ -406,6 +411,11 @@ extern "C" fn clr_main() -> ! {
     if prof_top.is_some() {
         interp.profiler = Some(rustclr_core::profile::Profiler::new(&interp.loader.registry, rustclr_core::profile::DEFAULT_PERIOD_NANOS));
     }
+    if console::is_terminal() {
+        for (name, value) in [("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("TERM_PROGRAM", "Buitenzorg")] {
+            rustclr_bcl::set_variable(name, value);
+        }
+    }
     let outcome = interp.run_entry_point(id);
     if let Some(mut debugger) = interp.debugger.take() {
         debugger.finished(match &outcome {
@@ -427,7 +437,7 @@ extern "C" fn clr_main() -> ! {
     let gc = interp.heap.stats();
     let (committed, used) = heap::HEAP.stats();
     let jit_note = if jit_on { format!("; JIT: {} calls ran compiled", interp.stats.native_tier_calls) } else { String::new() };
-    sys::print(&format!(
+    console::note(&format!(
         "[clr] {} exited with {}: {} IL instructions, {} calls, {} managed allocations, {} collections ({} objects freed), peak {} KiB live; Rust heap {} KiB in use of {} MiB opened; {} ms{}\n",
         name,
         code,

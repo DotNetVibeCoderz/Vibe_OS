@@ -52,6 +52,7 @@ mod bootmgr;
 mod journal;
 mod framebuffer;
 mod gfx;
+mod shape;
 mod icons;
 mod png;
 mod font;
@@ -81,7 +82,14 @@ mod repo;
 mod bzsh;
 mod syscall;
 mod task;
+mod session;
+mod termdraw;
+mod termglyph;
 mod terminal;
+mod termscheme;
+mod termstyle;
+mod tty;
+mod vt;
 mod theme;
 mod vfs;
 mod hwio;
@@ -123,6 +131,7 @@ mod device;
 mod display;
 mod handheld;
 mod touch;
+mod touchpad;
 mod osk;
 mod shellpack;
 mod displays;
@@ -343,6 +352,8 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     search::self_test();
     device::self_test();
     touch::self_test();
+    touchpad::self_test();
+    platform::pc::dw_i2c::self_test();
     osk::self_test();
     shellpack::self_test();
     displays::self_test();
@@ -515,7 +526,7 @@ fn boot_background() {
     let t0 = interrupts::ticks();
     // kernel tasks are not preempted: yield between the steps, so the
     // desktop's compose helper (and anything else) gets this CPU in between
-    let steps: [fn(); 8] = [
+    let steps: [fn(); 9] = [
         || {
             // first: on a PC booted from a USB stick /disk lives there, and
             // the wallpaper, icons and everything else come from /disk
@@ -539,6 +550,11 @@ fn boot_background() {
             if wallpaper::set_official("nature").is_ok() {
                 wm::present_now();
             }
+        },
+        || {
+            // a laptop's touch pad: every finger, not just a mouse
+            touchpad::load();
+            platform::pc::dw_i2c::init();
         },
         || {
             let _ = audio::init();
@@ -1277,10 +1293,7 @@ fn babel_demo() {
     // Show the polyglot CLI in the terminal window (for the desktop).
     if framebuffer::dimensions().is_some() {
         for cmd in ["script list", "script js", "script py"] {
-            for c in cmd.chars() {
-                terminal::feed_char(c);
-            }
-            terminal::feed_char('\n');
+            terminal::type_command(cmd);
         }
     }
 
@@ -1321,10 +1334,7 @@ fn lapis_demo() {
     // Show the VM CLI in the terminal window (for the desktop).
     if framebuffer::dimensions().is_some() {
         for cmd in ["bz virt", "vm list", "vm start nanovm"] {
-            for c in cmd.chars() {
-                terminal::feed_char(c);
-            }
-            terminal::feed_char('\n');
+            terminal::type_command(cmd);
         }
     }
 
@@ -1365,10 +1375,7 @@ fn nalar_demo() {
     // Show the AI + power CLI in the terminal window (for the desktop).
     if framebuffer::dimensions().is_some() {
         for cmd in ["ask --bigram kernel buitenzorg", "bz model list", "bz power"] {
-            for c in cmd.chars() {
-                terminal::feed_char(c);
-            }
-            terminal::feed_char('\n');
+            terminal::type_command(cmd);
         }
         if let Some((w, h)) = framebuffer::dimensions() {
             let mut back: alloc::vec::Vec<u32> = alloc::vec![0u32; w * h];
@@ -1505,10 +1512,7 @@ fn buah_demo() {
     // --- Package manager: install/remove from the registry ----------------
     // Demonstrate through the terminal so it is visible on the desktop too.
     for cmd in ["bz list", "bz remove xox", "run xox", "bz install xox"] {
-        for c in cmd.chars() {
-            terminal::feed_char(c);
-        }
-        terminal::feed_char('\n');
+        terminal::type_command(cmd);
         println!("[pkg] $ {}", cmd);
     }
     // Verify: remove then reinstall really toggled installed-state + the gate.
@@ -2437,16 +2441,11 @@ fn kanopi_demo() {
     }
 
     // A terminal window on workspace 1, wired to the built-in shell.
-    let term_win = wm::create_window("Terminal", 90, 90, 620, 380, &[]);
-    let rows = (380 - 40) / (gfx::glyph_height() as i32 + 3);
-    terminal::attach(term_win, rows as usize);
+    terminal::open_window();
 
     // --- Run ls / dir in the terminal (milestone) -------------------------
     for cmd in ["ver", "mounts", "ls /disk", "dir /ram", "cat /ram/DAHAN.TXT"] {
-        for c in cmd.chars() {
-            terminal::feed_char(c);
-        }
-        terminal::feed_char('\n');
+        terminal::type_command(cmd);
         println!("[term] $ {}", cmd);
     }
     // Verify the shell actually listed a directory.
@@ -2460,10 +2459,7 @@ fn kanopi_demo() {
 
     // --- Toggle dark/light theme (milestone) ------------------------------
     let was_dark = theme::is_dark();
-    for c in "theme light".chars() {
-        terminal::feed_char(c);
-    }
-    terminal::feed_char('\n');
+    terminal::type_command("theme light");
     let now_light = !theme::is_dark();
     println!("[de] theme: {} -> {}", if was_dark { "dark" } else { "light" }, theme::name());
     if was_dark && now_light {

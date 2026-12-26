@@ -266,9 +266,11 @@ public static class SyscallNumbers
 
     /// <summary>Write into a file that exists: a0 = path, a1 = data, a2 = offset &lt;&lt; 24 | length (at most 1 MiB); the file grows when needed.</summary>
     public const ulong FsWriteAt = 85;
+    /// <summary>Terminals: a0 = operation (<see cref="TtyOp"/>) | terminal &lt;&lt; 8 (0 = the program's own).</summary>
+    public const ulong TtyOp = 86;
 
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 86;
+    public const ulong Count = 87;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.ScreenOp"/> (mirrors <c>bz_abi::screen_op</c>).</summary>
@@ -333,6 +335,15 @@ public static class WinCtl
     public const ulong TextInput = 10;
     /// <summary>The right and the middle button as ButtonDown / ButtonUp events.</summary>
     public const ulong Buttons = 11;
+    /// <summary>More events: bits <see cref="WinEvents"/>.</summary>
+    public const ulong Events = 12;
+}
+
+/// <summary>Events asked for with <see cref="WinCtl.Events"/> (mirrors <c>bz_abi::win_events</c>).</summary>
+public static class WinEvents
+{
+    public const ulong Scroll = 1;
+    public const ulong Focus = 2;
 }
 
 /// <summary>Kinds of packed pointer events from <c>WIN_EVENT</c> (mirrors <c>bz_abi::pointer_event</c>).</summary>
@@ -354,6 +365,13 @@ public static class PointerEvent
     /// <summary>The right or the middle button went down (bits 32-39 say which).</summary>
     public const ulong ButtonDown = 14;
     public const ulong ButtonUp = 15;
+    /// <summary>Two fingers on a touch pad: bits 32-43 / 44-55 = signed pixels.</summary>
+    public const ulong Scroll = 16;
+    /// <summary>The window got (x = 1) or lost the keyboard.</summary>
+    public const ulong Active = 17;
+    /// <summary>Where the held keys are: 1 Shift, 2 Alt, 4 Ctrl.</summary>
+    public const int Modifiers = 40;
+    public const int WheelModifiers = 32;
     public const ulong ButtonRight = 2;
     public const ulong ButtonMiddle = 4;
     /// <summary>Buttons bit of DOWN/MOVE/UP: the first contact of a touch screen.</summary>
@@ -649,6 +667,33 @@ public static class MmapProt
 
     /// <summary>With an access flag: a page gets its frame when it is first touched.</summary>
     public const ulong Lazy = 8;
+}
+
+/// <summary>Operations of <see cref="SyscallNumbers.TtyOp"/> (mirrors <c>bz_abi::tty_op</c>, which describes them).</summary>
+public static class TtyOp
+{
+    public const ulong Size = 0;
+    public const ulong Cursor = 1;
+    public const ulong Mode = 2;
+    public const ulong Read = 3;
+    public const ulong Catch = 4;
+    public const ulong Signal = 5;
+    public const ulong Streams = 6;
+    public const ulong Open = 16;
+    public const ulong Close = 17;
+    public const ulong Resize = 18;
+    public const ulong Key = 19;
+    public const ulong Pointer = 20;
+    public const ulong Wheel = 21;
+    public const ulong Paste = 22;
+    public const ulong State = 23;
+    public const ulong Text = 24;
+    public const ulong Edit = 25;
+    public const ulong Run = 26;
+    /// <summary>Modes: whole lines, each key, each key with Ctrl+C among them.</summary>
+    public const ulong Lines = 0, Keys = 1, AllKeys = 2;
+    /// <summary>Read: there is nothing more, ever.</summary>
+    public const ulong End = ulong.MaxValue - 16;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.AioOp"/> and the flag of a request (mirrors <c>bz_abi::aio_op</c>).</summary>

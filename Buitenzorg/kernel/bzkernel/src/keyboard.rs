@@ -128,6 +128,16 @@ pub fn take_hotkey() -> Option<Hotkey> {
     crate::arch::cpu::without_interrupts(|| HOTKEYS.lock().pop_front())
 }
 
+/// A key of the desktop's that was not pressed: a gesture means it.
+pub fn push_hotkey(h: Hotkey) {
+    crate::arch::cpu::without_interrupts(|| {
+        let mut q = HOTKEYS.lock();
+        if q.len() < 16 {
+            q.push_back(h);
+        }
+    })
+}
+
 /// Track one raw scancode byte (interrupts off): key state + an event per
 /// change (typematic repeats of a held key are not events).
 fn raw_scancode(byte: u8) {
@@ -224,6 +234,13 @@ pub fn is_down(code: u32) -> bool {
     code < 640 && DOWN[(code / 64) as usize].load(core::sync::atomic::Ordering::Relaxed) & (1u64 << (code % 64)) != 0
 }
 
+/// Which modifiers are held: 1 Shift | 2 Alt | 4 Ctrl (as `vt.rs` has them).
+/// AltGr types characters, so only the left Alt counts.
+pub fn mods() -> u8 {
+    let any = |a: u32, b: u32| is_down(a) || is_down(b);
+    any(0x2A, 0x36) as u8 | (is_down(0x38) as u8) << 1 | (any(0x1D, 0x11D) as u8) << 2
+}
+
 /// Feed one PC scancode (set 1, `0xE0` prefixes included) from any keyboard:
 /// the PS/2 IRQ handler, or the virtio-input driver translating Linux key
 /// codes. Decoded characters go to the queue once the desktop is up, and are
@@ -292,15 +309,6 @@ pub const CTRL_SPACE: char = '\u{F715}';
 /// (U+F720..U+F728), for selecting text.
 pub const SHIFT_OFFSET: u32 = 0x20;
 
-/// A shifted navigation key back to its plain one (the terminal has no selection).
-pub fn unshift_nav(c: char) -> char {
-    let v = c as u32;
-    if (0xF720..=0xF728).contains(&v) {
-        char::from_u32(v - SHIFT_OFFSET).unwrap_or(c)
-    } else {
-        c
-    }
-}
 fn nav_char(code: pc_keyboard::KeyCode) -> Option<char> {
     use pc_keyboard::KeyCode as K;
     let n = match code {
@@ -328,6 +336,7 @@ fn nav_char(code: pc_keyboard::KeyCode) -> Option<char> {
         K::F12 => 20,
         // the menu key: U+F716 (U+F715 is Ctrl+Space)
         K::Apps => 22,
+        K::Insert => 23,
         _ => return None,
     };
     char::from_u32(NAV_FIRST as u32 + n)

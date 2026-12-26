@@ -1,0 +1,18 @@
+[package]
+name = "vttest"
+version = "0.1.0"
+edition = "2021"
+description = "The terminal's screen (kernel/bzkernel/src/vt.rs) on the development machine: checks, random input, and pictures of what a program wrote"
+
+[dependencies]
+unicode-normalization = { version = "0.1", default-features = false }
+unicode-width = { version = "0.2", default-features = false }
+ttf-parser = { version = "0.25", default-features = false, features = ["opentype-layout", "variable-fonts", "std"] }
+ab_glyph_rasterizer = "0.1"
+png = "0.17"
+
+[profile.dev]
+# overflow checks stay on: the random input wants them
+opt-level = 2
+
+[workspace]

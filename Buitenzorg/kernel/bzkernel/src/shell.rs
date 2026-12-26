@@ -14,26 +14,34 @@ pub struct ShellState {
     pub cwd: String,
     /// Shell variables (`NAME=value`, `set`, `export`; `$NAME` expands them).
     pub vars: alloc::collections::BTreeMap<String, String>,
-    /// Whether the last command succeeded (`$?`, `&&`, `||`).
+    /// Whether the last command succeeded (`&&`, `||`), and its exit code (`$?`).
     pub ok: bool,
+    pub code: u32,
 }
 
-static STATE: Mutex<ShellState> = Mutex::new(ShellState { cwd: String::new(), vars: alloc::collections::BTreeMap::new(), ok: true });
-
-/// A fresh shell state (a new terminal tab).
-pub fn new_state() -> ShellState {
-    ShellState { cwd: String::new(), vars: alloc::collections::BTreeMap::new(), ok: true }
+/// A fresh shell state (a new session, see `session.rs`).
+pub const fn new_state() -> ShellState {
+    ShellState { cwd: String::new(), vars: alloc::collections::BTreeMap::new(), ok: true, code: 0 }
 }
 
-/// Exchange the shell's state with `s`: a terminal tab swaps its own state in
-/// while its command line runs, and back out afterwards.
-pub fn swap_state(s: &mut ShellState) {
-    core::mem::swap(&mut *STATE.lock(), s);
+/// The state of the session that asks.
+fn state() -> &'static Mutex<ShellState> {
+    &crate::session::ctx().state
+}
+
+/// Note how the last command ended.
+fn set_ok(ok: bool, code: Option<u64>) {
+    let mut s = state().lock();
+    s.ok = ok;
+    s.code = match code {
+        Some(c) => c as u32,
+        None => !ok as u32,
+    };
 }
 
 /// The shell variables (set ones, then the built-in PWD/HOME/USER/SHELL).
 pub fn vars() -> Vec<(String, String)> {
-    let mut v: Vec<(String, String)> = STATE.lock().vars.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+    let mut v: Vec<(String, String)> = state().lock().vars.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     for k in ["PWD", "HOME", "USER", "SHELL", "PATH"] {
         if !v.iter().any(|(n, _)| n == k) {
             v.push((String::from(k), var(k).unwrap_or_default()));
@@ -44,7 +52,7 @@ pub fn vars() -> Vec<(String, String)> {
 }
 
 fn var(name: &str) -> Option<String> {
-    if let Some(v) = STATE.lock().vars.get(name) {
+    if let Some(v) = state().lock().vars.get(name) {
         return Some(v.clone());
     }
     match name {
@@ -53,7 +61,7 @@ fn var(name: &str) -> Option<String> {
         "USER" => Some(String::from("administrator")),
         "SHELL" => Some(String::from("bzsh")),
         "PATH" => Some(String::from("/disk:/ram")),
-        _ => None,
+        _ => crate::session::size_var(name),
     }
 }
 
@@ -62,9 +70,19 @@ pub fn var_value(name: &str) -> Option<String> {
     var(name)
 }
 
-/// Whether the last command succeeded (`$?` = 0).
+/// Whether the last command succeeded.
 pub fn last_ok() -> bool {
-    STATE.lock().ok
+    state().lock().ok
+}
+
+/// The last command's exit code (`$?`).
+pub fn last_code() -> u32 {
+    state().lock().code
+}
+
+/// Is a line one command (no `;`, `&&`, `||`)?
+pub fn is_single(line: &str) -> bool {
+    split_commands(line).is_ok_and(|c| c.len() == 1)
 }
 
 /// Whether `name` is one of the shell's own (one-line) commands.
@@ -116,13 +134,13 @@ pub fn expand_string(text: &str) -> String {
 pub fn set_var(name: &str, value: &str) -> bool {
     let valid = !name.is_empty() && !name.starts_with(|c: char| c.is_ascii_digit()) && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
     if valid {
-        STATE.lock().vars.insert(String::from(name), String::from(value));
+        state().lock().vars.insert(String::from(name), String::from(value));
     }
     valid
 }
 
 pub fn unset_var(name: &str) {
-    STATE.lock().vars.remove(name);
+    state().lock().vars.remove(name);
 }
 
 /// Every command name (the shell's own and the core utilities), for Tab.
@@ -137,7 +155,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "numa",
-    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "ps", "layanan", "services", "antarmuka", "iface", "wadah", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "terminal", "ps", "layanan", "services", "antarmuka", "iface", "wadah", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
@@ -188,7 +206,7 @@ fn expand_var(chars: &[char], i: usize, out: &mut String) -> usize {
                 Ok(v) => out.push_str(&v.to_string()),
                 Err(e) => {
                     out.push_str("0");
-                    ARITH_ERROR.lock().get_or_insert(e);
+                    crate::session::ctx().arith_error.lock().get_or_insert(e);
                 }
             }
         } else {
@@ -197,7 +215,7 @@ fn expand_var(chars: &[char], i: usize, out: &mut String) -> usize {
         return close + 1;
     }
     if j < chars.len() && chars[j] == '?' {
-        out.push(if STATE.lock().ok { '0' } else { '1' });
+        out.push_str(&last_code().to_string());
         return j + 1;
     }
     // script parameters: $0..$9, $#, $@
@@ -234,11 +252,6 @@ fn expand_var(chars: &[char], i: usize, out: &mut String) -> usize {
     j
 }
 
-/// An arithmetic error inside `$((...))` (expansion cannot fail; `run`
-/// reports it after tokenizing).
-static ARITH_ERROR: Mutex<Option<String>> = Mutex::new(None);
-/// Nesting of `$(...)` (a substitution runs a whole command line).
-static SUBST_DEPTH: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
 
 /// Index of the `)` matching the `(` at `open`, skipping quotes and nested parentheses.
 fn find_close(chars: &[char], open: usize) -> Option<usize> {
@@ -277,12 +290,13 @@ fn find_close(chars: &[char], open: usize) -> Option<usize> {
 /// trailing ones dropped). Nested at most 8 deep.
 fn command_subst(line: &str) -> String {
     use core::sync::atomic::Ordering;
-    if SUBST_DEPTH.fetch_add(1, Ordering::SeqCst) >= 8 {
-        SUBST_DEPTH.fetch_sub(1, Ordering::SeqCst);
+    let depth = &crate::session::ctx().substitutions;
+    if depth.fetch_add(1, Ordering::SeqCst) >= 8 {
+        depth.fetch_sub(1, Ordering::SeqCst);
         return String::new();
     }
-    let (lines, _) = run(line);
-    SUBST_DEPTH.fetch_sub(1, Ordering::SeqCst);
+    let (lines, _) = crate::session::captured(|| run(line));
+    depth.fetch_sub(1, Ordering::SeqCst);
     let mut s = lines.join("\n");
     while s.ends_with('\n') {
         s.pop();
@@ -528,6 +542,11 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
             '$' if next == Some('(') && chars.get(i + 2) != Some(&'(') => {
                 let mut sub = String::new();
                 i = expand_var(&chars, i, &mut sub);
+                // NAME=$(command) takes all of it
+                if cur.strip_suffix('=').is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+                    cur.push_str(&sub);
+                    continue;
+                }
                 for (k, w) in sub.split_whitespace().enumerate() {
                     if k > 0 {
                         flush(&mut toks, &mut cur, &mut has, &mut glob);
@@ -687,19 +706,21 @@ fn split_commands(line: &str) -> Result<Vec<(String, &'static str)>, String> {
     Ok(out)
 }
 
-/// Run one command line; returns (output lines, effect).
+/// Run one command line; returns (output lines, effect). In a terminal the
+/// lines are shown as they come and none are returned.
 pub fn run(line: &str) -> (Vec<String>, Effect) {
+    use crate::session::{ctx, emit};
     // `name() { ...; }` (and whatever follows it): the script engine parses it
-    if crate::bzsh::defines_function(line) {
+    if crate::bzsh::is_block(line) {
         let (out, effect, ok) = crate::bzsh::run_text(line, vec![String::from("sh")]);
-        STATE.lock().ok = ok;
-        return (out, effect);
+        set_ok(ok, None);
+        return (emit(out), effect);
     }
     let commands = match split_commands(line) {
         Ok(c) => c,
         Err(e) => {
-            STATE.lock().ok = false;
-            return (vec![format!("sh: {}", e)], Effect::None);
+            set_ok(false, None);
+            return (emit(vec![format!("sh: {}", e)]), Effect::None);
         }
     };
     let mut out = Vec::new();
@@ -708,6 +729,10 @@ pub fn run(line: &str) -> (Vec<String>, Effect) {
     for (text, connector) in commands {
         if text.trim().is_empty() {
             continue;
+        }
+        if crate::session::stopped() {
+            set_ok(false, Some(130));
+            break;
         }
         let run_it = match connector {
             "&&" => ok,
@@ -720,28 +745,33 @@ pub fn run(line: &str) -> (Vec<String>, Effect) {
         let toks = match tokenize(&text) {
             Ok(t) => t,
             Err(e) => {
-                out.push(format!("sh: {}", e));
+                out.extend(emit(vec![format!("sh: {}", e)]));
                 ok = false;
-                STATE.lock().ok = false;
+                set_ok(false, None);
                 continue;
             }
         };
-        if let Some(e) = ARITH_ERROR.lock().take() {
-            out.push(format!("sh: $((...)): {}", e));
+        let arith = ctx().arith_error.lock().take();
+        if let Some(e) = arith {
+            out.extend(emit(vec![format!("sh: $((...)): {}", e)]));
             ok = false;
-            STATE.lock().ok = false;
+            set_ok(false, None);
             continue;
         }
         if toks.is_empty() {
             continue;
         }
+        ctx().take_status();
         let (o, e, good) = run_pipeline(&toks);
-        out.extend(o);
+        if e == Effect::Clear {
+            crate::session::clear();
+        }
+        out.extend(emit(o));
         if e == Effect::Clear || effect == Effect::None {
             effect = e;
         }
         ok = good;
-        STATE.lock().ok = ok;
+        set_ok(ok, ctx().take_status().filter(|&c| (c == 0) == ok));
     }
     (out, effect)
 }
@@ -811,7 +841,12 @@ fn run_pipeline(toks: &[Tok]) -> (Vec<String>, Effect, bool) {
             stdin = Some(Vec::new());
             continue;
         }
-        let (mut lines, e, good) = exec(&argv, stdin.as_deref());
+        // the next stage or the file takes the output, not the terminal
+        let (mut lines, e, good) = if k < last || out_file.is_some() {
+            crate::session::captured(|| exec(&argv, stdin.as_deref()))
+        } else {
+            exec(&argv, stdin.as_deref())
+        };
         if e != Effect::None {
             effect = e;
         }
@@ -862,20 +897,39 @@ fn exec(argv: &[String], stdin: Option<&[String]>) -> (Vec<String>, Effect, bool
             return crate::bzsh::run_file(&script, &argv[1..]);
         }
         if app::is_app(name) {
-            let mut line = String::from("run");
-            for a in argv {
-                line.push(' ');
-                line.push_str(a);
-            }
-            let (lines, effect) = run_legacy(&line);
+            let words: Vec<String> = core::iter::once(String::from("run")).chain(argv.iter().cloned()).collect();
+            *crate::session::ctx().stdin.lock() = stdin.map(|s| s.to_vec());
+            let (lines, effect) = run_legacy_argv(&words);
             let failed = lines.first().is_some_and(|l| l.starts_with("run: "));
-            return (lines, effect, !failed);
+            return (lines, effect, !failed && program_ok());
         }
+    }
+    if name == "run" {
+        // a package or a file that is a shell script
+        if let Some(what) = argv.get(1).filter(|w| !app::is_app(w)) {
+            if let Some(entry) = crate::bzpkg::entry_for(what).filter(|e| e.to_ascii_uppercase().ends_with(".SH")) {
+                return crate::bzsh::run_file(&format!("/disk/{}", entry), &argv[2..]);
+            }
+            if let Some(script) = crate::bzsh::find_script(what) {
+                return crate::bzsh::run_file(&script, &argv[2..]);
+            }
+        }
+        *crate::session::ctx().stdin.lock() = stdin.map(|s| s.to_vec());
     }
     let (lines, effect) = run_legacy_argv(argv);
     // the shell's own commands report errors as "<command>: ..."
     let failed = lines.first().is_some_and(|l| l.contains("command not found") || l.starts_with(&format!("{}: ", name)) && !l.contains(": ok"));
-    (lines, effect, !failed)
+    (lines, effect, !failed && program_ok())
+}
+
+/// Whether the program this command waited for (if any) ended well.
+fn program_ok() -> bool {
+    let c = crate::session::ctx();
+    let code = c.take_status();
+    if let Some(v) = code {
+        c.set_status(v); // `$?` wants it too
+    }
+    code.unwrap_or(0) == 0
 }
 
 /// Side effect a command asks the terminal/desktop to perform.
@@ -1181,18 +1235,8 @@ fn deploy_cmd(args: &[&str]) -> Vec<String> {
 }
 
 pub fn cwd() -> String {
-    let s = STATE.lock();
+    let s = state().lock();
     if s.cwd.is_empty() { String::from("/disk") } else { s.cwd.clone() }
-}
-
-pub fn prompt() -> String {
-    format!("buitenzorg:{}$ ", cwd())
-}
-
-/// Run one of the shell's own commands (a plain, already expanded line).
-fn run_legacy(line: &str) -> (Vec<String>, Effect) {
-    let words: Vec<String> = line.split_whitespace().map(String::from).collect();
-    run_legacy_argv(&words)
 }
 
 /// The one-line command table, with the words already split (a quoted word
@@ -1217,7 +1261,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             }
             (out, Effect::None)
         }
-        "ls" | "dir" => (list_dir(args.first().copied()), Effect::None),
+        "ls" | "dir" => (in_columns(list_dir(args.first().copied())), Effect::None),
         "cat" | "type" => (cat(args.first().copied()), Effect::None),
         "echo" => (echo(&args), Effect::None),
         "rm" | "del" => (rm(args.first().copied()), Effect::None),
@@ -1241,6 +1285,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "beranda" | "home" => (alloc::vec![String::from(if crate::wm::go_home_now() { "beranda" } else { "tidak ada sistem jendela" })], Effect::None),
         "baterai" | "battery" | "kecerahan" | "brightness" => (crate::handheld::command(&(if matches!(cmd, "kecerahan" | "brightness") { [&["kecerahan"][..], &args[..]].concat() } else { args.clone() })), Effect::None),
         "touch" | "sentuh" => (alloc::vec![crate::touch::status()], Effect::None),
+        "touchpad" => (crate::touchpad::command(&args), Effect::None),
         "osk" | "keyboard-layar" => (crate::osk::command(&args), Effect::None),
         // the shell engine (Sulur S3): packages, auto/manual selection, kiosk
         "shell" => (crate::shellpack::command(&args), Effect::None),
@@ -1315,8 +1360,9 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "boot" => (crate::bootmgr::command(&args), Effect::None),
         "cpu" | "cpus" => (cpu_cmd(args.first().copied()), Effect::None),
         "kill" => (kill_cmd(args.first().copied()), Effect::Redraw),
-        "jobs" => (crate::terminal::jobs_cmd(), Effect::None),
-        "fg" => (crate::terminal::fg_cmd(args.first().copied()), Effect::Redraw),
+        "terminal" | "term" => (crate::termstyle::command(&args), Effect::Redraw),
+        "jobs" => (crate::session::jobs_cmd(), Effect::None),
+        "fg" => (crate::session::fg_cmd(args.first().copied()), Effect::Redraw),
         "tab" => (crate::terminal::tab_cmd(args.first().copied()), Effect::Redraw),
         "deploy" => (deploy_cmd(&args), Effect::None),
         "ssh" | "sshd" => (ssh_cmd(args.first().copied()), Effect::None),
@@ -1450,6 +1496,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             let (c, m, t, used, draws, tris, px) = crate::gfx3d::summary();
             out.push(format!("3D: {} konteks, {} mesh, {} tekstur, {} KiB dari {} KiB", c, m, t, used / 1024, crate::gfx3d::BUDGET / 1024));
             out.push(format!("   {} draw, {} segitiga, {} piksel sejak boot", draws, tris, px));
+            out.extend(crate::gfx3d::refusals().map(|r| format!("   {}", r)));
             (out, Effect::None)
         }
         "shutdown" | "poweroff" => {
@@ -1460,6 +1507,18 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
             crate::desktop::before_power_off();
             power::restart()
         }
+        // with a time as everywhere else; alone the computer rests
+        "sleep" if !args.is_empty() => {
+            let mut ms = 0u64;
+            for a in &args {
+                match duration_ms(a) {
+                    Some(n) => ms = ms.saturating_add(n),
+                    None => return (vec![format!("sleep: bukan waktu: {} (contoh 5, 0.5, 2m)", a)], Effect::None),
+                }
+            }
+            crate::session::nap(ms);
+            (Vec::new(), Effect::None)
+        }
         "sleep" => {
             power::sleep();
             (vec![String::from("bangun dari sleep")], Effect::Redraw)
@@ -1468,6 +1527,25 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "bz" => bz_cmd(&args),
         other => (vec![format!("{}: command not found (try 'help')", other)], Effect::None),
     }
+}
+
+/// `5`, `0.5`, `10s`, `2m`, `1h` in milliseconds.
+fn duration_ms(text: &str) -> Option<u64> {
+    let (n, unit) = match text.char_indices().last()? {
+        (i, 's') => (&text[..i], 1000),
+        (i, 'm') => (&text[..i], 60_000),
+        (i, 'h') => (&text[..i], 3_600_000),
+        _ => (text, 1000),
+    };
+    let (whole, part) = n.split_once('.').unwrap_or((n, ""));
+    let whole: u64 = if whole.is_empty() && !part.is_empty() { 0 } else { whole.parse().ok()? };
+    let mut ms = whole.checked_mul(unit)?;
+    let mut place = unit;
+    for d in part.chars() {
+        place /= 10;
+        ms += d.to_digit(10)? as u64 * place;
+    }
+    Some(ms)
 }
 
 /// The OS version: one place, shown by `ver`, `about`, `bz version` and the
@@ -1680,7 +1758,7 @@ fn help_lines() -> Vec<String> {
      "  csx [FILE] [arg]  C# script (.csx) lewat engine bytecode; UI: run FILE.CSX",
      "  prof [self|on|off|reset|report]  profiler zona (TSC)",
      "  prof app NAMA | pid N | stop | last  profil per aplikasi (sampel timer per fungsi)",
-     "  shutdown|restart|sleep      power management",
+     "  shutdown|restart|sleep      power management (sleep 5 = wait 5 seconds)",
      "  bz <sub>          CLI (install/remove/list, model, power, vm, virt, script)",
      "  clear|cls         bersihkan layar",
      "  ver|uname         versi OS",
@@ -2000,6 +2078,29 @@ fn df() -> Vec<String> {
     out
 }
 
+/// Names side by side when a terminal shows them, one a line for a pipe.
+fn in_columns(names: Vec<String>) -> Vec<String> {
+    let Some(cols) = crate::session::shown_width() else { return names };
+    let width = |s: &str| unicode_width::UnicodeWidthStr::width(s);
+    let cell = names.iter().map(|n| width(n)).max().unwrap_or(0) + 2;
+    let across = (cols / cell).max(1);
+    if across < 2 || names.len() < 2 || names[0].ends_with("(kosong)") || names[0].starts_with("ls: ") {
+        return names;
+    }
+    let down = names.len().div_ceil(across);
+    (0..down)
+        .map(|r| {
+            let mut line = String::new();
+            for n in names.iter().skip(r).step_by(down) {
+                line.push_str(n);
+                line.extend(core::iter::repeat_n(' ', cell - width(n)));
+            }
+            line.truncate(line.trim_end().len());
+            line
+        })
+        .collect()
+}
+
 fn list_dir(arg: Option<&str>) -> Vec<String> {
     let path = resolve(arg);
     // a file operand (e.g. from a glob: `ls /disk/H*.ELF`) lists itself
@@ -2035,7 +2136,7 @@ fn cd(arg: Option<&str>) -> Vec<String> {
     let path = resolve(arg);
     // Accept a path whose mount exists.
     if vfs::mounts().iter().any(|m| path == *m || path.starts_with(&format!("{}/", m))) {
-        STATE.lock().cwd = path;
+        state().lock().cwd = path;
         Vec::new()
     } else {
         vec![format!("cd: {}: tidak ada", path)]
@@ -2138,10 +2239,11 @@ fn run_cmd(arg: Option<&str>, app_args: &[&str]) -> (Vec<String>, Effect) {
     // it runs, and several apps can run side by side.
     // words with spaces in them (`"/disk/Proyek Saya"`) stay whole
     let line = if app::is_native(name) { app_args.join(" ") } else { app_args.iter().map(|a| crate::clr::quote(a)).collect::<Vec<_>>().join(" ") };
+    crate::session::connect(); // to the terminal this was typed in
     match app::spawn_with_args(name, &line) {
         Ok(pid) => {
-            crate::terminal::spawned(pid); // a job of the terminal tab that ran this
-            (vec![format!("app '{}' berjalan (pid {})", name, pid)], Effect::Redraw)
+            let typed = if line.is_empty() { String::from(name) } else { format!("{} {}", name, line) };
+            (crate::session::follow(pid, &typed, vec![format!("app '{}' berjalan (pid {})", name, pid)]), Effect::Redraw)
         }
         Err(e) => (vec![format!("run: {}: {}", name, e)], Effect::None),
     }
@@ -2433,7 +2535,7 @@ fn mixer_cmd(args: &[&str]) -> Vec<String> {
 
 fn kill_cmd(arg: Option<&str>) -> Vec<String> {
     // `kill %N`: a job of this terminal tab
-    let job = arg.filter(|a| a.starts_with('%')).map(|a| crate::terminal::job_pid(a));
+    let job = arg.filter(|a| a.starts_with('%')).map(|a| crate::session::job_pid(a));
     if let Some(found) = job {
         let Some(pid) = found else { return vec![String::from("kill: tidak ada job seperti itu ('jobs')")] };
         return if crate::process::kill(pid) { vec![format!("job {} (pid {}) dihentikan", arg.unwrap_or(""), pid)] } else { vec![format!("kill: pid {} sudah berakhir", pid)] };
@@ -2628,10 +2730,8 @@ fn ai_ask(args: &[&str]) -> (Vec<String>, Effect) {
     if !rest.contains(&"--steps") {
         llm_args.extend(["--steps", "48"]);
     }
-    if crate::terminal::in_tab() {
-        let (mut lines, fx) = run_cmd(Some(ASK_MODEL), &llm_args);
-        lines.insert(0, String::from("[ask] model GGUF lokal (STORIES.GGU); jawaban mengalir di bawah, Ctrl+C menghentikan"));
-        return (lines, fx);
+    if crate::session::tty().is_some() {
+        return run_cmd(Some(ASK_MODEL), &llm_args);
     }
     match ask_capture(&llm_args.join(" ")) {
         Ok(lines) => (lines, Effect::None),
@@ -3328,7 +3428,7 @@ fn apps_cmd(args: &[&str]) -> Vec<String> {
 /// `$(...)` with word splitting, functions with arguments, recursion through
 /// substitution, `return`, an arithmetic error, `free` / `uptime` / `top`.
 pub fn script_self_test() -> bool {
-    let cases: [(&str, &str); 9] = [
+    let cases: [(&str, &str); 10] = [
         ("echo $((2+3*4))", "14"),
         ("echo $(( (7 - 1) / 4 % 5 ))", "1"),
         ("BZT_X=5; echo $((BZT_X * BZT_X + $BZT_X)) $((BZT_X > 3 && 2 != 2))", "30 0"),
@@ -3337,6 +3437,7 @@ pub fn script_self_test() -> bool {
         ("bzt_fakt() { if [ $1 -le 1 ]; then echo 1; return 0; fi; echo $(( $1 * $(bzt_fakt $(( $1 - 1 ))) )); }; bzt_fakt 5", "120"),
         ("bzt_salam() { echo halo $1 dari $0 ($# argumen); }; bzt_salam dunia", "halo dunia dari bzt_salam (1 argumen)"),
         ("echo $(echo a; echo b) | wc -w", "2"),
+        ("BZT_X=$(echo a b c); echo \"[$BZT_X]\"", "[a b c]"),
         ("for w in $(echo x y z); do echo -$w-; done", "-x-|-y-|-z-"),
     ];
     let mut failed = 0;

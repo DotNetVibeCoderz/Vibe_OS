@@ -31,6 +31,14 @@ use crate::shellpack::Layout;
 const TITLE_H: i32 = 24;
 const BORDER: i32 = 2;
 const RESIZE_GRIP: i32 = 14;
+/// Pixels of a two-finger scroll that count as one notch of a wheel.
+const NOTCH: i32 = 48;
+/// Width of the strip along a window's edges that resizes it.
+const EDGE: i32 = 4;
+const LEFT: u8 = 1;
+const RIGHT: u8 = 2;
+const TOP: u8 = 4;
+const BOTTOM: u8 = 8;
 const MIN_W: i32 = 120;
 const MIN_H: i32 = 60;
 const TASKBAR_H: i32 = 34;
@@ -342,6 +350,9 @@ pub struct AppCanvas {
     /// A shared-memory surface the program draws into directly (WIN_CTL
     /// SURFACE): when set, the compositor shows it instead of `pixels`.
     pub surface: Option<Surface>,
+    /// The top byte of a pixel is how much of what lies behind the window
+    /// shows through (a terminal's background): the compositor mixes them.
+    pub clear: bool,
 }
 
 /// Two buffers of `w x h` pixels in frames mapped into the program's address
@@ -463,11 +474,23 @@ pub struct Window {
     pub fitted: bool,
     /// The right and the middle button arrive as BUTTON_* events (WIN_CTL BUTTONS).
     pub buttons: bool,
+    /// A kernel window whose pointer events the desktop loop reads (the Terminal).
+    pub kernel_events: bool,
+    /// What else it asked to hear of (WIN_CTL EVENTS, `bz_abi::win_events`).
+    pub wants: u64,
+    /// Minimized while it was maximized: it comes back maximized.
+    pub was_max: bool,
 }
 
 /// Pack a pointer event (see `bz_abi::pointer_event`).
 fn pack_event(kind: u64, x: i32, y: i32, buttons: u64) -> u64 {
-    (kind << 56) | ((buttons & 0xFF) << 32) | (((y as i16) as u16 as u64) << 16) | ((x as i16) as u16 as u64)
+    use bz_abi::pointer_event::{BUTTON_DOWN, BUTTON_UP, DOWN, MODIFIERS, MOVE, UP, WHEEL, WHEEL_MODIFIERS};
+    let held = match kind {
+        MOVE | DOWN | UP | BUTTON_DOWN | BUTTON_UP => (crate::keyboard::mods() as u64) << MODIFIERS,
+        WHEEL => (crate::keyboard::mods() as u64) << WHEEL_MODIFIERS,
+        _ => 0,
+    };
+    held | (kind << 56) | ((buttons & 0xFF) << 32) | (((y as i16) as u16 as u64) << 16) | ((x as i16) as u16 as u64)
 }
 
 impl Window {
@@ -498,6 +521,9 @@ impl Window {
             text_input: 0,
             fitted: false,
             buttons: false,
+            kernel_events: false,
+            wants: 0,
+            was_max: false,
         }
     }
 
@@ -515,6 +541,21 @@ impl Window {
                 }
             }
         }
+        if kind == bz_abi::pointer_event::SCROLL {
+            // the way since the last one read
+            if let Some(last) = self.events.back_mut() {
+                if *last >> 56 == kind {
+                    let part = |v: u64, at: u32| ((v >> at & 0xFFF) as i32) << 20 >> 20;
+                    let sum = |at: u32| (part(*last, at) + part(ev, at)).clamp(-2047, 2047) as u64 & 0xFFF;
+                    *last = ev & !(0xFF_FFFF << 32) | sum(32) << 32 | sum(44) << 44;
+                    return;
+                }
+            }
+        }
+        if kind == bz_abi::pointer_event::RESIZE {
+            // only the size it has now matters
+            self.events.retain(|e| *e >> 56 != kind);
+        }
         if kind == bz_abi::pointer_event::TOUCH_MOVE || kind == bz_abi::pointer_event::GESTURE && (ev >> 36) & 3 == bz_abi::gesture::UPDATE {
             // the latest position of one contact / value of one gesture is enough
             let mask = if kind == bz_abi::pointer_event::GESTURE { 0x3F } else { 0xFF };
@@ -529,6 +570,41 @@ impl Window {
             self.events.pop_front();
         }
         self.events.push_back(ev);
+    }
+
+    /// Somebody reads its pointer events.
+    fn hears(&self) -> bool {
+        self.owner != 0 || self.kernel_events
+    }
+
+    /// The edges a press at (x, y) takes hold of ([`LEFT`] ...): a strip along
+    /// each, more of it near the corners. A maximized window has none.
+    fn edges_at(&self, x: i32, y: i32) -> u8 {
+        if self.state != WinState::Normal || self.fitted || self.x < 0 && self.y < 0 {
+            return 0;
+        }
+        let (l, r) = (x - self.x, self.x + self.w - 1 - x);
+        let (t, b) = (y - self.y, self.y + self.h - 1 - y);
+        let near = |d: i32| d < EDGE;
+        let corner = |d: i32| d < RESIZE_GRIP;
+        let mut e = 0;
+        if near(l) || corner(l) && (near(b) || near(t)) {
+            e |= LEFT;
+        }
+        if near(r) || corner(r) && (near(b) || near(t)) || corner(r) && corner(b) {
+            e |= RIGHT;
+        }
+        if near(t) || corner(t) && (near(l) || near(r)) && t < TITLE_H / 2 {
+            e |= TOP;
+        }
+        if near(b) || corner(b) && (near(l) || near(r)) || corner(r) && corner(b) {
+            e |= BOTTOM;
+        }
+        // the buttons at the right of the title are for pressing
+        if e & BOTTOM == 0 && t < TITLE_H && r < 3 * BTN_W + BORDER && t >= 2 {
+            e = 0;
+        }
+        e
     }
 
     /// Client-area origin on the screen.
@@ -549,7 +625,9 @@ impl Window {
 enum Drag {
     None,
     Move { id: u32, dx: i32, dy: i32 },
-    Resize { id: u32 },
+    /// `from` = the window and the pointer when it began; `told` = when (ms)
+    /// the program last heard of a new size.
+    Resize { id: u32, edges: u8, from: ((i32, i32, i32, i32), (i32, i32)), told: u64 },
 }
 
 #[derive(Clone)]
@@ -557,6 +635,10 @@ struct Wm {
     windows: Vec<Window>, // back-to-front z-order (last = top)
     next_id: u32,
     cursor: (i32, i32),
+    /// The window that had the keyboard at the last look.
+    active: Option<u32>,
+    /// What a two-finger scroll left over of a notch.
+    scroll_rest: i32,
     drag: Drag,
     prev_left: bool,
     width: i32,
@@ -723,6 +805,8 @@ pub fn init(width: usize, height: usize) {
         windows: Vec::new(),
         next_id: 1,
         cursor: (width as i32 / 2, height as i32 / 2),
+        active: None,
+        scroll_rest: 0,
         drag: Drag::None,
         prev_left: false,
         width: width as i32,
@@ -1154,6 +1238,15 @@ pub fn win_ctl(a0: u64, a1: u64) -> u64 {
             return syserr::INVAL;
         };
         w.buttons = a1 != 0;
+        return 0;
+    }
+    if opn == op::EVENTS {
+        let mut g = WM.lock();
+        let Some(wm) = g.as_mut() else { return syserr::INVAL };
+        let Some(w) = wm.windows.iter_mut().find(|w| w.id == id && (caller == 0 || w.owner == caller)) else {
+            return syserr::INVAL;
+        };
+        w.wants = a1;
         return 0;
     }
     if opn == op::CLOSE_EVENTS {
@@ -2045,6 +2138,7 @@ pub fn place_window(title: &str, x: i32, y: i32, w: i32, h: i32) -> bool {
     win.saved = (x, y, w, h);
     win.state = WinState::Normal;
     let id = win.id;
+    wm.sync_client(id);
     wm.fit_window(id);
     true
 }
@@ -2158,7 +2252,7 @@ pub fn other_button(x: i32, y: i32, button: u64, down: bool) {
         } else {
             wm.window_at(x, y).and_then(|i| {
                 let w = &wm.windows[i];
-                (w.owner != 0 && w.buttons).then(|| w.client_point(x, y).map(|p| (w.id, p))).flatten()
+                (w.hears() && w.buttons).then(|| w.client_point(x, y).map(|p| (w.id, p))).flatten()
             })
         };
         // a second button of the same press stays with the first one's window
@@ -2249,7 +2343,7 @@ fn right_button_self_test() -> bool {
     w.owner = OWNER;
     w.workspace = wm.workspace;
     // only a window with a picture has a client area
-    w.canvas = Some(shared(AppCanvas { gen: 0, w: 8, h: 8, pixels: vec![0; 64], front: None, surface: None }));
+    w.canvas = Some(shared(AppCanvas { gen: 0, w: 8, h: 8, pixels: vec![0; 64], front: None, surface: None, clear: false }));
     wm.windows.push(w);
     drop(guard);
     let kinds = |x: i32, y: i32, ask: bool| -> Vec<u64> {
@@ -2632,6 +2726,9 @@ pub fn create_window(title: &str, x: i32, y: i32, w: i32, h: i32, lines: &[&str]
         text_input: 0,
         fitted: false,
         buttons: false,
+        kernel_events: false,
+        wants: 0,
+        was_max: false,
     });
     wm.animate(id, (x, y, w, h), true);
     wm.fit_window(id);
@@ -2757,6 +2854,7 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
                 pixels: vec![body; (cw * ch) as usize],
                 front: None,
                 surface: None,
+                clear: false,
             })),
             state: WinState::Normal,
             saved: (board_x, y, ww, h),
@@ -2772,6 +2870,9 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
             text_input: 0,
             fitted: false,
             buttons: false,
+            kernel_events: false,
+            wants: 0,
+            was_max: false,
         });
         return id;
     }
@@ -2799,6 +2900,7 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
             pixels: vec![body; (cw * ch) as usize],
             front: None,
             surface: None,
+            clear: false,
         })),
         state: WinState::Normal,
         saved: (x, y, w, h),
@@ -2814,10 +2916,97 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
         text_input: 0,
         fitted: false,
         buttons: false,
+        kernel_events: false,
+        wants: 0,
+        was_max: false,
     });
     wm.animate(id, (x, y, w, h), true);
     wm.fit_window(id);
+    drop(guard);
+    crate::process::window_opened(crate::aspace::current_id());
     id
+}
+
+/// A window of the kernel with pixels of its own, which it draws again at any
+/// size ([`draw_pixels`]) and whose pointer events the desktop loop reads
+/// (`take_event(id, 0)`): the Terminal.
+pub fn create_canvas_window(title: &str, x: i32, y: i32, w: i32, h: i32) -> u32 {
+    let id = create_window(title, x, y, w, h, &[]);
+    let mut guard = WM.lock();
+    let Some(win) = guard.as_mut().and_then(|wm| wm.windows.iter_mut().find(|w| w.id == id)) else { return 0 };
+    let (cw, ch) = ((win.w - 2 * BORDER).max(1), (win.h - TITLE_H - 2 * BORDER).max(1));
+    win.owner = 0;
+    win.canvas = Some(shared(AppCanvas { w: cw, h: ch, pixels: vec![0; (cw * ch) as usize], front: None, gen: 0, surface: None, clear: false }));
+    win.resizable = true;
+    win.kernel_events = true;
+    win.buttons = true;
+    win.wants = bz_abi::win_events::SCROLL | bz_abi::win_events::FOCUS;
+    win.caret = Some((0, 0)); // text goes here: the on-screen keyboard comes up
+    id
+}
+
+/// Has window `id` the keyboard?
+pub fn is_focused(id: u32) -> bool {
+    let guard = WM.lock();
+    let Some(wm) = guard.as_ref() else { return false };
+    if wm.start_open || wm.confirm.is_some() {
+        return false;
+    }
+    wm.windows.iter().rev().find(|w| w.workspace == wm.workspace && w.state != WinState::Minimized).is_some_and(|w| w.id == id)
+}
+
+/// Size of a window's client area.
+pub fn client_size(id: u32) -> Option<(i32, i32)> {
+    let guard = WM.lock();
+    let canvas = guard.as_ref()?.windows.iter().find(|w| w.id == id)?.canvas.clone()?;
+    drop(guard);
+    let c = canvas.lock();
+    Some((c.w, c.h))
+}
+
+/// Copy `h` rows of `w` pixels 0xTTRRGGBB into window `id` at (x, y); `clear`
+/// = some let what is behind the window show through (T of 255).
+pub fn draw_pixels(id: u32, x: i32, y: i32, w: usize, h: usize, pixels: &[u32], clear: bool) -> bool {
+    let guard = WM.lock();
+    let Some(canvas) = guard.as_ref().and_then(|wm| wm.windows.iter().find(|w| w.id == id)).and_then(|w| w.canvas.clone()) else { return false };
+    drop(guard);
+    note_draw();
+    let mut c = canvas.lock();
+    let c = &mut *c;
+    c.gen += 1;
+    c.clear |= clear;
+    let (cw, ch) = (c.w, c.h);
+    let (x0, x1) = (x.max(0), (x + w as i32).min(cw));
+    if x1 <= x0 || pixels.len() < w * h {
+        return true;
+    }
+    for row in 0..h as i32 {
+        let dy = y + row;
+        if dy < 0 || dy >= ch {
+            continue;
+        }
+        let from = row as usize * w + (x0 - x) as usize;
+        let to = (dy * cw + x0) as usize;
+        let n = (x1 - x0) as usize;
+        c.pixels[to..to + n].copy_from_slice(&pixels[from..from + n]);
+    }
+    true
+}
+
+/// Rows of 0xTTRRGGBB over what is there already.
+fn mix_row(dst: &mut [u32], src: &[u32]) {
+    for (d, &s) in dst.iter_mut().zip(src) {
+        let t = s >> 24;
+        *d = if t == 0 {
+            s
+        } else {
+            // T of 255 parts of what is behind
+            let t = t + (t >> 7);
+            let rb = ((s & 0xFF_00FF) * (256 - t) + (*d & 0xFF_00FF) * t) >> 8 & 0xFF_00FF;
+            let g = ((s & 0x00_FF00) * (256 - t) + (*d & 0x00_FF00) * t) >> 8 & 0x00_FF00;
+            rb | g
+        };
+    }
 }
 
 /// WIN_PRESENT: the double-buffered windows of process `owner` show what
@@ -2849,6 +3038,15 @@ pub fn draw_on_window(id: u32, cmd: &bz_abi::DrawCmd, text: Option<&str>) -> Res
     let shared = win.canvas.clone().ok_or("window has no canvas")?;
     let owner = win.owner;
     drop(guard); // draw with only this window's canvas locked
+    if cmd.op == bz_abi::draw_op::DRAW_TERMINAL {
+        // the terminal's lock before the canvas's, as the Terminal does it
+        let mut put = |px: &[u32], w: usize, h: usize, clear: bool| {
+            draw_pixels(id, cmd.x, cmd.y, w, h, px, clear);
+        };
+        return if crate::tty::paint_for(owner, cmd._pad as u64, &mut put) { Ok(()) } else { Err("no such terminal") };
+    }
+    // the top byte means something in a canvas with see-through pixels
+    let cmd = &bz_abi::DrawCmd { color: cmd.color & 0xFF_FFFF, ..*cmd };
     note_draw();
     let mut canvas = shared.lock();
     let canvas = &mut *canvas;
@@ -3891,6 +4089,26 @@ pub fn osk_self_test() -> Result<String, &'static str> {
     result.map(|()| alloc::format!("{} checks", checks))
 }
 
+/// Two fingers on a touch pad ([`Wm::route_scroll`]).
+pub fn scroll(dx: i32, dy: i32) -> bool {
+    WM.lock().as_mut().is_some_and(|wm| wm.route_scroll(dx, dy))
+}
+
+/// Two fingers pinch on a touch pad: `phase` of `bz_abi::gesture`, the
+/// distance in per mille of the one at the start.
+pub fn pinch(phase: u64, per_mille: i32) -> bool {
+    WM.lock().as_mut().is_some_and(|wm| wm.route_pinch(phase, per_mille))
+}
+
+/// Desktop loop: who has the keyboard now.
+pub fn focus_tick() {
+    if let Some(mut g) = WM.try_lock() {
+        if let Some(wm) = g.as_mut() {
+            wm.focus_events();
+        }
+    }
+}
+
 pub fn wheel(notches: i64) -> bool {
     let mut guard = WM.lock();
     let Some(wm) = guard.as_mut() else { return false };
@@ -3942,9 +4160,9 @@ pub fn handle_mouse(x: i32, y: i32, left: bool) {
                 wm.begin_drag(cx, cy);
             }
         } else if released {
-            wm.drag = Drag::None;
-        } else if left {
-            wm.continue_drag(mdx, mdy);
+            wm.end_drag();
+        } else if left && (mdx, mdy) != (0, 0) {
+            wm.continue_drag();
         }
         return;
     }
@@ -3963,9 +4181,9 @@ pub fn handle_mouse(x: i32, y: i32, left: bool) {
             wm.begin_drag(cx, cy);
         }
     } else if released {
-        wm.drag = Drag::None;
-    } else if left {
-        wm.continue_drag(mdx, mdy);
+        wm.end_drag();
+    } else if left && (mdx, mdy) != (0, 0) {
+        wm.continue_drag();
     }
 }
 
@@ -4011,7 +4229,7 @@ impl Wm {
         } else {
             self.window_at(cx, cy).and_then(|i| {
                 let w = &self.windows[i];
-                (w.owner != 0).then(|| w.client_point(cx, cy).map(|p| (w.id, p))).flatten()
+                (w.hears() && (!pressed || w.edges_at(cx, cy) == 0)).then(|| w.client_point(cx, cy).map(|p| (w.id, p))).flatten()
             })
         };
         let now_in = target.map(|(id, _)| id);
@@ -4044,13 +4262,69 @@ impl Wm {
         }
         let Some(i) = self.window_at(cx, cy) else { return false };
         let w = &mut self.windows[i];
-        if w.owner == 0 {
+        if !w.hears() {
             return false;
         }
         let Some((lx, ly)) = w.client_point(cx, cy) else { return false };
         let n = notches.clamp(-32768, 32767) as i16 as u16 as u64;
         w.push_event(pack_event(bz_abi::pointer_event::WHEEL, lx, ly, 0) | (n << 40));
         true
+    }
+
+    /// Two fingers moved on a touch pad by (dx, dy) pixels: a window that asked
+    /// gets the pixels, everything else notches of the wheel.
+    fn route_scroll(&mut self, dx: i32, dy: i32) -> bool {
+        let (cx, cy) = self.cursor;
+        if !self.start_open && !self.on_chrome(cx, cy) {
+            if let Some(i) = self.window_at(cx, cy) {
+                let w = &mut self.windows[i];
+                if w.wants & bz_abi::win_events::SCROLL != 0 && w.hears() {
+                    let Some((lx, ly)) = w.client_point(cx, cy) else { return false };
+                    let part = |v: i32| v.clamp(-2047, 2047) as u64 & 0xFFF;
+                    w.push_event(pack_event(bz_abi::pointer_event::SCROLL, lx, ly, 0) | part(dx) << 32 | part(dy) << 44);
+                    return true;
+                }
+            }
+        }
+        self.scroll_rest += dy;
+        let notches = self.scroll_rest / NOTCH;
+        self.scroll_rest -= notches * NOTCH;
+        notches != 0 && self.route_wheel(notches as i64)
+    }
+
+    /// Two fingers moved apart or together on a touch pad: a GESTURE for a
+    /// window with touch events (bz-abi `gesture::PINCH`).
+    fn route_pinch(&mut self, phase: u64, per_mille: i32) -> bool {
+        let (cx, cy) = self.cursor;
+        if self.start_open || self.on_chrome(cx, cy) {
+            return false;
+        }
+        let Some(i) = self.window_at(cx, cy) else { return false };
+        let w = &mut self.windows[i];
+        if !w.touch && !w.kernel_events {
+            return false;
+        }
+        let Some((lx, ly)) = w.client_point(cx, cy) else { return false };
+        let param = per_mille.clamp(1, 32767) as u64;
+        w.push_event(pack_event(bz_abi::pointer_event::GESTURE, lx, ly, bz_abi::gesture::PINCH | phase << 4) | param << 40);
+        true
+    }
+
+    /// Tell windows that asked when they get or lose the keyboard.
+    fn focus_events(&mut self) {
+        let shown = |w: &&Window| w.workspace == self.workspace && w.state != WinState::Minimized;
+        let now = if self.start_open || self.confirm.is_some() { None } else { self.windows.iter().rev().find(shown).map(|w| w.id) };
+        if now == self.active {
+            return;
+        }
+        for (id, on) in [(self.active, 0), (now, 1)] {
+            if let Some(w) = self.windows.iter_mut().find(|w| Some(w.id) == id) {
+                if w.wants & bz_abi::win_events::FOCUS != 0 && w.hears() {
+                    w.push_event(pack_event(bz_abi::pointer_event::ACTIVE, on, 0, 0));
+                }
+            }
+        }
+        self.active = now;
     }
 
     /// Index of the top-most window on the current workspace at (x, y).
@@ -4071,11 +4345,11 @@ impl Wm {
         self.windows.push(win);
         let w = self.windows.last().unwrap();
 
-        let in_resize = x >= w.x + w.w - RESIZE_GRIP && y >= w.y + w.h - RESIZE_GRIP;
+        let edges = w.edges_at(x, y);
         let in_title = y < w.y + TITLE_H;
         let (dx, dy) = (x - w.x, y - w.y);
-        self.drag = if in_resize {
-            Drag::Resize { id }
+        self.drag = if edges != 0 {
+            Drag::Resize { id, edges, from: ((w.x, w.y, w.w, w.h), (x, y)), told: 0 }
         } else if in_title {
             // a second press within ~0.6 s maximizes / restores
             let now = crate::interrupts::ticks();
@@ -4092,24 +4366,60 @@ impl Wm {
         };
     }
 
-    fn continue_drag(&mut self, mdx: i32, mdy: i32) {
+    fn continue_drag(&mut self) {
         let (cx, cy) = self.cursor;
         match self.drag {
-            Drag::Move { id, dx, dy } => {
+            Drag::Move { id, mut dx, dy } => {
                 let (span_w, span_h) = self.span();
+                // a maximized window comes loose, under the pointer
+                if let Some(w) = self.windows.iter_mut().find(|w| w.id == id && w.state == WinState::Maximized) {
+                    let (_, _, sw, sh) = w.saved;
+                    dx = dx * sw / w.w.max(1);
+                    (w.w, w.h) = (sw, sh);
+                    w.state = WinState::Normal;
+                    self.drag = Drag::Move { id, dx, dy };
+                    self.sync_client(id);
+                }
                 if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
                     w.x = (cx - dx).clamp(0, span_w - 40);
                     w.y = (cy - dy).clamp(0, span_h.max(self.height) - TASKBAR_H.min(extra::BAR_H) - 20);
                 }
             }
-            Drag::Resize { id } => {
-                let span_w = self.span().0;
-                if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
-                    w.w = (w.w + mdx).max(MIN_W).min(span_w - w.x);
-                    w.h = (w.h + mdy).max(MIN_H).min(self.height - TASKBAR_H - w.y);
+            Drag::Resize { id, edges, from: ((x, y, w, h), (fx, fy)), told } => {
+                let (right, bottom) = (self.span().0, self.height - TASKBAR_H);
+                let (mdx, mdy) = (cx - fx, cy - fy);
+                if let Some(win) = self.windows.iter_mut().find(|w| w.id == id) {
+                    let mut r = (x, y, w, h);
+                    if edges & LEFT != 0 {
+                        r.0 = (x + mdx).clamp(0, x + w - MIN_W);
+                        r.2 = x + w - r.0;
+                    } else if edges & RIGHT != 0 {
+                        r.2 = (w + mdx).min(right - x).max(MIN_W);
+                    }
+                    if edges & TOP != 0 {
+                        r.1 = (y + mdy).clamp(0, y + h - MIN_H);
+                        r.3 = y + h - r.1;
+                    } else if edges & BOTTOM != 0 {
+                        r.3 = (h + mdy).min(bottom - y).max(MIN_H);
+                    }
+                    (win.x, win.y, win.w, win.h) = r;
+                    win.saved = r;
+                }
+                // The program follows, but is not flooded: laying a window
+                // out may take it a while.
+                let now = crate::arch::cpu::nanos() / 1_000_000;
+                if now - told >= 60 {
+                    self.drag = Drag::Resize { id, edges, from: ((x, y, w, h), (fx, fy)), told: now };
+                    self.sync_client(id);
                 }
             }
             Drag::None => {}
+        }
+    }
+
+    fn end_drag(&mut self) {
+        if let Drag::Resize { id, .. } = core::mem::replace(&mut self.drag, Drag::None) {
+            self.sync_client(id);
         }
     }
 
@@ -4459,7 +4769,7 @@ impl Wm {
                 // a program that opted in saves first: send it CLOSE (a
                 // second click while that is pending closes it anyway)
                 if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
-                    if w.close_events && !w.close_pending && w.owner != 0 {
+                    if w.close_events && !w.close_pending && w.hears() {
                         w.close_pending = true;
                         w.push_event(pack_event(bz_abi::pointer_event::CLOSE, 0, 0, 0));
                         return;
@@ -4490,6 +4800,7 @@ impl Wm {
                         if w.workspace == ws {
                             fly = Some((w.x, w.y, w.w, w.h));
                         }
+                        w.was_max = w.state == WinState::Maximized;
                         w.state = WinState::Minimized;
                     }
                 }
@@ -4549,13 +4860,15 @@ impl Wm {
         if let Some(idx) = self.windows.iter().position(|w| w.id == id) {
             if self.windows[idx].state == WinState::Minimized {
                 let from = self.task_button_rect(id);
-                let (sx, sy, sw, sh) = self.windows[idx].saved;
                 let w = &mut self.windows[idx];
-                w.x = sx;
-                w.y = sy;
-                w.w = sw;
-                w.h = sh;
-                w.state = WinState::Normal;
+                // as it was: maximized, or where it stood
+                if core::mem::take(&mut w.was_max) {
+                    w.state = WinState::Maximized;
+                } else {
+                    (w.x, w.y, w.w, w.h) = w.saved;
+                    w.state = WinState::Normal;
+                }
+                let (sx, sy, sw, sh) = (w.x, w.y, w.w, w.h);
                 self.sync_client(id);
                 self.animate_move(id, from, (sx, sy, sw, sh), (60, 210), true);
             }
@@ -4855,7 +5168,11 @@ impl Wm {
                     Some(s) => s.copy_row(app.w, (py - oy) as usize, src_col, &mut canvas.pixels[dst..dst + n]),
                     None => {
                         let src = ((py - oy) as usize) * app.w as usize + src_col;
-                        canvas.pixels[dst..dst + n].copy_from_slice(&shown[src..src + n]);
+                        if app.clear {
+                            mix_row(&mut canvas.pixels[dst..dst + n], &shown[src..src + n]);
+                        } else {
+                            canvas.pixels[dst..dst + n].copy_from_slice(&shown[src..src + n]);
+                        }
                     }
                 }
             }
@@ -5162,6 +5479,7 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
                     k = gfx::mix_bytes(k, line.as_bytes());
                 }
                 k = gfx::mix(k, w.caret.map_or(u64::MAX, |(r, c)| (r as u64) << 16 | c as u64));
+                k = gfx::mix(k, w.state as u64);
                 if let Some((id, b)) = self.hover {
                     if id == w.id {
                         k = gfx::mix(k, 1 + b as u64);
@@ -5246,6 +5564,14 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
             let c = if hovered && btn == TitleButton::Close { gfx::rgb(0xFF, 0xFF, 0xFF) } else { fg };
             match btn {
                 TitleButton::Minimize => canvas.fill_rect(cx - 4, cy + 4, 8, 2, c),
+                // two squares, one behind the other: back to its own size
+                TitleButton::Maximize if win.state == WinState::Maximized => {
+                    canvas.rect_outline(cx - 5, cy - 2, 8, 8, 1, c);
+                    canvas.fill_rect(cx - 3, cy - 5, 8, 1, c);
+                    canvas.fill_rect(cx + 4, cy - 5, 1, 8, c);
+                    canvas.fill_rect(cx - 3, cy - 5, 1, 3, c);
+                    canvas.fill_rect(cx + 3, cy + 2, 2, 1, c);
+                }
                 TitleButton::Maximize => {
                     canvas.rect_outline(cx - 5, cy - 5, 10, 10, 1, c);
                 }
@@ -5538,7 +5864,7 @@ fn present_scene(back: &mut [u32], width: usize, height: usize, scene: SceneDesc
         let mut under = Vec::new();
         save_under(back, width, r, &mut under);
         *CURSOR_FRAME.lock() = ptr.key.map(|key| CursorFrame {
-            seq: COMPOSE_SEQ.load(core::sync::atomic::Ordering::Acquire),
+            order: ptr.order,
             key,
             rect: r,
             under,
@@ -5603,7 +5929,7 @@ fn corner_inset(dy: i32, radius: i32) -> i32 {
     let d = radius - 1 - dy;
     let r2 = (radius * radius) as i64;
     let inner = r2 - (d * d) as i64;
-    let s = isqrt(inner.max(0) as u64) as i32;
+    let s = crate::shape::isqrt(inner.max(0) as u64) as i32;
     (radius - s).max(0)
 }
 
@@ -5654,7 +5980,7 @@ fn aa_corners(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, radius: i32, 
         let dy = (radius * 16 - (j * 16 + 8)) as i64;
         for i in 0..inset {
             let dx = (radius * 16 - (i * 16 + 8)) as i64;
-            let d = isqrt((dx * dx + dy * dy) as u64) as i32;
+            let d = crate::shape::isqrt((dx * dx + dy * dy) as u64) as i32;
             let cov = (radius * 16 + 8 - d).clamp(0, 16);
             if cov == 0 {
                 continue;
@@ -5674,35 +6000,14 @@ fn aa_corners(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, radius: i32, 
     }
 }
 
-fn isqrt(n: u64) -> u64 {
-    if n < 2 {
-        return n;
-    }
-    let mut x = n;
-    let mut y = (x + 1) / 2;
-    while y < x {
-        x = y;
-        y = (x + n / x) / 2;
-    }
-    x
-}
 
 /// Fill a rectangle with rounded corners.
-fn fill_rounded(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, radius: i32, color: Color) {
+pub fn fill_rounded(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, radius: i32, color: Color) {
     if radius <= 0 {
         canvas.fill_rect(x, y, w, h, color);
         return;
     }
-    for row in 0..h {
-        let inset = if row < radius {
-            corner_inset(row, radius)
-        } else if row >= h - radius {
-            corner_inset(h - 1 - row, radius)
-        } else {
-            0
-        };
-        canvas.fill_rect(x + inset, y + row, w - 2 * inset, 1, color);
-    }
+    canvas.round_rect(x, y, w, h, radius, 0, color);
 }
 
 /// Rows `from..to` (relative to `y`) of a rounded rectangle.
@@ -5748,24 +6053,7 @@ fn shadow_rounded(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, dx: i32, 
 /// Blend a rounded rectangle of `color` at `alpha` over what is underneath —
 /// the glass panels of themes with `glass > 0`.
 fn blend_rounded(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, radius: i32, color: Color, alpha: u8) {
-    for row in 0..h {
-        let inset = if radius > 0 && row < radius {
-            corner_inset(row, radius)
-        } else if radius > 0 && row >= h - radius {
-            corner_inset(h - 1 - row, radius)
-        } else {
-            0
-        };
-        let py = y + row;
-        if py < 0 {
-            continue;
-        }
-        for px in (x + inset)..(x + w - inset) {
-            if px >= 0 {
-                canvas.blend(px as usize, py as usize, color, alpha);
-            }
-        }
-    }
+    canvas.shape(x, y, crate::shape::Shape::round_rect(w, h, radius), 0, alpha, |_| color);
 }
 
 /// A shell panel: glass over the wallpaper, or a solid fill on classic themes.
@@ -5799,16 +6087,7 @@ fn gradient_v(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, top: Color, b
 
 /// Fill a rounded rectangle with a top→bottom vertical gradient.
 fn fill_rounded_gradient(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, radius: i32, top: Color, bottom: Color) {
-    for row in 0..h {
-        let inset = if row < radius {
-            corner_inset(row, radius)
-        } else if row >= h - radius {
-            corner_inset(h - 1 - row, radius)
-        } else {
-            0
-        };
-        canvas.fill_rect(x + inset, y + row, w - 2 * inset, 1, lerp(top, bottom, row, h - 1));
-    }
+    canvas.shape(x, y, crate::shape::Shape::round_rect(w, h, radius), 0, 255, |row| lerp(top, bottom, row, h - 1));
 }
 
 /// Top-left screen rect of desktop icon `i` (a vertical column).
@@ -5900,27 +6179,7 @@ fn outline_rounded(canvas: &mut Canvas, x: i32, y: i32, w: i32, h: i32, radius: 
         canvas.rect_outline(x, y, w, h, thickness, color);
         return;
     }
-    for row in 0..h {
-        let inset = if row < radius {
-            corner_inset(row, radius)
-        } else if row >= h - radius {
-            corner_inset(h - 1 - row, radius)
-        } else {
-            0
-        };
-        let on_curve = row < radius || row >= h - radius;
-        if on_curve {
-            // Draw the curved edge pixels (a few px thick).
-            canvas.fill_rect(x + inset, y + row, thickness.max(1), 1, color);
-            canvas.fill_rect(x + w - inset - thickness.max(1), y + row, thickness.max(1), 1, color);
-        } else {
-            canvas.fill_rect(x, y + row, thickness, 1, color);
-            canvas.fill_rect(x + w - thickness, y + row, thickness, 1, color);
-        }
-    }
-    // Top/bottom straight edges.
-    canvas.fill_rect(x + radius, y, w - 2 * radius, thickness, color);
-    canvas.fill_rect(x + radius, y + h - thickness, w - 2 * radius, thickness, color);
+    canvas.round_rect(x, y, w, h, radius, thickness.max(1), color);
 }
 
 // --- Parallel compose -------------------------------------------------------------
@@ -6043,9 +6302,6 @@ fn compose_and_present(back: &mut [u32], width: usize, height: usize) {
     }
 }
 
-/// Full frames composed so far (any buffer): a cursor-only frame is valid
-/// only if no other compose happened since the desktop's last full frame.
-static COMPOSE_SEQ: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 static CURSOR_ONLY_FRAMES: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 /// Cursor-only frames drawn (the pointer moved and nothing else changed).
@@ -6056,7 +6312,9 @@ pub fn cursor_only_frames() -> u64 {
 /// The desktop's last full frame: the compose it came from, its cursor key,
 /// where the cursor was drawn and the pixels it covered.
 struct CursorFrame {
-    seq: u64,
+    /// Its `SNAPSHOT_ORDER`: once anyone has begun a newer frame, the
+    /// desktop's buffer is out of date and the pointer needs a full frame.
+    order: u64,
     key: u64,
     rect: (usize, usize, usize, usize),
     under: Vec<u32>,
@@ -6079,7 +6337,6 @@ fn compose_scene(back: &mut [u32], width: usize, height: usize) -> Option<(Scene
     };
     let mut wm = snapshot?;
     wm.apply_transition();
-    COMPOSE_SEQ.fetch_add(1, Ordering::AcqRel);
     COMPOSING.fetch_add(1, Ordering::Relaxed);
     // Described before drawing: a canvas changed during the compose then
     // carries a newer generation than the one recorded, so the next frame
@@ -6128,8 +6385,12 @@ pub fn render_frame_hint(back: &mut Vec<u32>, width: usize, height: usize, point
         guard.as_ref().map(|wm| (wm.cursor_key(), wm.cursor, wm.cursor_scale))
     };
     if let (true, Some((Some(key), cursor, scale))) = (pointer_only, now) {
+        // The screen is held from this check to the end: a program's newer
+        // frame shown in between would get rows of the old one written over
+        // it. (`present_scene` takes the two locks in the same order.)
+        let mut on_screen = ON_SCREEN.lock();
         let mut frame = CURSOR_FRAME.lock();
-        let valid = frame.as_ref().is_some_and(|f| f.key == key && f.seq == COMPOSE_SEQ.load(Ordering::Acquire));
+        let valid = frame.as_ref().is_some_and(|f| f.key == key && f.order == SNAPSHOT_ORDER.load(Ordering::Relaxed));
         // hardware cursors: one move command each (an output whose cursor
         // mode changed since the last full frame needs a proper one)
         let th = theme::current();
@@ -6150,7 +6411,6 @@ pub fn render_frame_hint(back: &mut Vec<u32>, width: usize, height: usize, point
                 f.rect = new;
                 let (y0, y1) = (old.1.min(new.1), old.3.max(new.3));
                 // The screen now shows the cursor here: tell damage tracking.
-                let mut on_screen = ON_SCREEN.lock();
                 if let Some(sc) = on_screen.as_mut() {
                     sc.cursor = cursor_rect(cursor, scale);
                 }
@@ -6163,7 +6423,6 @@ pub fn render_frame_hint(back: &mut Vec<u32>, width: usize, height: usize, point
                         crate::framebuffer::gpu_present(back, Some(&[(y0, y1)]));
                     }
                 }
-                drop(on_screen);
                 CURSOR_ONLY_FRAMES.fetch_add(1, Ordering::Relaxed);
                 return;
             }

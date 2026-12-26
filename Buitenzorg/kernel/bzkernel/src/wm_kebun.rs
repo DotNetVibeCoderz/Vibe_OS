@@ -49,18 +49,12 @@ impl Wm {
             .collect();
         for id in ids {
             if x >= bx && x < bx + 110 {
-                // Un-minimize on taskbar click, then focus.
-                let from = (bx, self.height - TASKBAR_H + 5, 110, TASKBAR_H - 10);
-                let mut restored = None;
-                if let Some(win) = self.windows.iter_mut().find(|w| w.id == id) {
-                    if win.state == WinState::Minimized {
-                        win.state = WinState::Normal;
-                        restored = Some((win.x, win.y, win.w, win.h));
-                    }
-                }
-                self.focus(id);
-                if let Some(r) = restored {
-                    self.animate_move(id, from, r, (60, 210), true);
+                // the window in front goes down here, any other one comes to the front
+                let front = self.windows.iter().rev().find(|w| w.workspace == self.workspace && w.state != WinState::Minimized).map(|w| w.id);
+                if front == Some(id) {
+                    self.press_button(id, TitleButton::Minimize);
+                } else {
+                    self.focus(id);
                 }
                 return;
             }
@@ -219,6 +213,9 @@ impl Wm {
                 if active {
                     fill_rounded(canvas, bx, y + 5, 110, TASKBAR_H - 10, 6, shift(th.taskbar_bg, 20));
                     canvas.fill_rect(bx + 10, y + TASKBAR_H - 7, 90, 2, th.accent);
+                } else if win.state != WinState::Minimized {
+                    // open behind the others: a short line; minimized: none
+                    canvas.fill_rect(bx + 10, y + TASKBAR_H - 7, 18, 2, darken(crate::theme::LICHEN, 30));
                 }
                 let tc = if active {
                     th.text

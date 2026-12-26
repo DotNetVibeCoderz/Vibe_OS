@@ -816,6 +816,9 @@ fn main() {
             ("JetBrainsMono-Bold.ttf", "jbmono-b.ttf"),
             ("OFL-PlusJakartaSans.txt", "pjsans.txt"),
             ("OFL-JetBrainsMono.txt", "jbmono.txt"),
+            // colour emoji (CC BY 4.0), where every other font looks for them
+            ("TwemojiMozilla.ttf", "emoji.ttf"),
+            ("CCBY-TwemojiMozilla.txt", "emoji.txt"),
             ("catalog.txt", "catalog.txt"),
         ] {
             if let Ok(bytes) = std::fs::read(fonts.join(src)) {

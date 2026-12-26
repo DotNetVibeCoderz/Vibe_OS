@@ -206,6 +206,42 @@ public struct Vertex3D
 }
 
 /// <summary>
+/// Mirror of the Rust <c>bz_abi::TtyState</c> (<c>#[repr(C)]</c>, 56 bytes):
+/// what a terminal is doing (TTY_OP, <see cref="TtyOp.State"/>).
+/// </summary>
+[StructLayout(LayoutKind.Sequential, Pack = 8)]
+public struct TtyState
+{
+    /// <summary>Changes when it must be drawn again.</summary>
+    public ulong Generation;
+
+    /// <summary>The program in the foreground, 0 = none.</summary>
+    public ulong Pid;
+
+    public uint Cols;
+    public uint Rows;
+
+    /// <summary>Rows above the screen, and how many the view is scrolled up.</summary>
+    public uint History;
+    public uint Back;
+
+    /// <summary>Pixels of a cell.</summary>
+    public uint CellWidth;
+    public uint CellHeight;
+
+    /// <summary>Font size in pixels.</summary>
+    public uint FontSize;
+
+    /// <summary>1 busy, 2 selected text, 4 full-screen program, 8 mouse wanted, 16 ended, 32 bell.</summary>
+    public uint Flags;
+
+    /// <summary>Exit status of the last command.</summary>
+    public uint Status;
+
+    private readonly uint _pad;
+}
+
+/// <summary>
 /// Mirror of the Rust <c>bz_abi::NetInfo</c> (<c>#[repr(C)]</c>, 48 bytes):
 /// interface address, link state and counters for the NET_INFO syscall.
 /// </summary>

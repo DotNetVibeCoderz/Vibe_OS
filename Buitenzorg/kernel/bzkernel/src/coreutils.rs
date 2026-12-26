@@ -424,7 +424,7 @@ pub fn run(argv: &[String], stdin: Option<&[String]>) -> Outcome {
             (Vec::new(), true)
         }
         "history" => {
-            let h = crate::terminal::history();
+            let h = crate::session::history();
             (h.iter().enumerate().map(|(i, l)| format!("{:>4}  {}", i + 1, l)).collect(), true)
         }
         _ => fail(format!("{}: bukan utilitas", name)),

@@ -148,35 +148,32 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Ellipse in the bounding box (x,y,w,h). Filled or outline. Integer-only
-    /// (the kernel is no_std with no libm): for each row solve the ellipse
-    /// equation `dx = a * sqrt(1 - dy^2/b^2)` via integer sqrt.
+    /// Ellipse in the bounding box (x, y, w, h), filled or as an outline, with
+    /// smooth edges.
     pub fn ellipse(&mut self, x: i32, y: i32, w: i32, h: i32, color: Color, fill: bool) {
-        if w <= 1 || h <= 1 {
-            return;
-        }
-        let (a, b) = (w / 2, h / 2);
-        let (cx, cy) = (x + a, y + b);
-        let (a2, b2) = ((a as i64) * a as i64, (b as i64) * b as i64);
-        for dy in -b..=b {
-            // dx = sqrt(a^2 * (b^2 - dy^2) / b^2)
-            let num = a2 * (b2 - (dy as i64) * dy as i64);
-            if num < 0 {
-                continue;
+        self.shape(x, y, crate::shape::Shape::ellipse(w, h), !fill as i32, 255, |_| color);
+    }
+
+    /// Rounded rectangle with smooth corners: filled, or with `thickness` > 0
+    /// its outline.
+    pub fn round_rect(&mut self, x: i32, y: i32, w: i32, h: i32, radius: i32, thickness: i32, color: Color) {
+        self.shape(x, y, crate::shape::Shape::round_rect(w, h, radius), thickness, 255, |_| color);
+    }
+
+    /// A shape in the colour `color(row)`, `alpha` of it over what is there.
+    pub fn shape(&mut self, x: i32, y: i32, shape: crate::shape::Shape, thickness: i32, alpha: u8, color: impl Fn(i32) -> Color) {
+        let (from, to) = (self.y0 as i32 - y, self.y1 as i32 - y);
+        shape.rows(thickness, from, to, |row, a, b, cover| {
+            let c = color(row);
+            if cover == 255 && alpha == 255 {
+                self.fill_rect(x + a, y + row, b - a, 1, c);
+                return;
             }
-            let dx = isqrt((num / b2) as u64) as i32;
-            let py = cy + dy;
-            if fill {
-                self.fill_rect(cx - dx, py, 2 * dx + 1, 1, color);
-            } else if py >= 0 {
-                if cx - dx >= 0 {
-                    self.put((cx - dx) as usize, py as usize, color);
-                }
-                if cx + dx >= 0 {
-                    self.put((cx + dx) as usize, py as usize, color);
-                }
+            let k = (cover as u32 * alpha as u32 / 255) as u8;
+            for px in (x + a).max(0)..(x + b).min(self.width as i32) {
+                self.blend(px as usize, (y + row) as usize, c, k);
             }
-        }
+        });
     }
 
     /// Draw a single glyph at (x, y); returns the advance width.
@@ -229,20 +226,6 @@ impl<'a> Canvas<'a> {
             cx += self.draw_char(cx, y, c, color);
         }
     }
-}
-
-/// Integer square root (Newton's method) for the ellipse rasterizer.
-fn isqrt(n: u64) -> u64 {
-    if n < 2 {
-        return n;
-    }
-    let mut x = n;
-    let mut y = (x + 1) / 2;
-    while y < x {
-        x = y;
-        y = (x + n / x) / 2;
-    }
-    x
 }
 
 /// Text style for the desktop shell's type scale: Noto Sans Mono is the one
@@ -368,10 +351,12 @@ impl<'a> Canvas<'a> {
                 let row = ((py - gy) * gw) as usize;
                 let base_i = self.at(0, py as usize);
                 for px in cx0..cx1 {
-                    let a = g.cov[row + (px - gx) as usize];
+                    let at = row + (px - gx) as usize;
+                    let a = g.cov[at];
                     if a == 0 {
                         continue;
                     }
+                    let color = if g.px.is_empty() { color } else { g.px[at] };
                     let i = base_i + px as usize;
                     self.pixels[i] = if a == 255 { color } else { blend_px(self.pixels[i], color, a) };
                 }

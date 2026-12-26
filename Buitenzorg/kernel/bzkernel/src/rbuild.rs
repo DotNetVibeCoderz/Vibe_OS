@@ -109,11 +109,10 @@ pub fn command(args: &[&str]) -> Vec<String> {
                         if let Some(d) = &debug {
                             lines.push(format!("bz build: debug {} ({})", out, d));
                         }
+                        lines = crate::session::emit(lines);
+                        crate::session::connect();
                         match crate::app::spawn_with_args(&out, &args) {
-                            Ok(pid) => {
-                                crate::terminal::spawned(pid);
-                                lines.push(format!("app '{}' berjalan (pid {})", out, pid));
-                            }
+                            Ok(pid) => lines.extend(crate::session::follow(pid, &out, alloc::vec![format!("app '{}' berjalan (pid {})", out, pid)])),
                             Err(e) => lines.push(format!("bz build: run {}: {}", out, e)),
                         }
                     }

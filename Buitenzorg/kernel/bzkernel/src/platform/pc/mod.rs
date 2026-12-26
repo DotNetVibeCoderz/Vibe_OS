@@ -5,6 +5,7 @@ pub mod ahci;
 pub mod ata;
 pub mod audio;
 pub mod bochs_vbe;
+pub mod dw_i2c;
 pub mod e1000;
 pub mod e1000e;
 pub mod hda;

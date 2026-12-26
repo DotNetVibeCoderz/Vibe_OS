@@ -20,8 +20,15 @@ enum {
     BZ_THREAD_CREATE = 16, BZ_THREAD_JOIN = 17, BZ_THREAD_EXIT = 18, BZ_FUTEX_WAIT = 19, BZ_FUTEX_WAKE = 20,
     BZ_THREAD_SELF = 21, BZ_NET_SOCKET = 34, BZ_NET_BIND = 35, BZ_NET_SEND = 36, BZ_NET_RECV = 37,
     BZ_NET_CLOSE = 38, BZ_NET_INFO = 39, BZ_FUTEX_WAIT_TIMEOUT = 43, BZ_TCP_OP = 64, BZ_DNS_RESOLVE = 65,
-    BZ_PROC_WAIT = 41, BZ_AIO_OP = 84,
+    BZ_PROC_WAIT = 41, BZ_AIO_OP = 84, BZ_TTY_OP = 86,
 };
+
+/* TTY_OP operations (docs/abi.md): the terminal the program was started in */
+enum { BZ_TTY_SIZE = 0, BZ_TTY_CURSOR = 1, BZ_TTY_MODE = 2, BZ_TTY_READ = 3, BZ_TTY_CATCH = 4, BZ_TTY_SIGNAL = 5, BZ_TTY_STREAMS = 6 };
+/* BZ_TTY_MODE: whole lines, single keys, single keys and Ctrl+C */
+enum { BZ_TTY_LINES = 0, BZ_TTY_KEYS = 1, BZ_TTY_ALL_KEYS = 2 };
+/* BZ_TTY_READ's end of the input */
+#define BZ_TTY_END ((uint64_t)-17)
 
 /* WIN_CTL operations: a0 = op | window << 8 */
 enum { BZ_WIN_FULLSCREEN = 0, BZ_WIN_SURFACE = 1, BZ_WIN_SURFACE_PRESENT = 2, BZ_WIN_VSYNC_WAIT = 3, BZ_WIN_VSYNC_INFO = 4, BZ_WIN_SURFACE_SIZE = 5 };

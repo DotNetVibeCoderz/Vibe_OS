@@ -581,6 +581,7 @@ pub fn register(interp: &mut Interpreter) {
     crate::pix::register(interp);
     crate::movieapi::register(interp);
     crate::fontapi::register(interp);
+    crate::ttyapi::register(interp);
     crate::aiapi::register(interp);
     crate::cryptoapi::register(interp);
     crate::nesapi::register(interp);

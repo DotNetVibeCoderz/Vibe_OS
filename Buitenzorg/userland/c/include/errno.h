@@ -13,6 +13,7 @@ extern int errno;
 #define EPERM 1
 #define EAGAIN 11
 #define EBADF 9
+#define ENOTTY 25
 #define EINVAL 22
 #define ERANGE 34
 #define EINTR 4

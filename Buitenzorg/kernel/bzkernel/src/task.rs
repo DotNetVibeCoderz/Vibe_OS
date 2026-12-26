@@ -715,6 +715,18 @@ pub fn spawn_unlocked(name: &'static str, entry: fn()) {
     spawn_task(name, entry, false, false, None);
 }
 
+/// Spawn a kernel task with a stack of `stack` bytes, on CPU 0 like the
+/// desktop loop: a shell session, whose commands may do anything the desktop
+/// loop may.
+pub fn spawn_sized(name: &'static str, entry: fn(), stack: usize) {
+    let stack = alloc::vec![0u8; stack].into_boxed_slice();
+    let rsp = context::prepare_stack(&stack, task_trampoline);
+    let mut t = Task::new(name, entry, rsp, Some(stack));
+    t.pinned = Some(0);
+    push_task(t);
+    crate::smp::wake_others();
+}
+
 /// Whether the scheduler runs (before that nothing can block or be woken).
 pub fn is_started() -> bool {
     STARTED.load(Ordering::SeqCst)
@@ -1110,6 +1122,34 @@ pub fn block_while(key: u64, still: impl FnOnce() -> bool) -> bool {
         yield_now();
     }
     blocked
+}
+
+/// [`block_while`] with a deadline (`arch::cpu::nanos()`; 0 = none).
+pub fn block_while_until(key: u64, deadline_ns: u64, still: impl FnOnce() -> bool) -> bool {
+    let blocked = with_current(|t| {
+        if t.state == State::Finished || !still() {
+            return false; // killed: see futex_wait_if
+        }
+        t.state = State::Blocked;
+        t.wait_key = key;
+        t.wait_space = KERNEL_KEY;
+        if deadline_ns != 0 {
+            t.wake_ns = deadline_ns;
+            TIMED_WAITERS.fetch_add(1, Ordering::Relaxed);
+            crate::arch::cpu::arm_deadline(deadline_ns);
+        }
+        true
+    });
+    if blocked {
+        yield_now();
+    }
+    blocked
+}
+
+/// Was the running task killed while it works in the kernel? Loops that wait
+/// must end then.
+pub fn current_killed() -> bool {
+    with_current(|t| t.state == State::Finished)
 }
 
 /// Kernel-key wake: make up to `count` tasks blocked on the kernel key `key`

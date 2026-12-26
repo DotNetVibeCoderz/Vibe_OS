@@ -27,6 +27,7 @@
 use alloc::{collections::BTreeMap, format, string::String, vec, vec::Vec};
 use spin::Mutex;
 
+use crate::session::ctx;
 use crate::shell::Effect;
 
 /// Statements one top-level script run may execute.
@@ -39,13 +40,8 @@ const MAX_DEPTH: usize = 8;
 pub const PROFILE: &str = "/disk/PROFILE.SH";
 
 static ALIASES: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
-/// Positional parameters, one frame per running script (`$0` first).
-static FRAMES: Mutex<Vec<Vec<String>>> = Mutex::new(Vec::new());
-static STEPS: Mutex<usize> = Mutex::new(0);
 /// Defined functions: name -> body statements.
 static FUNCS: Mutex<BTreeMap<String, Vec<String>>> = Mutex::new(BTreeMap::new());
-/// `local` variables, one list per running frame: (name, value before).
-static LOCALS: Mutex<Vec<Vec<(String, Option<String>)>>> = Mutex::new(Vec::new());
 /// Here-document bodies by id: (lines, expand `$`). A statement refers to one
 /// as `<< \u{1}H<id>`; the newest [`MAX_HEREDOCS`] are kept.
 static HEREDOCS: Mutex<BTreeMap<u32, (Vec<String>, bool)>> = Mutex::new(BTreeMap::new());
@@ -139,22 +135,22 @@ fn valid_name(k: &str) -> bool {
 
 /// `$0`..`$9` (`n`), or None outside a script.
 pub fn positional(n: usize) -> Option<String> {
-    FRAMES.lock().last().map(|f| f.get(n).cloned().unwrap_or_default())
+    ctx().frames.lock().last().map(|f| f.get(n).cloned().unwrap_or_default())
 }
 
 /// `$#`.
 pub fn arg_count() -> usize {
-    FRAMES.lock().last().map(|f| f.len().saturating_sub(1)).unwrap_or(0)
+    ctx().frames.lock().last().map(|f| f.len().saturating_sub(1)).unwrap_or(0)
 }
 
 /// The script's arguments (`$1`...), for `$@` word splitting.
 pub fn arg_list() -> Vec<String> {
-    FRAMES.lock().last().map(|f| f.iter().skip(1).cloned().collect()).unwrap_or_default()
+    ctx().frames.lock().last().map(|f| f.iter().skip(1).cloned().collect()).unwrap_or_default()
 }
 
 /// `$@`.
 pub fn all_args() -> String {
-    FRAMES.lock().last().map(|f| f[1.min(f.len())..].join(" ")).unwrap_or_default()
+    ctx().frames.lock().last().map(|f| f[1.min(f.len())..].join(" ")).unwrap_or_default()
 }
 
 // ---- lookup -------------------------------------------------------------------
@@ -256,7 +252,7 @@ pub fn builtin(argv: &[String]) -> (Vec<String>, Effect, bool) {
             (lines, Effect::None, true)
         }
         "local" => {
-            let mut locals = LOCALS.lock();
+            let mut locals = ctx().locals.lock();
             let Some(frame) = locals.last_mut() else {
                 return (vec![String::from("local: hanya di dalam fungsi atau skrip")], Effect::None, false);
             };
@@ -275,11 +271,14 @@ pub fn builtin(argv: &[String]) -> (Vec<String>, Effect, bool) {
             (Vec::new(), Effect::None, true)
         }
         "exit" | "return" => {
-            if FRAMES.lock().is_empty() {
+            if ctx().frames.lock().is_empty() {
+                if argv[0] == "exit" && crate::session::end() {
+                    return (Vec::new(), Effect::None, true);
+                }
                 (vec![String::from("exit: hanya berlaku di dalam skrip (tutup jendela Terminal untuk keluar)")], Effect::None, false)
             } else {
                 let code = args.first().and_then(|a| a.parse::<i32>().ok()).unwrap_or(0);
-                *EXIT.lock() = Some(code);
+                *ctx().exit.lock() = Some(code);
                 (Vec::new(), Effect::None, code == 0)
             }
         }
@@ -293,9 +292,6 @@ pub fn builtin(argv: &[String]) -> (Vec<String>, Effect, bool) {
         }
     }
 }
-
-/// `exit N` inside a script: set by the statement, read by the runner.
-static EXIT: Mutex<Option<i32>> = Mutex::new(None);
 
 // ---- scripts --------------------------------------------------------------------
 
@@ -317,24 +313,24 @@ pub fn run_text(text: &str, frame: Vec<String>) -> (Vec<String>, Effect, bool) {
 
 /// Run parsed statements with positional parameters `frame` (`$0` first).
 fn run_stmts(stmts: &[String], frame: Vec<String>) -> (Vec<String>, Effect, bool) {
-    let depth = FRAMES.lock().len();
+    let depth = ctx().frames.lock().len();
     if depth >= MAX_DEPTH {
         return (vec![String::from("sh: skrip / fungsi bersarang terlalu dalam")], Effect::None, false);
     }
     if depth == 0 {
-        *STEPS.lock() = 0;
+        *ctx().steps.lock() = 0;
     }
     let mut pos = 0;
     let nodes = match parse_block(stmts, &mut pos, &[]) {
         Ok((n, _)) => n,
         Err(e) => return (vec![format!("sh: {}: {}", frame[0], e)], Effect::None, false),
     };
-    FRAMES.lock().push(frame);
-    LOCALS.lock().push(Vec::new());
+    ctx().frames.lock().push(frame);
+    ctx().locals.lock().push(Vec::new());
     let mut cx = Cx { out: Vec::new(), effect: Effect::None, ok: true, stop: None };
     exec_block(&nodes, &mut cx);
     // `local` variables get their earlier values back (or vanish)
-    let saved = LOCALS.lock().pop().unwrap_or_default();
+    let saved = ctx().locals.lock().pop().unwrap_or_default();
     for (name, old) in saved.into_iter().rev() {
         match old {
             Some(v) => {
@@ -343,8 +339,8 @@ fn run_stmts(stmts: &[String], frame: Vec<String>) -> (Vec<String>, Effect, bool
             None => crate::shell::unset_var(&name),
         }
     }
-    FRAMES.lock().pop();
-    let mut exit = EXIT.lock();
+    ctx().frames.lock().pop();
+    let mut exit = ctx().exit.lock();
     let ok = match exit.take() {
         Some(code) => code == 0,
         None => cx.ok,
@@ -354,7 +350,9 @@ fn run_stmts(stmts: &[String], frame: Vec<String>) -> (Vec<String>, Effect, bool
     }
     drop(exit);
     if let Some(msg) = cx.stop {
-        cx.out.push(msg);
+        if !msg.is_empty() {
+            cx.out.push(msg);
+        }
         return (cx.out, cx.effect, false);
     }
     (cx.out, cx.effect, ok)
@@ -557,9 +555,10 @@ fn function_head(s: &str) -> Option<(String, String)> {
     Some((String::from(name), String::from(body.trim())))
 }
 
-/// Whether a whole command line defines a function (the shell routes it here).
-pub fn defines_function(line: &str) -> bool {
-    function_head(line).is_some()
+/// Whether a command line is more than commands: it defines a function or
+/// holds a block (the shell routes it here).
+pub fn is_block(line: &str) -> bool {
+    matches!(first_word(line), "for" | "while" | "if" | "case") || function_head(line).is_some()
 }
 
 pub fn is_function(name: &str) -> bool {
@@ -811,14 +810,19 @@ struct Cx {
 
 impl Cx {
     fn halted(&self) -> bool {
-        self.stop.is_some() || EXIT.lock().is_some()
+        self.stop.is_some() || ctx().exit.lock().is_some()
     }
 }
 
-/// Run one command line, charging the step budget.
+/// Run one command line, charging the step budget (in a terminal Ctrl+C
+/// stops a script instead).
 fn step(line: &str, cx: &mut Cx) -> bool {
-    {
-        let mut s = STEPS.lock();
+    if crate::session::stopped() {
+        cx.stop = Some(String::new());
+        return false;
+    }
+    if !crate::session::breathe() {
+        let mut s = ctx().steps.lock();
         *s += 1;
         if *s > STEP_BUDGET {
             cx.stop = Some(format!("sh: dihentikan setelah {} perintah (batas skrip)", STEP_BUDGET));
@@ -892,7 +896,7 @@ fn exec_block(nodes: &[Node], cx: &mut Cx) {
                 let mut rounds = 0;
                 while step(cond, cx) {
                     rounds += 1;
-                    if rounds > LOOP_LIMIT {
+                    if rounds > LOOP_LIMIT && !crate::session::breathe() {
                         cx.stop = Some(format!("sh: while dihentikan setelah {} putaran", LOOP_LIMIT));
                         return;
                     }

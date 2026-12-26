@@ -27,6 +27,8 @@
 #include <signal.h>
 #include <locale.h>
 #include <dirent.h>
+#include <termios.h>
+#include <sys/ioctl.h>
 
 int errno;
 
@@ -594,13 +596,26 @@ struct bz_file {
     int writing, dirty, eof, err, console, unget;
 };
 
-static struct bz_file f_stdin = { .console = 0, .eof = 1, .unget = -1 };
+static struct bz_file f_stdin = { .console = 0, .unget = -1 };
 static struct bz_file f_stdout = { .console = 1, .writing = 1, .unget = -1 };
 static struct bz_file f_stderr = { .console = 1, .writing = 1, .unget = -1 };
 FILE *stdin = &f_stdin, *stdout = &f_stdout, *stderr = &f_stderr;
 
 #define MAX_OPEN 32
 static FILE *open_files[MAX_OPEN];
+
+/* the terminal's keyboard, a pipe, or what `<` names (TTY_OP READ): waits for
+   something, 0 = there is nothing more */
+static ssize_t input_read(void *p, size_t n)
+{
+    static int ended;
+    if (ended || n == 0) return 0;
+    if (n > 65536) n = 65536;
+    uint64_t r = bz_syscall(BZ_TTY_OP, BZ_TTY_READ, (uint64_t)p, (uint64_t)n | 0xFFFFFFFFull << 32);
+    if (r == 0) return 0;
+    if (BZ_IS_ERROR(r)) { ended = r != BZ_TTY_END ? 1 : 0; return 0; }
+    return (ssize_t)r;
+}
 
 static void full_path(char *out, size_t n, const char *path)
 {
@@ -706,9 +721,24 @@ int fclose(FILE *f)
     return r;
 }
 
+static int reserve(FILE *f, size_t n);
+
+/* stdin: one more piece behind what was read; 0 = the end */
+static int input_more(void)
+{
+    FILE *f = &f_stdin;
+    if (f->pos == f->len) f->pos = f->len = 0;
+    if (reserve(f, f->len + 4096)) return 0;
+    ssize_t r = input_read(f->buf + f->len, 4096);
+    if (r <= 0) return 0;
+    f->len += (size_t)r;
+    return 1;
+}
+
 size_t fread(void *p, size_t size, size_t n, FILE *f)
 {
     if (!f || f->console || size == 0) return 0;
+    while (f == &f_stdin && f->len - f->pos < size * n && input_more()) { }
     size_t want = size * n, have = f->pos < f->len ? f->len - f->pos : 0;
     if (want > have) { want = have - have % size; f->eof = 1; }
     memcpy(p, f->buf + f->pos, want);
@@ -749,11 +779,11 @@ void clearerr(FILE *f) { if (f) { f->eof = 0; f->err = 0; } }
 int fgetc(FILE *f)
 {
     if (f->unget >= 0) { int c = f->unget; f->unget = -1; return c; }
-    if (f->console || f->pos >= f->len) { f->eof = 1; return EOF; }
+    if (f->console || (f->pos >= f->len && !(f == &f_stdin && input_more()))) { f->eof = 1; return EOF; }
     return f->buf[f->pos++];
 }
 int getc(FILE *f) { return fgetc(f); }
-int getchar(void) { return EOF; }
+int getchar(void) { return fgetc(stdin); }
 int ungetc(int c, FILE *f) { if (c == EOF) return EOF; f->unget = c; f->eof = 0; return c; }
 char *fgets(char *s, int n, FILE *f)
 {
@@ -811,13 +841,48 @@ int stat(const char *path, struct stat *st)
     return 0;
 }
 int access(const char *path, int mode) { struct stat st; (void)mode; return stat(path, &st); }
-int isatty(int fd) { (void)fd; return 0; }
+static uint64_t streams(void) { uint64_t s = bz_syscall(BZ_TTY_OP, BZ_TTY_STREAMS, 0, 0); return BZ_IS_ERROR(s) ? 0 : s; }
+int isatty(int fd)
+{
+    if (fd == 0 ? streams() & 1 : fd == 1 || fd == 2 ? streams() & 2 : 0) return 1;
+    errno = ENOTTY;
+    return 0;
+}
+/* termios.h, sys/ioctl.h: what console programs ask for */
+static struct termios tty_now = { .c_iflag = ICRNL, .c_oflag = OPOST | ONLCR, .c_lflag = ICANON | ECHO | ISIG };
+int tcgetattr(int fd, struct termios *t)
+{
+    if (!isatty(fd)) return -1;
+    *t = tty_now;
+    return 0;
+}
+int tcsetattr(int fd, int when, const struct termios *t)
+{
+    (void)when;
+    if (!isatty(fd)) return -1;
+    tty_now = *t;
+    uint64_t mode = t->c_lflag & ICANON ? BZ_TTY_LINES : t->c_lflag & ISIG ? BZ_TTY_KEYS : BZ_TTY_ALL_KEYS;
+    return BZ_IS_ERROR(bz_syscall(BZ_TTY_OP, BZ_TTY_MODE, mode, 0)) ? -1 : 0;
+}
+void cfmakeraw(struct termios *t) { t->c_iflag = 0; t->c_lflag &= ~(unsigned)(ICANON | ECHO | ISIG); }
+int ioctl(int fd, unsigned long what, ...)
+{
+    va_list ap;
+    va_start(ap, what);
+    struct winsize *w = va_arg(ap, struct winsize *);
+    va_end(ap);
+    if (what != TIOCGWINSZ || !isatty(fd)) { errno = ENOTTY; return -1; }
+    uint64_t s = bz_syscall(BZ_TTY_OP, BZ_TTY_SIZE, 0, 0);
+    if (BZ_IS_ERROR(s)) { errno = ENOTTY; return -1; }
+    *w = (struct winsize){ .ws_row = (unsigned short)(s >> 16), .ws_col = (unsigned short)s };
+    return 0;
+}
 /* descriptors >= 64 are sockets (socket.c) */
 int bz_sock_close(int fd);
 ssize_t bz_sock_read(int fd, void *p, size_t n);
 ssize_t bz_sock_write(int fd, const void *p, size_t n);
 int close(int fd) { return fd >= 64 ? bz_sock_close(fd) : 0; }
-ssize_t read(int fd, void *p, size_t n) { if (fd >= 64) return bz_sock_read(fd, p, n); return -1; }
+ssize_t read(int fd, void *p, size_t n) { if (fd >= 64) return bz_sock_read(fd, p, n); if (fd == 0) return input_read(p, n); errno = EBADF; return -1; }
 ssize_t write(int fd, const void *p, size_t n)
 {
     if (fd >= 64) return bz_sock_write(fd, p, n);
@@ -1037,6 +1102,16 @@ static int scan(const char *s, const char *fmt, va_list ap)
         }
     }
     return count;
+}
+int scanf(const char *fmt, ...)
+{
+    char line[512];
+    do { if (!fgets(line, sizeof line, stdin)) return EOF; } while (line[strspn(line, " \t\r\n")] == 0);
+    va_list ap;
+    va_start(ap, fmt);
+    int r = scan(line, fmt, ap);
+    va_end(ap);
+    return r;
 }
 int sscanf(const char *s, const char *fmt, ...) { va_list ap; va_start(ap, fmt); int r = scan(s, fmt, ap); va_end(ap); return r; }
 int fscanf(FILE *f, const char *fmt, ...)

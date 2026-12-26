@@ -37,6 +37,8 @@ tools/ZerolibPatch/obj/
 # the file systems on the development machine (tests, fuzzing)
 !tools/fshost/
 tools/fshost/target/
+!tools/vttest/
+tools/vttest/target/
 
 # Editors / OS
 .vs/

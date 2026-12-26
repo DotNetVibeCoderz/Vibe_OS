@@ -137,6 +137,7 @@ pub fn bkl_free(nr: u64, a0: u64) -> bool {
             | sysno::FB_INFO
             | sysno::WIN_CREATE
             | sysno::SCREEN_OP
+            | sysno::TTY_OP
             | sysno::AIO_OP
             | sysno::WIN_CMD
             | sysno::WIN_PRESENT
@@ -540,6 +541,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::FS_WRITE => sys_fs_write(a0, a1, a2),
         sysno::FS_APPEND => sys_fs_append(a0, a1, a2),
         sysno::FS_WRITE_AT => sys_fs_write_at(a0, a1, a2),
+        sysno::TTY_OP => crate::tty::syscall(a0, a1, a2, crate::aspace::current_id()),
         sysno::AUDIO_READ => sys_audio_read(a0, a1, a2),
         sysno::FS_OP => sys_fs_op(a0, a1, a2),
         sysno::USER_OP => sys_user_op(a0, a1, a2),
@@ -754,38 +756,38 @@ fn sys_gfx3d(cmd_ptr: u64) -> u64 {
         op::MESH => {
             let (nv, ni) = (c.a as usize, c.b as usize);
             if nv > crate::gfx3d::MAX_VERTICES || ni > crate::gfx3d::MAX_INDICES {
-                return syserr::INVAL;
+                return gfx3d_refused(c.op, "bad range");
             }
             let vb = nv as u64 * core::mem::size_of::<bz_abi::Vertex3D>() as u64;
             if nv == 0 || !user_read(c.ptr, vb) {
-                return syserr::INVAL;
+                return gfx3d_refused(c.op, "bad range");
             }
             let raw = copy_user_bytes(c.ptr, vb as usize);
             if raw.len() != vb as usize {
-                return syserr::INVAL;
+                return gfx3d_refused(c.op, "bad range");
             }
             let v = raw.chunks_exact(40).map(crate::gfx3d::Vtx::from_bytes).collect();
-            let idx = if ni == 0 { alloc::vec::Vec::new() } else { match words(c.ptr2, ni) { Some(w) => w, None => return syserr::INVAL } };
+            let idx = if ni == 0 { alloc::vec::Vec::new() } else { match words(c.ptr2, ni) { Some(w) => w, None => return gfx3d_refused(c.op, "bad range") } };
             crate::gfx3d::mesh(owner, v, idx).map(|id| id as u64)
         }
         op::TEXTURE => {
             if c.a == 0 || c.b == 0 || c.a > crate::gfx3d::MAX_DIM || c.b > crate::gfx3d::MAX_DIM {
-                return syserr::INVAL;
+                return gfx3d_refused(c.op, "bad range");
             }
             match words(c.ptr, (c.a * c.b) as usize) {
                 Some(px) => crate::gfx3d::texture(owner, c.a, c.b, px).map(|id| id as u64),
-                None => return syserr::INVAL,
+                None => return gfx3d_refused(c.op, "bad range"),
             }
         }
         op::LIGHTS => {
             let n = (c.len / 4).min((bz_abi::gfx3d_light::LIGHTS + bz_abi::gfx3d_light::STRIDE * bz_abi::gfx3d_light::MAX_LIGHTS) as u64) as usize;
             match words(c.ptr, n) {
                 Some(b) => crate::gfx3d::set_lighting(owner, c.target, crate::gfx3d::Lighting::from_f32(&b)).map(|_| 0),
-                None => return syserr::INVAL,
+                None => return gfx3d_refused(c.op, "bad range"),
             }
         }
         op::DRAW => {
-            let Some(m) = words(c.ptr, 32) else { return syserr::INVAL };
+            let Some(m) = words(c.ptr, 32) else { return gfx3d_refused(c.op, "bad range") };
             let mut model = [0i64; 16];
             let mut vp = [0i64; 16];
             for i in 0..16 {
@@ -818,7 +820,14 @@ fn sys_gfx3d(cmd_ptr: u64) -> u64 {
         }
         _ => Err("unknown op"),
     };
-    r.unwrap_or(syserr::INVAL)
+    r.unwrap_or_else(|e| gfx3d_refused(c.op, e))
+}
+
+/// A GFX3D call that does not work: a program may go on without the GPU and
+/// say nothing, so `gfx3d` in the shell says it.
+fn gfx3d_refused(op: u32, why: &'static str) -> u64 {
+    crate::gfx3d::note_refused(op, why);
+    syserr::INVAL
 }
 
 /// USER_OP: accounts (see `bz_abi::user_op`, `users.rs`).
@@ -2014,15 +2023,38 @@ fn sys_debug_write(ptr: u64, len: u64) -> u64 {
         return syserr::INVAL;
     }
     let bytes = copy_user_bytes(ptr, len as usize);
-    match core::str::from_utf8(&bytes) {
-        Ok(s) => {
-            // a program started from a terminal tab: its output shows there too
-            crate::terminal::program_output(crate::aspace::current_id(), s);
-            crate::applog::note(crate::aspace::current_id(), s);
-            print!("{}", s);
-            len
-        }
-        Err(_) => syserr::INVAL,
+    let me = crate::aspace::current_id();
+    // a program with a terminal prints there, whatever the bytes are; what
+    // was typed over the serial line is answered there too
+    let shown = crate::tty::program_output(me, &bytes);
+    let text = alloc::string::String::from_utf8_lossy(&bytes);
+    if !shown && matches!(text, alloc::borrow::Cow::Owned(_)) {
+        return syserr::INVAL;
+    }
+    crate::applog::note(me, &text);
+    if !shown {
+        print!("{}", text);
+    } else if crate::keyboard::SERIAL_TYPED.load(core::sync::atomic::Ordering::Relaxed) || crate::bootmode::selftest() {
+        crate::serial::_print(format_args!("{}", text));
+    }
+    len
+}
+
+/// For the terminals (`tty.rs`): a buffer to fill, text to read, and copying.
+pub fn user_buffer(ptr: u64, len: u64) -> bool {
+    user_write(ptr, len)
+}
+pub fn user_text(ptr: u64, len: u64) -> bool {
+    user_read(ptr, len)
+}
+pub fn copy_in(ptr: u64, len: usize) -> alloc::vec::Vec<u8> {
+    copy_user_bytes(ptr, len)
+}
+/// Into a buffer [`user_buffer`] accepted.
+pub fn copy_out(ptr: u64, bytes: &[u8]) {
+    for (i, b) in bytes.iter().enumerate() {
+        // SAFETY: the range was validated as writable user memory
+        unsafe { core::ptr::write_volatile((ptr as *mut u8).add(i), *b) };
     }
 }
 

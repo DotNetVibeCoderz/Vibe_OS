@@ -94,6 +94,9 @@ pub struct Glyph {
     pub top: i16,
     pub advance: f32,
     pub cov: Vec<u8>,
+    /// Colours of its own (0x00RRGGBB), as many as `cov`: an emoji. Empty = the
+    /// colour of the text.
+    pub px: Vec<u32>,
 }
 
 static FACES: Mutex<Vec<Face>> = Mutex::new(Vec::new());
@@ -180,6 +183,13 @@ fn register_bytes(file: &str, data: Vec<u8>) -> Result<Vec<u16>, &'static str> {
     let data: &'static [u8] = alloc::boxed::Box::leak(data.into_boxed_slice());
     let probe = ttf_parser::Face::parse(data, 0).map_err(|_| "not a TrueType / OpenType font")?;
     let family = family_name(&probe).ok_or("font has no family name")?;
+    if probe.tables().colr.is_some() && probe.glyph_index('\u{1F600}').is_some() {
+        // pictures, not letters: no face anybody chooses, but where every
+        // other font looks for its emoji
+        *EMOJI.lock() = Some(probe);
+        bump();
+        return Ok(Vec::new());
+    }
     let family = leak_str(family.trim());
     let file = leak_str(file);
     let has_wght = probe
@@ -249,7 +259,8 @@ pub fn load_all() -> usize {
     let entries = crate::vfs::list_entries(DIR).unwrap_or_default();
     let mut n = 0;
     for e in entries.iter().filter(|e| !e.is_dir && is_font_name(&e.name)) {
-        let known = FACES.lock().iter().any(|f| !f.removed && f.file.eq_ignore_ascii_case(&e.name));
+        let known = FACES.lock().iter().any(|f| !f.removed && f.file.eq_ignore_ascii_case(&e.name))
+            || e.name.eq_ignore_ascii_case(EMOJI_FILE) && EMOJI.lock().is_some();
         if known {
             continue;
         }
@@ -540,7 +551,9 @@ struct Outline {
 
 impl Outline {
     fn p(&self, x: f32, y: f32) -> ab_glyph_rasterizer::Point {
-        ab_glyph_rasterizer::point(x * self.s - self.dx, self.dy - y * self.s)
+        // a picture's layers may reach a little out of its box
+        let (w, h) = self.r.dimensions();
+        ab_glyph_rasterizer::point((x * self.s - self.dx).clamp(0.0, w as f32), (self.dy - y * self.s).clamp(0.0, h as f32))
     }
 }
 
@@ -588,7 +601,7 @@ fn rasterize(face: &Face, gid: ttf_parser::GlyphId, px: u32, sub: u32) -> Glyph 
     let s = px as f32 / face.upem;
     let shift = sub as f32 * 0.25;
     let advance = face.face.glyph_hor_advance(gid).unwrap_or(0) as f32 * s;
-    let empty = Glyph { w: 0, h: 0, left: 0, top: 0, advance, cov: Vec::new() };
+    let empty = Glyph { w: 0, h: 0, left: 0, top: 0, advance, cov: Vec::new(), px: Vec::new() };
     let Some(bb) = face.face.glyph_bounding_box(gid) else { return empty };
     let (x0, x1) = (floor(bb.x_min as f32 * s + shift), ceil(bb.x_max as f32 * s + shift));
     let (y0, y1) = (floor(bb.y_min as f32 * s), ceil(bb.y_max as f32 * s));
@@ -612,14 +625,120 @@ fn rasterize(face: &Face, gid: ttf_parser::GlyphId, px: u32, sub: u32) -> Glyph 
         let v = (a.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
         cov[i] = v.min(255) as u8;
     });
-    Glyph { w: w as u16, h: h as u16, left: x0 as i16, top: y1 as i16, advance, cov }
+    Glyph { w: w as u16, h: h as u16, left: x0 as i16, top: y1 as i16, advance, cov, px: Vec::new() }
+}
+
+// --- emoji ------------------------------------------------------------------------
+
+/// A font of pictures (COLR / CPAL tables): Twemoji, shipped.
+const EMOJI_FILE: &str = "EMOJI.TTF";
+static EMOJI: Mutex<Option<ttf_parser::Face<'static>>> = Mutex::new(None);
+
+/// Gathers the layers of a picture: outlines in one colour each, one over
+/// the other.
+struct Layers<'a> {
+    face: &'a ttf_parser::Face<'static>,
+    s: f32,
+    /// Where the box's top left corner is, in pixels from the pen.
+    x0: f32,
+    y0: f32,
+    side: usize,
+    outline: ttf_parser::GlyphId,
+    cov: Vec<u8>,
+    px: Vec<u32>,
+    layers: u32,
+    last: u32,
+}
+
+impl<'a> ttf_parser::colr::Painter<'a> for Layers<'a> {
+    fn outline_glyph(&mut self, g: ttf_parser::GlyphId) {
+        self.outline = g;
+    }
+    fn paint(&mut self, p: ttf_parser::colr::Paint<'a>) {
+        // version 0 of the table has nothing else
+        let ttf_parser::colr::Paint::Solid(c) = p else { return };
+        let color = (c.red as u32) << 16 | (c.green as u32) << 8 | c.blue as u32;
+        let mut o = Outline {
+            r: ab_glyph_rasterizer::Rasterizer::new(self.side, self.side),
+            s: self.s,
+            dx: self.x0,
+            dy: self.y0,
+            last: ab_glyph_rasterizer::point(0.0, 0.0),
+            start: ab_glyph_rasterizer::point(0.0, 0.0),
+        };
+        if self.face.outline_glyph(self.outline, &mut o).is_none() {
+            return;
+        }
+        self.layers += 1;
+        self.last = color;
+        let (cov, px) = (&mut self.cov, &mut self.px);
+        o.r.for_each_pixel(|i, a| {
+            let a = (a.clamp(0.0, 1.0) * c.alpha as f32 + 0.5) as u32;
+            if a == 0 {
+                return;
+            }
+            // over what is there, which may be see-through itself
+            let under = cov[i] as u32 * (255 - a) / 255;
+            let all = a + under;
+            let one = |s: u32| ((color >> s & 255) * a + (px[i] >> s & 255) * under) / all;
+            px[i] = one(16) << 16 | one(8) << 8 | one(0);
+            cov[i] = all.min(255) as u8;
+        });
+    }
+    fn push_clip(&mut self) {}
+    fn push_clip_box(&mut self, _: ttf_parser::colr::ClipBox) {}
+    fn pop_clip(&mut self) {}
+    fn push_layer(&mut self, _: ttf_parser::colr::CompositeMode) {}
+    fn pop_layer(&mut self) {}
+    fn push_transform(&mut self, _: ttf_parser::Transform) {}
+    fn pop_transform(&mut self) {}
+}
+
+/// Whether the emoji font has a picture of `c`.
+fn has_picture(c: char) -> bool {
+    c as u32 >= 0xA9 && EMOJI.lock().as_ref().is_some_and(|f| f.glyph_index(c).is_some_and(|g| f.is_color_glyph(g)))
+}
+
+/// The picture of `c`, `side` pixels wide and high.
+fn picture(c: char, side: usize) -> Option<Glyph> {
+    let side = side.clamp(4, MAX_PX as usize);
+    let emoji = EMOJI.lock();
+    let face = emoji.as_ref()?;
+    let gid = face.glyph_index(c).filter(|&g| face.is_color_glyph(g))?;
+    // the pictures fill the line: from the descender to the ascender
+    let (up, down) = (face.ascender() as f32, face.descender() as f32);
+    let s = side as f32 / (up - down).max(1.0);
+    let wide = face.glyph_hor_advance(gid).unwrap_or(face.units_per_em()) as f32 * s;
+    let top = up * s;
+    let mut l = Layers {
+        face,
+        s,
+        x0: (wide - side as f32) / 2.0,
+        y0: top,
+        side,
+        outline: gid,
+        cov: alloc::vec![0; side * side],
+        px: alloc::vec![0; side * side],
+        layers: 0,
+        last: 0,
+    };
+    face.paint_color_glyph(gid, 0, ttf_parser::RgbaColor::new(0, 0, 0, 255), &mut l)?;
+    // a sign in one dark colour is writing (a check mark): the text's colour
+    let writing = l.layers == 1 && [16, 8, 0].iter().all(|s| l.last >> s & 255 < 80);
+    let px = if writing { Vec::new() } else { l.px };
+    Some(Glyph { w: side as u16, h: side as u16, left: 0, top: (top + 0.5) as i16, advance: side as f32, cov: l.cov, px })
+}
+
+/// Characters that only say how their neighbours are shown.
+fn unseen(c: char) -> bool {
+    matches!(c, '\u{200B}'..='\u{200F}' | '\u{2060}' | '\u{FE00}'..='\u{FE0F}')
 }
 
 /// A glyph of the bitmap font as a [`Glyph`] (for characters no face has).
 fn bitmap_glyph(ch: char, px: u32) -> Glyph {
     use noto_sans_mono_bitmap::{get_raster, FontWeight, RasterHeight};
     let r = get_raster(ch, FontWeight::Regular, RasterHeight::Size16).or_else(|| get_raster('?', FontWeight::Regular, RasterHeight::Size16));
-    let Some(r) = r else { return Glyph { w: 0, h: 0, left: 0, top: 0, advance: px as f32 * 0.55, cov: Vec::new() } };
+    let Some(r) = r else { return Glyph { w: 0, h: 0, left: 0, top: 0, advance: px as f32 * 0.55, cov: Vec::new(), px: Vec::new() } };
     let rows = r.raster();
     let (h, w) = (rows.len(), rows.first().map_or(0, |x| x.len()));
     let mut cov = Vec::with_capacity(w * h);
@@ -627,7 +746,7 @@ fn bitmap_glyph(ch: char, px: u32) -> Glyph {
         cov.extend_from_slice(row);
     }
     // the bitmap cell's baseline is ~4 px above its bottom
-    Glyph { w: w as u16, h: h as u16, left: 0, top: (h as i16) - 4, advance: w as f32, cov }
+    Glyph { w: w as u16, h: h as u16, left: 0, top: (h as i16) - 4, advance: w as f32, cov, px: Vec::new() }
 }
 
 /// The cached glyph for `ch` of face `id` at `px` and subpixel offset `sub`
@@ -652,18 +771,20 @@ fn glyph(faces: &[Face], id: u16, px: u32, ch: char, sub: u32) -> Arc<Glyph> {
                 .or_else(|| faces.iter().find(|f| !f.removed && f.face.glyph_index(ch).is_some_and(|g| g.0 != 0)));
             match other {
                 Some(o) => rasterize(o, o.face.glyph_index(ch).unwrap(), px, sub & 3),
-                None => bitmap_glyph(ch, px),
+                None if unseen(ch) => Glyph { w: 0, h: 0, left: 0, top: 0, advance: 0.0, cov: Vec::new(), px: Vec::new() },
+                None => picture(ch, px as usize * 5 / 4).unwrap_or_else(|| bitmap_glyph(ch, px)),
             }
         }
     };
     let g = Arc::new(g);
     let mut c = CACHE.lock();
     c.misses += 1;
-    if c.bytes + g.cov.len() > CACHE_BUDGET {
+    let size = g.cov.len() + 4 * g.px.len();
+    if c.bytes + size > CACHE_BUDGET {
         c.map.clear();
         c.bytes = 0;
     }
-    c.bytes += g.cov.len() + 32;
+    c.bytes += size + 32;
     c.map.insert(key, g.clone());
     g
 }
@@ -818,6 +939,77 @@ pub fn render_coverage(id: u16, px: u32, text: &str, out: &mut [u8], w: usize, h
 /// Ascent in pixels of face `id` at `px` (the baseline below a line's top).
 pub fn ascent(id: u16, px: u32) -> i32 {
     metrics(id, px).map_or(px as i32 * 4 / 5, |m| m.0)
+}
+
+// --- the terminal's cells ---------------------------------------------------------
+
+/// Glyphs in cells: (character, size | bold | two cells) of the generation
+/// they were made for.
+static CELLS: Mutex<(u64, BTreeMap<(char, u32), Option<Arc<crate::termdraw::Glyph>>>)> = Mutex::new((0, BTreeMap::new()));
+
+/// A terminal cell at `px`: its width, the height of a row (`line` percent
+/// of the font's), and the baseline in it.
+pub fn mono_cell(px: u32, line: u32) -> (usize, usize, i32) {
+    let Some((id, _)) = mono() else {
+        // no font file: the built-in bitmap
+        let h = crate::gfx::glyph_height() as u32 * line / 100;
+        return (crate::gfx::glyph_width(), h as usize, h as i32 - 4);
+    };
+    let (asc, desc, _) = metrics(id, px).unwrap_or((px as i32, px as i32 / 4, 0));
+    let h = (asc + desc) * line as i32 / 100;
+    let faces = FACES.lock();
+    let f = &faces[id as usize - 1];
+    let advance = f.face.glyph_index('M').and_then(|g| f.face.glyph_hor_advance(g)).unwrap_or(0) as f32 * px as f32 / f.upem;
+    ((advance + 0.5).max(1.0) as usize, h as usize, asc + (h - asc - desc) / 2)
+}
+
+/// A character for a terminal cell: from the monospace font (its bold face
+/// for `bold`), else from any other font that has it. None = no font does.
+pub fn cell_glyph(c: char, px: u32, bold: bool, cells: usize) -> Option<Arc<crate::termdraw::Glyph>> {
+    // a heavy cross is a cross
+    let c = if c == '\u{2718}' { '\u{2717}' } else { c };
+    let key = (c, px | (bold as u32) << 16 | (cells as u32) << 17);
+    let now = generation();
+    {
+        let mut cache = CELLS.lock();
+        if cache.0 != now || cache.1.len() > 6000 {
+            *cache = (now, BTreeMap::new());
+        }
+        if let Some(g) = cache.1.get(&key) {
+            return g.clone();
+        }
+    }
+    let made = {
+        let faces = FACES.lock();
+        let has = |f: &Face| f.face.glyph_index(c).filter(|g| g.0 != 0);
+        let first = mono().and_then(|(id, _)| faces.get(id as usize - 1));
+        // two cells: an emoji looks like one, whatever letters fonts have for it
+        let found = if cells > 1 && has_picture(c) { None } else { first }
+            .and_then(|m| faces.iter().find(|f| bold && !f.removed && f.mono && f.bold && f.family == m.family).and_then(|f| has(f).map(|g| (f, g))))
+            .or_else(|| first.and_then(|f| has(f).map(|g| (f, g))))
+            .or_else(|| faces.iter().filter(|f| !f.removed && f.bold == bold).find_map(|f| has(f).map(|g| (f, g))))
+            .or_else(|| faces.iter().filter(|f| !f.removed).find_map(|f| has(f).map(|g| (f, g))))
+            .filter(|_| !(cells > 1 && has_picture(c)));
+        match found {
+            Some((f, gid)) => Some(rasterize(f, gid, px, 0)),
+            None if has_picture(c) => {
+                drop(faces);
+                let (cw, ch, _) = mono_cell(px, 100);
+                // one cell is narrow: a sign may lean over its edges a little
+                picture(c, if cells > 1 { (cells * cw).min(ch) } else { (cw * 5 / 4).min(ch) })
+            }
+            None if first.is_none() && c.is_ascii() => Some(bitmap_glyph(c, px)),
+            None => None,
+        }
+    }
+    .map(|g| {
+        let px = g.px.iter().zip(&g.cov).map(|(p, a)| (*a as u32) << 24 | p).collect();
+        // a picture is put in the middle of its cells, not on the baseline
+        let top = if g.px.is_empty() { g.top as i32 } else { 0 };
+        Arc::new(crate::termdraw::Glyph { w: g.w as usize, h: g.h as usize, left: g.left as i32, top, cov: if g.px.is_empty() { g.cov } else { Vec::new() }, px })
+    });
+    CELLS.lock().1.insert(key, made.clone());
+    made
 }
 
 /// Glyph cache statistics: (entries, bytes, hits, misses).
