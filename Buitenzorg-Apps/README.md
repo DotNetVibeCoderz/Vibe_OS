@@ -20,22 +20,28 @@ Buitenzorg-Apps/
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── src/                                   # Kode sumber aplikasi (Level 1: Kategori / Level 2: Aplikasi)
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
+│   ├── Education/KamusNusantara/          # Kamus Offline KBBI & EN↔ID + Fuzzy Levenshtein (Original · ID/EN)
+│   ├── Education/KetikCepat/              # Pelatih Mengetik 10 Jari, Peta QWERTY & WPM (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
 │   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
-│   └── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
+│   ├── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
+│   └── Security/KunciBrankas/             # Brankas Sandi PBKDF2/HMAC & 2FA TOTP RFC 6238 (Original · ID/EN)
 ├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256 + README)
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
+│   ├── Education/KamusNusantara/kamusnusantara.bzpkg
+│   ├── Education/KetikCepat/ketikcepat.bzpkg
 │   ├── Games/Catur/catur.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
 │   ├── Office/LembarKerja/lembarkerja.bzpkg
 │   ├── Office/Naskah/naskah.bzpkg
 │   ├── Productivity/Kalender/kalender.bzpkg
-│   └── Productivity/Tuntas/tuntas.bzpkg
+│   ├── Productivity/Tuntas/tuntas.bzpkg
+│   └── Security/KunciBrankas/kuncibrankas.bzpkg
 └── tools/                                 # Aplikasi pendukung lintas OS
     └── app-browser/                       # Buitenzorg App Browser (.NET 10 + Avalonia UI — Win/Mac/Linux)
 ```
@@ -54,6 +60,9 @@ Buitenzorg-Apps/
 | 6 | **Kalender** | `Productivity` (`PRODUKTIVITAS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `126 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: KALENDER OK` di QEMU) | Kalender & Agenda 100% offline dwibahasa **ID/EN**: tampilan Bulan & Agenda mendatang, tanggal ganda **Masehi + Hijriah**, 26 hari libur nasional Indonesia (2026–2027), tambah/hapus acara berkategori warna, simpan `.KLD`, dan ekspor standar RFC 5545 **`.ICS`**. | [Source & README](src/Productivity/Kalender/README.md) · [Docs](src/Productivity/Kalender/docs/architecture.md) · [Package](packages/Productivity/Kalender/README.md) · [Marketing ID](src/Productivity/Kalender/docs/marketing/id/marketing-copy.md) · [EN](src/Productivity/Kalender/docs/marketing/en/marketing-copy.md) |
 | 7 | **Tuntas** | `Productivity` (`PRODUKTIVITAS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `140 KiB` (4 berkas) | ✅ **21/21 OK** (`MILESTONE: TUNTAS OK` di QEMU) | Papan **Kanban 3 kolom** & studio fokus **Pomodoro** 100% offline dwibahasa **ID/EN**: alur *Akan Dikerjakan → Berjalan → Selesai*, prioritas & filter, cincin hitung mundur Pomodoro 25/5/15 (`RustBCL Skia`), mini-timer header, simpan `.TNT`, dan ekspor checklist Markdown. | [Source & README](src/Productivity/Tuntas/README.md) · [Docs](src/Productivity/Tuntas/docs/architecture.md) · [Package](packages/Productivity/Tuntas/README.md) · [Marketing ID](src/Productivity/Tuntas/docs/marketing/id/marketing-copy.md) · [EN](src/Productivity/Tuntas/docs/marketing/en/marketing-copy.md) |
 | 8 | **Sudoku** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `140 KiB` (4 berkas) | ✅ **19/19 OK** (`MILESTONE: SUDOKU OK` di QEMU) | Studio **Sudoku 9×9** 100% offline dwibahasa **ID/EN**: generator solusi tunggal terverifikasi MRV (Mudah/Sedang/Sulit/Ahli) + **Tantangan Harian**, mode Catatan Pensil 3×3, deteksi konflik, Petunjuk Cerdas MRV, Urung multi-langkah, papan angka 1–9, timer & statistik. | [Source & README](src/Games/Sudoku/README.md) · [Docs](src/Games/Sudoku/docs/architecture.md) · [Package](packages/Games/Sudoku/README.md) · [Marketing ID](src/Games/Sudoku/docs/marketing/id/marketing-copy.md) · [EN](src/Games/Sudoku/docs/marketing/en/marketing-copy.md) |
+| 9 | **KunciBrankas** | `Security` (`UTILITY`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `151 KiB` (4 berkas) | ✅ **21/21 OK** (`MILESTONE: KUNCIBRANKAS OK` di QEMU) | Brankas kata sandi terenkripsi **100% offline** & **Autentikator 2FA TOTP (RFC 6238)** dwibahasa **ID/EN**: PBKDF2-HMAC-SHA256 + Encrypt-then-MAC (`.KBR`), kode 2FA 6 digit langsung, generator sandi + meter entropi, salin cepat & layar kunci *Master Password*. | [Source & README](src/Security/KunciBrankas/README.md) · [Docs](src/Security/KunciBrankas/docs/architecture.md) · [Package](packages/Security/KunciBrankas/README.md) · [Marketing ID](src/Security/KunciBrankas/docs/marketing/id/marketing-copy.md) · [EN](src/Security/KunciBrankas/docs/marketing/en/marketing-copy.md) |
+| 10 | **KamusNusantara** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `146 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: KAMUSNUSANTARA OK` di QEMU) | Kamus 100% luring dwibahasa **ID/EN** lintas 4 bidang (**KBBI baku**, **EN↔ID**, **Teknologi**, **Sains**): pencarian instan + koreksi salah ketik **Fuzzy Levenshtein**, fonetik IPA, sinonim/antonim, contoh kalimat dwibahasa, Kata Hari Ini & Markah. | [Source & README](src/Education/KamusNusantara/README.md) · [Docs](src/Education/KamusNusantara/docs/architecture.md) · [Package](packages/Education/KamusNusantara/README.md) · [Marketing ID](src/Education/KamusNusantara/docs/marketing/id/marketing-copy.md) · [EN](src/Education/KamusNusantara/docs/marketing/en/marketing-copy.md) |
+| 11 | **KetikCepat** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `122 KiB` (4 berkas) | ✅ **13/13 OK** (`MILESTONE: KETIKCEPAT OK` di QEMU) | Pelatih mengetik **10 jari** & tes kecepatan **WPM** 100% luring dwibahasa **ID/EN**: 6 kurikulum (Baris Utama, Prosa ID/EN, **Kode C#/Rust**, Simbol), peta papan ketik QWERTY berkode warna jari interaktif, pelacak tombol terlemah & rekor WPM. | [Source & README](src/Education/KetikCepat/README.md) · [Docs](src/Education/KetikCepat/docs/architecture.md) · [Package](packages/Education/KetikCepat/README.md) · [Marketing ID](src/Education/KetikCepat/docs/marketing/id/marketing-copy.md) · [EN](src/Education/KetikCepat/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -164,6 +173,36 @@ Buitenzorg-Apps/
 | Mode Sedang + Catatan Pensil 3×3 (Gelap · ID) | Mode Sedang — Tema Terang (*Paper Ivory* · ID) |
 |---|---|
 | ![Sudoku Medium Dark](src/Games/Sudoku/docs/screenshot/01-medium-notes-dark.png) | ![Sudoku Medium Light](src/Games/Sudoku/docs/screenshot/04-medium-light.png) |
+
+---
+
+### 9. KunciBrankas (`v1.0.0`) — Kategori: `Security`
+
+- **Source Code**: [`src/Security/KunciBrankas`](src/Security/KunciBrankas/README.md) · **Installer**: [`kuncibrankas.bzpkg`](packages/Security/KunciBrankas/kuncibrankas.bzpkg) (`151 KiB`, universal) · **QEMU**: ✅ **21/21 OK** (`MILESTONE: KUNCIBRANKAS OK`).
+
+| Brankas Sandi + Detail 2FA Langsung (Gelap · ID) | Autentikator 2FA TOTP RFC 6238 (Gelap · ID) |
+|---|---|
+| ![KunciBrankas Vault Dark](src/Security/KunciBrankas/docs/screenshot/01-vault-dark.png) | ![KunciBrankas TOTP Dark](src/Security/KunciBrankas/docs/screenshot/02-totp-dark.png) |
+
+---
+
+### 10. KamusNusantara (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/KamusNusantara`](src/Education/KamusNusantara/README.md) · **Installer**: [`kamusnusantara.bzpkg`](packages/Education/KamusNusantara/kamusnusantara.bzpkg) (`146 KiB`, universal) · **QEMU**: ✅ **20/20 OK** (`MILESTONE: KAMUSNUSANTARA OK`).
+
+| Pencarian Kamus KBBI & EN↔ID (Gelap · ID) | Kamus Mode Terang (ID) |
+|---|---|
+| ![Kamus Search Dark](src/Education/KamusNusantara/docs/screenshot/01-search-dark.png) | ![Kamus Search Light](src/Education/KamusNusantara/docs/screenshot/04-search-light.png) |
+
+---
+
+### 11. KetikCepat (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/KetikCepat`](src/Education/KetikCepat/README.md) · **Installer**: [`ketikcepat.bzpkg`](packages/Education/KetikCepat/ketikcepat.bzpkg) (`122 KiB`, universal) · **QEMU**: ✅ **13/13 OK** (`MILESTONE: KETIKCEPAT OK`).
+
+| Latihan Prosa Indonesia + Peta 10 Jari (Gelap · ID) | Latihan Kode C# & Rust (Gelap · ID) |
+|---|---|
+| ![KetikCepat Prose Dark](src/Education/KetikCepat/docs/screenshot/01-prose-id-dark.png) | ![KetikCepat Code Dark](src/Education/KetikCepat/docs/screenshot/02-code-drill-dark.png) |
 
 ---
 

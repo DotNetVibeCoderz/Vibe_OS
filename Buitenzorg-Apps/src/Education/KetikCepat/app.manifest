@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.ketikcepat",
+  "name": "KetikCepat",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KetikCepat.dll",
+  "category": "EDUCATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Pelatih mengetik 10 jari & tes kecepatan WPM dwibahasa ID/EN untuk Buitenzorg OS: 6 pelajaran bertahap (Baris Utama, Prosa ID/EN, Kode C#/Rust, Simbol), peta papan ketik QWERTY berkode warna jari, deteksi tombol terlemah, dan riwayat skor.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

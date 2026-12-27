@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.kuncibrankas",
+  "name": "KunciBrankas",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KunciBrankas.dll",
+  "category": "UTILITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Pengelola sandi terenkripsi 100% offline & Autentikator 2FA TOTP (RFC 6238) dwibahasa ID/EN untuk Buitenzorg OS: enkripsi PBKDF2-SHA256 + Encrypt-then-MAC (.KBR), kode TOTP 6 digit langsung, generator sandi kuat + meter entropi, serta penguncian brankas.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

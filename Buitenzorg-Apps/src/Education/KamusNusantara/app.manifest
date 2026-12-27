@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.kamusnusantara",
+  "name": "KamusNusantara",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KamusNusantara.dll",
+  "category": "EDUCATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Kamus 100% offline dwibahasa ID/EN untuk Buitenzorg OS: entri KBBI baku, kamus Inggris-Indonesia, istilah teknologi & sains, pencarian fuzzy Levenshtein, IPA fonetik, sinonim/antonim, contoh kalimat, Kata Hari Ini, dan markah.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
