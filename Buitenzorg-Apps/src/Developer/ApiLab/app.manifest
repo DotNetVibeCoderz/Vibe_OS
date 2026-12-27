@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.apilab",
+  "name": "ApiLab",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ApiLab.dll",
+  "category": "DEVELOPER",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Klien REST API, inspektor JSON berwarna & laboratorium pengujian HTTP dwibahasa ID/EN untuk Buitenzorg OS: metode GET/POST/PUT/PATCH/DELETE, koleksi endpoint, pretty-printer JSON, sandbox luring bz:// & HTTP live, simpan .API & ekspor skrip cURL.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

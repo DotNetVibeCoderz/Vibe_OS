@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.surat",
+  "name": "Surat",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Surat.dll",
+  "category": "COMMUNICATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Klien surat elektronik (email) 3-panel luring dwibahasa ID/EN untuk Buitenzorg OS: Kotak Masuk/Berbintang/Terkirim/Draf/Arsip, pencarian pesan, tulis & balas surat cepat, bintang & arsip, penyimpanan kotak surat .MBX & ekspor RFC 5322 .EML.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -19,17 +19,21 @@ Buitenzorg-Apps/
 ├── Progress.md                            # Tracker pengembangan per gelombang & siklus
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── src/                                   # Kode sumber aplikasi (Level 1: Kategori / Level 2: Aplikasi)
+│   ├── Communication/Surat/               # Klien Email Eksekutif 3-Panel, .MBX & RFC 5322 .EML (Original · ID/EN)
+│   ├── Developer/ApiLab/                  # Klien REST API, Inspektor JSON Berwarna & cURL (Original · ID/EN)
 │   ├── Education/GrafikaMath/             # Kalkulator Grafik 2D & Studio Kalkulus Skia (Original · ID/EN)
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
 │   ├── Education/KamusNusantara/          # Kamus Offline KBBI & EN↔ID + Fuzzy Levenshtein (Original · ID/EN)
 │   ├── Education/KetikCepat/              # Pelatih Mengetik 10 Jari, Peta QWERTY & WPM (Original · ID/EN)
 │   ├── Education/PetaPikir/               # Studio Mind Map Kurva Bezier Skia & Outline MD (Original · ID/EN)
+│   ├── Education/TutorBelajar/            # Pendamping Belajar Sokratik & Kuis Adaptif STEM (Original · ID/EN)
 │   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
 │   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
 │   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
 │   ├── Graphics/SketsaVektor/             # Studio Diagram & Flowchart Vektor 2D Skia + SVG (Original · ID/EN)
+│   ├── Internet/KabarFeed/                # Pembaca Berita RSS 2.0/Atom 1.0 3-Panel & OPML (Original · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
 │   ├── Multimedia/IramaBeat/              # Mesin Drum 6×16, Synthesizer PCM & Ekspor WAV (Original · ID/EN)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
@@ -39,17 +43,21 @@ Buitenzorg-Apps/
 │   ├── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
 │   └── Security/KunciBrankas/             # Brankas Sandi PBKDF2/HMAC & 2FA TOTP RFC 6238 (Original · ID/EN)
 ├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256 + README)
+│   ├── Communication/Surat/surat.bzpkg
+│   ├── Developer/ApiLab/apilab.bzpkg
 │   ├── Education/GrafikaMath/grafikamath.bzpkg
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
 │   ├── Education/KamusNusantara/kamusnusantara.bzpkg
 │   ├── Education/KetikCepat/ketikcepat.bzpkg
 │   ├── Education/PetaPikir/petapikir.bzpkg
+│   ├── Education/TutorBelajar/tutorbelajar.bzpkg
 │   ├── Finance/KasHarian/kasharian.bzpkg
 │   ├── Games/Catur/catur.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
 │   ├── Games/TebakKata/tebakkata.bzpkg
 │   ├── Graphics/PikselKarya/pikselkarya.bzpkg
 │   ├── Graphics/SketsaVektor/sketsavektor.bzpkg
+│   ├── Internet/KabarFeed/kabarfeed.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
 │   ├── Multimedia/IramaBeat/iramabeat.bzpkg
 │   ├── Office/LembarKerja/lembarkerja.bzpkg
@@ -87,6 +95,10 @@ Buitenzorg-Apps/
 | 17 | **PetaPikir** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `132 KiB` (4 berkas) | ✅ **14/14 OK** (`MILESTONE: PETAPIKIR OK` di QEMU) | Studio *Mind Map* & kerangka konsep 100% luring dwibahasa **ID/EN**: tata letak radial seimbang dengan kurva **Bezier Skia**, tampilan ganda *Peta Visual* + *Kerangka Teks*, 3 templat, simpan `.PMAP` & ekspor **Markdown `.MD`**. | [Source & README](src/Education/PetaPikir/README.md) · [Docs](src/Education/PetaPikir/docs/architecture.md) · [Package](packages/Education/PetaPikir/README.md) · [Marketing ID](src/Education/PetaPikir/docs/marketing/id/marketing-copy.md) · [EN](src/Education/PetaPikir/docs/marketing/en/marketing-copy.md) |
 | 18 | **PikselKarya** | `Graphics` (`GRAPHICS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `131 KiB` (4 berkas) | ✅ **14/14 OK** (`MILESTONE: PIKSELKARYA OK` di QEMU) | Studio seni piksel **16×16** & animator sprite **4-frame** 100% luring dwibahasa **ID/EN**: Pena, Penghapus, Ember BFS, Pipet, Simetri-X, Onion Skin, palet 16 warna Nusantara, 3 sprite animasi (*Robot*, *Kujang*, *Garuda*), `.PXL` & ekspor **PNG Sprite Sheet**. | [Source & README](src/Graphics/PikselKarya/README.md) · [Docs](src/Graphics/PikselKarya/docs/architecture.md) · [Package](packages/Graphics/PikselKarya/README.md) · [Marketing ID](src/Graphics/PikselKarya/docs/marketing/id/marketing-copy.md) · [EN](src/Graphics/PikselKarya/docs/marketing/en/marketing-copy.md) |
 | 19 | **IramaBeat** | `Multimedia` (`MULTIMEDIA`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `127 KiB` (4 berkas) | ✅ **16/16 OK** (`MILESTONE: IRAMABEAT OK` di QEMU) | Studio mesin drum **6×16** & synthesizer PCM 16-bit 100% luring dwibahasa **ID/EN**: *Kick 808*, *Snare*, *Hi-Hat*, *Clap*, **Kendang**, *Bass Synth*, 4 *groove* (Lo-Fi/House/Nusantara/Synthwave), osiloskop gelombang & spektrum Skia, simpan `.IRM` & ekspor audio **`.WAV`**. | [Source & README](src/Multimedia/IramaBeat/README.md) · [Docs](src/Multimedia/IramaBeat/docs/architecture.md) · [Package](packages/Multimedia/IramaBeat/README.md) · [Marketing ID](src/Multimedia/IramaBeat/docs/marketing/id/marketing-copy.md) · [EN](src/Multimedia/IramaBeat/docs/marketing/en/marketing-copy.md) |
+| 20 | **Surat** | `Communication` (`COMMUNICATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `120 KiB` (4 berkas) | ✅ **12/12 OK** (`MILESTONE: SURAT OK` di QEMU) | Klien email eksekutif **3-panel** 100% luring dwibahasa **ID/EN**: 5 folder (*Kotak Masuk*, *Berbintang*, *Terkirim*, *Draf*, *Arsip*), pencarian instan, editor tulis/balas surat, simpan `.MBX` & ekspor standar **RFC 5322 `.EML`**. | [Source & README](src/Communication/Surat/README.md) · [Docs](src/Communication/Surat/docs/architecture.md) · [Package](packages/Communication/Surat/README.md) · [Marketing ID](src/Communication/Surat/docs/marketing/id/marketing-copy.md) · [EN](src/Communication/Surat/docs/marketing/en/marketing-copy.md) |
+| 21 | **ApiLab** | `Developer` (`DEVELOPER`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `109 KiB` (4 berkas) | ✅ **12/12 OK** (`MILESTONE: APILAB OK` di QEMU) | Klien **REST API** & inspektor JSON berwarna (*JetBrains Mono*) dwibahasa **ID/EN**: metode GET/POST/PUT/PATCH/DELETE, koleksi endpoint, pretty-printer JSON, sandbox luring `bz://` + HTTP live, simpan `.API` & ekspor skrip **cURL**. | [Source & README](src/Developer/ApiLab/README.md) · [Docs](src/Developer/ApiLab/docs/architecture.md) · [Package](packages/Developer/ApiLab/README.md) · [Marketing ID](src/Developer/ApiLab/docs/marketing/id/marketing-copy.md) · [EN](src/Developer/ApiLab/docs/marketing/en/marketing-copy.md) |
+| 22 | **TutorBelajar** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `147 KiB` (4 berkas) | ✅ **13/13 OK** (`MILESTONE: TUTORBELAJAR OK` di QEMU) | Pendamping belajar Sokratik & studio **kuis adaptif** 100% luring dwibahasa **ID/EN**: 4 bidang STEM (*Matematika*, *Ilmu Komputer*, *Fisika*, *Bahasa/Sejarah*), kartu rumus kunci, batang penguasaan dinamis, simpan `.TTR` & ekspor catatan `.MD`. | [Source & README](src/Education/TutorBelajar/README.md) · [Docs](src/Education/TutorBelajar/docs/architecture.md) · [Package](packages/Education/TutorBelajar/README.md) · [Marketing ID](src/Education/TutorBelajar/docs/marketing/id/marketing-copy.md) · [EN](src/Education/TutorBelajar/docs/marketing/en/marketing-copy.md) |
+| 23 | **KabarFeed** | `Internet` (`INTERNET`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `129 KiB` (4 berkas) | ✅ **13/13 OK** (`MILESTONE: KABARFEED OK` di QEMU) | Pembaca berita **RSS 2.0 / Atom 1.0** & majalah editorial 3-panel bebas iklan dwibahasa **ID/EN**: parser XML RSS/Atom murni, 5 kanal, pencarian judul/isi, markah baca, simpan `.KBF` & ekspor langganan **OPML 2.0**. | [Source & README](src/Internet/KabarFeed/README.md) · [Docs](src/Internet/KabarFeed/docs/architecture.md) · [Package](packages/Internet/KabarFeed/README.md) · [Marketing ID](src/Internet/KabarFeed/docs/marketing/id/marketing-copy.md) · [EN](src/Internet/KabarFeed/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -307,6 +319,46 @@ Buitenzorg-Apps/
 | Sequencer Lo-Fi + Osiloskop Skia (Gelap · ID) | Groove Kendang Nusantara 132 BPM (Gelap · ID) |
 |---|---|
 | ![IramaBeat LoFi Dark](src/Multimedia/IramaBeat/docs/screenshot/01-lofi-dark.png) | ![IramaBeat Nusantara Dark](src/Multimedia/IramaBeat/docs/screenshot/02-nusantara-dark.png) |
+
+---
+
+### 20. Surat (`v1.0.0`) — Kategori: `Communication`
+
+- **Source Code**: [`src/Communication/Surat`](src/Communication/Surat/README.md) · **Installer**: [`surat.bzpkg`](packages/Communication/Surat/surat.bzpkg) (`120 KiB`, universal) · **QEMU**: ✅ **12/12 OK** (`MILESTONE: SURAT OK`).
+
+| Kotak Masuk 3-Panel (Gelap · ID) | Editor Tulis Surat RFC 5322 (Gelap · ID) |
+|---|---|
+| ![Surat Inbox Dark](src/Communication/Surat/docs/screenshot/01-inbox-dark.png) | ![Surat Compose Dark](src/Communication/Surat/docs/screenshot/02-compose-dark.png) |
+
+---
+
+### 21. ApiLab (`v1.0.0`) — Kategori: `Developer`
+
+- **Source Code**: [`src/Developer/ApiLab`](src/Developer/ApiLab/README.md) · **Installer**: [`apilab.bzpkg`](packages/Developer/ApiLab/apilab.bzpkg) (`109 KiB`, universal) · **QEMU**: ✅ **12/12 OK** (`MILESTONE: APILAB OK`).
+
+| GET Catalog JSON Berwarna (Gelap · ID) | POST Verify 201 Created (Gelap · ID) |
+|---|---|
+| ![ApiLab GET Dark](src/Developer/ApiLab/docs/screenshot/01-get-dark.png) | ![ApiLab POST Dark](src/Developer/ApiLab/docs/screenshot/02-post-dark.png) |
+
+---
+
+### 22. TutorBelajar (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/TutorBelajar`](src/Education/TutorBelajar/README.md) · **Installer**: [`tutorbelajar.bzpkg`](packages/Education/TutorBelajar/tutorbelajar.bzpkg) (`147 KiB`, universal) · **QEMU**: ✅ **13/13 OK** (`MILESTONE: TUTORBELAJAR OK`).
+
+| Dialog Tutor Sokratik STEM (Gelap · ID) | Kuis Latihan Adaptif + Pembahasan (Gelap · ID) |
+|---|---|
+| ![TutorBelajar Tutor Dark](src/Education/TutorBelajar/docs/screenshot/01-tutor-dark.png) | ![TutorBelajar Quiz Dark](src/Education/TutorBelajar/docs/screenshot/02-quiz-dark.png) |
+
+---
+
+### 23. KabarFeed (`v1.0.0`) — Kategori: `Internet`
+
+- **Source Code**: [`src/Internet/KabarFeed`](src/Internet/KabarFeed/README.md) · **Installer**: [`kabarfeed.bzpkg`](packages/Internet/KabarFeed/kabarfeed.bzpkg) (`129 KiB`, universal) · **QEMU**: ✅ **13/13 OK** (`MILESTONE: KABARFEED OK`).
+
+| Pembaca Editorial 3-Panel (Gelap · ID) | All Stories English (Dark · EN) |
+|---|---|
+| ![KabarFeed All Dark](src/Internet/KabarFeed/docs/screenshot/01-feed-dark.png) | ![KabarFeed EN Dark](src/Internet/KabarFeed/docs/screenshot/03-feed-en.png) |
 
 ---
 

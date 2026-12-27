@@ -14,19 +14,19 @@
 |---|---:|---:|---:|---:|---|
 | **Wave 0 — Fondasi, Adwam & App Browser** | 3 | 3 | 0 | **100%** | ✅ Selesai |
 | **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 10 | 0 | **90.9%** | 🟡 Hampir Selesai (`PerambanServo` dijadwalkan terakhir) |
-| **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 8 | 0 | **66.7%** | 🟡 Batch A & B Selesai (`Slaid`, `KasHarian`, `GrafikaMath`, `TebakKata`, `SketsaVektor`, `PetaPikir`, `PikselKarya`, `IramaBeat`) |
-| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 12 | 0 | **100%** | ✅ Selesai Penuh (12/12 aplikasi terverifikasi QEMU!) |
+| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 0 | 0 | **0%** | ⏳ Berikutnya |
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **19** | **0** | **48.7%** | 🟡 Berjalan |
+| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **23** | **0** | **59.0%** | 🟡 Berjalan (Melampaui Separuh Roadmap!) |
 | **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
 
 ### Progres Berdasarkan Pilar Kebutuhan Harian
 
 | Pilar | Selesai | Direncanakan | Total | Keterangan |
 |---|---:|---:|---:|---|
-| **Kerja, Web Modern & Produktivitas** | 8 *(LembarKerja, Naskah, Slaid, Kalender, Tuntas, KunciBrankas, KasHarian, SketsaVektor)* | 7 | 15 | Seluruh P0 Kerja + Wave 2 Batch A & B selesai; `PerambanServo` terakhir |
-| **Belajar & Edukasi** | 5 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir)* | 4 | 9 | Wave 1 Belajar 100% + Wave 2 `GrafikaMath` & `PetaPikir` selesai ✅ |
-| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 6 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat)* | 9 | 15 | Wave 1 Bermain 100% + Wave 2 `TebakKata`, `PikselKarya`, `IramaBeat` selesai ✅ |
+| **Kerja, Web Modern & Produktivitas** | 10 *(LembarKerja, Naskah, Slaid, Kalender, Tuntas, KunciBrankas, KasHarian, SketsaVektor, Surat, ApiLab)* | 5 | 15 | Wave 1 (kecuali Servo) & Wave 2 Kerja selesai 100% ✅ |
+| **Belajar & Edukasi** | 6 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir, TutorBelajar)* | 3 | 9 | Wave 1 & Wave 2 Belajar selesai 100% ✅ |
+| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 7 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed)* | 8 | 15 | Wave 1 & Wave 2 Hiburan/Kreasi selesai 100% ✅ |
 | **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
 
 ---
@@ -83,22 +83,22 @@
 
 ---
 
-## 🟡 Wave 2 — Produktivitas, Edukasi & Kreasi Menengah (`P1` · 12 Aplikasi)
+## ✅ Wave 2 — Produktivitas, Edukasi & Kreasi Menengah (`P1` · 12 Aplikasi — 100% Selesai!)
 
 | ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `W-03` | **Slaid** | [`Office/Slaid`](src/Office/Slaid/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `W-07` | **Surat** | `Communication/Surat` | Kerja | C# JIT + Net/TLS | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-07` | **Surat** | [`Communication/Surat`](src/Communication/Surat/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `W-09` | **KasHarian** | [`Finance/KasHarian`](src/Finance/KasHarian/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `W-10` | **ApiLab** | `Developer/ApiLab` | Kerja | C# JIT + Net/WS | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-10` | **ApiLab** | [`Developer/ApiLab`](src/Developer/ApiLab/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `W-12` | **SketsaVektor** | [`Graphics/SketsaVektor`](src/Graphics/SketsaVektor/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `L-03` | **GrafikaMath** | [`Education/GrafikaMath`](src/Education/GrafikaMath/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `L-06` | **PetaPikir** | [`Education/PetaPikir`](src/Education/PetaPikir/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `L-08` | **TutorBelajar** | `Education/TutorBelajar` | Belajar | C# JIT + `Buitenzorg.AI` | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-08` | **TutorBelajar** | [`Education/TutorBelajar`](src/Education/TutorBelajar/README.md) | Belajar | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `P-03` | **TebakKata** | [`Games/TebakKata`](src/Games/TebakKata/README.md) | Bermain | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `P-05` | **PikselKarya** | [`Graphics/PikselKarya`](src/Graphics/PikselKarya/README.md) | Hiburan/Kreasi | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `P-06` | **IramaBeat** | [`Multimedia/IramaBeat`](src/Multimedia/IramaBeat/README.md) | Hiburan/Kreasi | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `P-08` | **KabarFeed** | `Internet/KabarFeed` | Hiburan/Baca | C# JIT + Net | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-08` | **KabarFeed** | [`Internet/KabarFeed`](src/Internet/KabarFeed/README.md) | Hiburan/Baca | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 
 ---
 
@@ -133,6 +133,13 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-28 (Siklus 6 · Wave 2 Batch C — Menuntaskan Wave 2 100%!)**:
+  - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN**:
+  1. **`W-07` `Communication/Surat` v1.0.0** — Klien Email Eksekutif 3-Panel (5 folder, pencarian instan, editor tulis/balas surat, `.MBX` & ekspor RFC 5322 `.EML`); **12/12 checks lulus di PC & QEMU** (`MILESTONE: SURAT OK`, `surat.bzpkg` 123.341 B, peak `897 KiB` RAM).
+  2. **`W-10` `Developer/ApiLab` v1.0.0** — Klien REST API & Inspektor JSON Berwarna *JetBrains Mono* (GET/POST/PUT/PATCH/DELETE, koleksi 6 endpoint, sandbox `bz://` + HTTP live, `.API` & ekspor cURL `.SH`); **12/12 checks lulus di PC & QEMU** (`MILESTONE: APILAB OK`, `apilab.bzpkg` 111.567 B, peak `679 KiB` RAM).
+  3. **`L-08` `Education/TutorBelajar` v1.0.0** — Pendamping Belajar Sokratik & Kuis Adaptif STEM (4 bidang + batang penguasaan, kartu rumus kunci, pembahasan kuis instan, `.TTR` & ekspor catatan `.MD`); **13/13 checks lulus di PC & QEMU** (`MILESTONE: TUTORBELAJAR OK`, `tutorbelajar.bzpkg` 150.043 B, peak `803 KiB` RAM).
+  4. **`P-08` `Internet/KabarFeed` v1.0.0** — Pembaca Berita RSS 2.0 / Atom 1.0 & Majalah 3-Panel (parser XML RSS/Atom murni, 5 kanal, pencarian, markah baca, `.KBF` & ekspor OPML 2.0); **13/13 checks lulus di PC & QEMU** (`MILESTONE: KABARFEED OK`, `kabarfeed.bzpkg` 132.262 B, peak `884 KiB` RAM).
+  - **Wave 2 selesai 100% (12/12)** · Total aplikasi selesai: **23/39 (59.0%)** melampaui separuh roadmap!
 - **2026-12-28 (Siklus 5 · Wave 2 Batch B — 4 Aplikasi Kreatif & Visual P1)**:
   - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN**:
   1. **`W-12` `Graphics/SketsaVektor` v1.0.0** — Studio Diagram, Flowchart & Vektor 2D (kanvas Skia, 4 bentuk, panah berlabel, drag + snap 10 px, 3 templat, `.VKTR` & SVG 1.1); **13/13 checks lulus di PC & QEMU** (`MILESTONE: SKETSAVEKTOR OK`, `sketsavektor.bzpkg` 119.679 B, 4 screenshot QEMU).

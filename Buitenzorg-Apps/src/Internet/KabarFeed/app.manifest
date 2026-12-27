@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.kabarfeed",
+  "name": "KabarFeed",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KabarFeed.dll",
+  "category": "INTERNET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Pembaca berita RSS 2.0 / Atom 1.0 & majalah editorial 3-panel dwibahasa ID/EN untuk Buitenzorg OS: parser XML RSS/Atom murni, kategori berita, pencarian instan, markah baca, status baca .KBF & ekspor langganan OPML 2.0.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

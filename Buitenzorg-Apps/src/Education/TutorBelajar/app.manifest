@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.tutorbelajar",
+  "name": "TutorBelajar",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "TutorBelajar.dll",
+  "category": "EDUCATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Pendamping belajar interaktif & studio kuis adaptif dwibahasa ID/EN untuk Buitenzorg OS: tanya-jawab Sokratik 4 bidang (Matematika, Ilmu Komputer, Fisika, Bahasa/Sejarah), 12 soal kuis adaptif dengan pembahasan, pelacak penguasaan .TTR & ekspor ringkasan Markdown.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
