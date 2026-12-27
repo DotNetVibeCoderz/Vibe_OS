@@ -18,6 +18,7 @@ dan **Bahasa Indonesia**; spec teknis dan tracker perencanaan di root repo dalam
 
 | Dokumen | Isi |
 |---|---|
+| [Pemasang OS Bootable (*Pasang Buitenzorg*)](installer.id.md) | ISO pemasang hibrida BIOS+UEFI untuk USB dan VM: partisi, format, multi-boot dengan Windows/Linux, dan tayangan fitur beranimasi. |
 | [Jalankan di VM](run-in-vm.id.md) | Konversi image lalu jalankan di VMware Player, VirtualBox, atau Hyper-V. |
 | [Daftar uji perangkat](hardware-test-checklist.id.md) | Yang dijalankan dan difoto di laptop dan Pi 4 untuk perubahan yang tak bisa dibuktikan QEMU. |
 | [Pasang di Hardware](install-hardware.id.md) | Tulis image ke stik USB dan boot mesin fisik (BIOS/UEFI), dengan tabel kompatibilitas yang jujur. |
@@ -34,10 +35,13 @@ dan **Bahasa Indonesia**; spec teknis dan tracker perencanaan di root repo dalam
 | [Membaca, labirin 3D, CHIP-8](entertainment.id.md) | Baca (EPUB/TXT), Labirin Kebun (3D ray-cast), emulator CHIP-8 dengan dua program orisinal, mode game. |
 | [I/O asinkron](async-io.id.md) | `AIO_OP`, ring bergaya io_uring untuk program ring 3: berkas, timer, DNS dan TCP tanpa menunggu; API untuk C dan C# native. |
 | [Program C, SDL2 dan DOOM](c-programs.id.md) | Runtime C (`userland/c`) dan subset SDL2-nya; DOOM dengan Freedoom di ketiga arsitektur. |
+| [Program POSIX](posix.id.md) | Pustaka C musl di Buitenzorg: thread, soket, `poll`, `mmap` untuk program yang ditulis buat Linux. |
 | [Program Rust](rust.id.md) | Proyek Cargo dengan crate `bz`: konsol, berkas, heap, jendela. |
+| [Program Blood](blood.id.md) | Workspace Blood di atas `userland/posix` (musl + `epoll`) dengan SDK native `bz` (x86-64 dan ARM64). |
 | [Fitur desktop](desktop-features.id.md) | Notifikasi dan pusat notifikasi, pencarian global, resolusi / ukuran teks / paket ikon / paket tema (disimpan di DESKTOP.CFG), permukaan tanpa salin, vsync, layar penuh. |
 | [Fon](fonts.id.md) | Fon TrueType / OpenType untuk desktop, terminal dan app; memilihnya, katalog, `font` / `bz font install`. |
-| [Internet dan peramban web](internet.id.md) | Peramban (HTTP/HTTPS), `nslookup`, dan `Buitenzorg.Net` (DNS, TCP, TLS, HttpClient) untuk program. |
+| [Peramban](browser.id.md) | Peramban native: tab, CSS modern, JavaScript, aplikasi web di jendela sendiri; mesinnya dan cara membangunnya. Lihat juga [evaluasi mesin peramban](browser-engines.id.md). |
+| [Internet dan peramban web](internet.id.md) | `nslookup`, unduhan, Wi-Fi, firewall, dan `Buitenzorg.Net` (DNS, TCP, TLS, HttpClient) untuk program. |
 | [Remote desktop, layanan, dan aplikasi saat mulai](remote-desktop.id.md) | VNC dan RDP ke layar ini, menyalakan/mematikan layanan dan antarmuka I/O, aplikasi yang berjalan setelah desktop tampil. |
 | [Suara dan media](media.id.md) | Musik, Video dan Gambar, mixer kernel (stream per program, volume per aplikasi), WAV, MediaPlayer dan gambar PNG/JPEG/GIF untuk program. |
 | [Game dan Buitenzorg.Game](games.id.md) | Ular, Ranjau, Bata, Balok, Kartu, dan framework game 2D (loop fixed-timestep, event tombol mentah, partikel, skor tertinggi). |
@@ -56,6 +60,7 @@ dan **Bahasa Indonesia**; spec teknis dan tracker perencanaan di root repo dalam
 
 | Dokumen | Isi |
 |---|---|
+| [**Referensi Desain & Sistem Merek**](design-reference/README.id.md) | Paket logo SVG resmi, token warna Kebun Gelap/Terang (`tokens.css`/`tokens.json`), tipografi, pedoman `Buitenzorg.UI`, serta template slide presentasi 16:9 & dokumen A4 siap pakai. |
 | [Syscall ABI](abi.id.md) | Tabel syscall v1, struct lintas-batas, model keamanan pointer, dan aturan evolusi. |
 | [C# di Ring 3](csharp-userland.id.md) | Cara C# berjalan di user-space: pipeline bflat, ELF loader, dan shim `bzstart`. |
 | [App Framework](app-framework.id.md) | Model aplikasi, manifest, SDK, dan window syscall. |

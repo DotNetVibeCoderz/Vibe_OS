@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="kebun-dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Buitenzorg OS — Presentation Slide Deck Template</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bz-bg-night);
+      color: var(--bz-ink-primary);
+      font-family: var(--bz-font-ui);
+      overflow: hidden;
+    }
+    .deck {
+      width: 100vw;
+      height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .slide {
+      display: none;
+      width: min(1280px, 100%);
+      aspect-ratio: 16 / 9;
+      background:
+        radial-gradient(circle at 88% 12%, rgba(95, 174, 134, 0.14), transparent 46%),
+        radial-gradient(circle at 10% 90%, rgba(242, 194, 91, 0.10), transparent 42%),
+        var(--bz-bg-canvas);
+      border: 1px solid var(--bz-stroke-soft);
+      border-radius: var(--bz-radius-xl);
+      box-shadow: var(--bz-shadow-lg);
+      padding: 48px 56px;
+      position: relative;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      animation: fadeSlide var(--bz-dur-base) var(--bz-ease-spring);
+    }
+    .slide.active { display: flex; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: var(--bz-text-xs);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--bz-ink-muted);
+    }
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--bz-accent-emerald-bright);
+      font-family: var(--bz-font-display);
+      font-weight: 700;
+    }
+    .brand-chip img { width: 24px; height: 24px; }
+    h1.hero {
+      font-family: var(--bz-font-display);
+      font-size: clamp(2.4rem, 4.4vw, 3.8rem);
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      max-width: 16ch;
+    }
+    h2 {
+      font-family: var(--bz-font-display);
+      font-size: clamp(1.6rem, 2.8vw, 2.3rem);
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--bz-ink-primary);
+    }
+    .lead {
+      font-size: clamp(1rem, 1.35vw, 1.2rem);
+      color: var(--bz-ink-secondary);
+      line-height: 1.6;
+      max-width: 58ch;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--bz-radius-pill);
+      background: rgba(95, 174, 134, 0.14);
+      border: 1px solid var(--bz-stroke-soft);
+      color: var(--bz-accent-turmeric);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      width: fit-content;
+      margin-bottom: 18px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .card {
+      padding: 22px;
+      height: 100%;
+    }
+    .card h3 {
+      font-family: var(--bz-font-display);
+      font-size: 1.15rem;
+      color: var(--bz-accent-turmeric);
+      margin-bottom: 8px;
+    }
+    .card p { font-size: 0.92rem; color: var(--bz-ink-secondary); line-height: 1.55; }
+    .metric {
+      font-family: var(--bz-font-mono);
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: var(--bz-accent-emerald-bright);
+      margin-bottom: 6px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 84px;
+      align-items: center;
+      gap: 14px;
+      margin: 10px 0;
+      font-size: 0.9rem;
+    }
+    .bar-track {
+      height: 14px;
+      background: var(--bz-bg-canopy);
+      border-radius: var(--bz-radius-pill);
+      overflow: hidden;
+      border: 1px solid var(--bz-stroke-subtle);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: var(--bz-radius-pill);
+      background: linear-gradient(90deg, var(--bz-accent-emerald-deep), var(--bz-accent-emerald-bright));
+    }
+    .bar-fill.gold { background: linear-gradient(90deg, #c98d27, var(--bz-accent-turmeric)); }
+    .bar-val { font-family: var(--bz-font-mono); text-align: right; color: var(--bz-ink-primary); }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 14px;
+      border-top: 1px solid var(--bz-stroke-subtle);
+      font-size: var(--bz-text-xs);
+      color: var(--bz-ink-muted);
+    }
+    .hud {
+      position: fixed;
+      bottom: 14px;
+      right: 22px;
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+    }
+    .hud button {
+      background: var(--bz-bg-surface);
+      color: var(--bz-ink-primary);
+      border: 1px solid var(--bz-stroke-soft);
+      border-radius: var(--bz-radius-sm);
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .hud button:hover { border-color: var(--bz-accent-emerald-bright); }
+    @media print {
+      body { overflow: visible; background: white; }
+      .deck { display: block; padding: 0; }
+      .slide { display: flex !important; width: 100%; height: 100vh; border-radius: 0; box-shadow: none; page-break-after: always; }
+      .hud { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck">
+    <!-- SLIDE 1: COVER -->
+    <section class="slide active">
+      <div class="topbar">
+        <span class="brand-chip"><img src="../logo/buitenzorg-mark.svg" alt="" /> BUITENZORG OS</span>
+        <span>GRAVICODE STUDIOS · 2026</span>
+      </div>
+      <div>
+        <div class="pill">Operating System Blueprint</div>
+        <h1 class="hero">Calm Systems Engineering from Bogor to Bare Metal</h1>
+        <p class="lead" style="margin-top: 20px;">
+          A polyglot, multi-architecture desktop operating system built from scratch for x86-64, ARM64, and RISC-V — uniting Rust, C#, C, Zig, and Blood under one botanical design language.
+        </p>
+      </div>
+      <div class="footer">
+        <span>Use ← / → arrows to navigate · Print to PDF for 16:9 export</span>
+        <span class="bz-tabular">01 / 05</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: ARCHITECTURE & FORM FACTORS -->
+    <section class="slide">
+      <div class="topbar">
+        <span class="brand-chip"><img src="../logo/buitenzorg-mark.svg" alt="" /> ARCHITECTURE</span>
+        <span>MULTI-ARCH · ONE SOURCE TREE</span>
+      </div>
+      <div>
+        <h2>One Kernel, Three Architectures, Every Form Factor</h2>
+        <p class="lead" style="margin-bottom: 24px;">Replace these cards with your session agenda, subsystem breakdown, or release highlights.</p>
+        <div class="grid-3">
+          <div class="bz-bezel-outer"><div class="bz-bezel-inner card">
+            <h3>Hybrid Kernel</h3>
+            <p>Preemptive SMP scheduler, zero-copy compositor, FAT32/NTFS/ext4/APFS/HFS+ VFS, virtio + USB + AHCI + NVMe drivers.</p>
+          </div></div>
+          <div class="bz-bezel-outer"><div class="bz-bezel-inner card">
+            <h3>Polyglot Userland</h3>
+            <p>Native RustCLR .NET 10 JIT runtime, musl POSIX layer, Blood v0.0.24, C/SDL2, Zig, Rust, JS/TS/Python UI scripting.</p>
+          </div></div>
+          <div class="bz-bezel-outer"><div class="bz-bezel-inner card">
+            <h3>Adaptive Shell</h3>
+            <p>Kebun Desktop, Tablet, Phone, Watch, TV, Kiosk, and Bootable Hybrid BIOS+UEFI Installer with multi-boot detection.</p>
+          </div></div>
+        </div>
+      </div>
+      <div class="footer">
+        <span>Buitenzorg OS Design Reference · Slide Deck Template</span>
+        <span class="bz-tabular">02 / 05</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: DATA / BENCHMARK COMPARISON -->
+    <section class="slide">
+      <div class="topbar">
+        <span class="brand-chip"><img src="../logo/buitenzorg-mark.svg" alt="" /> PERFORMANCE</span>
+        <span>LANGBENCH · LOWER IS FASTER</span>
+      </div>
+      <div>
+        <h2>Cross-Language Native Throughput</h2>
+        <p class="lead" style="margin-bottom: 22px;">Replace values below with measured `langbench` data from your target machine.</p>
+        <div class="bz-bezel-outer"><div class="bz-bezel-inner card">
+          <div class="bar-row"><span>Rust (no_std, -O3)</span><div class="bar-track"><div class="bar-fill" style="width: 24%"></div></div><span class="bar-val bz-tabular">39.1 ms</span></div>
+          <div class="bar-row"><span>Zig (ReleaseFast)</span><div class="bar-track"><div class="bar-fill" style="width: 25%"></div></div><span class="bar-val bz-tabular">40.4 ms</span></div>
+          <div class="bar-row"><span>C (zig cc -O2)</span><div class="bar-track"><div class="bar-fill" style="width: 28%"></div></div><span class="bar-val bz-tabular">44.5 ms</span></div>
+          <div class="bar-row"><span>Blood (v0.0.24 -O2)</span><div class="bar-track"><div class="bar-fill gold" style="width: 34%"></div></div><span class="bar-val bz-tabular">Native</span></div>
+          <div class="bar-row"><span>C# Native (bflat)</span><div class="bar-track"><div class="bar-fill" style="width: 57%"></div></div><span class="bar-val bz-tabular">92.6 ms</span></div>
+          <div class="bar-row"><span>C# RustCLR + JIT</span><div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div><span class="bar-val bz-tabular">161.0 ms</span></div>
+        </div></div>
+      </div>
+      <div class="footer">
+        <span>4 workloads: fib(30), sieve(2M), heapsort(200k), binary trees(12)</span>
+        <span class="bz-tabular">03 / 05</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: KEY NUMBERS -->
+    <section class="slide">
+      <div class="topbar">
+        <span class="brand-chip"><img src="../logo/buitenzorg-mark.svg" alt="" /> BUILT-IN SUITE</span>
+        <span>PRODUCTION-READY EXPERIENCE</span>
+      </div>
+      <div>
+        <h2>Designed for Daily Work &amp; Play</h2>
+        <div class="grid-2" style="margin-top: 22px;">
+          <div class="bz-bezel-outer"><div class="bz-bezel-inner card">
+            <div class="metric bz-tabular">16 Filters</div>
+            <h3>Native SIMD Image Studio</h3>
+            <p>Folder browser, non-destructive color adjustments, artistic filters, and bulk PNG/JPG/BMP conversion.</p>
+          </div></div>
+          <div class="bz-bezel-outer"><div class="bz-bezel-inner card">
+            <div class="metric bz-tabular">8 Cartridges</div>
+            <h3>Original NES Homebrew Anthology</h3>
+            <p>Built-in 6502/PPU/APU emulator shipping with 8 original arcade games plus smooth multi-level Snake and Minesweeper.</p>
+          </div></div>
+        </div>
+      </div>
+      <div class="footer">
+        <span>Buitenzorg.UI · Managed Apps Suite</span>
+        <span class="bz-tabular">04 / 05</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: CLOSING -->
+    <section class="slide">
+      <div class="topbar">
+        <span class="brand-chip"><img src="../logo/buitenzorg-mark.svg" alt="" /> THANK YOU</span>
+        <span>GRAVICODE STUDIOS</span>
+      </div>
+      <div style="text-align: center; display: flex; flex-direction: column; align-items: center;">
+        <img src="../logo/buitenzorg-mark.svg" alt="Buitenzorg OS" style="width: 88px; height: 88px; margin-bottom: 22px;" />
+        <h1 class="hero" style="max-width: none;">Build Without Care.</h1>
+        <p class="lead" style="margin-top: 16px;">github.com/DotNetVibeCoderz/Vibe_OS · docs/design-reference/</p>
+      </div>
+      <div class="footer">
+        <span>Buitenzorg OS — Led by Kang Fadhil</span>
+        <span class="bz-tabular">05 / 05</span>
+      </div>
+    </section>
+  </main>
+
+  <div class="hud">
+    <button onclick="step(-1)">← Prev</button>
+    <button onclick="step(1)">Next →</button>
+    <button onclick="toggleTheme()">Theme</button>
+    <button onclick="window.print()">Print PDF</button>
+  </div>
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    let idx = 0;
+    function show(n) {
+      idx = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+    }
+    function step(d) { show(idx + d); }
+    function toggleTheme() {
+      const h = document.documentElement;
+      h.dataset.theme = h.dataset.theme === 'kebun-light' ? 'kebun-dark' : 'kebun-light';
+    }
+    window.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ') step(1);
+      if (e.key === 'ArrowLeft') step(-1);
+      if (e.key === 't' || e.key === 'T') toggleTheme();
+    });
+  </script>
+</body>
+</html>

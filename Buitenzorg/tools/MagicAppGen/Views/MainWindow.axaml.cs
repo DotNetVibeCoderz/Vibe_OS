@@ -259,6 +259,10 @@ public partial class MainWindow : Window
         ".csproj" or ".xml" or ".axaml" => "XML",
         ".json" or ".manifest" => "JSON",
         ".md" => "Markdown",
+        ".blood" => "Blood",
+        ".rs" => "Rust",
+        ".zig" => "Zig",
+        ".c" or ".h" => "C",
         _ => "C#",
     };
 

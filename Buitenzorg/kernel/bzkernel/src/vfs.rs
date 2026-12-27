@@ -22,11 +22,51 @@ pub struct Mount {
 
 static MOUNTS: Mutex<Vec<Mount>> = Mutex::new(Vec::new());
 
+/// A whole disk, mounted or not (an empty one has nothing to mount).
+#[derive(Clone)]
+pub struct WholeDisk {
+    /// `disk` = the one Buitenzorg runs from; else `hd0`, `usb0`, ...: its
+    /// mounts are `/hd0`, `/hd0-2`, ...
+    pub name: String,
+    pub read_only: bool,
+    pub dev: crate::fs::Disk,
+    /// What the other partitions of `disk` are mounted as (`hd1`).
+    beside: String,
+}
+
+/// Lock order: DISKS, then MOUNTS, then a disk.
+static DISKS: Mutex<Vec<WholeDisk>> = Mutex::new(Vec::new());
+
+/// Every disk there is, RAM disks too.
+pub fn disks() -> Vec<WholeDisk> {
+    DISKS.lock().clone()
+}
+
+fn add_disk(name: &str, device: Box<dyn BlockDevice>, read_only: bool) -> WholeDisk {
+    let d = WholeDisk { name: String::from(name), read_only, dev: alloc::sync::Arc::new(Mutex::new(device)), beside: String::new() };
+    let mut disks = DISKS.lock();
+    disks.retain(|x| x.name != name);
+    disks.push(d.clone());
+    d
+}
+
+/// The first of `hd0`, `hd1`, ... (`usb0`, ...) that no disk has.
+pub fn free_name(prefix: &str) -> String {
+    let disks = DISKS.lock();
+    let mounts = mounts();
+    let taken = |n: &str| disks.iter().any(|d| d.name == n || d.beside == n) || mounts.iter().any(|m| m[1..] == *n);
+    (0..64).map(|n| format!("{}{}", prefix, n)).find(|n| !taken(n)).unwrap_or_else(|| String::from(prefix))
+}
+
 /// Mount the filesystem on `device` at `/name` (Buitenzorg's own FAT volume
 /// when the device has one, else the first one a driver recognises).
 pub fn mount(name: &str, mut device: Box<dyn BlockDevice>, read_only: bool) -> Result<(), &'static str> {
     let volume = crate::fs::probe(device.as_mut())?;
-    attach(name, device, volume, read_only);
+    let start = volume.first_sector();
+    let guid = crate::fs::partitions(device.as_mut()).iter().find(|p| start > 0 && p.start == start).and_then(|p| p.guid);
+    let (label, sectors) = (device.name(), device.sector_count());
+    let disk = add_disk(name, device, read_only);
+    attach(name, Box::new(crate::fs::Slice { disk: disk.dev, start: 0, sectors, label, guid }), volume, read_only);
     Ok(())
 }
 
@@ -61,9 +101,16 @@ pub fn mount_ram() {
 /// Mount every filesystem on `device`: the first at `/name`, the next at
 /// `/name-2`, `/name-3`, ... (a laptop disk: EFI, Windows, recovery).
 /// Returns the mount names; [`unmount`] of `name` removes them all.
+///
+/// A disk without any file system is still in [`disks`] afterwards.
 pub fn mount_all(name: &str, device: Box<dyn BlockDevice>, read_only: bool) -> Result<Vec<String>, &'static str> {
+    let disk = add_disk(name, device, read_only);
+    mount_parts(name, &disk.dev, None, read_only)
+}
+
+fn mount_parts(name: &str, disk: &crate::fs::Disk, except: Option<u64>, read_only: bool) -> Result<Vec<String>, &'static str> {
     let mut names = Vec::new();
-    for (i, (dev, fs)) in crate::fs::split(device).into_iter().enumerate() {
+    for (i, (dev, fs)) in crate::fs::split(disk, except).into_iter().enumerate() {
         let n = if i == 0 { String::from(name) } else { format!("{}-{}", name, i + 1) };
         attach(&n, dev, fs, read_only);
         names.push(n);
@@ -81,12 +128,7 @@ pub fn mount_all(name: &str, device: Box<dyn BlockDevice>, read_only: bool) -> R
 pub fn mount_other_disks() {
     while let Some(dev) = crate::driver::take_any_block_device() {
         let usb = dev.name().to_ascii_lowercase().contains("usb");
-        let prefix = if usb { "usb" } else { "hd" };
-        let taken = mounts();
-        let name = (0..32)
-            .map(|n| format!("{}{}", prefix, n))
-            .find(|m| !taken.iter().any(|x| x.trim_start_matches('/') == m || x.trim_start_matches('/').starts_with(&format!("{}-", m))))
-            .unwrap_or_else(|| String::from(prefix));
+        let name = free_name(if usb { "usb" } else { "hd" });
         let label = dev.name();
         if usb && !crate::iface::enabled(crate::iface::USB_DISK) {
             crate::println!("[vfs] {}: not mounted (USB disks are switched off)", label);
@@ -96,6 +138,58 @@ pub fn mount_other_disks() {
             crate::println!("[vfs] {}: {}", label, e);
         }
     }
+    mount_beside();
+}
+
+/// The other partitions of the disk Buitenzorg runs from -- it may share it
+/// with Windows or Linux -- read-only under a name of their own.
+fn mount_beside() {
+    let Some(own) = disks().into_iter().find(|d| d.name == "disk") else { return };
+    let start = MOUNTS.lock().iter().find(|m| m.name == "disk").map(|m| m.device.first_sector() + m.volume.first_sector());
+    if own.dev.lock().in_memory() || start.is_none_or(|s| s == 0) {
+        return;
+    }
+    let name = if own.beside.is_empty() { free_name("hd") } else { own.beside };
+    if mount_parts(&name, &own.dev, start, true).is_ok() {
+        if let Some(d) = DISKS.lock().iter_mut().find(|d| d.name == "disk") {
+            d.beside = name;
+        }
+    }
+}
+
+/// The partition table of disk `name` was changed: its mounts are looked for
+/// again. `/disk` itself stays as it is.
+pub fn rescan(name: &str) {
+    let Some(d) = disks().into_iter().find(|d| d.name == name) else { return };
+    if name == "disk" {
+        if !d.beside.is_empty() {
+            drop_mounts(&d.beside);
+        }
+        mount_beside();
+    } else {
+        drop_mounts(name);
+        let _ = mount_parts(name, &d.dev, None, d.read_only);
+    }
+}
+
+fn drop_mounts(name: &str) -> bool {
+    let mut mounts = MOUNTS.lock();
+    let before = mounts.len();
+    let sub = format!("{}-", name);
+    mounts.retain(|m| m.name != name && !m.name.starts_with(&sub));
+    mounts.len() != before
+}
+
+/// What is mounted from the partition of `disk` that begins at `start`:
+/// (mount name, filesystem, label, free bytes, read-only).
+pub fn mounted_at(disk: &WholeDisk, start: u64) -> Option<(String, &'static str, String, u64, bool)> {
+    let of = |mount: &str, name: &str| !name.is_empty() && mount.strip_prefix(name).is_some_and(|r| r.is_empty() || r.starts_with('-'));
+    let mut mounts = MOUNTS.lock();
+    let m = mounts
+        .iter_mut()
+        .find(|m| (of(&m.name, &disk.name) || of(&m.name, &disk.beside)) && m.device.first_sector() + m.volume.first_sector() == start)?;
+    let free = m.volume.free_bytes(m.device.as_mut()).unwrap_or(0);
+    Some((m.name.clone(), m.volume.kind_name(), m.volume.label().unwrap_or_default(), free, m.read_only))
 }
 
 /// `/disk  FAT32  rw  journaled` lines for the shell's `mount`.
@@ -291,17 +385,14 @@ pub fn rename(from: &str, to: &str) -> Result<(), &'static str> {
     remove(from)
 }
 
-/// Names of all current mounts, e.g. `["disk", "ram"]`.
 /// Remove the mount `/name` (a USB stick that was pulled out). The device
 /// goes with it. Returns false when there was no such mount.
 pub fn unmount(name: &str) -> bool {
-    let mut mounts = MOUNTS.lock();
-    let before = mounts.len();
-    let sub = format!("{}-", name);
-    mounts.retain(|m| m.name != name && !m.name.starts_with(&sub));
-    mounts.len() != before
+    DISKS.lock().retain(|d| d.name != name);
+    drop_mounts(name)
 }
 
+/// Names of all current mounts, e.g. `["/disk", "/ram"]`.
 pub fn mounts() -> Vec<String> {
     MOUNTS.lock().iter().map(|m| format!("/{}", m.name)).collect()
 }

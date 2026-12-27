@@ -8,21 +8,13 @@ program mendapat bagian yang sama lewat `Buitenzorg.Net`.
 
 ## Peramban
 
-`run mweb [alamat]`, ikon **Peramban** di desktop, atau **Mulai > Kantor >
-Peramban**. Ketik alamat lalu Enter (`example.com` saja berarti
-`http://example.com`); `<` `>` mundur dan maju, **Muat ulang** (F5), **Beranda**
-membuka halaman awal berisi beberapa situs untuk dicoba, Ctrl+L ke kolom
-alamat. Gulir dengan roda tetikus, PageUp / PageDown, panah atau Spasi.
-Tautan bergaris bawah; arahkan penunjuk ke tautan untuk melihat alamatnya di
-baris status. Gambar di halaman (PNG, JPEG, GIF, BMP) dimuat setelah teksnya.
-Berkas lokal juga bisa dibuka: `/disk/KEBUN.JPG`, atau halaman `.HTM` di
-`/disk`.
+`run peramban [alamat]`, ikon **Peramban** di desktop, atau **Mulai > Kantor >
+Peramban**: tab, markah, unduhan, JavaScript, CSS modern. Panduannya ada di
+[halaman sendiri](browser.id.md).
 
-Peramban menampilkan **struktur** halaman: judul, paragraf, daftar, tautan,
-gambar, teks praformat, kutipan, garis, dan tabel (satu baris per baris).
-**Tanpa CSS dan tanpa JavaScript**, jadi situs modern yang membangun isinya
-dengan skrip hanya tampil sedikit; situs berbasis teks (`text.npr.org`,
-`lite.duckduckgo.com`, Wikipedia versi seluler, dokumentasi) nyaman dibaca.
+`run mweb` menjalankan peramban managed kecil pendahulunya: satu program C#
+dengan subset CSS dan JavaScript, untuk image yang dibangun tanpa Peramban dan
+sebagai contoh `Buitenzorg.Net`.
 
 ## Unduhan
 
@@ -106,11 +98,11 @@ ada UDP/TCP di atas IPv6 dan belum ada pencarian DNS AAAA.
 **WebSocket** (RFC 6455): `WebSocket.Connect("ws://..." / "wss://...")`,
 `Send(teks)` / `Send(byte[])`, `Receive()` (null bila koneksi tertutup; ping
 dijawab otomatis, pesan terfragmen disatukan), `Close()`, dan sisi server
-`WebSocket.Accept(koneksi, kepalaRequest)` -- self-test Peramban menjalankan
+`WebSocket.Accept(koneksi, kepalaRequest)` -- self-test `mweb` menjalankan
 server echo seperti itu. Pemanggilan
 menahan thread pemanggil selama menunggu -- program UI mengambil data di
 `Thread` latar dan menyerahkan hasilnya ke UI dengan `Dispatcher.Post`, seperti
-Peramban. Di luar perangkat (`dotnet X.dll`) kelas yang sama memakai socket
+`mweb`. Di luar perangkat (`dotnet X.dll`) kelas yang sama memakai socket
 .NET, jadi self-test bisa jalan di PC. Contoh kode lengkap ada di
 [versi bahasa Inggris](internet.md).
 
@@ -138,30 +130,27 @@ accept; handle milik proses dan ditutup saat proses berakhir -- dan
   lebih dari dua menit; di host ~80 ms. Diukur di QEMU (x86, TCG): DNS 27 ms,
   TCP + TLS 304 ms, 248 KB dalam 0,75 dtk, parse 78 ms, layout 173 ms.
 
-Cek boot: `MILESTONE: DNS OK`; self-test **Peramban** di suite managed
+Cek boot: `MILESTONE: DNS OK`; self-test `mweb` di suite managed
 menyajikan halaman dari thread-nya sendiri lewat TCP di alamat mesin itu
 sendiri lalu menjelajahinya (redirect, body chunked, gambar, klik tautan,
 mundur).
 
 ## Batasan
 
-- Tanpa gambar SVG (logo di banyak situs tampil sebagai kotak abu-abu).
-- CSS dan JavaScript berupa subset; tanpa cache HTTP.
-- Formulir terkirim (GET di alamat, POST urlencoded; Enter mengikuti aturan
-  implicit submission HTML; `onsubmit` bisa membatalkan); tanpa unggah berkas.
-- Cookie (`CookieJar`, subset RFC 6265: host/domain, path, Max-Age/Expires,
-  Secure); Peramban menyimpan yang persisten di `/disk/APPDATA/MWEB/KUKI.TXT`.
-  Tanpa SameSite.
+- `Buitenzorg.Net.HttpClient`: tanpa HTTP/2, body terkompresi, atau proxy; satu
+  sambungan per permintaan (tanpa keep-alive).
 - Nama yang hanya punya alamat IPv6 tetap tersambung (`DNS_RESOLVE6` 77,
-  DNS AAAA). Tanpa HTTP/2, body terkompresi, atau proxy.
-- TCP belum punya window scaling atau SACK -- cukup untuk halaman, lambat
-  untuk berkas besar.
-- Satu sambungan per permintaan (tanpa keep-alive).
+  DNS AAAA).
+- TCP punya window scaling dan mengurutkan segmen yang datang lebih dulu,
+  tetapi belum SACK.
+- `mweb`: tanpa gambar SVG, CSS dan JavaScript berupa subset, tanpa cache HTTP.
+  Formulir terkirim (GET, POST urlencoded) tanpa unggah berkas; cookie
+  persisten ada di `/disk/APPDATA/MWEB/KUKI.TXT`.
 
 
-## CSS di Peramban
+## `mweb`: CSS
 
-Peramban menerapkan sebagian CSS: blok `<style>`, sampai empat berkas `<link rel="stylesheet">` (diambil
+`mweb` menerapkan sebagian CSS: blok `<style>`, sampai empat berkas `<link rel="stylesheet">` (diambil
 sebelum halaman ditata) dan atribut `style="..."`. Selektor: `*`, `tag`, `.kelas`, `#id`, gabungan
 seperti `p.catatan`, dan kombinator keturunan / anak; aturan dengan pseudo-class (`:hover`), selektor
 atribut atau kombinator saudara diabaikan. Properti: `color`, `background(-color)`, `border` (bingkai di

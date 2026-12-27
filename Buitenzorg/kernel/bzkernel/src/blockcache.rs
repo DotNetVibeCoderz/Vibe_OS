@@ -80,6 +80,9 @@ impl BlockDevice for Cached {
     fn partition_guid(&self) -> Option<[u8; 16]> {
         self.dev.partition_guid()
     }
+    fn first_sector(&self) -> u64 {
+        self.dev.first_sector()
+    }
     fn forget(&mut self) {
         self.places.iter_mut().for_each(|p| *p = None);
     }

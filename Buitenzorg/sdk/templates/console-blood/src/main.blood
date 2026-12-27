@@ -1,0 +1,36 @@
+/// __APPNAME__ -- a console program for Buitenzorg OS in Blood.
+/// Uses the native `bz` SDK (`bz/src/bz.blood`) and the full Blood `std`
+/// backed by Buitenzorg's POSIX/musl runtime (`userland/posix`).
+namespace __IDENT__
+
+pub fn fib_sequence(n: u64) -> Vec<u64> {
+    let fib: Vec<u64> = []
+    for i in 0..n {
+        let next = if i < 2 { i } else { fib[i - 1] + fib[i - 2] }
+        fib.push(next)
+    }
+    fib
+}
+
+pub fn main() -> u8 {
+    provide { bz.Sys } {
+        let argv = bz.args()
+        let n: u64 = if argv.len() > 0 {
+            (try std.num.parse_u64(argv[0])).ok() ?? 10
+        } else {
+            10
+        }
+        let limit = if n > 40 { 40 } else { n }
+        bz.println("Halo dari __APPNAME__ (Blood)")
+        let fib = fib_sequence(limit)
+        for i in 0..fib.len() {
+            bz.println("fib($i) = ${fib[i]}")
+        }
+        0
+    }
+}
+
+test "fib_sequence computes first 6 terms" {
+    let v = fib_sequence(6)
+    assert v.len() == 6 && v[0] == 0 && v[1] == 1 && v[5] == 5
+}

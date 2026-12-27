@@ -108,3 +108,109 @@ Bagian data, XML, dan JSON memakai kode asli pustaka .NET, jadi perilakunya sama
 #BuitenzorgOS #dotnet #rustlang #osdev
 
 **Teks alternatif:** Lukisan meja kerja berisi alat kebun; di bawahnya program C# pendek beserta XML dan JSON yang dicetaknya.
+
+---
+
+# Pembaruan Akhir Desember (37-40)
+
+## Blood jalan native di sini
+
+![](37-blood-benchmark.png)
+
+Bahasa **Blood v0.0.24** kini berjalan native di Buitenzorg OS (x86-64 dan ARM64) di atas lapisan musl POSIX dan SDK native `bz` — lulus 24/24 uji runtime (thread, futex, epoll, JSON, berkas, dan syscall native).
+
+Kami menambahkan Blood ke `langbench` bersama C, Zig, Rust, C#, JS, dan Python. Hasilnya: Blood mencatat **jejak memori terendah dari seluruh bahasa terkompilasi** (**2,6 MiB**, bahkan lebih hemat dari Rust `no_std` 3,6 MiB), menyamai C# JIT di `sieve` (17,6 ms), serta mengungguli C# JIT di `fib` (7,0 ms) dan `sort` (61,3 ms).
+
+(QEMU WHPX, ukuran penuh `langbench`)
+
+#BuitenzorgOS #BloodLang #rustlang #osdev
+
+**Teks alternatif:** Lukisan burung raja udang merah-emas melesat di depan air terjun Bogor; kartu kaca gelap membandingkan puncak memori (Blood terendah 2,6 MiB) dan kecepatan komputasi enam bahasa.
+
+## Aplikasi bawaan, siap untuk kerja
+
+![](38-production-apps.png)
+
+Kami mengaudit dan meningkatkan seluruh rangkaian aplikasi bawaan agar siap dipakai kerja sehari-hari:
+
+- **Kalkulator**: mode Standar, Ilmiah, dan Pemrogram (`HEX`/`DEC`/`OCT`/`BIN` + bitwise)
+- **Jam**: Analog observatorium, Digital, dan Jam Dunia 12 kota
+- **Catatan**: Catatan 2-panel ala macOS dengan pratinjau Markdown langsung & Cari/Ganti
+- **Gambar**: Studio 16 filter SIMD artistik, slider warna, dan Konversi Massal PNG/JPG/BMP
+- **Musik & Video**: 4 visualizer PCM real-time + EQ 5-band, pemutar Video ber-daftar putar & takarir
+- **Baca**: Pembaca PDF native (`FlateDecode`), EPUB, CBZ, dan Markdown
+
+#BuitenzorgOS #dotnet #UIDesign #osdev
+
+**Teks alternatif:** Lukisan meja pendopo Bogor berisi kronometer kuningan, buku sketsa, gramofon, dan lensa kamera; empat tangkapan layar asli menampilkan Jam Dunia, Catatan Markdown, Gambar Studio Filter, dan pembaca PDF Baca.
+
+## Satu ISO. Boot lalu pasang.
+
+![](39-bootable-installer.png)
+
+Tulis satu berkas ISO hibrida ke flashdisk USB (atau pasang di VM) untuk memasang Buitenzorg OS di PC BIOS maupun UEFI — lengkap dengan pengatur partisi interaktif, format, deteksi multi-boot Windows & Linux, pilihan tema desktop, serta tayangan 10 slide fitur beranimasi selama proses salin berlangsung.
+
+Tidak ada satu byte pun diubah di disk sebelum Anda menekan Pasang pada langkah ke-4.
+
+#BuitenzorgOS #osdev #installer #Limine
+
+**Teks alternatif:** Lukisan kompas dan astrolab kuningan di tepi kolam teratai Bogor; tangkapan layar asli pemasang Pasang Buitenzorg menampilkan pengaturan partisi dengan deteksi multi-boot Windows serta tayangan fitur beranimasi.
+
+## Delapan game, buatan sendiri
+
+![](40-nes-arcade.png)
+
+Emulator NES 6502/PPU/APU bawaan kini hadir dengan **8 kartrid homebrew orisinal** buatan sendiri (platformer, run-and-gun, pertahanan tank, panah balon, arena bom, labirin titik, beat 'em up jalanan, serta *Lebah Kebun*), mode garis pindai CRT, dan dukungan gamepad USB — ditemani Ular multi-level dan Ranjau multi-ukuran yang mulus.
+
+Tanpa ROM komersial, 100% kode orisinal.
+
+#BuitenzorgOS #NES #6502 #homebrew #osdev
+
+**Teks alternatif:** Lukisan beranda senja Bogor dengan stik konsol klasik dan kartrid warna-warni di samping lentera kuningan; tangkapan layar asli menampilkan emulator NES dengan rak 8 kartrid menjalankan Lebah Kebun.
+
+## Konsol modern, penuh warna
+
+![](41-modern-console.png)
+
+Kenalkan **Konsol** baru dan mesin terminal kernel di Buitenzorg OS — dirancang setara dengan Windows Terminal dan terminal modern:
+
+- **Multi-tab** (`Ctrl+T`, `Ctrl+Tab`, `Ctrl+Shift+W`) dengan tata ulang teks otomatis saat jendela diubah ukurannya
+- **Warna 24-bit TrueColor**, tebal/miring/garis bawah bergelombang, **dukungan gambar Sixel**, dan emoji warna Twemoji
+- **16 skema warna bawaan** (*Kebun*, *Dracula*, *Gruvbox*, *Nord*, *Solarized*, *Campbell*, ...) plus **impor langsung skema JSON Windows Terminal** (`terminal impor`)
+- `System.Console` + `termios` + `TIOCGWINSZ` penuh: **Spectre.Console**, **PrettyConsole**, dan **RazorConsole** berjalan tanpa ubahan
+
+Coba langsung: `run mkonsol` (atau tanamkan `TerminalView` langsung di dalam aplikasi Buitenzorg.UI Anda).
+
+#BuitenzorgOS #terminal #dotnet #SpectreConsole #osdev
+
+**Teks alternatif:** Lukisan ruang konservatori senja Bogor dengan lentera kaca patri dan kunang-kunang; dua tangkapan layar QEMU asli menampilkan Konsol multi-tab beserta panel skema warna dan tabel grafik Spectre.Console penuh warna.
+
+## Ekosistem aplikasi pihak ketiga (`Buitenzorg-Apps`)
+
+![](42-third-party-ecosystem.png)
+
+Sebuah sistem operasi hidup berkat ekosistem aplikasinya. Kini hadir repositori resmi aplikasi pihak ketiga & komunitas — **Buitenzorg-Apps** — siap menampung karya kreator, porter, dan komunitas untuk meramaikan Buitenzorg OS!
+
+Rilis perdana unggulan: **Adwam v1.44** (pendamping ibadah Muslim 100% offline yang diport ke C# .NET 10 JIT — jadwal shalat Kemenag & global, kompas kiblat, 75.561 masjid OSM offline, 406 doa Arab RTL via `rustybuzz`, audio Opus, serta hafalan Leitner; 34/34 uji lulus di QEMU), ditemani **Buitenzorg App Browser** lintas OS (Windows, macOS, Linux).
+
+Jelajahi atau kirimkan aplikasi buatan Anda di:
+https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps
+
+#BuitenzorgOS #OpenSource #dotnet #AvaloniaUI #osdev
+
+**Teks alternatif:** Lukisan pelataran kebun raya Bogor yang cerah dengan pondok-pondok pengrajin mengelilingi paviliun kaca; tangkapan layar asli menampilkan Adwam berjalan native di Buitenzorg OS beserta Buitenzorg App Browser lintas platform.
+
+## Satu paket. Semua bahasa.
+
+![](43-polyglot-packages.png)
+
+Tulis aplikasi Anda memakai **C# / .NET**, **Blood**, **Rust**, **Zig**, **C**, **JavaScript**, **TypeScript**, **Python**, atau **HTML Web** — lalu distribusikan ke seluruh pengguna Buitenzorg OS dalam **satu berkas `.bzpkg` universal**.
+
+- Kemas langsung dari CLI (`bz pack my-app`), **Buitenzorg Studio (`F8`)**, **VS Code**, atau **Magic App Generator**
+- Satu berkas `.bzpkg` mampu memuat biner **x86-64, ARM64, dan RISC-V** sekaligus (`@x86_64/`, `@aarch64/`, `@riscv64/`)
+- **Verifikasi SHA-256 + tanda tangan Ed25519** serta rincian izin berbahasa lugas di **Pemasang** sebelum satu byte pun dipasang
+- Pasang dari **Berkas** (klik ganda), **Pasar**, flashdisk USB, atau `bz install` / `bz deploy`
+
+#BuitenzorgOS #Polyglot #BloodLang #rustlang #dotnet #osdev
+
+**Teks alternatif:** Lukisan dermaga kayu Bogor bermandikan cahaya pagi dengan peti bambu berpita zamrud dan segel lilin serta anggrek emas; tangkapan layar asli Pemasang membuka berkas .bzpkg berdampingan dengan daftar bahasa C#, Blood, Rust, Zig, C, JS/TS/Python, dan Web Apps.

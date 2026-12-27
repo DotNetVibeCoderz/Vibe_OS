@@ -1,0 +1,47 @@
+/* The engine's own pages (a site that does not answer, a certificate, a
+ * password, a folder) in the look of Peramban's. Colours as in src/ui.c. */
+:root { --bg: #f3f8f4; --card: #ffffff; --lift: #e1ece4; --text: #16281f; --dim: #587263; --leaf: #2c7a58; --onleaf: #ffffff; --line: #c5d7cb; --bad: #ae3d2c; }
+@media (prefers-color-scheme: dark) {
+	:root { --bg: #10201a; --card: #1a3327; --lift: #264738; --text: #e6efe7; --dim: #9db8a8; --leaf: #7cc4a4; --onleaf: #0b1d15; --line: #2e5442; --bad: #e9988a; }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body { margin: 0 auto; max-width: 620px; padding: 72px 28px; color: var(--text); font: 16px/1.55 system-ui, sans-serif; }
+h1 { margin: 0 0 14px; font-size: 27px; line-height: 1.2; font-weight: 700; }
+p { margin: 0 0 10px; }
+div + div p { color: var(--dim); font-size: 14px; }
+a { color: var(--leaf); text-decoration: none; }
+a:hover { text-decoration: underline; }
+#buttons { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 12px; margin-top: 28px; }
+input[type=submit] { background: transparent; color: var(--leaf); border: 1px solid var(--line); border-radius: 9px; padding: 9px 18px; font: 600 14px system-ui; }
+input[type=text], input[type=password] { width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; font: 15px system-ui; }
+input.default-action { background: var(--leaf); color: var(--onleaf); border-color: var(--leaf); }
+/* the certificate can wait: going back is the first choice */
+#privacy input.default-action, #fetcherror #back, #timeout #back { background: transparent; color: var(--leaf); border-color: var(--line); }
+#fetcherror #retry, #timeout #retry, #privacy #back { background: var(--leaf); color: var(--onleaf); border-color: var(--leaf); }
+table { width: 100%; margin: 12px 0; }
+th { width: 120px; text-align: left; font-weight: 600; padding: 6px 12px 6px 0; }
+td { padding: 6px 0; }
+
+/* certificates */
+#certificate { max-width: 760px; padding: 40px 28px 72px; }
+#certificate section { margin-top: 24px; padding: 22px 26px 26px; background: var(--card); border-radius: 4px 18px 4px 18px; border-bottom: 3px solid var(--leaf); }
+#certificate h2 { margin: 0 0 6px; font-size: 21px; line-height: 1.3; }
+#certificate h3 { margin: 20px 0 2px; font-size: 14px; color: var(--dim); font-weight: 600; }
+#certificate .part { color: var(--dim); font-size: 14px; margin: 0 0 4px; }
+#certificate .bad { color: var(--bad); font-weight: 600; }
+#certificate table { margin: 0; }
+#certificate th { width: 140px; vertical-align: top; }
+#certificate td, #certificate .sites { word-break: break-word; }
+#certificate code { font: 13px/1.6 monospace; }
+
+/* a folder */
+#dirlist { max-width: 980px; padding: 40px 28px 72px; }
+#dirlist div { display: table; width: 100%; margin-top: 18px; }
+#dirlist strong, #dirlist a { display: table-row; color: var(--text); }
+#dirlist a:hover { background: var(--lift); text-decoration: none; }
+#dirlist span { display: table-cell; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+#dirlist strong span { color: var(--dim); font-size: 13px; }
+#dirlist a.dir .name { font-weight: 600; color: var(--leaf); }
+#dirlist .size { text-align: right; }
+#dirlist .type, #dirlist .date, #dirlist .time, #dirlist .size { color: var(--dim); font-size: 14px; white-space: nowrap; }

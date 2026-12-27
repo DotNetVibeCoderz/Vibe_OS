@@ -295,10 +295,7 @@ pub fn poll() {
             crate::println!("[usb] {}: not mounted (USB disks are switched off)", name);
             continue;
         }
-        let mount = {
-            let mounts = crate::vfs::mounts();
-            (0..16).map(|n| alloc::format!("usb{}", n)).find(|m| !mounts.iter().any(|x| x.trim_start_matches('/') == m)).unwrap_or_else(|| String::from("usb"))
-        };
+        let mount = crate::vfs::free_name("usb");
         let disk = Box::new(UsbDisk { controller, device, sectors, name });
         match crate::vfs::mount_all(&mount, disk, false) {
             Ok(_) => {
@@ -306,7 +303,10 @@ pub fn poll() {
                 crate::notify::post("USB", "Disk USB terpasang", &alloc::format!("dibuka di /{}", mount));
                 HOT_MOUNTS.lock().push((controller, device, mount));
             }
-            Err(e) => crate::println!("[usb] hot-plugged disk not mounted: {}", e),
+            Err(e) => {
+                crate::println!("[usb] hot-plugged disk not mounted: {}", e);
+                HOT_MOUNTS.lock().push((controller, device, mount)); // still a disk one can partition
+            }
         }
     }
     let (k, p) = (hid::KEYS.load(Ordering::Relaxed), hid::POINTER.load(Ordering::Relaxed));

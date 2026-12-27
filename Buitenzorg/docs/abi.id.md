@@ -70,6 +70,7 @@ Keduanya dijaga selaras oleh test kontrak identik (`cargo test -p bz-abi` ↔
 | 84 | `AIO_OP` | op ([`aio_op`]: SETUP 0, ENTER 1, CLOSE 2) \| ring << 8 | SETUP: memori ring (rata 64 byte); ENTER: jumlah hasil yang ditunggu | SETUP (a2 = jumlah permintaan, pangkat dua 2..=1024): id ring; ENTER (a2 = paling lama sekian nanodetik, 0 = tanpa batas): jumlah hasil yang bisa dibaca; CLOSE: 0. I/O asinkron (gaya io_uring): `AioRing` (64 byte), lalu `AioSqe` (64 byte, masing-masing satu syscall dengan argumennya), lalu `AioCqe` dua kali jumlahnya (16 byte). Lihat [async-io.id.md](async-io.id.md) |
 | 85 | `FS_WRITE_AT` | path (NUL-term) berkas yang sudah ada | data | byte tertulis (a2 = `offset << 24 \| panjang`, paling banyak 1 MiB per panggilan), 0 bila filesystem menolak. Isi lama di tempat itu diganti, berkas memanjang bila data melewati akhirnya; celah sebelum `offset` terbaca sebagai nol. FAT (`/disk`, `/ram`) hanya mengubah cluster yang bersangkutan; di filesystem lain yang bisa ditulis, berkasnya ditulis ulang. Aturan izinnya sama dengan `FS_WRITE` |
 | 86 | `TTY_OP` | operasi ([`tty_op`]) \| terminal << 8 (0 = milik program sendiri) | sesuai operasi | terminal tempat program berjalan: ukuran, kursor, tombol satu per satu, Ctrl+C, apakah alirannya dialihkan; untuk aplikasi yang menampilkan terminal: buka, ubah ukuran, tombol, penunjuk, tempel, keadaan. Lihat [Terminal](#terminal-tty_op-86). `INVAL` = tidak punya terminal |
+| 87 | `THREAD_TLS` | penunjuk thread (0 atau alamat milik program) | -- | 0. Penyimpanan per thread: basis FS di x86-64, `TPIDR_EL0` di ARM64 (program juga boleh menulisnya sendiri), tidak perlu apa-apa di RISC-V (`tp` register biasa). Mengikuti thread saat berganti tugas. |
 BERKAS
 SHA256`, perlu `system`), REMOVE (nama 8.3, perlu `system`), GENERATION. Alias id 0xFFF0 UI, 0xFFF1 UI tebal, 0xFFF2 judul UI, 0xFFFE monospace. Draw op 14 `DRAW_TEXT_FONT` menggambar dengan satu fon (`_pad` = id \| px << 16, `w` > 0 memotong, `h` > 0 = lebar sel monospace); setting 10 `UI_FONT` / 11 `MONO_FONT` memilih fon desktop |
 
@@ -277,3 +278,10 @@ piksel, ukuran fon), `CLOSE` 17, `RESIZE` 18, `KEY` 19 (karakter, 1 Shift \| 2 A
 `POINTER` 20, `WHEEL` 21, `PASTE` 22, `STATE` 23 (mengisi `TtyState`, 56 byte), `TEXT` 24 (judul,
 pilihan, folder, semuanya, tautan), `EDIT` 25 (salin, pilih semua, batal pilih, gulir, bersihkan, fokus),
 `RUN` 26 (satu baris perintah). Draw op 15 `DRAW_TERMINAL` dari `WIN_CMD` menggambarnya: `x`, `y`, `_pad` = nomornya.
+
+**Bentuk penunjuk** (`WIN_CTL` 13 `CURSOR`, a1 = `bz_abi::cursor`): panah 0, tangan 1, teks 2, ubah ukuran 3-6
+(kiri-kanan, atas-bawah, dua diagonal), geser 7, tunggu 8, silang 9, dilarang 10, tanpa penunjuk 11. Berlaku di
+atas area isi jendela sampai diubah lagi.
+
+**Judul jendela** (`WIN_CTL` 14 `TITLE`, a1 = teks UTF-8 diakhiri NUL, paling banyak 255 byte): judul baru, misalnya
+nama dokumen atau halaman yang sedang tampil. `INVAL` untuk widget.

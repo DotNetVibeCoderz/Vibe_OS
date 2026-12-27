@@ -197,6 +197,7 @@ pub fn bkl_free(nr: u64, a0: u64) -> bool {
             | sysno::PROC_KILL
             | sysno::THREAD_CREATE
             | sysno::THREAD_JOIN
+            | sysno::THREAD_TLS
             // 2026-12-15: the VFS (`vfs::MOUNTS`), `device`/`display`/
             // `handheld` state (locks and atomics), the board I/O block
             // (`rpi_io::IO`) and the capture ring (the audio card's lock;
@@ -427,6 +428,14 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::MUNMAP => crate::memory::user_munmap(a0, a1),
         sysno::THREAD_CREATE => sys_thread_create(a0, a1, a2),
         sysno::THREAD_JOIN => sys_thread_join(a0),
+        sysno::THREAD_TLS => {
+            // an address the program could use itself (or none)
+            if a0 >= crate::memory::USER_ADDR_MAX {
+                return syserr::INVAL;
+            }
+            crate::task::set_tls(a0);
+            0
+        }
         sysno::THREAD_EXIT => crate::usermode::exit_user(a0),
         sysno::FUTEX_WAIT => sys_futex_wait(a0, a1),
         sysno::FUTEX_WAIT_TIMEOUT => sys_futex_wait_timeout(a0, a1, a2),
@@ -535,6 +544,11 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
             let pid = crate::aspace::current_id();
             if crate::appprof::zone(pid, &name, a1) { 0 } else { syserr::INVAL }
         }
+        sysno::WIN_CTL if a0 & 0xFF == bz_abi::win_ctl::TITLE => match read_user_text(a1, 256) {
+            // a container's windows say so
+            Some(t) => crate::wm::rename((a0 >> 8) as u32, crate::container::mark(&t).as_deref().unwrap_or(&t)),
+            None => syserr::INVAL,
+        },
         sysno::WIN_CTL => crate::wm::win_ctl(a0, a1),
         sysno::FAULT_HANDLER => crate::process::set_fault_handler(crate::aspace::current_id(), a0, a1),
         sysno::IS_INTERACTIVE => crate::interactive::is_active() as u64,

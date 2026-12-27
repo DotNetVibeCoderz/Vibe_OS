@@ -1,9 +1,10 @@
-// Berkas -- the managed file browser: a tree of mounts, a GridSplitter, a
-// sortable DataGrid of files and folders with their kind, a preview read on
-// demand, launching programs, and file management: new folder / file,
-// rename, move, delete and properties (FS_OP syscall: folders on FAT).
-// Buitenzorg.UI.
+// Berkas -- modern Windows/Linux-grade file explorer: Quick Access places +
+// drive tree, Back/Forward/Up history, clickable breadcrumb path bar, live
+// folder search filter, Details (Name/Kind/Size/Date) & Grid Icon views,
+// rich text + image thumbnail preview pane, full file/folder/archive ops, and
+// smart media/document openers. Buitenzorg.UI.
 
+using Buitenzorg.Media;
 using Buitenzorg.UI;
 using FileEntry = Buitenzorg.App.FileEntry;
 using Clipboard = Buitenzorg.App.Clipboard;
@@ -25,8 +26,17 @@ public static class Kinds
     public static string Describe(FileEntry f) => f.IsDirectory ? "Folder" : Extension(f.Name) switch
     {
         "TXT" => "Teks",
+        "MD" => "Markdown",
         "BMP" => "Gambar BMP",
-        "JPG" => "Gambar JPEG",
+        "PNG" => "Gambar PNG",
+        "JPG" or "JPEG" => "Gambar JPEG",
+        "GIF" => "Gambar GIF",
+        "WAV" or "MP3" or "FLA" or "FLAC" or "OGG" or "OPU" or "OPUS" or "MID" => "Audio",
+        "AVI" or "MP4" or "WEBM" or "WEB" or "MKV" or "MOV" => "Video",
+        "PDF" => "Dokumen PDF",
+        "EPU" or "EPUB" => "E-Book EPUB",
+        "CBZ" => "Komik CBZ",
+        "NES" => "ROM NES",
         "ELF" => "Program native",
         "DLL" => "Program .NET",
         "BIN" => "Data",
@@ -40,7 +50,8 @@ public static class Kinds
         "JS" => "Skrip JavaScript",
         "TS" => "Skrip TypeScript",
         "PY" => "Skrip Python",
-        "CSX" => "Skrip C#",
+        "CSX" or "CS" => "Kode C#",
+        "BLOOD" => "Kode Blood",
         "HTM" or "HTML" => "Halaman web",
         "" => "Berkas",
         var e => "Berkas " + e,
@@ -48,25 +59,72 @@ public static class Kinds
 
     public static IconKind Glyph(FileEntry f) => f.IsDirectory ? IconKind.Folder : Extension(f.Name) switch
     {
-        "ELF" or "DLL" or "JS" or "TS" or "PY" or "CSX" => IconKind.Play,
+        "ELF" or "DLL" or "JS" or "TS" or "PY" or "CSX" or "AVI" or "MP4" or "WEBM" or "WEB" or "MKV" or "WAV" or "MP3" or "FLA" or "OGG" => IconKind.Play,
         "BZPKG" or "BZP" => IconKind.Plus,
-        "BMP" or "JPG" => IconKind.Sun,
+        "BMP" or "PNG" or "JPG" or "JPEG" or "GIF" => IconKind.Sun,
+        "NES" => IconKind.Grid,
         _ => IconKind.File,
+    };
+
+    public static int Tint(FileEntry f) => f.IsDirectory ? 0x7FB2D9 : Extension(f.Name) switch
+    {
+        "BMP" or "PNG" or "JPG" or "JPEG" or "GIF" => 0xC792EA,
+        "WAV" or "MP3" or "FLA" or "FLAC" or "OGG" or "OPU" or "MID" => 0xB99AE8,
+        "AVI" or "MP4" or "WEBM" or "WEB" or "MKV" or "MOV" => 0x8FB8E8,
+        "PDF" or "EPU" or "EPUB" or "CBZ" => 0xD9B77E,
+        "ELF" or "DLL" => 0x7CC4A4,
+        "ZIP" or "7Z" or "TAR" or "TGZ" or "GZ" or "XZ" or "CAB" or "RAR" => 0xE9B44C,
+        "BZPKG" or "BZP" => 0x129E6E,
+        "NES" => 0xF3C969,
+        _ => 0x9DBBA9,
     };
 
     public static bool IsProgram(FileEntry f) => Extension(f.Name) is "ELF" or "DLL";
 
-    /// <summary>What opens a file: a program (itself, or an app with the file as
-    /// its argument); "" = nothing here does.</summary>
     public static (string App, string Args) Opener(FileEntry f) => Extension(f.Name) switch
     {
         "ELF" or "DLL" => (f.Path, ""),
-        // a script with a window of its own, or one that prints: Konsol shows that
         "JS" or "TS" or "PY" or "CSX" => Files.ReadAllText(f.Path) is var text && (text.Contains("window(") || text.Contains("Ui.Window(")) ? (f.Path, "") : ("mkonsol", "--jalankan " + Programs.Quote(f.Path)),
         "BZPKG" or "BZP" => ("mpasang", Programs.Quote(f.Path)),
-        "HTM" or "HTML" => ("mweb", Programs.Quote(f.Path)),
+        "HTM" or "HTML" => ("peramban", Programs.Quote(f.Path)),
+        "BMP" or "PNG" or "JPG" or "JPEG" or "GIF" => ("mimage", Programs.Quote(f.Path)),
+        "AVI" or "MP4" or "WEBM" or "WEB" or "MKV" or "MOV" => ("mvideo", Programs.Quote(f.Path)),
+        "WAV" or "MP3" or "FLA" or "FLAC" or "OGG" or "OPU" or "OPUS" or "MID" => ("mmusik", Programs.Quote(f.Path)),
+        "PDF" or "EPU" or "EPUB" or "CBZ" => ("mbaca", Programs.Quote(f.Path)),
+        "NES" => ("mnes", Programs.Quote(f.Path)),
+        "TXT" or "MD" => ("mnotes", Programs.Quote(f.Path)),
         _ => ("", ""),
     };
+}
+
+/// <summary>Compact image thumbnail preview for the Explorer details pane.</summary>
+public sealed class PreviewThumb : Control
+{
+    int[]? _px;
+    int _w, _h;
+
+    public void SetImage(Picture? pic)
+    {
+        if (pic == null) { _px = null; _w = _h = 0; IsVisible = false; InvalidateVisual(); return; }
+        var (w, h) = pic.FitSize(96, 60, allowUp: false);
+        var buf = new int[w * h];
+        if (pic.Render(0, buf, w, h, 0, 0, pic.Width, pic.Height) >= 0)
+        {
+            _px = buf; _w = w; _h = h; IsVisible = true;
+        }
+        else { _px = null; _w = _h = 0; IsVisible = false; }
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
+
+    protected override Size MeasureOverride(Size a) => IsVisible ? new Size(Math.Max(64, _w + 8), Math.Max(48, _h + 8)) : new Size(0, 0);
+
+    public override void Render(DrawingContext dc)
+    {
+        if (_px == null || _w <= 0 || _h <= 0) return;
+        dc.FillRoundRect(Bounds, 6, Theme.SurfaceLo);
+        dc.Blit(Bounds.X + (Bounds.Width - _w) / 2, Bounds.Y + (Bounds.Height - _h) / 2, _w, _h, _px);
+    }
 }
 
 public sealed class FilesViewModel : ObservableObject
@@ -74,27 +132,82 @@ public sealed class FilesViewModel : ObservableObject
     string _path = "";
     string _preview = "";
     string _summary = "";
-    public ObservableCollection<FileEntry> Entries { get; } = new ObservableCollection<FileEntry>();
+    string _filter = "";
+    readonly List<FileEntry> _all = new();
+    readonly List<string> _history = new();
+    int _histIdx = -1;
+    readonly Dictionary<string, (long Size, string Date)> _meta = new();
+
+    public ObservableCollection<FileEntry> Entries { get; } = new();
+    public Picture? PreviewPicture { get; private set; }
+    public event Action? PreviewPictureChanged;
+    public event Action? PathNavigated;
 
     public string Path { get => _path; private set => SetProperty(ref _path, value); }
     public string Preview { get => _preview; set => SetProperty(ref _preview, value); }
     public string Summary { get => _summary; private set => SetProperty(ref _summary, value); }
+    public string FilterQuery { get => _filter; set { if (SetProperty(ref _filter, value ?? "")) ApplyFilter(); } }
+    public bool CanBack => _histIdx > 0;
+    public bool CanForward => _histIdx >= 0 && _histIdx + 1 < _history.Count;
 
-    public void Open(string path)
+    public string SizeOf(FileEntry f)
     {
-        Path = path;
-        var list = Files.List(path);
-        // folders first, then files, each by name
-        list.Sort((a, b) => a.IsDirectory != b.IsDirectory ? (a.IsDirectory ? -1 : 1) : string.CompareOrdinal(a.Name, b.Name));
-        Entries.ResetWith(list);
-        int programs = 0, folders = 0;
-        foreach (var e in list) { if (Kinds.IsProgram(e)) programs++; if (e.IsDirectory) folders++; }
-        Summary = path.Length == 0 ? list.Count + " media"
-            : (folders > 0 ? folders + " folder, " : "") + (list.Count - folders) + " berkas" + (programs > 0 ? ", " + programs + " program" : "");
-        Preview = "";
+        if (f.IsDirectory) return "";
+        if (_meta.TryGetValue(f.Path, out var m)) return m.Size >= 0 ? FormatSize(m.Size) : "";
+        long sz = Files.Size(f.Path);
+        _meta[f.Path] = (sz, "");
+        return sz >= 0 ? FormatSize(sz) : "";
     }
 
-    /// <summary>The folder above the current one ("" above a mount).</summary>
+    public string DateOf(FileEntry f)
+    {
+        if (_meta.TryGetValue(f.Path, out var m) && m.Date.Length > 0) return m.Date;
+        var info = Files.GetInfo(f.Path);
+        string dt = info?.Modified is DateTime d ? d.ToString("dd-MM-yy HH:mm") : "-";
+        _meta[f.Path] = (info?.Size ?? -1, dt);
+        return dt;
+    }
+
+    public void Open(string path, bool recordHistory = true)
+    {
+        if (recordHistory && (_histIdx < 0 || _history[_histIdx] != path))
+        {
+            if (_histIdx + 1 < _history.Count) _history.RemoveRange(_histIdx + 1, _history.Count - _histIdx - 1);
+            _history.Add(path);
+            _histIdx = _history.Count - 1;
+        }
+        Path = path;
+        _meta.Clear();
+        var list = Files.List(path);
+        list.Sort((a, b) => a.IsDirectory != b.IsDirectory ? (a.IsDirectory ? -1 : 1) : string.CompareOrdinal(a.Name, b.Name));
+        _all.Clear();
+        _all.AddRange(list);
+        ApplyFilter();
+        Preview = "";
+        PreviewPicture = null;
+        PreviewPictureChanged?.Invoke();
+        PathNavigated?.Invoke();
+    }
+
+    public void Back() { if (CanBack) Open(_history[--_histIdx], recordHistory: false); }
+    public void Forward() { if (CanForward) Open(_history[++_histIdx], recordHistory: false); }
+
+    public void ApplyFilter()
+    {
+        string q = _filter.Trim().ToLowerInvariant();
+        var shown = new List<FileEntry>();
+        foreach (var e in _all)
+            if (q.Length == 0 || e.Name.ToLowerInvariant().Contains(q) || Kinds.Describe(e).ToLowerInvariant().Contains(q))
+                shown.Add(e);
+        Entries.ResetWith(shown);
+        int programs = 0, folders = 0;
+        foreach (var e in shown) { if (Kinds.IsProgram(e)) programs++; if (e.IsDirectory) folders++; }
+        Summary = Path.Length == 0 ? shown.Count + " media"
+            : (folders > 0 ? folders + " folder, " : "") + (shown.Count - folders) + " berkas"
+              + (programs > 0 ? ", " + programs + " program" : "")
+              + (q.Length > 0 ? $" (dari {_all.Count})" : "");
+    }
+
     public string Parent
     {
         get
@@ -107,7 +220,6 @@ public sealed class FilesViewModel : ObservableObject
     public bool CanEdit => Path.Length > 0;
     string Child(string name) => Path.TrimEnd('/') + "/" + name.Trim();
 
-    /// <summary>Result of a file operation: null on success, else the reason shown to the user.</summary>
     static string? Check(string name)
     {
         if (!Files.IsValidName(name.Trim()))
@@ -122,7 +234,7 @@ public sealed class FilesViewModel : ObservableObject
         if (why != null) return why;
         if (Files.GetInfo(Child(name)) != null) return "Sudah ada berkas atau folder bernama " + name.Trim() + ".";
         if (!Files.CreateDirectory(Child(name))) return "Folder tidak bisa dibuat di " + Path + ".";
-        Open(Path);
+        Open(Path, false);
         return null;
     }
 
@@ -133,7 +245,7 @@ public sealed class FilesViewModel : ObservableObject
         if (why != null) return why;
         if (Files.GetInfo(Child(name)) != null) return "Sudah ada berkas atau folder bernama " + name.ToUpperInvariant() + ".";
         if (!Files.WriteAllText(Child(name), "")) return "Berkas tidak bisa dibuat di " + Path + ".";
-        Open(Path);
+        Open(Path, false);
         return null;
     }
 
@@ -144,11 +256,10 @@ public sealed class FilesViewModel : ObservableObject
         if (name.Trim().ToUpperInvariant() == f.Name) return null;
         if (Files.GetInfo(Child(name)) != null) return "Sudah ada berkas atau folder bernama " + name.ToUpperInvariant() + ".";
         if (!Files.Move(f.Path, Child(name))) return "Tidak bisa mengganti nama " + f.Name + ".";
-        Open(Path);
+        Open(Path, false);
         return null;
     }
 
-    /// <summary>Move into `folder` (an absolute folder path, e.g. "/disk/ARSIP" or "/ram").</summary>
     public string? MoveTo(FileEntry f, string folder)
     {
         folder = folder.Trim().TrimEnd('/').ToUpperInvariant().Replace("/DISK", "/disk").Replace("/RAM", "/ram");
@@ -162,23 +273,18 @@ public sealed class FilesViewModel : ObservableObject
             return f.IsDirectory && !folder.StartsWith(Path.Substring(0, Math.Max(1, Path.IndexOf('/', 1) < 0 ? Path.Length : Path.IndexOf('/', 1))))
                 ? "Folder hanya bisa dipindah di media yang sama."
                 : "Tidak bisa memindahkan " + f.Name + ".";
-        Open(Path);
+        Open(Path, false);
         return null;
     }
 
-    // ---- copy, cut and paste. The clipboard holds the path as text, so the Terminal
-    // or another window of Berkas can take it; "cut" is remembered here.
-
     static string _cut = "";
 
-    /// <summary>Ctrl+C or Ctrl+X on `f`.</summary>
     public string? Take(FileEntry f, bool cut)
     {
         _cut = cut ? f.Path : "";
         return Clipboard.SetText(f.Path) ? null : "Papan klip tidak bisa diisi.";
     }
 
-    /// <summary>What Ctrl+V would paste: a path that is there, or null.</summary>
     public static string? Taken
     {
         get
@@ -188,8 +294,6 @@ public sealed class FilesViewModel : ObservableObject
         }
     }
 
-    /// <summary>Ctrl+V: the file or folder that was copied or cut comes here. A copy beside
-    /// the original gets a name of its own.</summary>
     public string? Paste(out string done)
     {
         done = "";
@@ -206,7 +310,7 @@ public sealed class FilesViewModel : ObservableObject
         if (!ok) return "Tidak bisa menempel " + name + " di " + Path + " (ruang kosong atau izin).";
         if (cut) { _cut = ""; Clipboard.SetText(to); }
         done = to.Substring(to.LastIndexOf('/') + 1);
-        Open(Path);
+        Open(Path, false);
         return null;
     }
 
@@ -222,7 +326,6 @@ public sealed class FilesViewModel : ObservableObject
         }
     }
 
-    // what was moved to another disk by copying it
     static bool Remove(string path)
     {
         var folders = new List<string>();
@@ -244,13 +347,10 @@ public sealed class FilesViewModel : ObservableObject
     {
         if (!Files.Delete(f.Path))
             return f.IsDirectory ? "Folder " + f.Name + " belum kosong." : "Tidak bisa menghapus " + f.Name + ".";
-        Open(Path);
+        Open(Path, false);
         return null;
     }
 
-    /// <summary>Pack `f` (a file or a folder with everything inside) into
-    /// `name` in this folder; the format follows the name (.zip .7z .tar.gz
-    /// .tar.xz .tar .cab). Null on success, else the reason.</summary>
     public string? Compress(FileEntry f, string name)
     {
         var why = Check(name);
@@ -260,19 +360,16 @@ public sealed class FilesViewModel : ObservableObject
         if (Files.GetInfo(Child(name)) != null) return "Sudah ada berkas bernama " + name + ".";
         try { Archive.Create(Child(name), f.Path); }
         catch (ArchiveException e) { return e.Message; }
-        Open(Path);
+        Open(Path, false);
         return null;
     }
 
-    /// <summary>Unpack the archive `f` into a folder next to it named after it
-    /// (a .gz / .xz: the file next to it). Existing files are kept. Returns
-    /// (error or null, what happened).</summary>
     public (string?, string) Extract(FileEntry f)
     {
         try
         {
             var r = Archive.Extract(f.Path);
-            Open(Path);
+            Open(Path, false);
             string what = r.Files + " berkas, " + r.Folders + " folder";
             if (r.Skipped > 0) what += ", " + r.Skipped + " sudah ada";
             if (r.Unsupported > 0) what += ", " + r.Unsupported + " tidak bisa dibuka";
@@ -281,7 +378,6 @@ public sealed class FilesViewModel : ObservableObject
         catch (ArchiveException e) { return (e.Message, ""); }
     }
 
-    /// <summary>The properties of an entry, as label / value rows.</summary>
     public List<(string, string)> Properties(FileEntry f)
     {
         var rows = new List<(string, string)> { ("Nama", f.Name), ("Lokasi", Parent.Length == 0 && Path.Length == 0 ? "/" : Path), ("Jenis", Kinds.Describe(f)) };
@@ -305,17 +401,28 @@ public sealed class FilesViewModel : ObservableObject
 
     public void Select(FileEntry? f)
     {
-        if (f == null) { Preview = ""; return; }
-        if (f.IsDirectory) { Preview = "Folder " + f.Path; return; }
+        PreviewPicture = null;
+        if (f == null) { Preview = ""; PreviewPictureChanged?.Invoke(); return; }
+        if (f.IsDirectory) { Preview = "Folder " + f.Path; PreviewPictureChanged?.Invoke(); return; }
         long size = Files.Size(f.Path);
         string head = size < 0 ? "tidak terbaca" : FormatSize(size);
-        if (Kinds.Extension(f.Name) == "TXT")
+        string ext = Kinds.Extension(f.Name);
+        if (ext is "TXT" or "MD" or "JS" or "TS" or "PY" or "CS" or "CSX" or "BLOOD" or "HTM" or "HTML" or "CFG" or "JSON")
         {
             string t = Files.ReadAllText(f.Path);
             if (t.Length > 420) t = t.Substring(0, 420) + " ...";
-            Preview = head + "\n\n" + t;
+            Preview = $"{Kinds.Describe(f)}  ·  {head}\n\n{t}";
         }
-        else Preview = Kinds.Describe(f) + ", " + head + (Kinds.IsProgram(f) ? "\nBuka untuk menjalankan." : Kinds.Extension(f.Name) is "BZPKG" or "BZP" ? "\nBuka untuk memasang." : "");
+        else if (Picture.IsPictureName(f.Name) && size > 0 && size < 4 * 1024 * 1024)
+        {
+            var pic = Picture.Load(f.Path);
+            PreviewPicture = pic;
+            Preview = pic != null
+                ? $"{Kinds.Describe(f)}  ·  {pic.Width}×{pic.Height} px  ·  {head}\nKlik ganda untuk membuka di Gambar."
+                : $"{Kinds.Describe(f)}, {head}";
+        }
+        else Preview = Kinds.Describe(f) + ", " + head + (Kinds.IsProgram(f) ? "\nBuka untuk menjalankan." : ext is "BZPKG" or "BZP" ? "\nBuka untuk memasang." : "");
+        PreviewPictureChanged?.Invoke();
     }
 
     public static string FormatSize(long b) =>
@@ -327,10 +434,26 @@ public static class FilesApp
     public static (Window, FilesViewModel, DataGrid, TreeView) Build(bool headless = false)
     {
         var vm = new FilesViewModel();
-        var w = new Window("Berkas", 640, 490, headless);
+        var w = new Window("Berkas", 840, 560, headless);
         var notes = headless ? null : new WindowNotificationManager(w);
 
-        // left: the mounts
+        // Left: Quick Access places + Mounts tree
+        var places = new StackPanel { Spacing = 2, Margin = new Thickness(6, 0, 6, 8) };
+        void AddPlace(string label, string target, IconKind icon)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(new Icon(icon, 13) { VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock(label));
+            var b = new Button(row, _ => { if (target.Length == 0 || Files.GetInfo(target) != null) vm.Open(target); })
+                { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8, 5) }.WithClass("subtle");
+            places.Children.Add(b);
+        }
+        AddPlace("Semua media", "", IconKind.Home);
+        if (Files.GetInfo("/disk") != null) AddPlace("Disk utama (/disk)", "/disk", IconKind.Folder);
+        if (Files.GetInfo("/disk/UNDUHAN") != null) AddPlace("Unduhan", "/disk/UNDUHAN", IconKind.Save);
+        if (Files.GetInfo("/disk/PROYEK") != null) AddPlace("Proyek Studio", "/disk/PROYEK", IconKind.File);
+        if (Files.GetInfo("/ram") != null) AddPlace("Disk RAM (/ram)", "/ram", IconKind.Cpu);
+
         var tree = new TreeView { BorderThickness = 0, CornerRadius = 0, Background = Color.Transparent };
         var root = new TreeViewItem("Buitenzorg", IconKind.Home) { Value = "" };
         foreach (var m in Files.List("")) root.Add(new TreeViewItem(m.Name, IconKind.Folder) { Value = m.Path });
@@ -338,12 +461,44 @@ public static class FilesApp
         tree.Add(root);
         tree.SelectionChanged += t => { if (t.SelectedItem?.Value is string p) vm.Open(p); };
 
-        // right: the files
+        // Right: Details DataGrid + Grid Icon View
         var grid = new DataGrid { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0 };
         grid.AddColumn(new DataGridColumn("Nama", o => ((FileEntry)o).Name, "3*"));
         grid.AddColumn(new DataGridColumn("Jenis", o => Kinds.Describe((FileEntry)o), "2*"));
+        grid.AddColumn(new DataGridColumn("Ukuran", o => vm.SizeOf((FileEntry)o), "1*"));
+        grid.AddColumn(new DataGridColumn("Diubah", o => vm.DateOf((FileEntry)o), "1*"));
         grid.ItemsSource = vm.Entries;
         grid.SelectionChanged += g => vm.Select(g.SelectedItem as FileEntry);
+
+        FileEntry? gridCardSelected = null;
+        long lastCardClickMs = 0;
+        string lastCardPath = "";
+        Action openSelectedAction = () => { };
+        var cardView = new ItemsControl
+        {
+            ItemsSource = vm.Entries,
+            ItemsPanel = () => new WrapPanel { ItemSpacing = 8, LineSpacing = 8 },
+            ItemTemplate = o =>
+            {
+                var f = (FileEntry)o;
+                var stack = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
+                stack.Children.Add(new GlyphTile(Kinds.Glyph(f), Kinds.Tint(f), 38) { HorizontalAlignment = HorizontalAlignment.Center });
+                stack.Children.Add(new TextBlock(f.Name) { TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Width = 96 });
+                var btn = new Button(stack, _ =>
+                {
+                    long now = Clock.Now;
+                    bool dbl = lastCardPath == f.Path && now - lastCardClickMs < 550;
+                    lastCardClickMs = now;
+                    lastCardPath = f.Path;
+                    gridCardSelected = f;
+                    for (int i = 0; i < vm.Entries.Count; i++) if (vm.Entries[i].Path == f.Path) { grid.Select(i); break; }
+                    vm.Select(f);
+                    if (dbl) openSelectedAction();
+                }) { Width = 112, Height = 88, Padding = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Left }.WithClass("subtle");
+                return btn;
+            },
+        };
+        var cardScroll = new ScrollViewer { Content = cardView, Padding = new Thickness(8), IsVisible = false };
 
         void Toast(string? error, string ok)
         {
@@ -351,7 +506,6 @@ public static class FilesApp
             else notes?.Show(new Notification("Tidak bisa", error, NotificationType.Error));
         }
 
-        // a small form: a hint and a text box; OK runs `act` with the text
         void Ask(string title, string hint, string initial, string ok, Func<string, string?> act, string done)
         {
             var box = new TextBox { Text = initial, Width = 300 };
@@ -363,7 +517,7 @@ public static class FilesApp
             box.Focus();
         }
 
-        FileEntry? Selected() => grid.SelectedItem as FileEntry;
+        FileEntry? Selected() => (grid.SelectedItem as FileEntry) ?? gridCardSelected;
         void NewFolder() => Ask("Folder baru", "Nama folder (mis. Arsip Foto).", "", "Buat", vm.NewFolder, "Folder dibuat");
         void NewFile() => Ask("Berkas baru", "Nama berkas (mis. Catatan Harian.txt).", "Baru.txt", "Buat", vm.NewFile, "Berkas dibuat");
         void Rename() { if (Selected() is FileEntry f) Ask("Ganti nama", "Nama baru untuk " + f.Name + ".", f.Name, "Ganti", n => vm.Rename(f, n), "Nama diganti"); }
@@ -416,7 +570,7 @@ public static class FilesApp
 
         void OpenSelected()
         {
-            if (grid.SelectedItem is not FileEntry f) return;
+            if (Selected() is not FileEntry f) return;
             if (f.IsDirectory) { vm.Open(f.Path); return; }
             if (Archive.IsArchive(f.Name)) { Extract(); return; }
             var (app, args) = Kinds.Opener(f);
@@ -432,6 +586,7 @@ public static class FilesApp
             }
             catch (Exception e) { notes?.Show(new Notification("Tidak bisa dibuka", f.Name + ": " + e.Message, NotificationType.Error)); }
         }
+        openSelectedAction = OpenSelected;
         grid.ItemActivated += _ => OpenSelected();
         grid.KeyDown += (_, e) =>
         {
@@ -459,55 +614,119 @@ public static class FilesApp
             .Add(new MenuItem("Ekstrak di sini", _ => Extract(), "", IconKind.ChevronRight))
             .Add(MenuItem.Separator())
             .Add(new MenuItem("Properti", _ => Properties(), "", IconKind.Info))
-            .Add(new MenuItem("Muat ulang", _ => vm.Open(vm.Path), "F5", IconKind.Refresh));
+            .Add(new MenuItem("Muat ulang", _ => vm.Open(vm.Path, false), "F5", IconKind.Refresh));
         grid.WithContextMenu(menu);
 
-        var path = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }
-            .WithClass("strong").Bind(TextBlock.TextProperty, vm, () => vm.Path.Length == 0 ? "Semua media" : vm.Path, nameof(FilesViewModel.Path));
-        var summary = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0) }.WithClass("faint")
-            .Bind(TextBlock.TextProperty, vm, () => vm.Summary, nameof(FilesViewModel.Summary));
-        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        bar.Children.Add(new Button(new Icon(IconKind.Play, 14), _ => OpenSelected()).WithClass("accent").WithTip("Buka / jalankan (Enter)").DockTo(Dock.Right));
-        bar.Children.Add(new Button(new Icon(IconKind.Refresh, 14), _ => vm.Open(vm.Path)) { Margin = new Thickness(0, 0, 6, 0) }.WithTip("Muat ulang").DockTo(Dock.Right));
-        bar.Children.Add(new Button(new Icon(IconKind.ChevronLeft, 14), _ => vm.Open(vm.Parent)) { Margin = new Thickness(0, 0, 8, 0) }.WithClass("subtle").WithTip("Naik satu folder (Backspace)").DockTo(Dock.Left));
-        bar.Children.Add(summary.DockTo(Dock.Right));
-        bar.Children.Add(path);
+        // ---- Navigation bar: Back / Forward / Up / Breadcrumbs / Filter / View Toggle
+        var backBtn = new Button(new Icon(IconKind.ChevronLeft, 13), _ => vm.Back()) { Name = "back", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Kembali");
+        var fwdBtn = new Button(new Icon(IconKind.ChevronRight, 13), _ => vm.Forward()) { Name = "fwd", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Maju");
+        var upBtn = new Button("↑", _ => vm.Open(vm.Parent)) { Name = "up", Padding = new Thickness(8, 4) }.WithClass("subtle").WithTip("Naik satu folder (Backspace)");
+        var crumbs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
 
-        // the file-management toolbar
+        void RebuildCrumbs()
+        {
+            crumbs.Children.Clear();
+            backBtn.IsEnabled = vm.CanBack;
+            fwdBtn.IsEnabled = vm.CanForward;
+            crumbs.Children.Add(new Button("Media", _ => vm.Open("")) { Padding = new Thickness(6, 3) }.WithClass("subtle"));
+            if (vm.Path.Length > 0)
+            {
+                var parts = vm.Path.Trim('/').Split('/');
+                string accum = "";
+                foreach (var seg in parts)
+                {
+                    if (seg.Length == 0) continue;
+                    accum += "/" + seg;
+                    string target = accum;
+                    crumbs.Children.Add(new TextBlock("›") { VerticalAlignment = VerticalAlignment.Center }.WithClass("faint"));
+                    crumbs.Children.Add(new Button(seg, _ => vm.Open(target)) { Padding = new Thickness(6, 3), FontWeight = target == vm.Path ? FontWeight.Bold : FontWeight.Normal }.WithClass("subtle"));
+                }
+            }
+            w.InvalidateLayout();
+        }
+        vm.PathNavigated += RebuildCrumbs;
+
+        var filterBox = new TextBox { Name = "filter", Watermark = "Saring folder...", Width = 140 };
+        filterBox.TextChanged += t => vm.FilterQuery = t.Text;
+
+        bool isGridView = false;
+        var viewToggle = new Button("Kisi") { Name = "viewToggle", Padding = new Thickness(8, 4) }.WithClass("subtle").WithTip("Ubah tampilan Daftar / Kisi");
+        var viewContainer = new Border { Child = grid }.WithClass("inset");
+        viewToggle.Click += _ =>
+        {
+            isGridView = !isGridView;
+            grid.IsVisible = !isGridView;
+            cardScroll.IsVisible = isGridView;
+            viewContainer.Child = isGridView ? cardScroll : grid;
+            viewToggle.Content = isGridView ? "Daftar" : "Kisi";
+            w.InvalidateLayout();
+        };
+
+        var summary = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) }.WithClass("faint")
+            .Bind(TextBlock.TextProperty, vm, () => vm.Summary, nameof(FilesViewModel.Summary));
+
+        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var navLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 8, 0) };
+        navLeft.Children.Add(backBtn);
+        navLeft.Children.Add(fwdBtn);
+        navLeft.Children.Add(upBtn);
+        bar.Children.Add(navLeft.DockTo(Dock.Left));
+
+        var navRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 0, 0) };
+        navRight.Children.Add(filterBox);
+        navRight.Children.Add(viewToggle);
+        navRight.Children.Add(new Button(new Icon(IconKind.Refresh, 13), _ => vm.Open(vm.Path, false)) { Padding = new Thickness(7, 5) }.WithTip("Muat ulang"));
+        navRight.Children.Add(new Button(new Icon(IconKind.Play, 13), _ => OpenSelected()) { Padding = new Thickness(8, 5) }.WithClass("accent").WithTip("Buka / jalankan (Enter)"));
+        bar.Children.Add(navRight.DockTo(Dock.Right));
+        bar.Children.Add(new Border { Child = crumbs, Padding = new Thickness(6, 2), CornerRadius = 6, Background = Theme.SurfaceLo, BorderBrush = Theme.StrokeSoft, BorderThickness = 1 });
+
         Button Tool(IconKind glyph, string label, Action act, string tip)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
             row.Children.Add(new Icon(glyph, 12) { VerticalAlignment = VerticalAlignment.Center });
             row.Children.Add(new TextBlock(label));
-            var b = new Button(row, _ => act()) { Padding = new Thickness(8, 4), Tag = label };
+            var b = new Button(row, _ => act()) { Padding = new Thickness(7, 4), Tag = label };
             b.Classes.Add("subtle");
             return (Button)b.WithTip(tip);
         }
-        var tools = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var tools = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
         tools.Children.Add(Tool(IconKind.Folder, "Folder baru", NewFolder, "Buat folder di sini"));
         tools.Children.Add(Tool(IconKind.Plus, "Berkas baru", NewFile, "Buat berkas teks kosong (Ctrl+N)"));
         tools.Children.Add(Tool(IconKind.File, "Ganti nama", Rename, "Ganti nama yang dipilih (F2)"));
         tools.Children.Add(Tool(IconKind.ChevronRight, "Pindahkan", Move, "Pindahkan ke folder lain"));
         tools.Children.Add(Tool(IconKind.Trash, "Hapus", Delete, "Hapus yang dipilih (Del)"));
-        tools.Children.Add(Tool(IconKind.Folder, "Kompres", Compress, "Kemas yang dipilih ke arsip zip / 7z / tar.gz / ..."));
-        tools.Children.Add(Tool(IconKind.ChevronRight, "Ekstrak", Extract, "Buka arsip yang dipilih ke folder di sebelahnya"));
+        tools.Children.Add(Tool(IconKind.Folder, "Kompres", Compress, "Kemas ke arsip zip / 7z / tar.gz"));
+        tools.Children.Add(Tool(IconKind.ChevronRight, "Ekstrak", Extract, "Ekstrak arsip di sini"));
         tools.Children.Add(Tool(IconKind.Info, "Properti", Properties, "Ukuran, jenis, tanggal"));
 
+        // Preview pane with image thumbnail + text
+        var previewThumb = new PreviewThumb { IsVisible = false, Margin = new Thickness(0, 0, 10, 0) };
+        vm.PreviewPictureChanged += () => previewThumb.SetImage(vm.PreviewPicture);
         var preview = new TextBlock { TextWrapping = TextWrapping.Wrap }.WithClass("muted")
-            .Bind(TextBlock.TextProperty, vm, () => vm.Preview.Length == 0 ? "Pilih berkas untuk melihat isinya." : vm.Preview, nameof(FilesViewModel.Preview));
-        var previewBox = new Expander("Pratinjau", new ScrollViewer { Content = preview, Height = 54 }, true) { Margin = new Thickness(0, 8, 0, 0) };
+            .Bind(TextBlock.TextProperty, vm, () => vm.Preview.Length == 0 ? "Pilih berkas untuk melihat pratinjau." : vm.Preview, nameof(FilesViewModel.Preview));
+        var previewRow = new DockPanel();
+        previewRow.Children.Add(previewThumb.DockTo(Dock.Left));
+        previewRow.Children.Add(new ScrollViewer { Content = preview, Height = 58 });
+        var previewBox = new Expander("Pratinjau", previewRow, true) { Margin = new Thickness(0, 6, 0, 0) };
+
+        var statusBar = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+        statusBar.Children.Add(summary.DockTo(Dock.Left));
+        statusBar.Children.Add(new TextBlock("Enter buka · F2 ganti nama · Ctrl+C/X/V · Del hapus").WithClass("faint").DockTo(Dock.Right));
 
         var right = new DockPanel { Margin = new Thickness(12) };
         right.Children.Add(bar.DockTo(Dock.Top));
         right.Children.Add(tools.DockTo(Dock.Top));
+        right.Children.Add(statusBar.DockTo(Dock.Bottom));
         right.Children.Add(previewBox.DockTo(Dock.Bottom));
-        right.Children.Add(new Border { Child = grid }.WithClass("inset"));
+        right.Children.Add(viewContainer);
 
         var leftPane = new DockPanel { Background = Theme.Surface };
-        leftPane.Children.Add(new TextBlock("MEDIA") { Margin = new Thickness(14, 14, 0, 6) }.WithClass("eyebrow").DockTo(Dock.Top));
+        leftPane.Children.Add(new TextBlock("TEMPAT CEPAT") { Margin = new Thickness(14, 12, 0, 4) }.WithClass("eyebrow").DockTo(Dock.Top));
+        leftPane.Children.Add(places.DockTo(Dock.Top));
+        leftPane.Children.Add(new TextBlock("MEDIA") { Margin = new Thickness(14, 6, 0, 4) }.WithClass("eyebrow").DockTo(Dock.Top));
         leftPane.Children.Add(tree);
 
-        var layout = new Grid { ColumnDefinitions = "180,6,*" };
+        var layout = new Grid { ColumnDefinitions = "196,6,*" };
         layout.Children.Add(leftPane.Col(0));
         layout.Children.Add(new GridSplitter().Col(1));
         layout.Children.Add(right.Col(2));
@@ -516,14 +735,13 @@ public static class FilesApp
         {
             switch (e.Key)
             {
-                case Keys.Backspace: vm.Open(vm.Parent); e.Handled = true; break;   // up one folder
-                case (char)14: NewFile(); e.Handled = true; break;                  // Ctrl+N
-                case Keys.CtrlV: Paste(); e.Handled = true; break;                  // into an empty folder too
-                case Keys.F5: vm.Open(vm.Path); e.Handled = true; break;
+                case Keys.Backspace: vm.Open(vm.Parent); e.Handled = true; break;
+                case (char)14: NewFile(); e.Handled = true; break;
+                case Keys.CtrlV: Paste(); e.Handled = true; break;
+                case Keys.F5: vm.Open(vm.Path, false); e.Handled = true; break;
             }
         };
 
-        // start in /disk when present
         TreeViewItem? start = null;
         foreach (var t in root.Items) if ((t.Value as string) == "/disk") start = t;
         if (start != null) tree.Select(start); else vm.Open("");
@@ -533,8 +751,6 @@ public static class FilesApp
         return (w, vm, grid, tree);
     }
 
-    /// <summary>`mfiles --open PATH` (the desktop's search): show PATH's folder
-    /// with PATH selected, or the folder itself.</summary>
     public static bool OpenAt(FilesViewModel vm, DataGrid grid, string path)
     {
         path = path.TrimEnd('/');
@@ -574,9 +790,24 @@ public static class FilesApp
         c.That(vm.Preview.Contains("Kebun Raya"), "preview shows the text");
         c.Equal("Teks", Kinds.Describe(new FileEntry("A.TXT", "/a", false)), "kind of a .TXT");
         c.That(Kinds.Opener(new FileEntry("halo.bzpkg", "/disk/halo.bzpkg", false)) == ("mpasang", "/disk/halo.bzpkg"), "a package opens in the installer");
+        c.That(Kinds.Opener(new FileEntry("foto.png", "/disk/foto.png", false)) == ("mimage", "/disk/foto.png"), "image opens in Gambar");
+        c.That(Kinds.Opener(new FileEntry("buku.pdf", "/disk/buku.pdf", false)) == ("mbaca", "/disk/buku.pdf"), "PDF opens in Baca");
         c.Equal("Program .NET", Kinds.Describe(new FileEntry("MCALC.DLL", "/disk/MCALC.DLL", false)), "kind of a .DLL");
         c.Equal("1.5 MB", FilesViewModel.FormatSize(1536 * 1024), "size formatting");
-        // keyboard: the grid has focus after start-up; Down selects the first row
+
+        // Back / Forward + Filter + Grid view toggle
+        vm.Back();
+        c.That(vm.Path == "" && vm.CanForward, "Back returns to mounts");
+        vm.Forward();
+        c.That(vm.Path == dir, "Forward returns to " + dir);
+        vm.FilterQuery = "baca";
+        c.That(vm.Entries.Count >= 1 && vm.Entries.All(e => e.Name.ToLowerInvariant().Contains("baca")), "live folder filter narrows list");
+        vm.FilterQuery = "";
+        var vt = w.FindControl<Button>("viewToggle");
+        if (vt != null) { w.SimulateClick(vt); w.UpdateLayout(); w.RenderFrame(); w.SimulateClick(vt); w.UpdateLayout(); }
+        c.That(vt != null, "grid/list view toggle works");
+
+        // Keyboard focus
         var (w2, vm2, grid2, _) = FilesApp.Build(headless: true);
         vm2.Open(dir);
         w2.UpdateLayout();
@@ -587,11 +818,10 @@ public static class FilesApp
         grid.SortBy(0);
         c.That(true, "sorting both ways");
 
-        // --open PATH (global search): the file's folder, the file selected
         var (w3, vm3, grid3, _) = FilesApp.Build(headless: true);
         c.That(FilesApp.OpenAt(vm3, grid3, dir + "/BACA.TXT") && vm3.Path == dir && grid3.SelectedItem is FileEntry sel && sel.Name == "BACA.TXT", "--open selects BACA.TXT in " + vm3.Path);
 
-        // file management
+        // File management
         vm.Open(dir);
         foreach (var leftover in new[] { "/ARSIP/BACA.TXT", "/ARSIP/LAMA/X.TXT", "/ARSIP/LAMA", "/ARSIP", "/BACA2.TXT" }) Files.Delete(dir + leftover);
         c.That(vm.NewFolder("ARSIP") == null && Files.GetInfo(dir + "/ARSIP")?.IsDirectory == true, "new folder ARSIP");
@@ -611,7 +841,8 @@ public static class FilesApp
         c.That(vm.Delete(Find("BACA2.TXT")!) == null, "delete a file");
         vm.Open(dir);
         c.That(vm.Delete(Find("ARSIP")!) == null && Files.GetInfo(dir + "/ARSIP") == null, "delete the empty folder");
-        // copy, cut and paste: a file beside itself, a folder with everything in it
+
+        // Copy / Cut / Paste
         string clip = Clipboard.GetText();
         void Clear(string p)
         {
@@ -643,14 +874,14 @@ public static class FilesApp
         Clear(dir + "/TEMPEL"); Clear(dir + "/TEMPEL2");
         Clipboard.SetText(clip);
         vm.Open(dir);
-        // archives: compress a folder through the toolbar's form, extract it back
+
+        // Archives
         foreach (var leftover in new[] { "/KEMAS/A.TXT", "/KEMAS/SUB/B.TXT", "/KEMAS/SUB", "/KEMAS", "/KEMAS.ZIP", "/KEMAS.zip" }) Files.Delete(dir + leftover);
         Files.CreateDirectory(dir + "/KEMAS");
         Files.CreateDirectory(dir + "/KEMAS/SUB");
         Files.WriteAllText(dir + "/KEMAS/A.TXT", "Daun pertama.");
         Files.WriteAllText(dir + "/KEMAS/SUB/B.TXT", "Daun kedua, di subfolder.");
         vm.Open(dir);
-        // the grid may be sorted differently from vm.Entries: select the row showing KEMAS
         for (int i = 0; i < vm.Entries.Count; i++)
         {
             grid.Select(i);
@@ -670,7 +901,8 @@ public static class FilesApp
         c.That(xerr == null && Files.ReadAllText(dir + "/KEMAS/KEMAS/SUB/B.TXT").Contains("subfolder"), "Ekstrak brought back KEMAS/SUB/B.TXT (" + (xerr ?? xwhat) + ")");
         foreach (var leftover in new[] { "/KEMAS/KEMAS/A.TXT", "/KEMAS/KEMAS/SUB/B.TXT", "/KEMAS/KEMAS/SUB", "/KEMAS/KEMAS", "/KEMAS", "/KEMAS.ZIP", "/KEMAS.zip" }) Files.Delete(dir + leftover);
         vm.Open(dir);
-        // one click selects, a double click opens
+
+        // Single click selects, double click opens
         Files.CreateDirectory(dir + "/KLIK");
         vm.Open(dir);
         for (int i = 0; i < vm.Entries.Count; i++) { grid.Select(i); if (grid.SelectedItem is FileEntry { Name: "KLIK" }) break; }

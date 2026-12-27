@@ -202,7 +202,7 @@ pub fn unpack(img: &[u8]) -> Result<Parts, String> {
 
 // ---- gzip (RFC 1952) over miniz_oxide's raw deflate ------------------------
 
-fn crc32(data: &[u8]) -> u32 {
+pub fn crc32(data: &[u8]) -> u32 {
     let mut table = [0u32; 256];
     for i in 0..256u32 {
         let mut c = i;

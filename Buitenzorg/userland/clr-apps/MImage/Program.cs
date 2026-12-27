@@ -1,20 +1,22 @@
-// Gambar -- the photo viewer: lists the pictures on /disk and the scratch
-// folder (BMP, PNG, JPEG, GIF), shows the chosen one fitted to the window,
-// zooms (buttons, + / -, the wheel) and pans by dragging, plays animated GIFs,
-// and runs a slide show. Decoding and scaling happen in the host
-// (Buitenzorg.Media.Picture), so the interpreter only blits finished pixels.
+// Gambar -- Photo Studio & Viewer: folder browser across /disk, /ram and USB,
+// smooth zoom/pan/EXIF/animated GIF, native Rust PixelFilter effects studio
+// (Grayscale, Sepia, Blur, Sharpen, Vintage, Oil Paint, Sketch, Comic,
+// Halftone, Duotone, Adjust sliders, Rotate/Flip), Save As (PNG/BMP/JPG), and
+// Bulk Folder Convert with optional resize & filter. Buitenzorg.UI + Media.
 
-using Buitenzorg.UI;
 using Buitenzorg.Media;
+using Buitenzorg.UI;
 using Files = Buitenzorg.App.Files;
 
 namespace MImage;
 
-/// <summary>Shows one picture: fitted or zoomed, panned by dragging, animated.</summary>
+/// <summary>Shows one picture with optional live filter buffer, zoom, pan, and animation.</summary>
 public sealed class PhotoView : Control
 {
     Picture? _pic;
     int _orient = 1;
+    int[]? _editedPx;
+    int _editedW, _editedH;
     int[] _buf = Array.Empty<int>();
     int[] _phys = Array.Empty<int>();
     string _key = "";
@@ -23,16 +25,16 @@ public sealed class PhotoView : Control
     bool _dragging;
     readonly DispatcherTimer _anim = new DispatcherTimer(100);
 
-    /// <summary>0 = fit to the window, else the scale (1 = 100 %).</summary>
     public double Zoom { get; private set; }
     public double CenterX { get; private set; }
     public double CenterY { get; private set; }
     public int Frame { get; private set; }
     public string Name = "";
+    public string ActiveFilterName = "";
     public string Message = "Pilih gambar di kiri.";
-    /// <summary>Size of the last picture drawn (for tests).</summary>
     public int ShownW, ShownH;
     public int Renders;
+    public bool HasEditedBuffer => _editedPx != null;
 
     public PhotoView()
     {
@@ -40,20 +42,38 @@ public sealed class PhotoView : Control
         _anim.Tick += NextFrame;
     }
 
-    /// <summary>EXIF of the shown photo (null = none).</summary>
     public Exif? Info;
-    /// <summary>The EXIF orientation applied (1 = as stored).</summary>
     public int Orientation => _orient;
-    /// <summary>The picture's size as shown (turned for orientations 5..8).</summary>
-    public int LW => _pic == null ? 0 : _orient >= 5 ? _pic.Height : _pic.Width;
-    public int LH => _pic == null ? 0 : _orient >= 5 ? _pic.Width : _pic.Height;
+    public int LW => _editedPx != null ? _editedW : (_pic == null ? 0 : _orient >= 5 ? _pic.Height : _pic.Width);
+    public int LH => _editedPx != null ? _editedH : (_pic == null ? 0 : _orient >= 5 ? _pic.Width : _pic.Height);
 
-    /// <summary>Show a picture turned as its EXIF says.</summary>
     public void SetSource(Picture? pic, Exif? info)
     {
         Info = info;
         _orient = info == null ? 1 : info.Orientation;
+        _editedPx = null; _editedW = _editedH = 0; ActiveFilterName = "";
         Source = pic;
+    }
+
+    public void SetEditedPixels(int[]? px, int w, int h, string filterLabel)
+    {
+        _editedPx = px; _editedW = w; _editedH = h;
+        ActiveFilterName = filterLabel;
+        _key = "";
+        if (px != null) { CenterX = w / 2.0; CenterY = h / 2.0; }
+        InvalidateVisual();
+    }
+
+    /// <summary>Extracts current full-resolution oriented pixels (or edited pixels).</summary>
+    public (int[] Px, int W, int H)? CurrentPixels()
+    {
+        if (_editedPx != null) return ((int[])_editedPx.Clone(), _editedW, _editedH);
+        if (_pic == null) return null;
+        var raw = _pic.Pixels(Frame);
+        if (_orient == 1) return (raw, _pic.Width, _pic.Height);
+        var dst = new int[raw.Length];
+        Orient.Apply(dst, raw, _pic.Width, _pic.Height, _orient);
+        return (dst, LW, LH);
     }
 
     public Picture? Source
@@ -72,24 +92,23 @@ public sealed class PhotoView : Control
 
     public void NextFrame()
     {
-        if (_pic == null || _pic.FrameCount < 2) { _anim.Stop(); return; }
+        if (_pic == null || _pic.FrameCount < 2 || _editedPx != null) { _anim.Stop(); return; }
         Frame = (Frame + 1) % _pic.FrameCount;
         InvalidateVisual();
     }
 
-    /// <summary>The scale "fit" works out to, for the zoom buttons.</summary>
     double FitScale()
     {
-        if (_pic == null) return 1;
+        if (_pic == null && _editedPx == null) return 1;
         var (aw, ah) = Area();
-        return Math.Min(1.0, Math.Min((double)aw / LW, (double)ah / LH));
+        return Math.Min(1.0, Math.Min((double)aw / Math.Max(1, LW), (double)ah / Math.Max(1, LH)));
     }
 
     (int, int) Area() => (Math.Max(16, Bounds.Width - 16), Math.Max(16, Bounds.Height - (Info != null ? 54 : 36)));
 
     public void SetZoom(double z)
     {
-        if (_pic == null) return;
+        if (_pic == null && _editedPx == null) return;
         Zoom = z <= 0 ? 0 : Math.Clamp(z, 0.05, 16);
         if (Zoom > 0 && Math.Abs(Zoom - FitScale()) < 0.001) Zoom = 0;
         InvalidateVisual();
@@ -99,7 +118,7 @@ public sealed class PhotoView : Control
 
     public void PanBy(double dx, double dy)
     {
-        if (_pic == null || Zoom == 0) return;
+        if ((_pic == null && _editedPx == null) || Zoom == 0) return;
         CenterX = Math.Clamp(CenterX + dx, 0, LW);
         CenterY = Math.Clamp(CenterY + dy, 0, LH);
         InvalidateVisual();
@@ -112,38 +131,45 @@ public sealed class PhotoView : Control
         var b = Bounds;
         dc.FillRoundRect(b, 10, Theme.SurfaceLo);
         string caption = Message;
-        if (_pic != null)
+        if (_pic != null || _editedPx != null)
         {
             var (aw, ah) = Area();
-            int dw, dh, sx, sy, sw, sh;
             double scale = Zoom == 0 ? FitScale() : Zoom;
             int lw = LW, lh = LH;
-            dw = Math.Max(1, Math.Min(aw, (int)(lw * scale)));
-            dh = Math.Max(1, Math.Min(ah, (int)(lh * scale)));
-            sw = Math.Max(1, Math.Min(lw, (int)(dw / scale)));
-            sh = Math.Max(1, Math.Min(lh, (int)(dh / scale)));
-            sx = Math.Clamp((int)(CenterX - sw / 2.0), 0, Math.Max(0, lw - sw));
-            sy = Math.Clamp((int)(CenterY - sh / 2.0), 0, Math.Max(0, lh - sh));
-            string key = dw + "," + dh + "," + sx + "," + sy + "," + sw + "," + sh + "," + Frame;
-            int delay = 0;
+            int dw = Math.Max(1, Math.Min(aw, (int)(lw * scale)));
+            int dh = Math.Max(1, Math.Min(ah, (int)(lh * scale)));
+            int sw = Math.Max(1, Math.Min(lw, (int)(dw / scale)));
+            int sh = Math.Max(1, Math.Min(lh, (int)(dh / scale)));
+            int sx = Math.Clamp((int)(CenterX - sw / 2.0), 0, Math.Max(0, lw - sw));
+            int sy = Math.Clamp((int)(CenterY - sh / 2.0), 0, Math.Max(0, lh - sh));
+            string key = dw + "," + dh + "," + sx + "," + sy + "," + sw + "," + sh + "," + Frame + "," + (_editedPx != null ? "E" + ActiveFilterName : "O");
             if (key != _key)
             {
-                if (_buf.Length < dw * dh) _buf = new int[dw * dh];
-                if (_orient == 1) delay = _pic.Render(Frame, _buf, dw, dh, sx, sy, sw, sh);
-                else
+                if (_editedPx != null)
                 {
-                    // the stored picture's rectangle under the shown one, rendered, then turned
-                    var (ax, ay) = Orient.Source(_orient, sx, sy, _pic.Width, _pic.Height);
-                    var (bx, by) = Orient.Source(_orient, sx + sw - 1, sy + sh - 1, _pic.Width, _pic.Height);
-                    int px0 = Math.Min(ax, bx), py0 = Math.Min(ay, by), pw = Math.Abs(bx - ax) + 1, ph = Math.Abs(by - ay) + 1;
-                    int bw = _orient >= 5 ? dh : dw, bh = _orient >= 5 ? dw : dh;
-                    if (_phys.Length != bw * bh) _phys = new int[bw * bh];
-                    delay = _pic.Render(Frame, _phys, bw, bh, px0, py0, pw, ph);
-                    if (delay >= 0) Orient.Apply(_buf, _phys, bw, bh, _orient);
+                    _buf = Pixels.Scale(_editedPx, _editedW, _editedH, sx, sy, sw, sh, dw, dh);
+                    _key = key;
+                    Renders++;
                 }
-                _key = delay < 0 ? "" : key;
-                Renders++;
-                if (delay > 0) _anim.IntervalMs = Math.Max(20, delay);
+                else if (_pic != null)
+                {
+                    int delay = 0;
+                    if (_buf.Length < dw * dh) _buf = new int[dw * dh];
+                    if (_orient == 1) delay = _pic.Render(Frame, _buf, dw, dh, sx, sy, sw, sh);
+                    else
+                    {
+                        var (ax, ay) = Orient.Source(_orient, sx, sy, _pic.Width, _pic.Height);
+                        var (bx, by) = Orient.Source(_orient, sx + sw - 1, sy + sh - 1, _pic.Width, _pic.Height);
+                        int px0 = Math.Min(ax, bx), py0 = Math.Min(ay, by), pw = Math.Abs(bx - ax) + 1, ph = Math.Abs(by - ay) + 1;
+                        int bw = _orient >= 5 ? dh : dw, bh = _orient >= 5 ? dw : dh;
+                        if (_phys.Length != bw * bh) _phys = new int[bw * bh];
+                        delay = _pic.Render(Frame, _phys, bw, bh, px0, py0, pw, ph);
+                        if (delay >= 0) Orient.Apply(_buf, _phys, bw, bh, _orient);
+                    }
+                    _key = delay < 0 ? "" : key;
+                    Renders++;
+                    if (delay > 0) _anim.IntervalMs = Math.Max(20, delay);
+                }
             }
             int x = b.X + (b.Width - dw) / 2, y = b.Y + 8 + (ah - dh) / 2;
             if (_key.Length > 0)
@@ -152,9 +178,12 @@ public sealed class PhotoView : Control
                 else dc.Blit(x, y, dw, dh, _buf);
             }
             ShownW = dw; ShownH = dh;
-            caption = Name + "   " + _pic.Format + " " + LW + " x " + LH + (_orient != 1 ? " (diputar)" : "")
+            string fmt = _pic?.Format ?? "IMG";
+            caption = Name + "   " + fmt + " " + LW + " × " + LH
+                    + (ActiveFilterName.Length > 0 ? "  ·  " + ActiveFilterName : "")
+                    + (_orient != 1 ? " (diputar)" : "")
                     + "   " + (Zoom == 0 ? "pas (" + (int)Math.Round(scale * 100) + "%)" : (int)Math.Round(Zoom * 100) + "%")
-                    + (_pic.FrameCount > 1 ? "   bingkai " + (Frame + 1) + "/" + _pic.FrameCount : "");
+                    + (_pic != null && _pic.FrameCount > 1 && _editedPx == null ? "   bingkai " + (Frame + 1) + "/" + _pic.FrameCount : "");
             if (Info != null) { string sum = Info.Summary(); if (sum.Length > 0) dc.Text(b.X + 10, b.Y + b.Height - 38, sum, Theme.TextFaint); }
         }
         dc.Text(b.X + 10, b.Y + b.Height - 20, caption, Theme.TextFaint);
@@ -169,7 +198,7 @@ public sealed class PhotoView : Control
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        if (!_dragging || !e.LeftButton || _pic == null || Zoom <= 0) return;
+        if (!_dragging || !e.LeftButton || (_pic == null && _editedPx == null) || Zoom <= 0) return;
         CenterX = Math.Clamp(_dragCx - (e.X - _dragX) / Zoom, 0, LW);
         CenterY = Math.Clamp(_dragCy - (e.Y - _dragY) / Zoom, 0, LH);
         InvalidateVisual();
@@ -185,14 +214,12 @@ public sealed class PhotoView : Control
         e.Handled = true;
     }
 
-    /// <summary>Two fingers on a touch pad move a picture larger than the view.</summary>
     protected override void OnScrollGesture(ScrollEventArgs e)
     {
         if (Zoom > 0) PanBy(-e.DeltaX / Zoom, -e.DeltaY / Zoom);
         e.Handled = true;
     }
 
-    /// <summary>Two fingers apart or together, on a touch pad or a screen.</summary>
     protected override void OnZoomRequested(ZoomEventArgs e)
     {
         ZoomBy(e.Factor);
@@ -200,21 +227,19 @@ public sealed class PhotoView : Control
     }
 }
 
-/// <summary>A strip of thumbnails (one per picture, 72 x 54) under the photo: made
-/// one per frame so a folder of large pictures does not stall the window, kept
-/// in memory, the current one framed; a click opens a picture, the wheel scrolls.</summary>
 public sealed class ThumbStrip : Control
 {
     public const int TW = 72, TH = 54, Gap = 8;
     readonly PhotoApp _app;
-    readonly Dictionary<string, int[]?> _cache = new Dictionary<string, int[]?>();
+    readonly Dictionary<string, int[]?> _cache = new();
     public int Scroll;
     public int Made => _cache.Count;
     public ThumbStrip(PhotoApp app) { _app = app; }
 
+    public void ClearCache() { _cache.Clear(); Scroll = 0; InvalidateVisual(); }
+
     protected override Size MeasureOverride(Size a) => new Size(a.Width, TH + 12);
 
-    /// <summary>Make the thumbnail of one picture (the first frame, fitted, centred on a dark tile).</summary>
     public int[]? Thumb(string path)
     {
         if (_cache.TryGetValue(path, out var t)) return t;
@@ -250,8 +275,7 @@ public sealed class ThumbStrip : Control
             int x = b.X + 6 + i * (TW + Gap) - Scroll, y = b.Y + 6;
             if (x + TW < b.X || x > b.Right) continue;
             var path = _app.Paths[i];
-            int[]? px;
-            if (!_cache.TryGetValue(path, out px))
+            if (!_cache.TryGetValue(path, out int[]? px))
             {
                 if (madeOne) { dc.FillRect(new Rect(x, y, TW, TH), 0x22302A); continue; }
                 px = Thumb(path);
@@ -262,10 +286,9 @@ public sealed class ThumbStrip : Control
             else dc.FillRect(r, 0x22302A);
             if (i == _app.Current) dc.StrokeRoundRect(new Rect(x - 3, y - 3, TW + 6, TH + 6), 4, 0x7CC4A4, 2);
         }
-        if (madeOne) InvalidateVisual(); // the next thumbnail on the next frame
+        if (madeOne) InvalidateVisual();
     }
 
-    /// <summary>The picture under a point of the strip, -1 for none.</summary>
     public int IndexAt(int px)
     {
         int rel = px - Bounds.X - 6 + Scroll;
@@ -289,7 +312,6 @@ public sealed class ThumbStrip : Control
         e.Handled = true;
     }
 
-    /// <summary>Keep the current picture's thumbnail in view.</summary>
     public void Reveal(int i)
     {
         int x = 6 + i * (TW + Gap);
@@ -302,42 +324,150 @@ public sealed class ThumbStrip : Control
 public sealed class PhotoApp
 {
     public Window W { get; }
-    public readonly List<string> Paths = new List<string>();
-    public readonly List<string> Names = new List<string>();
-    public readonly PhotoView View = new PhotoView();
+    public readonly List<string> Paths = new();
+    public readonly List<string> Names = new();
+    public readonly List<string> Subfolders = new();
+    public readonly PhotoView View = new();
     public readonly ThumbStrip Thumbs;
     readonly ListBox _list;
-    readonly TextBlock _showText = new TextBlock("Slide show");
-    readonly DispatcherTimer _slides = new DispatcherTimer(3000);
+    readonly ListBox _folders;
+    readonly TextBlock _folderLabel = new("/disk");
+    readonly TextBlock _showText = new("Slide show");
+    readonly DispatcherTimer _slides = new(3000);
+    readonly WindowNotificationManager? _notes;
+    readonly Border _studioPane;
+    readonly Slider _bright, _contrast, _sat, _warm;
+    public string ActiveFolder { get; private set; } = "";
     public int Current { get; private set; } = -1;
     public bool SlideShow => _slides.IsEnabled;
 
+    // Base unedited pixels of current image for non-destructive filter studio
+    int[]? _basePx;
+    int _baseW, _baseH;
+    string _activePreset = "Asli";
+
     public PhotoApp(bool headless)
     {
-        W = new Window("Gambar", 820, 600, headless);
+        W = new Window("Gambar", 960, 640, headless);
+        _notes = headless ? null : new WindowNotificationManager(W);
         Scan();
         Thumbs = new ThumbStrip(this) { Margin = new Thickness(0, 8, 0, 0) };
-        _list = new ListBox { ItemsSource = Names, Width = 180 };
+
+        _folders = new ListBox { ItemsSource = Subfolders, Height = 110 };
+        _folders.SelectionChanged += l =>
+        {
+            if (l.SelectedIndex >= 0 && l.SelectedIndex < Subfolders.Count)
+            {
+                string f = Subfolders[l.SelectedIndex];
+                if (f == ".. (naik)") BrowseFolder(ParentOf(ActiveFolder));
+                else BrowseFolder(ActiveFolder.TrimEnd('/') + "/" + f);
+            }
+        };
+
+        _list = new ListBox { ItemsSource = Names };
         _list.SelectionChanged += l => { if (l.SelectedIndex >= 0 && l.SelectedIndex != Current) Show(l.SelectedIndex); };
         _slides.Tick += () => Step(1);
-        View.Message = Paths.Count == 0 ? "Tidak ada gambar di /disk." : "Pilih gambar di kiri.";
+        View.Message = Paths.Count == 0 ? "Tidak ada gambar di folder ini." : "Pilih gambar di kiri.";
 
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 8) };
+        // ---- Filter & Effect Studio Drawer (right side)
+        _bright = new Slider { Minimum = -100, Maximum = 100, Value = 0 };
+        _contrast = new Slider { Minimum = -100, Maximum = 100, Value = 0 };
+        _sat = new Slider { Minimum = -100, Maximum = 100, Value = 0 };
+        _warm = new Slider { Minimum = -100, Maximum = 100, Value = 0 };
+        _bright.ValueChanged += _ => ApplyAdjust();
+        _contrast.ValueChanged += _ => ApplyAdjust();
+        _sat.ValueChanged += _ => ApplyAdjust();
+        _warm.ValueChanged += _ => ApplyAdjust();
+
+        var filterGrid = new WrapPanel { ItemSpacing = 5, LineSpacing = 5 };
+        (string Label, Action Act)[] presets =
+        {
+            ("Asli", ResetFilters),
+            ("Grayscale", () => ApplyPreset("Grayscale", PixelFilter.Gray)),
+            ("Sepia", () => ApplyPreset("Sepia", PixelFilter.Sepia)),
+            ("Vintage", () => ApplyPreset("Vintage", PixelFilter.Vintage)),
+            ("Blur", () => ApplyPreset("Blur", PixelFilter.Blur, 4)),
+            ("Tajam", () => ApplyPreset("Tajam", PixelFilter.Sharpen, 120)),
+            ("Lukisan", () => ApplyPreset("Lukisan", PixelFilter.Paint, 4)),
+            ("Sketsa", () => ApplyPreset("Sketsa", PixelFilter.Sketch, 8)),
+            ("Komik", () => ApplyPreset("Komik", PixelFilter.Comic)),
+            ("Emboss", () => ApplyPreset("Emboss", PixelFilter.Emboss)),
+            ("Halftone", () => ApplyPreset("Halftone", PixelFilter.Halftone, 6)),
+            ("Posterize", () => ApplyPreset("Posterize", PixelFilter.Posterize, 5)),
+            ("Pixelate", () => ApplyPreset("Pixelate", PixelFilter.Pixelate, 8)),
+            ("Vignette", () => ApplyPreset("Vignette", PixelFilter.Vignette, 80)),
+            ("Duotone", () => ApplyPreset("Duotone", PixelFilter.Duotone, 0x0E1D17, 0xF2C25B)),
+            ("Invert", () => ApplyPreset("Invert", PixelFilter.Invert)),
+        };
+        foreach (var (lbl, act) in presets)
+            filterGrid.Children.Add(new Button(lbl, _ => act()) { Padding = new Thickness(7, 4), Tag = "fx:" + lbl }.WithClass("subtle"));
+
+        var transformRow = new WrapPanel { ItemSpacing = 5, LineSpacing = 5 };
+        transformRow.Children.Add(new Button("Putar +90", _ => TransformImage(rotCw: true)) { Padding = new Thickness(7, 4) }.WithClass("subtle"));
+        transformRow.Children.Add(new Button("Putar -90", _ => TransformImage(rotCcw: true)) { Padding = new Thickness(7, 4) }.WithClass("subtle"));
+        transformRow.Children.Add(new Button("Balik H", _ => TransformImage(flipH: true)) { Padding = new Thickness(7, 4) }.WithClass("subtle"));
+        transformRow.Children.Add(new Button("Balik V", _ => TransformImage(flipV: true)) { Padding = new Thickness(7, 4) }.WithClass("subtle"));
+
+        var saveRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        saveRow.Children.Add(new Button("Simpan PNG", _ => SaveCurrent("PNG")) { Padding = new Thickness(8, 5) }.WithClass("accent"));
+        saveRow.Children.Add(new Button("Simpan JPG", _ => SaveCurrent("JPG")) { Padding = new Thickness(8, 5) }.WithClass("subtle"));
+        saveRow.Children.Add(new Button("BMP", _ => SaveCurrent("BMP")) { Padding = new Thickness(7, 5) }.WithClass("subtle"));
+
+        var studioStack = new StackPanel { Spacing = 8 };
+        studioStack.Children.Add(new TextBlock("FILTER & EFEK ARTISTIK").WithClass("eyebrow"));
+        studioStack.Children.Add(filterGrid);
+        studioStack.Children.Add(new TextBlock("TRANSFORMASI").WithClass("eyebrow"));
+        studioStack.Children.Add(transformRow);
+        studioStack.Children.Add(new TextBlock("PENYESUAIAN WARNA").WithClass("eyebrow"));
+        studioStack.Children.Add(new TextBlock("Kecerahan").WithClass("faint")); studioStack.Children.Add(_bright);
+        studioStack.Children.Add(new TextBlock("Kontras").WithClass("faint")); studioStack.Children.Add(_contrast);
+        studioStack.Children.Add(new TextBlock("Saturasi").WithClass("faint")); studioStack.Children.Add(_sat);
+        studioStack.Children.Add(new TextBlock("Hangat").WithClass("faint")); studioStack.Children.Add(_warm);
+        studioStack.Children.Add(new TextBlock("EKSPOR GAMBAR INI").WithClass("eyebrow"));
+        studioStack.Children.Add(saveRow);
+
+        _studioPane = new Border
+        {
+            Width = 236,
+            IsVisible = true,
+            Margin = new Thickness(10, 0, 0, 0),
+            Child = new ScrollViewer { Content = studioStack },
+        }.WithClass("card");
+
+        // ---- Top toolbar
+        var bar = new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Margin = new Thickness(0, 0, 0, 8) };
         bar.Children.Add(new Button("<", _ => Step(-1)).WithClass("subtle"));
         bar.Children.Add(new Button(">", _ => Step(1)).WithClass("subtle"));
         bar.Children.Add(new Button("Perkecil", _ => View.ZoomBy(0.8)).WithClass("subtle"));
         bar.Children.Add(new Button("Pas", _ => View.SetZoom(0)).WithClass("subtle"));
         bar.Children.Add(new Button("1:1", _ => View.SetZoom(1)).WithClass("subtle"));
         bar.Children.Add(new Button("Perbesar", _ => View.ZoomBy(1.25)).WithClass("subtle"));
-        bar.Children.Add(new Button(_showText, _ => ToggleSlideShow()).WithClass("accent"));
+        bar.Children.Add(new Button(_showText, _ => ToggleSlideShow()).WithClass("subtle"));
+        bar.Children.Add(new Button("Studio Filter", _ => { _studioPane.IsVisible = !_studioPane.IsVisible; W.InvalidateLayout(); }).WithClass("subtle"));
+        bar.Children.Add(new Button("Konversi Massal", _ => ShowBulkConvertDialog()) { Name = "bulkBtn" }.WithClass("accent"));
 
-        var root = new DockPanel { Margin = new Thickness(16) };
-        root.Children.Add(Kit.Header("Multimedia", "Gambar", IconKind.Sun, 0xC792EA).DockTo(Dock.Top));
+        // ---- Left Folder Browser + Image list
+        var drivesRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 0, 4) };
+        drivesRow.Children.Add(new Button("/disk", _ => BrowseFolder("/disk")) { Padding = new Thickness(6, 3) }.WithClass("subtle"));
+        if (Files.GetInfo("/ram") != null) drivesRow.Children.Add(new Button("/ram", _ => BrowseFolder("/ram")) { Padding = new Thickness(6, 3) }.WithClass("subtle"));
+        drivesRow.Children.Add(new Button("Semua", _ => Scan()) { Padding = new Thickness(6, 3) }.WithClass("subtle"));
+
+        var leftPane = new DockPanel { Width = 192 };
+        leftPane.Children.Add(new TextBlock("BROWSER FOLDER").WithClass("eyebrow").DockTo(Dock.Top));
+        leftPane.Children.Add(drivesRow.DockTo(Dock.Top));
+        leftPane.Children.Add(_folderLabel.WithClass("faint").DockTo(Dock.Top));
+        leftPane.Children.Add(_folders.DockTo(Dock.Top));
+        leftPane.Children.Add(new TextBlock("GAMBAR") { Margin = new Thickness(0, 8, 0, 4) }.WithClass("eyebrow").DockTo(Dock.Top));
+        leftPane.Children.Add(_list);
+
+        var root = new DockPanel { Margin = new Thickness(14) };
+        root.Children.Add(Kit.Header("Multimedia", "Gambar & Studio Efek", IconKind.Sun, 0xC792EA).DockTo(Dock.Top));
         root.Children.Add(bar.DockTo(Dock.Top));
         root.Children.Add(Thumbs.DockTo(Dock.Bottom));
         var body = new DockPanel();
-        body.Children.Add(_list.DockTo(Dock.Left));
-        View.Margin = new Thickness(12, 0, 0, 0);
+        body.Children.Add(leftPane.DockTo(Dock.Left));
+        body.Children.Add(_studioPane.DockTo(Dock.Right));
+        View.Margin = new Thickness(10, 0, 0, 0);
         body.Children.Add(View);
         root.Children.Add(body);
         W.Content = root;
@@ -345,6 +475,144 @@ public sealed class PhotoApp
         Application.Current?.Apply(W);
         if (Paths.Count > 0) Show(0);
         W.UpdateLayout();
+    }
+
+    static string ParentOf(string dir)
+    {
+        int i = dir.TrimEnd('/').LastIndexOf('/');
+        return i <= 0 ? "/disk" : dir.Substring(0, i);
+    }
+
+    void EnsureBasePixels()
+    {
+        if (_basePx != null) return;
+        if (View.CurrentPixels() is var (px, w, h))
+        {
+            _basePx = px; _baseW = w; _baseH = h;
+        }
+    }
+
+    public void ResetFilters()
+    {
+        _activePreset = "Asli";
+        _bright.Value = _contrast.Value = _sat.Value = _warm.Value = 0;
+        _basePx = null;
+        View.SetEditedPixels(null, 0, 0, "");
+    }
+
+    public void ApplyPreset(string name, PixelFilter filter, int p0 = 0, int p1 = 0)
+    {
+        EnsureBasePixels();
+        if (_basePx == null) return;
+        _activePreset = name;
+        var work = (int[])_basePx.Clone();
+        ImageEncoder.ApplyFilter(work, _baseW, _baseH, filter, p0, p1);
+        View.SetEditedPixels(work, _baseW, _baseH, name);
+    }
+
+    void ApplyAdjust()
+    {
+        if (View.Source == null && _basePx == null) return;
+        int br = (int)_bright.Value, co = (int)_contrast.Value, sa = (int)_sat.Value, wa = (int)_warm.Value;
+        if (br == 0 && co == 0 && sa == 0 && wa == 0 && _activePreset == "Asli")
+        {
+            View.SetEditedPixels(null, 0, 0, "");
+            return;
+        }
+        EnsureBasePixels();
+        if (_basePx == null) return;
+        var work = (int[])_basePx.Clone();
+        ImageEncoder.ApplyFilter(work, _baseW, _baseH, PixelFilter.Adjust, br, co, sa, wa);
+        View.SetEditedPixels(work, _baseW, _baseH, "Sesuaikan");
+    }
+
+    public void TransformImage(bool rotCw = false, bool rotCcw = false, bool flipH = false, bool flipV = false)
+    {
+        if (View.CurrentPixels() is not var (px, w, h)) return;
+        int[] outPx = px; int ow = w, oh = h;
+        if (rotCw) (outPx, ow, oh) = ImageEncoder.Rotate90(px, w, h, true);
+        else if (rotCcw) (outPx, ow, oh) = ImageEncoder.Rotate90(px, w, h, false);
+        else if (flipH) outPx = ImageEncoder.Flip(px, w, h, true);
+        else if (flipV) outPx = ImageEncoder.Flip(px, w, h, false);
+        _basePx = (int[])outPx.Clone(); _baseW = ow; _baseH = oh;
+        View.SetEditedPixels(outPx, ow, oh, rotCw ? "Putar 90°" : rotCcw ? "Putar -90°" : flipH ? "Balik H" : "Balik V");
+    }
+
+    public string? SaveCurrent(string format)
+    {
+        if (Current < 0 || Current >= Paths.Count) return null;
+        if (View.CurrentPixels() is not var (px, w, h)) return null;
+        string dir = ActiveFolder.Length > 0 ? ActiveFolder : Files.ScratchDirectory;
+        string stem = Names[Current];
+        int dot = stem.LastIndexOf('.');
+        if (dot > 0) stem = stem.Substring(0, dot);
+        string ext = format.ToUpperInvariant() == "JPG" ? ".JPG" : format.ToUpperInvariant() == "PNG" ? ".PNG" : ".BMP";
+        string suffix = _activePreset == "Asli" ? "_edit" : "_" + _activePreset.ToLowerInvariant().Replace(" ", "");
+        string outPath = dir.TrimEnd('/') + "/" + stem + suffix + ext;
+        var bytes = ImageEncoder.Encode(format, px, w, h);
+        bool ok = Files.WriteAllBytes(outPath, bytes);
+        _notes?.Show(ok ? new Notification("Tersimpan", outPath, NotificationType.Success, 2500)
+                        : new Notification("Gagal menyimpan", outPath, NotificationType.Error));
+        return ok ? outPath : null;
+    }
+
+    /// <summary>Batch convert every picture in `Paths` to `format` (PNG/BMP/JPG),
+    /// optional max edge resize (`maxDim` > 0) and optional filter, writing into `destDir`.</summary>
+    public int BulkConvert(string destDir, string format, int maxDim = 0, PixelFilter? filter = null, int p0 = 0, int p1 = 0)
+    {
+        Files.CreateDirectory(destDir);
+        string ext = format.ToUpperInvariant() == "JPG" ? ".JPG" : format.ToUpperInvariant() == "PNG" ? ".PNG" : ".BMP";
+        int done = 0;
+        for (int i = 0; i < Paths.Count; i++)
+        {
+            var pic = Picture.Load(Paths[i]);
+            if (pic == null) continue;
+            int w = pic.Width, h = pic.Height;
+            int[] px = pic.Pixels(0);
+            if (maxDim > 0 && (w > maxDim || h > maxDim))
+            {
+                var (nw, nh) = pic.FitSize(maxDim, maxDim, allowUp: false);
+                px = Pixels.Scale(px, w, h, 0, 0, w, h, nw, nh);
+                w = nw; h = nh;
+            }
+            if (filter.HasValue) ImageEncoder.ApplyFilter(px, w, h, filter.Value, p0, p1);
+            string stem = Names[i];
+            int dot = stem.LastIndexOf('.');
+            if (dot > 0) stem = stem.Substring(0, dot);
+            var encoded = ImageEncoder.Encode(format, px, w, h);
+            if (Files.WriteAllBytes(destDir.TrimEnd('/') + "/" + stem + ext, encoded)) done++;
+        }
+        return done;
+    }
+
+    void ShowBulkConvertDialog()
+    {
+        var fmtBox = new ComboBox(new[] { "PNG", "JPG", "BMP" }, 0) { Width = 220 };
+        var sizeBox = new ComboBox(new[] { "Ukuran asli", "Maks 1280 px", "Maks 800 px", "Maks 640 px" }, 0) { Width = 220 };
+        var fxBox = new ComboBox(new[] { "Tanpa filter", "Grayscale", "Sepia", "Vintage", "Lukisan", "Sketsa" }, 0) { Width = 220 };
+        var destBox = new TextBox { Text = (ActiveFolder.Length > 0 ? ActiveFolder : Files.ScratchDirectory).TrimEnd('/') + "/KONVERSI", Width = 260 };
+
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(new TextBlock($"Konversi semua {Paths.Count} gambar di folder ini sekaligus.").WithClass("muted"));
+        body.Children.Add(new TextBlock("Format keluaran").WithClass("faint")); body.Children.Add(fmtBox);
+        body.Children.Add(new TextBlock("Ukuran maksimum").WithClass("faint")); body.Children.Add(sizeBox);
+        body.Children.Add(new TextBlock("Filter batch (opsional)").WithClass("faint")); body.Children.Add(fxBox);
+        body.Children.Add(new TextBlock("Folder tujuan").WithClass("faint")); body.Children.Add(destBox);
+
+        Dialog.Show(W, "Konversi Massal", body, "Mulai Konversi", "Batal", ok =>
+        {
+            if (!ok) return;
+            string fmt = fmtBox.SelectedIndex switch { 1 => "JPG", 2 => "BMP", _ => "PNG" };
+            int maxDim = sizeBox.SelectedIndex switch { 1 => 1280, 2 => 800, 3 => 640, _ => 0 };
+            PixelFilter? fx = fxBox.SelectedIndex switch
+            {
+                1 => PixelFilter.Gray, 2 => PixelFilter.Sepia, 3 => PixelFilter.Vintage,
+                4 => PixelFilter.Paint, 5 => PixelFilter.Sketch, _ => null,
+            };
+            int p0 = fx == PixelFilter.Paint ? 4 : fx == PixelFilter.Sketch ? 8 : 0;
+            int n = BulkConvert(destBox.Text.Trim(), fmt, maxDim, fx, p0);
+            _notes?.Show(new Notification("Konversi selesai", $"{n} gambar dikonversi ke {fmt} di {destBox.Text.Trim()}", NotificationType.Success, 3500));
+        });
     }
 
     void Key(KeyEventArgs e)
@@ -369,18 +637,57 @@ public sealed class PhotoApp
 
     public static string NameOf(string path) { int i = path.LastIndexOf('/'); return i >= 0 ? path.Substring(i + 1) : path; }
 
-    /// <summary>The pictures of /disk and the scratch folder.</summary>
+    public void BrowseFolder(string folder)
+    {
+        ActiveFolder = folder;
+        _folderLabel.Text = folder;
+        Paths.Clear(); Names.Clear(); Subfolders.Clear();
+        if (folder.TrimEnd('/').LastIndexOf('/') > 0) Subfolders.Add(".. (naik)");
+        List<Buitenzorg.App.FileEntry> files;
+        try { files = Files.List(folder); } catch (Exception) { files = new(); }
+        foreach (var f in files)
+        {
+            if (f.IsDirectory) Subfolders.Add(f.Name);
+            else if (Picture.IsPictureName(f.Name)) { Paths.Add(f.Path); Names.Add(f.Name); }
+        }
+        _folders.ItemsSource = new List<string>(Subfolders);
+        _list.ItemsSource = new List<string>(Names);
+        Thumbs?.ClearCache();
+        Current = -1;
+        if (Paths.Count > 0) Show(0);
+        else { View.SetSource(null, null); View.Message = "Tidak ada gambar di " + folder; }
+    }
+
     public void Scan()
     {
-        Paths.Clear(); Names.Clear();
+        ActiveFolder = "/disk";
+        _folderLabel.Text = "/disk (semua)";
+        Paths.Clear(); Names.Clear(); Subfolders.Clear();
         var dirs = Files.ScratchDirectory == "/disk" ? new[] { "/disk" } : new[] { "/disk", Files.ScratchDirectory };
         foreach (var dir in dirs)
         {
             List<Buitenzorg.App.FileEntry> files;
             try { files = Files.List(dir); } catch (Exception) { continue; }
             foreach (var f in files)
-                if (!f.IsDirectory && Picture.IsPictureName(f.Name)) { Paths.Add(f.Path); Names.Add(f.Name); }
+            {
+                if (f.IsDirectory && dir == "/disk") Subfolders.Add(f.Name);
+                else if (!f.IsDirectory && Picture.IsPictureName(f.Name)) { Paths.Add(f.Path); Names.Add(f.Name); }
+            }
         }
+        if (_folders != null) _folders.ItemsSource = new List<string>(Subfolders);
+        if (_list != null) _list.ItemsSource = new List<string>(Names);
+    }
+
+    public bool OpenFile(string path)
+    {
+        int slash = path.LastIndexOf('/');
+        if (slash > 0) BrowseFolder(path.Substring(0, slash));
+        int idx = Paths.FindIndex(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        if (idx >= 0) return Show(idx);
+        Paths.Insert(0, path);
+        Names.Insert(0, NameOf(path));
+        _list.ItemsSource = new List<string>(Names);
+        return Show(0);
     }
 
     public bool Show(int i)
@@ -388,6 +695,8 @@ public sealed class PhotoApp
         if (i < 0 || i >= Paths.Count) return false;
         Current = i;
         _list.SelectedIndex = i;
+        _basePx = null; _activePreset = "Asli";
+        _bright.Value = _contrast.Value = _sat.Value = _warm.Value = 0;
         var bytes = Files.ReadAllBytes(Paths[i]);
         var pic = bytes == null ? null : Picture.FromBytes(bytes);
         Exif? info = null;
@@ -411,7 +720,6 @@ public sealed class PhotoApp
         _showText.Text = _slides.IsEnabled ? "Henti" : "Slide show";
     }
 
-    /// <summary>A tiny bottom-up 24-bit BMP, for the decoder test.</summary>
     public static byte[] SampleBmp(int w, int h)
     {
         int stride = (w * 3 + 3) & ~3, size = 54 + stride * h;
@@ -423,9 +731,9 @@ public sealed class PhotoApp
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                int o = 54 + (h - 1 - y) * stride + x * 3; // top row stored last
-                b[o] = (byte)(x * 255 / Math.Max(1, w - 1)); // blue ramps left to right
-                b[o + 2] = (byte)(y == 0 ? 255 : 0);         // the top row is red
+                int o = 54 + (h - 1 - y) * stride + x * 3;
+                b[o] = (byte)(x * 255 / Math.Max(1, w - 1));
+                b[o + 2] = (byte)(y == 0 ? 255 : 0);
             }
         return b;
     }
@@ -444,16 +752,32 @@ public sealed class PhotoApp
         c.That(pic.FitSize(4, 4) == (4, 2), "fit keeps the aspect");
         c.That(Picture.FromBytes(new byte[10]) == null && Picture.Sniff(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10 }) == "PNG", "garbage refused, PNG sniffed");
 
-        // EXIF: a sample block (big-endian TIFF in a JPEG APP1), and orientation
+        // Encoders (PNG, BMP, JPG) & Filters + Bulk Convert
+        var pngBytes = ImageEncoder.EncodePng(px, 8, 4);
+        var jpgBytes = ImageEncoder.EncodeJpeg(px, 8, 4, 85);
+        var bmpBytes = ImageEncoder.EncodeBmp(px, 8, 4);
+        c.That(Picture.Sniff(pngBytes) == "PNG" && Picture.Sniff(jpgBytes) == "JPEG" && Picture.FromBytes(bmpBytes)?.Width == 8,
+            $"encoders: PNG ({pngBytes.Length} B), JPEG ({jpgBytes.Length} B), BMP ({bmpBytes.Length} B)");
+        var fxPx = (int[])px.Clone();
+        ImageEncoder.ApplyFilter(fxPx, 8, 4, PixelFilter.Gray);
+        c.That(((fxPx[0] >> 16) & 255) == (fxPx[0] & 255), "grayscale filter equalizes RGB");
+        var sepPx = (int[])px.Clone();
+        ImageEncoder.ApplyFilter(sepPx, 8, 4, PixelFilter.Sepia);
+        c.That(((sepPx[0] >> 16) & 255) >= (sepPx[0] & 255), "sepia filter warms tone");
+        var blurPx = (int[])px.Clone();
+        ImageEncoder.ApplyFilter(blurPx, 8, 4, PixelFilter.Blur, 2);
+        var (rotPx, rw, rh) = ImageEncoder.Rotate90(px, 8, 4, true);
+        c.That(rw == 4 && rh == 8 && rotPx.Length == 32, "rotate 90 CW -> 4x8");
+
+        // EXIF
         var ex = Exif.FromFile(Exif.SampleJpeg(Exif.Sample("Gravicode", "Kamera Kebun 1", 6, "2026:11:24 07:30:15", 250, 28, 200, -6.5975, 106.7997)));
         c.That(ex != null && ex.Make == "Gravicode" && ex.Model == "Kamera Kebun 1" && ex.Orientation == 6 && ex.Iso == 200 && Math.Abs(ex.FNumber - 2.8) < 0.01
             && Math.Abs(ex.ExposureSeconds - 0.004) < 0.0001 && ex.DateTime == "2026:11:24 07:30:15",
             "EXIF: camera, date, f-number, exposure, ISO, orientation (" + ex?.Tags + " tags)");
         c.That(ex != null && ex.HasGps && Math.Abs(ex.Latitude + 6.5975) < 0.001 && Math.Abs(ex.Longitude - 106.7997) < 0.001
-            && ex.Summary().Contains("f/2,8 1/250 s ISO 200") && ex.Summary().Contains("24-11-2026 07.30"), "EXIF: GPS (south latitude) + summary: " + ex?.Summary());
-        c.That(Exif.FromFile(SampleBmp(2, 2)) == null && Exif.FromFile(new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 }) == null, "no EXIF in a BMP or a bare JPEG");
+            && ex.Summary().Contains("f/2,8 1/250 s ISO 200") && ex.Summary().Contains("24-11-2026 07.30"), "EXIF: GPS + summary");
+        c.That(Exif.FromFile(SampleBmp(2, 2)) == null && Exif.FromFile(new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 }) == null, "no EXIF in BMP/bare JPEG");
         {
-            // 3x2 picture with distinct pixels, turned 90 clockwise -> 2x3
             var src = new int[] { 1, 2, 3, 4, 5, 6 };
             var dst = new int[6];
             Orient.Apply(dst, src, 3, 2, 6);
@@ -462,14 +786,19 @@ public sealed class PhotoApp
             bool r180 = dst[0] == 6 && dst[5] == 1;
             Orient.Apply(dst, src, 3, 2, 8);
             bool ccw = dst[0] == 3 && dst[1] == 6 && dst[4] == 1 && dst[5] == 4;
-            c.That(cw && r180 && ccw, "orientation: turned 90 / 180 / 270 (native " + Orient.NativeUsed + ")");
+            c.That(cw && r180 && ccw, "orientation: turned 90 / 180 / 270");
             var view = new PhotoView();
-            var rinfo = new Exif { Orientation = 6 };
-            view.SetSource(Picture.FromBytes(SampleBmp(8, 4)), rinfo);
-            c.That(view.LW == 4 && view.LH == 8 && view.Orientation == 6, "EXIF orientation 6: an 8x4 photo is shown 4x8");
+            view.SetSource(Picture.FromBytes(SampleBmp(8, 4)), new Exif { Orientation = 6 });
+            c.That(view.LW == 4 && view.LH == 8 && view.Orientation == 6, "EXIF orientation 6: 8x4 -> 4x8");
         }
 
-        // every non-BMP picture on the media must decode (on the device: the host's PNG/JPEG/GIF decoders)
+        // Bulk convert & folder browser test in scratch
+        string scratch = Files.ScratchDirectory;
+        string bulkSrc = scratch + "/UJIGBR";
+        string bulkDst = scratch + "/UJIOUT";
+        Files.CreateDirectory(bulkSrc);
+        Files.WriteAllBytes(bulkSrc + "/A.BMP", SampleBmp(16, 8));
+        Files.WriteAllBytes(bulkSrc + "/B.BMP", SampleBmp(12, 12));
         var app = new PhotoApp(headless: true);
         int other = 0, ok = 0, animated = 0;
         for (int i = 0; i < app.Paths.Count; i++)
@@ -480,7 +809,18 @@ public sealed class PhotoApp
             if (p != null && p.Width > 0) ok++;
             if (p != null && p.FrameCount > 1) animated++;
         }
-        c.That(ok == other, "PNG/JPEG/GIF on the media decoded: " + ok + " of " + other + (animated > 0 ? " (" + animated + " animated)" : ""));
+        c.That(ok == other, "PNG/JPEG/GIF on media decoded: " + ok + " of " + other + (animated > 0 ? " (" + animated + " animated)" : ""));
+
+        // Browse folder, apply filter, bulk convert to PNG & JPG
+        var bapp = new PhotoApp(headless: true);
+        bapp.BrowseFolder(bulkSrc);
+        c.That(bapp.Paths.Count == 2, "folder browser found 2 BMPs in " + bulkSrc);
+        bapp.ApplyPreset("Sepia", PixelFilter.Sepia);
+        c.That(bapp.View.HasEditedBuffer && bapp.View.ActiveFilterName == "Sepia", "filter studio applied Sepia");
+        int conv = bapp.BulkConvert(bulkDst, "PNG", 8, PixelFilter.Gray);
+        c.That(conv == 2 && Files.GetInfo(bulkDst + "/A.PNG") != null && Files.GetInfo(bulkDst + "/B.PNG") != null, "bulk convert created 2 PNGs");
+        foreach (var rm in new[] { bulkSrc + "/A.BMP", bulkSrc + "/B.BMP", bulkSrc, bulkDst + "/A.PNG", bulkDst + "/B.PNG", bulkDst }) Files.Delete(rm);
+
         if (app.Paths.Count > 0)
         {
             c.That(app.View.Source != null, "first picture shown: " + app.Names[0]);
@@ -488,7 +828,7 @@ public sealed class PhotoApp
             int fitW = app.View.ShownW;
             app.View.SetZoom(4);
             app.W.RenderFrame();
-            c.That(app.View.Zoom == 4 && app.View.ShownW >= fitW, "400% zoom (" + fitW + " -> " + app.View.ShownW + " px wide)");
+            c.That(app.View.Zoom == 4 && app.View.ShownW >= fitW, "400% zoom");
             double cx = app.View.CenterX;
             app.View.PanBy(-30, 0);
             c.That(app.View.CenterX <= cx, "pan");
@@ -501,13 +841,8 @@ public sealed class PhotoApp
                 int r = app.View.Renders;
                 app.View.NextFrame();
                 app.W.RenderFrame();
-                c.That(app.View.Frame == 1 && app.View.Renders == r + 1, "GIF animation: frame 2 of " + app.View.Source.FrameCount);
+                c.That(app.View.Frame == 1 && app.View.Renders == r + 1, "GIF animation");
             }
-        }
-        else c.That(app.View.Message.Length > 0, "no pictures: " + app.View.Message);
-        // thumbnails: one is made per frame; every picture gets one; a click on the strip opens it
-        if (app.Paths.Count > 0)
-        {
             for (int k = 0; k < app.Paths.Count + 1; k++) app.W.RenderFrame();
             int made = 0;
             for (int k = 0; k < app.Paths.Count; k++) if (app.Thumbs.Thumb(app.Paths[k]) != null) made++;
@@ -516,8 +851,9 @@ public sealed class PhotoApp
             int tx = app.Thumbs.Bounds.X + 6 + last * (ThumbStrip.TW + ThumbStrip.Gap) - app.Thumbs.Scroll + 10;
             int hit = app.Thumbs.IndexAt(tx);
             if (hit >= 0) app.Show(hit);
-            c.That(once && made == app.Paths.Count && hit == last && app.Current == last, "thumbnails: " + made + " made, the strip opens picture " + (hit + 1));
+            c.That(once && made == app.Paths.Count && hit == last && app.Current == last, "thumbnails: " + made + " made");
         }
+        else c.That(app.View.Message.Length > 0, "no pictures: " + app.View.Message);
         app.ToggleSlideShow();
         c.That(app.SlideShow, "slide show on");
         app.ToggleSlideShow();
@@ -539,6 +875,7 @@ public static class Program
             return c.Ok ? 0 : 1;
         }
         var p = new PhotoApp(headless: false);
+        if (args.Length > 0 && !args[0].StartsWith("--")) p.OpenFile(args[0]);
         app.Run(p.W);
         return 0;
     }

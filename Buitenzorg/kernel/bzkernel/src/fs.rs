@@ -36,6 +36,10 @@ pub trait FileSystem: Send {
     fn label(&self) -> Option<String> {
         None
     }
+    /// The volume's first sector on the device it was opened on.
+    fn first_sector(&self) -> u64 {
+        0
+    }
     fn list(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<Vec<DirEntry>, &'static str>;
     fn stat(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<DirEntry, &'static str>;
     /// Up to `len` bytes from byte `offset` (fewer at the end, none past it).
@@ -108,6 +112,9 @@ impl FileSystem for FatVolume {
     }
     fn journal_capacity(&self) -> Option<usize> {
         FatVolume::journal_capacity(self)
+    }
+    fn first_sector(&self) -> u64 {
+        FatVolume::partition_start(self)
     }
     fn list(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<Vec<DirEntry>, &'static str> {
         FatVolume::list(self, dev, path)
@@ -361,6 +368,13 @@ fn logical_partitions(dev: &mut dyn BlockDevice, base: u64, total: u64, out: &mu
     }
 }
 
+/// The logical partitions in the extended partition at `base`.
+pub fn logical(dev: &mut dyn BlockDevice, base: u64, total: u64) -> Vec<Partition> {
+    let mut out = Vec::new();
+    logical_partitions(dev, base, total, &mut out);
+    out
+}
+
 pub fn partitions(dev: &mut dyn BlockDevice) -> Vec<Partition> {
     let mut out = Vec::new();
     // an ISO 9660 image (a hybrid one has an MBR too) is one volume
@@ -483,10 +497,13 @@ pub fn probe(dev: &mut dyn BlockDevice) -> Result<Box<dyn FileSystem>, &'static 
     probe_at(dev, 0)
 }
 
+/// A whole disk that several mounts share.
+pub type Disk = Arc<Mutex<Box<dyn BlockDevice>>>;
+
 /// A window of a shared disk: sectors `start .. start + sectors` seen as a
 /// device of its own, so each partition can be a separate mount.
 pub struct Slice {
-    pub disk: Arc<Mutex<Box<dyn BlockDevice>>>,
+    pub disk: Disk,
     pub start: u64,
     pub sectors: u64,
     pub label: String,
@@ -496,6 +513,12 @@ pub struct Slice {
 impl BlockDevice for Slice {
     fn partition_guid(&self) -> Option<[u8; 16]> {
         self.guid
+    }
+    fn first_sector(&self) -> u64 {
+        self.start
+    }
+    fn in_memory(&self) -> bool {
+        self.disk.lock().in_memory()
     }
     fn name(&self) -> String {
         self.label.clone()
@@ -541,14 +564,19 @@ impl BlockDevice for Slice {
 /// Every filesystem on `dev` as (slice device, filesystem): one per
 /// recognised partition -- of APFS, one per volume that shares it -- or the
 /// whole device when it has no table.
-pub fn split(dev: Box<dyn BlockDevice>) -> Vec<(Box<dyn BlockDevice>, Box<dyn FileSystem>)> {
-    let name = dev.name();
-    let total = dev.sector_count();
-    let disk = Arc::new(Mutex::new(dev));
+/// `except` = the first sector of a partition to leave out.
+pub fn split(disk: &Disk, except: Option<u64>) -> Vec<(Box<dyn BlockDevice>, Box<dyn FileSystem>)> {
+    let (name, total) = {
+        let d = disk.lock();
+        (d.name(), d.sector_count())
+    };
     let parts = partitions(disk.lock().as_mut());
     let parts = if parts.is_empty() { vec![Partition { start: 0, sectors: total, guid: None }] } else { parts };
     let mut out = Vec::new();
     for (i, p) in parts.iter().enumerate() {
+        if except == Some(p.start) {
+            continue;
+        }
         let slice = || -> Box<dyn BlockDevice> {
             Box::new(Slice {
                 disk: disk.clone(),
@@ -775,7 +803,7 @@ fn check_mac_images() -> Result<(), &'static str> {
             }
             "APFS2.SPI" => {
                 // one partition, three volumes, one of them encrypted
-                let volumes = split(Box::new(disk));
+                let volumes = split(&Arc::new(Mutex::new(Box::new(disk) as Box<dyn BlockDevice>)), None);
                 let names: Vec<String> = volumes.iter().filter_map(|(_, fs)| fs.label()).collect();
                 if names != ["BZDUA", "BZKEDUA"] {
                     crate::println!("[fs] APFS2 has the volumes {:?}", names);

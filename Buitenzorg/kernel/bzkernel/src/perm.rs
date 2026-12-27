@@ -250,7 +250,7 @@ pub const SECRETS: [&str; 15] = [
 /// Folders of `/disk` that are never a package's: crash reports, containers.
 const SECRET_DIRS: [&str; 2] = ["CRASH", "WADAH"];
 /// Runtime folders every program may read (and no package may change).
-const RUNTIME_DIRS: [&str; 7] = ["FONTS", "ROSLYN", "DOTNET", "AVALONIA", "ICONS", "THEMES", "SHELLS"];
+const RUNTIME_DIRS: [&str; 8] = ["FONTS", "ROSLYN", "DOTNET", "AVALONIA", "ICONS", "THEMES", "SHELLS", "PERAMBAN"];
 const RUNTIME_EXT: [&str; 5] = ["DLL", "PDB", "ELF", "TTF", "OTF"];
 const RUNTIME_FILES: [&str; 4] = ["ASMMAP.TXT", "ICONS.BIN", "BZDISK.ID", "AIPROV.CFG"];
 /// Pictures, music, video: `gallery`.

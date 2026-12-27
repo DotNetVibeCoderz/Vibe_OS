@@ -2,7 +2,7 @@
 
 An app travels as one file: open it on a Buitenzorg device and it is installed.
 The same kind of file carries every sort of app -- .NET, JavaScript, TypeScript,
-Python, C, Zig, Rust, a web page, a theme, a wallpaper -- and one file serves all
+Python, C, Zig, Rust, Blood, a web page, a theme, a wallpaper -- and one file serves all
 three processors (x86-64, ARM64, RISC-V).
 
 ```text
@@ -34,6 +34,7 @@ What the packer does with a project depends on what is in it:
 | JavaScript, TypeScript, Python, `.csx` | the scripts and data files | every processor |
 | `.csproj` (`dotnet publish`) | the program, its libraries, its data files | every processor |
 | C, Zig, Rust | one program per processor, all built at once ([C](c-programs.md), [Zig](zig.md), [Rust](rust.md)) | every processor (`--arch x86_64` for fewer) |
+| Blood | one program per supported processor ([Blood](blood.md)) | x86-64, ARM64 |
 | native C# (bflat template) | one x86-64 program | x86-64 |
 | `web` (HTML) | the page and its files | every processor |
 | a folder `package/` | exactly those files, at the same places under `/disk` | what is in it |
@@ -56,7 +57,7 @@ What the packer does with a project depends on what is in it:
 * The **package name** is the last part of the `id` (`com.example.my-app` ->
   `my-app`; a-z 0-9 -, up to 23 characters; `--name` overrides it).
 * `type`: `desktop`, `game`, `widget`, `web`; `console` programs open in Konsol.
-* `language`: `csharp`, `js`, `ts`, `python`, `c`, `zig`, `rust`.
+* `language`: `csharp`, `js`, `ts`, `python`, `c`, `zig`, `rust`, `blood`.
 * `entry`: the file that starts, when the packer should not look for it
   (`main.js`, `main.py`, `index.html`, ...).
 * `icon.png` beside the manifest (square, at most 1024 px) is the app's picture

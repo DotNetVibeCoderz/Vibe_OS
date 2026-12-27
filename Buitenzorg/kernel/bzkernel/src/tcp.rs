@@ -24,7 +24,10 @@ pub const IPPROTO_TCP: u8 = 6;
 const MSS: usize = 1460;
 /// 1500 - 40 (IPv6) - 20 (TCP).
 const MSS6: usize = 1440;
-const RCV_WINDOW: usize = 32 * 1024;
+/// Announced with window scaling; without it (an old peer) at most 64 KiB.
+const RCV_WINDOW: usize = 192 * 1024;
+/// Our window is announced in units of 8 bytes.
+const RCV_SHIFT: u8 = 3;
 const RTO_NS: u64 = 400_000_000;
 const MAX_RETRIES: u32 = 8;
 
@@ -89,6 +92,13 @@ struct Conn {
     peer_window: usize,
     rcv_nxt: u32,
     rx: VecDeque<u8>,
+    /// Data that arrived before what is missing in front of it, by sequence
+    /// number, and its length in all; with FIN's place when that came early.
+    early: Vec<(u32, Vec<u8>)>,
+    early_len: usize,
+    early_fin: Option<u32>,
+    /// Both sides scale their windows: the peer's shift.
+    scaled: Option<u8>,
     /// We owe a FIN (close requested, sent after the pending data).
     fin_queued: bool,
     fin_sent: bool,
@@ -178,7 +188,9 @@ fn checksum(src: &Addr, dst: &Addr, seg: &[u8]) -> u16 {
 
 fn segment(c: &Conn, seq: u32, flags: u8, data: &[u8]) -> Out {
     let syn = flags & SYN != 0;
-    let hlen = if syn { 24 } else { 20 };
+    // window scaling is offered with SYN, and taken up in the answer
+    let scale = syn && (flags & ACK == 0 || c.scaled.is_some());
+    let hlen = if scale { 28 } else if syn { 24 } else { 20 };
     let mut s = Vec::with_capacity(hlen + data.len());
     s.extend_from_slice(&c.local_port.to_be_bytes());
     s.extend_from_slice(&c.remote_port.to_be_bytes());
@@ -186,12 +198,16 @@ fn segment(c: &Conn, seq: u32, flags: u8, data: &[u8]) -> Out {
     s.extend_from_slice(&(if flags & ACK != 0 { c.rcv_nxt } else { 0 }).to_be_bytes());
     s.push(((hlen / 4) as u8) << 4);
     s.push(flags);
-    let window = RCV_WINDOW.saturating_sub(c.rx.len()).min(0xFFFF) as u16;
+    let room = RCV_WINDOW.saturating_sub(c.rx.len());
+    let window = if c.scaled.is_some() && !syn { room >> RCV_SHIFT } else { room }.min(0xFFFF) as u16;
     s.extend_from_slice(&window.to_be_bytes());
     s.extend_from_slice(&[0, 0, 0, 0]); // checksum, urgent pointer
     if syn {
         s.extend_from_slice(&[2, 4]); // MSS option
         s.extend_from_slice(&(c.local_ip.mss() as u16).to_be_bytes());
+    }
+    if scale {
+        s.extend_from_slice(&[1, 3, 3, RCV_SHIFT]); // no-op, window scale
     }
     s.extend_from_slice(data);
     let cs = checksum(&c.local_ip, &c.remote_ip, &s);
@@ -249,6 +265,10 @@ impl Tcp {
             peer_window: local_ip.mss(),
             rcv_nxt: 0,
             rx: VecDeque::new(),
+            early: Vec::new(),
+            early_len: 0,
+            early_fin: None,
+            scaled: None,
             fin_queued: false,
             fin_sent: false,
             peer_fin: false,
@@ -259,6 +279,64 @@ impl Tcp {
             released: false,
         }
     }
+}
+
+/// The window scale option of a SYN segment with a header of `doff` bytes.
+fn scale_of(seg: &[u8], doff: usize) -> Option<u8> {
+    let mut at = 20;
+    while at < doff {
+        match seg[at] {
+            0 => break,
+            1 => at += 1,
+            kind => {
+                let len = *seg.get(at + 1)? as usize;
+                if len < 2 || at + len > doff {
+                    break;
+                }
+                if kind == 3 && len == 3 {
+                    return Some(seg[at + 2].min(14));
+                }
+                at += len;
+            }
+        }
+    }
+    None
+}
+
+/// Take data that starts at `seq` (at or before the next byte we wait for),
+/// as much as there is room for. Returns whether all of it was taken.
+fn take(c: &mut Conn, seq: u32, data: &[u8]) -> bool {
+    let old = c.rcv_nxt.wrapping_sub(seq) as usize;
+    if old >= data.len() {
+        return true;
+    }
+    let new = &data[old..];
+    let n = new.len().min(RCV_WINDOW.saturating_sub(c.rx.len()));
+    c.rx.extend(&new[..n]);
+    c.rcv_nxt = c.rcv_nxt.wrapping_add(n as u32);
+    n == new.len()
+}
+
+/// Keep data that came too early, so that only what is missing has to be
+/// sent again.
+fn keep(c: &mut Conn, seq: u32, data: &[u8]) {
+    let ahead = seq.wrapping_sub(c.rcv_nxt) as usize;
+    if data.is_empty() || ahead + data.len() > RCV_WINDOW || c.early_len + data.len() > RCV_WINDOW {
+        return;
+    }
+    let base = c.rcv_nxt;
+    let i = c.early.partition_point(|e| e.0.wrapping_sub(base) < ahead as u32);
+    if let Some(e) = c.early.get_mut(i) {
+        if e.0 == seq {
+            if data.len() > e.1.len() {
+                c.early_len += data.len() - e.1.len();
+                e.1 = data.to_vec();
+            }
+            return;
+        }
+    }
+    c.early.insert(i, (seq, data.to_vec()));
+    c.early_len += data.len();
 }
 
 /// Send what the window allows: pending data, then a queued FIN.
@@ -337,6 +415,7 @@ fn input_locked(t: &mut Tcp, src: Addr, dst: Addr, seg: &[u8]) -> Vec<Out> {
             let mut c = t.new_conn(dst, dport, src, sport, State::SynReceived);
             c.rcv_nxt = seq.wrapping_add(1);
             c.peer_window = window.max(1);
+            c.scaled = scale_of(seg, doff);
             c.listener = Some(dport);
             let syn_ack = segment(&c, c.snd_nxt, SYN | ACK, &[]);
             c.snd_nxt = c.snd_nxt.wrapping_add(1);
@@ -349,12 +428,22 @@ fn input_locked(t: &mut Tcp, src: Addr, dst: Addr, seg: &[u8]) -> Vec<Out> {
     };
     let c = &mut t.conns[i];
     if flags & RST != 0 {
-        c.state = State::Closed;
+        // believed only where the next data would be (or as the answer to SYN)
+        let ours = if c.state == State::SynSent { flags & ACK != 0 && ack == c.snd_nxt } else { (seq.wrapping_sub(c.rcv_nxt) as usize) < RCV_WINDOW };
+        if ours {
+            c.state = State::Closed;
+        }
         return out;
     }
-    c.peer_window = window;
+    c.peer_window = match c.scaled {
+        Some(s) if flags & SYN == 0 => window << s,
+        _ => window,
+    };
 
     if c.state == State::SynSent {
+        if flags & SYN != 0 && flags & ACK != 0 && ack == c.snd_nxt {
+            c.scaled = scale_of(seg, doff);
+        }
         if flags & SYN != 0 && flags & ACK != 0 && ack == c.snd_nxt {
             c.rcv_nxt = seq.wrapping_add(1);
             c.snd_una = ack;
@@ -388,15 +477,22 @@ fn input_locked(t: &mut Tcp, src: Addr, dst: Addr, seg: &[u8]) -> Vec<Out> {
         return out; // still waiting for the handshake's ACK
     }
 
-    // data, in order only
+    // data: what continues the stream is taken, what came early is kept
     let mut need_ack = false;
     if !data.is_empty() || flags & FIN != 0 {
-        if seq == c.rcv_nxt {
-            let room = RCV_WINDOW.saturating_sub(c.rx.len());
-            let take = data.len().min(room);
-            c.rx.extend(&data[..take]);
-            c.rcv_nxt = c.rcv_nxt.wrapping_add(take as u32);
-            if flags & FIN != 0 && take == data.len() && !c.peer_fin {
+        let end = seq.wrapping_add(data.len() as u32);
+        if flags & FIN != 0 && !c.peer_fin {
+            c.early_fin = Some(end);
+        }
+        if seq_le(seq, c.rcv_nxt) {
+            let mut going = take(c, seq, data);
+            while going && !c.early.is_empty() && seq_le(c.early[0].0, c.rcv_nxt) {
+                let (at, d) = c.early.remove(0);
+                c.early_len -= d.len();
+                going = take(c, at, &d);
+            }
+            if c.early_fin == Some(c.rcv_nxt) {
+                c.early_fin = None;
                 c.peer_fin = true;
                 c.rcv_nxt = c.rcv_nxt.wrapping_add(1);
                 c.state = match c.state {
@@ -406,8 +502,10 @@ fn input_locked(t: &mut Tcp, src: Addr, dst: Addr, seg: &[u8]) -> Vec<Out> {
                     s => s,
                 };
             }
+        } else {
+            keep(c, seq, data);
         }
-        need_ack = true; // ack in-order data, re-ack a gap
+        need_ack = true; // for a gap the same number again: the peer resends what is missing
     }
     let before = out.len();
     push(c, &mut out);
@@ -560,7 +658,8 @@ pub fn recv(id: u64, max: usize) -> Vec<u8> {
     let (data, out) = {
         let mut t = TCP.lock();
         let Some(c) = t.conn(id) else { return Vec::new() };
-        let was_full = c.rx.len() >= RCV_WINDOW / 2;
+        // what the peer may believe the window to be: small enough to stop it
+        let was_full = c.rx.len() >= RCV_WINDOW / 2 || (c.scaled.is_none() && c.rx.len() + 0xFFFF > RCV_WINDOW);
         let n = c.rx.len().min(max);
         let data: Vec<u8> = c.rx.drain(..n).collect();
         // a window that reopens is announced (the peer may be waiting on it)
@@ -613,9 +712,54 @@ pub fn connections() -> usize {
     TCP.lock().conns.iter().filter(|c| c.state != State::Closed).count()
 }
 
+/// Segments that arrive in the wrong order, twice, overlapping, or with a
+/// window scale option, on a table of its own.
+fn order_test() -> Result<(), &'static str> {
+    let mut t = Tcp { conns: Vec::new(), listeners: Vec::new(), next_id: 1, iss: 1, ephemeral: 49152 };
+    let (us, peer) = (Addr::V4([10, 0, 0, 1]), Addr::V4([10, 0, 0, 2]));
+    // the other side, which writes the segments we receive
+    let mut other = t.new_conn(peer, 80, us, 5000, State::Established);
+    other.scaled = Some(RCV_SHIFT);
+    let c = t.new_conn(us, 5000, peer, 80, State::SynSent);
+    let (id, ours) = (c.id, c.snd_nxt);
+    t.conns.push(c);
+    t.conns[0].snd_nxt = ours.wrapping_add(1);
+    other.rcv_nxt = ours.wrapping_add(1);
+    let start = 0xFFFF_FC00u32; // the numbers wrap on the way
+    let syn = segment(&other, start.wrapping_sub(1), SYN | ACK, &[]);
+    input_locked(&mut t, peer, us, &syn.2);
+    let data: Vec<u8> = (0..6000u32).map(|i| (i * 7 + i / 251) as u8).collect();
+    let mut give = |t: &mut Tcp, from: usize, to: usize, flags: u8| -> Option<u32> {
+        let s = segment(&other, start.wrapping_add(from as u32), ACK | flags, &data[from..to]);
+        let out = input_locked(t, peer, us, &s.2);
+        out.first().map(|o| u32::from_be_bytes([o.2[8], o.2[9], o.2[10], o.2[11]]).wrapping_sub(start))
+    };
+    if t.conns[0].state != State::Established || t.conns[0].scaled != Some(RCV_SHIFT) {
+        return Err("window scale not taken up");
+    }
+    let acks = [
+        give(&mut t, 0, 1000, 0),
+        give(&mut t, 3000, 4000, 0),
+        give(&mut t, 2000, 3000, 0),
+        give(&mut t, 5000, 6000, FIN),
+        give(&mut t, 3000, 4000, 0), // again
+        give(&mut t, 500, 2000, 0),  // closes the first gap, overlapping
+        give(&mut t, 4000, 5000, 0), // and the second one
+    ];
+    if acks != [Some(1000), Some(1000), Some(1000), Some(1000), Some(1000), Some(4000), Some(6001)] {
+        return Err("wrong acknowledgements for segments out of order");
+    }
+    let c = t.conn(id).ok_or("lost")?;
+    if c.rx.iter().ne(data.iter()) || c.early_len != 0 || !c.peer_fin || c.state != State::CloseWait {
+        return Err("data out of order put together wrongly");
+    }
+    Ok(())
+}
+
 /// Loopback check (`TCP OK`): listen, connect to our own address, exchange
 /// 64 KiB each way (many segments, the window), close both sides.
 pub fn self_test() -> Result<alloc::string::String, &'static str> {
+    order_test()?;
     let ip = crate::net::local_ip().ok_or("no network")?;
     loopback_test(7071, 65536, &|| connect(ip, 7071), &crate::net::fmt_ip(ip))
 }

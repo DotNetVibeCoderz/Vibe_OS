@@ -109,6 +109,21 @@ public sealed partial class Window : Control
             if (a.Last != sc) { a.Last = sc; a.Apply(sc); }
     }
 
+    /// <summary>All of the screen without title, taskbar or frame, or back again.
+    /// False when the desktop refuses (and off the device).</summary>
+    public bool SetFullscreen(bool on)
+    {
+        if (_id == 0) return false;
+        long r;
+        try { r = Native.WinCtl((long)_id << 8, on ? 1 : 0); } catch (Exception) { return false; }
+        if (r <= 0 || r > 0xFFFFFFFFL) return false;
+        IsFullscreen = on;
+        Resize((int)(r & 0xFFFF), (int)(r >> 16));
+        return true;
+    }
+
+    public bool IsFullscreen { get; private set; }
+
     // ---- adaptive layouts (Sulur S8)
 
     /// <summary>Width classes: Compact (a phone upright, a watch: &lt; 600 px), Medium
@@ -586,6 +601,7 @@ public sealed partial class Window : Control
                 _tipOwner = null;
                 break;
         }
+        SyncCursor();
     }
 
     Control? _otherCaptured;

@@ -648,7 +648,7 @@ Port **ARM64**, lalu **RISC-V** (memanfaatkan HAL yang sudah disiapkan) · optim
 - [x] Template: **Utilities** — *`bz new utilities-csharp` (proses + akhiri, info sistem, pemakaian disk per folder; 2026-11-26)*
 - [x] Template: **Console System App**
 - [x] Template: **Calculator** — *Studio `ts-ui-kalkulator`, `csx-ui-penghitung`*
-- [x] Template: **Notes (Web App)** — *`bz new notes-web`: HTML + JS di Peramban, CRUD catatan di `localStorage` yang kini persisten per situs (`/disk/APPDATA/MWEB/STORE`); backend C# tidak diperlukan (2026-11-26)*
+- [x] Template: **Notes (Web App)** — *`bz new notes-web`: HTML + JS di Peramban, CRUD catatan di `localStorage` yang kini persisten per situs (sejak 2026-12-26 paket `pages` berjalan di jendela sendiri lewat Peramban native, `docs/browser.md`); backend C# tidak diperlukan (2026-11-26)*
 - [x] Template: **Widget** — *`sdk/templates/widget-csharp`*
 - [~] **Port CoreCLR/JIT (fitur C# lengkap)** — *fitur C# lengkap lewat RustCLR, dengan JIT di ketiga arsitektur ✓ 2026-12-23*
 - [x] Desktop app pihak ketiga jalan (window syscall ABI: WIN_CREATE/CMD/PRESENT + KEY_READ) — *milestone v0.8*

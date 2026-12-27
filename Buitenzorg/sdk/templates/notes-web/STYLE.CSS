@@ -1,9 +1,30 @@
-body { background: #10241a; color: #e8f5ec; margin: 16px; }
-h1 { color: #7cc4a4; font-size: 28px; }
-h2 { color: #f2b544; font-size: 18px; margin: 0; }
-.lead { color: #c4dccd; }
-.faint { color: #8fae9b; }
-.card { background: #173021; border: 1px solid #2f5a42; padding: 12px; margin: 12px 0; }
-.note { background: #142a1d; border: 1px solid #2f5a42; padding: 10px; margin: 8px 0; }
-a { color: #9be07a; }
-code { color: #f2b544; }
+/* The colours of Kebun, the desktop's theme: light, and dark when the browser is. */
+:root {
+  --ground: #f3f8f4; --card: #ffffff; --field: #ffffff; --line: #cfe0d5; --ink: #14281d; --soft: #587163;
+  --leaf: #1f7a52; --on-leaf: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #10211a; --card: #183026; --field: #12271d; --line: #2c4c3d; --ink: #e8f5ec; --soft: #a9c2b4;
+    --leaf: #7cc4a4; --on-leaf: #0c1c14;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 28px; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+header { display: flex; gap: 24px; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+h1 { margin: 0; font-size: 26px; }
+input, textarea { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+input:focus, textarea:focus { border-color: var(--leaf); }
+#search { width: 260px; }
+#editor { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.row { display: flex; gap: 10px; align-items: center; }
+#state { color: var(--soft); font-size: 14px; margin-left: auto; }
+button { font: inherit; font-weight: 600; padding: 8px 16px; border: 1px solid var(--leaf); border-radius: 8px; background: var(--leaf); color: var(--on-leaf); cursor: pointer; }
+button.quiet { background: transparent; color: var(--leaf); }
+button.link { border: 0; padding: 0; background: none; color: var(--leaf); font-size: 14px; }
+main { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+article { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 4px 18px 18px 18px; padding: 16px 18px; }
+article h2 { margin: 0 0 6px; font-size: 17px; }
+article p { margin: 0 0 14px; white-space: pre-wrap; }
+article footer { display: flex; gap: 14px; align-items: baseline; margin-top: auto; }
+time { flex: 1; color: var(--soft); font-size: 13px; }

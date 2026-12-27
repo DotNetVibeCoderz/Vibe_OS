@@ -50,7 +50,12 @@ public partial class NewProjectDialog : Window
         {
             AppKind.Managed => "Dibangun dengan `dotnet build` (.NET SDK 10) terhadap pustaka di repo Buitenzorg. Bisa diuji di PC dengan --selftest.",
             AppKind.Native => $"Dibangun dengan bflat --stdlib:zero untuk {_settings.NativeArch}. Tanpa GC: ikuti aturan zerolib (lihat README proyek).",
-            AppKind.Compiled => "Dibangun dengan " + (t.Language == "Rust" ? "cargo (rustup)" : "zig 0.13 (scripts/fetch-doom mengunduhnya)") + ". Buat paket membangunnya untuk x86-64, ARM64, dan RISC-V sekaligus.",
+            AppKind.Compiled => t.Language switch
+            {
+                "Rust" => "Dibangun dengan cargo (rustup). Buat paket membangunnya untuk x86-64, ARM64, dan RISC-V sekaligus.",
+                "Blood" => "Dibangun dengan blood 0.0.24 (scripts/fetch-blood) + userland/posix (zig 0.13). Buat paket membangunnya untuk x86-64 dan ARM64 sekaligus.",
+                _ => "Dibangun dengan zig 0.13 (scripts/fetch-doom mengunduhnya). Buat paket membangunnya untuk x86-64, ARM64, dan RISC-V sekaligus.",
+            },
             _ => "Tidak perlu dibangun: Bangun hanya memeriksa sintaks yang didukung interpreter kernel lalu menyalin skrip.",
         };
         if (t.Kind is AppKind.Managed or AppKind.Compiled && string.IsNullOrWhiteSpace(_settings.BuitenzorgRoot))

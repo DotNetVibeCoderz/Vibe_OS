@@ -269,8 +269,11 @@ public static class SyscallNumbers
     /// <summary>Terminals: a0 = operation (<see cref="TtyOp"/>) | terminal &lt;&lt; 8 (0 = the program's own).</summary>
     public const ulong TtyOp = 86;
 
+    /// <summary>The calling thread's thread pointer (thread-local storage): a0 = its new value.</summary>
+    public const ulong ThreadTls = 87;
+
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 87;
+    public const ulong Count = 88;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.ScreenOp"/> (mirrors <c>bz_abi::screen_op</c>).</summary>
@@ -337,6 +340,28 @@ public static class WinCtl
     public const ulong Buttons = 11;
     /// <summary>More events: bits <see cref="WinEvents"/>.</summary>
     public const ulong Events = 12;
+    /// <summary>The pointer's shape over the client area (<see cref="CursorShape"/>).</summary>
+    public const ulong Cursor = 13;
+    /// <summary>Another title (NUL-terminated UTF-8, at most 255 bytes).</summary>
+    public const ulong Title = 14;
+}
+
+/// <summary>Shapes of the pointer (mirrors <c>bz_abi::cursor</c>).</summary>
+public static class CursorShape
+{
+    public const ulong Arrow = 0;
+    public const ulong Hand = 1;
+    public const ulong Text = 2;
+    public const ulong SizeWe = 3;
+    public const ulong SizeNs = 4;
+    public const ulong SizeNwse = 5;
+    public const ulong SizeNesw = 6;
+    public const ulong Move = 7;
+    public const ulong Wait = 8;
+    public const ulong Cross = 9;
+    public const ulong No = 10;
+    public const ulong None = 11;
+    public const ulong Count = 12;
 }
 
 /// <summary>Events asked for with <see cref="WinCtl.Events"/> (mirrors <c>bz_abi::win_events</c>).</summary>

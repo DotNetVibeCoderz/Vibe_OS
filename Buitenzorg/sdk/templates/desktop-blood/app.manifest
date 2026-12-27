@@ -1,0 +1,9 @@
+{
+  "id": "com.example.desktop-blood",
+  "name": "desktop-blood",
+  "type": "desktop",
+  "language": "blood",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Program jendela dalam bahasa Blood"
+}

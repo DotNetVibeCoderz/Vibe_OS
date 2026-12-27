@@ -138,6 +138,19 @@ fn save() {
     let _ = crate::vfs::write(FILE, s.as_bytes());
 }
 
+/// `USERS.CFG` for a new system whose one account, an administrator, is this
+/// (the installer writes it).
+pub fn file_for(name: &str, password: &str, avatar: &str) -> Result<String, &'static str> {
+    if !valid_name(name) {
+        return Err("nama pengguna: 1-16 huruf kecil, angka, '_', '-', '.', diawali huruf");
+    }
+    if !valid_password(password) {
+        return Err("kata sandi: 4-64 karakter");
+    }
+    let u = make(name, password, true, if avatar.is_empty() { DEFAULT_AVATAR } else { avatar });
+    Ok(alloc::format!("{}:1:{}:{}:{}\r\n", u.name, hex(&u.salt), hex(&u.hash), u.avatar))
+}
+
 /// Does `password` belong to `name`?
 pub fn verify(name: &str, password: &str) -> bool {
     let Some(u) = USERS.lock().iter().find(|u| u.name == name).cloned() else {

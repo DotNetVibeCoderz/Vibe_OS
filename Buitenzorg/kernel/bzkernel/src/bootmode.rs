@@ -29,10 +29,13 @@ static FW_CFG_MMIO: AtomicU64 = AtomicU64::new(0);
 
 /// A boot override `bz.NAME=value`: from the boot arguments (Device Tree
 /// `/chosen/bootargs`: QEMU `-append`, a Pi's cmdline.txt, an Android boot
-/// image's cmdline), else from QEMU's fw_cfg file `opt/buitenzorg/NAME`.
+/// image's cmdline; `cmdline:` in limine.conf), else from QEMU's fw_cfg file `opt/buitenzorg/NAME`.
 pub fn arg(name: &str) -> Option<String> {
     let key = alloc::format!("bz.{}=", name);
-    let from_args = BOOTARGS.lock().split_whitespace().find_map(|a| a.strip_prefix(key.as_str()).map(String::from));
+    let find = |args: &str| args.split_whitespace().find_map(|a| a.strip_prefix(key.as_str()).map(String::from));
+    // a guard of BOOTARGS must be gone before the next step
+    let from_args = find(crate::boot::info().cmdline);
+    let from_args = from_args.or_else(|| find(BOOTARGS.lock().as_str()));
     from_args.or_else(|| {
         let mut buf = [0u8; 64];
         let n = fw_cfg_read(&alloc::format!("opt/buitenzorg/{}", name), &mut buf)?;
@@ -73,6 +76,7 @@ pub fn detect(fdt: Option<&crate::dtb::Fdt>) -> bool {
     let on = {
         let _ = fdt;
         crate::arch::x86::fwcfg::file_first_byte(FW_CFG_FILE).is_some_and(|b| b != b'0')
+            || crate::boot::info().cmdline.split_whitespace().any(|a| a == BOOTARG)
     };
     #[cfg(not(target_arch = "x86_64"))]
     let mut on = false;

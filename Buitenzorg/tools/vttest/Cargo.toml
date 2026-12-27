@@ -10,6 +10,7 @@ unicode-width = { version = "0.2", default-features = false }
 ttf-parser = { version = "0.25", default-features = false, features = ["opentype-layout", "variable-fonts", "std"] }
 ab_glyph_rasterizer = "0.1"
 png = "0.17"
+bz-abi = { path = "../../kernel/abi" }
 
 [profile.dev]
 # overflow checks stay on: the random input wants them

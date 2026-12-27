@@ -17,6 +17,11 @@
 //!   and/or mirrored as an EXIF orientation (1..8) says; `dst` is sh x sw for
 //!   5..8, else sw x sh (the image viewer)
 //!
+//! - `PixScale(int[] dst, dw, dh, int[] src, sw, sh, sx, sy, srw, srh)`: the
+//!   source rectangle smoothly scaled to all of `dst`; `PixMix(int[] dst, w, h,
+//!   int[] a, aw, ax, ay, int[] b, bw, bx, by, t)`: a cross-fade, t of 256;
+//!   `PixFilter(int[] px, w, h, kind, p0, p1, p2, p3)` (`pixwork.rs`)
+//!
 //! All clip to the destination. Each returns 0, or -1 for bad arguments.
 
 use alloc::vec::Vec;
@@ -146,8 +151,52 @@ fn pix_orient(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
     ret(ok)
 }
 
+fn pix_scale(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let src = ints(i, a, 3);
+    let g = |k| int(a, k);
+    if (1..=5).any(|k| k != 3 && g(k) <= 0) {
+        return ret(false);
+    }
+    let (dw, dh, sw, sh) = (g(1) as usize, g(2) as usize, g(4) as usize, g(5) as usize);
+    let mut done = false;
+    let _ = with_dst(i, a, |d| done = crate::pixwork::scale(d, dw, dh, &src, sw, sh, g(6), g(7), g(8), g(9)));
+    ret(done)
+}
+
+fn pix_mix(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let (pa, pb) = (ints(i, a, 3), ints(i, a, 7));
+    let g = |k| int(a, k);
+    if [1, 2, 4, 8].iter().any(|&k| g(k) <= 0) || [5, 6, 9, 10].iter().any(|&k| g(k) < 0) {
+        return ret(false);
+    }
+    use crate::pixwork::From;
+    let from_a = From { px: &pa, w: g(4) as usize, x: g(5) as usize, y: g(6) as usize };
+    let from_b = From { px: &pb, w: g(8) as usize, x: g(9) as usize, y: g(10) as usize };
+    let mut done = false;
+    let _ = with_dst(i, a, |d| done = crate::pixwork::mix(d, g(1) as usize, g(2) as usize, from_a, from_b, g(11) as i32));
+    ret(done)
+}
+
+fn pix_filter(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let g = |k| int(a, k);
+    if g(1) <= 0 || g(2) <= 0 {
+        return ret(false);
+    }
+    let mut done = false;
+    let _ = with_dst(i, a, |d| done = crate::pixwork::filter(d, g(1) as usize, g(2) as usize, g(3), [g(4) as i32, g(5) as i32, g(6) as i32, g(7) as i32]));
+    ret(done)
+}
+
 pub fn register(interp: &mut Interpreter) {
-    let natives: [(&str, rustclr_core::interp::NativeFn); 4] = [("PixFill", pix_fill), ("PixBlit", pix_blit), ("PixTiles", pix_tiles), ("PixOrient", pix_orient)];
+    let natives: [(&str, rustclr_core::interp::NativeFn); 7] = [
+        ("PixFill", pix_fill),
+        ("PixBlit", pix_blit),
+        ("PixTiles", pix_tiles),
+        ("PixOrient", pix_orient),
+        ("PixScale", pix_scale),
+        ("PixMix", pix_mix),
+        ("PixFilter", pix_filter),
+    ];
     for (name, f) in natives {
         interp.register_native(alloc::format!("pinvoke:buitenzorg!{}", name), f);
     }

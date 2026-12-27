@@ -82,7 +82,7 @@ impl BlockDevice for InitrdDisk {
     }
 
     fn name(&self) -> String {
-        String::from("initrd (boot image ramdisk)")
+        String::from("memory (disk image from the loader)")
     }
 
     fn sector_count(&self) -> u64 {

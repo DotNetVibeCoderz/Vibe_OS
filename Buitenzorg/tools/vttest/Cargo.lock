@@ -21,6 +21,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bef38d45163c2f1dde094a7dfd33ccf595c92905c8f8f4fdc18d06fb1037718a"
 
 [[package]]
+name = "bz-abi"
+version = "0.1.0"
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -126,6 +130,7 @@ name = "vttest"
 version = "0.1.0"
 dependencies = [
  "ab_glyph_rasterizer",
+ "bz-abi",
  "png",
  "ttf-parser",
  "unicode-normalization",

@@ -25,8 +25,13 @@
 
 use alloc::{format, string::String, vec::Vec};
 
-/// Where Limine reads its menu on the UEFI image (`/disk` is that partition).
-pub const CONFIG: &str = "/disk/EFI/BOOT/limine.conf";
+/// Where Limine reads its menu: beside the EFI program on the UEFI image, and
+/// for BIOS and UEFI alike on a system the installer made.
+const CONFIGS: [&str; 2] = ["/disk/EFI/BOOT/limine.conf", "/disk/boot/limine.conf"];
+
+fn config() -> &'static str {
+    CONFIGS.into_iter().find(|c| crate::vfs::stat(c).is_ok()).unwrap_or(CONFIGS[0])
+}
 const BEGIN: &str = "# --- bz boot: other systems (`boot apply` writes this block) ---";
 const END: &str = "# --- end bz boot ---";
 
@@ -40,6 +45,9 @@ pub struct Os {
     pub guid: String,
     /// The loader inside that partition, from its root ("/EFI/...").
     pub path: String,
+    /// A BIOS system instead: the id of its MBR disk and the partition whose
+    /// boot sector starts it (0 = the disk's own).
+    pub mbr: Option<(u32, u32)>,
 }
 
 /// The EFI name suffix of this architecture (`bootx64.efi`, `grubaa64.efi`).
@@ -80,8 +88,45 @@ pub fn guid_text(g: &[u8; 16]) -> String {
     )
 }
 
+/// What a BIOS starts: Windows and whatever else begins at the boot sector
+/// of an MBR disk. On `own`, the disk Buitenzorg's boot sector is on, only a
+/// partition's boot sector is left to go by.
+fn scan_bios(own: &str) -> Vec<Os> {
+    let mut out = Vec::new();
+    for d in crate::disks::list() {
+        if d.table != crate::partition::Kind::Mbr || d.removable {
+            continue;
+        }
+        let Some(whole) = crate::vfs::disks().into_iter().find(|w| w.name == d.name) else { continue };
+        let mut sector = [0u8; crate::driver::SECTOR_SIZE];
+        if whole.dev.lock().read_sector(0, &mut sector).is_err() {
+            continue;
+        }
+        let id = u32::from_le_bytes([sector[440], sector[441], sector[442], sector[443]]);
+        let windows = d.parts.iter().find(|p| !p.mount.is_empty() && crate::vfs::stat(&format!("{}/bootmgr", p.mount)).is_ok());
+        let named = d.parts.iter().map(|p| p.os.as_str()).find(|o| !o.is_empty() && *o != "Buitenzorg OS" && *o != "Boot Windows");
+        let (name, number) = match (windows, d.name == own) {
+            (Some(p), true) if p.slot <= 4 => ("Windows", p.slot),
+            (_, true) => continue,
+            (Some(_), false) => ("Windows", 0),
+            // its boot sector is somebody's program
+            (None, false) if sector[..16] != [0; 16] && named.is_some() => (named.unwrap_or_default(), 0),
+            _ => continue,
+        };
+        if id != 0 {
+            out.push(Os { name: format!("{} (BIOS)", name), mount: format!("/{}", d.name), guid: String::new(), path: String::new(), mbr: Some((id, number)) });
+        }
+    }
+    out
+}
+
 /// Every other system on the mounted partitions of other disks.
 pub fn scan() -> Vec<Os> {
+    scan_beside("disk")
+}
+
+/// The same for a Buitenzorg on the disk called `own`.
+pub fn scan_beside(own: &str) -> Vec<Os> {
     let mut out: Vec<Os> = Vec::new();
     for m in crate::vfs::mounts() {
         if m == "/disk" || m == "/ram" {
@@ -96,14 +141,15 @@ pub fn scan() -> Vec<Os> {
         let mut found = false;
         for (name, paths) in LOADERS {
             if let Some(p) = paths.iter().map(|p| p.replace("{a}", arch())).find(|p| exists(p)) {
-                out.push(Os { name: String::from(*name), mount: m.clone(), guid: guid_text(&guid), path: format!("/{}", p) });
+                out.push(Os { name: String::from(*name), mount: m.clone(), guid: guid_text(&guid), path: format!("/{}", p), mbr: None });
                 found = true;
             }
         }
         if !found && exists(&fallback()) {
-            out.push(Os { name: format!("EFI ({})", m.trim_start_matches('/')), mount: m.clone(), guid: guid_text(&guid), path: format!("/{}", fallback()) });
+            out.push(Os { name: format!("EFI ({})", m.trim_start_matches('/')), mount: m.clone(), guid: guid_text(&guid), path: format!("/{}", fallback()), mbr: None });
         }
     }
+    out.extend(scan_bios(own));
     // the same name twice (two Windows disks): say where each one is
     let names: Vec<String> = out.iter().map(|o| o.name.clone()).collect();
     for o in out.iter_mut() {
@@ -172,6 +218,10 @@ pub fn render(conf: &str, systems: &[Os]) -> String {
         s.push_str(BEGIN);
         s.push('\n');
         for o in systems {
+            if let Some((id, part)) = o.mbr {
+                s.push_str(&format!("/{}\n    comment: {}\n    protocol: bios\n    mbr_id: {:08x}\n    partition: {}\n", o.name, o.mount, id, part));
+                continue;
+            }
             s.push_str(&format!("/{}\n    comment: {} ({})\n    protocol: efi\n    path: guid({}):{}\n", o.name, o.path, o.mount, o.guid, o.path));
         }
         s.push_str(END);
@@ -187,14 +237,14 @@ pub fn render(conf: &str, systems: &[Os]) -> String {
 }
 
 fn read_config() -> Result<String, String> {
-    let bytes = crate::vfs::read(CONFIG).map_err(|_| {
+    let bytes = crate::vfs::read(config()).map_err(|_| {
         String::from("boot: tidak ada menu Limine (/disk/EFI/BOOT/limine.conf) -- boot manager hanya ada di image UEFI Limine (buitenzorg-limine-uefi.img)")
     })?;
     String::from_utf8(bytes).map_err(|_| String::from("boot: limine.conf bukan UTF-8"))
 }
 
 fn write_config(text: &str) -> Result<(), String> {
-    crate::vfs::write(CONFIG, text.as_bytes()).map_err(|e| format!("boot: menulis {} gagal: {}", CONFIG, e))
+    crate::vfs::write(config(), text.as_bytes()).map_err(|e| format!("boot: menulis {} gagal: {}", config(), e))
 }
 
 /// Shell `boot [list|scan|apply|clear|timeout N|default N|NAME]`.
@@ -206,7 +256,10 @@ pub fn command(args: &[&str]) -> Vec<String> {
                 if found.is_empty() {
                     return Ok(alloc::vec![String::from("tidak ada sistem lain (dicari di partisi GPT disk lain: Windows, Ubuntu, Debian, Fedora, openSUSE, Mint, systemd-boot, GRUB, rEFInd, EFI/BOOT)")]);
                 }
-                let mut v: Vec<String> = found.iter().map(|o| format!("{:<26} {}{}  guid {}", o.name, o.mount, o.path, o.guid)).collect();
+                let mut v: Vec<String> = found.iter().map(|o| match o.mbr {
+                    Some((id, part)) => format!("{:<26} {} partisi {}  id {:08x}", o.name, o.mount, part, id),
+                    None => format!("{:<26} {}{}  guid {}", o.name, o.mount, o.path, o.guid),
+                }).collect();
                 v.push(String::from("'boot apply' menuliskannya ke menu boot"));
                 Ok(v)
             }
@@ -314,6 +367,7 @@ pub fn self_test() -> Result<String, &'static str> {
             mount: String::from("/bmtest"),
             guid: String::from("12345678-9abc-def0-1122-334455667788"),
             path: String::from("/EFI/Microsoft/Boot/bootmgfw.efi"),
+            mbr: None,
         };
         if found != alloc::vec![want.clone()] {
             crate::println!("[bootmgr] scan found {:?}", found);
@@ -332,6 +386,10 @@ pub fn self_test() -> Result<String, &'static str> {
         if !ok {
             crate::println!("[bootmgr] rendered:\n{}", once);
             return Err("bootmgr: the generated Limine menu is wrong");
+        }
+        let old = Os { name: String::from("Windows (BIOS)"), mount: String::from("/hd1"), guid: String::new(), path: String::new(), mbr: Some((0xCAFE_0123, 2)) };
+        if !render(conf, &[old]).contains("/Windows (BIOS)\n    comment: /hd1\n    protocol: bios\n    mbr_id: cafe0123\n    partition: 2\n") {
+            return Err("bootmgr: the entry of a BIOS system is wrong");
         }
         let d = set_global(&once, "default_entry", "2");
         if global(&d, "default_entry").as_deref() != Some("2") || entries(&d).len() != 2 {

@@ -79,7 +79,7 @@ const CATEGORIES: [Category; 7] = [
         leaf: gfx::rgb(0x7F, 0xB3, 0xE0),
         // Interactive managed apps (RustCLR + Buitenzorg.UI, every architecture);
         // the native boot-demo programs stay reachable from the terminal (`run calc`).
-        apps: &[("mnotes", "Catatan"), ("mcalc", "Kalkulator"), ("mfiles", "Berkas"), ("mstudio", "Studio"), ("mweb", "Peramban"), ("masisten", "Asisten AI"), ("mobrol", "Obrolan"), ("mquran", "Al-Qur'an"), ("mgenai", "Galeri GenAI")],
+        apps: &[("mnotes", "Catatan"), ("mcalc", "Kalkulator"), ("mfiles", "Berkas"), ("mstudio", "Studio"), ("peramban", "Peramban"), ("masisten", "Asisten AI"), ("mobrol", "Obrolan"), ("mquran", "Al-Qur'an"), ("mgenai", "Galeri GenAI")],
     },
     Category {
         name: "Multimedia",
@@ -106,8 +106,7 @@ const CATEGORIES: [Category; 7] = [
     Category {
         name: "Utilitas",
         leaf: gfx::rgb(0x7C, 0xC4, 0xA4),
-        // `hellogui` is a managed C# app (/disk/HELLOGUI.DLL, RustCLR).
-        apps: &[("mpasar", "Pasar"), ("mclock", "Jam"), ("mtasks", "Task Manager"), ("mhwlab", "Lab Perangkat"), ("hellogui", "Jam C#"), ("munduh", "Unduhan"), ("mkonsol", "Konsol"), ("mpasang", "Pemasang")],
+        apps: &[("mpasar", "Pasar"), ("mclock", "Jam"), ("mtasks", "Task Manager"), ("mhwlab", "Lab Perangkat"), ("munduh", "Unduhan"), ("mkonsol", "Konsol"), ("mpasang", "Pemasang")],
     },
     Category {
         name: "Pengaturan",
@@ -156,7 +155,7 @@ fn ctx_height(items: usize) -> i32 {
 /// Desktop launcher icons (top-left), as (launch-name, label).
 const DESKTOP: [(&str, &str); 7] = [
     ("mfiles", "Berkas"),
-    ("mweb", "Peramban"),
+    ("peramban", "Peramban"),
     ("mnotes", "Catatan"),
     ("mstudio", "Studio"),
     ("mcalc", "Kalkulator"),
@@ -164,6 +163,23 @@ const DESKTOP: [(&str, &str); 7] = [
     // the folder of managed (RustCLR + Buitenzorg.UI) apps: /disk/MANAGED.DLL
     ("managed", "Managed Apps"),
 ];
+
+/// Live installer desktop icons: prepend "Pasang OS" so users who clicked
+/// "Coba dulu" can start the installer anytime with a double-click.
+const DESKTOP_LIVE: [(&str, &str); 8] = [
+    ("mtanam", "Pasang OS"),
+    ("mfiles", "Berkas"),
+    ("peramban", "Peramban"),
+    ("mnotes", "Catatan"),
+    ("mstudio", "Studio"),
+    ("mcalc", "Kalkulator"),
+    ("mtasks", "Task Manager"),
+    ("managed", "Managed Apps"),
+];
+
+pub(super) fn desktop_icons() -> &'static [(&'static str, &'static str)] {
+    if crate::installer::live() { &DESKTOP_LIVE } else { &DESKTOP }
+}
 
 /// Fallback tile colors when the icon pack is unavailable (no /disk driver on
 /// this boot medium): each app still gets its own color, never a shared glyph.
@@ -174,6 +190,7 @@ fn fallback_color(name: &str) -> Color {
         "editor" => gfx::rgb(0x2F, 0x7B, 0xE8),
         "calc" => gfx::rgb(0x3A, 0x3F, 0x47),
         "mpasang" => gfx::rgb(0x2B, 0x6F, 0x8E),
+        "mtanam" => gfx::rgb(0x2F, 0x8F, 0x62),
         "store" | "mpasar" => gfx::rgb(0x12, 0x9E, 0x6E),
         "imgview" => gfx::rgb(0xC8, 0x34, 0xB4),
         "clock" => gfx::rgb(0x34, 0x2E, 0x8C),
@@ -212,6 +229,8 @@ fn icon_name(name: &str) -> &str {
         "mimage" => "imgview",
         "mpiano" => "piano",
         "mpaint" => "paint",
+        "peramban" => "mweb",
+        "mtanam" => "mpasang",
         n => n.trim_start_matches('@'),
     }
 }
@@ -469,6 +488,8 @@ pub struct Window {
     pub touch: bool,
     /// Text input asked for (WIN_CTL TEXT_INPUT): a `bz_abi::text_input` mode, 0 = none.
     pub text_input: u64,
+    /// The pointer's shape over the client area (WIN_CTL CURSOR).
+    pub cursor: u8,
     /// Fitted to a tablet / phone / kiosk shell; `saved` holds the desktop
     /// geometry to return to.
     pub fitted: bool,
@@ -519,6 +540,7 @@ impl Window {
             close_pending: false,
             touch: false,
             text_input: 0,
+            cursor: 0,
             fitted: false,
             buttons: false,
             kernel_events: false,
@@ -883,7 +905,7 @@ fn cat_apps(i: usize) -> Vec<(&'static str, &'static str)> {
 
 /// Is `name` one of the apps the image came with a place in the menus for?
 pub fn is_built_in(name: &str) -> bool {
-    CATEGORIES.iter().flat_map(|c| c.apps).chain(DESKTOP.iter()).any(|a| a.0 == name)
+    CATEGORIES.iter().flat_map(|c| c.apps).chain(desktop_icons().iter()).any(|a| a.0 == name)
 }
 
 /// The label the Start menu / desktop shows for a launch name ("" if none).
@@ -898,7 +920,7 @@ pub fn app_catalog() -> Vec<(&'static str, &'static str)> {
     for i in 0..CATEGORIES.len() {
         v.extend(cat_apps(i));
     }
-    v.extend(DESKTOP.iter().copied().filter(|a| !app_removed(a.0)));
+    v.extend(desktop_icons().iter().copied().filter(|a| !app_removed(a.0)));
     v.extend(CTX_ITEMS.iter().copied().filter(|a| !app_removed(a.0)));
     v
 }
@@ -1247,6 +1269,22 @@ pub fn win_ctl(a0: u64, a1: u64) -> u64 {
             return syserr::INVAL;
         };
         w.wants = a1;
+        return 0;
+    }
+    if opn == op::CURSOR {
+        if a1 >= bz_abi::cursor::COUNT {
+            return syserr::INVAL;
+        }
+        let mut g = WM.lock();
+        let Some(wm) = g.as_mut() else { return syserr::INVAL };
+        let before = wm.pointer_look();
+        let Some(w) = wm.windows.iter_mut().find(|w| w.id == id && (caller == 0 || w.owner == caller)) else {
+            return syserr::INVAL;
+        };
+        w.cursor = a1 as u8;
+        if wm.pointer_look() != before {
+            POINTER_CHANGED.store(true, core::sync::atomic::Ordering::Relaxed);
+        }
         return 0;
     }
     if opn == op::CLOSE_EVENTS {
@@ -2157,6 +2195,23 @@ pub fn set_title(id: u32, title: &str) {
     }
 }
 
+/// WIN_CTL TITLE: a program names its own window after what it shows. A
+/// widget stays one, and nothing becomes one this way (`widget:` docks a window).
+pub fn rename(id: u32, title: &str) -> u64 {
+    let caller = crate::aspace::current_id();
+    let mut g = WM.lock();
+    let Some(w) = g.as_mut().and_then(|wm| wm.windows.iter_mut().find(|w| w.id == id && (caller == 0 || w.owner == caller))) else {
+        return bz_abi::syserr::INVAL;
+    };
+    let title: String = title.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let title = title.trim();
+    if title.is_empty() || w.title.starts_with("widget:") || title.starts_with("widget:") {
+        return bz_abi::syserr::INVAL;
+    }
+    w.title = String::from(title);
+    0
+}
+
 /// Bring the first window titled `title` to the front.
 pub fn focus_title(title: &str) {
     let mut guard = WM.lock();
@@ -2324,7 +2379,9 @@ pub fn self_test() -> bool {
         w.apply_shell(crate::shellpack::builtins().into_iter().next().expect("kebun"));
         s
     });
-    let ok = corners_self_test() && tiling_self_test() && self_test_desktop();
+    let shapes = crate::pointer::self_test();
+    crate::println!("[wm] pointer shapes: {}", if shapes { "ok" } else { "FAILED" });
+    let ok = shapes && corners_self_test() && tiling_self_test() && self_test_desktop();
     if let (Some(s), Some(w)) = (saved, WM.lock().as_mut()) {
         w.apply_shell(s);
     }
@@ -2437,11 +2494,11 @@ fn self_test_desktop() -> bool {
     let (ux, uy) = rail_center(height, 3);
     handle_mouse(ux, uy, true);
     handle_mouse(ux, uy, false);
-    let card = CATEGORIES[3].apps.iter().position(|a| a.0 == "hellogui").unwrap_or(0);
+    let card = CATEGORIES[3].apps.iter().position(|a| a.0 == "mclock").unwrap_or(0);
     let (c3x, c3y) = card_center(height, card);
     handle_mouse(c3x, c3y, true);
     handle_mouse(c3x, c3y, false);
-    let managed = matches!(take_pending_launch().as_deref(), Some("hellogui"));
+    let managed = matches!(take_pending_launch().as_deref(), Some("mclock"));
     // The tray's network icon opens Jaringan.
     let net = {
         let width = WM.lock().as_ref().map_or(0, |w| w.width);
@@ -2724,6 +2781,7 @@ pub fn create_window(title: &str, x: i32, y: i32, w: i32, h: i32, lines: &[&str]
         close_pending: false,
         touch: false,
         text_input: 0,
+        cursor: 0,
         fitted: false,
         buttons: false,
         kernel_events: false,
@@ -2868,6 +2926,7 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
             close_pending: false,
             touch: false,
             text_input: 0,
+            cursor: 0,
             fitted: false,
             buttons: false,
             kernel_events: false,
@@ -2914,6 +2973,7 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
         close_pending: false,
         touch: false,
         text_input: 0,
+        cursor: 0,
         fitted: false,
         buttons: false,
         kernel_events: false,
@@ -4327,6 +4387,35 @@ impl Wm {
         self.active = now;
     }
 
+    /// How the pointer looks where it is now: the shape its window asked for,
+    /// or that of an edge that can be dragged; the scale in the low byte.
+    fn pointer_look(&self) -> i32 {
+        use bz_abi::cursor as c;
+        let edge = |e: u8| match e {
+            0 => c::ARROW,
+            e if e == LEFT || e == RIGHT => c::SIZE_WE,
+            e if e == TOP || e == BOTTOM => c::SIZE_NS,
+            e if e == LEFT | TOP || e == RIGHT | BOTTOM => c::SIZE_NWSE,
+            _ => c::SIZE_NESW,
+        };
+        let (cx, cy) = self.cursor;
+        let shape = if let Drag::Resize { edges, .. } = self.drag {
+            edge(edges)
+        } else if let Some(w) = self.capture.and_then(|id| self.windows.iter().find(|w| w.id == id)) {
+            w.cursor as u64
+        } else if self.layout() != Layout::Desktop || self.start_open || self.confirm.is_some() || self.ctx_menu.is_some() || self.on_chrome(cx, cy) {
+            c::ARROW
+        } else if let Some(w) = self.window_at(cx, cy).map(|i| &self.windows[i]) {
+            match w.edges_at(cx, cy) {
+                0 if w.client_point(cx, cy).is_some() => w.cursor as u64,
+                e => edge(e),
+            }
+        } else {
+            c::ARROW
+        };
+        self.cursor_scale | (shape as i32) << 8
+    }
+
     /// Index of the top-most window on the current workspace at (x, y).
     fn window_at(&self, x: i32, y: i32) -> Option<usize> {
         self.windows.iter().rposition(|w| {
@@ -4608,12 +4697,13 @@ impl Wm {
             return true;
         }
         // Desktop icons: double-click launches (two clicks within ~0.6 s).
-        for i in 0..DESKTOP.len() {
+        let icons = desktop_icons();
+        for i in 0..icons.len() {
             let (ix, iy) = icon_rect(i);
             if cx >= ix && cx < ix + ICON_W && cy >= iy && cy < iy + ICON_H {
                 let now = crate::interrupts::ticks();
                 if self.last_icon.0 == i && now.saturating_sub(self.last_icon.1) < 11 {
-                    self.pending = Some(String::from(DESKTOP[i].0));
+                    self.pending = Some(String::from(icons[i].0));
                     self.last_icon = (usize::MAX, 0);
                 } else {
                     self.last_icon = (i, now);
@@ -5013,13 +5103,14 @@ impl Wm {
         if self.has_taskbar() {
             let _z = crate::profile::Guard::new("compose:icons");
             let (mx, my) = self.cursor;
-            let hot = (0..DESKTOP.len()).position(|i| {
+            let icons = desktop_icons();
+            let hot = (0..icons.len()).position(|i| {
                 let (ix, iy) = icon_rect(i);
                 mx >= ix && mx < ix + ICON_W && my >= iy && my < iy + ICON_H
             });
             let mut key = gfx::mix(theme_key(&th), hot.map_or(u64::MAX, |i| i as u64));
             key = gfx::mix(key, crate::icons::cache_key());
-            let (_, last_y) = icon_rect(DESKTOP.len() - 1);
+            let (_, last_y) = icon_rect(icons.len() - 1);
             cached_layer(&ICON_LAYER, canvas, 0, 0, ICON_W + 40, last_y + ICON_H + 8, key, |c| self.draw_desktop_icons(c, &th));
         }
         self.draw_shell_back(canvas, &th);
@@ -5458,7 +5549,7 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
             global = gfx::mix(global, self.frame);
         }
         let (mx, my) = self.cursor;
-        let hot = (0..DESKTOP.len()).position(|i| {
+        let hot = (0..desktop_icons().len()).position(|i| {
             let (ix, iy) = icon_rect(i);
             mx >= ix && mx < ix + ICON_W && my >= iy && my < iy + ICON_H
         });
@@ -5497,7 +5588,7 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
             icons: hot.map_or(u64::MAX, |i| i as u64),
             taskbar: self.taskbar_key(&th),
             windows,
-            cursor: cursor_rect(self.cursor, self.cursor_scale),
+            cursor: cursor_rect(self.cursor, self.pointer_look()),
         }
     }
 
@@ -5524,13 +5615,12 @@ fn draw_ansi_line(canvas: &mut Canvas, x: i32, y: i32, line: &str, default: Colo
         }
         let th = theme::current();
         let (mx, my) = self.cursor;
-        let hot = (0..DESKTOP.len()).position(|i| {
+        let hot = (0..desktop_icons().len()).position(|i| {
             let (ix, iy) = icon_rect(i);
             mx >= ix && mx < ix + ICON_W && my >= iy && my < iy + ICON_H
         });
         let mut k = gfx::mix(self.taskbar_key(&th), hot.map_or(u64::MAX, |i| i as u64));
         k = gfx::mix(k, self.hover.map_or(u64::MAX, |(id, b)| (id as u64) << 8 | b as u64));
-        k = gfx::mix(k, self.cursor_scale as u64);
         k = gfx::mix(gfx::mix(k, self.rounded as u64), self.animations as u64);
         k = gfx::mix_bytes(k, crate::wallpaper::label().as_bytes());
         // A safety net for changes made without a present: the windows of
@@ -5686,29 +5776,24 @@ fn hide_hw_cursors() {
     *h = HwCursor { key: 0, gpu: false, fb: false, pos: (-1, -1) };
 }
 
-/// The cursor as an ARGB image of `size`^2 (opaque shape, clear elsewhere).
-fn cursor_image(th: &theme::Theme, scale: i32, size: usize) -> Vec<u32> {
+/// The pointer as an ARGB image of `size`^2, and the hot spot inside it.
+fn cursor_image(th: &theme::Theme, look: i32, size: usize) -> (Vec<u32>, (i32, i32)) {
     let mut img = vec![0u32; size * size];
-    for dy in 0..12 {
-        let len = 12 - dy;
-        for dx in 0..len {
-            let edge = dx == 0 || dx == len - 1 || dy == 0;
-            let c = 0xFF00_0000 | if edge { th.win_border } else { th.cursor };
-            for sy in 0..scale {
-                for sx in 0..scale {
-                    let (x, y) = ((dx * scale + sx) as usize, (dy * scale + sy) as usize);
-                    if x < size && y < size {
-                        img[y * size + x] = c;
-                    }
-                }
+    let Some(p) = pointer_picture(look) else { return (img, (0, 0)) };
+    let line = crate::pointer::line_color(th.cursor);
+    for y in 0..(p.h as usize).min(size) {
+        for x in 0..(p.w as usize).min(size) {
+            let (all, fill) = p.px[y * p.w as usize + x];
+            if all != 0 {
+                img[y * size + x] = (all as u32) << 24 | gfx::blend_px(line, th.cursor, fill);
             }
         }
     }
-    img
+    (img, (-p.x, -p.y))
 }
 
 /// Bring the hardware cursors to `cursor` (uploading the image when the
-/// theme or scale changed). Returns (virtio GPU shows it, board fb shows it).
+/// theme, the scale or the shape changed). Returns (virtio GPU shows it, board fb shows it).
 fn sync_hw_cursors(th: &theme::Theme, cursor: (i32, i32), scale: i32) -> (bool, bool) {
     if !HW_CURSOR_ENABLED.load(core::sync::atomic::Ordering::Relaxed) {
         return (false, false);
@@ -5722,11 +5807,18 @@ fn sync_hw_cursors(th: &theme::Theme, cursor: (i32, i32), scale: i32) -> (bool, 
     let key = gfx::mix(gfx::mix(gfx::mix(1, th.cursor as u64), th.win_border as u64), scale as u64);
     if key != h.key {
         h.gpu = crate::virtio::gpu::cursor_capable()
-            && crate::virtio::gpu::set_cursor(&cursor_image(th, scale, crate::virtio::gpu::CURSOR_SIZE), cursor.0, cursor.1);
+            && {
+                let (img, hot) = cursor_image(th, scale, crate::virtio::gpu::CURSOR_SIZE);
+                crate::virtio::gpu::set_cursor(&img, (hot.0.max(0) as u32, hot.1.max(0) as u32), cursor.0, cursor.1)
+            };
         let fs = crate::hwio::fb_cursor_size();
         let was_fb = h.fb;
-        h.fb = fs >= (12 * scale) as usize
-            && crate::hwio::fb_cursor_image(&cursor_image(th, scale, fs))
+        let (ox, oy, pw, ph) = cursor_rect((0, 0), scale);
+        // this plane has no hot spot, and does not go past the screen's
+        // left or top edge: only shapes that start at the pointer itself
+        h.fb = fs >= pw.max(ph) as usize
+            && ox >= -1 && oy >= -1
+            && crate::hwio::fb_cursor_image(&cursor_image(th, scale, fs).0)
             && crate::hwio::fb_cursor_state(true, cursor.0, cursor.1);
         if h.fb && !was_fb {
             crate::println!("[wm] firmware hardware cursor on ({}x{} ARGB plane)", fs, fs);
@@ -5753,7 +5845,7 @@ fn damage(old: &SceneDesc, new: &SceneDesc, width: i32, height: i32) -> Option<V
     let mut rows: Vec<(i32, i32)> = Vec::new();
     let mut add = |r: (i32, i32, i32, i32), margin: i32| rows.push((r.1 - margin, r.1 + r.3 + margin));
     if old.icons != new.icons {
-        let (_, last_y) = icon_rect(DESKTOP.len() - 1);
+        let (_, last_y) = icon_rect(desktop_icons().len() - 1);
         add((0, 0, ICON_W + 40, last_y + ICON_H + 8), 0);
     }
     if old.taskbar != new.taskbar {
@@ -5886,25 +5978,52 @@ fn present_scene(back: &mut [u32], width: usize, height: usize, scene: SceneDesc
 /// Where a frame's pointer is while a window holds it (pointer lock): off screen.
 const HIDDEN_POINTER: (i32, i32) = (-10_000, -10_000);
 
-/// The pointer's bounding box: (x, y, w, h).
-fn cursor_rect(cursor: (i32, i32), scale: i32) -> (i32, i32, i32, i32) {
-    (cursor.0, cursor.1, 12 * scale, 12 * scale)
+/// A pointer's looks: its scale (1..=3) and, above 8 bits, its shape
+/// ([`bz_abi::cursor`]).
+fn look_parts(look: i32) -> (u8, i32) {
+    ((look >> 8) as u8, (look & 0xFF).clamp(1, 3))
 }
 
-fn draw_cursor_at(canvas: &mut Canvas, th: &theme::Theme, cursor: (i32, i32), scale: i32) {
-    {
-        let (cx, cy) = cursor;
-        let s = scale;
-        for dy in 0..12 {
-            let len = 12 - dy;
-            for dx in 0..len {
-                let edge = dx == 0 || dx == len - 1 || dy == 0;
-                let color = if edge { th.win_border } else { th.cursor };
-                // Scale each cursor pixel into an s×s block.
-                canvas.fill_rect(cx + dx * s, cy + dy * s, s, s, color);
+/// The pictures of the shapes used so far (looks, picture).
+static POINTERS: Mutex<Vec<(i32, alloc::sync::Arc<crate::pointer::Picture>)>> = Mutex::new(Vec::new());
+
+fn pointer_picture(look: i32) -> Option<alloc::sync::Arc<crate::pointer::Picture>> {
+    let mut have = POINTERS.lock();
+    if let Some(p) = have.iter().find(|p| p.0 == look) {
+        return Some(p.1.clone());
+    }
+    let (shape, scale) = look_parts(look);
+    let p = alloc::sync::Arc::new(crate::pointer::picture(shape, scale));
+    have.push((look, p.clone()));
+    Some(p)
+}
+
+/// The pointer's bounding box: (x, y, w, h).
+fn cursor_rect(cursor: (i32, i32), look: i32) -> (i32, i32, i32, i32) {
+    let (shape, scale) = look_parts(look);
+    let (x, y, w, h) = crate::pointer::rect(shape, scale);
+    (cursor.0 + x, cursor.1 + y, w, h)
+}
+
+fn draw_cursor_at(canvas: &mut Canvas, th: &theme::Theme, cursor: (i32, i32), look: i32) {
+    let Some(p) = pointer_picture(look) else { return };
+    let line = crate::pointer::line_color(th.cursor);
+    for row in 0..p.h {
+        for col in 0..p.w {
+            let (all, fill) = p.px[(row * p.w + col) as usize];
+            let (x, y) = (cursor.0 + p.x + col, cursor.1 + p.y + row);
+            if all != 0 && x >= 0 && y >= 0 {
+                canvas.blend(x as usize, y as usize, gfx::blend_px(line, th.cursor, fill), all);
             }
         }
     }
+}
+
+/// Set when a program changed the pointer's shape: the next frame is needed
+/// even if nothing else happens.
+static POINTER_CHANGED: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+pub fn pointer_changed() -> bool {
+    POINTER_CHANGED.swap(false, core::sync::atomic::Ordering::Relaxed)
 }
 
 /// Lighten/shift a color by `amount` per channel (per-workspace wallpaper).
@@ -6345,7 +6464,7 @@ fn compose_scene(back: &mut [u32], width: usize, height: usize) -> Option<(Scene
     compose_parallel(&wm, back, width, height);
     COMPOSING.fetch_sub(1, Ordering::Relaxed);
     let pos = if wm.lock_active().is_some() { HIDDEN_POINTER } else { wm.cursor };
-    Some((scene, FramePointer { pos, scale: wm.cursor_scale, key: wm.cursor_key(), order }))
+    Some((scene, FramePointer { pos, scale: wm.pointer_look(), key: wm.cursor_key(), order }))
 }
 
 fn clip_rect(r: (i32, i32, i32, i32), width: usize, height: usize) -> (usize, usize, usize, usize) {
@@ -6382,7 +6501,7 @@ pub fn render_frame_hint(back: &mut Vec<u32>, width: usize, height: usize, point
     }
     let now = {
         let guard = WM.lock();
-        guard.as_ref().map(|wm| (wm.cursor_key(), wm.cursor, wm.cursor_scale))
+        guard.as_ref().map(|wm| (wm.cursor_key(), wm.cursor, wm.pointer_look()))
     };
     if let (true, Some((Some(key), cursor, scale))) = (pointer_only, now) {
         // The screen is held from this check to the end: a program's newer

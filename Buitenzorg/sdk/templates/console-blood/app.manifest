@@ -1,0 +1,9 @@
+{
+  "id": "com.example.console-blood",
+  "name": "console-blood",
+  "type": "console",
+  "language": "blood",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Program konsol dalam bahasa Blood"
+}

@@ -24,18 +24,17 @@ public static class Folder
 {
     public static readonly AppInfo[] Apps =
     {
-        new AppInfo("mcalc", "Kalkulator", "Hitung cepat, dengan riwayat", IconKind.Grid, 0xE9B44C),
+        new AppInfo("mcalc", "Kalkulator", "Standar, ilmiah, programmer, memori & riwayat", IconKind.Grid, 0xE9B44C),
         new AppInfo("m2048", "2048", "Gabungkan ubin sampai berbunga", IconKind.Grid, 0xF0844B),
-        new AppInfo("mnotes", "Catatan", "Tulis dan simpan ke /disk", IconKind.File, 0x7CC4A4),
+        new AppInfo("mnotes", "Catatan", "Markdown, pratinjau, cari & ganti, simpan otomatis", IconKind.File, 0x7CC4A4),
         new AppInfo("mstudio", "Studio", "IDE: proyek, editor kode, jalankan (F5)", IconKind.File, 0x9CC9D9),
-        new AppInfo("mfiles", "Berkas", "Jelajahi media dan program", IconKind.Folder, 0x7FB2D9),
+        new AppInfo("mfiles", "Berkas", "Penjelajah berkas: breadcrumb, kisi, cari & arsip", IconKind.Folder, 0x7FB2D9),
         new AppInfo("mtasks", "Pemantau", "Proses, memori, akhiri tugas", IconKind.Cpu, 0x8FA8E8),
         new AppInfo("mxox", "XOX", "Lawan komputer yang tak terkalahkan", IconKind.Close, 0x62AD7C),
-        new AppInfo("mclock", "Jam", "Jam, stopwatch, timer, kalender", IconKind.Clock, 0xD3E07A),
-        new AppInfo("mimage", "Gambar", "Wallpaper dan foto di /disk", IconKind.Sun, 0xC792EA),
+        new AppInfo("mclock", "Jam", "Analog, digital, jam dunia, stopwatch & timer", IconKind.Clock, 0xD3E07A),
+        new AppInfo("mimage", "Gambar", "Browser folder, filter artistik & konversi massal", IconKind.Sun, 0xC792EA),
         new AppInfo("mpaint", "Paint", "Menggambar dengan mouse", IconKind.Leaf, 0xE3A6C9),
         new AppInfo("mbuah", "Panen Buah 3D", "Tangkap buah yang jatuh, hindari batu", IconKind.Leaf, 0xE0352B),
-        new AppInfo("mweb", "Peramban", "Jelajahi web: HTTP dan HTTPS", IconKind.Search, 0x5FA8D3),
         new AppInfo("mpasar", "Pasar", "Pasang aplikasi, permainan, tema, wallpaper, model AI", IconKind.Leaf, 0x129E6E),
         new AppInfo("mpasang", "Pemasang", "Pasang dan hapus aplikasi dari paket .bzpkg", IconKind.Plus, 0x3E8FB0),
         new AppInfo("munduh", "Unduhan", "Unduh berkas, jeda dan lanjutkan", IconKind.Save, 0x5FA8D3),
@@ -47,18 +46,18 @@ public static class Folder
         new AppInfo("mgpu", "Lab GPU", "Buitenzorg.GPU: command buffer, render + compute pass", IconKind.Cpu, 0xF2C14E),
         new AppInfo("mavalon", "Avalonia", "Aplikasi Avalonia 11 asli (FluentTheme) di RustCLR", IconKind.Grid, 0x8FB8F0),
         new AppInfo("mtaman", "Taman Main", "Mini games, galeri animasi, peliharaan: SkiaSharp / System.Drawing", IconKind.Leaf, 0xB79CE8),
-        new AppInfo("mbaca", "Baca", "Pembaca e-book EPUB dan teks", IconKind.File, 0xD9B77E),
+        new AppInfo("mbaca", "Baca", "Pembaca PDF, EPUB, CBZ, Markdown & teks", IconKind.File, 0xD9B77E),
         new AppInfo("mchip8", "CHIP-8", "Emulator CHIP-8 + dua program orisinal", IconKind.Grid, 0x9BE0B8),
-        new AppInfo("mnes", "NES", "Emulator NES + game homebrew Lebah Kebun", IconKind.Grid, 0xF3C969),
-        new AppInfo("mvideo", "Video", "Putar video AVI (MJPEG + suara)", IconKind.Play, 0x8FB8E8),
-        new AppInfo("mmusik", "Musik", "Putar lagu WAV, volume per aplikasi", IconKind.Play, 0xB99AE8),
+        new AppInfo("mnes", "NES", "Emulator NES + 8 game arcade homebrew bawaan", IconKind.Grid, 0xF3C969),
+        new AppInfo("mvideo", "Video", "Pemutar video VLC-style: playlist, kecepatan, takarir", IconKind.Play, 0x8FB8E8),
+        new AppInfo("mmusik", "Musik", "Pemutar gaya Winamp: visualizer, EQ, daftar putar", IconKind.Play, 0xB99AE8),
         new AppInfo("masisten", "Asisten AI", "Model bahasa lokal + penglihatan komputer", IconKind.Leaf, 0x9BE0B8),
         new AppInfo("mgenai", "Galeri GenAI", "Gambar, obrolan, suara, keputusan: lokal dan API awan", IconKind.Sun, 0xE0A458),
         new AppInfo("mradio", "Radio & Podcast", "Radio internet dan langganan podcast", IconKind.Play, 0xE8A25F),
         new AppInfo("mobrol", "Obrolan", "Chat IRC: kanal, pesan pribadi, TLS", IconKind.Leaf, 0x7CC4A4),
         new AppInfo("mrekam", "Perekam Suara", "Rekam dari mikrofon, simpan WAV", IconKind.Play, 0xE5735F),
-        new AppInfo("mular", "Ular", "Makan buah, tumbuh panjang, jangan menabrak", IconKind.Leaf, 0x5FB85A),
-        new AppInfo("mranjau", "Ranjau", "Buka kebun tanpa menggali ranjau", IconKind.Grid, 0xE0563B),
+        new AppInfo("mular", "Ular", "Animasi halus, 5 level kebun & musuh opsional", IconKind.Leaf, 0x5FB85A),
+        new AppInfo("mranjau", "Ranjau", "Multi-ukuran, tombol smiley & chord minesweeper", IconKind.Grid, 0xE0563B),
         new AppInfo("mbata", "Bata", "Pantulkan biji, runtuhkan tembok bata", IconKind.Grid, 0xE9A64C),
         new AppInfo("mbalok", "Balok", "Susun peti jatuh, panen baris penuh", IconKind.Grid, 0x4FA3E0),
         new AppInfo("mkartu", "Kartu", "Solitaire: pulangkan semua kartu", IconKind.File, 0xC8352B),
@@ -69,7 +68,6 @@ public static class Folder
         new AppInfo("mwaktu", "Tanggal & Waktu", "Atur waktu, zona, bahasa dan format", IconKind.Clock, 0xD3E07A),
         new AppInfo("mjaring", "Jaringan", "Kabel, Wi-Fi, alamat IP, sambung ulang", IconKind.Refresh, 0x8FB8E8),
         new AppInfo("mhwlab", "Lab Perangkat", "Sensor, LED, GPIO, I2C, SPI (Raspberry Pi)", IconKind.Cpu, 0x9BD08F),
-        new AppInfo("hellogui", "Jam Analog", "Demo GUI pertama RustCLR", IconKind.Sun, 0xE3615A),
     };
 
     /// <summary>One tile: glyph, name, one line about it.</summary>
@@ -147,7 +145,7 @@ public static class Folder
         c.That(tiles.ItemCount == Apps.Length, "all " + Apps.Length + " apps shown");
         search.Focus();
         w.SimulateKeys("jam");
-        c.That(tiles.ItemCount == 2, "search 'jam' leaves 2 tiles (" + tiles.ItemCount + ")");
+        c.That(tiles.ItemCount == 1, "search 'jam' leaves 1 tile (" + tiles.ItemCount + ")");
         foreach (var ch in "jam") w.DispatchKey(Keys.Backspace);
         w.UpdateLayout();
         c.That(tiles.ItemCount == Apps.Length, "clearing the search brings all back");

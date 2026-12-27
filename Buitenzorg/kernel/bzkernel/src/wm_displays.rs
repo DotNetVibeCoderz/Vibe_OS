@@ -224,7 +224,7 @@ impl Wm {
         }
         let (cx, cy) = self.cursor;
         if cx >= d.x && cx < d.x + d.w && self.lock_active().is_none() {
-            draw_cursor_at(canvas, &th, (cx - d.x, cy), self.cursor_scale);
+            draw_cursor_at(canvas, &th, (cx - d.x, cy), self.pointer_look());
         }
     }
 

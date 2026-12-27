@@ -1,0 +1,12 @@
+{
+  "id": "com.gravicode.halo-blood",
+  "name": "Halo Blood",
+  "type": "desktop",
+  "language": "blood",
+  "version": "1.0.0",
+  "category": "UTILITAS",
+  "author": "Gravicode Studios",
+  "license": "MIT",
+  "permissions": ["audio"],
+  "description": "Contoh aplikasi resmi bahasa Blood untuk Buitenzorg OS: jendela 2D, pixel blit, dan nada audio."
+}

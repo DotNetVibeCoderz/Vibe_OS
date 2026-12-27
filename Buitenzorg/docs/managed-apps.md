@@ -16,17 +16,21 @@ toolkit, **Buitenzorg.UI**, and the **Managed Apps** folder built with it.
 
 | Launch name | App | What it shows off |
 |---|---|---|
-| `mcalc` | Kalkulator | MVVM bindings, a keypad `Grid`, a history flyout, keyboard input |
+| `mcalc` | Kalkulator | Standard, Scientific (trig/ln/log/powers/factorial/DEG-RAD), and Programmer (`HEX`/`DEC`/`OCT`/`BIN` + bitwise) modes, Memory (`MC`/`MR`/`M+`/`M-`/`MS`), calculation history |
 | `m2048` | 2048 | A custom-drawn control, swipe + arrow input, pop animation, a modal dialog |
-| `mnotes` | Catatan | `Menu` with shortcuts (Ctrl+S/N/B/T), `SplitView`, multi-line `TextBox`, toasts |
-| `mstudio` | Studio | The IDE ([studio.md](studio.md)): a custom `CodeEditor` control, `TabControl` panels, a `Dialog` with a `ComboBox` of 25 templates, `Shell.Run` |
-| `mfiles` | Berkas | `TreeView`, `GridSplitter`, sortable `DataGrid`, `Expander` preview, context menu |
+| `mnotes` | Catatan | macOS Notes-style 2-pane UI, instant search, live Markdown Split & Preview modes, formatting toolbar, collapsible Find & Replace (`Ctrl+F`/`Ctrl+H`), Undo/Redo, autosave |
+| `mstudio` | Studio | The IDE ([studio.md](studio.md)): a custom `CodeEditor` control, `TabControl` panels, a `Dialog` with a `ComboBox` of templates, `Shell.Run` |
+| `mfiles` | Berkas | Explorer-style Quick Access & Media tree, Back/Forward/Up navigation, clickable breadcrumbs, live folder search, Details & Grid views, image thumbnail preview, archive compress/extract |
 | `mgpu` | Lab GPU | `Buitenzorg.GPU` sample: one command buffer per frame with a render pass (lit, textured cube + copies, wireframe ring) and a compute pass (matrix x vector, drawn as bars); names the backends |
-| `mtasks` | Pemantau | Tabs Proses / Kinerja / Detail / Layanan: processes with memory + threads (`ps --raw`), history graphs, services that can be switched on/off (`layanan --raw`), end-task dialog |
+| `mtasks` | Pemantau | Tabs Proses / Kinerja / Detail / Layanan: processes with memory + threads (`ps --raw`), history graphs, services that can be switched on/off (`layanan --raw`, incl. VNC/RDP), end-task dialog |
 | `mxox` | XOX | `RadioButton` groups, a toggle, an alpha-beta opponent |
-| `mclock` | Jam | `TabControl`: analog clock, stopwatch with laps, countdown timer, `Calendar` |
+| `mclock` | Jam | Observatory double-bezel Analog + Digital (12/24h), **Jam Dunia** (12 world cities with live dials), split-lap Stopwatch, preset Timer, and Calendar |
+| `mimage` | Gambar | Folder browser, **16-effect native SIMD Filter Studio** (Grayscale, Sepia, Vintage, Blur, Sharpen, Oil Paint, Sketch, Comic, Emboss, Halftone, Posterize, Pixelate, Vignette, Duotone, Invert), color sliders, PNG/JPG/BMP export & Bulk Convert |
+| `mmusik` | Musik | Winamp-inspired deck with **4 live PCM visualizers** (Spectrum, Oscilloscope, Radial, VU Stereo), 5-band Equalizer with 6 presets, Shuffle/Repeat, queue management, and Mood Playlists |
+| `mvideo` | Video | VLC-inspired media player with collapsible Playlist drawer, ±5s seek, frame-step, speed (`0.5x`–`2.0x`), aspect ratio toggle, SRT subtitles, OSD overlay, and Fullscreen |
+| `mbaca` | Baca | Native **PDF 1.x (incl. FlateDecode)**, EPUB, CBZ, Markdown & TXT reader with 3 paper themes (`Kertas`/`Terang`/`Malam`), Paginated & Continuous scroll modes, font scaling, and in-book search |
+| `mnes` | NES | Native 6502/PPU/APU emulator with **8 original built-in homebrew arcade cartridges**, CRT scanlines toggle, pause/mute/reset, and USB gamepad support |
 | `mgallery` | Galeri Kontrol | Every control of Buitenzorg.UI, plus the light/dark theme switch |
-| `hellogui` | Jam Analog | The first managed GUI demo (Buitenzorg.App, no toolkit) |
 
 | | |
 |---|---|
@@ -119,6 +123,14 @@ event as it happens.
 `TextBox` knows `Ctrl+Z` / `Ctrl+Y`, `Ctrl+X` / `C` / `V` / `A` and the older
 `Shift+Delete`, `Ctrl+Insert`, `Shift+Insert`, a double click for the word, a
 triple click for the line, and a menu on the right button.
+
+### The shape of the pointer
+
+`Cursor` says what the pointer looks like over a control and everything in it that has no shape of
+its own: `new Border { Cursor = PointerCursor.Hand }`. The shapes: `Arrow`, `Hand`, `Text`, `Wait`,
+`Cross`, `Move`, `No`, `SizeWE`, `SizeNS`, `SizeNWSE`, `SizeNESW`, `None`. Text boxes, links
+and splitters have theirs already. The gallery's page *Penunjuk* shows all of them; a program without
+Buitenzorg.UI uses `WIN_CTL CURSOR` ([abi.md](abi.md)).
 
 ### Long lists, templates by type, the right button
 

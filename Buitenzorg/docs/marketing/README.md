@@ -70,6 +70,20 @@ boot; in 33 and 34 the mouse pointer was painted out). Ready-to-paste posts:
 | ![](en/35-sound-devices.png) `35-sound-devices.png` | **Sound, where you want it.** / *Suara, ke mana Anda mau.* | Pengaturan > Suara and the shell's `audio`, while Musik plays. The meters are live. Checked in QEMU with HD Audio and USB audio; the laptop test is still to be done |
 | ![](en/36-more-dotnet.png) `36-more-dotnet.png` | **More .NET inside.** / *Lebih banyak .NET di dalam.* | `panen.cs` (DataTable, LINQ to XML, `dynamic`, System.Text.Json) compiled and run on the device. The picture shows part of the source and its real output |
 
+## 37-40: Blood native, production apps, bootable installer & 8-game NES arcade (2026-12-27)
+
+Same painted botanical + real-screenshot style, in [`en/`](en) and [`id/`](id), with ready-to-paste posts appended to [`en/POSTS.md`](en/POSTS.md) and [`id/POSTING.md`](id/POSTING.md).
+
+| Image | Message (EN / ID) | What backs it up |
+|---|---|---|
+| ![](en/37-blood-benchmark.png) `37-blood-benchmark.png` | **Blood runs native here.** / *Blood jalan native di sini.* | Blood v0.0.24 running natively over `userland/posix` (musl + `epoll`) and the `bz` SDK on x86-64 & ARM64 (24/24 checks, `MILESTONE: BLOOD OK`), measured in full `langbench` on QEMU WHPX: **2.6 MiB** peak memory (lowest of any compiled language), 85.9 ms compute (`fib + sieve + sort`) |
+| ![](en/38-production-apps.png) `38-production-apps.png` | **Built-in apps, ready for work.** / *Aplikasi bawaan, siap untuk kerja.* | Real QEMU screenshots of the upgraded production app suite: Scientific/Programmer Calculator, World Clock, 2-pane Markdown Notes, Explorer Files, 16-filter SIMD Image Studio + Bulk Convert, 4-visualizer Music + EQ, VLC-style Video, and native FlateDecode PDF/EPUB Reader |
+| ![](en/39-bootable-installer.png) `39-bootable-installer.png` | **One ISO. Boot and install.** / *Satu ISO. Boot lalu pasang.* | Hybrid BIOS+UEFI bootable installer ISO (`dist/buitenzorg-installer.iso`, [installer.md](../installer.md)): live boot auto-launch (`bz.live=pasang`), interactive GPT/MBR partitioning & formatting, Windows/Linux multi-boot detection, desktop theme selector, and 10-slide animated feature showcase |
+| ![](en/40-nes-arcade.png) `40-nes-arcade.png` | **Eight games, built from scratch.** / *Delapan game, buatan sendiri.* | Real QEMU screenshot of `Konsol NES & Koleksi Arcade` (`run mnes`) with 8 original 6502 homebrew cartridges built by `scripts/make-nes-rom.py` (`NES: 11 checks, 0 failed`), CRT scanline toggle, plus multi-level smooth Snake and multi-size Smiley Minesweeper |
+| ![](en/41-modern-console.png) `41-modern-console.png` | **A terminal built for today.** / *Konsol modern, penuh warna.* | Real QEMU screenshots (`terminal-konsol.png`, `terminal-spectre.png`) of the multi-tab Konsol & kernel terminal engine ([terminal.md](../terminal.md)): 24-bit color, Sixel graphics, Twemoji color emoji, 16 color schemes + Windows Terminal JSON import, and Spectre.Console / PrettyConsole / RazorConsole running unchanged |
+| ![](en/42-third-party-ecosystem.png) `42-third-party-ecosystem.png` | **Open for third-party apps.** / *Ekosistem app pihak ketiga.* | Official third-party & community app repo [`Buitenzorg-Apps`](https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps): real QEMU screenshots of **Adwam v1.44** (34/34 checks, offline prayer times, Qibla compass, 75k OSM mosques, 406 RTL duas) alongside the cross-platform **Buitenzorg App Browser** (Win/Mac/Linux) |
+| ![](en/43-polyglot-packages.png) `43-polyglot-packages.png` | **One package. Every language.** / *Satu paket. Semua bahasa.* | Real QEMU screenshot of **Pemasang** (`pemasang-pkg.png`) installing a `.bzpkg` archive ([packages.md](../packages.md)): one Ed25519-signed universal installer format supporting **C#, Blood, Rust, Zig, C, JS, TS, Python, and Web** across x86-64, ARM64, and RISC-V via `bz pack`, Studio (`F8`), VS Code, or Magic App Generator |
+
 Suggested one-liners:
 
 - *Buitenzorg OS — a hybrid, AI-native operating system grown like a garden: a Rust kernel underneath, C# and scripts on top.*

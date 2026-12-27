@@ -257,6 +257,7 @@ public sealed class GridSplitter : Control
         Width = 6;
         Focusable = true;
         CornerRadius = 3;
+        Cursor = PointerCursor.SizeWE;
     }
 
     protected internal override void OnPointerPressed(PointerEventArgs e)

@@ -1,0 +1,8 @@
+Package {
+    name: "__IDENT__"
+    version: "0.1.0"
+    entry: "__IDENT__.main"
+    deps: [
+        Dep { name: "bz", source: .Path { path: "bz" }, allow_ffi: true }
+    ]
+}

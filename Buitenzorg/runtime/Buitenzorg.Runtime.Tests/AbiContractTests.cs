@@ -71,6 +71,11 @@ public class AbiContractTests
         Assert.Equal(4ul, FsOp.Truncate);
         Assert.Equal(85ul, SyscallNumbers.FsWriteAt);
         Assert.Equal(86ul, SyscallNumbers.TtyOp);
+        Assert.Equal(87ul, SyscallNumbers.ThreadTls);
+        Assert.Equal(13ul, WinCtl.Cursor);
+        Assert.Equal(14ul, WinCtl.Title);
+        Assert.Equal(12ul, CursorShape.Count);
+        Assert.Equal(6ul, CursorShape.SizeNesw);
         Assert.Equal(6ul, TtyOp.Streams);
         Assert.Equal(16ul, TtyOp.Open);
         Assert.Equal(26ul, TtyOp.Run);
@@ -161,7 +166,7 @@ public class AbiContractTests
         Assert.Equal(1ul, GestureKind.Tap);
         Assert.Equal(8ul, GestureKind.EdgeSwipe);
         Assert.Equal(3ul, GestureKind.DirUp);
-        Assert.Equal(87ul, SyscallNumbers.Count);
+        Assert.Equal(88ul, SyscallNumbers.Count);
         Assert.Equal(2ul, ClipboardOp.Seq);
         Assert.Equal(65536ul, ClipboardOp.MaxBytes);
         Assert.Equal(6ul, TcpOp.Accept);
@@ -179,7 +184,7 @@ public class AbiContractTests
     public void AbiV1IsFrozen()
     {
         Assert.Equal(1ul, Abi.Version);
-        Assert.Equal(87ul, SyscallNumbers.Count);
+        Assert.Equal(88ul, SyscallNumbers.Count);
         Assert.Equal(80, Marshal.SizeOf<DeviceInfo>());
         Assert.Equal(8, (int)Marshal.OffsetOf<DeviceInfo>(nameof(DeviceInfo.Class)));
         Assert.Equal(60, (int)Marshal.OffsetOf<DeviceInfo>(nameof(DeviceInfo.Battery)));

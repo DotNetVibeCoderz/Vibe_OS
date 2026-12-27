@@ -1,0 +1,309 @@
+/// Native Buitenzorg OS SDK for Blood programs: console, CLI arguments,
+/// clocks, windowing, 2D drawing/blitting, keyboard & mouse events, and raw
+/// ABI v1 syscalls. Links against `userland/posix` (`libbz.a`).
+namespace bz
+
+/// Low-level C ABI bridge exported by `userland/posix/src/bz_bridge.c`.
+pub shareable extern service Sys {
+    fn raw_syscall(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 = "bz_abi_syscall"
+    fn debug_write(data: [u8]) -> u64 = "bz_abi_debug_write"
+    fn proc_args(mut buf: [u8]) -> u64 = "bz_abi_proc_args"
+    fn clock_nanos() -> u64 = "bz_abi_clock_nanos"
+    fn sleep_ms(ms: u64) = "bz_abi_sleep_ms"
+    fn yield_now() = "bz_abi_yield"
+    fn exit_raw(code: i32) = "bz_abi_exit"
+    fn is_interactive() -> u64 = "bz_abi_is_interactive"
+    fn cpu_count() -> u64 = "bz_abi_cpu_count"
+    fn tty_read(mut buf: [u8], timeout_ms: u32) -> i64 = "bz_abi_tty_read"
+    fn tty_size() -> u64 = "bz_abi_tty_size"
+    fn fs_stat(path: [u8], mut out_size: u64, mut out_is_dir: u64) -> i64 = "bz_abi_fs_stat"
+    fn fs_read(path: [u8], mut buf: [u8]) -> i64 = "bz_abi_fs_read"
+    fn fs_write(path: [u8], data: [u8]) -> i64 = "bz_abi_fs_write"
+    fn fs_mkdir(path: [u8]) -> i64 = "bz_abi_fs_mkdir"
+    fn fs_remove(path: [u8]) -> i64 = "bz_abi_fs_remove"
+    fn fs_rename(from: [u8], to: [u8]) -> i64 = "bz_abi_fs_rename"
+    fn win_open(title: [u8], w: u32, h: u32) -> u64 = "bz_abi_win_open"
+    fn win_event(id: u64) -> u64 = "bz_abi_win_event"
+    fn key_read() -> u64 = "bz_abi_key_read"
+    fn key_event() -> u64 = "bz_abi_key_event"
+    fn key_state(code: u64) -> u64 = "bz_abi_key_state"
+    fn win_draw(id: u64, op: u64, x: i32, y: i32, w: i32, h: i32, color: u32, second: u32, data: [u8]) -> u64 = "bz_abi_win_draw"
+    fn win_blit(id: u64, x: i32, y: i32, w: i32, h: i32, pixels: [u32]) -> u64 = "bz_abi_win_blit"
+    fn win_present(id: u64) -> u64 = "bz_abi_win_present"
+    fn win_ctl(id: u64, op: u64, a1: u64) -> u64 = "bz_abi_win_ctl"
+    fn audio_tone(freq_hz: u64, duration_ms: u64) -> u64 = "bz_abi_audio_tone"
+    fn audio_set_volume(volume: u64) -> u64 = "bz_abi_audio_set_volume"
+    fn audio_write(samples: [u8], format: u64) -> u64 = "bz_abi_audio_write"
+    fn audio_play_pcm(samples: [u8]) -> u64 = "bz_abi_audio_play_pcm"
+}
+
+/// Errors from Buitenzorg syscalls come back in the top 4096 values of `u64`.
+pub fn is_error(v: u64) -> bool {
+    v >= std.u64.MAX - 4095
+}
+
+/// Raw ABI v1 system call (`nr`, `a0`, `a1`, `a2`).
+pub fn syscall(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 needs { Sys } {
+    Sys.raw_syscall(nr, a0, a1, a2)
+}
+
+// ---- console & terminal ----------------------------------------------------
+
+/// Write UTF-8 text to the Buitenzorg console (`DEBUG_WRITE`).
+pub fn print(s: str) needs { Sys } {
+    if !s.is_empty() {
+        let _ = Sys.debug_write(s)
+    }
+}
+
+/// Write UTF-8 text followed by a newline in a single `DEBUG_WRITE` call.
+pub fn println(s: str) needs { Sys } {
+    let line = "$s\n"
+    let _ = Sys.debug_write(line)
+}
+
+/// Write raw bytes to the Buitenzorg console.
+pub fn write_bytes(data: [u8]) needs { Sys } {
+    if !data.is_empty() {
+        let _ = Sys.debug_write(data)
+    }
+}
+
+@derive(Copy, Eq)
+pub struct TermSize {
+    pub cols: u32
+    pub rows: u32
+}
+
+/// Terminal dimensions in columns and rows, or `.None` without a terminal.
+pub fn terminal_size() -> Option<TermSize> needs { Sys } {
+    let v = Sys.tty_size()
+    if is_error(v) { return .None }
+    .Some(TermSize {
+        cols: (v & 0xFFFF).to_u32(),
+        rows: ((v >> 16) & 0xFFFF).to_u32(),
+    })
+}
+
+/// Read one line from the terminal (without trailing `\r`/`\n`), or `.None` on EOF.
+pub fn read_line() -> Option<str> needs { Sys } {
+    let buf: Vec<u8> = Vec.filled(4096, 0u8)
+    let n = Sys.tty_read(mut buf.items.slice_mut(0, 4096), 0xFFFFFFFFu32)
+    if n <= 0 { return .None }
+    let used = n.to_u64()
+    let end = loop (k: u64 = used) {
+        if k == 0 { break 0 }
+        let b = buf[k - 1]
+        if b == '\n' || b == '\r' { continue(k - 1) }
+        break k
+    }
+    let slice = buf.view_of()[0..end]
+    .Some(std.text.from_utf8_lossy(slice))
+}
+
+// ---- process, args & time --------------------------------------------------
+
+/// Command-line arguments passed to this program (`"quoted words"` kept together).
+pub fn args() -> Vec<str> needs { Sys } {
+    let raw: Vec<u8> = Vec.filled(4096, 0u8)
+    let n = Sys.proc_args(mut raw.items.slice_mut(0, 4096))
+    let out: Vec<str> = []
+    if is_error(n) || n == 0 { return out }
+    let limit = if n > 4096 { 4096 } else { n }
+    let cur = std.bytes.Bytes.new()
+    let quoted = false
+    let any = false
+    for i in 0..limit {
+        let b = raw[i]
+        if b == '"' {
+            quoted = !quoted
+            any = true
+        } else if b == ' ' && !quoted {
+            if any {
+                out.push(std.text.from_utf8_lossy(cur.view_of()))
+                cur.clear()
+                any = false
+            }
+        } else {
+            cur.push_byte(b)
+            any = true
+        }
+    }
+    if any {
+        out.push(std.text.from_utf8_lossy(cur.view_of()))
+    }
+    out
+}
+
+/// Monotonic nanoseconds since system boot (`CLOCK_NANOS`).
+pub fn nanos() -> u64 needs { Sys } {
+    Sys.clock_nanos()
+}
+
+/// Sleep for `ms` milliseconds without busy-spinning.
+pub fn sleep_ms(ms: u64) needs { Sys } {
+    Sys.sleep_ms(ms)
+}
+
+/// Yield the CPU to other runnable tasks.
+pub fn yield_now() needs { Sys } {
+    Sys.yield_now()
+}
+
+/// Number of online CPUs reported by the kernel.
+pub fn cpu_count() -> u64 needs { Sys } {
+    Sys.cpu_count()
+}
+
+/// True when running in an interactive desktop session (false in headless self-test).
+pub fn is_interactive() -> bool needs { Sys } {
+    Sys.is_interactive() != 0
+}
+
+/// Exit the program immediately with `code`.
+pub fn exit(code: i32) needs { Sys } {
+    Sys.exit_raw(code)
+}
+
+// ---- windowing, 2D drawing & events ----------------------------------------
+
+@derive(Copy, Eq)
+pub enum Style {
+    Body
+    Strong
+    Heading
+}
+
+priv fn style_code(s: Style) -> u32 {
+    match s {
+        .Body => 0,
+        .Strong => 1,
+        .Heading => 2,
+    }
+}
+
+@derive(Copy, Eq)
+pub enum Event {
+    Move { x: i32, y: i32 }
+    Down { x: i32, y: i32 }
+    Up { x: i32, y: i32 }
+    Leave
+    Wheel { notches: i32 }
+    Resize { w: i32, h: i32 }
+    Close
+    Key { code: u32 }
+}
+
+priv fn sign_i16(v: u64) -> i32 {
+    let raw: u16 = (v & 0xFFFF).to_u16()
+    raw.to_i16().to_i32()
+}
+
+/// A native Buitenzorg OS desktop window. Colors are `0xRRGGBB`, coordinates
+/// start at the top-left of the client area. Call `present()` after drawing.
+@derive(Copy, Eq)
+pub struct Window {
+    pub id: u64
+    pub closed: bool
+}
+
+/// Open a desktop window with client size `w` x `h`, or `.None` without a desktop.
+pub fn Window.open(title: str, w: u32, h: u32) -> Option<Window> needs { Sys } {
+    let id = Sys.win_open(title, w, h)
+    if id == 0 { return .None }
+    .Some(Window { id, closed: false })
+}
+
+/// True once the compositor reports the window was closed.
+pub fn Window.is_closed(w: Window) -> bool {
+    w.closed
+}
+
+/// Poll the next pointer or keyboard event, or `.None` if the queue is empty.
+pub fn Window.next(mut w: Window) -> Option<Event> needs { Sys } {
+    let v = Sys.win_event(w.id)
+    if is_error(v) {
+        w.closed = true
+        return .None
+    }
+    let kind = v >> 56
+    let x = sign_i16(v)
+    let y = sign_i16(v >> 16)
+    if kind == 1 { return .Some(.Move { x, y }) }
+    if kind == 2 { return .Some(.Down { x, y }) }
+    if kind == 3 { return .Some(.Up { x, y }) }
+    if kind == 4 { return .Some(.Leave) }
+    if kind == 5 { return .Some(.Wheel { notches: sign_i16(v >> 40) }) }
+    if kind == 6 { return .Some(.Resize { w: x, h: y }) }
+    if kind == 8 {
+        w.closed = true
+        return .Some(.Close)
+    }
+    let k = Sys.key_read()
+    if k != 0 && !is_error(k) {
+        return .Some(.Key { code: k.to_u32() })
+    }
+    .None
+}
+
+/// Clear the entire window client area to `color` (`0xRRGGBB`).
+pub fn Window.clear(w: Window, color: u32) needs { Sys } {
+    let _ = Sys.win_draw(w.id, 2, 0, 0, 0, 0, color, 0, b"")
+}
+
+/// Filled rectangle, or filled rounded rectangle when `radius > 0`.
+pub fn Window.rect(w: Window, x: i32, y: i32, width: i32, height: i32, color: u32, radius: u32) needs { Sys } {
+    let op: u64 = if radius > 0 { 8 } else { 0 }
+    let _ = Sys.win_draw(w.id, op, x, y, width, height, color, radius, b"")
+}
+
+/// Outlined rectangle, or outlined rounded rectangle when `radius > 0`.
+pub fn Window.stroke_rect(w: Window, x: i32, y: i32, width: i32, height: i32, color: u32, radius: u32) needs { Sys } {
+    let op: u64 = if radius > 0 { 9 } else { 6 }
+    let _ = Sys.win_draw(w.id, op, x, y, width, height, color, radius, b"")
+}
+
+/// Draw a straight line from `(x1, y1)` to `(x2, y2)`.
+pub fn Window.line(w: Window, x1: i32, y1: i32, x2: i32, y2: i32, color: u32) needs { Sys } {
+    let _ = Sys.win_draw(w.id, 3, x1, y1, x2 - x1, y2 - y1, color, 0, b"")
+}
+
+/// Draw a filled ellipse inside `(x, y, width, height)`.
+pub fn Window.ellipse(w: Window, x: i32, y: i32, width: i32, height: i32, color: u32) needs { Sys } {
+    let _ = Sys.win_draw(w.id, 5, x, y, width, height, color, 0, b"")
+}
+
+/// Draw a vertical gradient rectangle from `top_color` to `bottom_color`.
+pub fn Window.gradient_v(w: Window, x: i32, y: i32, width: i32, height: i32, top_color: u32, bottom_color: u32) needs { Sys } {
+    let _ = Sys.win_draw(w.id, 10, x, y, width, height, top_color, bottom_color, b"")
+}
+
+/// Draw UTF-8 text at `(x, y)` in the given style.
+pub fn Window.text(w: Window, x: i32, y: i32, s: str, color: u32, style: Style) needs { Sys } {
+    let _ = Sys.win_draw(w.id, 12, x, y, 0, 0, color, style_code(style), s)
+}
+
+/// Blit `width * height` pixels (`0x00RRGGBB` / `0xAARRGGBB` `u32`s) at `(x, y)`.
+pub fn Window.pixels(w: Window, x: i32, y: i32, width: i32, height: i32, px: [u32]) needs { Sys } {
+    let _ = Sys.win_blit(w.id, x, y, width, height, px)
+}
+
+/// Present all drawing commands queued since the last `present()`.
+pub fn Window.present(w: Window) needs { Sys } {
+    let _ = Sys.win_present(w.id)
+}
+
+/// Send a `WIN_CTL` control operation to this window.
+pub fn Window.ctl(w: Window, op: u64, arg: u64) -> u64 needs { Sys } {
+    Sys.win_ctl(w.id, op, arg)
+}
+
+/// Read the next raw keyboard event (`KEY_EVENT`: scancode + pressed bit), or `0`.
+pub fn raw_key_event() -> u64 needs { Sys } {
+    Sys.key_event()
+}
+
+/// True while the given PC scancode is held down and the app has focus.
+pub fn key_held(scancode: u64) -> bool needs { Sys } {
+    Sys.key_state(scancode) != 0
+}

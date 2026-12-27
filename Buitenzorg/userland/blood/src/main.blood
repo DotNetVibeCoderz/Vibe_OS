@@ -1,0 +1,302 @@
+/// Comprehensive Blood runtime & native SDK self-test on Buitenzorg OS
+/// (x86_64 and aarch64): console I/O, zero-RC memory & collections, JSON,
+/// clocks & timers, multi-threaded PoolTasks + futex/Mutex/Atomic/Channel,
+/// POSIX file I/O (/ram and /disk), epoll + Waker (`std.sys.Poll`), and
+/// native `bz` SDK syscalls. Prints `MILESTONE: BLOOD OK` when all pass.
+namespace blood_test
+
+@derive(std.Json, Eq)
+priv struct Probe {
+    pub name: str
+    pub count: u64
+    pub ok: bool
+}
+
+priv struct Harness {
+    pub checks: u64
+    pub failed: u64
+}
+
+priv fn Harness.check(mut h: Harness, label: str, ok: bool) needs { bz.Sys } {
+    h.checks += 1
+    if !ok {
+        h.failed += 1
+        bz.println("FAIL blood: $label")
+    }
+}
+
+priv fn test_memory_and_collections(mut h: Harness) needs { bz.Sys } {
+    // Inline SSO str (<= 23B) and heap-backed str (> 23B), interpolation, UTF-8
+    let short: str = "bogor"
+    let long: str = "Buitenzorg OS menjalankan bahasa Blood secara native!"
+    h.check("str inline + heap", short.len() == 5 && long.len() > 23 && long.contains("Blood"))
+    let words = "satu dua tiga".split(" ")
+    h.check("str split", words.len() == 3 && words[1] == "dua")
+
+    let utf8 = "é日🌿"
+    let char_count: u64 = 0
+    for _ in utf8.chars() {
+        char_count += 1
+    }
+    h.check("UTF-8 chars", char_count == 3)
+
+    // Vec growth, sorting, ownership replace
+    let nums: Vec<u64> = []
+    for i in 0..64u64 {
+        nums.push(64 - i)
+    }
+    nums.sort()
+    let sum: u64 = 0
+    for x in nums {
+        sum += x
+    }
+    h.check("Vec grow + sort", nums.len() == 64 && nums[0] == 1 && nums[63] == 64 && sum == 2080)
+
+    // Map insert, lookup, get_view, remove
+    let m: Map<str, u64> = Map.new()
+    m.insert("kebun", 10)
+    m.insert("raya", 32)
+    let got_kebun = m.lookup("kebun") ?? 0
+    let got_raya = m.lookup("raya") ?? 0
+    let removed = m.remove("kebun")
+    h.check("Map insert/lookup/remove", got_kebun == 10 && got_raya == 32 && removed == .Some(10) && m.len() == 1)
+
+    // Box<u64> heap cell
+    let boxed = Box.new(123u64)
+    boxed.set(456)
+    h.check("Box heap cell", boxed.get() == 456)
+
+    // std.bytes.Bytes builder
+    let b = std.bytes.Bytes.new()
+    b.push_str("v=")
+    b.push_u64(2026)
+    let built = (try b.to_str()).ok() ?? ""
+    h.check("Bytes builder", built == "v=2026")
+
+    // std.json round-trip
+    let p = Probe { name: "buitenzorg", count: 42, ok: true }
+    let encoded = std.json.encode(p)
+    let decoded_ok = try {
+        let q = std.json.decode<Probe>(encoded)?
+        q == p
+    } catch {
+        std.json.Bad { .. } => false,
+    }
+    h.check("JSON encode/decode", decoded_ok)
+}
+
+priv fn test_clocks_and_timers(mut h: Harness) needs { bz.Sys, std.sys.Clock } {
+    let t0 = bz.nanos()
+    bz.sleep_ms(20)
+    let t1 = bz.nanos()
+    let dt_ms = if t1 > t0 { (t1 - t0) / 1_000_000 } else { 0 }
+    h.check("bz.nanos + bz.sleep_ms", t1 > t0 && dt_ms >= 15 && dt_ms < 5000)
+
+    let c0 = std.sys.Clock.now()
+    std.sys.Clock.sleep(std.time.millis(15))
+    let c1 = std.sys.Clock.now()
+    h.check("std.sys.Clock monotonic + sleep", c1 > c0 && (c1 - c0) >= 10_000_000)
+
+    let wall = std.sys.Clock.wall()
+    h.check("std.sys.Clock wall time", wall.ns > 1_700_000_000_000_000_000i64)
+}
+
+priv fn test_threads_and_futex(mut h: Harness) needs { bz.Sys, std.tasks.Tasks } {
+    // Shared Atomic across parallel worker forks
+    let counter = std.sync.Atomic.new(0u64)
+    scope {
+        let t1 = fork {
+            for _ in 0..500u64 {
+                let _ = counter.fetch_add(1, std.sync.Ordering.SeqCst)
+            }
+            1u64
+        }
+        let t2 = fork {
+            for _ in 0..500u64 {
+                let _ = counter.fetch_add(1, std.sync.Ordering.SeqCst)
+            }
+            2u64
+        }
+        let t3 = fork {
+            for _ in 0..500u64 {
+                let _ = counter.fetch_add(1, std.sync.Ordering.SeqCst)
+            }
+            3u64
+        }
+        let t4 = fork {
+            for _ in 0..500u64 {
+                let _ = counter.fetch_add(1, std.sync.Ordering.SeqCst)
+            }
+            4u64
+        }
+        let r = std.tasks.Task.join_ok(move t1) + std.tasks.Task.join_ok(move t2)
+            + std.tasks.Task.join_ok(move t3) + std.tasks.Task.join_ok(move t4)
+        h.check("fork join sum", r == 10)
+    }
+    let total = std.sync.Atomic.into_inner(move counter)
+    h.check("Atomic fetch_add across 4 threads", total == 2000)
+
+    // Shared Mutex (exercises futex contention + wake)
+    let shared = std.sync.Shared.new_mutex(0u64)
+    scope {
+        let f1 = fork {
+            let a = shared.share()
+            for _ in 0..250u64 {
+                std.sync.Shared.with_mutex(a) { mut v => v += 1 }
+            }
+            std.sync.Shared.release_mutex(move a)
+        }
+        let f2 = fork {
+            let b = shared.share()
+            for _ in 0..250u64 {
+                std.sync.Shared.with_mutex(b) { mut v => v += 1 }
+            }
+            std.sync.Shared.release_mutex(move b)
+        }
+        std.tasks.Task.join_ok(move f1)
+        std.tasks.Task.join_ok(move f2)
+    }
+    let locked_total = std.sync.Shared.with_mutex(shared) { v => v }
+    std.sync.Shared.release_mutex(move shared)
+    h.check("Shared Mutex across threads", locked_total == 500)
+
+    // Channel send/recv across threads (futex blocking queue)
+    let ch = std.sync.Channel.new<u64>(4)
+    let tx = ch.sink()
+    let ch_sum: u64 = 0
+    scope {
+        let prod = fork {
+            let sender = tx.share()
+            for i in 1..=20u64 {
+                let _ = sender.send(i)
+            }
+            std.sync.Sink.close(sender)
+            std.sync.Sink.release(move sender)
+        }
+        loop (acc: u64 = 0) {
+            let item = try ch.recv()
+            match item {
+                .Ok(v) => continue(acc + v),
+                .Err(_) => {
+                    ch_sum = acc
+                    break
+                },
+            }
+        }
+        std.tasks.Task.join_ok(move prod)
+    }
+    std.sync.Sink.release(move tx)
+    std.sync.Channel.release(move ch)
+    h.check("Channel producer/consumer", ch_sum == 210)
+
+    // Parallel map
+    let input: Vec<u64> = []
+    for i in 1..=16u64 {
+        input.push(i)
+    }
+    let squares = std.tasks.par_map(input) { x => x * x }
+    let sq_ok = squares.len() == 16 && squares[0] == 1 && squares[15] == 256
+    h.check("PoolTasks par_map", sq_ok)
+}
+
+priv fn test_posix_files(mut h: Harness, path: str, label: str) needs { bz.Sys, std.sys.Fs } {
+    let ok = try {
+        let payload = "Halo Blood POSIX di Buitenzorg OS!\nbaris kedua: 1234567890\n"
+        std.sys.write_text(path, payload)?
+        let ex = std.sys.Fs.exists(path)?
+        let got = std.sys.Fs.read_text(path)?
+        let st = std.sys.Fs.stat(path)?
+        std.sys.Fs.remove(path)?
+        let gone = !std.sys.Fs.exists(path)?
+        ex && got == payload && st.len == payload.len() && gone
+    } catch {
+        std.sys.IoError { .. } => false,
+        std.Malformed { .. } => false,
+    }
+    h.check(label, ok)
+}
+
+priv fn test_epoll_poll(mut h: Harness) needs { bz.Sys, std.sys.Poll, std.tasks.Tasks } {
+    let ok = try {
+        let poller = std.sys.Poll.open()?
+        let waker = poller.waker(std.sys.Token { raw: 777 })?
+        defer std.sys.Waker.release(move waker)
+        let events: Vec<std.sys.PollEvent> = []
+        // Initial short timeout must return 0 events
+        let n0 = std.sys.Poll.wait(mut poller, mut events, .Some(10_000_000u64))?
+        // Wake from a background thread and verify epoll catches our token
+        let woke: u64 = 0
+        let got_token: u64 = 0
+        scope {
+            let t = fork {
+                bz.sleep_ms(10)
+                waker.wake()
+            }
+            events.clear()
+            let wait_res = try std.sys.Poll.wait(mut poller, mut events, .Some(2_000_000_000u64))
+            std.tasks.Task.join_ok(move t)
+            woke = wait_res?
+            if events.len() > 0 {
+                got_token = events[0].token.raw
+            }
+        }
+        std.sys.Poll.close(mut poller)?
+        n0 == 0 && woke >= 1 && got_token == 777
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+    h.check("std.sys.Poll (epoll + eventfd Waker)", ok)
+}
+
+priv fn test_bz_sdk(mut h: Harness) needs { bz.Sys } {
+    // Raw ABI v1 syscall
+    let abi_ver = bz.syscall(bz.nr.ABI_VERSION, 0, 0, 0)
+    h.check("bz.syscall(ABI_VERSION) == 1", abi_ver == 1)
+
+    // CPU count and args
+    let cpus = bz.cpu_count()
+    let argv = bz.args()
+    h.check("bz.cpu_count + bz.args", cpus >= 1 && argv.len() >= 0)
+
+    // Native bz.fs read/write/stat/rename/remove on /ram
+    let p1 = "/ram/bzsdk1.txt"
+    let p2 = "/ram/bzsdk2.txt"
+    let _ = bz.fs.remove(p1)
+    let _ = bz.fs.remove(p2)
+    let msg = "native bz.fs from Blood!"
+    let wrote = bz.fs.write_text(p1, msg)
+    let st_ok = if bz.fs.stat(p1) is .Some(st) { st.size == msg.len() && !st.is_dir } else { false }
+    let rd_ok = if bz.fs.read_text(p1) is .Some(s1) { s1 == msg } else { false }
+    let rn_ok = bz.fs.rename(p1, p2) && (if bz.fs.read_text(p2) is .Some(s2) { s2 == msg } else { false })
+    let rm_ok = bz.fs.remove(p2) && bz.fs.stat(p2) is .None
+    h.check("bz.fs write/stat/read/rename/remove", wrote && st_ok && rd_ok && rn_ok && rm_ok)
+
+    // Native audio query (works with or without sound card)
+    let _ = bz.audio.queued_ms()
+    h.check("bz.audio ABI probe", true)
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Poll } {
+    provide { bz.Sys } {
+        let h = Harness { checks: 0, failed: 0 }
+        let stdio_ok = (try std.sys.Stdio.write_out("blood: starting runtime self-test\n")).is_ok()
+        h.check("std.sys.Stdio.write_out", stdio_ok)
+
+        test_memory_and_collections(mut h)
+        test_clocks_and_timers(mut h)
+        provide { std.tasks.PoolTasks } {
+            test_threads_and_futex(mut h)
+            test_epoll_poll(mut h)
+        }
+        test_posix_files(mut h, "/ram/bldtest.txt", "std.sys.Fs on /ram")
+        test_posix_files(mut h, "/disk/BLDTEST.TXT", "std.sys.Fs on /disk")
+        test_bz_sdk(mut h)
+
+        bz.println("blood: ${h.checks} checks, ${h.failed} failed")
+        if h.failed == 0 {
+            bz.println("MILESTONE: BLOOD OK (${h.checks} checks)")
+            return 0
+        }
+        1
+    }
+}

@@ -29,7 +29,7 @@ pub(super) const INDICATOR_H: i32 = 22;
 
 /// Saku's home screen: the favourites grid and the dock.
 const FAVORITES: [&str; 8] = ["mfiles", "mcalc", "mstudio", "mkonsol", "mclock", "mimage", "masisten", "mtasks"];
-pub(super) const DOCK: [&str; 4] = ["mweb", "mnotes", "mmusik", "msetting"];
+pub(super) const DOCK: [&str; 4] = ["peramban", "mnotes", "mmusik", "msetting"];
 
 const DRAWER_ROW: i32 = 56;
 const DRAWER_HEAD: i32 = 30;

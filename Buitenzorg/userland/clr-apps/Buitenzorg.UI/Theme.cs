@@ -17,7 +17,17 @@ public static class Theme
 
     static readonly List<Style> _themeStyles = new List<Style>();
 
+    /// <summary>An app's own colours: called after the tokens of a variant are set,
+    /// before the styles are made from them. Set it before the <see cref="Application"/>.</summary>
+    public static Action<ThemeVariant>? Palette;
+
     public static void Use(ThemeVariant v)
+    {
+        SetTokens(v);
+        Palette?.Invoke(v);
+    }
+
+    static void SetTokens(ThemeVariant v)
     {
         Variant = v;
         if (v == ThemeVariant.Dark)

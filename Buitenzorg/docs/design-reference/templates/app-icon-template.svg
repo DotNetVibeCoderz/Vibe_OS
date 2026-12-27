@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Buitenzorg OS App Icon Grid Template">
+  <defs>
+    <linearGradient id="iconTile" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#224436"/>
+      <stop offset="100%" stop-color="#0E1D17"/>
+    </linearGradient>
+  </defs>
+  <!-- 128x128 Full Bleed Squircle (22% corner radius = 28px) -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#iconTile)" stroke="#7CC4A4" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Inner Optical Highlight -->
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="none" stroke="#F3EBD6" stroke-opacity="0.10" stroke-width="1"/>
+  <!-- Safe Area Guide (88x88 centered — keep primary glyph inside here) -->
+  <rect x="20" y="20" width="88" height="88" rx="16" fill="none" stroke="#F2C25B" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4 4"/>
+  <!-- Keyline Circle (80px diameter) & Center Crosshairs -->
+  <circle cx="64" cy="64" r="40" fill="none" stroke="#7CC4A4" stroke-opacity="0.30" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="64" y1="12" x2="64" y2="116" stroke="#7CC4A4" stroke-opacity="0.18" stroke-width="1"/>
+  <line x1="12" y1="64" x2="116" y2="64" stroke="#7CC4A4" stroke-opacity="0.18" stroke-width="1"/>
+  <!-- Example Centered Glyph Placeholder -->
+  <circle cx="64" cy="64" r="18" fill="#5FAE86" fill-opacity="0.24" stroke="#F3EBD6" stroke-width="2.5"/>
+  <circle cx="64" cy="64" r="5" fill="#F2C25B"/>
+</svg>

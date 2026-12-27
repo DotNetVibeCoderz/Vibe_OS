@@ -110,6 +110,36 @@ static mut DTB: Request<AddrResponse> = req(0xb40ddb48fb54bac7, 0x545081493f81ff
 #[used]
 static mut KERNEL_ADDRESS: Request<KernelAddressResponse> = req(0x71ba76863cc55f63, 0xb2644a48c516a487, ());
 
+#[used]
+static mut CMDLINE: Request<CmdlineResponse> = req(0x4b161536e598651e, 0xb390ad4a2f1f303a, ());
+#[used]
+static mut KERNEL_FILE: Request<KernelFileResponse> = req(0xad97e90e83f1ed67, 0x31eb5d1c5ff23b69, ());
+#[used]
+static mut EFI_TABLE: Request<AddrResponse> = req(0x5ceba5163eaaf6d6, 0x0a6981610cf65fcc, ());
+#[used]
+static mut EFI_MEMMAP: Request<EfiMemmapResponse> = req(0x7df62a431d6872d5, 0xa4fcdfb3e57306c8, ());
+
+#[repr(C)]
+struct CmdlineResponse {
+    revision: u64,
+    cmdline: *const u8,
+}
+
+#[repr(C)]
+struct KernelFileResponse {
+    revision: u64,
+    file: *const LimineFile,
+}
+
+#[repr(C)]
+struct EfiMemmapResponse {
+    revision: u64,
+    memmap: u64,
+    memmap_size: u64,
+    desc_size: u64,
+    desc_version: u64,
+}
+
 #[repr(C)]
 struct KernelAddressResponse {
     revision: u64,
@@ -133,6 +163,15 @@ struct LimineFile {
     size: u64,
     path: *const u8,
     string: *const u8,
+    media_type: u32,
+    unused: u32,
+    tftp_ipv4: [u8; 4],
+    tftp_port: u32,
+    partition_index: u32,
+    mbr_disk_id: u32,
+    gpt_disk_uuid: [u8; 16],
+    gpt_part_uuid: [u8; 16],
+    part_uuid: [u8; 16],
 }
 
 #[repr(C)]
@@ -215,6 +254,14 @@ extern "C" fn limine_entry() -> ! {
             };
             info.add_module(name, f.address, f.size);
         }
+    }
+    info.cmdline = response(addr_of!(CMDLINE)).map_or("", |r| cstr(r.cmdline));
+    if let Some(f) = response(addr_of!(KERNEL_FILE)).and_then(|r| unsafe { r.file.as_ref() }) {
+        info.boot_part = Some(f.gpt_part_uuid).filter(|g| *g != [0; 16]);
+        info.boot_mbr = Some((f.mbr_disk_id, f.partition_index)).filter(|m| m.0 != 0 && m.1 != 0);
+    }
+    if let (Some(t), Some(m)) = (response(addr_of!(EFI_TABLE)), response(addr_of!(EFI_MEMMAP))) {
+        info.efi = Some((t.address, m.memmap, m.memmap_size, m.desc_size));
     }
     crate::kernel_main(boot::install(info))
 }

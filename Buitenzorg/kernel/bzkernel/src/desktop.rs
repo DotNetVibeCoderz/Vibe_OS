@@ -82,6 +82,11 @@ fn long_test() {
             Ok(pid) => crate::println!("[test] csc --selftest running (pid {})", pid),
             Err(e) => crate::println!("[test] csc --selftest could not start: {}", e),
         },
+        // the browser against its own little web server
+        Some("peramban") => match crate::app::spawn_with_args("/disk/PERAMBAN.ELF", "--selftest") {
+            Ok(pid) => crate::println!("[test] peramban --selftest running (pid {})", pid),
+            Err(e) => crate::println!("[test] peramban --selftest could not start: {}", e),
+        },
         // ACPI S3 from the desktop loop a few seconds after the first frame
         // (`s3_test_tick`); the smoke test wakes the machine with QEMU's
         // `system_wakeup`
@@ -197,6 +202,12 @@ pub fn run() -> ! {
         "[boot] first desktop frame on screen {} ms after kernel start ({} ms after power-on, CPU counter: firmware + loader included)",
         since_kernel, since_power_on
     );
+    if crate::installer::auto_install() {
+        match app::spawn_named("mtanam") {
+            Ok(pid) => println!("[installer] live mode (bz.live=pasang): Pasang Buitenzorg started (pid {})", pid),
+            Err(e) => println!("[installer] live mode (bz.live=pasang): could not start mtanam: {}", e),
+        }
+    }
 
     loop {
         // With user processes ready to run, give them the CPU (they are
@@ -600,8 +611,10 @@ pub fn run() -> ! {
         } else {
             // Redraw on input or while a micro-interaction (ripple) animates.
             let animating = wm::tick_animation(now);
-            if input || animating || term_changed || core::mem::take(&mut clock_changed) {
-                wm::render_frame_hint(&mut back, w, h, input && !other && !animating);
+            // a program gave the pointer another shape
+            let look = wm::pointer_changed();
+            if input || animating || term_changed || look || core::mem::take(&mut clock_changed) {
+                wm::render_frame_hint(&mut back, w, h, (input || look) && !other && !animating);
             }
             crate::displays::tick(&back, w, h, crate::arch::cpu::nanos() / 1_000_000);
         }

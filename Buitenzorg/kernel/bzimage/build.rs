@@ -816,6 +816,9 @@ fn main() {
             ("JetBrainsMono-Bold.ttf", "jbmono-b.ttf"),
             ("OFL-PlusJakartaSans.txt", "pjsans.txt"),
             ("OFL-JetBrainsMono.txt", "jbmono.txt"),
+            // Buitenzorg's display face: titles (docs/design)
+            ("JosefinSans.ttf", "josefin.ttf"),
+            ("OFL-JosefinSans.txt", "josefin.txt"),
             // colour emoji (CC BY 4.0), where every other font looks for them
             ("TwemojiMozilla.ttf", "emoji.ttf"),
             ("CCBY-TwemojiMozilla.txt", "emoji.txt"),
@@ -891,6 +894,26 @@ fn main() {
             add_file(&mut builder, &mut files, name.into(), bytes);
         }
     }
+    // The browser Peramban (NetSurf's engine, GPL-2.0, built by
+    // scripts/build-browser.py from userland/browser), when it was built:
+    // PERAMBAN.ELF and the folder PERAMBAN with its fonts and certificates.
+    let browser_dir = manifest_dir().join("..").join("target").join("browser");
+    println!("cargo:rerun-if-changed={}", browser_dir.join("elf").display());
+    let browser = |arch: &str| std::fs::read(browser_dir.join("elf").join(arch).join("PERAMBAN.ELF")).ok();
+    if let Some(bytes) = browser("x86_64") {
+        add_file(&mut builder, &mut files, "peramban.elf".into(), bytes);
+    }
+    if browser("x86_64").is_some() || browser("aarch64").is_some() || browser("riscv64").is_some() {
+        println!("cargo:rerun-if-changed={}", browser_dir.join("res").display());
+        let mut parts: Vec<_> = std::fs::read_dir(browser_dir.join("res")).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+        parts.sort();
+        for path in parts {
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            if let Ok(bytes) = std::fs::read(&path) {
+                add_file(&mut builder, &mut files, format!("peramban/{}", name), bytes);
+            }
+        }
+    }
     // Intel Wireless 8265 firmware (laptops, platform/pc/iwlwifi.rs), fetched
     // by scripts/fetch-wifi-firmware.* into kernel/target/wifi; not committed.
     let iwl = manifest_dir().join("..").join("target").join("wifi").join("IWL8265.UCO");
@@ -900,10 +923,17 @@ fn main() {
     }
     // The C runtime's test programs (scripts/build-c-tests.*, zig cc):
     // POSIX.ELF -- pthreads + BSD sockets (app::posix_self_test)
-    let c_dir = manifest_dir().join("..").join("target").join("c");
+    // MUSL.ELF -- the ported C library (scripts/build-posix-tests.*)
+    // BLOOD.ELF -- Blood language runtime & bz SDK (scripts/build-blood-tests.*)
+    let c_dirs = [
+        manifest_dir().join("..").join("target").join("c"),
+        manifest_dir().join("..").join("target").join("posix").join("elf"),
+        manifest_dir().join("..").join("target").join("blood").join("elf"),
+    ];
     let c_tests = |arch: &str| -> Vec<(String, Vec<u8>)> {
         let mut out = Vec::new();
-        if let Ok(rd) = std::fs::read_dir(c_dir.join(arch)) {
+        for dir in &c_dirs {
+            let Ok(rd) = std::fs::read_dir(dir.join(arch)) else { continue };
             for e in rd.flatten() {
                 let name = e.file_name().to_string_lossy().to_string();
                 if name.ends_with(".ELF") {
@@ -916,7 +946,9 @@ fn main() {
         out.sort();
         out
     };
-    println!("cargo:rerun-if-changed={}", c_dir.display());
+    for dir in &c_dirs {
+        println!("cargo:rerun-if-changed={}", dir.display());
+    }
     for (name, bytes) in c_tests("x86_64") {
         add_file(&mut builder, &mut files, name.to_lowercase(), bytes);
     }
@@ -972,13 +1004,25 @@ fn main() {
         }
     }
 
-    // NES: an original homebrew game for the emulator (scripts/make-nes-rom.py
-    // writes it; commercial ROMs are not shipped)
-    {
-        let p = manifest_dir().join("..").join("..").join("assets").join("nes").join("KEBUN.NES");
+    // NES: 8 original homebrew games for the emulator (scripts/make-nes-rom.py
+    // writes them; commercial copyrighted ROMs are never shipped). KEBUN.NES
+    // stays at /disk root for legacy paths; the other 7 live under /disk/NES/
+    // so the FAT16 root directory keeps plenty of free slots.
+    for name in ["KEBUN.NES", "LOMPAT.NES", "KOMANDO.NES", "TANK90.NES", "BALON.NES", "BOMBA.NES", "MAKAN.NES", "NAGA.NES"] {
+        let p = manifest_dir().join("..").join("..").join("assets").join("nes").join(name);
         println!("cargo:rerun-if-changed={}", p.display());
         if let Ok(bytes) = std::fs::read(&p) {
-            add_file(&mut builder, &mut files, "kebun.nes".into(), bytes);
+            let dest = if name == "KEBUN.NES" { name.to_string() } else { format!("NES/{name}") };
+            add_file(&mut builder, &mut files, dest, bytes);
+        }
+    }
+
+    // Baca: sample multi-page PDF guide under /disk/DOCS/ alongside BENIH.EPU
+    {
+        let p = manifest_dir().join("..").join("..").join("assets").join("docs").join("PANDUAN.PDF");
+        println!("cargo:rerun-if-changed={}", p.display());
+        if let Ok(bytes) = std::fs::read(&p) {
+            add_file(&mut builder, &mut files, "DOCS/PANDUAN.PDF".into(), bytes);
         }
     }
 
@@ -995,12 +1039,13 @@ fn main() {
     // The managed C# path (RustCLR): CLRHOST.ELF for this image's
     // architecture (scripts/build-clrhost.*) and the managed apps -- .NET
     // assemblies, identical on every architecture (userland/clr-apps/dist).
+    // Uppercase 8.3 names avoid redundant FAT16 LFN directory slots at /disk root.
     if let Some(bytes) = clrhost_elf("x86_64-bz-user") {
-        add_file(&mut builder, &mut files, "clrhost.elf".into(), bytes);
+        add_file(&mut builder, &mut files, "CLRHOST.ELF".into(), bytes);
     }
     let clr_apps = clr_assemblies();
     for (name, bytes) in &clr_apps {
-        add_file(&mut builder, &mut files, name.to_lowercase(), bytes.clone());
+        add_file(&mut builder, &mut files, name.to_ascii_uppercase(), bytes.clone());
     }
 
     let contents: usize = files.iter().map(|(_, b)| b.len()).sum();
@@ -1067,6 +1112,9 @@ fn main() {
     println!("cargo:rerun-if-changed={}", arm_progs.display());
     if let Ok(bytes) = std::fs::read(doom_dir.join("aarch64").join("DOOM.ELF")) {
         arm_files.push(("DOOM.ELF".into(), bytes));
+    }
+    if let Some(bytes) = browser("aarch64") {
+        arm_files.push(("PERAMBAN.ELF".into(), bytes));
     }
     arm_files.extend(c_tests("aarch64"));
     arm_files.extend(build_user_rust(&out_dir, "aarch64-unknown-none-softfloat"));
@@ -1143,6 +1191,9 @@ fn main() {
     }
     if let Ok(bytes) = std::fs::read(doom_dir.join("riscv64").join("DOOM.ELF")) {
         rv_files.push(("DOOM.ELF".into(), bytes));
+    }
+    if let Some(bytes) = browser("riscv64") {
+        rv_files.push(("PERAMBAN.ELF".into(), bytes));
     }
     rv_files.extend(c_tests("riscv64"));
     rv_files.extend(build_user_rust(&out_dir, "riscv64imac-unknown-none-elf"));
@@ -1344,6 +1395,8 @@ fn clr_assemblies() -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     if let Ok(rd) = std::fs::read_dir(&dir) {
         let mut paths: Vec<_> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map_or(false, |x| x.eq_ignore_ascii_case("dll") || x.eq_ignore_ascii_case("pdb"))).collect();
+        // the installer is on its own medium only (src/iso.rs)
+        paths.retain(|p| !p.file_stem().is_some_and(|s| s.eq_ignore_ascii_case("MTANAM")));
         paths.sort();
         for p in paths {
             println!("cargo:rerun-if-changed={}", p.display());

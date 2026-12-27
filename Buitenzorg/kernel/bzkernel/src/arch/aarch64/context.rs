@@ -62,6 +62,8 @@ bz_fp_save:
     mrs x10, fpsr
     str x9, [x0, #512]
     str x10, [x0, #520]
+    mrs x9, tpidr_el0
+    str x9, [x0, #528]
     ret
 
 .global bz_fp_restore
@@ -86,6 +88,8 @@ bz_fp_restore:
     ldr x10, [x0, #520]
     msr fpcr, x9
     msr fpsr, x10
+    ldr x9, [x0, #528]
+    msr tpidr_el0, x9
     ret
 
 // Test helpers: write / read d0 (the low half of q0).
@@ -108,14 +112,20 @@ extern "C" {
     fn bz_fp_get_d0() -> u64;
 }
 
-/// FP/SIMD state of a task: q0..q31 then FPCR, FPSR.
+/// FP/SIMD state of a task: q0..q31 then FPCR, FPSR, and TPIDR_EL0 (the
+/// thread pointer of EL0 code, which it may write itself).
 #[repr(C, align(16))]
-pub struct FpuState([u8; 528]);
+pub struct FpuState([u8; 544]);
 
 impl FpuState {
     pub fn clean() -> Box<FpuState> {
-        Box::new(FpuState([0; 528]))
+        Box::new(FpuState([0; 544]))
     }
+}
+
+/// Set the thread pointer of the running task (saved with its FP state).
+pub fn set_tls(_state: &mut FpuState, base: u64) {
+    unsafe { asm!("msr tpidr_el0, {}", in(reg) base, options(nomem, nostack)) };
 }
 
 /// Let EL0 and EL1 execute FP/SIMD instructions (CPACR_EL1.FPEN = 0b11).

@@ -11,6 +11,9 @@ ovmf-prebuilt = "0.2"
 # gzip for phone boot images (bzimage bootimg)
 miniz_oxide = "0.8"
 
+# Adds the installer to the live /disk of the installation medium (iso.rs)
+fatfs = "0.3"
+
 [build-dependencies]
 bootloader = "0.11"
 # The loader's log settings (bootloader::BootConfig): its framebuffer log is

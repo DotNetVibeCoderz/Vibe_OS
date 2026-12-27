@@ -1,0 +1,8 @@
+Package {
+    name: "halo_blood"
+    version: "1.0.0"
+    entry: "halo_blood.main"
+    deps: [
+        Dep { name: "bz", allow_ffi: true }
+    ]
+}

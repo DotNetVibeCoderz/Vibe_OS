@@ -18,7 +18,7 @@ return args switch
     [] or ["help"] or ["--help"] or ["-h"] => Help(),
     ["version"] or ["--version"] => Version(),
     ["new", var template, var name] => NewProject(template, name),
-    ["new", ..] => Fail("usage: bz new <template> <name>   (templates: console-csharp, desktop-csharp, terminal-csharp, console-c, desktop-c, console-zig, desktop-zig, console-rust, desktop-rust, ai-csharp, game-csharp, widget-csharp, js-app, ts-app, python-app, ai-js, game-js, web-app, notes-web, minesweeper-csharp, utilities-csharp, phone-csharp, tv-csharp, watch-csharp, kiosk-csharp)"),
+    ["new", ..] => Fail("usage: bz new <template> <name>   (templates: console-csharp, desktop-csharp, terminal-csharp, console-c, desktop-c, console-zig, desktop-zig, console-rust, desktop-rust, console-blood, desktop-blood, ai-csharp, game-csharp, widget-csharp, js-app, ts-app, python-app, ai-js, game-js, web-app, notes-web, minesweeper-csharp, utilities-csharp, phone-csharp, tv-csharp, watch-csharp, kiosk-csharp)"),
     ["manifest", "validate", var path] => ValidateManifest(path),
     ["manifest", ..] => Fail("usage: bz manifest validate <path-to-app.manifest>"),
     ["pack", .. var rest] when rest.Length >= 1 => Pack(rest),
@@ -47,7 +47,7 @@ static int Help()
           bz new <template> <name>          scaffold an app from an SDK template
           bz manifest validate <file>       validate an app.manifest
           bz pack <dir> [--entry F] [-o X] [--depends a,b] [--arch A,B] [--sign]
-                                            build the project (C#, JS, TS, Python, C, Zig, Rust, web)
+                                            build the project (C#, JS, TS, Python, C, Zig, Rust, Blood, web)
                                             and pack it into an installer, a .bzpkg; with a
                                             <dir>/package folder: those files as they are
           bz repo serve DIR [--port N]      serve a package repository (INDEX.TXT + .bzpkg files);
@@ -112,7 +112,14 @@ static int NewProject(string template, string name)
         return Fail($"directory already exists: {target}");
 
     CopyTree(source, target);
-    Personalize(target, name, Path.GetFullPath(Path.Combine(templateRoot, "..", "..")));
+    var bzRoot = Path.GetFullPath(Path.Combine(templateRoot, "..", ".."));
+    if (template.EndsWith("-blood", StringComparison.OrdinalIgnoreCase))
+    {
+        var bzSdk = Path.Combine(bzRoot, "sdk", "native", "blood", "bz");
+        if (Directory.Exists(bzSdk))
+            CopyTree(bzSdk, Path.Combine(target, "bz"));
+    }
+    Personalize(target, name, bzRoot);
 
     // Personalize the manifest.
     var manifestPath = Path.Combine(target, "app.manifest");
@@ -293,8 +300,10 @@ static void Personalize(string target, string name, string bzRoot)
     if (n83.Length == 0 || char.IsDigit(n83[0])) n83 = "APP" + n83;
     if (n83.Length > 8) n83 = n83[..8];
     string crate = PackageSpec.NameFrom(app) is { Length: > 0 } n && !char.IsDigit(n[0]) ? n : "app-" + PackageSpec.NameFrom(app);
-    string Fill(string s) => s.Replace("__APPNAME__", app).Replace("__CRATE__", crate).Replace("__NAME83__", n83).Replace("__BZROOT__", bzRoot.Replace('\\', '/'));
-    var text = new[] { ".cs", ".csproj", ".md", ".js", ".ts", ".py", ".csx", ".json", ".manifest", ".txt", ".ps1", ".sh", ".htm", ".html", ".css", ".c", ".h", ".zig", ".rs", ".toml" };
+    string ident = new string(app.ToLowerInvariant().Select(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' ? c : '_').ToArray()).Trim('_');
+    if (ident.Length == 0 || char.IsDigit(ident[0])) ident = "app_" + ident;
+    string Fill(string s) => s.Replace("__APPNAME__", app).Replace("__CRATE__", crate).Replace("__IDENT__", ident).Replace("__NAME83__", n83).Replace("__BZROOT__", bzRoot.Replace('\\', '/'));
+    var text = new[] { ".cs", ".csproj", ".md", ".js", ".ts", ".py", ".csx", ".json", ".manifest", ".txt", ".ps1", ".sh", ".htm", ".html", ".css", ".c", ".h", ".zig", ".rs", ".toml", ".blood" };
     foreach (var file in Directory.GetFiles(target, "*", SearchOption.AllDirectories))
     {
         var path = file;

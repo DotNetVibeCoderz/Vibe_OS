@@ -18,6 +18,7 @@ The complete documentation index for **Buitenzorg OS**. Docs are written in
 
 | Doc | What it covers |
 |---|---|
+| [Bootable OS Installer (*Pasang Buitenzorg*)](installer.md) | Hybrid BIOS+UEFI installer ISO for USB sticks and VMs: partitioning, formatting, multi-boot with Windows/Linux, and animated showcase. |
 | [Run in a VM](run-in-vm.md) | Convert the image and run it in VMware Player, VirtualBox, or Hyper-V. |
 | [Form factors](form-factors.md) | Apps for phone, tablet, TV, watch and kiosk: `formFactors=` / `input=`, size classes, XY focus, kiosk mode, headless, the Mikro MCU profile, with screenshots in `img/formfactors/`. |
 | [Raspberry Pi 4](install-raspberry-pi.md) | The desktop on a Pi 4's HDMI screen, on all four cores: verified on a real 8 GB board and on QEMU. |
@@ -36,12 +37,15 @@ The complete documentation index for **Buitenzorg OS**. Docs are written in
 | [Reading, a 3D maze, CHIP-8](entertainment.md) | Baca (EPUB/TXT), Labirin Kebun (ray-cast 3D), the CHIP-8 emulator with two original programs, game mode. |
 | [Asynchronous I/O](async-io.md) | `AIO_OP`, io_uring-style rings for ring-3 programs: files, timers, DNS and TCP without waiting; the C and native C# APIs. |
 | [C programs, SDL2 and DOOM](c-programs.md) | The C runtime (`userland/c`) and its SDL2 subset; DOOM with Freedoom on all three architectures. |
+| [POSIX programs](posix.md) | The musl C library on Buitenzorg: threads, sockets, `poll`, `mmap` for programs written for Linux. |
 | [Zig programs](zig.md) | Native Zig programs on the C runtime: `bz.zig` (syscalls, clock, `std.mem.Allocator`), building with zig 0.13. |
 | [Rust programs](rust.md) | Cargo projects with the crate `bz`: console, files, heap, a window. |
+| [Blood programs](blood.md) | Blood workspaces on `userland/posix` (musl + `epoll`) with the native `bz` SDK (x86-64 and ARM64). |
 | [Language benchmark](language-benchmark.md) | The same workloads in C, Zig, Rust, C# (native and RustCLR), JavaScript and Python: time and peak memory (`langbench`). |
 | [Desktop features](desktop-features.md) | Notifications and the action center, global search, resolution / text size / icon packs / theme packages (kept in DESKTOP.CFG), zero-copy surfaces, vsync, full screen. |
 | [Fonts](fonts.md) | TrueType / OpenType fonts for the desktop, terminal and apps; choosing them, the catalog, `font` / `bz font install`. |
-| [Internet and the web browser](internet.md) | Peramban (HTTP/HTTPS), `nslookup`, and `Buitenzorg.Net` (DNS, TCP, TLS, HttpClient) for programs. |
+| [Peramban, the web browser](browser.md) | The native browser: tabs, modern CSS, JavaScript, web apps in windows of their own; its engine and how it is built. See also [browser engine evaluation](browser-engines.md). |
+| [Internet and the web browser](internet.md) | `nslookup`, downloads, Wi-Fi, firewall, and `Buitenzorg.Net` (DNS, TCP, TLS, HttpClient) for programs. |
 | [Remote desktop, services and startup apps](remote-desktop.md) | VNC and RDP to this screen, switching services and I/O interfaces on and off, apps that start after the desktop appears. |
 | [Sound and media](media.md) | Musik, Video and Gambar, the kernel mixer (a stream per program, per-app volume), WAV, MediaPlayer and PNG/JPEG/GIF pictures for programs. |
 | [Games and Buitenzorg.Game](games.md) | Ular, Ranjau, Bata, Balok, Kartu, and the 2D game framework (fixed-timestep loop, raw key events, particles, high scores). |
@@ -60,6 +64,7 @@ The complete documentation index for **Buitenzorg OS**. Docs are written in
 
 | Doc | What it covers |
 |---|---|
+| [**Design Reference & Brand System**](design-reference/README.md) | Official SVG logo suite, Kebun Dark/Light color tokens (`tokens.css`/`tokens.json`), typography, `Buitenzorg.UI` guidelines, and reusable 16:9 slide deck & A4 document templates. |
 | [Managed Apps + Buitenzorg.UI](managed-apps.md) | The managed app folder, the Avalonia-style UI toolkit, how it draws, and how apps are tested. |
 | [Syscall ABI](abi.md) | The v1 syscall table, cross-boundary structs, the pointer security model, and the evolution rules. |
 | [C# in Ring 3](csharp-userland.md) | How C# runs in user-space: the bflat pipeline, the ELF loader, and the `bzstart` shim. |

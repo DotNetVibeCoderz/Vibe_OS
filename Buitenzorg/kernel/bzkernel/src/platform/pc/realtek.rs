@@ -224,7 +224,9 @@ const OWN: u32 = 1 << 31;
 const EOR: u32 = 1 << 30;
 const FS: u32 = 1 << 29;
 const LS: u32 = 1 << 28;
-const RX_DESCS: usize = 32;
+/// As many as fit a page: several downloads at once fill a small ring faster
+/// than it is emptied.
+const RX_DESCS: usize = 256;
 const TX_DESCS: usize = 16;
 const BUF: usize = 2048;
 
@@ -328,28 +330,29 @@ impl NetDevice for Rtl8169 {
     }
 
     fn receive(&mut self) -> Option<Vec<u8>> {
-        let i = self.rx_next;
-        let d = desc(self.rx_ring, i);
-        let opts = unsafe { read_volatile(d) };
-        if opts & OWN != 0 {
-            return None;
-        }
-        core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
-        let len = (opts & 0x3FFF) as usize;
-        let whole = opts & (FS | LS) == FS | LS && opts & (1 << 21) == 0; // not RES (error)
-        let out = if whole && (64..=BUF).contains(&len) {
-            let mut v = alloc::vec![0u8; len - 4];
-            unsafe { core::ptr::copy_nonoverlapping(self.rx_bufs[i].1, v.as_mut_ptr(), v.len()) };
-            Some(v)
-        } else {
-            None
-        };
-        let eor = if i == RX_DESCS - 1 { EOR } else { 0 };
-        unsafe { write_volatile(d, OWN | eor | BUF as u32) };
-        self.rx_next = (i + 1) % RX_DESCS;
-        match out {
-            Some(v) => Some(v),
-            None => self.receive(),
+        loop {
+            let i = self.rx_next;
+            let d = desc(self.rx_ring, i);
+            let opts = unsafe { read_volatile(d) };
+            if opts & OWN != 0 {
+                return None;
+            }
+            core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+            let len = (opts & 0x3FFF) as usize;
+            let whole = opts & (FS | LS) == FS | LS && opts & (1 << 21) == 0; // not RES (error)
+            let out = if whole && (64..=BUF).contains(&len) {
+                let mut v = alloc::vec![0u8; len - 4];
+                unsafe { core::ptr::copy_nonoverlapping(self.rx_bufs[i].1, v.as_mut_ptr(), v.len()) };
+                Some(v)
+            } else {
+                None
+            };
+            let eor = if i == RX_DESCS - 1 { EOR } else { 0 };
+            unsafe { write_volatile(d, OWN | eor | BUF as u32) };
+            self.rx_next = (i + 1) % RX_DESCS;
+            if out.is_some() {
+                return out;
+            }
         }
     }
 

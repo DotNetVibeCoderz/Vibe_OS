@@ -2,7 +2,7 @@
 
 Sebuah aplikasi dikirim sebagai satu berkas: buka di perangkat Buitenzorg, dan
 aplikasinya terpasang. Jenis berkas yang sama membawa semua macam aplikasi --
-.NET, JavaScript, TypeScript, Python, C, Zig, Rust, halaman web, tema, wallpaper
+.NET, JavaScript, TypeScript, Python, C, Zig, Rust, Blood, halaman web, tema, wallpaper
 -- dan satu berkas berlaku untuk ketiga prosesor (x86-64, ARM64, RISC-V).
 
 ```text
@@ -34,6 +34,7 @@ Yang dikerjakan tergantung isi proyeknya:
 | JavaScript, TypeScript, Python, `.csx` | skrip dan berkas datanya | semua prosesor |
 | `.csproj` (`dotnet publish`) | program, pustakanya, berkas datanya | semua prosesor |
 | C, Zig, Rust | satu program per prosesor, dibangun sekaligus ([C](c-programs.id.md), [Zig](zig.md), [Rust](rust.id.md)) | semua prosesor (`--arch x86_64` kalau mau sebagian) |
+| Blood | satu program per prosesor yang didukung ([Blood](blood.id.md)) | x86-64, ARM64 |
 | C# native (templat bflat) | satu program x86-64 | x86-64 |
 | `web` (HTML) | halaman dan berkasnya | semua prosesor |
 | folder `package/` | persis berkas itu, di tempat yang sama di `/disk` | sesuai isinya |
@@ -56,7 +57,7 @@ Yang dikerjakan tergantung isi proyeknya:
 * **Nama paket** = bagian terakhir `id` (`com.example.my-app` -> `my-app`;
   a-z 0-9 -, paling panjang 23 karakter; `--name` menggantinya).
 * `type`: `desktop`, `game`, `widget`, `web`; program `console` dibuka di Konsol.
-* `language`: `csharp`, `js`, `ts`, `python`, `c`, `zig`, `rust`.
+* `language`: `csharp`, `js`, `ts`, `python`, `c`, `zig`, `rust`, `blood`.
 * `entry`: berkas yang dijalankan, kalau tidak ingin dicarikan (`main.js`,
   `main.py`, `index.html`, ...).
 * `icon.png` di samping manifest (persegi, paling besar 1024 px) menjadi gambar

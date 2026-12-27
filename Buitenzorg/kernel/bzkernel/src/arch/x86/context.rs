@@ -9,21 +9,33 @@
 
 use alloc::boxed::Box;
 
-/// FXSAVE/FXRSTOR area (x87 + SSE state) of one task.
+/// FXSAVE/FXRSTOR area (x87 + SSE state) of one task, and behind it the base
+/// address of its FS segment (thread-local storage of ring-3 code). CR4.FSGSBASE
+/// is off, so only [`set_tls`] changes the register: the CPU always holds the
+/// value of the task it runs.
 #[repr(C, align(16))]
-pub struct FpuState([u8; 512]);
+pub struct FpuState([u8; 512], u64);
 
 impl FpuState {
     /// Default state for a fresh thread: x87 control word 0x037F, MXCSR 0x1F80
     /// (all exceptions masked), everything else zero — no state leaks in from
     /// whatever ran before.
     pub fn clean() -> Box<FpuState> {
-        let mut a = Box::new(FpuState([0; 512]));
+        let mut a = Box::new(FpuState([0; 512], 0));
         a.0[0] = 0x7F;
         a.0[1] = 0x03;
         a.0[24..28].copy_from_slice(&0x1F80u32.to_le_bytes());
         a
     }
+}
+
+const FS_BASE: u32 = 0xC000_0100;
+
+/// Set the thread pointer (FS base) of the task that is running and whose
+/// saved state is `state`.
+pub fn set_tls(state: &mut FpuState, base: u64) {
+    state.1 = base;
+    unsafe { x86_64::registers::model_specific::Msr::new(FS_BASE).write(base) };
 }
 
 /// Build the initial frame `switch` restores into on `stack`: saved rflags +
@@ -66,6 +78,9 @@ pub unsafe fn switch(prev_rsp: *mut u64, next_rsp: u64, prev_fpu: *mut FpuState,
     unsafe {
         core::arch::asm!("fxsave64 [{}]", in(reg) prev_fpu, options(nostack, preserves_flags));
         core::arch::asm!("fxrstor64 [{}]", in(reg) next_fpu, options(nostack, preserves_flags));
+        if (*prev_fpu).1 != (*next_fpu).1 {
+            x86_64::registers::model_specific::Msr::new(FS_BASE).write((*next_fpu).1);
+        }
         switch_stacks(prev_rsp, next_rsp)
     }
 }

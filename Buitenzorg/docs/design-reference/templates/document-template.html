@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="kebun-light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Buitenzorg OS — Technical Document Template</title>
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    @page { size: A4; margin: 18mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 36px 20px;
+      background: var(--bz-bg-canopy);
+      color: var(--bz-ink-primary);
+      font-family: var(--bz-font-ui);
+      font-size: 14.5px;
+      line-height: 1.65;
+    }
+    .sheet {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--bz-bg-surface);
+      border: 1px solid var(--bz-stroke-soft);
+      border-radius: var(--bz-radius-lg);
+      box-shadow: var(--bz-shadow-md);
+      padding: 44px 52px;
+    }
+    header.doc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      padding-bottom: 22px;
+      border-bottom: 2px solid var(--bz-accent-emerald);
+      margin-bottom: 28px;
+    }
+    .doc-kicker {
+      font-family: var(--bz-font-display);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--bz-accent-emerald);
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-family: var(--bz-font-display);
+      font-size: 30px;
+      line-height: 1.18;
+      margin: 0 0 8px;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 12.5px;
+      color: var(--bz-ink-muted);
+    }
+    .meta strong { color: var(--bz-ink-secondary); }
+    h2 {
+      font-family: var(--bz-font-display);
+      font-size: 19px;
+      margin: 28px 0 10px;
+      color: var(--bz-accent-emerald-deep);
+      border-bottom: 1px solid var(--bz-stroke-subtle);
+      padding-bottom: 6px;
+    }
+    .callout {
+      background: var(--bz-bg-canvas);
+      border-left: 4px solid var(--bz-accent-emerald);
+      border-radius: 0 var(--bz-radius-sm) var(--bz-radius-sm) 0;
+      padding: 14px 18px;
+      margin: 18px 0;
+    }
+    .callout.warn { border-left-color: var(--bz-accent-turmeric); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--bz-stroke-soft);
+    }
+    th {
+      background: var(--bz-bg-canvas);
+      font-weight: 700;
+      color: var(--bz-ink-secondary);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    code, pre {
+      font-family: var(--bz-font-mono);
+      font-size: 12.5px;
+    }
+    pre {
+      background: #0e1d17;
+      color: #f3ebd6;
+      padding: 14px 16px;
+      border-radius: var(--bz-radius-sm);
+      overflow-x: auto;
+    }
+    footer.doc-foot {
+      margin-top: 38px;
+      padding-top: 14px;
+      border-top: 1px solid var(--bz-stroke-soft);
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--bz-ink-muted);
+    }
+    @media print {
+      body { background: white; padding: 0; }
+      .sheet { box-shadow: none; border: none; padding: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <article class="sheet">
+    <header class="doc-head">
+      <div>
+        <div class="doc-kicker">Buitenzorg OS · Technical Specification</div>
+        <h1>Subsystem Design Proposal Title</h1>
+        <div class="meta">
+          <span><strong>Doc ID:</strong> BZ-RFC-001</span>
+          <span><strong>Status:</strong> Draft / Approved</span>
+          <span><strong>Author:</strong> Gravicode Studios</span>
+          <span><strong>Date:</strong> 2026-12-27</span>
+        </div>
+      </div>
+      <img src="../logo/buitenzorg-mark.svg" alt="Buitenzorg OS" width="60" height="60" />
+    </header>
+
+    <h2>1. Executive Summary</h2>
+    <p>State the engineering goal, target architectures (x86-64, ARM64, RISC-V), and measurable acceptance criteria in 2–4 concise sentences.</p>
+
+    <div class="callout">
+      <strong>Design Alignment:</strong> All UI surfaces inherit tokens from <code>docs/design-reference/tokens.css</code> and <code>Buitenzorg.UI.Theme</code>.
+    </div>
+
+    <h2>2. Requirements &amp; Constraints</h2>
+    <table>
+      <thead>
+        <tr><th>Criterion</th><th>Target</th><th>Verification</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Cold start latency</td><td class="bz-tabular">&lt; 150 ms</td><td><code>boot::phase_report()</code></td></tr>
+        <tr><td>Memory ceiling</td><td class="bz-tabular">&lt; 32 MiB</td><td><code>memory::take_peak()</code></td></tr>
+        <tr><td>Self-test milestone</td><td>Zero failures</td><td><code>MILESTONE: ... OK</code></td></tr>
+      </tbody>
+    </table>
+
+    <h2>3. Architecture &amp; Interface</h2>
+    <pre><code>// Example ABI or API contract
+syscall(NR_OP, arg0, arg1, arg2) -> status_u64;</code></pre>
+
+    <div class="callout warn">
+      <strong>Compatibility Note:</strong> Keep ABI v1 syscall numbers additive; never repurpose existing opcodes.
+    </div>
+
+    <footer class="doc-foot">
+      <span>Buitenzorg OS Design Reference · Printable A4 Template</span>
+      <span>Gravicode Studios · Bogor</span>
+    </footer>
+  </article>
+</body>
+</html>

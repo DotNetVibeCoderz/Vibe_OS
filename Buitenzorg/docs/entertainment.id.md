@@ -20,7 +20,7 @@ dengan deflate saat image dibangun).
 Cara kerja: host membuka arsipnya (`userland/clrhost/src/zipapi.rs`, native
 `ZipList` / `ZipText`, entri stored dan deflate lewat `miniz_oxide`),
 aplikasi membaca `META-INF/container.xml`, judul, penulis, manifest dan spine
-dari OPF, lalu menata setiap bab dengan mesin halaman Peramban. Berkas teks
+dari OPF, lalu menata setiap bab dengan mesin halaman `mweb`. Berkas teks
 menjadi paragraf di baris kosongnya.
 
 **Komik:** berkas `.CBZ` (ZIP berisi gambar -- PNG, JPEG, GIF, BMP) di `/disk`

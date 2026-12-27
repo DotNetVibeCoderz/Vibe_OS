@@ -307,6 +307,10 @@ public sealed class MediaPlayer
     double _base;           // seconds played before the last (re)start
     bool _sim;
     int _stream;            // a compressed file decoded as it plays (0 = _data holds the PCM)
+    readonly short[] _scope = new short[256];
+    int _scopeLen;
+    public int LevelLeft { get; private set; }
+    public int LevelRight { get; private set; }
 
     public PlayState State { get; private set; }
     public string Title { get; private set; } = "";
@@ -314,6 +318,14 @@ public sealed class MediaPlayer
     public double Duration => _info?.Seconds ?? 0;
     /// <summary>The loudness of the last chunk handed out, 0..100 (for meters).</summary>
     public int Level { get; private set; }
+    /// <summary>Copies up to 256 recent mono PCM samples (-32768..32767) into dst for visualizers.</summary>
+    public int CopyRecentSamples(short[] dst)
+    {
+        if (State != PlayState.Playing || _scopeLen == 0 || dst.Length == 0) return 0;
+        int n = Math.Min(dst.Length, _scopeLen);
+        Array.Copy(_scope, 0, dst, 0, n);
+        return n;
+    }
     /// <summary>The track ended (played to its end).</summary>
     public event Action? Ended;
 
@@ -395,6 +407,9 @@ public sealed class MediaPlayer
         _written = 0;
         _base = 0;
         Level = 0;
+        LevelLeft = 0;
+        LevelRight = 0;
+        _scopeLen = 0;
     }
 
     /// <summary>Jump to `seconds` (from the next pump on).</summary>
@@ -451,18 +466,39 @@ public sealed class MediaPlayer
 
     int SimTarget() => (int)Math.Min(_info!.DataLength, (Position + 0.6) * _info.Rate * _info.FrameBytes);
 
-    /// <summary>Peak of a range, 0..100 (sampled: a few hundred values).</summary>
+    /// <summary>Peak of a range, 0..100, and capture up to 256 recent mono samples for visualizers.</summary>
     int Loudness(int from, int count)
     {
-        if (_info == null || count <= 0) return 0;
-        int step = Math.Max(_info.FrameBytes, count / 256 / _info.FrameBytes * _info.FrameBytes);
-        int peak = 0;
-        for (int i = from; i + 1 < from + count && i + 1 < _data.Length; i += step)
+        if (_info == null || count <= 0) { LevelLeft = LevelRight = _scopeLen = 0; return 0; }
+        int fb = Math.Max(1, _info.FrameBytes);
+        int frames = Math.Min(count, Math.Max(0, _data.Length - from)) / fb;
+        if (frames <= 0) { LevelLeft = LevelRight = _scopeLen = 0; return 0; }
+        int peakL = 0, peakR = 0;
+        int n = Math.Min(_scope.Length, frames);
+        int stride = Math.Max(1, frames / n);
+        int k = 0;
+        for (int f = 0; f < frames && k < n; f += stride)
         {
-            int v = _info.Bits == 8 ? (_data[i] - 128) << 8 : (short)(_data[i] | _data[i + 1] << 8);
-            peak = Math.Max(peak, Math.Abs(v));
+            int i = from + f * fb;
+            int vl, vr;
+            if (_info.Bits == 8)
+            {
+                vl = (_data[i] - 128) << 8;
+                vr = _info.Channels == 2 && i + 1 < _data.Length ? (_data[i + 1] - 128) << 8 : vl;
+            }
+            else
+            {
+                vl = i + 1 < _data.Length ? (short)(_data[i] | _data[i + 1] << 8) : 0;
+                vr = _info.Channels == 2 && i + 3 < _data.Length ? (short)(_data[i + 2] | _data[i + 3] << 8) : vl;
+            }
+            peakL = Math.Max(peakL, Math.Abs(vl));
+            peakR = Math.Max(peakR, Math.Abs(vr));
+            _scope[k++] = (short)((vl + vr) >> 1);
         }
-        return peak * 100 / 32768;
+        _scopeLen = k;
+        LevelLeft = peakL * 100 / 32768;
+        LevelRight = peakR * 100 / 32768;
+        return Math.Max(LevelLeft, LevelRight);
     }
 }
 

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Buitenzorg OS Monochrome Mark">
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="none" stroke="currentColor" stroke-width="5"/>
+  <path d="M61 24 C38 28, 27 48, 31 72 C35 90, 48 100, 61 104 C55 88, 55 44, 61 24 Z" fill="currentColor"/>
+  <path d="M67 28 C84 28, 95 37, 95 49 C95 58, 87 63, 72 63 L67 63 Z" fill="currentColor"/>
+  <path d="M67 67 L74 67 C91 67, 99 74, 99 85 C99 97, 86 104, 67 104 Z" fill="currentColor" fill-opacity="0.72"/>
+  <circle cx="64" cy="64" r="5.5" fill="currentColor"/>
+</svg>

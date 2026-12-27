@@ -108,6 +108,15 @@ pub struct BootInfo {
     /// RISC-V: hart id of the bootstrap hart (Limine's BSP-hartid response).
     #[cfg_attr(not(target_arch = "riscv64"), allow(dead_code))]
     pub bsp_hartid: Option<u64>,
+    /// The kernel's command line (`cmdline:` in limine.conf).
+    pub cmdline: &'static str,
+    /// The partition the kernel was read from: its GPT GUID, or the MBR
+    /// disk's id with the 1-based partition number.
+    pub boot_part: Option<[u8; 16]>,
+    pub boot_mbr: Option<(u32, u32)>,
+    /// EFI: system table (virtual), memory map (virtual), its size, the size
+    /// of a descriptor.
+    pub efi: Option<(u64, u64, u64, u64)>,
     modules: [Module; MAX_MODULES],
     module_count: usize,
 }
@@ -124,6 +133,10 @@ impl BootInfo {
             firmware: Firmware { rsdp: None, dtb: None },
             kernel_base: None,
             bsp_hartid: None,
+            cmdline: "",
+            boot_part: None,
+            boot_mbr: None,
+            efi: None,
             modules: [Module { name: [0; 32], name_len: 0, addr: 0, size: 0 }; MAX_MODULES],
             module_count: 0,
         }

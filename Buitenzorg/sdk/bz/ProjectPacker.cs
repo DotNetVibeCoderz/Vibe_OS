@@ -7,7 +7,7 @@
 //   JS, TS, Python, .csx, web    the project's files
 //   C# with a .csproj            dotnet publish, for RustCLR
 //   C# with build.ps1/build.sh   bflat (x86-64 only)
-//   C, Zig, Rust                 an ELF for each processor (NativeBuild.cs)
+//   C, Zig, Rust, Blood          an ELF for each supported processor (NativeBuild.cs)
 
 using System;
 using System.Collections.Generic;
@@ -25,7 +25,7 @@ public sealed class PackOptions
     /// <summary>Instead of the manifest's entry / the id's last part.</summary>
     public string? Entry, Name;
     public string Depends = "";
-    /// <summary>Which processors to build C, Zig and Rust programs for; empty = all.</summary>
+    /// <summary>Which processors to build C, Zig, Rust and Blood programs for; empty = all supported.</summary>
     public string[] Arches = [];
     /// <summary>A native C# program that is built already ("" = run the project's build script).</summary>
     public string Program = "";
@@ -60,7 +60,7 @@ public static class ProjectPacker
         }
         else if (spec.Kind is "theme" or "wallpaper")
             throw new PackingException($"a {spec.Kind} package needs a package/ folder with {(spec.Kind == "theme" ? "THEMES/NAME.THM" : "WALLS/NAME.BMP")}");
-        else if (spec.Language is "c" or "zig" or "rust")
+        else if (spec.Language is "c" or "zig" or "rust" or "blood")
             NativeBuild.Add(spec, dir, o);
         else if (project is not null)
             DotNet(spec, dir, project, o);

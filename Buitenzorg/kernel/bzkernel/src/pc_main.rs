@@ -49,9 +49,14 @@ mod ntfs;
 mod iso9660;
 mod udf;
 mod bootmgr;
+mod partition;
+mod disks;
+mod installer;
+mod efivars;
 mod journal;
 mod framebuffer;
 mod gfx;
+mod pointer;
 mod shape;
 mod icons;
 mod png;
@@ -381,6 +386,10 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
 /// seed file, accounts.
 /// Mount Buitenzorg's own volume as `/disk`, if a disk with one is registered.
 fn mount_disk_volume() -> bool {
+    if !driver::boot_disk_is_here() && !USB_IS_UP.load(core::sync::atomic::Ordering::Acquire) {
+        println!("[vfs] /disk waits for USB: Buitenzorg was started from a disk that is not here yet");
+        return false;
+    }
     let Some(dev) = driver::take_boot_block_device() else { return false };
     match vfs::mount("disk", dev, false) {
         Ok(()) => true,
@@ -391,12 +400,33 @@ fn mount_disk_volume() -> bool {
     }
 }
 
+static USB_IS_UP: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// The installer's medium: the loader put an image of `/disk` into memory
+/// (docs/installer.md). First among the disks, so it is `/disk`.
+fn live_disk() {
+    let Some(m) = boot::info().modules().iter().find(|m| m.name() == "disk") else { return };
+    println!("[boot] live system: /disk is {} MiB in memory", m.size >> 20);
+    driver::register_block_device(alloc::boxed::Box::new(unsafe { ramdisk::InitrdDisk::new(m.addr, m.size as usize) }));
+}
+
+/// What the loader said about where the kernel is from.
+fn from_the_loader() {
+    let info = boot::info();
+    driver::set_booted_from(info.boot_part, info.boot_mbr);
+    if let Some((table, map, size, desc)) = info.efi {
+        arch::x86::efi::init(table, map, size, desc);
+    }
+    live_disk();
+}
+
 fn fast_boot() -> ! {
     // ticks count from interrupts::init, right after kernel entry
     let ms = |t: u64| t * 1000 / 18;
     task::init();
     let devices = pci::scan();
     framebuffer::upgrade_x86_display(&devices);
+    from_the_loader();
     let _ = ata::init(&devices) + ahci::init(&devices) + nvme::init(&devices) + virtio::init_block();
     boot::phase("pci+disks");
     virtio::input::init();
@@ -531,6 +561,7 @@ fn boot_background() {
             // first: on a PC booted from a USB stick /disk lives there, and
             // the wallpaper, icons and everything else come from /disk
             usb::init_pci();
+            USB_IS_UP.store(true, core::sync::atomic::Ordering::Release);
             let first = !vfs::mounts().iter().any(|m| m == "/disk" || m == "disk") && mount_disk_volume();
             // every other disk: USB sticks (exFAT, FAT), Windows (NTFS) and
             // Linux (ext4) partitions, CD images
@@ -1738,6 +1769,7 @@ fn batang_demo() {
 
     // Legacy IDE first (it is the boot disk on the IDE media), then virtio-blk
     // (multi-arch M2: the disk interface every architecture shares).
+    from_the_loader();
     let disks = ata::init(&devices) + ahci::init(&devices) + nvme::init(&devices) + virtio::init_block();
     if disks == 0 {
         println!("[kernel] storage: no IDE/SATA/NVMe or virtio disk (the boot medium may be USB)");
@@ -2217,6 +2249,10 @@ fn dahan_demo() {
     match bootmgr::self_test() {
         Ok(s) => println!("[kernel] MILESTONE: BOOT MANAGER OK ({})", s),
         Err(e) => println!("[kernel] boot manager self-test FAILED: {}", e),
+    }
+    match partition::self_test().map_err(alloc::string::String::from).and_then(|a| Ok((a, installer::self_test()?, efivars::self_test()?))) {
+        Ok((a, b, c)) => println!("[kernel] MILESTONE: PARTITIONS OK ({}; installer: {}; {})", a, b, c),
+        Err(e) => println!("[kernel] partitions self-test FAILED: {}", e),
     }
     match vfs::folder_self_test("/ram") {
         Ok(s) => println!("[kernel] MILESTONE: FOLDERS OK ({})", s),

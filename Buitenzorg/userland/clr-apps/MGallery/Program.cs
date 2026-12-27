@@ -357,6 +357,21 @@ public static class GalleryApp
         w.SimulatePointer(3, 395, 295);
         c.That(!log.Exists(l => l.StartsWith("click")), "released elsewhere is not a click");
 
+        // the pointer's shape: the control's, else that of what it is in
+        var name = new TextBox { Text = "nama" };
+        var link = new HyperlinkButton("tautan");
+        stack.Children.Add(name);
+        stack.Children.Add(link);
+        w.UpdateLayout();
+        string Shape(Control x) { w.SimulatePointer(1, x.Bounds.Center.X, x.Bounds.Center.Y); return w.CursorRequested.ToString(); }
+        c.Equal("Text,Hand,Arrow", Shape(name) + "," + Shape(link) + "," + Shape(ok), "the pointer over text, a link and a button");
+        stack.Cursor = PointerCursor.Wait;
+        c.Equal("Wait,Text", Shape(ok) + "," + Shape(name), "a shape for everything in a panel");
+        stack.Cursor = null;
+        stack.Children.Remove(name);
+        stack.Children.Remove(link);
+        w.UpdateLayout();
+
         // sizes: the window's own and a control's
         SizeChangedEventArgs? whole = null;
         int part = 0;

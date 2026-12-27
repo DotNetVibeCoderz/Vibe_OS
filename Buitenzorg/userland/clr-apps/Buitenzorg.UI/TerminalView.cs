@@ -43,6 +43,7 @@ public sealed class TerminalView : Control
     {
         Focusable = true;
         AcceptsTab = true;
+        Cursor = PointerCursor.Text;
         _watch.Tick += Watch;
     }
 
@@ -99,7 +100,7 @@ public sealed class TerminalView : Control
         {
             string link = _terminal.Link;
             if (LinkOpened != null) LinkOpened(link);
-            else try { Programs.Start("mweb", Programs.Quote(link)); } catch (Exception) { }
+            else try { Programs.Start("peramban", Programs.Quote(link)); } catch (Exception) { }
         }
         e.Handled = true;
     }

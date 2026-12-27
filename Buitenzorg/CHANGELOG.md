@@ -13,6 +13,19 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Peramban: a native web browser (2026-12-26)
+
+- **Peramban is a real browser now**: one native program of 7-8 MB for x86-64, ARM64 and RISC-V, with HTML 5, CSS (flexbox, grid, variables, animations, web fonts), JavaScript (ES2023), canvas, SVG, forms, cookies, site storage and custom elements ([guide](docs/browser.md)). Wikipedia, GitHub, MDN, Reddit, detik, Kompas, BMKG, Tokopedia and many others work; sites built on video or WebAssembly, such as YouTube, do not.
+- **Everyday things:** tabs that come back after a restart, address bar with suggestions and search, bookmarks, history, downloads, find in page, zoom, full screen, a page's source, a script console with file and line of each error, settings, certificate details, light and dark after the desktop's theme.
+- **Scripts of the world:** Sundanese, Javanese, Balinese, Arabic, Hebrew, Devanagari, Thai, Chinese, Japanese and Korean, with right-to-left pages.
+- **Mouse, keyboard, touch pad and fingers**: smooth scrolling, a pinch zooms, a long touch opens the menu.
+- **Web apps** (`.bzpkg` of kind `pages`) run in windows of their own with their own data; the templates `web-app` and `notes-web` are new.
+- It is built from **NetSurf** (GPL 2) with QuickJS-ng, curl and Mbed TLS, a patch of ours and a window of ours. The old managed browser stays as `mweb` for images without it.
+- **C programs written for Linux** can be ported: the C library **musl** runs on Buitenzorg's system calls, with threads, sockets, `poll`, `mmap` and DNS ([guide](docs/posix.md)).
+- **TCP is faster** over the internet: a window of 192 KiB with scaling, and segments that arrive out of order are kept.
+- **The pointer has shapes**: a hand over links, a bar over text, arrows on edges and splitters, and more; programs set them with `Cursor` (Buitenzorg.UI) or `WIN_CTL CURSOR`.
+- **New for programs:** `THREAD_TLS`, `WIN_CTL CURSOR` and `TITLE`; ABI count 88.
+
 ### A real terminal, touch pad gestures, mouse events (2026-12-26)
 
 - **The Terminal is a terminal emulator now**, in the class of Windows Terminal: 24-bit colours, text styles, colour emoji, box drawing without gaps, links, full-screen programs, mouse reports, Sixel pictures. **Spectre.Console, PrettyConsole and RazorConsole run unmodified**, menus and live displays included; the three packages *Etalase Spectre*, *Etalase Pretty* and *Etalase Razor* in Pasar show it, and `bz new terminal-csharp` starts one of your own ([guide](docs/terminal.md)).

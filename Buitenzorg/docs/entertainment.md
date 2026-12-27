@@ -1,25 +1,17 @@
 # Reading, a 3D maze, CHIP-8, NES and game mode
 
-## Baca, the e-book reader
+## Baca, the document & e-book reader
 
-![Baca showing *Benih dari Kebun Raya*](img/baca.png)
+![Baca rendering PANDUAN.PDF on Sepia paper](img/baca.png)
 
-`run mbaca`, or **Start > Hiburan > Baca**. The library lists the EPUB books
-(`.EPU` -- the FAT disk keeps 8.3 names, so `book.epub` copied with
-`bz push` arrives as `BOOK.EPU`) and text files larger than 1 KB on `/disk`
-and the scratch folder. A chapter is laid out to the window and split into
-pages at line boundaries; turn pages with the arrow keys, Space, PageUp /
-PageDown, the wheel, or a click (left third = back). The chapter list jumps
-between chapters. Each book reopens where it was left (`/disk/BACA.CFG`).
+`run mbaca`, or **Start > Hiburan > Baca**. The library lists **PDF** (`.PDF`, native pure-C# PDF 1.x parser with built-in RFC 1951 `FlateDecode` decompression), **EPUB** (`.EPU`), **CBZ** comics, **Markdown** (`.MD`), **HTML**, and text files on `/disk` and `/disk/DOCS`. Features 3 reading themes (**Kertas** sepia, **Terang** light, **Malam** dark), **Paginated** and **Continuous Scroll** view modes, text scale (`A-`/`A+`), collapsible sidebar, in-book search (`Cari di buku`), and automatic bookmarking (`/disk/BACA.CFG`).
 
-Every image carries one original short story, *Benih dari Kebun Raya*
-(`/disk/BENIH.EPU`, four chapters; sources in `assets/books/benih`, zipped
-with deflate when the image is built).
+Every image ships with both an original 3-page PDF quick guide (`/disk/DOCS/PANDUAN.PDF`) and an original 4-chapter EPUB short story, *Benih dari Kebun Raya* (`/disk/BENIH.EPU`).
 
 How it works: the host opens the archive (`userland/clrhost/src/zipapi.rs`,
 natives `ZipList` / `ZipText`, stored and deflated entries through
 `miniz_oxide`), the app reads `META-INF/container.xml`, the OPF's title,
-author, manifest and spine, and lays every chapter out with Peramban's page
+author, manifest and spine, and lays every chapter out with `mweb`'s page
 engine. A text file becomes paragraphs at its blank lines.
 
 **Comics:** a `.CBZ` (a ZIP of pictures -- PNG, JPEG, GIF, BMP) on `/disk`
@@ -78,12 +70,10 @@ The emulator follows the CHIP-48 conventions for the two ambiguous groups
 
 ## NES
 
-![Lebah Kebun, rendered by the emulator core](img/nes-lebah-kebun.png)
+![Konsol NES & Koleksi Arcade showing all 8 built-in homebrew games](img/nes-arcade.png)
 
 `run mnes`, or **Start > Hiburan > NES**: an emulator of the Nintendo
-Entertainment System / Famicom. The machine is clrhost's native core
-`userland/clrhost/src/nes.rs` (an interpreted 6502 would be far too slow);
-the managed app `MNes` is its screen, controller and speaker.
+Entertainment System / Famicom with a built-in **8-Game Homebrew Cartridge Shelf**, CRT scanline mode, Pause (`P`), Mute (`M`), Reset (`R`), and Fullscreen (`F` / `F11`). The machine is clrhost's native core `userland/clrhost/src/nes.rs`.
 
 - **CPU**: the 6502 with every official opcode and the common unofficial
   ones (NOPs with operands, LAX, SAX, DCP, ISB, SLO, RLA, SRE, RRA), cycle
@@ -103,12 +93,20 @@ the managed app `MNes` is its screen, controller and speaker.
   Shift = Select; a USB gamepad works too. The core zooms the picture itself
   (an `int[]` of 2x / 3x the size gets the zoomed frame), one blit per frame.
 
-The image carries one game, **KEBUN.NES -- *Lebah Kebun***: an original
-homebrew game (fly the bee to the flower, every flower is a point and a
-chirp). `scripts/make-nes-rom.py` builds it: a small two-pass 6502 assembler
-plus the game's source and tiles, all in that one file. **No commercial ROMs
-are included**; put your own `.NES` files on `/disk` and they appear in the
-list.
+Every image carries **8 original homebrew NES cartridges** (built cleanly by the two-pass 6502 assembler in `scripts/make-nes-rom.py`, `KEBUN.NES` at `/disk/` and 7 cartridges under `/disk/NES/`):
+
+| Cartridge | Title | Genre |
+|---|---|---|
+| `KEBUN.NES` | **Lebah Kebun** | Classic garden bee flower-catcher |
+| `LOMPAT.NES` | **Super Lompat** | Jump/coin/stomp platformer |
+| `KOMANDO.NES` | **Komando Rimba** | Side-scrolling run-and-gun shooter |
+| `TANK90.NES` | **Tank 1990: Benteng Garuda** | Top-down tank base defense |
+| `BALON.NES` | **Panah Balon** | Vertical elevator bow-and-balloon shooter |
+| `BOMBA.NES` | **Raja Bomba** | Grid arena bomb blaster |
+| `MAKAN.NES` | **Makan Titik** | Neon maze pellet chaser |
+| `NAGA.NES` | **Naga Jalanan** | 2.5D street brawler |
+
+**No commercial copyrighted ROMs are included**; drop your own `.NES` files into `/disk` or `/disk/NES` and they appear automatically in the shelf.
 
 Natives (clrhost `nesapi.rs`): `NesLoad(byte[])`, `NesFrame(id, buttons,
 int[])`, `NesAudio(id, byte[])`, `NesPeek`, `NesInfo`, `NesFree`. Under QEMU

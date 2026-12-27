@@ -1,0 +1,42 @@
+/// Native Buitenzorg OS audio playback (kernel mixer: `AUDIO_WRITE`,
+/// `AUDIO_TONE`, `AUDIO_SET_VOLUME`, `AUDIO_PLAY`).
+namespace bz.audio
+
+/// Default stream format: 48 kHz, stereo (2 ch), signed 16-bit LE PCM.
+pub const FORMAT_DEFAULT: u64 = 0
+
+/// Encode an `AUDIO_WRITE` format word (`sample_rate | channels << 20 | bits << 24`).
+pub fn format(sample_rate: u32, channels: u8, bits: u8) -> u64 {
+    sample_rate.to_u64() | (channels.to_u64() << 20) | (bits.to_u64() << 24)
+}
+
+/// Play a kernel-synthesized sine tone (`freq_hz` Hz for `duration_ms` ms).
+pub fn tone(freq_hz: u64, duration_ms: u64) -> bool needs { bz.Sys } {
+    !bz.is_error(bz.Sys.audio_tone(freq_hz, duration_ms))
+}
+
+/// Set the master audio volume (`0..=100`).
+pub fn set_volume(volume: u64) -> bool needs { bz.Sys } {
+    let clamped = if volume > 100 { 100 } else { volume }
+    !bz.is_error(bz.Sys.audio_set_volume(clamped))
+}
+
+/// Write PCM sample bytes to this program's kernel mixer stream (`AUDIO_WRITE`).
+/// Returns bytes accepted, or `.None` if no streaming audio device is present.
+pub fn write_stream(samples: [u8], fmt: u64) -> Option<u64> needs { bz.Sys } {
+    let r = bz.Sys.audio_write(samples, fmt)
+    if bz.is_error(r) { return .None }
+    .Some(r)
+}
+
+/// Milliseconds of PCM audio currently queued in this program's mixer stream.
+pub fn queued_ms() -> Option<u64> needs { bz.Sys } {
+    let r = bz.Sys.audio_write(b"", 0)
+    if bz.is_error(r) { return .None }
+    .Some(r)
+}
+
+/// Play 48 kHz stereo signed 16-bit PCM directly (`AUDIO_PLAY`).
+pub fn play_pcm(samples: [u8]) -> bool needs { bz.Sys } {
+    !bz.is_error(bz.Sys.audio_play_pcm(samples))
+}

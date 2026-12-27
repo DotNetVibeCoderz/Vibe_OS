@@ -57,8 +57,10 @@
     <Compile Include="..\..\userland\clr-apps\Buitenzorg.App\Packing.cs" Link="Services\Packing.cs" />
     <Compile Include="..\..\userland\clr-apps\Buitenzorg.App\AiJson.cs" Link="Services\AiJson.cs" />
     <Compile Include="..\..\runtime\Buitenzorg.Runtime\Apps\AppManifest.cs" Link="Services\AppManifest.cs" />
-    <!-- the C, Zig and Rust templates of `bz new` -->
-    <EmbeddedResource Include="..\..\sdk\templates\*-c\**\*;..\..\sdk\templates\*-zig\**\*;..\..\sdk\templates\*-rust\**\*"
+    <!-- the C, Zig, Rust and Blood templates of `bz new`, plus the Blood native `bz` SDK -->
+    <EmbeddedResource Include="..\..\sdk\templates\*-c\**\*;..\..\sdk\templates\*-zig\**\*;..\..\sdk\templates\*-rust\**\*;..\..\sdk\templates\*-blood\**\*"
                       LogicalName="templat/$([System.String]::Copy('%(RelativeDir)').Replace('..\..\sdk\templates\','').Replace('../../sdk/templates/','').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\sdk\native\blood\bz\**\*"
+                      LogicalName="blood-bz/$([System.String]::Copy('%(RelativeDir)').Replace('..\..\sdk\native\blood\bz\','').Replace('../../sdk/native/blood/bz/','').Replace('\','/'))%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

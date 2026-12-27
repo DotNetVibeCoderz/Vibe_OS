@@ -299,22 +299,31 @@ pub fn aio_self_test() {
     }
 }
 
-/// The C runtime's POSIX layer (`userland/c`: pthreads over THREAD_* +
-/// FUTEX_*, BSD sockets over TCP_OP / NET_* / DNS_RESOLVE): POSIX.ELF from
-/// scripts/build-c-tests.* runs its checks and prints `MILESTONE: POSIX OK`.
+/// The C libraries and POSIX runtimes: POSIX.ELF (`userland/c`: pthreads over
+/// THREAD_* + FUTEX_*, BSD sockets over TCP_OP / NET_* / DNS_RESOLVE; built by
+/// scripts/build-c-tests.*) prints `MILESTONE: POSIX OK`, MUSL.ELF (musl over
+/// `userland/posix`, for ported programs; scripts/build-posix-tests.*) prints
+/// `MILESTONE: MUSL OK`, and BLOOD.ELF (Blood language runtime + native `bz`
+/// SDK; scripts/build-blood-tests.*) prints `MILESTONE: BLOOD OK`.
 pub fn posix_self_test() {
-    if crate::vfs::stat("/disk/POSIX.ELF").is_err() {
-        crate::println!("[posix] /disk/POSIX.ELF not on this image (scripts/build-c-tests): test skipped");
-        return;
-    }
-    match spawn_with_args("/disk/POSIX.ELF", "") {
-        Ok(pid) => {
-            let code = wait(pid);
-            if code != 0 {
-                crate::println!("[posix] test failed: exit code {:#x}", code);
-            }
+    for (path, script) in [
+        ("/disk/POSIX.ELF", "build-c-tests"),
+        ("/disk/MUSL.ELF", "build-posix-tests"),
+        ("/disk/BLOOD.ELF", "build-blood-tests"),
+    ] {
+        if crate::vfs::stat(path).is_err() {
+            crate::println!("[posix] {} not on this image (scripts/{}): test skipped", path, script);
+            continue;
         }
-        Err(e) => crate::println!("[posix] could not start: {}", e),
+        match spawn_with_args(path, "") {
+            Ok(pid) => {
+                let code = wait(pid);
+                if code != 0 {
+                    crate::println!("[posix] {} failed: exit code {:#x}", path, code);
+                }
+            }
+            Err(e) => crate::println!("[posix] {} could not start: {}", path, e),
+        }
     }
 }
 
@@ -509,6 +518,8 @@ pub fn spawn_with_args(target: &str, args: &str) -> Result<u64, &'static str> {
 /// [`spawn_with_args`] for a caller that may do what `parent` says (`wadah
 /// jalan`: a container's grant).
 pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Result<u64, &'static str> {
+    // an image without the native browser has the small managed one
+    let target = if target.eq_ignore_ascii_case("peramban") { browser() } else { target };
     // What the program may do: a package's program gets the package's grant
     // (`perm.rs`), narrowed to what the caller itself may do.
     let pkg = crate::bzpkg::package_of(target);
@@ -528,7 +539,14 @@ pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Resu
         }
         // a package of pages: the browser shows its first one
         if let Some(page) = crate::bzpkg::entry_for(target).filter(|e| is_page(e)) {
-            return crate::clr::spawn_as(called.as_deref(), "/disk/MWEB.DLL", &crate::clr::quote(&alloc::format!("/disk/{}", page)), grant);
+            let page = crate::clr::quote(&alloc::format!("/disk/{}", page));
+            if browser() == "peramban" {
+                let name = called.unwrap_or_else(|| target.to_lowercase());
+                // no tabs, no address bar; what the pages keep is the package's
+                let data = crate::clr::quote(&crate::perm::data_dir(pkg.as_ref().map(|(n, _)| n.as_str()).unwrap_or("")));
+                return spawn_image_granted(&name, &read_app("peramban")?, &alloc::format!("--app --data {} {}", data, page), grant);
+            }
+            return crate::clr::spawn_as(called.as_deref(), "/disk/MWEB.DLL", &page, grant);
         }
         if let Some(dll) = crate::clr::dll_for(target) {
             return crate::clr::spawn_as(called.as_deref(), &dll, args, grant);
@@ -559,6 +577,8 @@ fn builtin_app_file(name: &str) -> Option<&'static str> {
         "xox" | "tictactoe" => Some("XOX.ELF"),
         // C programs (userland/c): DOOM when scripts/fetch-doom + build-doom ran
         "doom" => Some("DOOM.ELF"),
+        // the browser (userland/browser), when scripts/build-browser.py ran
+        "peramban" => Some("PERAMBAN.ELF"),
         "hello" => Some("HELLO.ELF"),
         "svc" => Some("SVC.ELF"),
         "taskmgr" | "monitor" => Some("TASKMGR.ELF"),
@@ -605,6 +625,11 @@ fn builtin_app_file(name: &str) -> Option<&'static str> {
         "myapp" | "userapp" | "app" => Some("USERAPP.ELF"),
         _ => None,
     }
+}
+
+/// The launch name of the browser on this disk.
+pub fn browser() -> &'static str {
+    if vfs::stat("/disk/PERAMBAN.ELF").is_ok() { "peramban" } else { "mweb" }
 }
 
 fn is_page(file: &str) -> bool {

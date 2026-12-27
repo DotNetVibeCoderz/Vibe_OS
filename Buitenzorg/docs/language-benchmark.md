@@ -9,6 +9,7 @@ way and prints one table.
 | C | `/disk/LBC.ELF` (`userland/c/tests/lbc.c`) | `scripts/build-c-tests.*` (zig cc -O2) |
 | Zig | `/disk/LBZIG.ELF` (`userland/zig/lbzig.zig`) | `scripts/build-c-tests.*` (zig, ReleaseFast) |
 | Rust | `/disk/LBRUST.ELF` (`userland/rust/lbrust.rs`) | bzimage's build.rs (no_std, opt-level 3) |
+| Blood | `/disk/LBBLOOD.ELF` (`userland/blood-bench/src/main.blood`) | `scripts/build-blood-tests.*` (Blood v0.0.24 `--release` -> LLVM IR -> zig cc -O2; x86-64 and ARM64) |
 | C# native | `/disk/LBCS.ELF` (`userland/hello-csharp/lbcs.cs`) | `scripts/build-hello-csharp*` (bflat/NativeAOT, `--Ot`; x86-64 and ARM64) |
 | C# managed | `/disk/MLBENCH.DLL` (`userland/clr-apps/MLBench`) | `dotnet build`; runs on RustCLR with the JIT tier and with `--nojit` |
 | JavaScript, Python | `/disk/LBJS.JS`, `/disk/LBPY.PY` (`userland/script/`) | written to /disk by the kernel; run by CLRHOST.ELF's script host |
@@ -56,37 +57,37 @@ allocator does not. That is most of the gap in `trees`.
 ```
 langbench                 # full sizes, in the background; a notification when done
 langbench cepat           # quick sizes
-langbench rust zig        # only some languages (keys: c zig rust csnative csjit csinterp js python)
+langbench rust blood zig  # only some languages (keys: c zig rust blood csnative csjit csinterp js python)
 langbench hasil           # the last table (also /disk/LANGBENCH.TXT)
 langbench daftar          # which programs this image carries
 ```
 
-The self-test boot runs the quick sizes for C, Zig, Rust, C# native, C# with
+The self-test boot runs the quick sizes for C, Zig, Rust, Blood, C# native, C# with
 the JIT, and JavaScript. Every checksum must match, which gives
-`MILESTONE: LANGBENCH OK`. CI images carry no zig or bflat programs, so there
+`MILESTONE: LANGBENCH OK`. CI images carry no zig, blood or bflat programs, so there
 the check covers Rust, C# managed and JavaScript.
 
 ## Results
 
-Measured on the development PC: an i7-8650U (the same CPU as the Dell Latitude
-7290), with Buitenzorg's BIOS image in QEMU with **WHPX** (Hyper-V hardware
-virtualisation), 2 CPUs and 2 GB. The code runs at the CPU's own speed; the table
-is one run (the second after boot), and times vary by about 10-20 % between runs
-(this run: 2026-12-25, after RustCLR's heap was rebuilt).
+Measured on Buitenzorg's x86-64 BIOS image in QEMU with **WHPX** (Hyper-V
+hardware virtualisation), 2 CPUs and 2 GB RAM, second full round after boot
+(2026-12-27, with **Blood v0.0.24** added to `langbench`). The code runs at
+native CPU speed; timings vary by ~10–20 % between runs.
 
 Times in milliseconds. In brackets: how many times slower than the fastest
 language for that workload. Wall = spawn to exit.
 
 | Language | fib(30) | sieve | sort | trees | total | wall | memory |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Rust (no_std, -O3) | 3.0 (1.5x) | **6.9** (1.0x) | 21.7 (1.2x) | **7.3** (1.0x) | **39.1** | **45** | **3.6 MiB** |
-| Zig (ReleaseFast) | 2.3 (1.1x) | 7.5 (1.0x) | **17.1** (1.0x) | 13.3 (1.8x) | 40.4 | 48 | 4.8 MiB |
-| C (zig cc -O2) | **2.0** (1.0x) | 11.5 (1.6x) | 17.6 (1.0x) | 13.2 (1.8x) | 44.5 | 56 | 4.8 MiB |
-| C# native (bflat) | 3.1 (1.5x) | 9.1 (1.3x) | 27.3 (1.5x) | 52.9 (7.1x) | 92.6 | 100 | 11.5 MiB |
-| C# RustCLR + JIT | 11.7 (5.8x) | 16.3 (2.3x) | 60.9 (3.5x) | 72.2 (9.8x) | 161 | 192 | 12.2 MiB |
-| C# RustCLR, interpreter | 688 (343x) | 1307 (187x) | 3555 (207x) | 534 (73x) | 6083 | 6113 | 9.9 MiB |
-| JavaScript (interpreter) | 3596 (1790x) | - | - | - | - | 3602 | 1.8 MiB |
-| Python (interpreter) | 3591 (1787x) | - | - | - | - | 3599 | 1.8 MiB |
+| C (zig cc -O2) | **1.9** (1.0x) | **10.3** (1.0x) | **19.4** (1.0x) | 14.6 (1.7x) | **46.4** | 67 | 4.8 MiB |
+| Rust (no_std, -O3) | 2.5 (1.3x) | 11.4 (1.1x) | 24.0 (1.2x) | **8.4** (1.0x) | 46.5 | **56** | 3.6 MiB |
+| Zig (ReleaseFast) | 2.4 (1.2x) | **10.3** (1.0x) | 22.0 (1.1x) | 17.4 (2.0x) | 52.2 | 64 | 4.8 MiB |
+| C# native (bflat) | 2.8 (1.4x) | 17.3 (1.6x) | 28.0 (1.4x) | 78.8 (9.3x) | 127.0 | 136 | 11.5 MiB |
+| C# RustCLR + JIT | 13.2 (6.7x) | 17.8 (1.7x) | 62.6 (3.2x) | 72.3 (8.5x) | 166.0 | 200 | 12.2 MiB |
+| **Blood (v0.0.24 -O2)** | 7.0 (3.5x) | 17.6 (1.7x) | 61.3 (3.1x) | 817.2 (96.5x) | 903.2 | 926 | **2.6 MiB** |
+| C# RustCLR, interpreter | 679.9 (344.4x) | 1132.5 (109.3x) | 3685.3 (189.2x) | 530.0 (62.6x) | 6027.8 | 6066 | 9.9 MiB |
+| JavaScript (interpreter) | 3515.0 (1780.6x) | - | - | - | - | 3524 | 1.8 MiB |
+| Python (interpreter) | 3595.0 (1821.1x) | - | - | - | - | 3606 | 1.8 MiB |
 
 In the first round after boot RustCLR + JIT took 378 ms of wall time instead of
 192: the runtime is read from the disk then, and stays in memory for the next
@@ -127,6 +128,17 @@ What the numbers say:
   percent per workload. Rust is fastest in `trees` because its allocator has
   no lock. Rust also has the smallest footprint: no 1 MiB crt0 stack and no
   libc data.
+- **Blood (v0.0.24)** compiles via LLVM IR (`--release`) + `zig cc -O2` and links
+  against `userland/posix` (musl) with zero-RC ownership and effect handlers.
+  It achieves the **lowest peak memory of any compiled language** (**2.6 MiB**,
+  even smaller than `no_std` Rust's 3.6 MiB because `LBBLOOD.ELF` is 412 KiB
+  and touches only the pages it uses). On compute loops, `fib(30)` (7.0 ms) is
+  nearly **2x faster than C# RustCLR + JIT**, while `sieve` (17.6 ms) and `sort`
+  (61.3 ms) match or edge out RustCLR + JIT. The `trees` allocation benchmark
+  (817 ms) is the clear outlier because Blood routes every `Box.new()` node
+  through musl's thread-safe `mallocng` over Buitenzorg's `MMAP`/`MUNMAP`
+  syscalls (unlike C/Zig/Rust which share a custom in-process power-of-two free
+  list allocator).
 - **C# native (bflat/NativeAOT)** is close to them in compute-bound loops (`fib`,
   `sieve`, `sort`). It is slower in `trees`, because every object goes
   through the `bzgc.rs` collector's allocator and the collector runs.

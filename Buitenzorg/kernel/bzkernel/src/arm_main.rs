@@ -48,9 +48,14 @@ mod ntfs;
 mod iso9660;
 mod udf;
 mod bootmgr;
+mod partition;
+mod disks;
+mod installer;
+mod efivars;
 mod journal;
 mod framebuffer;
 mod gfx;
+mod pointer;
 mod shape;
 mod icons;
 mod png;
@@ -283,6 +288,10 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
         match bootmgr::self_test() {
             Ok(s) => println!("[kernel] MILESTONE: BOOT MANAGER OK ({})", s),
             Err(e) => println!("[kernel] boot manager self-test FAILED: {}", e),
+        }
+        match partition::self_test().map_err(alloc::string::String::from).and_then(|a| Ok((a, installer::self_test()?, efivars::self_test()?))) {
+            Ok((a, b, c)) => println!("[kernel] MILESTONE: PARTITIONS OK ({}; installer: {}; {})", a, b, c),
+            Err(e) => println!("[kernel] partitions self-test FAILED: {}", e),
         }
         match vfs::folder_self_test("/disk") {
             Ok(s) => println!("[kernel] MILESTONE: FOLDERS OK ({})", s),

@@ -117,7 +117,7 @@ the QEMU board so far, not on real hardware.
 The Kios shell runs one program and restarts it if it ends (`shell kiosk APP
 PIN`, Ctrl+Alt+Backspace + PIN to leave). In `/disk/SHELL.CFG`:
 
-* `kiosk.allow=mfiles,mweb` -- **assigned access**: while the Kios is locked
+* `kiosk.allow=mfiles,peramban` -- **assigned access**: while the Kios is locked
   only its program and these may start (PROC_SPAWN, the shell, deep links);
   anything else is refused and logged.
 * `kiosk.watchdog=20` -- the **watchdog**: a program whose window leaves its

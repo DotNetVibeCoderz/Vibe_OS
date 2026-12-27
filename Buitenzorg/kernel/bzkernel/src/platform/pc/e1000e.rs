@@ -78,7 +78,9 @@ const CV_SMB_CTRL: (u32, u32) = (769, 23);
 const CV_SMB_CTRL_FORCE_SMBUS: u16 = 0x0001;
 const I218_ULP_CONFIG1: (u32, u32) = (779, 16);
 
-const RX_DESCS: usize = 32;
+/// As many as fit a page: several downloads at once fill a small ring faster
+/// than it is emptied.
+const RX_DESCS: usize = 256;
 const TX_DESCS: usize = 16;
 const BUF: usize = 2048;
 const DD: u8 = 1;

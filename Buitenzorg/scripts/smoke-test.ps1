@@ -213,6 +213,31 @@ Remove-Item $cscImg -Force -ErrorAction SilentlyContinue
 Assert-Markers -Log $cscLog -Markers @("[test] csc --selftest running", "Csc: 28 checks, 0 failed", "MILESTONE: CSC OK")
 Write-Host ("smoke [csc]: " + (Select-String -Path $cscLog -Pattern "MILESTONE: CSC OK.*").Matches[0].Value)
 
+# The browser Peramban, when scripts/build-browser.py put it on the image (see
+# smoke-test.sh).
+# (its name in the folder of /disk says whether it is there)
+if ([IO.File]::ReadAllText($image, [Text.Encoding]::GetEncoding(28591)).Contains("PERAMBANELF")) {
+    $webLog = Join-Path $root "dist\boot-peramban.log"
+    if (Test-Path $webLog) { Remove-Item $webLog -Force -Confirm:$false }
+    $webImg = Join-Path $root "dist\peramban-test.img"
+    Copy-Item $image $webImg -Force
+    $wargs = @('-smp', '2', '-drive', "format=raw,file=$webImg", '-m', '1024M', '-fw_cfg', 'name=opt/buitenzorg/test,string=peramban',
+               '-display', 'none', '-serial', "file:$webLog", '-no-reboot')
+    $p = Start-Process -FilePath $qemu -ArgumentList $wargs -PassThru
+    foreach ($i in 1..600) {
+        Start-Sleep -Seconds 1
+        if ((Test-Path $webLog) -and (Select-String -Path $webLog -Pattern "MILESTONE: PERAMBAN OK|PERAMBAN: \d+ dari|could not start|\[crash\]" -Quiet)) { break }
+    }
+    Start-Sleep -Seconds 1
+    Stop-Process -Id $p.Id -Force -Confirm:$false -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
+    Remove-Item $webImg -Force -ErrorAction SilentlyContinue
+    Assert-Markers -Log $webLog -Markers @("[test] peramban --selftest running", "MILESTONE: PERAMBAN OK")
+    Write-Host ("smoke [peramban]: " + (Select-String -Path $webLog -Pattern "MILESTONE: PERAMBAN OK.*").Matches[0].Value)
+} else {
+    Write-Host "smoke [peramban]: not built (scripts/build-browser.py): skipped"
+}
+
 # USB hot-plug: a normal boot with an xHCI and an empty hub, then -- through
 # the QEMU monitor -- a keyboard on a root port, a mouse behind the hub and a
 # stick are plugged in (the stick must be mounted at /usb0), then all three
@@ -431,6 +456,12 @@ Write-Host "smoke [ide]: all milestones present (2 CPUs, ring-3 on the AP)"
 if (Test-Path (Join-Path $root "kernel\target\c\x86_64\POSIX.ELF")) {
     Assert-Markers -Log $ideLog -Markers @("MILESTONE: POSIX OK", "MILESTONE: APP AIO OK")
     Write-Host "smoke: POSIX C runtime (pthreads + sockets) ok on x86_64"
+}
+if (-not (Select-String -Path $ideLog -SimpleMatch "MUSL.ELF not on this image" -Quiet)) {
+    Assert-Markers -Log $ideLog -Markers @("MILESTONE: MUSL OK")
+}
+if (-not (Select-String -Path $ideLog -SimpleMatch "BLOOD.ELF not on this image" -Quiet)) {
+    Assert-Markers -Log $ideLog -Markers @("MILESTONE: BLOOD OK")
 }
 if ((Test-Path (Join-Path $root "kernel\target\doom\x86_64\DOOM.ELF")) -and (Test-Path (Join-Path $root "kernel\target\doom\FREEDOOM.WAD"))) {
     Assert-Markers -Log $ideLog -Markers @("MILESTONE: SDL FRAMES OK", "MILESTONE: DOOM OK")
@@ -716,6 +747,12 @@ if ((Test-Path $qemuArm) -and (Test-Path $armFw) -and (Test-Path $armImage)) {
         Assert-Markers -Log $log -Markers @("MILESTONE: POSIX OK", "MILESTONE: APP AIO OK")
         Write-Host "smoke: POSIX C runtime (pthreads + sockets) ok on aarch64"
     }
+    if (-not (Select-String -Path $log -SimpleMatch "MUSL.ELF not on this image" -Quiet)) {
+        Assert-Markers -Log $log -Markers @("MILESTONE: MUSL OK")
+    }
+    if (-not (Select-String -Path $log -SimpleMatch "BLOOD.ELF not on this image" -Quiet)) {
+        Assert-Markers -Log $log -Markers @("MILESTONE: BLOOD OK")
+    }
     if ((Test-Path (Join-Path $root "kernel\target\doom\aarch64\DOOM.ELF")) -and (Test-Path (Join-Path $root "kernel\target\doom\FREEDOOM.WAD"))) {
         Assert-Markers -Log $log -Markers @("MILESTONE: DOOM OK")
         Write-Host "smoke [arm64]: DOOM ran through the C runtime"
@@ -915,6 +952,9 @@ if ((Test-Path $qemuRv) -and (Test-Path $rvFw) -and (Test-Path $rvVarsSrc) -and 
     if (Test-Path (Join-Path $root "kernel\target\c\riscv64\POSIX.ELF")) {
         Assert-Markers -Log $log -Markers @("MILESTONE: POSIX OK", "MILESTONE: APP AIO OK")
         Write-Host "smoke: POSIX C runtime (pthreads + sockets) ok on riscv64"
+    }
+    if (-not (Select-String -Path $log -SimpleMatch "MUSL.ELF not on this image" -Quiet)) {
+        Assert-Markers -Log $log -Markers @("MILESTONE: MUSL OK")
     }
     if ((Test-Path (Join-Path $root "kernel\target\doom\riscv64\DOOM.ELF")) -and (Test-Path (Join-Path $root "kernel\target\doom\FREEDOOM.WAD"))) {
         Assert-Markers -Log $log -Markers @("MILESTONE: DOOM OK")

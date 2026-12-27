@@ -11,8 +11,8 @@
 //! deny in udp 7070-7071
 //! deny out 10.0.0.0/8         # any protocol, any port
 //! deny out tcp 25
-//! deny out app mweb           # per program: Peramban gets no network
-//! allow out app mweb 93.184.216.34/32 tcp 443
+//! deny out app peramban           # per program: Peramban gets no network
+//! allow out app peramban 93.184.216.34/32 tcp 443
 //! ```
 //!
 //! Inbound rules see new TCP connections (a SYN without ACK) and every UDP

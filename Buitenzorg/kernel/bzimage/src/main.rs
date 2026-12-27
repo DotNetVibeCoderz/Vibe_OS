@@ -2,6 +2,8 @@
 //!
 //! ```text
 //! bzimage --out <dir>            copy UEFI+BIOS (+ Limine UEFI) images to <dir>
+//!                                (+ buitenzorg-installer.iso, docs/installer.md)
+//! bzimage installer <dir>        only that ISO, from the Limine image in <dir>
 //! bzimage --run [--uefi]         boot the image in QEMU (BIOS default)
 //! bzimage --smoke [--uefi]       headless boot, serial to stdout (for CI grep)
 //!         --media ide|ahci|nvme|usb|virtio   controller the boot disk is attached to
@@ -11,6 +13,7 @@
 //! ```
 
 mod bootimg;
+mod iso;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -30,6 +33,21 @@ const RPI4_IMAGE: &str = env!("RPI4_IMAGE");
 /// The phone's /disk as a FAT image (the boot.img ramdisk; empty unless the ARM64 kernel was built).
 const PHONE_DISK: &str = env!("PHONE_DISK");
 
+/// The installation medium from a Limine image, when everything for it is
+/// there (Limine, assets/installer, the app MTANAM.DLL).
+fn installer(image: &Path, out: &Path) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let parts = iso::Parts {
+        image,
+        limine: &root.join("kernel/target/limine/limine-binary"),
+        assets: &root.join("assets/installer"),
+        app: &root.join("userland/clr-apps/dist/MTANAM.DLL"),
+    };
+    if let Err(e) = iso::build(&parts, out) {
+        println!("no installer image: {e}");
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let has = |flag: &str| args.iter().any(|a| a == flag);
@@ -38,6 +56,12 @@ fn main() {
             eprintln!("bzimage: {e}");
             std::process::exit(1);
         }
+        return;
+    }
+
+    if args.first().map(String::as_str) == Some("installer") {
+        let dir = PathBuf::from(args.get(1).map(String::as_str).unwrap_or("dist"));
+        installer(&dir.join("buitenzorg-limine-uefi.img"), &dir.join("buitenzorg-installer.iso"));
         return;
     }
 
@@ -54,6 +78,7 @@ fn main() {
             let limine = dir.join("buitenzorg-limine-uefi.img");
             std::fs::copy(LIMINE_IMAGE, &limine).expect("copy limine image");
             println!("Limine (UEFI) image: {}", limine.display());
+            installer(&limine, &dir.join("buitenzorg-installer.iso"));
         }
         if !OTHEROS_IMAGE.is_empty() {
             let other = dir.join("otheros-gpt.img");

@@ -6,6 +6,8 @@ extern crate alloc;
 
 #[path = "../../../kernel/bzkernel/src/shape.rs"]
 mod shape;
+#[path = "../../../kernel/bzkernel/src/pointer.rs"]
+mod pointer;
 #[path = "../../../kernel/bzkernel/src/vt.rs"]
 #[allow(dead_code)]
 mod vt;
@@ -63,12 +65,54 @@ fn main() {
     if args.get(1).is_some_and(|a| a == "png") {
         return png::run(&args[2..]);
     }
+    if args.get(1).is_some_and(|a| a == "pointers") {
+        return pointers(&args[2]);
+    }
     let mut t = T(0, 0);
     checks(&mut t);
+    t.eq("pointer shapes", pointer::self_test(), true);
     random(&mut t);
     shapes(&mut t);
     println!("vttest: {} checks, {} failed", t.0, t.1);
     std::process::exit((t.1 > 0) as i32);
+}
+
+/// `vttest pointers OUT.png`: every shape of the pointer at scale 1 and 2 on a
+/// dark and a light ground, and at scale 1 enlarged eight times.
+fn pointers(out: &str) {
+    let (w, h) = (12 * 200, 440);
+    let mut px = vec![0u8; w * h * 3];
+    let mut put = |x: i32, y: i32, c: u32| {
+        if x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h {
+            let i = (y as usize * w + x as usize) * 3;
+            px[i..i + 3].copy_from_slice(&[(c >> 16) as u8, (c >> 8) as u8, c as u8]);
+        }
+    };
+    let mix = |a: u32, b: u32, t: u8| (0..3).fold(0, |s, i| s | ((((a >> (8 * i)) & 255) * (255 - t as u32) + ((b >> (8 * i)) & 255) * t as u32) / 255) << (8 * i));
+    let fill = 0xF0FFE0;
+    let line = pointer::line_color(fill);
+    for s in 0..12u8 {
+        for (at, ground, scale, zoom) in [((40, 40), 0x14201Au32, 1, 1), ((120, 40), 0xE8EFE9, 1, 1), ((40, 110), 0x14201A, 2, 1), ((130, 110), 0xE8EFE9, 2, 1), ((90, 280), 0x3C6E57, 1, 8)] {
+            let p = pointer::picture(s, scale);
+            let (x0, y0) = (s as i32 * 200 + at.0, at.1);
+            let r: (i32, i32, i32, i32) = if zoom == 8 { (-90, -120, 110, 160) } else { (-40, -40, 40, 40) };
+            for y in r.1..r.3 {
+                for x in r.0..r.2 {
+                    let (cx, cy) = (x.div_euclid(zoom) - p.x, y.div_euclid(zoom) - p.y);
+                    let mut c = ground;
+                    if cx >= 0 && cy >= 0 && cx < p.w && cy < p.h {
+                        let (all, f) = p.px[(cy * p.w + cx) as usize];
+                        c = mix(c, mix(line, fill, f), all);
+                    }
+                    put(x0 + x, y0 + y, c);
+                }
+            }
+        }
+    }
+    let mut e = ::png::Encoder::new(std::fs::File::create(out).unwrap(), w as u32, h as u32);
+    e.set_color(::png::ColorType::Rgb);
+    e.set_depth(::png::BitDepth::Eight);
+    e.write_header().unwrap().write_image_data(&px).unwrap();
 }
 
 /// Rounded rectangles and ellipses against 256 samples a pixel.

@@ -6,6 +6,7 @@
 //! | C                 | `/disk/LBC.ELF`                 | scripts/build-c-tests (zig cc)   |
 //! | Zig               | `/disk/LBZIG.ELF`               | scripts/build-c-tests (zig)      |
 //! | Rust              | `/disk/LBRUST.ELF`              | bzimage build.rs (no_std)        |
+//! | Blood             | `/disk/LBBLOOD.ELF`             | scripts/build-blood-tests (blood + zig cc) |
 //! | C# native         | `/disk/LBCS.ELF`                | scripts/build-hello-csharp (bflat, x86/ARM64) |
 //! | C# managed        | `/disk/MLBENCH.DLL` (+ `--nojit`) | scripts/build-clr-apps (RustCLR) |
 //! | JavaScript/Python | `/disk/LBJS.JS`, `/disk/LBPY.PY` | written here (`userland/script`), run by CLRHOST.ELF |
@@ -53,10 +54,11 @@ struct Lang {
     in_self_test: bool,
 }
 
-const LANGS: [Lang; 8] = [
+const LANGS: [Lang; 9] = [
     Lang { key: "c", label: "C (zig cc -O2)", path: "/disk/LBC.ELF", pre: "", fib_only: false, in_self_test: true },
     Lang { key: "zig", label: "Zig (ReleaseFast)", path: "/disk/LBZIG.ELF", pre: "", fib_only: false, in_self_test: true },
     Lang { key: "rust", label: "Rust (no_std, -O3)", path: "/disk/LBRUST.ELF", pre: "", fib_only: false, in_self_test: true },
+    Lang { key: "blood", label: "Blood (v0.0.24 -O2)", path: "/disk/LBBLOOD.ELF", pre: "", fib_only: false, in_self_test: true },
     Lang { key: "csnative", label: "C# native (bflat)", path: "/disk/LBCS.ELF", pre: "", fib_only: false, in_self_test: true },
     Lang { key: "csjit", label: "C# RustCLR + JIT", path: "/disk/MLBENCH.DLL", pre: "", fib_only: false, in_self_test: true },
     Lang { key: "csinterp", label: "C# RustCLR interp.", path: "/disk/MLBENCH.DLL", pre: "--nojit ", fib_only: false, in_self_test: false },

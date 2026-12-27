@@ -204,6 +204,29 @@ rm -f "$root/dist/csc-test.img"
 require "$csclog" "[test] csc --selftest running" "Csc: 28 checks, 0 failed" "MILESTONE: CSC OK"
 echo "smoke [csc]: $(grep -o 'MILESTONE: CSC OK.*' "$csclog" | head -1)"
 
+# The browser Peramban, when scripts/build-browser.py put it on the image: its
+# self-test runs pages, scripts, forms and downloads against a web server of
+# its own (a normal boot with bz.test=peramban, for the same reason as csc).
+if grep -qa "PERAMBANELF" "$img"; then # its name in the folder of /disk
+  weblog="$root/dist/boot-peramban.log"
+  rm -f "$weblog"
+  cp "$img" "$root/dist/peramban-test.img"
+  timeout --foreground 700 "$qemu" -smp 2 -drive "format=raw,file=$root/dist/peramban-test.img" -m 1024M \
+    -fw_cfg name=opt/buitenzorg/test,string=peramban -display none -serial "file:$weblog" -no-reboot &
+  wpid=$!
+  for _ in $(seq 600); do
+    sleep 1
+    grep -qE "MILESTONE: PERAMBAN OK|PERAMBAN: [0-9]+ dari|could not start|\[crash\]" "$weblog" 2>/dev/null && break
+  done
+  kill "$wpid" 2>/dev/null || true
+  wait "$wpid" 2>/dev/null || true
+  rm -f "$root/dist/peramban-test.img"
+  require "$weblog" "[test] peramban --selftest running" "MILESTONE: PERAMBAN OK"
+  echo "smoke [peramban]: $(grep -o 'MILESTONE: PERAMBAN OK.*' "$weblog" | head -1)"
+else
+  echo "smoke [peramban]: not built (scripts/build-browser.py): skipped"
+fi
+
 # USB hot-plug: a normal boot with an xHCI and an empty hub, then -- through
 # the QEMU monitor -- a keyboard on a root port, a mouse behind the hub and a
 # stick are plugged in (the stick must be mounted at /usb0), then all three
@@ -402,6 +425,12 @@ echo "smoke [ide]: all milestones present (2 CPUs, ring-3 on the AP)"
 if [ -f "$root/kernel/target/c/x86_64/POSIX.ELF" ]; then
   require "$root/dist/boot-ide.log" "MILESTONE: POSIX OK" "MILESTONE: APP AIO OK"
   echo "smoke: POSIX C runtime (pthreads + sockets) ok on x86_64"
+fi
+if ! grep -qF "MUSL.ELF not on this image" "$root/dist/boot-ide.log"; then
+  require "$root/dist/boot-ide.log" "MILESTONE: MUSL OK"
+fi
+if ! grep -qF "BLOOD.ELF not on this image" "$root/dist/boot-ide.log"; then
+  require "$root/dist/boot-ide.log" "MILESTONE: BLOOD OK"
 fi
 if [ -f "$root/kernel/target/doom/x86_64/DOOM.ELF" ] && [ -f "$root/kernel/target/doom/FREEDOOM.WAD" ]; then
   require "$root/dist/boot-ide.log" "MILESTONE: SDL FRAMES OK" "MILESTONE: DOOM OK"
@@ -641,6 +670,12 @@ if [ -n "$qemu_arm" ] && [ -n "$arm_fw" ] && [ -f "$root/dist/buitenzorg-arm64.i
     require "$log" "MILESTONE: POSIX OK" "MILESTONE: APP AIO OK"
     echo "smoke: POSIX C runtime (pthreads + sockets) ok on aarch64"
   fi
+  if ! grep -qF "MUSL.ELF not on this image" "$log"; then
+    require "$log" "MILESTONE: MUSL OK"
+  fi
+  if ! grep -qF "BLOOD.ELF not on this image" "$log"; then
+    require "$log" "MILESTONE: BLOOD OK"
+  fi
   if [ -f "$root/kernel/target/doom/aarch64/DOOM.ELF" ] && [ -f "$root/kernel/target/doom/FREEDOOM.WAD" ]; then
     require "$log" "MILESTONE: DOOM OK"
     echo "smoke [arm64]: DOOM ran through the C runtime"
@@ -838,6 +873,9 @@ if [ -n "$qemu_rv" ] && [ -n "$rv_code" ] && [ -f "$root/dist/buitenzorg-riscv64
   if [ -f "$root/kernel/target/c/riscv64/POSIX.ELF" ]; then
     require "$log" "MILESTONE: POSIX OK" "MILESTONE: APP AIO OK"
     echo "smoke: POSIX C runtime (pthreads + sockets) ok on riscv64"
+  fi
+  if ! grep -qF "MUSL.ELF not on this image" "$log"; then
+    require "$log" "MILESTONE: MUSL OK"
   fi
   if [ -f "$root/kernel/target/doom/riscv64/DOOM.ELF" ] && [ -f "$root/kernel/target/doom/FREEDOOM.WAD" ]; then
     require "$log" "MILESTONE: DOOM OK"

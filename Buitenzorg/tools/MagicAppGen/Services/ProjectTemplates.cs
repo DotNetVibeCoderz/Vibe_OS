@@ -20,6 +20,7 @@ public sealed record ProjectTemplate(
     /// <summary>The file the editor should open after scaffolding.</summary>
     public string MainFile => Files.Keys.FirstOrDefault(f => f.EndsWith("Program.cs"))
         ?? Files.Keys.FirstOrDefault(f => f.EndsWith("main.rs"))
+        ?? Files.Keys.FirstOrDefault(f => f.EndsWith("main.blood"))
         ?? Files.Keys.First(f => !f.EndsWith(".manifest") && !f.EndsWith(".md") && !f.EndsWith(".csproj"));
 
     public string KindLabel => Kind switch
@@ -58,7 +59,9 @@ public static class ProjectTemplates
         Directory.CreateDirectory(dir);
         var name83 = AppProject.To83(appName);
         var root = (buitenzorgRoot ?? Models.Settings.FindRepoRoot() ?? "").Replace('\\', '/').TrimEnd('/');
-        string Fill(string s) => s.Replace("__APPNAME__", appName).Replace("__NAME83__", name83).Replace("__BZROOT__", root)
+        var ident = new string(appName.ToLowerInvariant().Select(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' ? c : '_').ToArray()).Trim('_');
+        if (ident.Length == 0 || char.IsDigit(ident[0])) ident = "app_" + ident;
+        string Fill(string s) => s.Replace("__APPNAME__", appName).Replace("__NAME83__", name83).Replace("__BZROOT__", root).Replace("__IDENT__", ident)
             .Replace("__CRATE__", char.IsLetter(Buitenzorg.App.PackageSpec.NameFrom(appName).FirstOrDefault()) ? Buitenzorg.App.PackageSpec.NameFrom(appName) : "app-" + Buitenzorg.App.PackageSpec.NameFrom(appName));
         string main = "";
         foreach (var (name, body) in t.Files)
@@ -78,11 +81,17 @@ public static class ProjectTemplates
         return main;
     }
 
-    /// <summary>The C, Zig and Rust templates of `bz new`, carried in this program.</summary>
+    /// <summary>The C, Zig, Rust and Blood templates of `bz new`, carried in this program.</summary>
     static IEnumerable<ProjectTemplate> Compiled()
     {
         var asm = typeof(ProjectTemplates).Assembly;
-        foreach (var (lang, label) in new[] { ("c", "C"), ("zig", "Zig"), ("rust", "Rust") })
+        foreach (var (lang, label, arches) in new[]
+        {
+            ("c", "C", "x86-64, ARM64, dan RISC-V"),
+            ("zig", "Zig", "x86-64, ARM64, dan RISC-V"),
+            ("rust", "Rust", "x86-64, ARM64, dan RISC-V"),
+            ("blood", "Blood", "x86-64 dan ARM64"),
+        })
             foreach (var (type, title, what) in new[] { ("desktop", "Jendela", "jendela sendiri: gambar, tetikus, papan ketik"), ("console", "Konsol", "program terminal dengan argumen") })
             {
                 var files = new Dictionary<string, string>();
@@ -92,7 +101,16 @@ public static class ProjectTemplates
                     using var r = new StreamReader(asm.GetManifestResourceStream(name)!);
                     files[name[prefix.Length..]] = r.ReadToEnd();
                 }
-                if (files.Count > 0) yield return new ProjectTemplate($"{type}-{lang}", $"{title} {label}", label, $"{label}: {what}; x86-64, ARM64, dan RISC-V", files, AppKind.Compiled);
+                if (lang == "blood")
+                {
+                    const string bzPrefix = "blood-bz/";
+                    foreach (var name in asm.GetManifestResourceNames().Where(n => n.StartsWith(bzPrefix, StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal))
+                    {
+                        using var r = new StreamReader(asm.GetManifestResourceStream(name)!);
+                        files["bz/" + name[bzPrefix.Length..]] = r.ReadToEnd();
+                    }
+                }
+                if (files.Count > 0) yield return new ProjectTemplate($"{type}-{lang}", $"{title} {label}", label, $"{label}: {what}; {arches}", files, AppKind.Compiled);
             }
     }
 

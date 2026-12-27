@@ -43,7 +43,7 @@ public sealed class PackageSpec
 
     public string Name = "", Version = "1.0.0", Title = "", Kind = "desktop", Category = "", Entry = "", Icon = "";
     public string Author = "", License = "", Description = "", Depends = "";
-    /// <summary>csharp, js, ts, python, c, zig or rust (not written into the package).</summary>
+    /// <summary>csharp, js, ts, python, c, zig, rust or blood (not written into the package).</summary>
     public string Language = "";
     public readonly List<string> Permissions = new List<string>(), FormFactors = new List<string>(), Inputs = new List<string>();
     public readonly List<PackageMember> Files = new List<PackageMember>();

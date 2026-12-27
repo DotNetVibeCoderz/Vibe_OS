@@ -1,0 +1,66 @@
+/// Native Buitenzorg OS VFS operations (`/disk/...`, `/ram/...`, `/usb0/...`).
+/// Applications can also use standard `std.sys.Fs` (backed by POSIX/musl).
+namespace bz.fs
+
+@derive(Copy, Eq)
+pub struct FileStat {
+    pub size: u64
+    pub is_dir: bool
+}
+
+/// Query file size and directory flag, or `.None` if absent / denied.
+pub fn stat(path: str) -> Option<FileStat> needs { bz.Sys } {
+    let size: u64 = 0
+    let dir: u64 = 0
+    if bz.Sys.fs_stat(path, mut size, mut dir) < 0 {
+        return .None
+    }
+    .Some(FileStat { size, is_dir: dir != 0 })
+}
+
+/// Read an entire file into a `Vec<u8>`, or `.None` if absent / denied.
+pub fn read(path: str) -> Option<Vec<u8>> needs { bz.Sys } {
+    let .Some(st) = stat(path) else { return .None }
+    if st.is_dir { return .None }
+    if st.size == 0 {
+        let empty: Vec<u8> = []
+        return .Some(empty)
+    }
+    let buf: Vec<u8> = Vec.filled(st.size, 0u8)
+    let got = bz.Sys.fs_read(path, mut buf.items.slice_mut(0, st.size))
+    if got < 0 { return .None }
+    buf.truncate(got.to_u64())
+    .Some(buf)
+}
+
+/// Read an entire UTF-8 text file, or `.None` if absent / invalid / denied.
+pub fn read_text(path: str) -> Option<str> needs { bz.Sys } {
+    let .Some(bytes) = read(path) else { return .None }
+    .Some(std.text.from_utf8_lossy(bytes.view_of()))
+}
+
+/// Write an entire file; returns true when all bytes were written.
+pub fn write(path: str, data: [u8]) -> bool needs { bz.Sys } {
+    let written = bz.Sys.fs_write(path, data)
+    written >= 0 && written.to_u64() == data.len()
+}
+
+/// Write a UTF-8 string as an entire file.
+pub fn write_text(path: str, text: str) -> bool needs { bz.Sys } {
+    write(path, text)
+}
+
+/// Create a directory.
+pub fn mkdir(path: str) -> bool needs { bz.Sys } {
+    bz.Sys.fs_mkdir(path) == 0
+}
+
+/// Remove a file or empty directory.
+pub fn remove(path: str) -> bool needs { bz.Sys } {
+    bz.Sys.fs_remove(path) == 0
+}
+
+/// Rename or move a file or directory.
+pub fn rename(from: str, to: str) -> bool needs { bz.Sys } {
+    bz.Sys.fs_rename(from, to) == 0
+}

@@ -379,8 +379,13 @@ pub mod sysno {
     /// operations from [`crate::tty_op::OPEN`] on are for the app that shows a
     /// terminal and need `system`.
     pub const TTY_OP: u64 = 86;
+    /// The calling thread's thread pointer: `a0` = its new value (0 or an
+    /// address of the program). x86-64: the base of FS; ARM64: TPIDR_EL0,
+    /// which a program may also write itself; RISC-V: nothing to do, `tp` is
+    /// an ordinary register. Kept across task switches. Returns 0.
+    pub const THREAD_TLS: u64 = 87;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 87;
+    pub const COUNT: u64 = 88;
 }
 
 /// Operations of [`sysno::TTY_OP`] (the low 8 bits of `a0`). All of them
@@ -564,6 +569,42 @@ pub mod win_ctl {
     /// More events: `a1` = bits of [`crate::win_events`], the others are
     /// off. Returns 0.
     pub const EVENTS: u64 = 12;
+    /// The pointer's shape over the window's client area (`a1` = a
+    /// [`crate::cursor`]) until it is set again. Returns 0.
+    pub const CURSOR: u64 = 13;
+    /// Another title for the window (`a1` = NUL-terminated UTF-8, at most
+    /// 255 bytes): the document or page it shows. Returns 0.
+    pub const TITLE: u64 = 14;
+}
+
+/// Shapes of the pointer ([`win_ctl::CURSOR`]).
+pub mod cursor {
+    /// The usual one.
+    pub const ARROW: u64 = 0;
+    /// Over a link or something that is pressed like one.
+    pub const HAND: u64 = 1;
+    /// Over text that can be selected or edited.
+    pub const TEXT: u64 = 2;
+    /// Moves an edge left and right (a column's border, a splitter).
+    pub const SIZE_WE: u64 = 3;
+    /// Moves an edge up and down.
+    pub const SIZE_NS: u64 = 4;
+    /// The top left or bottom right corner.
+    pub const SIZE_NWSE: u64 = 5;
+    /// The top right or bottom left corner.
+    pub const SIZE_NESW: u64 = 6;
+    /// Something can be moved in all directions.
+    pub const MOVE: u64 = 7;
+    /// The program is busy.
+    pub const WAIT: u64 = 8;
+    /// Picks a point or draws.
+    pub const CROSS: u64 = 9;
+    /// Cannot be dropped or pressed here.
+    pub const NO: u64 = 10;
+    /// No pointer at all (a film in full screen).
+    pub const NONE: u64 = 11;
+    /// Number of shapes.
+    pub const COUNT: u64 = 12;
 }
 
 /// Events a window asks for with [`win_ctl::EVENTS`].
@@ -1928,6 +1969,11 @@ mod tests {
         assert_eq!(sysno::FS_WRITE_AT, 85);
         assert_eq!(fs_op::TRUNCATE, 4);
         assert_eq!(sysno::TTY_OP, 86);
+        assert_eq!(sysno::THREAD_TLS, 87);
+        assert_eq!(win_ctl::CURSOR, 13);
+        assert_eq!(win_ctl::TITLE, 14);
+        assert_eq!(cursor::COUNT, 12);
+        assert_eq!(cursor::SIZE_NESW, 6);
         assert_eq!(tty_op::STREAMS, 6);
         assert_eq!(tty_op::OPEN, 16);
         assert_eq!(tty_op::RUN, 26);
@@ -1936,7 +1982,7 @@ mod tests {
         assert_eq!(tty_op::flags::BELL, 32);
         assert_eq!(draw_op::DRAW_TERMINAL, 15);
         assert_eq!(core::mem::size_of::<TtyState>(), 56);
-        assert_eq!(sysno::COUNT, 87);
+        assert_eq!(sysno::COUNT, 88);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -1957,7 +2003,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 87, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 88, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

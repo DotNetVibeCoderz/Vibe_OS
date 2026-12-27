@@ -1,0 +1,149 @@
+/* ==========================================================================
+   Buitenzorg OS — Design System Tokens ("Kebun Raya Bogor")
+   Version: 1.0 · Gravicode Studios
+   Usage:   @import url("./tokens.css");
+   ========================================================================== */
+
+:root,
+[data-theme="kebun-dark"] {
+  /* ---- Surface & Canvas Hierarchy (Kebun Dark — Default) ---------------- */
+  --bz-bg-night: #0b1611;       /* Deepest backdrop, boot menu, fullscreen chrome */
+  --bz-bg-canvas: #0e1d17;      /* Primary window canvas */
+  --bz-bg-canopy: #15291f;      /* Sidebar, navigation rail, secondary panels */
+  --bz-bg-surface: #1b3328;     /* Elevated cards, list rows, input wells */
+  --bz-bg-surface-2: #223f32;   /* Hover states, nested bezel inner containers */
+  --bz-bg-glass: rgba(14, 29, 23, 0.78);
+  --bz-bg-shade: rgba(11, 22, 17, 0.84);
+
+  /* ---- Foreground & Ink Hierarchy --------------------------------------- */
+  --bz-ink-primary: #f3ebd6;    /* Warm cream — primary headlines & body (14.2:1) */
+  --bz-ink-secondary: #c9d8cd;  /* Soft sage cream — descriptions & metadata (10.1:1) */
+  --bz-ink-muted: #8ea99a;      /* Muted botanical gray-green — captions (5.7:1) */
+  --bz-ink-faint: #587266;      /* Disabled text, subtle dividers */
+  --bz-ink-on-accent: #0b1a12;  /* High-contrast ink over Emerald / Turmeric fills */
+
+  /* ---- Brand & Semantic Accents ----------------------------------------- */
+  --bz-accent-emerald: #5fae86;        /* Primary interactive accent */
+  --bz-accent-emerald-bright: #7cc4a4; /* Hover / focus highlight & active indicators */
+  --bz-accent-emerald-deep: #2f7d58;   /* Pressed / active fill */
+  --bz-accent-turmeric: #f2c25b;       /* Warm botanical gold — milestones, badges, stars */
+  --bz-accent-turmeric-soft: #e9b44c;  /* Secondary gold highlight */
+
+  /* ---- Status & Data Palette -------------------------------------------- */
+  --bz-status-ok: #7cc4a4;
+  --bz-status-info: #5fa8c4;
+  --bz-status-warn: #f2c25b;
+  --bz-status-danger: #c8553d;         /* Terracotta brick — destructive actions */
+  --bz-status-danger-text: #f39a86;
+  --bz-chart-sea: #4e86a6;
+  --bz-chart-orchid: #b07aa1;
+  --bz-chart-teal: #5fa8a0;
+
+  /* ---- Strokes & Double-Bezel Borders ----------------------------------- */
+  --bz-stroke-subtle: rgba(243, 235, 214, 0.08);
+  --bz-stroke-soft: rgba(124, 196, 164, 0.18);
+  --bz-stroke-strong: rgba(124, 196, 164, 0.36);
+  --bz-stroke-focus: #7cc4a4;
+  --bz-bezel-highlight: inset 0 1px 0 rgba(243, 235, 214, 0.10);
+
+  /* ---- Typography ------------------------------------------------------- */
+  --bz-font-display: "Josefin Sans", "Plus Jakarta Sans", system-ui, sans-serif;
+  --bz-font-ui: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --bz-font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, monospace;
+
+  --bz-text-hero: clamp(2.25rem, 4vw, 3.5rem);
+  --bz-text-h1: 1.75rem;
+  --bz-text-h2: 1.25rem;
+  --bz-text-h3: 1.0rem;
+  --bz-text-body: 0.9375rem;
+  --bz-text-sm: 0.8125rem;
+  --bz-text-xs: 0.75rem;
+
+  /* ---- Spacing Scale (4px Base Grid) ------------------------------------ */
+  --bz-space-1: 4px;
+  --bz-space-2: 8px;
+  --bz-space-3: 12px;
+  --bz-space-4: 16px;
+  --bz-space-5: 20px;
+  --bz-space-6: 24px;
+  --bz-space-8: 32px;
+  --bz-space-10: 40px;
+  --bz-space-12: 48px;
+  --bz-space-16: 64px;
+
+  /* ---- Corner Radii ----------------------------------------------------- */
+  --bz-radius-xs: 4px;
+  --bz-radius-sm: 6px;
+  --bz-radius-md: 10px;
+  --bz-radius-lg: 14px;
+  --bz-radius-xl: 20px;
+  --bz-radius-pill: 9999px;
+
+  /* ---- Elevation & Shadows ---------------------------------------------- */
+  --bz-shadow-sm: 0 2px 8px rgba(4, 10, 7, 0.32);
+  --bz-shadow-md: 0 10px 28px rgba(4, 10, 7, 0.45);
+  --bz-shadow-lg: 0 22px 48px rgba(4, 10, 7, 0.62);
+  --bz-shadow-window: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(124, 196, 164, 0.16);
+
+  /* ---- Motion & Easing -------------------------------------------------- */
+  --bz-ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --bz-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --bz-dur-fast: 140ms;
+  --bz-dur-base: 260ms;
+  --bz-dur-slow: 520ms;
+}
+
+/* ---- Kebun Light Theme ("Kertas Kebun") --------------------------------- */
+[data-theme="kebun-light"] {
+  --bz-bg-night: #e8e2d2;
+  --bz-bg-canvas: #f7f4ec;
+  --bz-bg-canopy: #ede7d8;
+  --bz-bg-surface: #ffffff;
+  --bz-bg-surface-2: #f1ece0;
+  --bz-bg-glass: rgba(247, 244, 236, 0.84);
+  --bz-bg-shade: rgba(237, 231, 216, 0.90);
+
+  --bz-ink-primary: #14261c;
+  --bz-ink-secondary: #344e40;
+  --bz-ink-muted: #5b7366;
+  --bz-ink-faint: #8fa398;
+  --bz-ink-on-accent: #ffffff;
+
+  --bz-accent-emerald: #266b4c;
+  --bz-accent-emerald-bright: #1f7a52;
+  --bz-accent-emerald-deep: #184e36;
+  --bz-accent-turmeric: #b97d10;
+  --bz-accent-turmeric-soft: #d49622;
+
+  --bz-status-danger: #b8422b;
+  --bz-status-danger-text: #9e311c;
+
+  --bz-stroke-subtle: rgba(20, 38, 28, 0.08);
+  --bz-stroke-soft: rgba(20, 38, 28, 0.15);
+  --bz-stroke-strong: rgba(38, 107, 76, 0.35);
+  --bz-bezel-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  --bz-shadow-sm: 0 2px 6px rgba(20, 38, 28, 0.08);
+  --bz-shadow-md: 0 10px 24px rgba(20, 38, 28, 0.12);
+  --bz-shadow-lg: 0 20px 44px rgba(20, 38, 28, 0.16);
+}
+
+/* ---- Utility Classes for Double-Bezel Surfaces -------------------------- */
+.bz-bezel-outer {
+  background: var(--bz-bg-canopy);
+  border: 1px solid var(--bz-stroke-soft);
+  border-radius: var(--bz-radius-xl);
+  padding: var(--bz-space-2);
+  box-shadow: var(--bz-shadow-md);
+}
+
+.bz-bezel-inner {
+  background: var(--bz-bg-surface);
+  border: 1px solid var(--bz-stroke-subtle);
+  border-radius: calc(var(--bz-radius-xl) - 6px);
+  box-shadow: var(--bz-bezel-highlight);
+}
+
+.bz-tabular {
+  font-variant-numeric: tabular-nums;
+}

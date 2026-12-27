@@ -106,6 +106,10 @@ impl FpuState {
     }
 }
 
+/// The thread pointer is an ordinary register (`tp`) here: user code sets it
+/// itself, the trap frame keeps it.
+pub fn set_tls(_state: &mut FpuState, _base: u64) {}
+
 /// Switch the FP unit on (`sstatus.FS` = Initial) for this hart.
 pub fn enable_fp() {
     unsafe { asm!("csrs sstatus, {}", in(reg) 1u64 << 13, options(nomem, nostack)) };

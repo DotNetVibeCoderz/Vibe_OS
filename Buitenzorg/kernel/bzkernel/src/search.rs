@@ -65,7 +65,7 @@ const KEYWORDS: [(&str, &str); 49] = [
     ("mcalc", "calculator kalkulator hitung math"),
     ("mnotes", "notes notepad editor teks text tulis"),
     ("mfiles", "files file explorer folder dokumen document manager"),
-    ("mweb", "browser web internet http situs website"),
+    ("peramban", "browser web internet http situs website"),
     ("mstudio", "ide code kode editor program develop"),
     ("mtasks", "task manager proses process monitor kill"),
     ("managed", "apps aplikasi all semua"),

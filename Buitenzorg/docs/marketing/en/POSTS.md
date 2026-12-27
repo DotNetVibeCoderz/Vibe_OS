@@ -108,3 +108,109 @@ The data, XML and JSON parts are the .NET library's own code, so they behave the
 #BuitenzorgOS #dotnet #rustlang #osdev
 
 **Alt text:** A painted workbench with garden tools; below it a short C# program and the XML and JSON it prints.
+
+---
+
+# Late December Update (37-40)
+
+## Blood runs native here
+
+![](37-blood-benchmark.png)
+
+Blood v0.0.24 now compiles and runs natively on Buitenzorg OS (x86-64 and ARM64) over our musl POSIX layer and native `bz` SDK — passing all 24 runtime checks (threads, futex, epoll, JSON, files, and native syscalls).
+
+We added Blood to `langbench` alongside C, Zig, Rust, C#, JS, and Python. Result: Blood takes the **smallest peak memory of any compiled language** on the OS (**2.6 MiB** — even leaner than `no_std` Rust's 3.6 MiB), matches C# JIT on `sieve` (17.6 ms), and beats C# JIT on `fib` (7.0 ms) and `sort` (61.3 ms).
+
+(QEMU WHPX, full `langbench` sizes)
+
+#BuitenzorgOS #BloodLang #rustlang #osdev
+
+**Alt text:** A painted crimson-and-gold Javan kingfisher darting past a Bogor waterfall; a dark glass card compares peak memory (Blood 2.6 MiB smallest) and compute loop speeds across six languages.
+
+## Built-in apps, ready for work
+
+![](38-production-apps.png)
+
+We audited and upgraded the entire built-in app suite so every app feels ready for real daily work:
+
+- **Kalkulator**: Standard, Scientific, and Programmer (`HEX`/`DEC`/`OCT`/`BIN` + bitwise)
+- **Jam**: Observatory Analog + Digital + 12-city World Clock
+- **Catatan**: 2-pane Markdown Notes with live split preview & Find/Replace
+- **Gambar**: 16 native SIMD artistic filters, color sliders & Bulk PNG/JPG/BMP Convert
+- **Musik & Video**: 4 live PCM visualizers + 5-band EQ, playlist Video player with subtitles
+- **Baca**: Native PDF (`FlateDecode`), EPUB, CBZ & Markdown reader
+
+#BuitenzorgOS #dotnet #UIDesign #osdev
+
+**Alt text:** A painted Bogor pavilion desk with a brass chronometer, sketchbook, gramophone and camera lens; four real screenshots show World Clock, Markdown Notes, 16-filter Image Studio, and the PDF reader.
+
+## One ISO. Boot and install.
+
+![](39-bootable-installer.png)
+
+Flash one hybrid ISO to a USB stick (or mount it in any VM) and install Buitenzorg OS on BIOS or UEFI hardware — complete with interactive partitioning, formatting, multi-boot detection for Windows and Linux, desktop theme selection, and an animated 10-slide feature showcase while files copy.
+
+Nothing touches your hard disk until you confirm on step 4.
+
+#BuitenzorgOS #osdev #installer #Limine
+
+**Alt text:** A painted brass compass and astrolabe beside a Bogor lotus pond; real screenshots of the Pasang Buitenzorg installer show disk partitioning with Windows multi-boot detection and the animated showcase during installation.
+
+## Eight games, built from scratch
+
+![](40-nes-arcade.png)
+
+Our built-in 6502/PPU/APU NES emulator now ships with **8 original homebrew arcade cartridges** assembled from scratch (platformer, run-and-gun, tank defense, balloon archer, bomb arena, maze chaser, street brawler, and *Lebah Kebun*), CRT scanline mode, and USB gamepad support — alongside upgraded multi-level Snake and multi-size Minesweeper.
+
+Zero commercial ROMs, 100% original code.
+
+#BuitenzorgOS #NES #6502 #homebrew #osdev
+
+**Alt text:** A painted twilight Bogor veranda with a classic game controller and colorful cartridges beside a brass lantern; a real screenshot shows the NES emulator with its 8-game cartridge shelf running Lebah Kebun.
+
+## A terminal built for today
+
+![](41-modern-console.png)
+
+Meet the new **Konsol** & kernel terminal engine in Buitenzorg OS — built to feel right at home beside Windows Terminal and modern Unix terminals:
+
+- **Multi-tab** (`Ctrl+T`, `Ctrl+Tab`, `Ctrl+Shift+W`) with reflow on resize
+- **24-bit TrueColor**, bold/italic/curly underline, **Sixel inline graphics**, and Twemoji color emoji
+- **16 built-in color schemes** (*Kebun*, *Dracula*, *Gruvbox*, *Nord*, *Solarized*, *Campbell*, ...) plus direct **Windows Terminal JSON import** (`terminal impor`)
+- Full `System.Console` + `termios` + `TIOCGWINSZ`: **Spectre.Console**, **PrettyConsole**, and **RazorConsole** run unchanged
+
+Try it: `run mkonsol` (or embed `TerminalView` directly inside your own Buitenzorg.UI apps).
+
+#BuitenzorgOS #terminal #dotnet #SpectreConsole #osdev
+
+**Alt text:** A painted twilight Bogor conservatory with a stained-glass optical lantern and fireflies; two real QEMU screenshots show multi-tab Konsol with color scheme picker and full-color Spectre.Console tables and bar charts.
+
+## Open for third-party apps (`Buitenzorg-Apps`)
+
+![](42-third-party-ecosystem.png)
+
+An operating system comes alive through its ecosystem. We launched the official third-party & community app repository — **Buitenzorg-Apps** — ready for developers, porters, and makers to ship real apps for Buitenzorg OS!
+
+Featured first release: **Adwam v1.44** (100% offline Muslim daily companion ported to C# .NET 10 JIT — Kemenag & global prayer schedules, Qibla compass, 75,561 offline OSM mosques, 406 Arabic RTL duas via `rustybuzz`, audio Opus, and Leitner memorization; 34/34 checks passed in QEMU), accompanied by the cross-platform **Buitenzorg App Browser** (Windows, macOS, Linux).
+
+Explore or contribute your own app:
+https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps
+
+#BuitenzorgOS #OpenSource #dotnet #AvaloniaUI #osdev
+
+**Alt text:** A painted sunny Bogor botanical courtyard with artisan workshops around a glass pavilion; real screenshots show Adwam running natively on Buitenzorg OS alongside the cross-platform Buitenzorg App Browser.
+
+## One package. Every language.
+
+![](43-polyglot-packages.png)
+
+Write your app in **C# / .NET**, **Blood**, **Rust**, **Zig**, **C**, **JavaScript**, **TypeScript**, **Python**, or **HTML Web** — and distribute it to every Buitenzorg OS user as **one universal `.bzpkg` file**.
+
+- Pack from CLI (`bz pack my-app`), **Buitenzorg Studio (`F8`)**, **VS Code**, or **Magic App Generator**
+- One `.bzpkg` carries binaries for **x86-64, ARM64, and RISC-V** side by side (`@x86_64/`, `@aarch64/`, `@riscv64/`)
+- **SHA-256 + Ed25519 signature verification** and plain-language permission review in **Pemasang** before a single byte installs
+- Install from **Berkas** (double-click), **Pasar**, USB sticks, or `bz install` / `bz deploy`
+
+#BuitenzorgOS #Polyglot #BloodLang #rustlang #dotnet #osdev
+
+**Alt text:** A painted sunlit Bogor wooden jetty with emerald-ribboned wax-sealed parcels and orchids; a real screenshot of Pemasang opening a .bzpkg package sits beside badges for C#, Blood, Rust, Zig, C, JS/TS/Python, and Web Apps.

@@ -1,7 +1,26 @@
-body { background: #10241a; color: #e8f5ec; margin: 16px; }
-h1 { color: #7cc4a4; font-size: 28px; }
-h2 { color: #f2b544; }
-.lead { color: #c4dccd; }
-.card { background: #173021; border: 1px solid #2f5a42; padding: 12px; margin: 12px 0; }
-a { color: #9be07a; }
-code { color: #f2b544; }
+/* The colours of Kebun, the desktop's theme: light, and dark when the browser is. */
+:root {
+  --ground: #f3f8f4; --card: #ffffff; --line: #cfe0d5; --ink: #14281d; --soft: #587163;
+  --leaf: #1f7a52; --on-leaf: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #10211a; --card: #183026; --line: #2c4c3d; --ink: #e8f5ec; --soft: #a9c2b4;
+    --leaf: #7cc4a4; --on-leaf: #0c1c14;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px; }
+h1 { margin: 0; font-size: 28px; }
+h2 { margin: 0 0 12px; font-size: 18px; }
+main { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 4px 18px 18px 18px; padding: 20px; }
+.count { margin: 0 0 16px; font-size: 56px; line-height: 1; font-weight: 700; color: var(--leaf); }
+ol { margin: 0; padding-left: 20px; }
+li + li { margin-top: 8px; }
+a { color: var(--leaf); }
+code { font-size: 14px; color: var(--soft); }
+button { font: inherit; font-weight: 600; padding: 8px 16px; border: 1px solid var(--leaf); border-radius: 8px; background: var(--leaf); color: var(--on-leaf); cursor: pointer; }
+button.quiet { background: transparent; color: var(--leaf); }
+button:hover { filter: brightness(1.08); }

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Buitenzorg OS Favicon">
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#0E1D17" stroke="#7CC4A4" stroke-opacity="0.45" stroke-width="1"/>
+  <path d="M15.2 6 C9.5 7, 6.8 12, 7.8 18 C8.6 22.5, 12 25, 15.2 26 C13.8 22, 13.8 11, 15.2 6 Z" fill="#5FAE86"/>
+  <path d="M16.8 7 C21.2 7, 24 9.2, 24 12.2 C24 14.5, 22 15.8, 18.2 15.8 L16.8 15.8 Z" fill="#F2C25B"/>
+  <path d="M16.8 16.8 L18.5 16.8 C23 16.8, 25 18.5, 25 21.5 C25 24.4, 21.5 26, 16.8 26 Z" fill="#7CC4A4"/>
+  <line x1="16" y1="5.5" x2="16" y2="26.5" stroke="#F3EBD6" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

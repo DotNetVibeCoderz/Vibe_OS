@@ -9,7 +9,7 @@ namespace Buitenzorg.Runtime.Apps;
 
 /// <summary>
 /// Unified app manifest (requirements.md §11): one model for all four app
-/// variants (console/desktop/web/widget) and all languages (C#, JS, TS, Python, C, Zig, Rust).
+/// variants (console/desktop/web/widget) and all languages (C#, JS, TS, Python, C, Zig, Rust, Blood).
 /// </summary>
 public sealed class AppManifest
 {
@@ -23,7 +23,7 @@ public sealed class AppManifest
     [JsonPropertyName("type")]
     public string Type { get; set; } = "console";
 
-    /// <summary>csharp | js | ts | python | c | zig | rust</summary>
+    /// <summary>csharp | js | ts | python | c | zig | rust | blood</summary>
     [JsonPropertyName("language")]
     public string Language { get; set; } = "csharp";
 
@@ -68,7 +68,7 @@ public sealed class AppManifest
     /// <summary>theme and wallpaper are packages without a program: THEMES/X.THM, WALLS/X.BMP.</summary>
     public static readonly string[] ValidTypes = ["console", "desktop", "web", "widget", "game", "theme", "wallpaper"];
     /// <summary>The long names mean the short ones.</summary>
-    public static readonly string[] ValidLanguages = ["csharp", "js", "javascript", "ts", "typescript", "python", "c", "zig", "rust"];
+    public static readonly string[] ValidLanguages = ["csharp", "js", "javascript", "ts", "typescript", "python", "c", "zig", "rust", "blood"];
 
     /// <summary>Known permission ids (§11); grows with the platform.</summary>
     public static readonly string[] KnownPermissions =

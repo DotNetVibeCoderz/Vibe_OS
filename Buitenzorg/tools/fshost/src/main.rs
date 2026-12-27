@@ -7,6 +7,9 @@
 //!     cargo run fuzz IMAGE [FROM N]     N damaged copies of a test image
 //!     cargo run ntfs-ops N [SEED]       N random operations on NTFS folders
 //!     cargo run ls DISK [PATH ...]      a disk image: what is on it
+//!     cargo run parts                   partition tables and FAT32 formatting
+//!     cargo run make-disk FILE MIB      a GPT disk with a FAT32 volume (sgdisk -v,
+//!                                       fsck.fat -n must like it)
 //!     cargo run ntfs-fill DISK SEED     change the NTFS volume on a disk image,
 //!                                       and print what is on it then
 //!
@@ -47,6 +50,8 @@ mod iso9660;
 mod journal;
 #[path = "../../../kernel/bzkernel/src/ntfs.rs"]
 mod ntfs;
+#[path = "../../../kernel/bzkernel/src/partition.rs"]
+mod partition;
 #[path = "../../../kernel/bzkernel/src/ramdisk.rs"]
 mod ramdisk;
 #[path = "../../../kernel/bzkernel/src/udf.rs"]
@@ -225,7 +230,7 @@ fn check_cache() {
 fn open(path: &str, write: bool) -> Vec<(Box<dyn BlockDevice>, Box<dyn FileSystem>)> {
     let f = std::fs::OpenOptions::new().read(true).write(write).open(path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let sectors = f.metadata().expect("its size").len() / SECTOR_SIZE as u64;
-    fs::split(Box::new(ImageFile(f, sectors)))
+    fs::split(&std::sync::Arc::new(spin::Mutex::new(Box::new(ImageFile(f, sectors)))), None)
 }
 
 /// Every file and folder: `d path` or `f size crc path`, sorted.
@@ -330,6 +335,41 @@ fn ntfs_ops(dev: &mut dyn BlockDevice, n: usize, seed: u64, check: usize) -> Res
     Ok(())
 }
 
+/// Format volumes of many sizes, fill them a little and look at the numbers.
+fn check_fat32() -> Result<(), String> {
+    for mib in [34u64, 40, 63, 64, 100, 256, 257, 511, 600, 1025] {
+        let mut dev = ramdisk::RamDisk::new("fat32", mib as usize * 2048 + 13);
+        for lba in (0..dev.sector_count()).step_by(97) {
+            dev.write_sector(lba, &[0xE5; SECTOR_SIZE]).unwrap(); // rubbish from before
+        }
+        let r = fat::format_fat32(&mut dev, "Uji Kebun", 2048, 0x1234_5678);
+        if mib == 34 && r.is_err() {
+            continue; // allowed to be too small
+        }
+        r.map_err(|e| format!("{mib} MiB: {e}"))?;
+        let v = fat::FatVolume::mount_at(&mut dev, 0).map_err(|e| format!("{mib} MiB: {e}"))?;
+        let room = |v: &fat::FatVolume, dev: &mut ramdisk::RamDisk| fs::FileSystem::free_bytes(v, dev).unwrap();
+        let free = room(&v, &mut dev);
+        if v.kind_name() != "FAT32" || free < mib * 1024 * 1024 * 97 / 100 || !v.list(&mut dev, "").unwrap().is_empty() {
+            return Err(format!("{mib} MiB: {} with {free} bytes free, {:?}", v.kind_name(), v.list(&mut dev, "")));
+        }
+        v.mkdir(&mut dev, "Kebun Raya").unwrap();
+        let body: Vec<u8> = (0..3_000_000u32).map(|i| (i ^ i >> 9) as u8).collect();
+        v.write_file(&mut dev, "Kebun Raya/besar sekali.bin", &body).unwrap();
+        v.append_file(&mut dev, "Kebun Raya/besar sekali.bin", &body).unwrap();
+        let back = v.read_file(&mut dev, "Kebun Raya/besar sekali.bin").unwrap();
+        if back.len() != 6_000_000 || back[..3_000_000] != body || back[3_000_000..] != body {
+            return Err(format!("{mib} MiB: a file came back different"));
+        }
+        v.delete_file(&mut dev, "Kebun Raya/besar sekali.bin").unwrap();
+        v.delete_file(&mut dev, "Kebun Raya").unwrap();
+        if room(&v, &mut dev) != free {
+            return Err(format!("{mib} MiB: room was lost"));
+        }
+    }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let number = |i: usize, or: u64| args.get(i).map_or(or, |a| a.parse().expect("a number"));
@@ -359,6 +399,29 @@ fn main() {
             if let Err(e) = ntfs_ops(&mut dev, number(1, 2000) as usize, number(2, 1), 1) {
                 std::println!("FAILED: {e}");
                 std::process::exit(1);
+            }
+        }
+        Some("parts") => {
+            let r = (partition::self_test(), check_fat32());
+            std::println!("{r:?}");
+            std::process::exit((r.0.is_err() || r.1.is_err()) as i32);
+        }
+        Some("make-disk") => {
+            let size = number(2, 256) << 20;
+            let file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&args[1]).expect("the file");
+            file.set_len(size).expect("room");
+            let mut dev = ImageFile(file, size / 512);
+            let last = size / 512;
+            partition::create_gpt(&mut dev, [0x5A; 16]).unwrap();
+            partition::create(&mut dev, 2048, 2048, partition::Use::Bios, "Boot BIOS", [0x11; 16]).unwrap();
+            let slot = partition::create(&mut dev, 4096, last - 8192 - 40960, partition::Use::Esp, "Buitenzorg OS", [0x22; 16]).unwrap();
+            partition::create(&mut dev, last - 40960, 20480, partition::Use::Data, "Data", [0x33; 16]).unwrap();
+            let p = partition::read(&mut dev).unwrap().find(slot).unwrap().clone();
+            let mut part = fs::Slice { disk: std::sync::Arc::new(spin::Mutex::new(Box::new(dev))), start: p.start, sectors: p.sectors, label: "p".into(), guid: p.guid };
+            fat::format_fat32(&mut part, "Buitenzorg", p.start, 0xB0_60_12_26).unwrap();
+            let v = fat::FatVolume::mount_at(&mut part, 0).unwrap();
+            for i in 0..200 {
+                v.write_file(&mut part, &format!("Berkas yang panjang {i}.txt"), &vec![i as u8; i * 137]).unwrap();
             }
         }
         Some("ls") => {

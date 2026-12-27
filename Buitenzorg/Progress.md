@@ -883,3 +883,14 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
   - Di PC: 49 app managed di .NET dan RustCLR; `tools/vttest` 97 cek (kini juga di CI); ABI kedua sisi; ekstensi VS Code 11 + 8.
   - Di QEMU, lewat mouse dan papan ketiknya: ketiga etalase, paket dari `bz new terminal-csharp` (menu, isian, validasi), menyeret tepi dan sudut saat program berjalan, memilih + klik kanan untuk menyalin dan menempel, ketiga tombol mouse, roda, `Ctrl`+roda, ikon jendela di tiga tema.
 - [ ] **Belum:** terminal jenis ini lewat SSH; membaca terminal di C# native (bflat); teks kanan ke kiri di terminal.
+
+## 2026-12-26 — Peramban native
+- [x] **Pilihan mesin:** NetSurf (fork netsurf-switch) + QuickJS-ng + curl + Mbed TLS; Ladybird, Servo, Blitz, Dillo ditimbang dan alasannya dicatat di `docs/browser.md`. Satu ELF 7-8 MB untuk x86-64, ARM64, RISC-V; sumbernya diunduh dengan SHA-256 terkunci, di repositori hanya tambalan dan jendela kita.
+- [x] **Pustaka C musl** di atas panggilan sistem Buitenzorg (`userland/posix`): thread, soket, `poll`, `mmap`, DNS; `MUSL.ELF` 66 cek.
+- [x] **Mesin:** tata ulang tanpa memuat ulang, DOM lengkap untuk skrip, `fetch`, modul, elemen buatan sendiri, shadow DOM, `<template>`, transisi dan animasi, huruf web, `<select>`, `<details>`, sertifikat; dibandingkan halaman demi halaman dengan Edge.
+- [x] **Jendela:** tab, saran alamat, markah, riwayat, unduhan, cari, zoom, sumber halaman, konsol dengan berkas:baris setiap galat, setelan, mode terang/gelap, geser jari + cubit.
+- [x] **Aksara:** Sunda, Jawa, Bali, Arab (bersambung, kanan ke kiri), Ibrani, Dewanagari, Thai, Tionghoa, Jepang, Korea lewat HarfBuzz; patah baris dan arah paragraf sama dengan Edge.
+- [x] **App web** di jendela sendiri (`--app`), template `web-app` dan `notes-web` baru.
+- [x] **TCP:** jendela 192 KiB dengan skala, segmen yang datang tidak urut disimpan.
+- [x] **Bentuk penunjuk** (12) untuk semua program; `Control.Cursor` di Buitenzorg.UI.
+- [ ] **Belum:** video dan suara di halaman, WebGL, WebAssembly, service worker; `range`/`color`/`date`; YouTube.

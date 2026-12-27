@@ -1,0 +1,8 @@
+Package {
+    name: "blood_test"
+    version: "0.1.0"
+    entry: "blood_test.main"
+    deps: [
+        Dep { name: "bz", allow_ffi: true }
+    ]
+}

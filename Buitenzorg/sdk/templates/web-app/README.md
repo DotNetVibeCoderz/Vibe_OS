@@ -1,17 +1,23 @@
-# __APPNAME__ -- a web app (HTML + CSS)
+# __APPNAME__ -- a web app (HTML, CSS, JavaScript)
 
-Created by `bz new web-app`: pages shown by Buitenzorg's browser, Peramban.
-File names are 8.3 upper case (`INDEX.HTM`, `STYLE.CSS`) because they live on
-the FAT `/disk`.
+Created by `bz new web-app`. The page runs in Buitenzorg's browser, Peramban:
+opened from Berkas it is a tab, installed from a package it has a window of its
+own, without tabs or an address bar.
+
+* `INDEX.HTM` -- the page. `ABOUT.HTM` -- a second one.
+* `APP.JS` -- what the buttons do; the number is kept in `localStorage`.
+* `STYLE.CSS` -- the colours of the desktop's theme *Kebun*, light and dark.
+
+Try it on a device (`bz device connect HOST CODE` first):
 
 ```
 bz deploy INDEX.HTM --no-run
 bz deploy STYLE.CSS --no-run
+bz deploy APP.JS --no-run
 bz deploy ABOUT.HTM --no-run
-bz run "run mweb /disk/INDEX.HTM"
+bz run "run peramban /disk/INDEX.HTM"
 ```
 
-or pack the folder (`bz pack .`) and install the package with `bz install`.
-The browser understands HTML text and lists, links, pictures and a CSS subset
-(colors, backgrounds, borders, margins, padding, font size) -- no scripts.
-Guide: `docs/internet.md`.
+Or make an installer with `bz pack .` and open the `.bzpkg` in Berkas. A page
+that talks to the internet needs `"permissions": ["network"]` in `app.manifest`.
+Guide: `docs/browser.md`.

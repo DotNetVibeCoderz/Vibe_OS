@@ -865,7 +865,7 @@ public sealed class ServiceInfo
     public string StateText => State switch { "on" => "berjalan", "off" => "mati", "done" => "selesai", _ => "menunggu" };
     public string KindText => Kind switch { "service" => "layanan", "network" => "jaringan/sistem", _ => "tugas kernel" };
     /// <summary>A service that can be switched on and off (with its own shell command).</summary>
-    public bool CanSwitch => Name == "ssh" || Name == "deploy" || Name == "firewall";
+    public bool CanSwitch => Name == "ssh" || Name == "deploy" || Name == "firewall" || Name == "vnc" || Name == "rdp";
 }
 
 /// <summary>The system's services: what the service manager started, the

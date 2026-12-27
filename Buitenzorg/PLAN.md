@@ -1026,6 +1026,7 @@ kuki + `localStorage` di Peramban (2026-11-24/26), emulator NES, Radio & Podcast
 - **Browser**: tingkatkan WebView bertahap → parser HTML5, **CSS** (box model,
   flexbox, font), layout + gambar, **JS** (perluas `script.rs` ke subset ES + DOM
   binding), tab/bookmark/riwayat; mode "reader/teks dulu" sebagai langkah awal.
+  *(✓ 2026-12-26: digantikan Peramban native -- NetSurf + QuickJS-ng di atas musl, lihat `docs/browser.md`.)*
 - **App**: Web Browser, download manager, radio internet/podcast (streaming
   HTTP), klien chat (WebSocket), app pengaturan jaringan + **firewall** dan
   **izin jaringan per-app** (permission broker).

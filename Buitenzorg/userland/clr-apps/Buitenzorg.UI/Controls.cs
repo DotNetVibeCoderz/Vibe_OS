@@ -407,8 +407,8 @@ public sealed class ToggleSwitch : ToggleButton
 
 public sealed class HyperlinkButton : Button
 {
-    public HyperlinkButton() { }
-    public HyperlinkButton(string text, Action<Button>? click = null) : base(text, click) { }
+    public HyperlinkButton() { Cursor = PointerCursor.Hand; }
+    public HyperlinkButton(string text, Action<Button>? click = null) : base(text, click) { Cursor = PointerCursor.Hand; }
 
     public override void Render(DrawingContext dc)
     {
@@ -816,7 +816,7 @@ public class TextBox : Control
     DispatcherTimer? _blink;
     long _lastKey;
 
-    public TextBox() { Focusable = true; MinWidth = 60; }
+    public TextBox() { Focusable = true; MinWidth = 60; Cursor = PointerCursor.Text; }
 
     public string Text
     {

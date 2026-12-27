@@ -53,6 +53,8 @@ pub struct VirtioGpu {
     cursor_px: *mut u32,
     /// An image was uploaded: the hardware cursor is in use.
     cursor_set: bool,
+    /// The hot spot inside the cursor image.
+    cursor_hot: (u32, u32),
     pub cursor_moves: u64,
     pub band_presents: u64,
     /// VIRTIO_GPU_F_VIRGL was negotiated (QEMU `virtio-gpu-gl`): the 3D
@@ -182,6 +184,7 @@ impl VirtioGpu {
             cq: None,
             cursor_px: core::ptr::null_mut(),
             cursor_set: false,
+            cursor_hot: (0, 0),
             cursor_moves: 0,
             band_presents: 0,
             virgl: false,
@@ -277,6 +280,8 @@ impl VirtioGpu {
             w(8, y.max(0) as u32);
             // (at 40): resource id, hot_x, hot_y, padding
             w(10, resource);
+            w(11, self.cursor_hot.0);
+            w(12, self.cursor_hot.1);
         }
         let req = Buf { phys: self.cmd_phys + at as u64, len: 56, device_writes: false };
         let r = cq.submit_wait(self.t.as_ref(), &[req]).map(|_| ());
@@ -389,9 +394,9 @@ pub fn active() -> bool {
     GPU.try_lock().is_some_and(|g| g.is_some())
 }
 
-/// Set the cursor image (`CURSOR_SIZE`^2 ARGB pixels, hot spot top-left) and
+/// Set the cursor image (`CURSOR_SIZE`^2 ARGB pixels, hot spot `hot`) and
 /// show it at (x, y).
-pub fn set_cursor(image: &[u32], x: i32, y: i32) -> bool {
+pub fn set_cursor(image: &[u32], hot: (u32, u32), x: i32, y: i32) -> bool {
     let Some(mut guard) = GPU.try_lock() else { return false };
     let Some(g) = guard.as_mut() else { return false };
     if g.cq.is_none() || image.len() < CURSOR_SIZE * CURSOR_SIZE {
@@ -399,6 +404,7 @@ pub fn set_cursor(image: &[u32], x: i32, y: i32) -> bool {
     }
     unsafe { core::ptr::copy_nonoverlapping(image.as_ptr(), g.cursor_px, CURSOR_SIZE * CURSOR_SIZE) };
     let sz = CURSOR_SIZE as u32;
+    g.cursor_hot = hot;
     let ok = g.ok(TRANSFER_TO_HOST_2D, &[0, 0, sz, sz, 0, 0, CURSOR_RESOURCE, 0]).is_ok()
         && g.cursor_cmd(UPDATE_CURSOR, x, y, CURSOR_RESOURCE).is_ok();
     if ok && !g.cursor_set {

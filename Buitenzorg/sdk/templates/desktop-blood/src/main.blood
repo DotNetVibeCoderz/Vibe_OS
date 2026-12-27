@@ -1,0 +1,78 @@
+/// __APPNAME__ -- a native desktop window for Buitenzorg OS in Blood:
+/// a button that counts clicks, drawn only when state changes.
+namespace __IDENT__
+
+priv const BTN_X: i32 = 24
+priv const BTN_Y: i32 = 140
+priv const BTN_W: i32 = 160
+priv const BTN_H: i32 = 44
+
+priv fn on_button(x: i32, y: i32) -> bool {
+    x >= BTN_X && x < BTN_X + BTN_W && y >= BTN_Y && y < BTN_Y + BTN_H
+}
+
+pub fn main() -> u8 {
+    provide { bz.Sys } {
+        let .Some(win) = bz.Window.open("__APPNAME__", 360, 220) else {
+            bz.println("__APPNAME__: butuh desktop")
+            return 0
+        }
+        let count: u64 = 0
+        let mx: i32 = -1
+        let my: i32 = -1
+        let held = false
+        let changed = true
+        while !win.is_closed() {
+            while win.next() is .Some(event) {
+                changed = true
+                match event {
+                    .Move { x, y } => {
+                        mx = x
+                        my = y
+                    },
+                    .Leave => {
+                        mx = -1
+                        my = -1
+                    },
+                    .Down { x, y } => {
+                        mx = x
+                        my = y
+                        held = on_button(x, y)
+                    },
+                    .Up { x, y } => {
+                        mx = x
+                        my = y
+                        if held && on_button(x, y) {
+                            count += 1
+                        }
+                        held = false
+                    },
+                    .Key { code } => {
+                        if code == bz.key.ESC { return 0 }
+                    },
+                    .Close => return 0,
+                    .Wheel { .. } | .Resize { .. } => {},
+                }
+            }
+            if changed {
+                win.clear(0x14201A)
+                win.text(24, 24, "__APPNAME__", 0xE6F0E8, .Heading)
+                win.text(24, 64, "Ditulis dalam Blood", 0x9DB5A5, .Body)
+                win.text(24, 96, "$count", 0x7CC4A4, .Heading)
+                let btn_color: u32 = if held {
+                    0x4E9A7B
+                } else if on_button(mx, my) {
+                    0x8FD3B5
+                } else {
+                    0x7CC4A4
+                }
+                win.rect(BTN_X, BTN_Y, BTN_W, BTN_H, btn_color, 10)
+                win.text(BTN_X + 48, BTN_Y + 14, "Tambah", 0x10201A, .Strong)
+                win.present()
+                changed = false
+            }
+            bz.sleep_ms(16)
+        }
+        0
+    }
+}

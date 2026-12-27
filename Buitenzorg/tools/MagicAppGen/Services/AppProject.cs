@@ -18,7 +18,7 @@ public enum AppKind
     Managed,
     /// <summary>Python / JavaScript / TypeScript run by the in-kernel interpreter.</summary>
     Script,
-    /// <summary>C, Zig or Rust → /disk/NAME.ELF (sdk/bz/NativeBuild.cs).</summary>
+    /// <summary>C, Zig, Rust or Blood → /disk/NAME.ELF (sdk/bz/NativeBuild.cs).</summary>
     Compiled,
 }
 
@@ -28,8 +28,8 @@ public sealed record DeployFile(string LocalPath, string RemotePath);
 /// <summary>
 /// A project folder on the host, classified by what is in it: a <c>.csproj</c>
 /// makes it managed, a <c>main.py</c>/<c>.js</c>/<c>.ts</c> (with no C#) a
-/// script, <c>Cargo.toml</c> / <c>main.zig</c> / a <c>.c</c> file (or the
-/// manifest's language) Rust, Zig or C, any other <c>.cs</c> native. Knows its 8.3 device name, its build
+/// script, <c>Cargo.toml</c> / <c>package.blood</c> / <c>main.zig</c> / a <c>.c</c> file (or the
+/// manifest's language) Rust, Blood, Zig or C, any other <c>.cs</c> native. Knows its 8.3 device name, its build
 /// output folder and how the device shell starts it.
 /// </summary>
 public sealed class AppProject
@@ -38,7 +38,7 @@ public sealed class AppProject
     public AppKind Kind { get; }
     /// <summary>8.3 base name in upper case, e.g. "CATATAN" (the file on /disk is NAME.ELF/.DLL/.PY).</summary>
     public string Name83 { get; }
-    /// <summary>"py", "js" or "ts" for scripts, "c", "zig" or "rust" for those; empty for C#.</summary>
+    /// <summary>"py", "js" or "ts" for scripts, "c", "zig", "rust" or "blood" for those; empty for C#.</summary>
     public string ScriptLang { get; }
     public string MainFile { get; }
     public string OutDir => Path.Combine(Dir, "out");
@@ -52,7 +52,7 @@ public sealed class AppProject
     {
         AppKind.Native => "C# native",
         AppKind.Managed => "C# managed",
-        AppKind.Compiled => ScriptLang switch { "zig" => "Zig", "rust" => "Rust", _ => "C" },
+        AppKind.Compiled => ScriptLang switch { "zig" => "Zig", "rust" => "Rust", "blood" => "Blood", _ => "C" },
         _ => ScriptLang switch { "py" => "Python", "ts" => "TypeScript", _ => "JavaScript" },
     };
 
@@ -106,10 +106,11 @@ public sealed class AppProject
             string? Source(params string[] names) => names.SelectMany(n => new[] { Path.Combine(dir, n), Path.Combine(src, n) }).FirstOrDefault(File.Exists);
             string lang = ManifestValue(dir, "language") ?? "";
             if (File.Exists(Path.Combine(dir, "Cargo.toml"))) lang = "rust";
-            else if (lang is not ("c" or "zig" or "rust"))
-                lang = Source("main.zig") != null ? "zig" : files.Any(f => f.EndsWith(".c", StringComparison.OrdinalIgnoreCase)) || Source("main.c") != null ? "c" : "";
+            else if (File.Exists(Path.Combine(dir, "package.blood"))) lang = "blood";
+            else if (lang is not ("c" or "zig" or "rust" or "blood"))
+                lang = Source("main.blood") != null ? "blood" : Source("main.zig") != null ? "zig" : files.Any(f => f.EndsWith(".c", StringComparison.OrdinalIgnoreCase)) || Source("main.c") != null ? "c" : "";
             if (lang.Length > 0)
-                return new AppProject(dir, AppKind.Compiled, To83(name), lang, Source(lang switch { "rust" => "main.rs", "zig" => "main.zig", _ => "main.c" })
+                return new AppProject(dir, AppKind.Compiled, To83(name), lang, Source(lang switch { "rust" => "main.rs", "blood" => "main.blood", "zig" => "main.zig", _ => "main.c" })
                     ?? files.FirstOrDefault(f => f.EndsWith(".c", StringComparison.OrdinalIgnoreCase)) ?? Path.Combine(dir, "app.manifest"));
             foreach (var ext in new[] { "py", "ts", "js" })
             {

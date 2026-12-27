@@ -54,6 +54,7 @@ mod midi;
 mod ogg;
 mod pix;
 mod pixsimd;
+mod pixwork;
 mod remote;
 mod vp8;
 mod vp8_tables;

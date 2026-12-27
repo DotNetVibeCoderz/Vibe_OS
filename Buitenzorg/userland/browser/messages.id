@@ -1,0 +1,112 @@
+# What the engine says to people, in Indonesian (KEY:text, over its English
+# FatMessages; an empty text says nothing). build-browser.py puts it into
+# PERAMBAN/Messages.
+Selecting:
+FrameDrag:Mengubah ukuran bingkai
+Form_Submit:Kirim
+Form_Reset:Kosongkan
+Form_Many:(beberapa)
+Form_Drop:Pilih berkas
+FormSelect:
+FormCheckbox:
+FormRadio:
+FormSubmit:Kirim ke %s
+FormBadSubmit:Formulir ini tidak dapat dikirim
+FormButton:
+FormTextarea:
+FormTextbox:
+FormReset:Kosongkan formulir
+FormFile:Pilih berkas untuk diunggah
+SelectMenu:Pilih
+BMPTitle:%s (gambar BMP %lu x %lu)
+GIFTitle:%s (gambar GIF %lu x %lu)
+ICOTitle:%s (gambar ICO %lu x %lu)
+JPEGTitle:%s (gambar JPEG %lu x %lu)
+PNGTitle:%s (gambar PNG %lu x %lu)
+SpriteTitle:%s (gambar Sprite %lu x %lu)
+WebPTitle:%s (gambar WebP %lu x %lu)
+Not2xx:Server menjawab dengan galat
+NoMemory:Memori peramban habis. Tutup beberapa tab lalu coba lagi.
+MiscError:Terjadi galat:
+FileError:Berkas tidak ada:
+FileOpenError:berkas '%s' tidak dapat dibuka
+Timeout:Situs ini terlalu lama menjawab
+Progress:%s dari %s
+Loading:Memuat
+Fetching:Mengambil data
+Processing:Menyusun halaman
+Formatting:Menata halaman
+Done:Selesai
+FetchFailed:Halaman tidak dapat diambil
+FileIndex:Isi %s
+FileParent:^ Folder induk
+FileDirectory:Folder
+FileName:Nama
+FileSize:Ukuran
+FileDate:Tanggal
+FileTime:Waktu
+FileType:Jenis
+NotFound:Tidak ditemukan
+LoginTitle:Situs ini meminta kata sandi
+LoginDescription:%s (%s) meminta nama dan kata sandi.
+LoginAgain:Nama atau kata sandi untuk %s (%s) ditolak.
+Username:Nama
+Password:Kata sandi
+Login:Masuk
+Cancel:Batal
+PrivacyTitle:Sambungan tidak aman
+PrivacyDescription:Sertifikat %s tidak dapat dipercaya. Bisa jadi situsnya salah setel, bisa juga ada yang mencoba membaca data Anda (kata sandi, pesan, kartu kredit).
+ViewCertificates:Lihat sertifikat
+ViewCertificatesNotPossible:Sertifikat tidak dapat ditampilkan
+Proceed:Tetap buka
+Backtosafety:Kembali
+SSLCertErrOk:Sertifikat ini tidak bermasalah.
+SSLCertErrUnknown:Sertifikat tidak dapat diperiksa.
+SSLCertErrBadIssuer:Penerbit sertifikat ini tidak dikenal.
+SSLCertErrBadSig:Tanda tangan sertifikat ini salah.
+SSLCertErrTooYoung:Sertifikat ini belum berlaku. Periksa juga jam komputer.
+SSLCertErrTooOld:Sertifikat ini sudah kedaluwarsa.
+SSLCertErrSelfSigned:Sertifikat ini dibuat sendiri oleh situsnya.
+SSLCertErrChainSelfSigned:Salah satu sertifikat penerbitnya dibuat sendiri.
+SSLCertErrRevoked:Sertifikat ini sudah dicabut penerbitnya.
+SSLCertErrHostnameMismatch:Sertifikat ini milik situs lain.
+SSLCertErrCertMissing:Sertifikat penerbitnya tidak ada.
+TimeoutTitle:Situs tidak menjawab
+TimeoutDescription:%s tidak menjawab. Mungkin sedang sibuk atau mati. Coba lagi beberapa saat lagi.
+Backtoprevious:Kembali
+TryAgain:Coba lagi
+FetchErrorTitle:Halaman tidak dapat dibuka
+FetchErrorDescription:%s tidak dapat dihubungi. Periksa alamat dan sambungan jaringan.
+FetchFailedToFinish:Halaman putus di tengah jalan
+FetchErrorCode:Kode galat
+FetchFile:mengambil berkas
+NoTitle:Tanpa judul
+SelectClose:
+SelectClick:
+SelectMClick:Beberapa pilihan boleh dipilih
+ScrollUp:
+ScrollPUp:
+ScrollV:
+ScrollPDown:
+ScrollDown:
+ScrollLeft:
+ScrollPLeft:
+ScrollH:
+ScrollPRight:
+ScrollRight:
+ScrollBoth:
+None:Tidak ada
+CurlError3:Alamat ini tidak ditulis dengan benar.
+CurlError6:Nama situs tidak ditemukan.
+CurlError7:Situs menolak sambungan.
+CurlError18:Isi halaman terputus di tengah jalan.
+CurlError23:Isi halaman tidak dapat disimpan. Periksa ruang di disk.
+CurlError26:Berkas yang diunggah tidak terbaca.
+CurlError28:Situs terlalu lama tidak menjawab.
+CurlError35:Sambungan aman tidak dapat dibuat.
+CurlError47:Situs mengalihkan terus-menerus.
+CurlError52:Situs menutup sambungan tanpa menjawab.
+CurlError55:Sambungan terputus saat mengirim.
+CurlError56:Sambungan terputus saat menerima.
+CurlError61:Isi halaman dimampatkan dengan cara yang tidak dikenal.
+CurlError92:Sambungan terputus saat menerima.

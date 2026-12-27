@@ -115,7 +115,8 @@ impl FatVolume {
     /// first sector that validates as a FAT VBR.
     pub fn mount(dev: &mut dyn BlockDevice) -> Result<Self, &'static str> {
         let mut first = None;
-        for start in Self::partitions(dev)? {
+        let booted = crate::driver::booted_from(dev);
+        for start in booted.into_iter().chain(Self::partitions(dev)?) {
             if let Ok(vol) = Self::parse_vbr(dev, start) {
                 if vol.has_marker(dev) {
                     first = Some(vol);
@@ -1672,4 +1673,95 @@ pub fn format_fat12(dev: &mut dyn BlockDevice) -> Result<(), &'static str> {
         dev.write_sector(reserved + copy * fat_size, &fat0)?;
     }
     Ok(())
+}
+
+/// Make `dev` (a whole partition) an empty FAT32 volume. `hidden` = the
+/// sectors before it on the disk, `serial` = any number.
+pub fn format_fat32(dev: &mut dyn BlockDevice, label: &str, hidden: u64, serial: u32) -> Result<(), &'static str> {
+    let total = dev.sector_count().min(u32::MAX as u64);
+    const RESERVED: u64 = 32;
+    // cluster sizes as Windows picks them, smaller where FAT32 needs 65525
+    let mut cluster: u64 = match total >> 11 {
+        0..=8191 => 8,
+        8192..=16383 => 16,
+        16384..=32767 => 32,
+        _ => 64,
+    };
+    while cluster > 1 && total / cluster < 70_000 {
+        cluster /= 2;
+    }
+    // each FAT sector maps 128 clusters: solve for its size, rounding up
+    let fat = (total - RESERVED.min(total)).div_ceil(128 * cluster + 2);
+    let data = RESERVED + 2 * fat;
+    if total <= data || (total - data) / cluster < 65_525 {
+        return Err("FAT32 butuh partisi minimal 34 MiB");
+    }
+    let mut name = [b' '; 11];
+    for (to, c) in name.iter_mut().zip(label.chars().filter(|c| c.is_ascii_alphanumeric() || " -_".contains(*c))) {
+        *to = c.to_ascii_uppercase() as u8;
+    }
+    let mut v = [0u8; SECTOR_SIZE];
+    v[..3].copy_from_slice(&[0xEB, 0x58, 0x90]);
+    v[3..11].copy_from_slice(b"BUITENZG");
+    v[11..13].copy_from_slice(&(SECTOR_SIZE as u16).to_le_bytes());
+    v[13] = cluster as u8;
+    v[14..16].copy_from_slice(&(RESERVED as u16).to_le_bytes());
+    v[16] = 2;
+    v[21] = 0xF8;
+    v[24..26].copy_from_slice(&63u16.to_le_bytes());
+    v[26..28].copy_from_slice(&255u16.to_le_bytes());
+    v[28..32].copy_from_slice(&(hidden.min(u32::MAX as u64) as u32).to_le_bytes());
+    v[32..36].copy_from_slice(&(total as u32).to_le_bytes());
+    v[36..40].copy_from_slice(&(fat as u32).to_le_bytes());
+    v[44..48].copy_from_slice(&2u32.to_le_bytes()); // root cluster
+    v[48..50].copy_from_slice(&1u16.to_le_bytes()); // FSInfo
+    v[50..52].copy_from_slice(&6u16.to_le_bytes()); // backup boot sector
+    v[64] = 0x80;
+    v[66] = 0x29;
+    v[67..71].copy_from_slice(&serial.to_le_bytes());
+    v[71..82].copy_from_slice(&name);
+    v[82..90].copy_from_slice(b"FAT32   ");
+    // started by a BIOS on its own it has nothing to say: `int 18h`, halt
+    v[90..94].copy_from_slice(&[0xCD, 0x18, 0xF4, 0xFD]);
+    v[510] = 0x55;
+    v[511] = 0xAA;
+    let mut info = [0u8; SECTOR_SIZE];
+    info[..4].copy_from_slice(b"RRaA");
+    info[484..488].copy_from_slice(b"rrAa");
+    info[488..492].copy_from_slice(&(((total - data) / cluster - 1) as u32).to_le_bytes());
+    info[492..496].copy_from_slice(&3u32.to_le_bytes());
+    info[510] = 0x55;
+    info[511] = 0xAA;
+    // what other file systems left at their usual places, the FATs, the root
+    let zero = alloc::vec![0u8; 256 * SECTOR_SIZE];
+    let end = data + cluster;
+    let mut at = 0;
+    while at < end.max(2048.min(total)) {
+        let n = (end.max(2048.min(total)) - at).min(256);
+        dev.write_later(at, &zero[..n as usize * SECTOR_SIZE])?;
+        at += n;
+    }
+    let tail = total.min(2048);
+    for i in 0..tail / 256 {
+        dev.write_later(total - tail + i * 256, &zero)?;
+    }
+    let mut first = [0u8; SECTOR_SIZE];
+    first[..4].copy_from_slice(&0x0FFF_FFF8u32.to_le_bytes());
+    first[4..8].copy_from_slice(&0x0FFF_FFFFu32.to_le_bytes());
+    first[8..12].copy_from_slice(&0x0FFF_FFFFu32.to_le_bytes()); // the root's one cluster
+    dev.write_later(RESERVED, &first)?;
+    dev.write_later(RESERVED + fat, &first)?;
+    if name != [b' '; 11] {
+        let mut root = [0u8; SECTOR_SIZE];
+        root[..11].copy_from_slice(&name);
+        root[11] = 0x08;
+        dev.write_later(data, &root)?;
+    }
+    dev.write_later(1, &info)?;
+    dev.write_later(6, &v)?;
+    dev.write_later(7, &info)?;
+    dev.flush()?;
+    // last: until now it was no volume
+    dev.write_later(0, &v)?;
+    dev.flush()
 }

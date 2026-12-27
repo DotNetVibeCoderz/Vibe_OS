@@ -42,7 +42,9 @@ const MTA: usize = 0x5200;
 const RAL: usize = 0x5400;
 const RAH: usize = 0x5404;
 
-const RX_DESCS: usize = 32;
+/// As many as fit a page: several downloads at once fill a small ring faster
+/// than it is emptied.
+const RX_DESCS: usize = 256;
 const TX_DESCS: usize = 16;
 const BUF: usize = 2048;
 const DD: u8 = 1;
@@ -231,23 +233,28 @@ impl NetDevice for E1000 {
     }
 
     fn receive(&mut self) -> Option<Vec<u8>> {
-        let i = self.rx_next;
-        let d = unsafe { self.rx_ring.add(i * 16) };
-        let status = unsafe { read_volatile(d.add(12)) };
-        if status & DD == 0 {
-            return None;
+        loop {
+            let i = self.rx_next;
+            let d = unsafe { self.rx_ring.add(i * 16) };
+            let status = unsafe { read_volatile(d.add(12)) };
+            if status & DD == 0 {
+                return None;
+            }
+            core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+            let len = unsafe { read_volatile(d.add(8) as *const u16) } as usize;
+            // a bad frame, or part of one, is skipped
+            let good = unsafe { read_volatile(d.add(13)) } == 0 && status & 2 != 0;
+            let out = good.then(|| {
+                let mut v = alloc::vec![0u8; len.min(BUF)];
+                unsafe { core::ptr::copy_nonoverlapping(self.rx_bufs[i].1, v.as_mut_ptr(), v.len()) };
+                v
+            });
+            unsafe { write_volatile(d.add(12), 0) };
+            self.wr(RDT, i as u32);
+            self.rx_next = (i + 1) % RX_DESCS;
+            if out.is_some() {
+                return out;
+            }
         }
-        core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
-        let len = unsafe { read_volatile(d.add(8) as *const u16) } as usize;
-        let errors = unsafe { read_volatile(d.add(13)) };
-        let mut out = alloc::vec![0u8; len.min(BUF)];
-        unsafe { core::ptr::copy_nonoverlapping(self.rx_bufs[i].1, out.as_mut_ptr(), out.len()) };
-        unsafe { write_volatile(d.add(12), 0) };
-        self.wr(RDT, i as u32);
-        self.rx_next = (i + 1) % RX_DESCS;
-        if errors != 0 || status & 2 == 0 {
-            return self.receive(); // a bad frame, or part of one: skip it
-        }
-        Some(out)
     }
 }

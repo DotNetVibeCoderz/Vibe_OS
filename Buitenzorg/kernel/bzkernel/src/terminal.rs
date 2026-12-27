@@ -45,6 +45,8 @@ struct Front {
     drawn: (u32, u64),
     bar: u64,
     hover: Option<Spot>,
+    /// The pointer has the shape for text (it is over the terminal, not the bar).
+    over_text: bool,
     /// Whether a press went into the terminal (its release belongs there too).
     inside: bool,
     /// A finger scrolls: where it was, and the part of a row left over.
@@ -250,6 +252,12 @@ impl Front {
             }
             e::MOVE | e::LEAVE => {
                 self.hover = if kind == e::LEAVE || self.inside { None } else { self.spot(x, y) };
+                let text = kind == e::MOVE && (self.inside || ty >= 0);
+                if text != self.over_text {
+                    self.over_text = text;
+                    let shape = if text { bz_abi::cursor::TEXT } else { bz_abi::cursor::ARROW };
+                    wm::win_ctl(bz_abi::win_ctl::CURSOR | (self.window as u64) << 8, shape);
+                }
                 if let Some(from) = self.finger {
                     let rows = (ty - from) / 18;
                     if rows != 0 {
@@ -338,7 +346,7 @@ pub fn open_window() -> u32 {
         return 0;
     }
     let size = wm::client_size(id).unwrap_or((716, 432));
-    let mut f = Front { window: id, tabs: Vec::new(), cur: 0, size, drawn: (0, 0), bar: 0, hover: None, inside: false, finger: None, scroll: 0, pinched: 1000 };
+    let mut f = Front { window: id, tabs: Vec::new(), cur: 0, size, drawn: (0, 0), bar: 0, hover: None, over_text: false, inside: false, finger: None, scroll: 0, pinched: 1000 };
     f.open();
     *FRONT.lock() = Some(f);
     ACTIVE.store(true, Ordering::Relaxed);
@@ -448,7 +456,7 @@ pub fn poll() -> bool {
             After::Pointer(what, button, x, y) => {
                 let Some(t) = current() else { continue };
                 if t.pointer(what, button, x, y, mods) & bz_abi::tty_op::asked::OPEN != 0 {
-                    let _ = crate::app::spawn_with_args("mweb", &crate::clr::quote(&t.link()));
+                    let _ = crate::app::spawn_with_args("peramban", &crate::clr::quote(&t.link()));
                 }
             }
             After::Wheel(n, x, y) => {

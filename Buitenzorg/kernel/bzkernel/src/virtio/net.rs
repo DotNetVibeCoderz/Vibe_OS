@@ -12,7 +12,7 @@ use crate::net::{MacAddr, NetDevice};
 const F_MAC: u64 = 1 << 5;
 const HDR: usize = 12;
 const BUF: usize = 2048;
-const RX_BUFS: usize = 16;
+const RX_BUFS: usize = 128;
 
 pub struct VirtioNet {
     t: Box<dyn Transport>,
@@ -50,7 +50,8 @@ impl VirtioNet {
         }
         let (tx_phys, tx_buf) = crate::memory::alloc_dma_frame().ok_or("virtio-net: out of memory")?;
         let mut n = VirtioNet { t, rx, tx, mac, rx_bufs, slot_of: [0; 256], tx_phys, tx_buf, sent: 0, received: 0 };
-        for i in 0..RX_BUFS {
+        let posted = RX_BUFS.min(n.rx.size() as usize);
+        for i in 0..posted {
             n.post_rx(i)?;
         }
         n.t.notify(0);
@@ -58,7 +59,7 @@ impl VirtioNet {
             "[virtio] net at {}: MAC {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}, {} receive buffers",
             n.t.location(),
             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
-            RX_BUFS
+            posted
         );
         Ok(n)
     }

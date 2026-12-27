@@ -44,7 +44,7 @@ const TILES: [(&str, i32, i32, Live, u32); 14] = [
     ("msetting", 1, 1, Live::App, 0x4B5E52),
     ("mcalc", 1, 1, Live::App, 0x2F5D7A),
     ("mfiles", 1, 1, Live::App, 0x6D7B2E),
-    ("mweb", 1, 1, Live::App, 0x2B6F7A),
+    ("peramban", 1, 1, Live::App, 0x2B6F7A),
     ("@battery", 2, 2, Live::Battery, 0x5A6B2E),
     ("mmusik", 2, 2, Live::App, 0x7A3B5A),
     ("masisten", 4, 2, Live::App, 0x3B4F7A),
@@ -55,7 +55,7 @@ const TILES: [(&str, i32, i32, Live, u32); 14] = [
 ];
 
 /// Saku's Start menu: favourites, then "Program" (every app) and settings.
-const PDA_MENU: [&str; 6] = ["mnotes", "mfiles", "mcalc", "mweb", "mmusik", "mclock"];
+const PDA_MENU: [&str; 6] = ["mnotes", "mfiles", "mcalc", "peramban", "mmusik", "mclock"];
 const PDA_MENU_ROW: i32 = 40;
 
 /// Kartu's grid (apps not in the dock).
@@ -72,7 +72,7 @@ enum TodayRow {
     Shortcuts,
 }
 const TODAY: [TodayRow; 6] = [TodayRow::Date, TodayRow::Notes, TodayRow::Running, TodayRow::Battery, TodayRow::Network, TodayRow::Shortcuts];
-const TODAY_SHORTCUTS: [&str; 4] = ["mnotes", "mweb", "mcalc", "mfiles"];
+const TODAY_SHORTCUTS: [&str; 4] = ["mnotes", "peramban", "mcalc", "mfiles"];
 
 fn rgb(c: u32) -> Color {
     gfx::rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)

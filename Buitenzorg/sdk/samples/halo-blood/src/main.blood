@@ -1,0 +1,134 @@
+/// Halo Blood -- official sample Blood application for Buitenzorg OS.
+/// Demonstrates native windowing (`bz.Window`), 2D drawing, procedural pixel
+/// blitting (`win.pixels`), audio playback (`bz.audio.tone`), and `--selftest`.
+namespace halo_blood
+
+priv const WIN_W: u32 = 440
+priv const WIN_H: u32 = 280
+priv const IMG_W: i32 = 160
+priv const IMG_H: i32 = 72
+
+priv fn hit(x: i32, y: i32, rx: i32, ry: i32, rw: i32, rh: i32) -> bool {
+    x >= rx && x < rx + rw && y >= ry && y < ry + rh
+}
+
+/// Generate a 160x72 botanical emerald-to-gold gradient strip shifted by `phase`.
+priv fn make_banner(phase: u32) -> Vec<u32> {
+    let total = (IMG_W * IMG_H).to_u64()
+    let px: Vec<u32> = Vec.with_capacity(total)
+    for y in 0..IMG_H {
+        for x in 0..IMG_W {
+            let r: u32 = ((x.to_u32() + phase * 11) % 160) + 20
+            let g: u32 = 90 + (y.to_u32() * 140) / IMG_H.to_u32()
+            let b: u32 = 64 + ((IMG_W - 1 - x).to_u32() * 80) / IMG_W.to_u32()
+            let rgb: u32 = (r << 16) | (g << 8) | b
+            px.push(rgb)
+        }
+    }
+    px
+}
+
+priv fn run_selftest() -> u8 needs { bz.Sys } {
+    let ok1 = bz.syscall(bz.nr.ABI_VERSION, 0, 0, 0) == 1
+    let ok2 = bz.cpu_count() >= 1
+    let banner = make_banner(3)
+    let ok3 = banner.len() == (IMG_W * IMG_H).to_u64() && banner[0] != 0
+    let t0 = bz.nanos()
+    bz.sleep_ms(5)
+    let ok4 = bz.nanos() > t0
+    let passed: u64 = (if ok1 { 1 } else { 0 }) + (if ok2 { 1 } else { 0 })
+        + (if ok3 { 1 } else { 0 }) + (if ok4 { 1 } else { 0 })
+    let failed: u64 = 4 - passed
+    bz.println("Halo Blood: 4 checks, $failed failed")
+    if failed == 0 { 0 } else { 1 }
+}
+
+pub fn main() -> u8 {
+    provide { bz.Sys } {
+        let argv = bz.args()
+        if argv.len() > 0 && argv[0] == "--selftest" {
+            return run_selftest()
+        }
+        let .Some(win) = bz.Window.open("Halo Blood", WIN_W, WIN_H) else {
+            return run_selftest()
+        }
+        let count: u64 = 0
+        let mx: i32 = -1
+        let my: i32 = -1
+        let held_inc = false
+        let held_tone = false
+        let changed = true
+        while !win.is_closed() {
+            while win.next() is .Some(event) {
+                changed = true
+                match event {
+                    .Move { x, y } => {
+                        mx = x
+                        my = y
+                    },
+                    .Leave => {
+                        mx = -1
+                        my = -1
+                    },
+                    .Down { x, y } => {
+                        mx = x
+                        my = y
+                        held_inc = hit(x, y, 24, 210, 150, 44)
+                        held_tone = hit(x, y, 190, 210, 150, 44)
+                    },
+                    .Up { x, y } => {
+                        mx = x
+                        my = y
+                        if held_inc && hit(x, y, 24, 210, 150, 44) {
+                            count += 1
+                        }
+                        if held_tone && hit(x, y, 190, 210, 150, 44) {
+                            let freq: u64 = 440 + (count % 8) * 55
+                            let _ = bz.audio.tone(freq, 120)
+                        }
+                        held_inc = false
+                        held_tone = false
+                    },
+                    .Key { code } => {
+                        if code == bz.key.ESC { return 0 }
+                    },
+                    .Close => return 0,
+                    .Wheel { .. } | .Resize { .. } => {},
+                }
+            }
+            if changed {
+                win.clear(0x101C16)
+                win.text(24, 20, "Halo Blood", 0xE6F0E8, .Heading)
+                win.text(24, 56, "Aplikasi native Blood untuk Buitenzorg OS", 0x9DB5A5, .Body)
+                let banner = make_banner(count.to_u32())
+                win.pixels(24, 88, IMG_W, IMG_H, banner.view_of())
+                win.text(204, 102, "Klik:", 0x9DB5A5, .Body)
+                win.text(204, 128, "$count", 0x7CC4A4, .Heading)
+
+                let c1: u32 = if held_inc {
+                    0x4E9A7B
+                } else if hit(mx, my, 24, 210, 150, 44) {
+                    0x8FD3B5
+                } else {
+                    0x7CC4A4
+                }
+                win.rect(24, 210, 150, 44, c1, 10)
+                win.text(62, 224, "Tambah +1", 0x10201A, .Strong)
+
+                let c2: u32 = if held_tone {
+                    0xB88B38
+                } else if hit(mx, my, 190, 210, 150, 44) {
+                    0xF0C96E
+                } else {
+                    0xD9AE52
+                }
+                win.rect(190, 210, 150, 44, c2, 10)
+                win.text(230, 224, "Bunyi Nada", 0x1A1508, .Strong)
+                win.present()
+                changed = false
+            }
+            bz.sleep_ms(16)
+        }
+        0
+    }
+}

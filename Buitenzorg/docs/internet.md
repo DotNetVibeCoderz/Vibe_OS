@@ -8,20 +8,14 @@ get the same pieces through `Buitenzorg.Net`.
 
 ## Peramban
 
-`run mweb [address]`, the **Peramban** icon on the desktop, or **Start >
-Kantor > Peramban**. Type an address and press Enter (`example.com` alone
-means `http://example.com`); `<` `>` go back and forward, **Muat ulang** (F5)
-reloads, **Beranda** opens the start page with a few sites to try, Ctrl+L
-jumps to the address bar. Scroll with the wheel, PageUp / PageDown, the arrow
-keys or Space. Links are underlined; hovering one shows its address in the
-status line. Pictures in pages (PNG, JPEG, GIF, BMP) load after the text.
-Local files open too: `/disk/KEBUN.JPG`, or an `.HTM` page on `/disk`.
+`run peramban [address]`, the **Peramban** icon on the desktop, or **Start >
+Kantor > Peramban**: tabs, bookmarks, downloads, JavaScript, modern CSS. It has
+a [guide of its own](browser.md).
 
-The browser shows a page's **structure**: headings, paragraphs, lists,
-links, images, preformatted text, quotes, rules, and tables one row per line.
-There is **no CSS and no JavaScript**, so modern sites that build their
-content with scripts show little; text-oriented sites (`text.npr.org`,
-`lite.duckduckgo.com`, Wikipedia's mobile pages, documentation) read well.
+`run mweb` starts the small managed browser that came before it: one C#
+program with a subset of CSS and JavaScript, there for images built without
+Peramban and as an example of `Buitenzorg.Net`. The sections on forms, web
+storage and CSS below describe `mweb`.
 
 ## Unduhan (downloads)
 
@@ -134,7 +128,7 @@ new bytes.
 `TlsConnection.AddRoot(der)` trusts one more root certificate (for a server
 with a private CA). Calls block the calling thread while they wait -- a UI
 program fetches on a background `Thread` and hands the result to the UI with
-`Dispatcher.Post`, as Peramban does. Off the device (`dotnet X.dll`) the same
+`Dispatcher.Post`, as `mweb` does. Off the device (`dotnet X.dll`) the same
 classes run on .NET's sockets, so self-tests work on a PC.
 
 **WebSocket** (RFC 6455, `Buitenzorg.Net.WebSocket`):
@@ -151,7 +145,7 @@ Pings from the server are answered inside `Receive`, fragmented messages are
 put back together, and frames of any length (7-, 16- and 64-bit) work. A
 server program answers an upgrade with `WebSocket.Accept(connection,
 requestHead)` after reading the HTTP head from a `TcpServer` connection --
-Peramban's self-test runs an echo server that way.
+The self-test of `mweb` runs an echo server that way.
 
 Syscalls: **`TCP_OP` (64)** -- connect, send, receive, state, close, listen,
 accept; handles belong to the process and close when it ends -- and
@@ -172,7 +166,7 @@ accept; handles belong to the process and close when it ends -- and
   kernel's `RANDOM` syscall. TLS 1.3 and 1.2.
 - **HTTP/1.1** (`Buitenzorg.App/Net.cs`): one request per connection,
   redirects (up to 5), chunked and length-delimited bodies, 8 MB at most.
-- The browser (`userland/clr-apps/MWeb`): the page engine -- a tolerant
+- `mweb` (`userland/clr-apps/MWeb`): the page engine -- a tolerant
   HTML tokenizer and a flow layout for the system's three fonts -- runs in
   the host (`userland/clrhost/src/htmlpage.rs`) on the device and in C#
   (`Html.cs`, the same rules) off it: RustCLR keeps strings as UTF-8, so
@@ -183,11 +177,11 @@ accept; handles belong to the process and close when it ends -- and
   248 KB in 0.75 s, parse 78 ms, layout 173 ms.
 
 Boot check: `MILESTONE: DNS OK` (query building, a CNAME + A answer,
-NXDOMAIN); the managed suite's **Peramban** self-test serves pages from a
+NXDOMAIN); the managed suite's `mweb` self-test serves pages from a
 thread of its own over TCP on the machine's address and browses them
 (redirect, chunked body, image, link click, back).
 
-## Forms and cookies
+## `mweb`: forms and cookies
 
 HTML forms submit: a submit button (`<input type=submit|image>`, `<button>`)
 or Enter in a field sends the form. GET puts the fields in the address
@@ -202,7 +196,7 @@ No file uploads (`multipart/form-data`).
 
 Cookies (`Buitenzorg.Net.CookieJar`, RFC 6265 subset): `Set-Cookie` is stored
 per host (host-only, or `Domain=` when it covers the host), matched by path,
-expires by `Max-Age` / `Expires`, `Secure` ones go only over HTTPS. Peramban
+expires by `Max-Age` / `Expires`, `Secure` ones go only over HTTPS. `mweb`
 keeps one jar for pages, pictures and downloads and saves the persistent
 cookies in `/disk/APPDATA/MWEB/KUKI.TXT`; session cookies end with the app.
 Programs set `HttpClient.Cookies = new CookieJar()` (or `CookieJar.Shared`).
@@ -240,7 +234,7 @@ firewall on                       # off by default
 firewall default in deny          # what happens when no rule matches
 firewall allow in tcp 22          # SSH from anywhere
 firewall deny out tcp 25          # no outgoing mail
-firewall deny out app mweb        # Peramban may not connect anywhere
+firewall deny out app peramban    # Peramban may not connect anywhere
 firewall allow in udp 7070 from 192.168.1.0/24
 firewall                          # rules + drop counters
 firewall check out tcp 80 1.2.3.4 # what would happen
@@ -252,12 +246,12 @@ Loopback and the machine's own address are never filtered. IPv6 traffic
 matches rules that name no address. The per-app permission `network`
 (`bz perm`) still decides whether a program may use the network at all.
 
-## Web storage
+## `mweb`: web storage
 
-Peramban keeps `localStorage` per site (`scheme://host:port`; pages from
+`mweb` keeps `localStorage` per site (`scheme://host:port`; pages from
 `/disk` share the site "file") in `/disk/APPDATA/MWEB/STORE`, up to 512 KiB a
 site, so it survives closing the browser and restarting. `sessionStorage`
-lasts while the page is open. `bz new notes-web` is a template that uses it.
+lasts while the page is open.
 
 ## HTTPS package repositories
 
@@ -268,19 +262,18 @@ before.
 
 ## Limits
 
-- No SVG images (logos on many sites show as a gray box).
-- CSS and JavaScript are subsets (see below); no HTTP cache.
-- No HTTP/2, no compressed bodies (the browser asks for
-  `identity`), no proxy.
-- TCP has no window scaling or SACK -- fine for pages, slow for large files.
-- One connection per request (no keep-alive).
+- `Buitenzorg.Net.HttpClient`: no HTTP/2, no compressed bodies (it asks for
+  `identity`), no proxy, one connection per request (no keep-alive).
+- TCP has window scaling and puts segments that arrive early in order, but no
+  SACK.
+- `mweb`: no SVG images, subsets of CSS and JavaScript, no HTTP cache.
 - WebSocket: no extensions (no `permessage-deflate`), no subprotocol choice;
   `Receive` blocks (use a background thread).
 
 
-## CSS in Peramban
+## `mweb`: CSS
 
-Peramban applies a subset of CSS: `<style>` blocks, up to four `<link rel="stylesheet">` files (fetched
+`mweb` applies a subset of CSS: `<style>` blocks, up to four `<link rel="stylesheet">` files (fetched
 before the page is laid out) and `style="..."` attributes. Selectors: `*`, `tag`, `.class`, `#id`,
 compounds such as `p.note`, and descendant / child combinators; rules with pseudo-classes (`:hover`),
 attribute selectors or sibling combinators are ignored. Properties: `color`, `background(-color)`,

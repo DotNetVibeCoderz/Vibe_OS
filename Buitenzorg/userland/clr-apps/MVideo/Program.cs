@@ -1,11 +1,9 @@
-// Video -- plays AVI files with Motion-JPEG pictures and PCM sound (frames
-// JPEG-decoded and scaled by the host through Buitenzorg.Media.Picture), and
-// Matroska / WebM and MP4 / QuickTime files through Buitenzorg.Media.Movie
-// (VP8 or Motion JPEG pictures; Opus, Vorbis, MP3 or PCM sound, all decoded by
-// the host). Sound goes to this program's mixer stream (AUDIO_WRITE) and the
-// picture follows the sound's position (A/V sync). Original clips on every
-// image: /disk/FAJAR.AVI (synthesized at build time), /disk/EMBUN.WEB (VP9 + Opus), /disk/KEBUN.WEB (VP8 +
-// Opus) and /disk/SENJA.MP4 (Motion JPEG + MP3).
+// Video -- VLC-inspired cinema media player: plays AVI (MJPEG + PCM) and
+// Matroska / WebM / MP4 / MOV (VP8 / VP9 / MJPEG + Opus / Vorbis / MP3 / PCM)
+// with collapsible playlist drawer, playback speed (0.5x..2.0x), aspect ratio
+// modes (Pas / 16:9 / 4:3 / Isi), frame-step, SRT/VTT subtitle toggle,
+// volume slider + mute, media info HUD, fullscreen (F / F11), and translucent
+// OSD notifications. Buitenzorg.UI + Buitenzorg.Media.
 
 using Buitenzorg.App;
 using Buitenzorg.Media;
@@ -15,21 +13,20 @@ using Window = Buitenzorg.UI.Window;
 
 namespace MVideo;
 
-/// <summary>The parts of an AVI file a player needs.</summary>
+public enum AspectMode { Fit, W16x9, W4x3, Fill }
+
 public sealed class Avi
 {
     public int Width, Height, MicrosPerFrame;
     public string Title = "";
     public byte[] Data = Array.Empty<byte>();
-    public readonly List<(int Offset, int Size)> Frames = new List<(int, int)>();
-    public readonly List<(int Offset, int Size)> Sound = new List<(int, int)>();
+    public readonly List<(int Offset, int Size)> Frames = new();
+    public readonly List<(int Offset, int Size)> Sound = new();
     public int AudioRate, AudioChannels, AudioBits;
     public string Error = "";
-    /// <summary>A Matroska / WebM / MP4 file: the host decodes its frames.</summary>
     public Movie? Native;
     public string Codecs = "";
 
-    /// <summary>A host-read movie as a clip: the sound decoded whole, in quarter-second chunks.</summary>
     public static Avi FromMovie(Movie m)
     {
         var a = new Avi { Native = m, Width = m.Width, Height = m.Height, Title = m.Title };
@@ -66,7 +63,6 @@ public sealed class Avi
         return a;
     }
 
-    /// <summary>Chunks and LISTs from p to end; `stream` = the stream type of the last strh.</summary>
     void Walk(int p, int end, string stream)
     {
         var d = Data;
@@ -86,9 +82,7 @@ public sealed class Avi
                 Height = U32(d, p + 8 + 36);
             }
             else if (Is(d, p, "strh") && size >= 8)
-            {
                 _lastType = Is(d, p + 8, "vids") ? "v" : Is(d, p + 8, "auds") ? "a" : "";
-            }
             else if (Is(d, p, "strf") && _lastType == "a" && size >= 16)
             {
                 if (U16(d, p + 8) == 1) { AudioChannels = U16(d, p + 10); AudioRate = U32(d, p + 12); AudioBits = U16(d, p + 22); }
@@ -116,48 +110,60 @@ public sealed class Avi
     }
 }
 
-/// <summary>The picture: the current frame scaled into the control.</summary>
 public sealed class VideoView : Control
 {
     int[] _px = Array.Empty<int>();
     int _w, _h;
     public int Shown = -1;
     public string Message = "";
-    /// <summary>The subtitle on screen now (null = none).</summary>
+    public string OsdText = "";
+    public long OsdUntil;
+    public string InfoOverlay = "";
+    public bool ShowInfo;
+    public bool SubtitlesEnabled = true;
+    public AspectMode Aspect = AspectMode.Fit;
     public Cue? Caption;
+    public event Action? Tapped;
 
     protected override Size MeasureOverride(Size a) => new Size(Math.Max(160, a.Width), Math.Max(90, a.Height));
 
-    /// <summary>Decode frame `i` of `avi` into the view's buffer (the host decodes and scales).</summary>
+    (int W, int H) TargetSize(int srcW, int srcH)
+    {
+        int bw = Math.Max(16, Bounds.Width), bh = Math.Max(16, Bounds.Height);
+        double wantRatio = Aspect switch
+        {
+            AspectMode.W16x9 => 16.0 / 9.0,
+            AspectMode.W4x3 => 4.0 / 3.0,
+            AspectMode.Fill => (double)bw / bh,
+            _ => (double)Math.Max(1, srcW) / Math.Max(1, srcH),
+        };
+        int dw = bw, dh = (int)Math.Round(bw / wantRatio);
+        if (dh > bh) { dh = bh; dw = (int)Math.Round(bh * wantRatio); }
+        return (Math.Clamp(dw, 1, bw), Math.Clamp(dh, 1, bh));
+    }
+
     public bool Show(Avi avi, int i)
     {
         if (i == Shown || i < 0 || i >= avi.Frames.Count) return false;
+        var (nw, nh) = TargetSize(avi.Width, avi.Height);
         if (avi.Native != null)
         {
-            var bn = Bounds;
-            double sc = Math.Min((double)Math.Max(16, bn.Width) / Math.Max(1, avi.Width), (double)Math.Max(16, bn.Height) / Math.Max(1, avi.Height));
-            int nw = Math.Max(1, (int)(avi.Width * sc)), nh = Math.Max(1, (int)(avi.Height * sc));
             if (_px.Length != nw * nh) _px = new int[nw * nh];
             if (!avi.Native.Frame(i, _px, nw, nh)) { Message = "bingkai " + i + " tidak terbaca"; return false; }
-            _w = nw;
-            _h = nh;
-            Shown = i;
+            _w = nw; _h = nh; Shown = i;
             InvalidateVisual();
             return true;
         }
         var pic = Picture.FromBytes(avi.Frame(i));
         if (pic == null) { Message = "bingkai " + i + " tidak terbaca"; return false; }
-        var b = Bounds;
-        var (w, h) = pic.FitSize(Math.Max(16, b.Width), Math.Max(16, b.Height), allowUp: true);
-        if (_px.Length != w * h) _px = new int[w * h];
-        _w = w; _h = h;
-        pic.Render(0, _px, w, h, 0, 0, pic.Width, pic.Height);
+        if (_px.Length != nw * nh) _px = new int[nw * nh];
+        _w = nw; _h = nh;
+        pic.Render(0, _px, nw, nh, 0, 0, pic.Width, pic.Height);
         Shown = i;
         InvalidateVisual();
         return true;
     }
 
-    /// <summary>A sum of the shown picture (tests: frames differ).</summary>
     public int Checksum
     {
         get
@@ -168,13 +174,31 @@ public sealed class VideoView : Control
         }
     }
 
+    protected override void OnPointerPressed(PointerEventArgs e) { Tapped?.Invoke(); e.Handled = true; }
+
     public override void Render(DrawingContext dc)
     {
         var b = Bounds;
-        dc.FillRect(b, 0x0B140F);
-        if (_w > 0 && _w <= b.Width && _h <= b.Height) dc.Blit(b.X + (b.Width - _w) / 2, b.Y + (b.Height - _h) / 2, _w, _h, _px);
-        if (Message.Length > 0) dc.Text(b.X + 12, b.Y + 12, Message, 0xE0E0E0);
-        if (Caption != null)
+        dc.FillRect(b, 0x080F0C);
+        if (_w > 0 && _w <= b.Width && _h <= b.Height)
+            dc.Blit(b.X + (b.Width - _w) / 2, b.Y + (b.Height - _h) / 2, _w, _h, _px);
+        if (Message.Length > 0) dc.Text(b.X + 14, b.Y + 14, Message, 0xE0E0E0);
+
+        if (ShowInfo && InfoOverlay.Length > 0)
+        {
+            int iw = Math.Min(b.Width - 24, Fonts.Measure(InfoOverlay, 0) + 20);
+            dc.BlendRoundRect(new Rect(b.X + 12, b.Y + 12, iw, 28), 6, 0x07110D, 210);
+            dc.Text(b.X + 22, b.Y + 19, InfoOverlay, 0x9BD8BC);
+        }
+        if (OsdText.Length > 0 && Environment.TickCount64 < OsdUntil)
+        {
+            int ow = Math.Min(b.Width - 32, Fonts.Measure(OsdText, 1) + 24);
+            int ox = b.Right - ow - 14, oy = b.Y + 14;
+            dc.BlendRoundRect(new Rect(ox, oy, ow, 30), 8, 0x07110D, 215);
+            dc.StrokeRoundRect(new Rect(ox, oy, ow, 30), 8, 0xF2C25B);
+            dc.Text(ox + 12, oy + 7, OsdText, 0xF3EBD6, 1);
+        }
+        if (SubtitlesEnabled && Caption != null)
         {
             int lh = Fonts.LineHeight(1) + 2;
             int n = Caption.Lines.Count;
@@ -184,7 +208,7 @@ public sealed class VideoView : Control
                 string t = Caption.Lines[i];
                 int w = Math.Min(b.Width - 16, Fonts.Measure(t, 1));
                 int x = b.X + (b.Width - w) / 2;
-                dc.FillRoundRect(new Rect(x - 8, y + i * lh - 2, w + 16, lh), 4, 0x101814);
+                dc.BlendRoundRect(new Rect(x - 10, y + i * lh - 2, w + 20, lh + 2), 5, 0x09120E, 215);
                 dc.Text(x, y + i * lh, t, 0xFFF6D8, 1);
             }
         }
@@ -194,55 +218,196 @@ public sealed class VideoView : Control
 public sealed class VideoApp
 {
     public Window W { get; }
-    public readonly VideoView View = new VideoView();
-    public readonly List<string> Paths = new List<string>();
-    public readonly List<string> Names = new List<string>();
+    public readonly VideoView View = new();
+    public readonly List<string> Paths = new();
+    public readonly List<string> Names = new();
     public Avi? Clip { get; private set; }
-    /// <summary>Subtitles of the open clip (a .SRT or .VTT file with the same name), or null.</summary>
     public Subtitles? Subs { get; private set; }
-    readonly ProgressBar _bar = new ProgressBar { Maximum = 1000, Height = 10 };
-    readonly TextBlock _time = new TextBlock("0:00 / 0:00");
-    readonly TextBlock _playText = new TextBlock("Putar");
-    readonly DispatcherTimer _timer = new DispatcherTimer(40);
+    readonly ProgressBar _bar = new() { Maximum = 1000, Height = 10 };
+    readonly TextBlock _time = new("0:00 / 0:00");
+    readonly TextBlock _playText = new("▶ Putar");
+    readonly DispatcherTimer _timer = new(40);
     readonly ListBox _list;
+    readonly DockPanel _playlistPane;
+    readonly Button _speedBtn, _aspectBtn, _subBtn, _muteBtn, _loopBtn;
+    readonly Slider _volume = new() { Minimum = 0, Maximum = 100, Value = 100, Width = 96 };
+
+    static readonly double[] Speeds = { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 };
+    int _speedIdx = 2;
+    public double Speed => Speeds[_speedIdx];
+    public bool Muted { get; private set; }
+    public bool Loop { get; private set; }
+    public bool Fullscreen { get; private set; }
+    public int CurrentIndex { get; private set; } = -1;
     public bool Playing { get; private set; }
-    int _soundChunk;          // next sound chunk to queue
-    long _soundBytes;         // bytes handed to the mixer
-    double _base;             // seconds played before the last (re)start
+
+    int _soundChunk;
+    long _soundBytes;
+    double _base;
     long _startMs;
-    bool _clock;              // no streaming sound: the clock sets the position
+    bool _clock;
     public int FramesShown;
 
     public VideoApp(bool headless)
     {
-        W = new Window("Video", 760, 520, headless);
+        W = new Window("Video", 920, 600, headless);
         Scan();
-        _list = new ListBox { ItemsSource = Names, Width = 150 };
-        _list.SelectionChanged += l => { if (l.SelectedIndex >= 0) Open(l.SelectedIndex); };
-        var play = new Button(_playText, _ => Toggle()).WithClass("accent");
-        var restart = new Button("Dari awal", _ => { Seek(0); if (!Playing) Toggle(); }).WithClass("subtle");
+        _list = new ListBox { ItemsSource = Names, Width = 186 };
+        _list.SelectionChanged += l => { if (l.SelectedIndex >= 0 && l.SelectedIndex != CurrentIndex) Open(l.SelectedIndex); };
+        View.Tapped += Toggle;
+
+        var play = new Button(_playText, _ => Toggle()) { MinWidth = 84 }.WithClass("accent");
+        var prevBtn = new Button("|◀", _ => StepTrack(-1)) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Video sebelumnya");
+        var back5 = new Button("-5d", _ => SeekRelative(-5)) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Mundur 5 detik");
+        var stopBtn = new Button("■", _ => { Seek(0); Stop(); Refresh(); }) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Henti");
+        var fwd5 = new Button("+5d", _ => SeekRelative(5)) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Maju 5 detik");
+        var nextBtn = new Button("▶|", _ => StepTrack(1)) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Video berikutnya");
+        var frameBtn = new Button(">|", _ => StepFrame()) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Bingkai berikutnya (.)");
+
+        _speedBtn = new Button("1.0x", _ => CycleSpeed(1)) { Name = "speedBtn", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Kecepatan putar ([ / ])");
+        _aspectBtn = new Button("Pas", _ => CycleAspect()) { Name = "aspectBtn", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Rasio aspek (A)");
+        _subBtn = new Button("CC", _ => ToggleSubtitles()) { Name = "subBtn", Padding = new Thickness(7, 5) }.WithClass("accent").WithTip("Takarir (V)");
+        _loopBtn = new Button("Ulang", _ => ToggleLoop()) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Ulangi video");
+        _muteBtn = new Button("🔊", _ => ToggleMute()) { Name = "muteBtn", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Bisukan (M)");
+        var listToggle = new Button("Daftar", _ => TogglePlaylist()) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Panel daftar putar (L)");
+        var fsBtn = new Button("Penuh", _ => ToggleFullscreen()) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Layar penuh (F / F11)");
+
+        _volume.ValueChanged += s => { if (!Muted) Audio.AppVolume(0, (int)s.Value); ShowOsd($"Volume {(int)s.Value}%"); };
         _bar.PointerPressed += (_, e) => { var b = _bar.Bounds; if (b.Width > 0 && Clip != null) Seek(Clip.Seconds * (e.X - b.X) / b.Width); };
-        var controls = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        buttons.Children.Add(play);
-        buttons.Children.Add(restart);
-        controls.Children.Add(buttons.DockTo(Dock.Left));
-        _time.Margin = new Thickness(12, 4, 0, 0);
-        controls.Children.Add(_time);
+
+        var transport = new WrapPanel { ItemSpacing = 5, LineSpacing = 5, Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var ctrl in new Control[] { prevBtn, back5, play, stopBtn, fwd5, nextBtn, frameBtn, _speedBtn, _aspectBtn, _subBtn, _loopBtn, _muteBtn, _volume, listToggle, fsBtn })
+            transport.Children.Add(ctrl);
+
+        var bottomDeck = new StackPanel { Spacing = 4, Margin = new Thickness(0, 8, 0, 0) };
+        bottomDeck.Children.Add(_bar);
+        bottomDeck.Children.Add(_time.WithClass("muted"));
+        bottomDeck.Children.Add(transport);
+
+        _playlistPane = new DockPanel { Width = 194, Margin = new Thickness(0, 0, 10, 0) };
+        _playlistPane.Children.Add(new TextBlock("DAFTAR PUTAR").WithClass("eyebrow").DockTo(Dock.Top));
+        _playlistPane.Children.Add(_list);
+
         var main = new DockPanel();
-        main.Children.Add(controls.DockTo(Dock.Bottom));
-        main.Children.Add(_bar.DockTo(Dock.Bottom));
+        main.Children.Add(bottomDeck.DockTo(Dock.Bottom));
         main.Children.Add(View);
+
         var root = new DockPanel { Margin = new Thickness(12) };
-        root.Children.Add(_list.DockTo(Dock.Left));
-        main.Margin = new Thickness(10, 0, 0, 0);
+        root.Children.Add(_playlistPane.DockTo(Dock.Left));
         root.Children.Add(main);
         W.Content = root;
-        W.UnhandledKey += e => { if (e.Key == ' ') { Toggle(); e.Handled = true; } };
+
+        W.UnhandledKey += e =>
+        {
+            switch (e.Key)
+            {
+                case ' ': Toggle(); break;
+                case Keys.Left: SeekRelative(-5); break;
+                case Keys.Right: SeekRelative(5); break;
+                case Keys.Up: _volume.Value = Math.Min(100, _volume.Value + 10); break;
+                case Keys.Down: _volume.Value = Math.Max(0, _volume.Value - 10); break;
+                case 'm': case 'M': ToggleMute(); break;
+                case '[': CycleSpeed(-1); break;
+                case ']': CycleSpeed(1); break;
+                case 'a': case 'A': CycleAspect(); break;
+                case 'v': case 'V': ToggleSubtitles(); break;
+                case 'l': case 'L': TogglePlaylist(); break;
+                case 'i': case 'I': View.ShowInfo = !View.ShowInfo; View.InvalidateVisual(); break;
+                case 'f': case 'F': case Keys.F11: ToggleFullscreen(); break;
+                case '.': StepFrame(); break;
+                default: return;
+            }
+            e.Handled = true;
+        };
+
         _timer.Tick += Tick;
         Application.Current?.Apply(W);
         W.UpdateLayout();
         if (Paths.Count > 0) _list.SelectedIndex = 0; else View.Message = "Tidak ada berkas video (.AVI, .MP4, .WEBM, .MKV, .MOV) di /disk";
+    }
+
+    void ShowOsd(string text)
+    {
+        View.OsdText = text;
+        View.OsdUntil = Environment.TickCount64 + 1600;
+        View.InvalidateVisual();
+    }
+
+    public void TogglePlaylist() { _playlistPane.IsVisible = !_playlistPane.IsVisible; W.UpdateLayout(); if (Clip != null) { View.Shown = -1; View.Show(Clip, Math.Min(Clip.Frames.Count - 1, (int)(Position * Clip.Fps))); } }
+
+    public void ToggleFullscreen()
+    {
+        Fullscreen = !Fullscreen;
+        W.SetFullscreen(Fullscreen);
+        ShowOsd(Fullscreen ? "Layar penuh" : "Jendela normal");
+    }
+
+    public void CycleSpeed(int dir)
+    {
+        bool was = Playing;
+        double pos = Position;
+        _speedIdx = (_speedIdx + dir + Speeds.Length) % Speeds.Length;
+        _speedBtn.Content = Speed.ToString("0.##") + "x";
+        if (was) { _base = pos; _startMs = Environment.TickCount64; _clock = Math.Abs(Speed - 1.0) > 0.01 || Clip == null || !Clip.HasSound || !Audio.CanStream; }
+        ShowOsd("Kecepatan " + Speed.ToString("0.##") + "x");
+    }
+
+    public void CycleAspect()
+    {
+        View.Aspect = (AspectMode)(((int)View.Aspect + 1) % 4);
+        string lbl = View.Aspect switch { AspectMode.W16x9 => "16:9", AspectMode.W4x3 => "4:3", AspectMode.Fill => "Isi", _ => "Pas" };
+        _aspectBtn.Content = lbl;
+        if (Clip != null) { int cur = Math.Max(0, View.Shown); View.Shown = -1; View.Show(Clip, cur); }
+        ShowOsd("Rasio " + lbl);
+    }
+
+    public void ToggleSubtitles()
+    {
+        View.SubtitlesEnabled = !View.SubtitlesEnabled;
+        if (View.SubtitlesEnabled) { _subBtn.Classes.Add("accent"); _subBtn.Classes.Remove("subtle"); }
+        else { _subBtn.Classes.Remove("accent"); _subBtn.Classes.Add("subtle"); }
+        ShowOsd(View.SubtitlesEnabled ? "Takarir aktif" : "Takarir mati");
+    }
+
+    public void ToggleLoop()
+    {
+        Loop = !Loop;
+        if (Loop) { _loopBtn.Classes.Add("accent"); _loopBtn.Classes.Remove("subtle"); }
+        else { _loopBtn.Classes.Remove("accent"); _loopBtn.Classes.Add("subtle"); }
+        ShowOsd(Loop ? "Ulangi aktif" : "Ulangi mati");
+    }
+
+    public void ToggleMute()
+    {
+        Muted = !Muted;
+        Audio.AppVolume(0, Muted ? 0 : (int)_volume.Value);
+        _muteBtn.Content = Muted ? "🔇" : "🔊";
+        ShowOsd(Muted ? "Dibisukan" : $"Volume {(int)_volume.Value}%");
+    }
+
+    public void SeekRelative(double delta)
+    {
+        if (Clip == null) return;
+        Seek(Position + delta);
+        ShowOsd((delta >= 0 ? "+" : "") + (int)delta + " dtk  (" + Clock(Position) + ")");
+    }
+
+    public void StepFrame()
+    {
+        if (Clip == null) return;
+        if (Playing) Toggle();
+        int next = Math.Min(Clip.Frames.Count - 1, Math.Max(0, View.Shown) + 1);
+        _base = next / Math.Max(0.001, Clip.Fps);
+        View.Show(Clip, next);
+        Refresh();
+        ShowOsd($"Bingkai {next + 1}/{Clip.Frames.Count}");
+    }
+
+    public void StepTrack(int delta)
+    {
+        if (Paths.Count == 0) return;
+        int next = ((CurrentIndex < 0 ? 0 : CurrentIndex) + delta + Paths.Count) % Paths.Count;
+        _list.SelectedIndex = next;
     }
 
     public void Scan()
@@ -258,7 +423,6 @@ public sealed class VideoApp
         }
     }
 
-    /// <summary>Selects and opens the clip at <paramref name="path"/> (any case), optionally playing it.</summary>
     public bool OpenPath(string path, bool play)
     {
         int k = -1;
@@ -272,6 +436,8 @@ public sealed class VideoApp
 
     public bool Open(int i)
     {
+        if (i < 0 || i >= Paths.Count) return false;
+        CurrentIndex = i;
         Subs = LoadSubtitles(Paths[i]);
         var b = Files.ReadAllBytes(Paths[i]);
         if (b == null) return Load(new Avi { Error = "berkas tidak terbaca" });
@@ -284,7 +450,6 @@ public sealed class VideoApp
         return Load(Avi.Parse(b));
     }
 
-    /// <summary>NAME.SRT or NAME.VTT next to the video.</summary>
     public static Subtitles? LoadSubtitles(string videoPath)
     {
         int dot = videoPath.LastIndexOf('.');
@@ -311,19 +476,19 @@ public sealed class VideoApp
         if (avi.Error.Length > 0) { View.Message = avi.Error; return false; }
         View.Message = "";
         View.Shown = -1;
+        View.InfoOverlay = $"{(avi.Title.Length > 0 ? avi.Title + " · " : "")}{avi.Width}×{avi.Height} @ {avi.Fps:0.#} fps{(avi.Codecs.Length > 0 ? " · " + avi.Codecs : "")}";
         View.Show(avi, 0);
         Refresh();
         return true;
     }
 
-    /// <summary>Seconds into the clip: the sound actually played, else the clock.</summary>
     public double Position
     {
         get
         {
             if (Clip == null) return 0;
             if (!Playing) return _base;
-            if (_clock) return Math.Min(Clip.Seconds, _base + (Environment.TickCount64 - _startMs) / 1000.0);
+            if (_clock) return Math.Min(Clip.Seconds, _base + (Environment.TickCount64 - _startMs) / 1000.0 * Speed);
             int bytesPerSec = Clip.AudioRate * Clip.AudioChannels * Clip.AudioBits / 8;
             double queued = Audio.QueuedMs / 1000.0;
             return Math.Max(0, Math.Min(Clip.Seconds, _base + _soundBytes / (double)Math.Max(1, bytesPerSec) - queued));
@@ -336,7 +501,7 @@ public sealed class VideoApp
         if (Playing) { _base = Position; Playing = false; _timer.Stop(); Session.KeepAwake(false); Refresh(); return; }
         if (_base >= Clip.Seconds - 0.05) Seek(0);
         Playing = true;
-        _clock = !Clip.HasSound || !Audio.CanStream;
+        _clock = Math.Abs(Speed - 1.0) > 0.01 || !Clip.HasSound || !Audio.CanStream;
         _startMs = Environment.TickCount64;
         _soundBytes = 0;
         _soundChunk = ChunkAt(_base);
@@ -360,13 +525,11 @@ public sealed class VideoApp
     int ChunkAt(double seconds)
     {
         if (Clip == null || !Clip.HasSound) return 0;
-        // chunks are equal-sized in practice: walk until the byte position is reached
         long want = (long)(seconds * Clip.AudioRate) * Clip.AudioChannels * Clip.AudioBits / 8, at = 0;
         for (int i = 0; i < Clip.Sound.Count; i++) { if (at + Clip.Sound[i].Size > want) return i; at += Clip.Sound[i].Size; }
         return Clip.Sound.Count;
     }
 
-    /// <summary>Every 40 ms: keep ~0.5 s of sound queued, show the frame for the position.</summary>
     public void Tick()
     {
         if (Clip == null || !Playing) return;
@@ -380,7 +543,7 @@ public sealed class VideoApp
                 int took = Audio.Write(Clip.Data, o, n, fmt);
                 if (took <= 0) break;
                 _soundBytes += took;
-                if (took < n) break; // the rest next time (rare: chunks are small)
+                if (took < n) break;
                 _soundChunk++;
             }
         }
@@ -388,7 +551,11 @@ public sealed class VideoApp
         int frame = Math.Min(Clip.Frames.Count - 1, (int)(pos * Clip.Fps));
         if (View.Show(Clip, frame)) FramesShown++;
         bool ended = _clock ? pos >= Clip.Seconds - 0.001 : (_soundChunk >= Clip.Sound.Count && Audio.QueuedMs == 0);
-        if (ended) { _base = Clip.Seconds; Playing = false; _timer.Stop(); Session.KeepAwake(false); }
+        if (ended)
+        {
+            if (Loop) { Seek(0); Toggle(); return; }
+            _base = Clip.Seconds; Playing = false; _timer.Stop(); Session.KeepAwake(false);
+        }
         Refresh();
     }
 
@@ -398,17 +565,16 @@ public sealed class VideoApp
     {
         if (Clip == null) return;
         double pos = Position;
-        _time.Text = Clock(pos) + " / " + Clock(Clip.Seconds) + "   " + (Clip.Title.Length > 0 ? Clip.Title + "   " : "") + Clip.Width + "x" + Clip.Height + ", " + (int)Math.Round(Clip.Fps) + " fps" + (Clip.HasSound ? ", suara " + Clip.AudioRate / 1000 + " kHz" : ", tanpa suara") + (Clip.Codecs.Length > 0 ? "   (" + Clip.Codecs + ")" : "");
+        _time.Text = Clock(pos) + " / " + Clock(Clip.Seconds) + "   " + (Clip.Title.Length > 0 ? Clip.Title + "  ·  " : "")
+            + Clip.Width + "×" + Clip.Height + ", " + (int)Math.Round(Clip.Fps) + " fps"
+            + (Clip.HasSound ? ", " + Clip.AudioRate / 1000 + " kHz" : ", tanpa suara")
+            + (Clip.Codecs.Length > 0 ? "  (" + Clip.Codecs + ")" : "");
         _bar.Value = Clip.Seconds > 0 ? pos * 1000 / Clip.Seconds : 0;
         var cap = Subs?.At(pos);
         if (cap != View.Caption) { View.Caption = cap; View.InvalidateVisual(); }
-        _playText.Text = Playing ? "Jeda" : "Putar";
+        _playText.Text = Playing ? "⏸ Jeda" : "▶ Putar";
     }
 
-    // ---- tests ----------------------------------------------------------------
-
-    /// <summary>A tiny AVI built here: `frames` BMP pictures as '00dc' chunks (the
-    /// player hands any picture format to Picture), plus a PCM track.</summary>
     public static byte[] SampleAvi(int frames)
     {
         var o = new List<byte>();
@@ -447,35 +613,38 @@ public sealed class VideoApp
         var avi = Avi.Parse(SampleAvi(10));
         c.That(avi.Error.Length == 0 && avi.Frames.Count == 10 && avi.Sound.Count == 10 && avi.Width == 8 && avi.Height == 4, "AVI parsed: 10 frames, 10 sound chunks, 8x4");
         c.That(Math.Abs(avi.Fps - 10) < 0.01 && avi.AudioRate == 8000 && avi.AudioBits == 16 && avi.Title == "Uji", "10 fps, 8 kHz 16-bit sound, title");
-        c.That(Avi.Parse(new byte[] { 1, 2, 3 }).Error.Length > 0, "not an AVI -> an error");
+        c.That(Avi.Parse(new byte[] { 1, 2, 3 }).Error.Length > 0, "not an AVI -> error");
         var app = new VideoApp(headless: true);
         c.That(app.Load(avi) && app.View.Shown == 0, "loaded; frame 1 shown");
         app.Seek(0.55);
         c.That(app.View.Shown == 5, "seek to 0.55 s shows frame 6");
+        app.StepFrame();
+        c.That(app.View.Shown == 6, "frame step advances to frame 7");
+        app.CycleSpeed(1); app.CycleAspect(); app.ToggleMute(); app.ToggleSubtitles(); app.ToggleLoop();
+        c.That(Math.Abs(app.Speed - 1.25) < 0.01 && app.View.Aspect == AspectMode.W16x9 && app.Muted && !app.View.SubtitlesEnabled && app.Loop,
+            "VLC controls: 1.25x speed, 16:9 aspect, mute, CC off, loop on");
+        app.ToggleMute(); app.ToggleSubtitles(); app.ToggleLoop(); app.CycleSpeed(-1);
         app.Toggle();
         c.That(app.Playing, "playing");
         app.Toggle();
         c.That(!app.Playing, "paused");
         app.W.RenderFrame();
         c.That(app.W.LastFrameOps > 5, "drew " + app.W.LastFrameOps + " ops");
+
         var subs = Subtitles.Parse("WEBVTT\n\n1\n00:00:01.000 --> 00:00:02,500\n<i>Halo</i> {\\an8}dunia\n\n2\r\n00:00:03,000 --> 00:00:04,000 align:start\r\nbaris satu\r\nbaris &amp; dua\r\n\r\nbukan cue\n");
         c.That(subs.Cues.Count == 2 && subs.At(1.5)?.Text == "Halo dunia" && subs.At(2.7) == null && subs.At(3.5)?.Lines.Count == 2 && subs.At(3.5)!.Lines[1] == "baris & dua",
-            "subtitles: SRT/VTT times, tags removed, gaps, two lines (" + subs.Cues.Count + " cues)");
+            "subtitles parsed");
         int fajar = app.Names.FindIndex(n => n.ToUpperInvariant() == "FAJAR.AVI");
         if (fajar >= 0)
         {
-            c.That(app.Open(fajar) && app.Clip!.Frames.Count == 120 && app.Clip.HasSound, "FAJAR.AVI: " + app.Clip?.Frames.Count + " MJPEG frames, sound " + app.Clip?.AudioRate + " Hz");
+            c.That(app.Open(fajar) && app.Clip!.Frames.Count == 120 && app.Clip.HasSound, "FAJAR.AVI opened");
             int decoded = 0;
             for (int i = 0; i < 120; i += 30) { app.View.Shown = -1; if (app.View.Show(app.Clip!, i)) decoded++; }
-            c.That(decoded == 4, "MJPEG frames decoded (" + decoded + " of 4 sampled)");
-            c.That(app.Subs != null && app.Subs.Cues.Count == 4, "FAJAR.SRT found next to the video (" + (app.Subs?.Cues.Count ?? 0) + " cues)");
+            c.That(decoded == 4, "MJPEG frames decoded");
+            c.That(app.Subs != null && app.Subs.Cues.Count == 4, "FAJAR.SRT loaded");
             app.Seek(4.0);
-            c.That(app.View.Caption != null && app.View.Caption.Lines.Count == 2 && app.View.Caption.Lines[1] == "matahari baru terbit", "subtitle shown at 0:04 (" + app.View.Caption?.Text + ")");
+            c.That(app.View.Caption != null && app.View.Caption.Lines.Count == 2 && app.View.Caption.Lines[1] == "matahari baru terbit", "subtitle at 0:04");
         }
-        // host-read movies (on the device): VP8 + Opus in WebM, Motion JPEG + MP3 in MP4,
-        // VP9 + Opus in WebM (with hidden ALTREF frames in superframes)
-        // + VP9 profile 3 (10-bit 4:4:4) in TUNAS.WEB + VP9 with inter-frame
-        // segmentation (temporally predicted segment maps) in TETES.WEB
         string[] mfiles = { "KEBUN.WEB", "SENJA.MP4", "EMBUN.WEB", "TUNAS.WEB", "TETES.WEB" };
         string[] mcodecs = { "V_VP8", "mp4v", "V_VP9", "V_VP9", "V_VP9" };
         int[] mrates = { 48000, 44100, 48000, 48000, 48000 };
@@ -489,7 +658,7 @@ public sealed class VideoApp
             bool opened = app.Open(k);
             var clip = app.Clip!;
             c.That(opened && clip.Native != null && clip.Frames.Count >= 40 && clip.HasSound && clip.AudioRate == rate && clip.Native.VideoCodec == codec,
-                file + ": " + clip.Frames.Count + " frames " + (clip.Native == null ? "?" : clip.Native.VideoCodec) + ", sound " + clip.AudioRate + " Hz " + clip.Error);
+                file + " opened");
             int ok = 0, distinct = 0, last = 0;
             for (int i = 0; i < 31; i += 15)
             {
@@ -500,11 +669,11 @@ public sealed class VideoApp
                 if (sum != last) distinct++;
                 last = sum;
             }
-            c.That(ok == 3 && distinct == 3, file + ": frames 1, 16, 31 decoded and differ (" + ok + " / " + distinct + ")");
-            if (file == "KEBUN.WEB") c.That(clip.Title == "Kebun Fraktal", "WebM title: " + clip.Title);
-            if (file == "EMBUN.WEB") c.That(clip.Title == "Embun Pagi", "VP9 WebM title: " + clip.Title);
-            if (file == "TUNAS.WEB") c.That(clip.Title == "Tunas 10-bit", "VP9 profile 3 WebM title: " + clip.Title);
-            if (file == "TETES.WEB") c.That(clip.Title == "Tetes Segmen", "VP9 segmentation WebM title: " + clip.Title);
+            c.That(ok == 3 && distinct == 3, file + ": 3 distinct frames decoded");
+            if (file == "KEBUN.WEB") c.That(clip.Title == "Kebun Fraktal", "WebM title");
+            if (file == "EMBUN.WEB") c.That(clip.Title == "Embun Pagi", "VP9 title");
+            if (file == "TUNAS.WEB") c.That(clip.Title == "Tunas 10-bit", "VP9 10-bit title");
+            if (file == "TETES.WEB") c.That(clip.Title == "Tetes Segmen", "VP9 seg title");
         }
         return c;
     }
@@ -522,7 +691,6 @@ public static class Program
             return c.Ok ? 0 : 1;
         }
         var v = new VideoApp(headless: false);
-        // `run mvideo /disk/EMBUN.WEB`: open that file and play it
         if (args.Length > 0 && !args[0].StartsWith("--")) v.OpenPath(args[0], play: true);
         app.Run(v.W);
         return 0;

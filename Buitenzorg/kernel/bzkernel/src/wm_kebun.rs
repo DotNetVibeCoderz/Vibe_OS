@@ -461,7 +461,7 @@ impl Wm {
     /// pill so it reads over bright or busy wallpapers.
     pub(super) fn draw_desktop_icons(&self, canvas: &mut Canvas, th: &theme::Theme) {
         let (mx, my) = self.cursor;
-        for (i, (name, label)) in DESKTOP.iter().enumerate() {
+        for (i, (name, label)) in desktop_icons().iter().enumerate() {
             let (ix, iy) = icon_rect(i);
             let hot = mx >= ix && mx < ix + ICON_W && my >= iy && my < iy + ICON_H;
             if hot {

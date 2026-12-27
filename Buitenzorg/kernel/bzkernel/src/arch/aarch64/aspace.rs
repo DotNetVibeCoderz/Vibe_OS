@@ -67,9 +67,8 @@ pub fn install(space: Space) {
     unsafe {
         asm!(
             "msr ttbr0_el1, {}",
-            // A program may write this one: it is not for the next to see, and
-            // native libraries count on it being the same on every CPU.
-            "msr tpidr_el0, xzr",
+            // TPIDR_EL0, which a program may write, belongs to the task: it
+            // is saved after this (context::switch), so it stays as it is.
             "isb",
             "tlbi vmalle1",
             "dsb nsh",

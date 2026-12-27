@@ -86,6 +86,7 @@ public sealed class CodeEditor : Control
         AcceptsTab = true;
         ClipToBounds = true;
         MinWidth = 120;
+        Cursor = PointerCursor.Text;
     }
 
     // ---- content --------------------------------------------------------------

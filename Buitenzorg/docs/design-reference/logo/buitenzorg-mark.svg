@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Buitenzorg OS Mark">
+  <defs>
+    <linearGradient id="bgGrad" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B3A2C"/>
+      <stop offset="100%" stop-color="#0B1611"/>
+    </linearGradient>
+    <linearGradient id="leafLeft" x1="28" y1="24" x2="64" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7CC4A4"/>
+      <stop offset="100%" stop-color="#2F7D58"/>
+    </linearGradient>
+    <linearGradient id="leafRight" x1="64" y1="30" x2="100" y2="98" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2C25B"/>
+      <stop offset="100%" stop-color="#C98D27"/>
+    </linearGradient>
+  </defs>
+  <!-- Squircle outer container (Double-Bezel) -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)" stroke="#7CC4A4" stroke-opacity="0.32" stroke-width="2"/>
+  <rect x="10" y="10" width="108" height="108" rx="22" fill="none" stroke="#F3EBD6" stroke-opacity="0.09" stroke-width="1.2"/>
+  <!-- Botanical twin-leaf shield forming an abstract 'B' sprout -->
+  <path d="M62 24 C38 28, 26 48, 30 72 C34 90, 48 100, 62 104 C56 88, 56 44, 62 24 Z" fill="url(#leafLeft)"/>
+  <!-- Upper & lower golden botanical petals (B silhouette) -->
+  <path d="M66 28 C84 28, 96 37, 96 49 C96 58, 88 64, 72 64 L66 64 Z" fill="url(#leafRight)" fill-opacity="0.95"/>
+  <path d="M66 66 L74 66 C92 66, 100 73, 100 85 C100 97, 86 104, 66 104 Z" fill="url(#leafLeft)" fill-opacity="0.92"/>
+  <!-- Central stem vein & turmeric seed node -->
+  <line x1="64" y1="22" x2="64" y2="108" stroke="#F3EBD6" stroke-width="3" stroke-linecap="round" stroke-opacity="0.92"/>
+  <circle cx="64" cy="64" r="5" fill="#F2C25B" stroke="#0B1611" stroke-width="2"/>
+</svg>

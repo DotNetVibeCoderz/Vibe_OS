@@ -26,11 +26,11 @@ pub mod riscv64;
 /// a new task, and the stack switch itself.
 pub mod context {
     #[cfg(target_arch = "x86_64")]
-    pub use super::x86::context::{prepare_stack, switch, FpuState};
+    pub use super::x86::context::{prepare_stack, set_tls, switch, FpuState};
     #[cfg(target_arch = "aarch64")]
-    pub use super::aarch64::context::{prepare_stack, switch, FpuState};
+    pub use super::aarch64::context::{prepare_stack, set_tls, switch, FpuState};
     #[cfg(target_arch = "riscv64")]
-    pub use super::riscv64::context::{prepare_stack, switch, FpuState};
+    pub use super::riscv64::context::{prepare_stack, set_tls, switch, FpuState};
 }
 
 /// Page tables: map / unmap / protect 4 KiB pages with neutral `Flags`, the

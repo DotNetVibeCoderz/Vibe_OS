@@ -82,6 +82,17 @@ static CPU_BKL: [AtomicBool; MAX_CPUS] = [const { AtomicBool::new(false) }; MAX_
 /// (mirrors `Task::in_user_syscall`, saved/restored on every switch).
 static CPU_USER_SYSCALL: [AtomicBool; MAX_CPUS] = [const { AtomicBool::new(false) }; MAX_CPUS];
 
+/// Set the thread pointer of the calling task (THREAD_TLS); it follows the
+/// task from CPU to CPU with its FP registers.
+pub fn set_tls(base: u64) {
+    crate::arch::cpu::without_interrupts(|| {
+        if let Some(sched) = SCHEDULER.lock().as_mut() {
+            let cur = sched.current[cpu()];
+            context::set_tls(&mut sched.tasks[cur].fpu, base);
+        }
+    })
+}
+
 /// Mark the current task as servicing (or not) a ring-3 syscall; returns the
 /// previous value.
 pub fn set_in_user_syscall(v: bool) -> bool {
