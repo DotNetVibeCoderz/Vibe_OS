@@ -13,20 +13,20 @@
 | Gelombang / Area | Target | Selesai | Sedang Berjalan | Persentase | Status |
 |---|---:|---:|---:|---:|---|
 | **Wave 0 — Fondasi, Adwam & App Browser** | 3 | 3 | 0 | **100%** | ✅ Selesai |
-| **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 3 | 0 | **27.3%** | 🟡 Berjalan (Siklus 1 selesai) |
+| **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 7 | 0 | **63.6%** | 🟡 Berjalan (Siklus 1 & 2 selesai) |
 | **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **4** | **0** | **10.3%** | 🟡 Berjalan |
+| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **8** | **0** | **20.5%** | 🟡 Berjalan |
 | **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
 
 ### Progres Berdasarkan Pilar Kebutuhan Harian
 
 | Pilar | Selesai | Direncanakan | Total | Keterangan |
 |---|---:|---:|---:|---|
-| **Kerja, Web Modern & Produktivitas** | 1 *(LembarKerja)* | 14 | 15 | `LembarKerja` ✅; berikutnya `Naskah`, `Kalender`, `Tuntas`, `KunciBrankas`, `PerambanServo` *(Flagship)* |
-| **Belajar & Edukasi** | 1 *(IngatKartu)* | 8 | 9 | `IngatKartu` ✅; berikutnya `KamusNusantara`, `KetikCepat` |
-| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 2 *(Adwam, Catur)* | 13 | 15 | `Adwam` ✅ (Wave 0) & `Catur` ✅ (Siklus 1); berikutnya `Sudoku` |
+| **Kerja, Web Modern & Produktivitas** | 4 *(LembarKerja, Naskah, Kalender, Tuntas)* | 11 | 15 | Wave 1 tersisa: `KunciBrankas` & `PerambanServo` *(Flagship)* |
+| **Belajar & Edukasi** | 1 *(IngatKartu)* | 8 | 9 | Wave 1 berikutnya: `KamusNusantara` & `KetikCepat` |
+| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 3 *(Adwam, Catur, Sudoku)* | 12 | 15 | Seluruh Wave 1 Bermain (`Catur`, `Sudoku`) selesai ✅ |
 | **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
 
 ---
@@ -65,15 +65,15 @@
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `W-15` | **PerambanServo** *(Flagship)* | `Internet/PerambanServo` | Kerja / Web Modern | Rust + C++ (Servo + `vello_cpu` + POSIX musl) | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `W-01` | **LembarKerja** | [`Office/LembarKerja`](src/Office/LembarKerja/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `W-02` | **Naskah** | `Office/Naskah` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `W-04` | **Kalender** | `Productivity/Kalender` | Kerja | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `W-05` | **Tuntas** | `Productivity/Tuntas` | Kerja | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-02` | **Naskah** | [`Office/Naskah`](src/Office/Naskah/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `W-04` | **Kalender** | [`Productivity/Kalender`](src/Productivity/Kalender/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `W-05` | **Tuntas** | [`Productivity/Tuntas`](src/Productivity/Tuntas/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `W-08` | **KunciBrankas** | `Security/KunciBrankas` | Kerja | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `L-01` | **IngatKartu** | [`Education/IngatKartu`](src/Education/IngatKartu/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `L-02` | **KamusNusantara** | `Education/KamusNusantara` | Belajar | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `L-05` | **KetikCepat** | `Education/KetikCepat` | Belajar | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `P-01` | **Catur** | [`Games/Catur`](src/Games/Catur/README.md) | Bermain | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `P-02` | **Sudoku** | `Games/Sudoku` | Bermain | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-02` | **Sudoku** | [`Games/Sudoku`](src/Games/Sudoku/README.md) | Bermain | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 
 ### Sub-Checklist Proyek Flagship — `W-15` Port Browser Servo (`Internet/PerambanServo`)
 - [ ] **S1 — Cross-Build Toolchain & Sysroot**: Siapkan lingkungan Linux/WSL2 + kompilasi silang `mozjs_sys` (SpiderMonkey statis) & crate `servo` (`vello_cpu`/SWGL, tanpa WebGL/XR/GStreamer) ke `userland/posix` (`musl` + `epoll` + `libbz.a`, non-PIE `user.ld`, target `x86_64` lalu `aarch64`)
@@ -133,7 +133,13 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
-- **2026-12-27 (Siklus 1 · Wave 1 Trio)** — Menyelesaikan 100% DoD untuk **3 aplikasi Original dwibahasa ID/EN lintas seluruh pilar**:
+- **2026-12-27 (Siklus 2 · Wave 1 Batch A — 4 Aplikasi P0)** — Menyelesaikan 100% DoD untuk **4 aplikasi Original dwibahasa ID/EN**:
+  1. **`W-02` `Office/Naskah` v1.0.0** — Pengolah Dokumen & Pratinjau Halaman A4 (`RustBCL Skia`), 3 templat, ekspor `.MD`/`.HTML`, **19/19 checks lulus di PC & QEMU** (`MILESTONE: NASKAH OK`, `naskah.bzpkg` 141.067 B, 4 screenshot QEMU, docs & 3 grafis marketing).
+  2. **`W-04` `Productivity/Kalender` v1.0.0** — Kalender Ganda Masehi/Hijriah, 26 libur nasional Indonesia 2026–2027, tampilan Bulan & Agenda, ekspor RFC 5545 `.ICS`, **20/20 checks lulus di PC & QEMU** (`MILESTONE: KALENDER OK`, `kalender.bzpkg` 129.496 B, 4 screenshot QEMU, docs & 3 grafis marketing).
+  3. **`W-05` `Productivity/Tuntas` v1.0.0** — Papan Kanban 3 kolom + Studio Fokus Pomodoro cincin Skia 25/5/15, ekspor Markdown, **21/21 checks lulus di PC & QEMU** (`MILESTONE: TUNTAS OK`, `tuntas.bzpkg` 143.473 B, 4 screenshot QEMU, docs & 3 grafis marketing).
+  4. **`P-02` `Games/Sudoku` v1.0.0** — Studio Sudoku 9×9 solusi tunggal MRV (4 level + Tantangan Harian), Catatan Pensil 3×3, Petunjuk Cerdas MRV, **19/19 checks lulus di PC & QEMU** (`MILESTONE: SUDOKU OK`, `sudoku.bzpkg` 143.286 B, 4 screenshot QEMU, docs & 3 grafis marketing).
+  - Memperbarui [README.md](README.md), [Progress.md](Progress.md), dan memverifikasi katalog 8 aplikasi di `tools/app-browser`.
+- **2026-12-27 (Siklus 1 · Wave 1 Trio)** — Menyelesaikan 100% DoD untuk **3 aplikasi Original dwibahasa ID/EN lintas seluruh pilar** (di-commit & push ke `origin/main` `e725b53`):
   1. **`W-01` `Office/LembarKerja` v1.0.0** — Pengolah angka 28+ formula Excel + Live Chart Studio (Bar/Line/Donut), **30/30 checks lulus di PC & QEMU** (`MILESTONE: LEMBARKERJA OK`, `lembarkerja.bzpkg` 166.020 B, 4 screenshot QEMU terverifikasi QA visual, docs lengkap, 3 grafis marketing + `marketing-copy.md`).
   2. **`L-01` `Education/IngatKartu` v1.0.0** — Studio Flashcard SM-2 (4 dek / 80 kartu, Mode Balik & Ketik, Heatmap 10 minggu), **20/20 checks lulus di PC & QEMU** (`MILESTONE: INGATKARTU OK`, `ingatkartu.bzpkg` 179.641 B, 4 screenshot QEMU, docs lengkap, 3 grafis marketing + `marketing-copy.md`).
   3. **`P-01` `Games/Catur` v1.0.0** — Catur Nusantara FIDE, AI Alpha-Beta Quiescence 4 level, 12 teka-teki skakmat, 3 tema papan, bidak Staunton vektor, **20/20 checks lulus di PC & QEMU** (`MILESTONE: CATUR OK`, `catur.bzpkg` 195.563 B, 4 screenshot QEMU, docs lengkap, 3 grafis marketing + `marketing-copy.md`).

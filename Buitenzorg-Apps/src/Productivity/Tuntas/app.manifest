@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.tuntas",
+  "name": "Tuntas",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Tuntas.dll",
+  "category": "PRODUCTIVITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Papan Kanban & Studio Timer Fokus Pomodoro dwibahasa ID/EN untuk Buitenzorg OS: 3 kolom alur kerja, prioritas, filter, cincin progres Pomodoro anti-aliased (Skia), simpan lokal .TNT, dan ekspor daftar tugas Markdown.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

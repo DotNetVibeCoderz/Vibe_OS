@@ -48,7 +48,7 @@
 - **[Laporan Reverse Engineering (REA)](docs/reverse-engineering.md)** — Bukti REA Evidence IDs, skema Room, spesifikasi biner `MSQ1`
 - **[Panduan Pengguna](docs/user-guide.md)** — Pintasan papan ketik, opsi CLI, tur seluruh fitur
 - **[Pengujian & Verifikasi](docs/testing.md)** — Hasil 34/34 self-test di host .NET & Buitenzorg OS QEMU (`MILESTONE: ADWAM OK`)
-- **[Marketing Kit](docs/marketing/marketing-copy.md)** — Visual promosi media sosial & caption siap posting
+- **[Marketing Kit (ID)](docs/marketing/id/marketing-copy.md)** · **[Marketing Kit (EN)](docs/marketing/en/marketing-copy.md)** — Visual promosi media sosial & caption dwibahasa siap posting
 
 ---
 

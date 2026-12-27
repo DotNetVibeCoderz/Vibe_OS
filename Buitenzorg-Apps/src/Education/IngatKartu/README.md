@@ -2,7 +2,7 @@
 
 **Studio Flashcard & *Spaced Repetition* (SM-2) resmi untuk Buitenzorg OS** — dibangun dari nol (*Original*) dalam **C# .NET 10 Managed JIT (`RustCLR`)**, `Buitenzorg.UI`, dan `System.Drawing` (`RustBCL Skia`).
 
-![IngatKartu Keynote Showcase](docs/marketing/02-keynote-banner-landscape.png)
+![IngatKartu Keynote Showcase](docs/marketing/id/02-keynote-banner-landscape.png)
 
 ---
 
@@ -50,7 +50,7 @@
 - [Arsitektur Teknis](docs/architecture.md)
 - [Panduan Pengguna & Rumus SM-2](docs/user-guide.md)
 - [Laporan Pengujian PC & QEMU](docs/testing.md)
-- [Kit Marketing Media Sosial](docs/marketing/marketing-copy.md)
+- [Kit Marketing Media Sosial (ID)](docs/marketing/id/marketing-copy.md) · [English Marketing Kit (EN)](docs/marketing/en/marketing-copy.md)
 
 ---
 

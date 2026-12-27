@@ -153,23 +153,30 @@ public static class RepoScanner
             }
         }
 
-        // Marketing (docs/marketing)
+        // Marketing (docs/marketing — supports flat and bilingual id/ + en/ subfolders)
         var marketingImgs = new List<MediaAssetItem>();
         var marketingDocs = new List<DocFileItem>();
         var mdir = Path.Combine(docsDir, "marketing");
         if (Directory.Exists(mdir))
         {
-            foreach (var f in Directory.GetFiles(mdir).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
+            foreach (var f in Directory.GetFiles(mdir, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.OrdinalIgnoreCase))
             {
                 var ext = Path.GetExtension(f);
-                if (ImageExts.Contains(ext)) marketingImgs.Add(LoadMediaItem(f));
+                var rel = Path.GetRelativePath(mdir, f).Replace('\\', '/');
+                var langTag = rel.StartsWith("en/", StringComparison.OrdinalIgnoreCase) ? "[EN] "
+                            : rel.StartsWith("id/", StringComparison.OrdinalIgnoreCase) ? "[ID] "
+                            : "";
+                if (ImageExts.Contains(ext))
+                {
+                    marketingImgs.Add(LoadMediaItem(f, langTag));
+                }
                 else if (ext.Equals(".md", StringComparison.OrdinalIgnoreCase) || ext.Equals(".txt", StringComparison.OrdinalIgnoreCase))
                 {
                     var fi = new FileInfo(f);
                     marketingDocs.Add(new DocFileItem
                     {
-                        Title = PrettyTitle(Path.GetFileNameWithoutExtension(f)),
-                        FileName = fi.Name,
+                        Title = langTag + PrettyTitle(Path.GetFileNameWithoutExtension(f)),
+                        FileName = rel,
                         FullPath = fi.FullName,
                         SizeBytes = fi.Length
                     });
@@ -266,7 +273,7 @@ public static class RepoScanner
         };
     }
 
-    static MediaAssetItem LoadMediaItem(string path)
+    static MediaAssetItem LoadMediaItem(string path, string titlePrefix = "")
     {
         var fi = new FileInfo(path);
         string dims = "";
@@ -280,7 +287,7 @@ public static class RepoScanner
         catch { }
         return new MediaAssetItem
         {
-            Title = PrettyTitle(Path.GetFileNameWithoutExtension(path)),
+            Title = titlePrefix + PrettyTitle(Path.GetFileNameWithoutExtension(path)),
             FileName = fi.Name,
             FullPath = fi.FullName,
             Dimensions = dims,

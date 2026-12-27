@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/02-keynote-banner-landscape.png)
+![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
 ---
 
@@ -21,13 +21,21 @@ Buitenzorg-Apps/
 ├── src/                                   # Kode sumber aplikasi (Level 1: Kategori / Level 2: Aplikasi)
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
+│   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
-│   └── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
+│   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
+│   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
+│   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
+│   └── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
 ├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256 + README)
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
 │   ├── Games/Catur/catur.bzpkg
+│   ├── Games/Sudoku/sudoku.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
-│   └── Office/LembarKerja/lembarkerja.bzpkg
+│   ├── Office/LembarKerja/lembarkerja.bzpkg
+│   ├── Office/Naskah/naskah.bzpkg
+│   ├── Productivity/Kalender/kalender.bzpkg
+│   └── Productivity/Tuntas/tuntas.bzpkg
 └── tools/                                 # Aplikasi pendukung lintas OS
     └── app-browser/                       # Buitenzorg App Browser (.NET 10 + Avalonia UI — Win/Mac/Linux)
 ```
@@ -38,10 +46,14 @@ Buitenzorg-Apps/
 
 | # | Aplikasi | Kategori | Versi | Bahasa / Runtime | Asal (Origin) | Ukuran `.bzpkg` | Status Uji OS | Keterangan Singkat | Tautan |
 |---:|---|---|---|---|---|---:|---|---|---|
-| 1 | **Adwam** | `Lifestyle` (`GAYA HIDUP`) | `1.44.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Port** dari Android `adwam-1.44.0.apk` (berbantuan REA) | `7.05 MiB` (40 berkas) | ✅ **34/34 OK** (`MILESTONE: ADWAM OK` di QEMU) | Pendamping ibadah harian Muslim 100% offline: jadwal shalat Kemenag RI & 7 metode global, ceklis fardhu/rawatib + mode safar, kompas kiblat (3 gaya dial), 75.561 masjid OSM, 34.210 kota dunia, 406 doa Hisnul Muslim + Arab RTL (`rustybuzz`) + audio Opus, tasbih digital, dan hafalan Leitner 4 tahap. | [Source & README](src/Lifestyle/Adwam/README.md) · [Docs](src/Lifestyle/Adwam/docs/architecture.md) · [Package](packages/Lifestyle/Adwam/README.md) · [Marketing](src/Lifestyle/Adwam/docs/marketing/marketing-copy.md) |
-| 2 | **LembarKerja** | `Office` (`PRODUKTIVITAS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `162 KiB` (4 berkas) | ✅ **30/30 OK** (`MILESTONE: LEMBARKERJA OK` di QEMU) | Pengolah angka (*Spreadsheet & Live Chart Studio*) 100% offline & dwibahasa **ID/EN**: kisi multi-lembar `26×99`, 28+ fungsi Excel (`SUM`, `AVERAGE`, `MEDIAN`, `IF`, `VLOOKUP`, deteksi `#DIV/0!` & `#CIRC!`), grafik Batang/Garis/Donat anti-aliased, 3 templat bawaan, sortir A–Z/Z–A, ekspor `.CSV` & `.BZS`, tema Gelap & Terang. | [Source & README](src/Office/LembarKerja/README.md) · [Docs](src/Office/LembarKerja/docs/architecture.md) · [Package](packages/Office/LembarKerja/README.md) · [Marketing](src/Office/LembarKerja/docs/marketing/marketing-copy.md) |
-| 3 | **IngatKartu** | `Education` (`EDUKASI`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `175 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: INGATKARTU OK` di QEMU) | Studio Flashcard & *Spaced Repetition* (**SM-2**) 100% offline & dwibahasa **ID/EN**: 4 dek bawaan (80 kartu: Inggris, Jepang, Ilmu Komputer & Buitenzorg OS, Sains), Mode Balik Kartu & Mode Ketik, editor kartu kustom, ekspor `.CSV`, heatmap aktivitas 10 minggu, donat penguasaan kartu, tema Gelap & Terang. | [Source & README](src/Education/IngatKartu/README.md) · [Docs](src/Education/IngatKartu/docs/architecture.md) · [Package](packages/Education/IngatKartu/README.md) · [Marketing](src/Education/IngatKartu/docs/marketing/marketing-copy.md) |
-| 4 | **Catur** *(Catur Nusantara)* | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `191 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: CATUR OK` di QEMU) | Permainan Catur FIDE lengkap 100% offline & dwibahasa **ID/EN**: rokade, *en passant*, promosi pion, mesin AI Negamax Alpha-Beta + Quiescence (4 level), mode 2 Pemain Lokal, 12 teka-teki skakmat + *Hint*, 3 gaya papan (*Jati*, *Zamrud*, *Sabak*), bidak Staunton vektor, jam catur, SAN & ekspor `.PGN`. | [Source & README](src/Games/Catur/README.md) · [Docs](src/Games/Catur/docs/architecture.md) · [Package](packages/Games/Catur/README.md) · [Marketing](src/Games/Catur/docs/marketing/marketing-copy.md) |
+| 1 | **Adwam** | `Lifestyle` (`GAYA HIDUP`) | `1.44.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Port** dari Android `adwam-1.44.0.apk` (berbantuan REA) | `7.05 MiB` (40 berkas) | ✅ **34/34 OK** (`MILESTONE: ADWAM OK` di QEMU) | Pendamping ibadah harian Muslim 100% offline: jadwal shalat Kemenag RI & 7 metode global, ceklis fardhu/rawatib + mode safar, kompas kiblat (3 gaya dial), 75.561 masjid OSM, 34.210 kota dunia, 406 doa Hisnul Muslim + Arab RTL (`rustybuzz`) + audio Opus, tasbih digital, dan hafalan Leitner 4 tahap. | [Source & README](src/Lifestyle/Adwam/README.md) · [Docs](src/Lifestyle/Adwam/docs/architecture.md) · [Package](packages/Lifestyle/Adwam/README.md) · [Marketing ID](src/Lifestyle/Adwam/docs/marketing/id/marketing-copy.md) · [EN](src/Lifestyle/Adwam/docs/marketing/en/marketing-copy.md) |
+| 2 | **LembarKerja** | `Office` (`PRODUKTIVITAS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `162 KiB` (4 berkas) | ✅ **30/30 OK** (`MILESTONE: LEMBARKERJA OK` di QEMU) | Pengolah angka (*Spreadsheet & Live Chart Studio*) 100% offline & dwibahasa **ID/EN**: kisi multi-lembar `26×99`, 28+ fungsi Excel (`SUM`, `AVERAGE`, `MEDIAN`, `IF`, `VLOOKUP`, deteksi `#DIV/0!` & `#CIRC!`), grafik Batang/Garis/Donat anti-aliased, 3 templat bawaan, sortir A–Z/Z–A, ekspor `.CSV` & `.BZS`, tema Gelap & Terang. | [Source & README](src/Office/LembarKerja/README.md) · [Docs](src/Office/LembarKerja/docs/architecture.md) · [Package](packages/Office/LembarKerja/README.md) · [Marketing ID](src/Office/LembarKerja/docs/marketing/id/marketing-copy.md) · [EN](src/Office/LembarKerja/docs/marketing/en/marketing-copy.md) |
+| 3 | **IngatKartu** | `Education` (`EDUKASI`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `175 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: INGATKARTU OK` di QEMU) | Studio Flashcard & *Spaced Repetition* (**SM-2**) 100% offline & dwibahasa **ID/EN**: 4 dek bawaan (80 kartu: Inggris, Jepang, Ilmu Komputer & Buitenzorg OS, Sains), Mode Balik Kartu & Mode Ketik, editor kartu kustom, ekspor `.CSV`, heatmap aktivitas 10 minggu, donat penguasaan kartu, tema Gelap & Terang. | [Source & README](src/Education/IngatKartu/README.md) · [Docs](src/Education/IngatKartu/docs/architecture.md) · [Package](packages/Education/IngatKartu/README.md) · [Marketing ID](src/Education/IngatKartu/docs/marketing/id/marketing-copy.md) · [EN](src/Education/IngatKartu/docs/marketing/en/marketing-copy.md) |
+| 4 | **Catur** *(Catur Nusantara)* | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `191 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: CATUR OK` di QEMU) | Permainan Catur FIDE lengkap 100% offline & dwibahasa **ID/EN**: rokade, *en passant*, promosi pion, mesin AI Negamax Alpha-Beta + Quiescence (4 level), mode 2 Pemain Lokal, 12 teka-teki skakmat + *Hint*, 3 gaya papan (*Jati*, *Zamrud*, *Sabak*), bidak Staunton vektor, jam catur, SAN & ekspor `.PGN`. | [Source & README](src/Games/Catur/README.md) · [Docs](src/Games/Catur/docs/architecture.md) · [Package](packages/Games/Catur/README.md) · [Marketing ID](src/Games/Catur/docs/marketing/id/marketing-copy.md) · [EN](src/Games/Catur/docs/marketing/en/marketing-copy.md) |
+| 5 | **Naskah** | `Office` (`PRODUKTIVITAS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `138 KiB` (4 berkas) | ✅ **19/19 OK** (`MILESTONE: NASKAH OK` di QEMU) | Pengolah dokumen & studio pratinjau halaman **A4** langsung (`RustBCL Skia`) 100% offline & dwibahasa **ID/EN**: editor Markdown kaya, bilah sisip cepat (`H1`/`H2`/`B`/daftar/kutipan/tabel), 3 templat (*Laporan*, *Surat Resmi*, *CV*), statistik kata & waktu baca, ekspor `.MD` & `.HTML` siap cetak. | [Source & README](src/Office/Naskah/README.md) · [Docs](src/Office/Naskah/docs/architecture.md) · [Package](packages/Office/Naskah/README.md) · [Marketing ID](src/Office/Naskah/docs/marketing/id/marketing-copy.md) · [EN](src/Office/Naskah/docs/marketing/en/marketing-copy.md) |
+| 6 | **Kalender** | `Productivity` (`PRODUKTIVITAS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `126 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: KALENDER OK` di QEMU) | Kalender & Agenda 100% offline dwibahasa **ID/EN**: tampilan Bulan & Agenda mendatang, tanggal ganda **Masehi + Hijriah**, 26 hari libur nasional Indonesia (2026–2027), tambah/hapus acara berkategori warna, simpan `.KLD`, dan ekspor standar RFC 5545 **`.ICS`**. | [Source & README](src/Productivity/Kalender/README.md) · [Docs](src/Productivity/Kalender/docs/architecture.md) · [Package](packages/Productivity/Kalender/README.md) · [Marketing ID](src/Productivity/Kalender/docs/marketing/id/marketing-copy.md) · [EN](src/Productivity/Kalender/docs/marketing/en/marketing-copy.md) |
+| 7 | **Tuntas** | `Productivity` (`PRODUKTIVITAS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `140 KiB` (4 berkas) | ✅ **21/21 OK** (`MILESTONE: TUNTAS OK` di QEMU) | Papan **Kanban 3 kolom** & studio fokus **Pomodoro** 100% offline dwibahasa **ID/EN**: alur *Akan Dikerjakan → Berjalan → Selesai*, prioritas & filter, cincin hitung mundur Pomodoro 25/5/15 (`RustBCL Skia`), mini-timer header, simpan `.TNT`, dan ekspor checklist Markdown. | [Source & README](src/Productivity/Tuntas/README.md) · [Docs](src/Productivity/Tuntas/docs/architecture.md) · [Package](packages/Productivity/Tuntas/README.md) · [Marketing ID](src/Productivity/Tuntas/docs/marketing/id/marketing-copy.md) · [EN](src/Productivity/Tuntas/docs/marketing/en/marketing-copy.md) |
+| 8 | **Sudoku** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `140 KiB` (4 berkas) | ✅ **19/19 OK** (`MILESTONE: SUDOKU OK` di QEMU) | Studio **Sudoku 9×9** 100% offline dwibahasa **ID/EN**: generator solusi tunggal terverifikasi MRV (Mudah/Sedang/Sulit/Ahli) + **Tantangan Harian**, mode Catatan Pensil 3×3, deteksi konflik, Petunjuk Cerdas MRV, Urung multi-langkah, papan angka 1–9, timer & statistik. | [Source & README](src/Games/Sudoku/README.md) · [Docs](src/Games/Sudoku/docs/architecture.md) · [Package](packages/Games/Sudoku/README.md) · [Marketing ID](src/Games/Sudoku/docs/marketing/id/marketing-copy.md) · [EN](src/Games/Sudoku/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -66,7 +78,7 @@ Buitenzorg-Apps/
 
 | Pengaturan & Tema Terang (*Emas Pasir*) | Materi Marketing & Apresiasi Kreator Asli (`@hystericmoon`) |
 |---|---|
-| ![Adwam Pengaturan Terang](src/Lifestyle/Adwam/docs/screenshot/07-settings-light.png) | ![Adwam Apresiasi Kreator Asli](src/Lifestyle/Adwam/docs/marketing/04-creator-attribution-square.png) |
+| ![Adwam Pengaturan Terang](src/Lifestyle/Adwam/docs/screenshot/07-settings-light.png) | ![Adwam Apresiasi Kreator Asli](src/Lifestyle/Adwam/docs/marketing/id/04-creator-attribution-square.png) |
 
 ---
 
@@ -112,6 +124,46 @@ Buitenzorg-Apps/
 | ![Catur Opening Wood Dark](src/Games/Catur/docs/screenshot/01-opening-wood-dark.png) | ![Catur Puzzle Emerald Dark](src/Games/Catur/docs/screenshot/02-puzzle-emerald-dark.png) |
 | **Italian Game — Slate Board (Dark · English)** | **Mode Terang — Papan Jati (ID)** |
 | ![Catur Opening Slate EN](src/Games/Catur/docs/screenshot/03-opening-slate-en.png) | ![Catur Opening Light](src/Games/Catur/docs/screenshot/04-opening-light.png) |
+
+---
+
+### 5. Naskah (`v1.0.0`) — Kategori: `Office`
+
+- **Source Code**: [`src/Office/Naskah`](src/Office/Naskah/README.md) · **Installer**: [`naskah.bzpkg`](packages/Office/Naskah/naskah.bzpkg) (`138 KiB`, universal) · **QEMU**: ✅ **19/19 OK** (`MILESTONE: NASKAH OK`).
+
+| Laporan Progres — Split A4 (Gelap · ID) | Professional Resume — Split A4 (Dark · English) |
+|---|---|
+| ![Naskah Report Dark](src/Office/Naskah/docs/screenshot/01-report-split-dark.png) | ![Naskah CV EN](src/Office/Naskah/docs/screenshot/03-cv-split-en.png) |
+
+---
+
+### 6. Kalender (`v1.0.0`) — Kategori: `Productivity`
+
+- **Source Code**: [`src/Productivity/Kalender`](src/Productivity/Kalender/README.md) · **Installer**: [`kalender.bzpkg`](packages/Productivity/Kalender/kalender.bzpkg) (`126 KiB`, universal) · **QEMU**: ✅ **20/20 OK** (`MILESTONE: KALENDER OK`).
+
+| Kalender Bulan + Tanggal Hijriah (Gelap · ID) | Tampilan Agenda & Libur Nasional 2026–2027 (Gelap · ID) |
+|---|---|
+| ![Kalender Month Dark](src/Productivity/Kalender/docs/screenshot/01-month-dark.png) | ![Kalender Agenda Dark](src/Productivity/Kalender/docs/screenshot/02-agenda-dark.png) |
+
+---
+
+### 7. Tuntas (`v1.0.0`) — Kategori: `Productivity`
+
+- **Source Code**: [`src/Productivity/Tuntas`](src/Productivity/Tuntas/README.md) · **Installer**: [`tuntas.bzpkg`](packages/Productivity/Tuntas/tuntas.bzpkg) (`140 KiB`, universal) · **QEMU**: ✅ **21/21 OK** (`MILESTONE: TUNTAS OK`).
+
+| Papan Kanban 3 Kolom (Gelap · ID) | Studio Fokus Pomodoro — Cincin Skia (Gelap · ID) |
+|---|---|
+| ![Tuntas Kanban Dark](src/Productivity/Tuntas/docs/screenshot/01-kanban-dark.png) | ![Tuntas Focus Dark](src/Productivity/Tuntas/docs/screenshot/02-focus-dark.png) |
+
+---
+
+### 8. Sudoku (`v1.0.0`) — Kategori: `Games`
+
+- **Source Code**: [`src/Games/Sudoku`](src/Games/Sudoku/README.md) · **Installer**: [`sudoku.bzpkg`](packages/Games/Sudoku/sudoku.bzpkg) (`140 KiB`, universal) · **QEMU**: ✅ **19/19 OK** (`MILESTONE: SUDOKU OK`).
+
+| Mode Sedang + Catatan Pensil 3×3 (Gelap · ID) | Mode Sedang — Tema Terang (*Paper Ivory* · ID) |
+|---|---|
+| ![Sudoku Medium Dark](src/Games/Sudoku/docs/screenshot/01-medium-notes-dark.png) | ![Sudoku Medium Light](src/Games/Sudoku/docs/screenshot/04-medium-light.png) |
 
 ---
 

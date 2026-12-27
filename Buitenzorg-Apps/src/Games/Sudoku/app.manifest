@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.sudoku",
+  "name": "Sudoku",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Sudoku.dll",
+  "category": "GAME",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Studio Sudoku 9x9 dwibahasa ID/EN untuk Buitenzorg OS: generator solusi tunggal (Mudah/Sedang/Sulit/Ahli), Tantangan Harian, mode Catatan Pensil 3x3, deteksi konflik, Petunjuk Cerdas (MRV), Urung multi-langkah, papan angka, timer & statistik.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

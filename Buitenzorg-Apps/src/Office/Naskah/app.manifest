@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.naskah",
+  "name": "Naskah",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Naskah.dll",
+  "category": "OFFICE",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Pengolah dokumen & studio pratinjau halaman A4 dwibahasa ID/EN untuk Buitenzorg OS: editor Markdown kaya, templat Surat Resmi/Laporan/CV, pratinjau cetak A4 langsung (Skia), statistik kata & waktu baca, serta ekspor .MD/.HTML.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.kalender",
+  "name": "Kalender",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Kalender.dll",
+  "category": "PRODUCTIVITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Kalender & Agenda dwibahasa ID/EN untuk Buitenzorg OS: tampilan Bulan & Agenda, tanggal ganda Masehi + Hijriah, hari libur nasional Indonesia 2026-2027, manajemen acara berkategori warna, simpan lokal, dan ekspor standar iCalendar (.ICS).",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
