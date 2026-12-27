@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.bentengkebun",
+  "name": "BentengKebun",
+  "version": "1.0.0",
+  "description": "Game strategi Tower Defense Kebun Raya Nusantara dengan 3 menara botani, gelombang hama & grafis Skia / Botanical Nusantara Tower Defense strategy game with 3 turrets & Skia battlefield",
+  "category": "GAME",
+  "entry": "BentengKebun.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

@@ -32,6 +32,7 @@ Buitenzorg-Apps/
 │   ├── Education/TutorBelajar/            # Pendamping Belajar Sokratik & Kuis Adaptif STEM (Original · ID/EN)
 │   ├── Education/UnsurKimia/              # Tabel Periodik 50 Unsur, Model Bohr Skia & Massa Molar (Original · ID/EN)
 │   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
+│   ├── Games/BentengKebun/                # Tower Defense Kebun Raya Nusantara 3 Menara Skia (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
 │   ├── Games/PapanKlasik/                 # Reversi 8×8 & Empat Beruntun 6×7 AI Alpha-Beta Skia (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
@@ -40,7 +41,10 @@ Buitenzorg-Apps/
 │   ├── Graphics/SketsaVektor/             # Studio Diagram & Flowchart Vektor 2D Skia + SVG (Original · ID/EN)
 │   ├── Internet/KabarFeed/                # Pembaca Berita RSS 2.0/Atom 1.0 3-Panel & OPML (Original · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
+│   ├── Lifestyle/Cuaca/                   # Dasbor Cuaca Atmosferik, Kurva 24 Jam Skia & 7 Hari (Original · ID/EN)
+│   ├── Lifestyle/JurnalHarian/            # Buku Harian Pribadi Luring, Pelacak Mood & Markdown (Original · ID/EN)
 │   ├── Multimedia/IramaBeat/              # Mesin Drum 6×16, Synthesizer PCM & Ekspor WAV (Original · ID/EN)
+│   ├── Multimedia/PotongAudio/            # Pemotong Waveform Peak/RMS Skia, DSP -1dB & WAV (Original · ID/EN)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
 │   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
@@ -64,6 +68,7 @@ Buitenzorg-Apps/
 │   ├── Education/TutorBelajar/tutorbelajar.bzpkg
 │   ├── Education/UnsurKimia/unsurkimia.bzpkg
 │   ├── Finance/KasHarian/kasharian.bzpkg
+│   ├── Games/BentengKebun/bentengkebun.bzpkg
 │   ├── Games/Catur/catur.bzpkg
 │   ├── Games/PapanKlasik/papanklasik.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
@@ -72,7 +77,10 @@ Buitenzorg-Apps/
 │   ├── Graphics/SketsaVektor/sketsavektor.bzpkg
 │   ├── Internet/KabarFeed/kabarfeed.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
+│   ├── Lifestyle/Cuaca/cuaca.bzpkg
+│   ├── Lifestyle/JurnalHarian/jurnalharian.bzpkg
 │   ├── Multimedia/IramaBeat/iramabeat.bzpkg
+│   ├── Multimedia/PotongAudio/potongaudio.bzpkg
 │   ├── Office/LembarKerja/lembarkerja.bzpkg
 │   ├── Office/Naskah/naskah.bzpkg
 │   ├── Office/Slaid/slaid.bzpkg
@@ -123,6 +131,10 @@ Buitenzorg-Apps/
 | 29 | **AtlasDunia** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `156 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: ATLASDUNIA OK` di QEMU) | Atlas kartografi dunia & **Nusantara** luring dwibahasa **ID/EN**: peta vektor Skia 28 negara, **busur jarak geodesik Haversine (SLERP)**, arah azimuth, estimasi terbang, **Kuis Ibu Kota** & ekspor **`.CSV`**. | [Source & README](src/Education/AtlasDunia/README.md) · [Docs](src/Education/AtlasDunia/docs/architecture.md) · [Package](packages/Education/AtlasDunia/README.md) · [Marketing ID](src/Education/AtlasDunia/docs/marketing/id/marketing-copy.md) · [EN](src/Education/AtlasDunia/docs/marketing/en/marketing-copy.md) |
 | 30 | **NadaLatih** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `116 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: NADALATIH OK` di QEMU) | Studio teori musik & **Piano Interaktif 2 Oktaf** (`C4–B5`) dwibahasa **ID/EN**: 6 akor, 6 tangga nada termasuk **Pelog Nusantara**, **gelombang harmonik Skia (`A4 = 440 Hz`)**, Kuis Interval & sintesis **PCM `.WAV`**. | [Source & README](src/Education/NadaLatih/README.md) · [Docs](src/Education/NadaLatih/docs/architecture.md) · [Package](packages/Education/NadaLatih/README.md) · [Marketing ID](src/Education/NadaLatih/docs/marketing/id/marketing-copy.md) · [EN](src/Education/NadaLatih/docs/marketing/en/marketing-copy.md) |
 | 31 | **PapanKlasik** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `139 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: PAPANKLASIK OK` di QEMU) | Studio permainan papan strategi luring dwibahasa **ID/EN**: **Reversi 8×8** (AI Heuristik Sudut) & **Empat Beruntun 6×7** (AI Alpha-Beta 4-Ply), papan & keping 3D **Skia**, mode AI / 2 Pemain & catatan skor `.PPK`. | [Source & README](src/Games/PapanKlasik/README.md) · [Docs](src/Games/PapanKlasik/docs/architecture.md) · [Package](packages/Games/PapanKlasik/README.md) · [Marketing ID](src/Games/PapanKlasik/docs/marketing/id/marketing-copy.md) · [EN](src/Games/PapanKlasik/docs/marketing/en/marketing-copy.md) |
+| 32 | **Cuaca** | `Lifestyle` (`LIFESTYLE`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `121 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: CUACA OK` di QEMU) | Dasbor prakiraan cuaca atmosferik dwibahasa **ID/EN**: 7 kota Nusantara & dunia (*Bogor — Kota Hujan*, Jakarta, Bandung, Yogyakarta, Bali, Tokyo, London), **kurva suhu 24 jam & hujan Skia**, UV/Angin, 7 hari, `°C/°F` & `.CSV`. | [Source & README](src/Lifestyle/Cuaca/README.md) · [Docs](src/Lifestyle/Cuaca/docs/architecture.md) · [Package](packages/Lifestyle/Cuaca/README.md) · [Marketing ID](src/Lifestyle/Cuaca/docs/marketing/id/marketing-copy.md) · [EN](src/Lifestyle/Cuaca/docs/marketing/en/marketing-copy.md) |
+| 33 | **JurnalHarian** | `Lifestyle` (`LIFESTYLE`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `111 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: JURNALHARIAN OK` di QEMU) | Buku harian pribadi 100% privat & luring dwibahasa **ID/EN**: linimasa harian, **5 pelacak mood + Spektrum Mood**, sorotan syukur, simpan `.JRN` & ekspor antologi **Markdown `.MD`**. | [Source & README](src/Lifestyle/JurnalHarian/README.md) · [Docs](src/Lifestyle/JurnalHarian/docs/architecture.md) · [Package](packages/Lifestyle/JurnalHarian/README.md) · [Marketing ID](src/Lifestyle/JurnalHarian/docs/marketing/id/marketing-copy.md) · [EN](src/Lifestyle/JurnalHarian/docs/marketing/en/marketing-copy.md) |
+| 34 | **PotongAudio** | `Multimedia` (`MULTIMEDIA`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `98 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: POTONGAUDIO OK` di QEMU) | Editor pemotong waveform **Peak & RMS Skia** & DSP 32-bit float luring dwibahasa **ID/EN**: batas potong IN/OUT interaktif, **Normalisasi `-1.0 dBFS`**, Fade In/Out kosinus, Reverse, meter Peak/RMS & ekspor **PCM `.WAV`**. | [Source & README](src/Multimedia/PotongAudio/README.md) · [Docs](src/Multimedia/PotongAudio/docs/architecture.md) · [Package](packages/Multimedia/PotongAudio/README.md) · [Marketing ID](src/Multimedia/PotongAudio/docs/marketing/id/marketing-copy.md) · [EN](src/Multimedia/PotongAudio/docs/marketing/en/marketing-copy.md) |
+| 35 | **BentengKebun** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `154 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: BENTENGKEBUN OK` di QEMU) | Game strategi **Tower Defense Kebun Raya Nusantara** dwibahasa **ID/EN**: 3 menara botani (*Panah Bambu*, *Meriam Anggrek*, *Embun Bogor -45%*), simulasi gelombang real-time di medan `10×7` Skia & skor `.BKB`. | [Source & README](src/Games/BentengKebun/README.md) · [Docs](src/Games/BentengKebun/docs/architecture.md) · [Package](packages/Games/BentengKebun/README.md) · [Marketing ID](src/Games/BentengKebun/docs/marketing/id/marketing-copy.md) · [EN](src/Games/BentengKebun/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -463,6 +475,46 @@ Buitenzorg-Apps/
 | Reversi 8×8 Papan Jati & Zamrud (Gelap · ID) | Empat Beruntun 6×7 AI Alpha-Beta (Gelap · ID) |
 |---|---|
 | ![PapanKlasik Reversi Dark](src/Games/PapanKlasik/docs/screenshot/01-reversi-dark.png) | ![PapanKlasik Connect4 Dark](src/Games/PapanKlasik/docs/screenshot/02-connect4-dark.png) |
+
+---
+
+### 32. Cuaca (`v1.0.0`) — Kategori: `Lifestyle`
+
+- **Source Code**: [`src/Lifestyle/Cuaca`](src/Lifestyle/Cuaca/README.md) · **Installer**: [`cuaca.bzpkg`](packages/Lifestyle/Cuaca/cuaca.bzpkg) (`121 KiB`, universal) · **QEMU**: ✅ **8/8 OK** (`MILESTONE: CUACA OK`).
+
+| Bogor — Kota Hujan & Kurva 24 Jam Skia (Gelap · ID) | Mode Terang Bogor (ID) |
+|---|---|
+| ![Cuaca Bogor Dark](src/Lifestyle/Cuaca/docs/screenshot/01-bogor-dark.png) | ![Cuaca Bogor Light](src/Lifestyle/Cuaca/docs/screenshot/04-bogor-light.png) |
+
+---
+
+### 33. JurnalHarian (`v1.0.0`) — Kategori: `Lifestyle`
+
+- **Source Code**: [`src/Lifestyle/JurnalHarian`](src/Lifestyle/JurnalHarian/README.md) · **Installer**: [`jurnalharian.bzpkg`](packages/Lifestyle/JurnalHarian/jurnalharian.bzpkg) (`111 KiB`, universal) · **QEMU**: ✅ **8/8 OK** (`MILESTONE: JURNALHARIAN OK`).
+
+| Buku Harian & Spektrum Mood (Gelap · ID) | Mode Terang Kertas Hangat (ID) |
+|---|---|
+| ![JurnalHarian Dark](src/Lifestyle/JurnalHarian/docs/screenshot/01-journal-dark.png) | ![JurnalHarian Light](src/Lifestyle/JurnalHarian/docs/screenshot/04-journal-light.png) |
+
+---
+
+### 34. PotongAudio (`v1.0.0`) — Kategori: `Multimedia`
+
+- **Source Code**: [`src/Multimedia/PotongAudio`](src/Multimedia/PotongAudio/README.md) · **Installer**: [`potongaudio.bzpkg`](packages/Multimedia/PotongAudio/potongaudio.bzpkg) (`98 KiB`, universal) · **QEMU**: ✅ **10/10 OK** (`MILESTONE: POTONGAUDIO OK`).
+
+| Waveform Peak/RMS & Normalisasi -1.0 dBFS (Gelap · ID) | Mode Terang Studio (ID) |
+|---|---|
+| ![PotongAudio Jingle Dark](src/Multimedia/PotongAudio/docs/screenshot/01-jingle-dark.png) | ![PotongAudio Light](src/Multimedia/PotongAudio/docs/screenshot/04-jingle-light.png) |
+
+---
+
+### 35. BentengKebun (`v1.0.0`) — Kategori: `Games`
+
+- **Source Code**: [`src/Games/BentengKebun`](src/Games/BentengKebun/README.md) · **Installer**: [`bentengkebun.bzpkg`](packages/Games/BentengKebun/bentengkebun.bzpkg) (`154 KiB`, universal) · **QEMU**: ✅ **10/10 OK** (`MILESTONE: BENTENGKEBUN OK`).
+
+| Pertempuran Menara Botani Real-Time (Gelap · ID) | Mode Terang Kebun Raya (ID) |
+|---|---|
+| ![BentengKebun Battle Dark](src/Games/BentengKebun/docs/screenshot/01-battle-dark.png) | ![BentengKebun Battle Light](src/Games/BentengKebun/docs/screenshot/04-battle-light.png) |
 
 ---
 

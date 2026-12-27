@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.jurnalharian",
+  "name": "JurnalHarian",
+  "version": "1.0.0",
+  "description": "Buku harian pribadi luring, pelacak suasana hati (mood), catatan syukur & ekspor Markdown untuk Buitenzorg OS / Private offline daily diary, mood tracker & Markdown journal",
+  "category": "LIFESTYLE",
+  "entry": "JurnalHarian.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

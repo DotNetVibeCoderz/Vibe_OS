@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.potongaudio",
+  "name": "PotongAudio",
+  "version": "1.0.0",
+  "description": "Editor pemotong audio waveform Skia, normalisasi -1 dBFS, fade-in/out, reverse & ekspor PCM WAV / Skia waveform audio trimmer, DSP normalizer, fade/reverse & PCM WAV exporter",
+  "category": "MULTIMEDIA",
+  "entry": "PotongAudio.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

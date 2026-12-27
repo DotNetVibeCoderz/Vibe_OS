@@ -15,9 +15,9 @@
 | **Wave 0 — Fondasi, Adwam & App Browser** | 3 | 3 | 0 | **100%** | ✅ Selesai |
 | **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 10 | 0 | **90.9%** | 🟡 Hampir Selesai (`PerambanServo` dijadwalkan terakhir) |
 | **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 12 | 0 | **100%** | ✅ Selesai Penuh (12/12 aplikasi terverifikasi QEMU!) |
-| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 8 | 0 | **80.0%** | 🟡 Hampir Selesai (tersisa `Cuaca` & `JurnalHarian`) |
-| **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **31** | **0** | **79.5%** | 🟡 Berjalan (Hampir 80% Roadmap!) |
+| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 aplikasi terverifikasi QEMU!) |
+| **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 2 | 0 | **40.0%** | 🟡 Berjalan (`PotongAudio` & `BentengKebun` selesai) |
+| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **35** | **0** | **89.7%** | 🟡 Hampir Rampung (Tersisa 4 aplikasi lagi!) |
 | **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
 
 ### Progres Berdasarkan Pilar Kebutuhan Harian
@@ -26,7 +26,7 @@
 |---|---:|---:|---:|---|
 | **Kerja, Web Modern & Produktivitas** | 14 *(LembarKerja, Naskah, Slaid, Kalender, Kontak, Tuntas, KunciBrankas, KasHarian, SketsaVektor, Surat, ApiLab, DevKit, Konversi, KlipLayar)* | 1 | 15 | 100% aplikasi kerja harian selesai; tersisa flagship `PerambanServo` |
 | **Belajar & Edukasi** | 9 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir, TutorBelajar, UnsurKimia, AtlasDunia, NadaLatih)* | 0 | 9 | ✅ **Pilar Belajar & Edukasi 100% Selesai Penuh (9/9)!** |
-| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 8 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed, PapanKlasik)* | 7 | 15 | Tersisa `Cuaca`, `JurnalHarian` & 5 aplikasi Wave 4 |
+| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 12 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed, PapanKlasik, Cuaca, JurnalHarian, PotongAudio, BentengKebun)* | 3 | 15 | Tersisa `BalapNusantara`, `RimbaQuest` & `BoyEmu` |
 | **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
 
 ---
@@ -102,7 +102,7 @@
 
 ---
 
-## 🟡 Wave 3 — Utilitas Harian, Sains & Gaya Hidup (`P1/P2` · 10 Aplikasi — 80% Selesai)
+## ✅ Wave 3 — Utilitas Harian, Sains & Gaya Hidup (`P1/P2` · 10 Aplikasi — 100% Selesai!)
 
 | ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -114,17 +114,17 @@
 | `L-07` | **AtlasDunia** | [`Education/AtlasDunia`](src/Education/AtlasDunia/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `L-09` | **NadaLatih** | [`Education/NadaLatih`](src/Education/NadaLatih/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `P-04` | **PapanKlasik** | [`Games/PapanKlasik`](src/Games/PapanKlasik/README.md) | Bermain | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `P-09` | **Cuaca** | `Lifestyle/Cuaca` | Hiburan/Harian | C# JIT + Net | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `P-10` | **JurnalHarian** | `Lifestyle/JurnalHarian` | Hiburan/Harian | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-09` | **Cuaca** | [`Lifestyle/Cuaca`](src/Lifestyle/Cuaca/README.md) | Hiburan/Harian | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `P-10` | **JurnalHarian** | [`Lifestyle/JurnalHarian`](src/Lifestyle/JurnalHarian/README.md) | Hiburan/Harian | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 
 ---
 
-## ⏳ Wave 4 — Hiburan Lanjutan & Showcase Performa Native (`P2` · 5 Aplikasi)
+## 🟡 Wave 4 — Hiburan Lanjutan & Showcase Performa Native (`P2` · 5 Aplikasi — 40% Selesai)
 
 | ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `P-07` | **PotongAudio** | `Multimedia/PotongAudio` | Hiburan/Kreasi | C# JIT + Media | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `P-11` | **BentengKebun** | `Games/BentengKebun` | Bermain | C# JIT (`Buitenzorg.Game`) | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-07` | **PotongAudio** | [`Multimedia/PotongAudio`](src/Multimedia/PotongAudio/README.md) | Hiburan/Kreasi | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `P-11` | **BentengKebun** | [`Games/BentengKebun`](src/Games/BentengKebun/README.md) | Bermain | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `P-12` | **BalapNusantara** | `Games/BalapNusantara` | Bermain | Blood / Rust | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `P-13` | **RimbaQuest** | `Games/RimbaQuest` | Bermain | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `P-14` | **BoyEmu** | `Games/BoyEmu` | Bermain | Rust / Blood | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
@@ -133,6 +133,13 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-28 (Siklus 9 · Menuntaskan Wave 3 100% & Memulai Wave 4!)**:
+  - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot ter-QA visual tanpa cacat pada percobaan pertama, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN**:
+  1. **`P-09` `Lifestyle/Cuaca` v1.0.0** — Dasbor Cuaca Atmosferik (7 kota Nusantara & dunia termasuk Bogor Kota Hujan, kurva suhu 24 jam & hujan Skia, UV/Angin/Tekanan, prakiraan 7 hari, `°C/°F` & `.CSV`); **8/8 checks lulus di PC & QEMU** (`MILESTONE: CUACA OK`, `cuaca.bzpkg` 123.673 B).
+  2. **`P-10` `Lifestyle/JurnalHarian` v1.0.0** — Buku Harian Pribadi 100% Luring (5 pelacak mood + Spektrum Mood, sorotan syukur, simpan `.JRN` & ekspor antologi Markdown `.MD`); **8/8 checks lulus di PC & QEMU** (`MILESTONE: JURNALHARIAN OK`, `jurnalharian.bzpkg` 113.396 B).
+  3. **`P-07` `Multimedia/PotongAudio` v1.0.0** — Pemotong Waveform Peak/RMS Skia & Studio DSP 32-bit Float (batas IN/OUT interaktif, Normalisasi `-1.0 dBFS`, Fade In/Out kosinus, Reverse, meter Peak/RMS & ekspor 16-bit PCM `.WAV`); **10/10 checks lulus di PC & QEMU** (`MILESTONE: POTONGAUDIO OK`, `potongaudio.bzpkg` 100.255 B).
+  4. **`P-11` `Games/BentengKebun` v1.0.0** — Game Strategi Tower Defense Kebun Raya Nusantara (3 menara botani: Panah Bambu, Meriam Anggrek & Embun Bogor -45%, simulasi gelombang real-time medan `10×7` Skia & skor `.BKB`); **10/10 checks lulus di PC & QEMU** (`MILESTONE: BENTENGKEBUN OK`, `bentengkebun.bzpkg` 157.872 B).
+  - **Wave 3 selesai 100% (10/10)** · **Wave 4 mencapai 40% (2/5)** · Total aplikasi selesai: **35/39 (89.7%)**!
 - **2026-12-28 (Siklus 8 · Wave 3 Batch B — Menuntaskan Pilar Belajar & Edukasi 100%!)**:
   - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN** berbasis **Skia**:
   1. **`W-13` `Utilities/KlipLayar` v1.0.0** — Studio Tangkapan Layar & Anotasi Vektor Skia (6 alat: Panah, Kotak, Elips, Stabilo, Sensor Mosaik Privasi, Lencana Nomor + `.KLP` & ekspor `.PNG`); **10/10 checks lulus di PC & QEMU** (`MILESTONE: KLIPLAYAR OK`, `kliplayar.bzpkg` 116.814 B).

@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.cuaca",
+  "name": "Cuaca",
+  "version": "1.0.0",
+  "description": "Dasbor cuaca atmosferik, kurva suhu 24 jam Skia, indeks UV & prakiraan 7 hari kota Nusantara/dunia / Atmospheric weather dashboard, Skia 24h temperature curve & 7-day forecast",
+  "category": "LIFESTYLE",
+  "entry": "Cuaca.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}
