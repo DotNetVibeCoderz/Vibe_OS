@@ -276,6 +276,7 @@ pub(crate) fn kernel_main(info: &'static boot::BootInfo) -> ! {
     shellpack::init();
     bzpkg::load();
     firewall::load();
+    touchpad::mouse_load();
     if st {
         match vfs::long_name_self_test("/disk") {
             Ok(s) => println!("[kernel] MILESTONE: LONG NAMES OK ({})", s),

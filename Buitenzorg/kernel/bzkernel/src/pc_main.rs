@@ -583,7 +583,8 @@ fn boot_background() {
             }
         },
         || {
-            // a laptop's touch pad: every finger, not just a mouse
+            // a laptop's touch pad + mouse preferences (/disk/TOUCHPAD.CFG, /disk/MOUSE.CFG)
+            touchpad::mouse_load();
             touchpad::load();
             platform::pc::dw_i2c::init();
         },

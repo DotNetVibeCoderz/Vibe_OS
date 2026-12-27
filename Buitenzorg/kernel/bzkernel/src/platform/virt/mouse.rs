@@ -49,6 +49,17 @@ fn move_axis(axis: &AtomicI64, d: i64, max: &AtomicI64) {
 
 pub fn inject_relative(dx: i64, dy: i64, buttons: u8) {
     crate::device::note_input(crate::device::input::POINTER);
+    let (raw_dx, raw_dy) = crate::display::map_rel(dx, dy);
+    let (sx, sy) = crate::touchpad::mouse_apply_motion(raw_dx, raw_dy);
+    note_raw(raw_dx, raw_dy);
+    move_axis(&X, sx, &SPAN_X);
+    move_axis(&Y, sy, &SPAN_Y);
+    set_buttons(crate::touchpad::mouse_map_buttons(buttons));
+    PACKETS.fetch_add(1, Ordering::Relaxed);
+}
+
+pub fn inject_direct(dx: i64, dy: i64, buttons: u8) {
+    crate::device::note_input(crate::device::input::POINTER);
     let (dx, dy) = crate::display::map_rel(dx, dy);
     note_raw(dx, dy);
     move_axis(&X, dx, &SPAN_X);
@@ -98,6 +109,7 @@ static WHEEL: AtomicI64 = AtomicI64::new(0);
 
 /// Wheel notches from any pointing device (PS/2 IntelliMouse, virtio, USB).
 pub fn inject_wheel(notches: i64) {
+    let notches = crate::touchpad::mouse_map_wheel(notches);
     if notches != 0 {
         WHEEL.fetch_add(notches, Ordering::Relaxed);
         PACKETS.fetch_add(1, Ordering::Relaxed);

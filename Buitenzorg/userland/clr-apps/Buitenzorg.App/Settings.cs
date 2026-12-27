@@ -28,7 +28,13 @@ public sealed class TouchPadSettings
 {
     /// <summary>What it is; empty = none (an older pad works as a mouse).</summary>
     public string Name = "";
+    /// <summary>Precision touch pad mode enabled (false = plain mouse fallback).</summary>
+    public bool Enabled = true;
     public bool TapToClick = true;
+    /// <summary>Double-tap and slide at the same spot drags.</summary>
+    public bool TapDrag = true;
+    /// <summary>Adaptive pointer acceleration (false = flat 1:1 linear speed).</summary>
+    public bool Accel = true;
     /// <summary>The content follows the fingers.</summary>
     public bool Natural = true;
     /// <summary>1 to 10.</summary>
@@ -47,9 +53,12 @@ public sealed class TouchPadSettings
             switch (line.Substring(0, eq))
             {
                 case "pad": t.Name = v; break;
+                case "enabled": t.Enabled = v != "off"; break;
                 case "tap": t.TapToClick = v == "on"; break;
+                case "drag": t.TapDrag = v == "on"; break;
+                case "accel": t.Accel = v == "on"; break;
                 case "natural": t.Natural = v == "on"; break;
-                case "speed": if (int.TryParse(v, out int n)) t.Speed = n; break;
+                case "speed": if (int.TryParse(v, out int n)) t.Speed = Math.Clamp(n, 1, 10); break;
             }
         }
         return t;
@@ -59,9 +68,84 @@ public sealed class TouchPadSettings
     public void Save()
     {
         if (!Shell.IsAvailable) { _sim = this; return; }
+        Shell.Run("touchpad " + (Enabled ? "on" : "off"));
         Shell.Run("touchpad tap " + (TapToClick ? "on" : "off"));
+        Shell.Run("touchpad drag " + (TapDrag ? "on" : "off"));
+        Shell.Run("touchpad accel " + (Accel ? "on" : "off"));
         Shell.Run("touchpad natural " + (Natural ? "on" : "off"));
-        Shell.Run("touchpad speed " + Speed);
+        Shell.Run("touchpad speed " + Math.Clamp(Speed, 1, 10));
+    }
+
+    /// <summary>Restores factory defaults.</summary>
+    public void Reset()
+    {
+        Enabled = true;
+        TapToClick = true;
+        TapDrag = true;
+        Accel = true;
+        Natural = true;
+        Speed = 5;
+        if (!Shell.IsAvailable) { _sim = this; return; }
+        Shell.Run("touchpad reset");
+    }
+}
+
+/// <summary>Relative mouse settings: speed, acceleration, button swap, natural scroll (shell <c>mouse</c>).</summary>
+public sealed class MouseSettings
+{
+    /// <summary>1 to 10 (5 = 100% exact 1:1).</summary>
+    public int Speed = 5;
+    /// <summary>Optional ballistic pointer acceleration.</summary>
+    public bool Accel;
+    /// <summary>Swap left and right buttons (left-handed mode).</summary>
+    public bool SwapButtons;
+    /// <summary>Natural wheel scrolling (invert scroll direction).</summary>
+    public bool NaturalScroll;
+    static MouseSettings? _sim;
+
+    public static int SpeedPercent(int speed)
+    {
+        int s = Math.Clamp(speed, 1, 10);
+        return s <= 5 ? 25 + s * 15 : 100 + (s - 5) * 20;
+    }
+
+    public static MouseSettings Read()
+    {
+        if (!Shell.IsAvailable) return _sim ??= new MouseSettings();
+        var m = new MouseSettings();
+        foreach (var line in Shell.Run("mouse --raw").Lines)
+        {
+            int eq = line.IndexOf('=');
+            if (eq < 0) continue;
+            string v = line.Substring(eq + 1).Trim();
+            switch (line.Substring(0, eq))
+            {
+                case "speed": if (int.TryParse(v, out int n)) m.Speed = Math.Clamp(n, 1, 10); break;
+                case "accel": m.Accel = v == "on"; break;
+                case "swap": m.SwapButtons = v == "on"; break;
+                case "natural": m.NaturalScroll = v == "on"; break;
+            }
+        }
+        return m;
+    }
+
+    public void Save()
+    {
+        if (!Shell.IsAvailable) { _sim = this; return; }
+        Shell.Run("mouse speed " + Math.Clamp(Speed, 1, 10));
+        Shell.Run("mouse accel " + (Accel ? "on" : "off"));
+        Shell.Run("mouse swap " + (SwapButtons ? "on" : "off"));
+        Shell.Run("mouse natural " + (NaturalScroll ? "on" : "off"));
+    }
+
+    public void Reset()
+    {
+        Speed = 5;
+        Accel = false;
+        SwapButtons = false;
+        NaturalScroll = false;
+        if (!Shell.IsAvailable) { _sim = this; return; }
+        Shell.Run("mouse reset");
     }
 }
 

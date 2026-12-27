@@ -45,12 +45,13 @@ pub struct Hit {
 }
 
 /// Settings pages and actions: (label, extra words, action).
-const SETTINGS: [(&str, &str, &str); 9] = [
+const SETTINGS: [(&str, &str, &str); 10] = [
     ("Tema", "theme warna gelap terang dark light", "@theme"),
     ("Wallpaper berikutnya", "latar background gambar desktop", "@wallpaper"),
     ("Rapikan jendela", "tile susun window", "@tile"),
     ("Pengaturan tampilan", "display layar resolusi skala scaling ukuran", "msetting"),
     ("Pengaturan suara", "audio volume suara speaker", "msetting"),
+    ("Mouse & Touchpad", "mouse tetikus touchpad kursor pointer gulir scroll kidal", "msetting"),
     ("Screensaver", "layar tidur saver", "msetting"),
     ("Pengguna", "user akun password kata sandi", "msetting"),
     ("Tanggal & Waktu", "jam zona waktu date time clock bahasa region", "mwaktu"),

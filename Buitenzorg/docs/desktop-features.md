@@ -57,10 +57,17 @@ A precision touch pad (HID over I2C, as in Intel laptops) reports every finger:
 | Two | scroll, by the pixel, and coast on; a pinch zooms (Peramban, Gambar, the terminal); a tap is the right button |
 | Three | sideways: the next desktop; up: the Start menu |
 
-`touchpad` shows what was found; `touchpad tap off`, `touchpad natural off` (the
-content no longer follows the fingers), `touchpad speed 7`, or Pengaturan >
-Perangkat. `touchpad off` and a restart make it a plain mouse again. Written after the
-specifications and **not yet tried on hardware**; other pads work as a mouse.
+`touchpad` shows what was found (including logical size, scan-time support and
+report interval); `touchpad tap off`, `touchpad drag off`, `touchpad accel off`
+(flat 1:1 mouse-like speed), `touchpad natural off` (the content no longer
+follows the fingers), `touchpad speed 1-10`, `touchpad reset`, or **Pengaturan >
+Mouse & Touchpad** (which also configures mouse speed, pointer acceleration,
+left-handed button swap, natural wheel scrolling, and cursor size — also
+available from the shell as `mouse speed|accel|swap|natural|reset`).
+`touchpad off` (or the toggle in Pengaturan) and a restart make it a plain mouse
+again. Includes hardware `Scan Time` delta tracking, clickpad press
+stabilization, resting bottom-zone thumb rejection, and glitch-jump filtering;
+other pads work as a mouse.
 
 ### Tiling
 

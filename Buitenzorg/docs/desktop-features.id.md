@@ -48,10 +48,17 @@ Touchpad presisi (HID lewat I2C, seperti di laptop Intel) melaporkan tiap jari:
 | Dua | menggulir per piksel dan meluncur; cubit = zoom (Peramban, Gambar, terminal); ketuk = tombol kanan |
 | Tiga | ke samping: desktop berikutnya; ke atas: menu Start |
 
-`touchpad` menampilkan yang ditemukan; `touchpad tap off`, `touchpad natural off`
-(isi tidak lagi mengikuti jari), `touchpad speed 7`, atau Pengaturan > Perangkat.
-`touchpad off` lalu mulai ulang menjadikannya mouse biasa. Ditulis dari
-spesifikasinya dan **belum dicoba di perangkat**; touchpad lain jalan sebagai mouse.
+`touchpad` menampilkan perangkat yang ditemukan (termasuk resolusi logis,
+dukungan `scan-time`, dan interval laporan); `touchpad tap off`,
+`touchpad drag off`, `touchpad accel off` (kecepatan datar 1:1 seperti mouse),
+`touchpad natural off` (isi tidak lagi mengikuti jari), `touchpad speed 1-10`,
+`touchpad reset`, atau **Pengaturan > Mouse & Touchpad** (yang juga mengatur
+kecepatan mouse, akselerasi pointer, tukar tombol kidal, gulir roda alami, dan
+ukuran kursor — juga tersedia di shell lewat `mouse speed|accel|swap|natural|reset`).
+`touchpad off` (atau sakelar di Pengaturan) lalu mulai ulang menjadikannya
+mouse biasa. Kini dilengkapi pelacakan `Scan Time` perangkat keras, stabilisasi
+tekan clickpad, penolakan ibu jari di zona bawah, dan filter lonjakan koordinat;
+touchpad lain tetap jalan sebagai mouse.
 
 ## Personalisasi (Pengaturan > Tampilan)
 

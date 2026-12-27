@@ -117,8 +117,15 @@ public static class SettingsApp
         public string CatalogPath = FontCatalog.DefaultPath;
         // Perangkat & shell
         public ComboBox Profile = null!, Osk = null!, OskHand = null!;
-        public CheckBox PadTap = null!, PadNatural = null!;
+        // Mouse & Touchpad
+        public Slider MouseSpeed = null!;
+        public CheckBox MouseAccel = null!, MouseSwap = null!, MouseNatural = null!;
+        public ToggleSwitch MouseLargeCursor = null!;
+        public ToggleSwitch PadEnabled = null!;
+        public CheckBox PadTap = null!, PadDrag = null!, PadAccel = null!, PadNatural = null!;
         public Slider PadSpeed = null!;
+        public Button InputReset = null!;
+        public TextBlock MouseSpeedText = null!, PadSpeedText = null!, PadInfo = null!, InputStatus = null!;
         public ToggleSwitch ShellAuto = null!;
         public ListBox Shells = null!;
         public Button Back = null!;
@@ -725,20 +732,11 @@ public static class SettingsApp
         var row2 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row2.Children.Add(new TextBlock("Keyboard satu tangan") { VerticalAlignment = VerticalAlignment.Center });
         row2.Children.Add(parts.OskHand);
-        // a laptop's precision touch pad
-        var pad = Buitenzorg.App.TouchPadSettings.Read();
-        var row3 = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = pad.Name.Length > 0 };
-        parts.PadTap = new CheckBox("Ketuk = klik", pad.TapToClick);
-        parts.PadTap.IsCheckedChanged += t => { pad.TapToClick = t.IsChecked; pad.Save(); };
-        parts.PadNatural = new CheckBox("Isi mengikuti jari", pad.Natural);
-        parts.PadNatural.IsCheckedChanged += t => { pad.Natural = t.IsChecked; pad.Save(); };
-        parts.PadSpeed = new Slider { Minimum = 1, Maximum = 10, Value = pad.Speed, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 120 };
-        parts.PadSpeed.ValueChanged += s => { if ((int)s.Value != pad.Speed) { pad.Speed = (int)s.Value; pad.Save(); } };
-        row3.Children.Add(new TextBlock("Touchpad") { VerticalAlignment = VerticalAlignment.Center });
-        row3.Children.Add(parts.PadTap);
-        row3.Children.Add(parts.PadNatural);
-        row3.Children.Add(new TextBlock("Laju") { VerticalAlignment = VerticalAlignment.Center });
-        row3.Children.Add(parts.PadSpeed);
+
+        var inputHint = new TextBlock("Pengaturan kecepatan, akselerasi, tombol kidal, dan gestur tersedia di halaman Mouse & Touchpad.")
+        {
+            TextWrapping = TextWrapping.Wrap,
+        }.WithClass("faint");
 
         var names = AppSettings.Choices(AppSettings.ShellPackKey);
         var titles = AppSettings.Choices(AppSettings.ShellPackKey, descriptions: true);
@@ -763,7 +761,148 @@ public static class SettingsApp
         parts.ShellStatus.Classes.Add("faint");
         Sync(parts);
         return Page("Perangkat", "Profil menentukan shell dan keyboard layar. Ctrl+Alt+Backspace selalu kembali ke Kebun.",
-            row, row2, row3, parts.ShellAuto, parts.Shells, parts.ShellStatus);
+            row, row2, inputHint, parts.ShellAuto, parts.Shells, parts.ShellStatus);
+    }
+
+    /// <summary>Mouse &amp; Touchpad: speed, acceleration, button swap, natural scroll,
+    /// precision touch pad toggle and gesture options.</summary>
+    static StackPanel MouseTouchpadPage(Parts parts)
+    {
+        var mouse = Buitenzorg.App.MouseSettings.Read();
+        var pad = Buitenzorg.App.TouchPadSettings.Read();
+        bool syncing = false;
+
+        // --- Mouse card ---
+        var mouseBody = new StackPanel { Spacing = 8 };
+        mouseBody.Children.Add(new TextBlock("Mouse & Penunjuk").WithClass("strong"));
+        mouseBody.Children.Add(new TextBlock("Berlaku untuk mouse USB, PS/2, VirtIO, dan touchpad pada mode mouse biasa.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint"));
+
+        parts.MouseSpeedText = new TextBlock("Kecepatan: " + mouse.Speed + " / 10 (" + Buitenzorg.App.MouseSettings.SpeedPercent(mouse.Speed) + "%)");
+        parts.MouseSpeed = new Slider { Minimum = 1, Maximum = 10, Value = mouse.Speed, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 195 };
+        parts.MouseSpeed.ValueChanged += s =>
+        {
+            if (syncing) return;
+            int v = (int)s.Value;
+            parts.MouseSpeedText.Text = "Kecepatan: " + v + " / 10 (" + Buitenzorg.App.MouseSettings.SpeedPercent(v) + "%)";
+            if (v != mouse.Speed) { mouse.Speed = v; mouse.Save(); }
+        };
+        var mSpeedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        mSpeedRow.Children.Add(parts.MouseSpeed);
+        mSpeedRow.Children.Add(parts.MouseSpeedText);
+
+        parts.MouseAccel = new CheckBox("Akselerasi pointer mouse", mouse.Accel);
+        parts.MouseAccel.IsCheckedChanged += t => { if (syncing) return; mouse.Accel = t.IsChecked; mouse.Save(); };
+        parts.MouseSwap = new CheckBox("Tukar tombol kiri & kanan (mode kidal)", mouse.SwapButtons);
+        parts.MouseSwap.IsCheckedChanged += t => { if (syncing) return; mouse.SwapButtons = t.IsChecked; mouse.Save(); };
+        parts.MouseNatural = new CheckBox("Gulir roda alami (natural scroll)", mouse.NaturalScroll);
+        parts.MouseNatural.IsCheckedChanged += t => { if (syncing) return; mouse.NaturalScroll = t.IsChecked; mouse.Save(); };
+        parts.MouseLargeCursor = new ToggleSwitch("", AppSettings.LargeCursor) { OnContent = "Kursor besar", OffContent = "Kursor normal", Padding = new Thickness(0) };
+        parts.MouseLargeCursor.IsCheckedChanged += t =>
+        {
+            if (syncing) return;
+            AppSettings.LargeCursor = t.IsChecked;
+            if (parts.Cursor != null && parts.Cursor.IsChecked != t.IsChecked) parts.Cursor.IsChecked = t.IsChecked;
+        };
+        if (parts.Cursor != null)
+            parts.Cursor.IsCheckedChanged += t => { if (parts.MouseLargeCursor.IsChecked != t.IsChecked) parts.MouseLargeCursor.IsChecked = t.IsChecked; };
+
+        mouseBody.Children.Add(mSpeedRow);
+        mouseBody.Children.Add(parts.MouseAccel);
+        mouseBody.Children.Add(parts.MouseSwap);
+        mouseBody.Children.Add(parts.MouseNatural);
+        mouseBody.Children.Add(parts.MouseLargeCursor);
+        var mouseCard = new Border { Padding = new Thickness(12), Child = mouseBody }.WithClass("card");
+
+        // --- Touchpad card ---
+        var padBody = new StackPanel { Spacing = 8 };
+        padBody.Children.Add(new TextBlock("Touchpad Presisi (Laptop)").WithClass("strong"));
+        bool hasPad = pad.Name.Length > 0 && pad.Name != "off";
+        parts.PadInfo = new TextBlock(hasPad
+            ? "Perangkat: " + pad.Name
+            : "Tidak terdeteksi touchpad presisi I2C saat ini — touchpad berjalan sebagai mouse biasa. Pilihan tetap disimpan di /disk/TOUCHPAD.CFG.")
+        {
+            TextWrapping = TextWrapping.Wrap,
+        }.WithClass("faint");
+
+        parts.PadEnabled = new ToggleSwitch("", pad.Enabled)
+        {
+            OnContent = "Touchpad presisi aktif (multi-jari)",
+            OffContent = "Mode mouse biasa (restart bila perlu)",
+            Padding = new Thickness(0),
+        };
+        parts.PadEnabled.IsCheckedChanged += t =>
+        {
+            if (syncing) return;
+            pad.Enabled = t.IsChecked;
+            pad.Save();
+            parts.InputStatus.Text = pad.Enabled
+                ? "Touchpad presisi diaktifkan."
+                : "Touchpad dialihkan ke mode mouse biasa (mulai ulang bila perlu).";
+        };
+
+        parts.PadSpeedText = new TextBlock("Laju: " + pad.Speed + " / 10");
+        parts.PadSpeed = new Slider { Minimum = 1, Maximum = 10, Value = pad.Speed, TickFrequency = 1, IsSnapToTickEnabled = true, Width = 195 };
+        parts.PadSpeed.ValueChanged += s =>
+        {
+            if (syncing) return;
+            int v = (int)s.Value;
+            parts.PadSpeedText.Text = "Laju: " + v + " / 10";
+            if (v != pad.Speed) { pad.Speed = v; pad.Save(); }
+        };
+        var pSpeedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        pSpeedRow.Children.Add(parts.PadSpeed);
+        pSpeedRow.Children.Add(parts.PadSpeedText);
+
+        parts.PadAccel = new CheckBox("Akselerasi adaptif (mati = datar 1:1)", pad.Accel);
+        parts.PadAccel.IsCheckedChanged += t => { if (syncing) return; pad.Accel = t.IsChecked; pad.Save(); };
+        parts.PadTap = new CheckBox("Ketuk untuk klik (1 kiri, 2 kanan, 3 tengah)", pad.TapToClick);
+        parts.PadTap.IsCheckedChanged += t => { if (syncing) return; pad.TapToClick = t.IsChecked; pad.Save(); };
+        parts.PadDrag = new CheckBox("Ketuk lalu seret (tap-and-drag)", pad.TapDrag);
+        parts.PadDrag.IsCheckedChanged += t => { if (syncing) return; pad.TapDrag = t.IsChecked; pad.Save(); };
+        parts.PadNatural = new CheckBox("Gulir dua jari mengikuti arah jari", pad.Natural);
+        parts.PadNatural.IsCheckedChanged += t => { if (syncing) return; pad.Natural = t.IsChecked; pad.Save(); };
+
+        padBody.Children.Add(parts.PadInfo);
+        padBody.Children.Add(parts.PadEnabled);
+        padBody.Children.Add(pSpeedRow);
+        padBody.Children.Add(parts.PadAccel);
+        padBody.Children.Add(parts.PadTap);
+        padBody.Children.Add(parts.PadDrag);
+        padBody.Children.Add(parts.PadNatural);
+        var padCard = new Border { Padding = new Thickness(12), Child = padBody }.WithClass("card");
+
+        // --- Reset footer ---
+        parts.InputStatus = new TextBlock("Perubahan diterapkan langsung dan tersimpan di /disk/MOUSE.CFG dan /disk/TOUCHPAD.CFG.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint");
+        parts.InputReset = new Button("Kembalikan bawaan", _ =>
+        {
+            syncing = true;
+            mouse.Reset();
+            pad.Reset();
+            parts.MouseSpeed.Value = mouse.Speed;
+            parts.MouseSpeedText.Text = "Kecepatan: " + mouse.Speed + " / 10 (" + Buitenzorg.App.MouseSettings.SpeedPercent(mouse.Speed) + "%)";
+            parts.MouseAccel.IsChecked = mouse.Accel;
+            parts.MouseSwap.IsChecked = mouse.SwapButtons;
+            parts.MouseNatural.IsChecked = mouse.NaturalScroll;
+            parts.PadEnabled.IsChecked = pad.Enabled;
+            parts.PadSpeed.Value = pad.Speed;
+            parts.PadSpeedText.Text = "Laju: " + pad.Speed + " / 10";
+            parts.PadAccel.IsChecked = pad.Accel;
+            parts.PadTap.IsChecked = pad.TapToClick;
+            parts.PadDrag.IsChecked = pad.TapDrag;
+            parts.PadNatural.IsChecked = pad.Natural;
+            syncing = false;
+            parts.InputStatus.Text = "Pengaturan mouse dan touchpad dikembalikan ke bawaan.";
+        }).WithClass("subtle");
+        var foot = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        foot.Children.Add(parts.InputReset);
+
+        var content = new StackPanel { Spacing = 10 };
+        content.Children.Add(mouseCard);
+        content.Children.Add(padCard);
+        content.Children.Add(foot);
+        content.Children.Add(parts.InputStatus);
+        return Page("Mouse & Touchpad", "Atur kecepatan penunjuk, akselerasi, tombol utama, dan gestur touchpad laptop.",
+            new ScrollViewer { Content = content, Height = 350 });
     }
 
     /// <summary>Shows what the kernel decided (a choice may be refused, e.g. a locked Kios).</summary>
@@ -999,6 +1138,7 @@ public static class SettingsApp
         // Jaringan: the same panel as the Jaringan app (tray network icon)
         parts.Network = new MJaring.NetworkPanel(headless);
         var device = DevicePage(parts);
+        var inputPage = MouseTouchpadPage(parts);
         var network = Page("Jaringan", "Status kabel dan Wi-Fi, cari dan sambungkan jaringan nirkabel.", new ScrollViewer { Content = parts.Network.Root, Height = 330 });
         var pages = new List<(string, IconKind, Control)>
         {
@@ -1013,6 +1153,7 @@ public static class SettingsApp
             ("Aplikasi", IconKind.Folder, appsPage),
             ("AI", IconKind.Cpu, aiPage),
             ("Layanan", IconKind.Gear, servicesPage),
+            ("Mouse/Touchpad", IconKind.Info, inputPage),
         };
         var host = new Border { Padding = new Thickness(16, 0, 0, 0) };
         var nav = new ListBox { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(6), Width = 168 };
@@ -1196,16 +1337,38 @@ public static class SettingsApp
         p.OskHand.SelectedIndex = handWas;
         // the touch pad's choices reach the system, whether there is one or not
         var padWas = Buitenzorg.App.TouchPadSettings.Read();
-        (bool natural, int speed) = (padWas.Natural, padWas.Speed);
+        (bool natural, int speed, bool drag, bool accel) = (padWas.Natural, padWas.Speed, padWas.TapDrag, padWas.Accel);
         p.PadNatural.IsChecked = !natural;
+        p.PadDrag.IsChecked = !drag;
+        p.PadAccel.IsChecked = !accel;
         p.PadSpeed.Value = speed == 7 ? 3 : 7;
         var padNow = Buitenzorg.App.TouchPadSettings.Read();
-        bool padOk = padNow.Natural == !natural && padNow.Speed == (speed == 7 ? 3 : 7);
+        bool padOk = padNow.Natural == !natural && padNow.TapDrag == !drag && padNow.Accel == !accel && padNow.Speed == (speed == 7 ? 3 : 7);
         p.PadNatural.IsChecked = natural;
+        p.PadDrag.IsChecked = drag;
+        p.PadAccel.IsChecked = accel;
         p.PadSpeed.Value = speed;
         padNow = Buitenzorg.App.TouchPadSettings.Read();
-        c.That(padOk && padNow.Natural == natural && padNow.Speed == speed, "the touch pad's choices are taken and put back");
+        c.That(padOk && padNow.Natural == natural && padNow.TapDrag == drag && padNow.Accel == accel && padNow.Speed == speed, "the touch pad's choices are taken and put back");
+        // mouse choices reach the system too
+        var mouseWas = Buitenzorg.App.MouseSettings.Read();
+        (int mSpd, bool mAcc, bool mSwp, bool mNat) = (mouseWas.Speed, mouseWas.Accel, mouseWas.SwapButtons, mouseWas.NaturalScroll);
+        p.MouseSpeed.Value = mSpd == 8 ? 3 : 8;
+        p.MouseAccel.IsChecked = !mAcc;
+        p.MouseSwap.IsChecked = !mSwp;
+        p.MouseNatural.IsChecked = !mNat;
+        var mouseNow = Buitenzorg.App.MouseSettings.Read();
+        bool mouseOk = mouseNow.Speed == (mSpd == 8 ? 3 : 8) && mouseNow.Accel == !mAcc && mouseNow.SwapButtons == !mSwp && mouseNow.NaturalScroll == !mNat;
+        p.MouseSpeed.Value = mSpd;
+        p.MouseAccel.IsChecked = mAcc;
+        p.MouseSwap.IsChecked = mSwp;
+        p.MouseNatural.IsChecked = mNat;
+        mouseNow = Buitenzorg.App.MouseSettings.Read();
+        c.That(mouseOk && mouseNow.Speed == mSpd && mouseNow.Accel == mAcc && mouseNow.SwapButtons == mSwp && mouseNow.NaturalScroll == mNat, "mouse choices are taken and put back");
         c.That(p.OskHand.Items.Count == 3 && handNow == 2 && AppSettings.OskHand == handWas, "one-handed keyboard: " + p.OskHand.Items.Count + " choices, set " + handNow);
+        p.Nav.SelectedIndex = 11;
+        w.RenderFrame();
+        c.That(w.LastFrameOps > 25, "Mouse & Touchpad page drew " + w.LastFrameOps + " ops");
         p.Nav.SelectedIndex = 7;
         w.RenderFrame();
         c.That(w.LastFrameOps > 20, "Perangkat page drew " + w.LastFrameOps + " ops");

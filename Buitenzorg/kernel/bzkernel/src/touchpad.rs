@@ -56,8 +56,10 @@ pub struct Layout {
     report: u8,
     fingers: Vec<Finger>,
     count: Option<Field>,
+    scan_time: Option<Field>,
     button: Option<Field>,
-    /// The largest coordinates, and what they are in 1/100 mm.
+    /// Logical coordinate range, and physical dimensions in 1/100 mm.
+    min: (i32, i32),
     max: (i32, i32),
     size: (i32, i32),
     mode: Option<Feature>,
@@ -167,38 +169,65 @@ impl Layout {
                         let finger = inside.iter().any(|c| c.1 == DIGITIZER << 16 | 0x22);
                         match (kind, u >> 16, u & 0xFFFF) {
                             (0x80, page, usage) if pad => {
-                                out.report = g.report;
                                 match (page, usage) {
                                     (1, 0x30 | 0x31) if finger => {
+                                        out.report = g.report;
                                         let x = usage == 0x30;
                                         let one = out.fingers.last_mut()?;
                                         *if x { &mut one.x } else { &mut one.y } = Some(f);
-                                        let unit = match g.unit & 0xF {
-                                            1 => 1000, // cm
-                                            3 => 2540, // inch
+                                        // Low byte 0x11 = SI Linear (cm), 0x13 = English Linear (inch).
+                                        // Checking the full low byte avoids matching time units (0x1001).
+                                        let unit = match g.unit & 0xFF {
+                                            0x11 => 1000, // cm -> 1/100 mm
+                                            0x13 => 2540, // inch -> 1/100 mm
                                             _ => 0,
                                         };
-                                        let mut size = (g.pmax - g.pmin) as i64 * unit;
+                                        // Per HID spec 6.2.2.7: physical 0..0 defaults to logical range.
+                                        let pspan = if g.pmin == 0 && g.pmax == 0 {
+                                            (g.max - g.min) as i64
+                                        } else {
+                                            (g.pmax - g.pmin) as i64
+                                        };
+                                        let mut size = pspan * unit;
                                         for _ in 0..g.exponent.unsigned_abs().min(6) {
                                             size = if g.exponent < 0 { size / 10 } else { size * 10 };
                                         }
                                         // a pad that does not say: 10 x 6 cm
                                         let size = if (1000..40000).contains(&size) { size as i32 } else if x { 10000 } else { 6000 };
                                         if x {
-                                            (out.max.0, out.size.0) = (g.max.max(1), size);
+                                            (out.min.0, out.max.0, out.size.0) = (g.min, g.max.max(g.min + 1), size);
                                         } else {
-                                            (out.max.1, out.size.1) = (g.max.max(1), size);
+                                            (out.min.1, out.max.1, out.size.1) = (g.min, g.max.max(g.min + 1), size);
                                         }
                                     }
-                                    (DIGITIZER, 0x42) if finger => out.fingers.last_mut()?.tip = Some(f),
-                                    (DIGITIZER, 0x47) if finger => out.fingers.last_mut()?.confidence = Some(f),
-                                    (DIGITIZER, 0x51) if finger => out.fingers.last_mut()?.id = Some(f),
-                                    (DIGITIZER, 0x54) => out.count = Some(f),
-                                    (9, 1) => out.button = Some(f),
+                                    (DIGITIZER, 0x42) if finger => {
+                                        out.report = g.report;
+                                        out.fingers.last_mut()?.tip = Some(f);
+                                    }
+                                    (DIGITIZER, 0x47) if finger => {
+                                        out.report = g.report;
+                                        out.fingers.last_mut()?.confidence = Some(f);
+                                    }
+                                    (DIGITIZER, 0x51) if finger => {
+                                        out.report = g.report;
+                                        out.fingers.last_mut()?.id = Some(f);
+                                    }
+                                    (DIGITIZER, 0x54) => {
+                                        out.report = g.report;
+                                        out.count = Some(f);
+                                    }
+                                    (DIGITIZER, 0x56) => {
+                                        out.report = g.report;
+                                        out.scan_time = Some(f);
+                                    }
+                                    (9, 1) => {
+                                        out.report = g.report;
+                                        out.button = Some(f);
+                                    }
                                     _ => {}
                                 }
                             }
-                            (0xB0, DIGITIZER, usage) if setup => {
+                            (0xB0, DIGITIZER, usage) if setup || pad => {
                                 let it = Some(Feature { report: g.report, field: f });
                                 match usage {
                                     0x52 => out.mode = it,
@@ -264,6 +293,8 @@ pub struct Contact {
 pub struct Frame {
     pub fingers: Vec<Contact>,
     pub button: bool,
+    /// Optional 16-bit hardware scan time in 100 us (0.1 ms) ticks (HID 0x0D/0x56).
+    pub scan_time: Option<u32>,
 }
 
 /// A touch pad on an I2C bus.
@@ -351,8 +382,11 @@ impl<B: Bus> Pad<B> {
             m.push(number);
         }
         m.extend_from_slice(&self.data.to_le_bytes());
-        m.extend_from_slice(&(3 + bytes.len() as u16).to_le_bytes());
-        m.push(number);
+        let id_len = (number != 0) as u16;
+        m.extend_from_slice(&(2 + id_len + bytes.len() as u16).to_le_bytes());
+        if number != 0 {
+            m.push(number);
+        }
         m.extend_from_slice(bytes);
         self.bus.transfer(&m, &mut [])
     }
@@ -388,34 +422,61 @@ impl<B: Bus> Pad<B> {
             self.part = Frame::default();
             self.missing = count.min(10);
         }
+        if let Some(st) = l.scan_time {
+            self.part.scan_time = Some(bits_of(r, st));
+        }
         self.part.button |= l.button.is_some_and(|f| bits_of(r, f) != 0);
-        for f in l.fingers.iter().take(self.missing as usize) {
+        let span_x = (l.max.0 - l.min.0).max(1) as i64;
+        let span_y = (l.max.1 - l.min.1).max(1) as i64;
+        let take_n = (self.missing as usize).min(l.fingers.len());
+        let mut found_active = 0u32;
+        let mut push_slot = |idx: usize, f: &Finger| -> bool {
             let get = |f: Option<Field>| f.map(|f| bits_of(r, f));
-            self.missing -= 1;
             if get(f.tip) != Some(1) {
-                continue;
+                return false;
             }
             let (x, y) = (get(f.x).unwrap_or(0) as i64, get(f.y).unwrap_or(0) as i64);
             self.part.fingers.push(Contact {
-                id: get(f.id).unwrap_or(0),
-                x: (x * l.size.0 as i64 / l.max.0 as i64) as i32,
-                y: (y * l.size.1 as i64 / l.max.1 as i64) as i32,
+                id: get(f.id).unwrap_or(idx as u32),
+                x: ((x - l.min.0 as i64) * l.size.0 as i64 / span_x).clamp(0, l.size.0 as i64) as i32,
+                y: ((y - l.min.1 as i64) * l.size.1 as i64 / span_y).clamp(0, l.size.1 as i64) as i32,
                 sure: get(f.confidence).unwrap_or(1) != 0,
             });
+            true
+        };
+        for (idx, f) in l.fingers.iter().enumerate().take(take_n) {
+            self.missing -= 1;
+            if push_slot(idx, f) {
+                found_active += 1;
+            }
+        }
+        // Sparse parallel pad: some firmwares keep finger 1 in slot 1 after slot 0 lifts.
+        if self.missing == 0 && count > 0 && count <= l.fingers.len() as u32 && found_active < count {
+            for (idx, f) in l.fingers.iter().enumerate().skip(take_n) {
+                if found_active >= count {
+                    break;
+                }
+                if push_slot(idx, f) {
+                    found_active += 1;
+                }
+            }
         }
         (self.missing == 0).then(|| self.part.clone())
     }
 
     pub fn summary(&self) -> String {
         format!(
-            "{:04x}:{:04x}, {}.{} x {}.{} cm, {} finger(s) a report",
+            "{:04x}:{:04x}, {}.{} x {}.{} cm ({}x{}), {} finger(s)/report{}",
             self.vendor,
             self.product,
             self.layout.size.0 / 1000,
             self.layout.size.0 / 100 % 10,
             self.layout.size.1 / 1000,
             self.layout.size.1 / 100 % 10,
-            self.layout.fingers.len()
+            self.layout.max.0 - self.layout.min.0,
+            self.layout.max.1 - self.layout.min.1,
+            self.layout.fingers.len(),
+            if self.layout.scan_time.is_some() { ", scan-time" } else { "" }
         )
     }
 }
@@ -443,6 +504,10 @@ pub enum Act {
 pub struct Choices {
     /// A tap clicks.
     pub tap: bool,
+    /// Double-tap-and-drag at the same spot.
+    pub drag: bool,
+    /// Adaptive acceleration (off = flat linear mouse-like speed).
+    pub accel: bool,
     /// The content follows the fingers (else the scroll bar does).
     pub natural: bool,
     /// How fast the pointer goes, 1..=10.
@@ -450,7 +515,7 @@ pub struct Choices {
 }
 
 impl Choices {
-    pub const DEFAULT: Choices = Choices { tap: true, natural: true, speed: 5 };
+    pub const DEFAULT: Choices = Choices { tap: true, drag: true, accel: true, natural: true, speed: 5 };
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -483,6 +548,12 @@ pub struct Gestures {
     moved: bool,
     used: bool,
     last: u64,
+    /// Previous hardware scan time (0.1 ms ticks) and running nominal frame period (0.1 ms).
+    last_scan: Option<u32>,
+    nom_dt: i32,
+    /// Smoothed pointer speed (mm/s) and previous step vector (for reversal damping).
+    ptr_speed: i32,
+    last_by: (i32, i32),
     // the pointer's fractions of a pixel
     rest: (i32, i32),
     scroll_rest: (i32, i32),
@@ -491,8 +562,15 @@ pub struct Gestures {
     physical: u8,
     release_at: u64,
     tapped_at: u64,
+    tapped_pos: (i32, i32),
+    first_pos: (i32, i32),
     drag: bool,
     drag_armed: bool,
+    /// Post-clickpad-button stabilization (suppresses finger roll on physical click).
+    button_freeze_until: u64,
+    button_anchor: (i32, i32),
+    /// Post-multifinger settle window (suppresses cursor yank when lifting 2+ fingers).
+    settle_until: u64,
     two: Two,
     apart: i64,
     centre: (i32, i32),
@@ -503,12 +581,23 @@ pub struct Gestures {
 }
 
 /// A tap is shorter than this (ms) and moves less than that (1/100 mm).
-const TAP_MS: u64 = 220;
+const TAP_MS: u64 = 200;
 const TAP_WAY: i32 = 150;
-/// A finger must go this far before the pointer follows: resting is not moving.
-const START: i32 = 40;
+/// A finger must go this far before the pointer follows: stops touchdown jitter.
+const START: i32 = 65;
+/// Tap-and-drag window (ms) and spatial radius (1/100 mm) from the tap point.
+const DRAG_MS: u64 = 170;
+const DRAG_RADIUS: i64 = 800;
+/// Single-frame coordinate jump guard (25 mm in < 35 ms = sensor glitch / ID swap).
+const MAX_STEP: i64 = 2500;
+/// Clickpad press/release stabilization window (ms) and break-out distance (1/100 mm).
+const CLICK_FREEZE_MS: u64 = 110;
+const CLICK_FREEZE_WAY: i64 = 180;
+/// Post-scroll/pinch lift settle window (ms) and break-out distance (1/100 mm).
+const SETTLE_MS: u64 = 110;
+const SETTLE_WAY: i64 = 280;
 /// Pixels a millimetre of two fingers scrolls.
-const SCROLL_PX: i32 = 11;
+const SCROLL_PX: i32 = 10;
 
 fn length(a: (i32, i32), b: (i32, i32)) -> i64 {
     let (x, y) = ((a.0 - b.0) as i64, (a.1 - b.1) as i64);
@@ -537,14 +626,23 @@ impl Gestures {
             moved: false,
             used: false,
             last: 0,
+            last_scan: None,
+            nom_dt: 80,
+            ptr_speed: 0,
+            last_by: (0, 0),
             rest: (0, 0),
             scroll_rest: (0, 0),
             held: 0,
             physical: 0,
             release_at: 0,
             tapped_at: 0,
+            tapped_pos: (0, 0),
+            first_pos: (0, 0),
             drag: false,
             drag_armed: false,
+            button_freeze_until: 0,
+            button_anchor: (0, 0),
+            settle_until: 0,
             two: Two::Undecided,
             apart: 0,
             centre: (0, 0),
@@ -599,21 +697,64 @@ impl Gestures {
         }
     }
 
+    /// Whether a finger is resting passively in the bottom clickpad button zone.
+    fn is_resting_thumb(&self, d: &Down) -> bool {
+        let bottom = self.size.1 * 84 / 100;
+        d.from.1 > bottom && d.at.1 > bottom && length(d.from, d.at) < 300
+    }
+
     /// The fingers of one moment. `typing`: keys were pressed just now.
     pub fn frame(&mut self, now: u64, f: &Frame, typing: bool, c: Choices, out: &mut Vec<Act>) {
         self.tick(now, out);
-        let dt = now.saturating_sub(self.last).clamp(4, 50) as i32;
+        // Compute true inter-frame time in 0.1 ms ticks: prefer hardware Scan Time,
+        // otherwise keep nominal report interval during I2C FIFO burst drains instead
+        // of collapsing dt to 4 ms (which would falsely spike velocity/acceleration).
+        let wall_ms = now.saturating_sub(self.last);
+        let dt_tenths = match (f.scan_time, self.last_scan) {
+            (Some(st), Some(prev)) if wall_ms <= 120 => {
+                let d = (st.wrapping_sub(prev) & 0xFFFF) as i32;
+                if (20..=600).contains(&d) {
+                    self.nom_dt = ((self.nom_dt * 3 + d) / 4).clamp(40, 200);
+                    d
+                } else {
+                    self.nom_dt
+                }
+            }
+            _ => {
+                if (4..=50).contains(&wall_ms) {
+                    let d = wall_ms as i32 * 10;
+                    self.nom_dt = ((self.nom_dt * 3 + d) / 4).clamp(40, 200);
+                    d
+                } else if wall_ms < 4 {
+                    self.nom_dt
+                } else {
+                    500
+                }
+            }
+        };
+        let dt = (dt_tenths / 10).clamp(4, 50);
+        self.last_scan = f.scan_time;
         self.last = now;
+        if wall_ms > 50 {
+            self.ptr_speed = 0;
+            self.last_by = (0, 0);
+        }
+
         let before = self.down.iter().filter(|d| !d.palm).count();
         // who left, who came, who went where
         self.down.retain(|d| f.fingers.iter().any(|c| c.id == d.id));
-        let mut step = Vec::new();
+        let mut step: Vec<(u32, (i32, i32))> = Vec::new();
         for p in &f.fingers {
             match self.down.iter_mut().find(|d| d.id == p.id) {
                 Some(d) => {
                     d.palm |= !p.sure;
-                    let by = (p.x - d.at.0, p.y - d.at.1);
+                    let raw_by = (p.x - d.at.0, p.y - d.at.1);
+                    let glitch = length((0, 0), raw_by) > MAX_STEP && dt_tenths < 350;
+                    let by = if glitch { (0, 0) } else { raw_by };
                     d.at = (p.x, p.y);
+                    if glitch {
+                        d.from = d.at;
+                    }
                     if !d.palm {
                         if length(d.from, d.at) > TAP_WAY as i64 {
                             self.moved = true;
@@ -621,7 +762,7 @@ impl Gestures {
                         let started = d.moved;
                         d.moved |= length(d.from, d.at) > START as i64;
                         // the way to the threshold is not made up for
-                        step.push(if started { by } else { (0, 0) });
+                        step.push((p.id, if started { by } else { (0, 0) }));
                     }
                 }
                 None => {
@@ -630,12 +771,21 @@ impl Gestures {
                         self.peak = 0;
                         (self.moved, self.used, self.swiped) = (false, false, false);
                         self.coasting = false;
-                        self.drag_armed = self.tapped_at != 0 && now.saturating_sub(self.tapped_at) < 250;
+                        self.ptr_speed = 0;
+                        self.last_by = (0, 0);
+                        self.rest = (0, 0);
+                        self.settle_until = 0;
+                        self.drag_armed = c.tap
+                            && c.drag
+                            && self.tapped_at != 0
+                            && now.saturating_sub(self.tapped_at) < DRAG_MS
+                            && length(self.tapped_pos, (p.x, p.y)) <= DRAG_RADIUS;
+                        self.first_pos = (p.x, p.y);
                     }
                     let palm = !p.sure || typing;
                     self.down.push(Down { id: p.id, from: (p.x, p.y), at: (p.x, p.y), palm, moved: false });
                     if !palm {
-                        step.push((0, 0));
+                        step.push((p.id, (0, 0)));
                     }
                 }
             }
@@ -649,9 +799,20 @@ impl Gestures {
             if before == 2 && n < 2 && self.two == Two::Scroll {
                 self.coasting = self.velocity.0.abs().max(self.velocity.1.abs()) > 250 * 16;
             }
+            // Dropping from 2+ fingers to 1 after a gesture: reset anchor & settle so lifting does not yank cursor
+            let dropped_from_multi = before >= 2 && n == 1 && (self.two != Two::Undecided || self.swiped || before > 2);
+            if dropped_from_multi {
+                self.settle_until = now + SETTLE_MS;
+                self.ptr_speed = 0;
+                self.last_by = (0, 0);
+                self.rest = (0, 0);
+            }
             self.two = Two::Undecided;
             for d in self.down.iter_mut() {
-                (d.from, d.moved) = if n > before || before > 2 { (d.at, d.moved && n == 1) } else { (d.from, d.moved) };
+                if n > before || before > 2 || dropped_from_multi {
+                    d.from = d.at;
+                    d.moved = false;
+                }
             }
             let live: Vec<(i32, i32)> = self.down.iter().filter(|d| !d.palm).map(|d| d.at).collect();
             if n == 2 {
@@ -666,19 +827,47 @@ impl Gestures {
         }
         self.peak = self.peak.max(n);
 
-        // the pad itself pressed down: two fingers, or the corner = the right button
+        // Identify resting bottom-zone clickpad thumb when 2 fingers are down (1 resting bottom, 1 upper)
+        let active_with_thumb: Option<u32> = if n == 2 && self.two == Two::Undecided {
+            let live_down: Vec<Down> = self.down.iter().filter(|d| !d.palm).copied().collect();
+            if live_down.len() == 2 {
+                let (t0, t1) = (self.is_resting_thumb(&live_down[0]), self.is_resting_thumb(&live_down[1]));
+                let bottom = self.size.1 * 84 / 100;
+                if t0 && !t1 && live_down[1].at.1 <= bottom {
+                    Some(live_down[1].id)
+                } else if t1 && !t0 && live_down[0].at.1 <= bottom {
+                    Some(live_down[0].id)
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        // the pad itself pressed down: two non-thumb fingers, or the bottom-right corner = right button
         let pressed = if !f.button {
             0
         } else if self.physical != 0 {
             self.physical
         } else {
             let corner = self.down.iter().any(|d| !d.palm && d.at.0 > self.size.0 / 2 && d.at.1 > self.size.1 * 84 / 100);
-            if n >= 2 || corner { 2 } else { 1 }
+            let non_thumb_n = if active_with_thumb.is_some() { 1 } else { n };
+            if non_thumb_n >= 2 || corner { 2 } else { 1 }
         };
         if pressed != self.physical {
             self.physical = pressed;
             self.used = true;
             self.release_at = 0;
+            // Freeze micro finger-roll during clickpad button press/release
+            if let Some(d) = self.down.iter().find(|d| !d.palm) {
+                self.button_anchor = d.at;
+                self.button_freeze_until = now + CLICK_FREEZE_MS;
+                self.ptr_speed = 0;
+                self.rest = (0, 0);
+            }
             self.buttons(pressed | self.drag as u8, out);
         }
 
@@ -691,11 +880,17 @@ impl Gestures {
                     self.peak = 0;
                 }
             }
-            1 => self.point(step.iter().copied().next().unwrap_or((0, 0)), dt, c, out),
+            1 => self.point(step.first().map_or((0, 0), |s| s.1), dt_tenths, now, c, out),
             // a button held down: whichever finger moves, drags
             _ if self.physical != 0 || self.drag => {
-                let by = step.iter().copied().max_by_key(|s| s.0.abs() + s.1.abs()).unwrap_or((0, 0));
-                self.point(by, dt, c, out);
+                let by = step.iter().map(|s| s.1).max_by_key(|s| s.0.abs() + s.1.abs()).unwrap_or((0, 0));
+                self.point(by, dt_tenths, now, c, out);
+            }
+            // one finger resting in bottom click zone while upper finger moves: keep pointing
+            2 if active_with_thumb.is_some() => {
+                let id = active_with_thumb.unwrap();
+                let by = step.iter().find(|s| s.0 == id).map_or((0, 0), |s| s.1);
+                self.point(by, dt_tenths, now, c, out);
             }
             2 => self.pair(dt, c, out),
             _ => self.three(n as i32, out),
@@ -722,6 +917,9 @@ impl Gestures {
                 self.buttons(b, out);
                 self.release_at = now + 30;
                 self.tapped_at = if b == 1 { now } else { 0 };
+                if b == 1 {
+                    self.tapped_pos = self.first_pos;
+                }
                 self.used = true;
                 return;
             }
@@ -730,20 +928,63 @@ impl Gestures {
         self.tapped_at = 0;
     }
 
-    fn point(&mut self, by: (i32, i32), dt: i32, c: Choices, out: &mut Vec<Act>) {
+    fn point(&mut self, by: (i32, i32), dt_tenths: i32, now: u64, c: Choices, out: &mut Vec<Act>) {
         if by == (0, 0) {
             return;
         }
+        // Suppress tiny finger-roll drift during physical clickpad press/release
+        if now < self.button_freeze_until {
+            let moved_far = self.down.iter().any(|d| !d.palm && length(self.button_anchor, d.at) > CLICK_FREEZE_WAY);
+            if !moved_far {
+                return;
+            }
+            self.button_freeze_until = 0;
+        }
+        // Suppress residual cursor yank right after lifting 2+ fingers from a scroll/pinch
+        if now < self.settle_until {
+            let moved_far = self.down.iter().any(|d| !d.palm && length(d.from, d.at) > SETTLE_WAY);
+            if !moved_far {
+                return;
+            }
+            self.settle_until = 0;
+        }
         if self.drag_armed && !self.drag && self.physical == 0 {
-            // tapped, and down again: it takes what is under the pointer along
+            // tapped, and down again at the same spot: it takes what is under the pointer along
             self.drag = true;
             self.release_at = 0;
             self.buttons(1, out);
         }
         self.used = true;
-        // the faster, the farther: px a millimetre (x 100)
-        let mm_s = (length((0, 0), by) as i32 * 10 / dt).min(600);
-        let gain = (500 + (mm_s - 25).max(0) * 5).min(2600) * (c.speed.clamp(1, 10) as i32 + 3) / 8;
+        // Speed in mm/s (`by` is in 1/100 mm, `dt_tenths` is in 1/10 ms)
+        let dist = length((0, 0), by) as i32;
+        let inst_mm_s = (dist * 100 / dt_tenths.max(20)).min(500);
+        let dot = by.0 as i64 * self.last_by.0 as i64 + by.1 as i64 * self.last_by.1 as i64;
+        if self.ptr_speed == 0 {
+            self.ptr_speed = inst_mm_s.min(90);
+        } else if dot < 0 {
+            // Direction reversal: drop straight back to fine aiming precision
+            self.ptr_speed = (self.ptr_speed / 2).min(inst_mm_s);
+        } else {
+            self.ptr_speed = (self.ptr_speed * 3 + inst_mm_s) / 4;
+        }
+        self.last_by = by;
+
+        // Calibrated mouse-like 3-stage gain curve (px/mm * 100), or flat linear if accel=off:
+        //  - slow aiming (0..20 mm/s):     2.4 -> 3.4 px/mm
+        //  - normal cruise (20..120 mm/s): 3.4 -> 7.4 px/mm
+        //  - fast flick (120..320 mm/s):   7.4 -> 14.4 px/mm (capped, no wild overshoot)
+        let v = self.ptr_speed.min(320);
+        let base_gain = if !c.accel {
+            520
+        } else if v <= 20 {
+            240 + v * 5
+        } else if v <= 120 {
+            340 + (v - 20) * 4
+        } else {
+            740 + (v - 120) * 7 / 2
+        };
+        let speed_pct = 35 + c.speed.clamp(1, 10) as i32 * 13; // speed 5 -> 100%
+        let gain = base_gain * speed_pct / 100;
         let (x, y) = (self.rest.0 + by.0 * gain, self.rest.1 + by.1 * gain);
         let (px, py) = (x / 10000, y / 10000);
         self.rest = (x - px * 10000, y - py * 10000);
@@ -827,20 +1068,27 @@ const CONFIG: &str = "/disk/TOUCHPAD.CFG";
 /// What was found, for the shell.
 static STATUS: Mutex<String> = Mutex::new(String::new());
 static PRESENT: AtomicBool = AtomicBool::new(false);
-/// Reports read, frames understood, errors on the bus.
+/// Reports read, frames understood, errors on the bus, nominal frame period (0.1 ms).
 pub static REPORTS: AtomicU64 = AtomicU64::new(0);
 pub static FRAMES: AtomicU64 = AtomicU64::new(0);
 pub static ERRORS: AtomicU64 = AtomicU64::new(0);
+static LAST_DT_TENTHS: AtomicU32 = AtomicU32::new(80);
 /// Until when (ms) the pad's other voice, a PS/2 mouse, is not listened to.
 static MINE_UNTIL: AtomicU64 = AtomicU64::new(0);
 
 const fn pack(c: Choices) -> u32 {
-    c.tap as u32 | (c.natural as u32) << 1 | c.speed << 8
+    c.tap as u32 | (c.natural as u32) << 1 | (c.drag as u32) << 2 | (c.accel as u32) << 3 | c.speed << 8
 }
 
 pub fn choices() -> Choices {
     let v = CHOICES.load(Ordering::Relaxed);
-    Choices { tap: v & 1 != 0, natural: v & 2 != 0, speed: (v >> 8).clamp(1, 10) }
+    Choices {
+        tap: v & 1 != 0,
+        natural: v & 2 != 0,
+        drag: v & 4 != 0,
+        accel: v & 8 != 0,
+        speed: (v >> 8).clamp(1, 10),
+    }
 }
 
 fn now_ms() -> u64 {
@@ -878,6 +1126,8 @@ pub fn load() {
         match l.trim().split_once('=') {
             Some(("pad", v)) => OFF.store(v == "off", Ordering::Relaxed),
             Some(("tap", v)) => c.tap = v == "on",
+            Some(("drag", v)) => c.drag = v == "on",
+            Some(("accel", v)) => c.accel = v == "on",
             Some(("natural", v)) => c.natural = v == "on",
             Some(("speed", v)) => c.speed = v.parse().unwrap_or(5).clamp(1, 10),
             _ => {}
@@ -890,10 +1140,10 @@ pub fn load() {
 pub fn apply(acts: &[Act], held: &mut u8) {
     for a in acts {
         match *a {
-            Act::Move(x, y) => crate::mouse::inject_relative(x as i64, y as i64, *held),
+            Act::Move(x, y) => crate::mouse::inject_direct(x as i64, y as i64, *held),
             Act::Buttons(b) => {
                 *held = b;
-                crate::mouse::inject_relative(0, 0, b);
+                crate::mouse::inject_direct(0, 0, b);
             }
             Act::Scroll(x, y) => {
                 crate::wm::scroll(x, y);
@@ -958,8 +1208,9 @@ pub fn run<B: Bus>(mut pad: Pad<B>, wait: &dyn Fn(u64)) -> ! {
                     failed = 0;
                     REPORTS.fetch_add(1, Ordering::Relaxed);
                     FRAMES.fetch_add(1, Ordering::Relaxed);
-                    MINE_UNTIL.store(now + 300, Ordering::Relaxed);
+                    MINE_UNTIL.store(now + 1500, Ordering::Relaxed);
                     g.frame(now_ms(), &f, typing, choices(), &mut acts);
+                    LAST_DT_TENTHS.store(g.nom_dt as u32, Ordering::Relaxed);
                     quiet = 0;
                 }
                 Ok(None) => {
@@ -982,13 +1233,16 @@ pub fn run<B: Bus>(mut pad: Pad<B>, wait: &dyn Fn(u64)) -> ! {
         apply(&acts, &mut held);
         acts.clear();
         quiet = quiet.saturating_add(1);
-        // nobody touches it: look less often, and hardly when it does not answer
+        // Active touch: 5 ms (~200 Hz) so reports never pile up in the pad FIFO;
+        // warm idle: 8 ms for ~3 s; deep idle: 20 ms for snappy wake-up.
         wait(if failed > 20 {
             1000
-        } else if g.is_busy() || quiet < 200 {
+        } else if g.is_busy() {
+            5
+        } else if quiet < 400 {
             8
         } else {
-            30
+            20
         });
     }
 }
@@ -1004,21 +1258,48 @@ pub fn command(args: &[&str]) -> Vec<String> {
     if args == ["--raw"] {
         // for Pengaturan
         let b = |b: bool| if b { "on" } else { "off" };
-        return alloc::vec![format!("pad={}", STATUS.lock()), format!("tap={}", b(c.tap)), format!("natural={}", b(c.natural)), format!("speed={}", c.speed)];
+        return alloc::vec![
+            format!("pad={}", STATUS.lock()),
+            format!("enabled={}", b(!is_off())),
+            format!("tap={}", b(c.tap)),
+            format!("natural={}", b(c.natural)),
+            format!("speed={}", c.speed),
+            format!("drag={}", b(c.drag)),
+            format!("accel={}", b(c.accel)),
+        ];
     }
     let was_off = is_off();
     let changed = match args {
         [v] if on(v).is_some() => on(v).map(|v| OFF.store(!v, Ordering::Relaxed)),
         ["tap" | "ketuk", v] => on(v).map(|v| c.tap = v),
+        ["drag" | "seret", v] => on(v).map(|v| c.drag = v),
+        ["accel" | "aksel", v] => on(v).map(|v| c.accel = v),
         ["natural" | "alami", v] => on(v).map(|v| c.natural = v),
         ["speed" | "laju", v] => v.parse::<u32>().ok().filter(|v| (1..=10).contains(v)).map(|v| c.speed = v),
+        ["reset" | "bawaan"] => {
+            OFF.store(false, Ordering::Relaxed);
+            c = Choices::DEFAULT;
+            Some(())
+        }
         [] | ["status"] => None,
-        _ => return alloc::vec![String::from("touchpad: touchpad [on|off] [tap on|off] [natural on|off] [speed 1-10]")],
+        _ => {
+            return alloc::vec![String::from(
+                "touchpad: touchpad [on|off|reset] [tap on|off] [drag on|off] [accel on|off] [natural on|off] [speed 1-10]",
+            )]
+        }
     };
     if changed.is_some() {
         CHOICES.store(pack(c), Ordering::Relaxed);
         let yes = |b: bool| if b { "on" } else { "off" };
-        let text = format!("pad={}\ntap={}\nnatural={}\nspeed={}\n", yes(!is_off()), yes(c.tap), yes(c.natural), c.speed);
+        let text = format!(
+            "pad={}\ntap={}\ndrag={}\naccel={}\nnatural={}\nspeed={}\n",
+            yes(!is_off()),
+            yes(c.tap),
+            yes(c.drag),
+            yes(c.accel),
+            yes(c.natural),
+            c.speed
+        );
         let _ = crate::vfs::write(CONFIG, text.as_bytes());
         if is_off() && !was_off {
             return alloc::vec![String::from("touchpad: dimatikan, kembali sebagai mouse biasa. Kalau penunjuk belum bergerak, mulai ulang komputernya (restart).")];
@@ -1030,10 +1311,172 @@ pub fn command(args: &[&str]) -> Vec<String> {
         return alloc::vec![String::from("touchpad: on, off, atau angka 1-10")];
     }
     let s = STATUS.lock().clone();
+    let dt10 = LAST_DT_TENTHS.load(Ordering::Relaxed);
     alloc::vec![
         format!("touchpad: {}", if s.is_empty() { "tidak ada touchpad presisi (yang lama tetap jalan sebagai mouse)" } else { &s }),
-        format!("  ketuk = klik {}, gulir mengikuti jari {}, laju {}", if c.tap { "on" } else { "off" }, if c.natural { "on" } else { "off" }, c.speed),
-        format!("  laporan {}, bingkai {}, galat {}", REPORTS.load(Ordering::Relaxed), FRAMES.load(Ordering::Relaxed), ERRORS.load(Ordering::Relaxed)),
+        format!(
+            "  ketuk = klik {}, ketuk-seret {}, akselerasi {}, gulir alami {}, laju {}",
+            if c.tap { "on" } else { "off" },
+            if c.drag { "on" } else { "off" },
+            if c.accel { "on" } else { "off" },
+            if c.natural { "on" } else { "off" },
+            c.speed
+        ),
+        format!(
+            "  laporan {}, bingkai {}, galat {}, interval ~{}.{} ms",
+            REPORTS.load(Ordering::Relaxed),
+            FRAMES.load(Ordering::Relaxed),
+            ERRORS.load(Ordering::Relaxed),
+            dt10 / 10,
+            dt10 % 10
+        ),
+    ]
+}
+
+// --- mouse settings (PS/2, USB HID, VirtIO) -------------------------------------------
+
+/// User preferences for relative mouse devices (persisted to `/disk/MOUSE.CFG`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MouseChoices {
+    /// Pointer speed 1..=10 (5 = exact 1.0x pass-through).
+    pub speed: u32,
+    /// Optional ballistic acceleration (false = flat linear 1:1 mouse response).
+    pub accel: bool,
+    /// Swap primary (left) and secondary (right) buttons for left-handed use.
+    pub swap: bool,
+    /// Natural scroll direction for the mouse wheel.
+    pub natural: bool,
+}
+
+impl MouseChoices {
+    pub const DEFAULT: MouseChoices = MouseChoices { speed: 5, accel: false, swap: false, natural: false };
+}
+
+const MOUSE_CONFIG: &str = "/disk/MOUSE.CFG";
+static MOUSE_CHOICES: AtomicU32 = AtomicU32::new(pack_mouse(MouseChoices::DEFAULT));
+static MOUSE_REST_X: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(0);
+static MOUSE_REST_Y: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(0);
+
+const fn pack_mouse(c: MouseChoices) -> u32 {
+    c.accel as u32 | (c.swap as u32) << 1 | (c.natural as u32) << 2 | c.speed << 8
+}
+
+pub fn mouse_choices() -> MouseChoices {
+    let v = MOUSE_CHOICES.load(Ordering::Relaxed);
+    MouseChoices {
+        accel: v & 1 != 0,
+        swap: v & 2 != 0,
+        natural: v & 4 != 0,
+        speed: (v >> 8).clamp(1, 10),
+    }
+}
+
+/// Read `/disk/MOUSE.CFG` at boot (if present).
+pub fn mouse_load() {
+    let Ok(data) = crate::vfs::read(MOUSE_CONFIG) else { return };
+    let mut c = MouseChoices::DEFAULT;
+    for l in String::from_utf8_lossy(&data).lines() {
+        match l.trim().split_once('=') {
+            Some(("speed", v)) => c.speed = v.parse().unwrap_or(5).clamp(1, 10),
+            Some(("accel", v)) => c.accel = v == "on",
+            Some(("swap", v)) => c.swap = v == "on",
+            Some(("natural", v)) => c.natural = v == "on",
+            _ => {}
+        }
+    }
+    MOUSE_CHOICES.store(pack_mouse(c), Ordering::Relaxed);
+}
+
+/// Scale relative mouse motion (`dx`, `dy`) according to mouse speed & acceleration.
+/// At default (`speed = 5, accel = false`) this is an exact 1:1 identity.
+pub fn mouse_apply_motion(dx: i64, dy: i64) -> (i64, i64) {
+    let c = mouse_choices();
+    if (c.speed == 5 && !c.accel) || (dx == 0 && dy == 0) {
+        return (dx, dy);
+    }
+    // Speed 1..5 -> 40%..100% (step 15%); 6..10 -> 120%..200% (step 20%)
+    let base_pct = if c.speed <= 5 { 25 + c.speed as i64 * 15 } else { 100 + (c.speed as i64 - 5) * 20 };
+    let boost_pct = if c.accel {
+        let mag = dx.abs() + dy.abs();
+        100 + ((mag - 4).max(0) * 12).min(120)
+    } else {
+        100
+    };
+    let scale = base_pct * boost_pct / 100; // in percent (100 = 1.0x)
+    let rx = MOUSE_REST_X.load(Ordering::Relaxed) + dx * scale;
+    let ry = MOUSE_REST_Y.load(Ordering::Relaxed) + dy * scale;
+    let ox = rx / 100;
+    let oy = ry / 100;
+    MOUSE_REST_X.store(rx - ox * 100, Ordering::Relaxed);
+    MOUSE_REST_Y.store(ry - oy * 100, Ordering::Relaxed);
+    (ox, oy)
+}
+
+/// Map mouse button bits (swap left bit 0 and right bit 1 when left-handed mode is on).
+pub fn mouse_map_buttons(buttons: u8) -> u8 {
+    let b = buttons & 0x07;
+    if !mouse_choices().swap {
+        return b;
+    }
+    (b & 0x04) | ((b & 0x01) << 1) | ((b & 0x02) >> 1)
+}
+
+/// Map wheel notches (invert when natural scroll is on).
+pub fn mouse_map_wheel(notches: i64) -> i64 {
+    if mouse_choices().natural { -notches } else { notches }
+}
+
+/// Shell `mouse` / `tetikus`.
+pub fn mouse_command(args: &[&str]) -> Vec<String> {
+    let mut c = mouse_choices();
+    let on = |s: &str| match s {
+        "on" | "nyala" => Some(true),
+        "off" | "mati" => Some(false),
+        _ => None,
+    };
+    let yes = |b: bool| if b { "on" } else { "off" };
+    if args == ["--raw"] {
+        return alloc::vec![
+            format!("speed={}", c.speed),
+            format!("accel={}", yes(c.accel)),
+            format!("swap={}", yes(c.swap)),
+            format!("natural={}", yes(c.natural)),
+        ];
+    }
+    let changed = match args {
+        ["speed" | "laju", v] => v.parse::<u32>().ok().filter(|v| (1..=10).contains(v)).map(|v| c.speed = v),
+        ["accel" | "aksel", v] => on(v).map(|v| c.accel = v),
+        ["swap" | "tukar" | "kidal", v] => on(v).map(|v| c.swap = v),
+        ["natural" | "alami", v] => on(v).map(|v| c.natural = v),
+        ["reset" | "bawaan"] => {
+            c = MouseChoices::DEFAULT;
+            Some(())
+        }
+        [] | ["status"] => None,
+        _ => {
+            return alloc::vec![String::from(
+                "mouse: mouse [speed 1-10] [accel on|off] [swap on|off] [natural on|off] [reset]",
+            )]
+        }
+    };
+    if changed.is_some() {
+        MOUSE_CHOICES.store(pack_mouse(c), Ordering::Relaxed);
+        MOUSE_REST_X.store(0, Ordering::Relaxed);
+        MOUSE_REST_Y.store(0, Ordering::Relaxed);
+        let text = format!(
+            "speed={}\naccel={}\nswap={}\nnatural={}\n",
+            c.speed,
+            yes(c.accel),
+            yes(c.swap),
+            yes(c.natural)
+        );
+        let _ = crate::vfs::write(MOUSE_CONFIG, text.as_bytes());
+    } else if args.len() > 1 {
+        return alloc::vec![String::from("mouse: on, off, atau angka 1-10")];
+    }
+    let pct = if c.speed <= 5 { 25 + c.speed * 15 } else { 100 + (c.speed - 5) * 20 };
+    alloc::vec![
+        format!("mouse: laju {} ({}%), akselerasi {}, tukar tombol (kidal) {}, gulir alami {}", c.speed, pct, yes(c.accel), yes(c.swap), yes(c.natural)),
     ]
 }
 
@@ -1160,6 +1603,16 @@ fn check() -> Result<u32, String> {
     let second = pad.poll(&mut more)?;
     let third = pad.poll(&mut more)?;
     ok(first.is_none() && second.is_none() && third.as_ref().is_some_and(|f| f.fingers.len() == 3 && f.fingers[2].x == 3000 && f.fingers[2].y == 600), "a frame in two reports")?;
+    // sparse parallel report: slot 0 lifted (tip=0), finger 1 still active in slot 1, count=1
+    let mut sparse = alloc::vec![15u8, 0, 4, 0, 0, 0, 0, 0];
+    sparse.push((1 << 2) | 2 | 1);
+    sparse.extend_from_slice(&800u16.to_le_bytes());
+    sparse.extend_from_slice(&480u16.to_le_bytes());
+    sparse.push(1);
+    sparse.push(0);
+    pad.bus.reports.push(sparse);
+    let sp = pad.poll(&mut more)?;
+    ok(sp.as_ref().is_some_and(|f| f.fingers.len() == 1 && f.fingers[0].id == 1 && f.fingers[0].x == 2000 && f.fingers[0].y == 1200), "sparse parallel finger slot")?;
     ok(pad.poll(&mut more)?.is_none() && !more, "nothing more to say")?;
     pad.set_mode(0)?;
     ok(pad.bus.log[4..] == [alloc::vec![0x22, 0, 0x33, 3, 0x23, 0, 4, 0, 3, 0], alloc::vec![0x22, 0, 0x35, 3, 0x23, 0, 4, 0, 5, 3]], "a mouse again")?;
@@ -1176,9 +1629,13 @@ fn check() -> Result<u32, String> {
         }
         fn step(&mut self, fingers: &[(i32, i32)], button: bool, sure: bool, typing: bool, c: Choices) -> Vec<Act> {
             self.t += 10;
+            self.step_at(self.t, fingers, button, sure, typing, None, c)
+        }
+        fn step_at(&mut self, t: u64, fingers: &[(i32, i32)], button: bool, sure: bool, typing: bool, scan_time: Option<u32>, c: Choices) -> Vec<Act> {
+            self.t = t;
             let mut out = Vec::new();
             let fingers = fingers.iter().enumerate().map(|(i, p)| Contact { id: i as u32, x: p.0, y: p.1, sure }).collect();
-            self.g.frame(self.t, &Frame { fingers, button }, typing, c, &mut out);
+            self.g.frame(self.t, &Frame { fingers, button, scan_time }, typing, c, &mut out);
             out
         }
         fn rest(&mut self, ms: u64) -> Vec<Act> {
@@ -1194,19 +1651,34 @@ fn check() -> Result<u32, String> {
     let scrolled = |a: &[Act]| a.iter().fold((0, 0), |s, a| if let Act::Scroll(x, y) = a { (s.0 + x, s.1 + y) } else { s });
 
     // one finger, 20 mm to the right in 200 ms, then the same way in 2 s
-    let way = |steps: i32| {
+    let way = |steps: i32, cfg: Choices| {
         let mut r = Run::new();
         let mut a = Vec::new();
         for i in 0..=steps {
-            a.extend(r.step(&[(2000 + 2000 * i / steps, 3000)], false, true, false, c));
+            a.extend(r.step(&[(2000 + 2000 * i / steps, 3000)], false, true, false, cfg));
         }
-        a.extend(r.step(&[], false, true, false, c));
+        a.extend(r.step(&[], false, true, false, cfg));
         a.extend(r.rest(100));
         (moved(&a), a.iter().any(|a| matches!(a, Act::Buttons(_))))
     };
-    let (quick, slow) = (way(20), way(200));
-    ok(quick.0 .0 > 150 && quick.0 .1 == 0 && !quick.1, "one finger moves the pointer")?;
-    ok(slow.0 .0 > 60 && slow.0 .0 < quick.0 .0, "slowly = exactly")?;
+    let (quick, slow) = (way(20, c), way(200, c));
+    ok(quick.0 .0 > 100 && quick.0 .0 < 160 && quick.0 .1 == 0 && !quick.1, "one finger moves smoothly")?;
+    ok(slow.0 .0 > 40 && slow.0 .0 < 75 && slow.0 .0 < quick.0 .0, "slowly = precise")?;
+    // flat mode (accel = false): fast and slow travel the same distance
+    let flat = Choices { accel: false, ..c };
+    let (fq, fs) = (way(20, flat), way(200, flat));
+    ok((fq.0 .0 - fs.0 .0).abs() <= 5, "flat linear mode matches mouse")?;
+
+    // burst-drained I2C FIFO frames (same wall ms, 8 ms Scan Time): no velocity spike!
+    let mut rb = Run::new();
+    let mut ab = Vec::new();
+    for i in 0..=20 {
+        // Wall clock advances only every 4 frames (burst of 4), Scan Time advances 8.0 ms (80)
+        let wall = 1000 + (i as u64 / 4) * 32;
+        ab.extend(rb.step_at(wall, &[(2000 + 100 * i, 3000)], false, true, false, Some(i as u32 * 80), c));
+    }
+    let burst_dx = moved(&ab).0;
+    ok(burst_dx > 100 && burst_dx < 185, "burst I2C frames do not spike acceleration")?;
 
     // taps: one finger left, two right, three in the middle
     for (n, b) in [(1usize, 1u8), (2, 2), (3, 4)] {
@@ -1300,5 +1772,75 @@ fn check() -> Result<u32, String> {
         a.extend(r.step(&[], false, sure, false, c));
         ok(a.is_empty(), "palms do nothing")?;
     }
+
+    // tap at one spot, then touch elsewhere 100 ms later to move: must NOT drag!
+    let mut r = Run::new();
+    let mut a = r.step(&[(5000, 3000)], false, true, false, c);
+    a.extend(r.step(&[], false, true, false, c));
+    a.extend(r.rest(100));
+    for i in 0..10 {
+        a.extend(r.step(&[(2000 + 100 * i, 3000)], false, true, false, c));
+    }
+    let b_far: Vec<Act> = a.iter().copied().filter(|a| matches!(a, Act::Buttons(_))).collect();
+    ok(r.g.held == 0 && b_far == [Act::Buttons(1), Act::Buttons(0)] && moved(&a).0 > 15, "tap then move elsewhere does not drag")?;
+
+    // lifting one finger after two-finger scroll must NOT yank the cursor
+    let mut r = Run::new();
+    for i in 0..=15 {
+        let _ = r.step(&[(4000, 1500 + 100 * i), (6000, 1500 + 100 * i)], false, true, false, c);
+    }
+    let mut lift_a = Vec::new();
+    for i in 1..=4 {
+        lift_a.extend(r.step(&[(4000, 3000 + 40 * i)], false, true, false, c));
+    }
+    lift_a.extend(r.step(&[], false, true, false, c));
+    ok(moved(&lift_a) == (0, 0), "scroll lift does not yank pointer")?;
+
+    // physical clickpad press + 1 mm finger roll must NOT drift the cursor
+    let mut r = Run::new();
+    let _ = r.step(&[(5000, 3000)], false, true, false, c);
+    let mut ca = r.step(&[(5000, 3000)], true, true, false, c);
+    for i in 1..=5 {
+        ca.extend(r.step(&[(5000 + 20 * i, 3000)], true, true, false, c));
+    }
+    ca.extend(r.step(&[(5100, 3000)], false, true, false, c));
+    ok(moved(&ca) == (0, 0), "clickpad press roll does not drift pointer")?;
+
+    // single-frame 40 mm sensor glitch must NOT teleport the cursor
+    let mut r = Run::new();
+    let mut ga = Vec::new();
+    for i in 0..5 {
+        ga.extend(r.step(&[(3000 + 40 * i, 3000)], false, true, false, c));
+    }
+    ga.extend(r.step(&[(7500, 3000)], false, true, false, c));
+    ok(moved(&ga).0 < 40, "glitch jump rejected")?;
+
+    // resting thumb in bottom click zone while upper finger moves: moves pointer, no scroll
+    let mut r = Run::new();
+    let mut ta = Vec::new();
+    for i in 0..=10 {
+        ta.extend(r.step(&[(3000, 5600), (5000 + 100 * i, 2500)], false, true, false, c));
+    }
+    ok(moved(&ta).0 > 20 && scrolled(&ta) == (0, 0), "resting bottom thumb allows pointing")?;
+
+    // mouse settings: 1:1 identity at speed 5, fractional scaling, accel, button swap, natural wheel
+    let saved_mouse = MOUSE_CHOICES.load(Ordering::Relaxed);
+    MOUSE_CHOICES.store(pack_mouse(MouseChoices::DEFAULT), Ordering::Relaxed);
+    MOUSE_REST_X.store(0, Ordering::Relaxed);
+    MOUSE_REST_Y.store(0, Ordering::Relaxed);
+    ok(mouse_apply_motion(7, -3) == (7, -3) && mouse_map_buttons(1) == 1 && mouse_map_wheel(2) == 2, "mouse default 1:1")?;
+    MOUSE_CHOICES.store(pack_mouse(MouseChoices { speed: 10, accel: false, swap: true, natural: true }), Ordering::Relaxed);
+    ok(mouse_apply_motion(5, -4) == (10, -8) && mouse_map_buttons(1) == 2 && mouse_map_buttons(2) == 1 && mouse_map_wheel(2) == -2, "mouse speed 10 + swap + natural")?;
+    MOUSE_CHOICES.store(pack_mouse(MouseChoices { speed: 1, accel: false, swap: false, natural: false }), Ordering::Relaxed);
+    MOUSE_REST_X.store(0, Ordering::Relaxed);
+    let mut sum_slow = 0;
+    for _ in 0..5 {
+        sum_slow += mouse_apply_motion(1, 0).0;
+    }
+    ok(sum_slow == 2, "mouse fractional slow scaling")?;
+    MOUSE_CHOICES.store(saved_mouse, Ordering::Relaxed);
+    MOUSE_REST_X.store(0, Ordering::Relaxed);
+    MOUSE_REST_Y.store(0, Ordering::Relaxed);
+
     Ok(checks)
 }

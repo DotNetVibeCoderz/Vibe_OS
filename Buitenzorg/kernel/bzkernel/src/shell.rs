@@ -157,7 +157,7 @@ const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "disk", "partisi", "pasang", "numa",
     "dmesg", "lspci", "lsusb", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "terminal", "ps", "layanan", "services", "antarmuka", "iface", "wadah", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
-    "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
+    "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "touchpad", "mouse", "tetikus", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
 ];
 
@@ -1288,6 +1288,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "baterai" | "battery" | "kecerahan" | "brightness" => (crate::handheld::command(&(if matches!(cmd, "kecerahan" | "brightness") { [&["kecerahan"][..], &args[..]].concat() } else { args.clone() })), Effect::None),
         "touch" | "sentuh" => (alloc::vec![crate::touch::status()], Effect::None),
         "touchpad" => (crate::touchpad::command(&args), Effect::None),
+        "mouse" | "tetikus" => (crate::touchpad::mouse_command(&args), Effect::None),
         "osk" | "keyboard-layar" => (crate::osk::command(&args), Effect::None),
         // the shell engine (Sulur S3): packages, auto/manual selection, kiosk
         "shell" => (crate::shellpack::command(&args), Effect::None),
@@ -1723,6 +1724,8 @@ fn help_lines() -> Vec<String> {
      "  bg [nama|list|/path.bmp]    ganti wallpaper (bawaan / gambar user)",
      "  saver [nama|list|off]       screensaver (starfield, mystify, pipes, ...)",
      "  cursor [normal|besar]       ukuran kursor",
+     "  mouse [speed|accel|swap|natural|reset]  pengaturan mouse (PS/2, USB, VirtIO)",
+     "  touchpad [on|off|tap|drag|accel|natural|speed|reset]  pengaturan touchpad presisi",
      "  anim [on|off]               micro-interaction on/off",
      "  settings                    tampilkan pengaturan (personalization)",
      "  ws [1-4]          pindah virtual desktop",

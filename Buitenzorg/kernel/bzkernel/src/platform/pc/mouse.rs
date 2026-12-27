@@ -193,22 +193,35 @@ pub fn handle_byte(byte: u8) {
             // Z: low nibble, signed; positive = toward the user (scroll down).
             let z = ((z << 4) as i8 >> 4) as i64;
             if z != 0 {
-                WHEEL.fetch_add(-z, Ordering::Relaxed);
+                WHEEL.fetch_add(crate::touchpad::mouse_map_wheel(-z), Ordering::Relaxed);
             }
-            let (dx, dy) = crate::display::map_rel(dx, -dy); // screen y grows downward
-            let dy = -dy;
-            move_axis(&X, dx, &SPAN_X);
-            move_axis(&Y, -dy, &SPAN_Y);
-            note_raw(dx, -dy);
-            set_buttons(flags);
+            let (raw_dx, raw_dy) = crate::display::map_rel(dx, -dy); // screen y grows downward
+            let (sx, sy) = crate::touchpad::mouse_apply_motion(raw_dx, raw_dy);
+            move_axis(&X, sx, &SPAN_X);
+            move_axis(&Y, sy, &SPAN_Y);
+            note_raw(raw_dx, raw_dy);
+            set_buttons(crate::touchpad::mouse_map_buttons(flags));
             PACKETS.fetch_add(1, Ordering::Relaxed);
         }
     }
 }
 
-/// Pointer motion from another device (virtio mouse): relative move plus
-/// button state (bit 0 left, 1 right, 2 middle), counted as one packet.
+/// Pointer motion from a relative mouse (USB HID, virtio mouse): applies user
+/// mouse speed, acceleration and left-handed button swap.
 pub fn inject_relative(dx: i64, dy: i64, buttons: u8) {
+    crate::device::note_input(crate::device::input::POINTER);
+    let (raw_dx, raw_dy) = crate::display::map_rel(dx, dy);
+    let (sx, sy) = crate::touchpad::mouse_apply_motion(raw_dx, raw_dy);
+    note_raw(raw_dx, raw_dy);
+    move_axis(&X, sx, &SPAN_X);
+    move_axis(&Y, sy, &SPAN_Y);
+    set_buttons(crate::touchpad::mouse_map_buttons(buttons));
+    PACKETS.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Direct already-calibrated pointer motion (precision touchpad): bypasses
+/// mouse speed/accel so touchpad settings apply cleanly once.
+pub fn inject_direct(dx: i64, dy: i64, buttons: u8) {
     crate::device::note_input(crate::device::input::POINTER);
     let (dx, dy) = crate::display::map_rel(dx, dy);
     note_raw(dx, dy);
@@ -261,6 +274,7 @@ static WHEEL: AtomicI64 = AtomicI64::new(0);
 
 /// Wheel notches from any pointing device (PS/2 IntelliMouse, virtio, USB).
 pub fn inject_wheel(notches: i64) {
+    let notches = crate::touchpad::mouse_map_wheel(notches);
     if notches != 0 {
         WHEEL.fetch_add(notches, Ordering::Relaxed);
         PACKETS.fetch_add(1, Ordering::Relaxed);
