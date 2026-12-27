@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.tebakkata",
+  "name": "TebakKata",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "TebakKata.dll",
+  "category": "GAME",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Permainan tebak kata 5 huruf luring dwibahasa (Katla Indonesia & Wordle Inggris) untuk Buitenzorg OS: mode Harian & Bebas, 160+ kata terkurasi, papan QWERTY interaktif berwarna, petunjuk kategori, statistik beruntun & distribusi tebakan .TKT.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

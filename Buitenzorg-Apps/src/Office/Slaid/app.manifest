@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.slaid",
+  "name": "Slaid",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Slaid.dll",
+  "category": "OFFICE",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Studio pembuat & penampil presentasi 16:9 dwibahasa ID/EN untuk Buitenzorg OS: kanvas slide anti-aliased (Skia), 3 tema dek profesional, tata letak Judul/Poin/Metrik/Kutipan, catatan pembicara, mode Presentasi (F5), simpan .SLD & ekspor dek HTML.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

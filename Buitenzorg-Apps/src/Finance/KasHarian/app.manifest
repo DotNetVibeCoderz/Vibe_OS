@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.kasharian",
+  "name": "KasHarian",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KasHarian.dll",
+  "category": "OFFICE",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Keuangan pribadi, pembukuan UMKM & generator Invoice dwibahasa ID/EN untuk Buitenzorg OS: multi-dompet (Kas/Bank/E-Wallet), arus kas & donat kategori (Skia), catat transaksi cepat, studio Invoice siap cetak HTML, dan ekspor laporan CSV.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

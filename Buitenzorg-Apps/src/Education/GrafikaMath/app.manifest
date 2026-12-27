@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.grafikamath",
+  "name": "GrafikaMath",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "GrafikaMath.dll",
+  "category": "EDUCATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Kalkulator grafik fungsi 2D & studio eksplorasi kalkulus dwibahasa ID/EN untuk Buitenzorg OS: plot hingga 3 fungsi serentak pada bidang Kartesius anti-aliased (Skia), turunan numerik f'(x), integral Simpson, pencari akar, tabel nilai, simpan .GRF & ekspor CSV.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

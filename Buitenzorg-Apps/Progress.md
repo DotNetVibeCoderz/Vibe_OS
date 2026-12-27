@@ -13,20 +13,20 @@
 | Gelombang / Area | Target | Selesai | Sedang Berjalan | Persentase | Status |
 |---|---:|---:|---:|---:|---|
 | **Wave 0 — Fondasi, Adwam & App Browser** | 3 | 3 | 0 | **100%** | ✅ Selesai |
-| **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 10 | 0 | **90.9%** | 🟡 Hampir Selesai (tersisa Flagship Servo) |
-| **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 10 | 0 | **90.9%** | 🟡 Hampir Selesai (`PerambanServo` dijadwalkan terakhir) |
+| **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 4 | 0 | **33.3%** | 🟡 Batch A Selesai (`Slaid`, `KasHarian`, `GrafikaMath`, `TebakKata`) |
 | **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **11** | **0** | **28.2%** | 🟡 Berjalan |
+| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **15** | **0** | **38.5%** | 🟡 Berjalan |
 | **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
 
 ### Progres Berdasarkan Pilar Kebutuhan Harian
 
 | Pilar | Selesai | Direncanakan | Total | Keterangan |
 |---|---:|---:|---:|---|
-| **Kerja, Web Modern & Produktivitas** | 5 *(LembarKerja, Naskah, Kalender, Tuntas, KunciBrankas)* | 10 | 15 | Seluruh P0 Kerja selesai kecuali `PerambanServo` *(Flagship CI Port)* |
-| **Belajar & Edukasi** | 3 *(IngatKartu, KamusNusantara, KetikCepat)* | 6 | 9 | Seluruh Wave 1 Belajar (`P0`) selesai 100% ✅ |
-| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 3 *(Adwam, Catur, Sudoku)* | 12 | 15 | Seluruh Wave 1 Bermain (`P0`) selesai 100% ✅ |
+| **Kerja, Web Modern & Produktivitas** | 7 *(LembarKerja, Naskah, Slaid, Kalender, Tuntas, KunciBrankas, KasHarian)* | 8 | 15 | Seluruh P0 Kerja selesai + Wave 2 Batch A (`Slaid`, `KasHarian`); `PerambanServo` terakhir |
+| **Belajar & Edukasi** | 4 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath)* | 5 | 9 | Wave 1 Belajar 100% + Wave 2 `GrafikaMath` selesai ✅ |
+| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 4 *(Adwam, Catur, Sudoku, TebakKata)* | 11 | 15 | Wave 1 Bermain 100% + Wave 2 `TebakKata` selesai ✅ |
 | **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
 
 ---
@@ -83,19 +83,19 @@
 
 ---
 
-## ⏳ Wave 2 — Produktivitas, Edukasi & Kreasi Menengah (`P1` · 12 Aplikasi)
+## 🟡 Wave 2 — Produktivitas, Edukasi & Kreasi Menengah (`P1` · 12 Aplikasi)
 
 | ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `W-03` | **Slaid** | `Office/Slaid` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-03` | **Slaid** | [`Office/Slaid`](src/Office/Slaid/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `W-07` | **Surat** | `Communication/Surat` | Kerja | C# JIT + Net/TLS | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `W-09` | **KasHarian** | `Finance/KasHarian` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-09` | **KasHarian** | [`Finance/KasHarian`](src/Finance/KasHarian/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `W-10` | **ApiLab** | `Developer/ApiLab` | Kerja | C# JIT + Net/WS | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `W-12` | **SketsaVektor** | `Graphics/SketsaVektor` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `L-03` | **GrafikaMath** | `Education/GrafikaMath` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-03` | **GrafikaMath** | [`Education/GrafikaMath`](src/Education/GrafikaMath/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `L-06` | **PetaPikir** | `Education/PetaPikir` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `L-08` | **TutorBelajar** | `Education/TutorBelajar` | Belajar | C# JIT + `Buitenzorg.AI` | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `P-03` | **TebakKata** | `Games/TebakKata` | Bermain | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-03` | **TebakKata** | [`Games/TebakKata`](src/Games/TebakKata/README.md) | Bermain | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `P-05` | **PikselKarya** | `Graphics/PikselKarya` | Hiburan/Kreasi | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `P-06` | **IramaBeat** | `Multimedia/IramaBeat` | Hiburan/Kreasi | C# JIT + Media | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `P-08` | **KabarFeed** | `Internet/KabarFeed` | Hiburan/Baca | C# JIT + Net | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
@@ -133,6 +133,13 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-27 (Siklus 4 · Wave 2 Batch A — 4 Aplikasi P1)**:
+  - Menyelesaikan 100% DoD (kode, ikon & latar GPT Image Flare, uji PC & live QEMU, 16 screenshot, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN** (`PerambanServo` `W-15` dijadwalkan terakhir):
+  1. **`W-03` `Office/Slaid` v1.0.0** — Studio Presentasi 16:9 Skia, 3 tema dek (*Obsidian*, *Sapphire*, *Ivory*), 4 tata letak (*Hero*, *Bullets*, *Metrics*, *Quote*), mode Presentasi `F5`, simpan `.SLD` & ekspor dek HTML; **15/15 checks lulus di PC & QEMU** (`MILESTONE: SLAID OK`, `slaid.bzpkg` 116.681 B, 4 screenshot QEMU).
+  2. **`W-09` `Finance/KasHarian` v1.0.0** — Pembukuan arus kas multi-dompet (*Kas*, *Bank*, *E-Wallet*), 4 KPI, grafik donat pengeluaran Skia, Studio Invoice PPN 11%, simpan `.KAS`, ekspor `.CSV` & faktur `.HTML`; **16/16 checks lulus di PC & QEMU** (`MILESTONE: KASHARIAN OK`, `kasharian.bzpkg` 122.571 B, 4 screenshot QEMU).
+  3. **`L-03` `Education/GrafikaMath` v1.0.0** — Kalkulator Grafik 2D & Studio Kalkulus (parser *recursive-descent* 17 fungsi, plot 3 kurva Skia, turunan $f'(x_0)$ & garis singgung, integral Simpson, pencari akar real, 4 preset STEM, Tabel Nilai, `.GRF` & `.CSV`); **18/18 checks lulus di PC & QEMU** (`MILESTONE: GRAFIKAMATH OK`, `grafikamath.bzpkg` 138.743 B, 4 screenshot QEMU).
+  4. **`P-03` `Games/TebakKata` v1.0.0** — Permainan tebak kata 5 huruf luring **Katla ID & Wordle EN** (160 kata terkurasi, evaluasi 2-lintasan huruf ganda, papan QWERTY interaktif berwarna, mode Harian & Bebas, petunjuk 2-tingkat, statistik `.TKT`); **17/17 checks lulus di PC & QEMU** (`MILESTONE: TEBAKKATA OK`, `tebakkata.bzpkg` 136.006 B, 4 screenshot QEMU).
+  - Total aplikasi selesai: **15/39 (38.5%)** — Wave 2 mencapai **33.3% (4/12)**.
 - **2026-12-27 (Siklus 3 · Wave 1 Batch B — 3 Aplikasi P0 + Standar Marketing Dwibahasa `id/` & `en/`)**:
   - Memisahkan seluruh konten marketing ke `docs/marketing/id/` & `docs/marketing/en/` untuk seluruh 11 aplikasi + pemindai rekursif `[ID]`/`[EN]` di `tools/app-browser` (Siklus 2 & kit marketing 8 aplikasi di-push `11573c5`).
   1. **`W-08` `Security/KunciBrankas` v1.0.0** — Brankas Sandi PBKDF2-HMAC-SHA256 + Encrypt-then-MAC (`.KBR`), 2FA TOTP RFC 6238 & Generator Entropi, **21/21 checks lulus di PC & QEMU** (`MILESTONE: KUNCIBRANKAS OK`, `kuncibrankas.bzpkg` 155.071 B, 4 screenshot QEMU, docs & marketing `id/`+`en/`).

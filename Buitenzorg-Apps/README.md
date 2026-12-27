@@ -19,26 +19,34 @@ Buitenzorg-Apps/
 ├── Progress.md                            # Tracker pengembangan per gelombang & siklus
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── src/                                   # Kode sumber aplikasi (Level 1: Kategori / Level 2: Aplikasi)
+│   ├── Education/GrafikaMath/             # Kalkulator Grafik 2D & Studio Kalkulus Skia (Original · ID/EN)
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
 │   ├── Education/KamusNusantara/          # Kamus Offline KBBI & EN↔ID + Fuzzy Levenshtein (Original · ID/EN)
 │   ├── Education/KetikCepat/              # Pelatih Mengetik 10 Jari, Peta QWERTY & WPM (Original · ID/EN)
+│   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
+│   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
+│   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
 │   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
 │   ├── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
 │   └── Security/KunciBrankas/             # Brankas Sandi PBKDF2/HMAC & 2FA TOTP RFC 6238 (Original · ID/EN)
 ├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256 + README)
+│   ├── Education/GrafikaMath/grafikamath.bzpkg
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
 │   ├── Education/KamusNusantara/kamusnusantara.bzpkg
 │   ├── Education/KetikCepat/ketikcepat.bzpkg
+│   ├── Finance/KasHarian/kasharian.bzpkg
 │   ├── Games/Catur/catur.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
+│   ├── Games/TebakKata/tebakkata.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
 │   ├── Office/LembarKerja/lembarkerja.bzpkg
 │   ├── Office/Naskah/naskah.bzpkg
+│   ├── Office/Slaid/slaid.bzpkg
 │   ├── Productivity/Kalender/kalender.bzpkg
 │   ├── Productivity/Tuntas/tuntas.bzpkg
 │   └── Security/KunciBrankas/kuncibrankas.bzpkg
@@ -63,6 +71,10 @@ Buitenzorg-Apps/
 | 9 | **KunciBrankas** | `Security` (`UTILITY`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `151 KiB` (4 berkas) | ✅ **21/21 OK** (`MILESTONE: KUNCIBRANKAS OK` di QEMU) | Brankas kata sandi terenkripsi **100% offline** & **Autentikator 2FA TOTP (RFC 6238)** dwibahasa **ID/EN**: PBKDF2-HMAC-SHA256 + Encrypt-then-MAC (`.KBR`), kode 2FA 6 digit langsung, generator sandi + meter entropi, salin cepat & layar kunci *Master Password*. | [Source & README](src/Security/KunciBrankas/README.md) · [Docs](src/Security/KunciBrankas/docs/architecture.md) · [Package](packages/Security/KunciBrankas/README.md) · [Marketing ID](src/Security/KunciBrankas/docs/marketing/id/marketing-copy.md) · [EN](src/Security/KunciBrankas/docs/marketing/en/marketing-copy.md) |
 | 10 | **KamusNusantara** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `146 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: KAMUSNUSANTARA OK` di QEMU) | Kamus 100% luring dwibahasa **ID/EN** lintas 4 bidang (**KBBI baku**, **EN↔ID**, **Teknologi**, **Sains**): pencarian instan + koreksi salah ketik **Fuzzy Levenshtein**, fonetik IPA, sinonim/antonim, contoh kalimat dwibahasa, Kata Hari Ini & Markah. | [Source & README](src/Education/KamusNusantara/README.md) · [Docs](src/Education/KamusNusantara/docs/architecture.md) · [Package](packages/Education/KamusNusantara/README.md) · [Marketing ID](src/Education/KamusNusantara/docs/marketing/id/marketing-copy.md) · [EN](src/Education/KamusNusantara/docs/marketing/en/marketing-copy.md) |
 | 11 | **KetikCepat** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `122 KiB` (4 berkas) | ✅ **13/13 OK** (`MILESTONE: KETIKCEPAT OK` di QEMU) | Pelatih mengetik **10 jari** & tes kecepatan **WPM** 100% luring dwibahasa **ID/EN**: 6 kurikulum (Baris Utama, Prosa ID/EN, **Kode C#/Rust**, Simbol), peta papan ketik QWERTY berkode warna jari interaktif, pelacak tombol terlemah & rekor WPM. | [Source & README](src/Education/KetikCepat/README.md) · [Docs](src/Education/KetikCepat/docs/architecture.md) · [Package](packages/Education/KetikCepat/README.md) · [Marketing ID](src/Education/KetikCepat/docs/marketing/id/marketing-copy.md) · [EN](src/Education/KetikCepat/docs/marketing/en/marketing-copy.md) |
+| 12 | **Slaid** | `Office` (`OFFICE`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `114 KiB` (4 berkas) | ✅ **15/15 OK** (`MILESTONE: SLAID OK` di QEMU) | Studio presentasi **16:9** anti-aliased (`RustBCL Skia`) 100% luring dwibahasa **ID/EN**: 3 tema dek (*Obsidian*, *Sapphire*, *Ivory*), 4 tata letak (*Hero*, *Bullets*, *Metrics 2×2*, *Quote*), mode **Presentasi Layar Penuh (F5)**, catatan pembicara, simpan `.SLD` & ekspor dek **HTML**. | [Source & README](src/Office/Slaid/README.md) · [Docs](src/Office/Slaid/docs/architecture.md) · [Package](packages/Office/Slaid/README.md) · [Marketing ID](src/Office/Slaid/docs/marketing/id/marketing-copy.md) · [EN](src/Office/Slaid/docs/marketing/en/marketing-copy.md) |
+| 13 | **KasHarian** | `Finance` (`FINANCE`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `120 KiB` (4 berkas) | ✅ **16/16 OK** (`MILESTONE: KASHARIAN OK` di QEMU) | Pembukuan arus kas & **Studio Invoice** 100% luring dwibahasa **ID (`Rp`) / EN (`$`)**: 4 kartu KPI, saldo **multi-dompet** (*Kas*, *Bank*, *E-Wallet*), grafik donat pengeluaran anti-aliased (`Skia`), faktur **PPN 11%**, simpan `.KAS`, ekspor **`.CSV`** & faktur **`.HTML`**. | [Source & README](src/Finance/KasHarian/README.md) · [Docs](src/Finance/KasHarian/docs/architecture.md) · [Package](packages/Finance/KasHarian/README.md) · [Marketing ID](src/Finance/KasHarian/docs/marketing/id/marketing-copy.md) · [EN](src/Finance/KasHarian/docs/marketing/en/marketing-copy.md) |
+| 14 | **GrafikaMath** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `135 KiB` (4 berkas) | ✅ **18/18 OK** (`MILESTONE: GRAFIKAMATH OK` di QEMU) | Kalkulator grafik **2D** & studio eksplorasi kalkulus 100% luring dwibahasa **ID/EN**: parser *recursive-descent* 17 fungsi, plot **3 kurva serentak** (`Skia`), turunan $f'(x_0)$ & garis singgung klik-kanvas, integral **Simpson**, pencari akar real, 4 preset STEM, Tabel Nilai, simpan `.GRF` & ekspor **`.CSV`**. | [Source & README](src/Education/GrafikaMath/README.md) · [Docs](src/Education/GrafikaMath/docs/architecture.md) · [Package](packages/Education/GrafikaMath/README.md) · [Marketing ID](src/Education/GrafikaMath/docs/marketing/id/marketing-copy.md) · [EN](src/Education/GrafikaMath/docs/marketing/en/marketing-copy.md) |
+| 15 | **TebakKata** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `133 KiB` (4 berkas) | ✅ **17/17 OK** (`MILESTONE: TEBAKKATA OK` di QEMU) | Permainan tebak kata 5 huruf luring (**Katla ID & Wordle EN**): **160 kata terkurasi** (80 ID + 80 EN), evaluasi huruf ganda 2-lintasan, papan **QWERTY interaktif** berkode warna, mode Harian & Bebas, petunjuk 2-tingkat, statistik beruntun & distribusi 1–6 (`.TKT`). | [Source & README](src/Games/TebakKata/README.md) · [Docs](src/Games/TebakKata/docs/architecture.md) · [Package](packages/Games/TebakKata/README.md) · [Marketing ID](src/Games/TebakKata/docs/marketing/id/marketing-copy.md) · [EN](src/Games/TebakKata/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -203,6 +215,46 @@ Buitenzorg-Apps/
 | Latihan Prosa Indonesia + Peta 10 Jari (Gelap · ID) | Latihan Kode C# & Rust (Gelap · ID) |
 |---|---|
 | ![KetikCepat Prose Dark](src/Education/KetikCepat/docs/screenshot/01-prose-id-dark.png) | ![KetikCepat Code Dark](src/Education/KetikCepat/docs/screenshot/02-code-drill-dark.png) |
+
+---
+
+### 12. Slaid (`v1.0.0`) — Kategori: `Office`
+
+- **Source Code**: [`src/Office/Slaid`](src/Office/Slaid/README.md) · **Installer**: [`slaid.bzpkg`](packages/Office/Slaid/slaid.bzpkg) (`114 KiB`, universal) · **QEMU**: ✅ **15/15 OK** (`MILESTONE: SLAID OK`).
+
+| Studio Editor 16:9 Obsidian (Gelap · ID) | Mode Presentasi Safir F5 (Gelap · ID) |
+|---|---|
+| ![Slaid Editor Dark](src/Office/Slaid/docs/screenshot/01-editor-dark.png) | ![Slaid Present Sapphire](src/Office/Slaid/docs/screenshot/02-present-dark.png) |
+
+---
+
+### 13. KasHarian (`v1.0.0`) — Kategori: `Finance`
+
+- **Source Code**: [`src/Finance/KasHarian`](src/Finance/KasHarian/README.md) · **Installer**: [`kasharian.bzpkg`](packages/Finance/KasHarian/kasharian.bzpkg) (`120 KiB`, universal) · **QEMU**: ✅ **16/16 OK** (`MILESTONE: KASHARIAN OK`).
+
+| Buku Kas + Grafik Donat Skia (Gelap · ID) | Studio Invoice PPN 11% (Gelap · ID) |
+|---|---|
+| ![KasHarian Ledger Dark](src/Finance/KasHarian/docs/screenshot/01-ledger-dark.png) | ![KasHarian Invoice Dark](src/Finance/KasHarian/docs/screenshot/02-invoice-dark.png) |
+
+---
+
+### 14. GrafikaMath (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/GrafikaMath`](src/Education/GrafikaMath/README.md) · **Installer**: [`grafikamath.bzpkg`](packages/Education/GrafikaMath/grafikamath.bzpkg) (`135 KiB`, universal) · **QEMU**: ✅ **18/18 OK** (`MILESTONE: GRAFIKAMATH OK`).
+
+| Plot 3 Kurva + Integral & Garis Singgung (Gelap · ID) | Tabel Evaluasi Numerik Polinomial (Gelap · ID) |
+|---|---|
+| ![GrafikaMath Trig Dark](src/Education/GrafikaMath/docs/screenshot/01-graph-trig-dark.png) | ![GrafikaMath Table Dark](src/Education/GrafikaMath/docs/screenshot/02-table-dark.png) |
+
+---
+
+### 15. TebakKata (`v1.0.0`) — Kategori: `Games`
+
+- **Source Code**: [`src/Games/TebakKata`](src/Games/TebakKata/README.md) · **Installer**: [`tebakkata.bzpkg`](packages/Games/TebakKata/tebakkata.bzpkg) (`133 KiB`, universal) · **QEMU**: ✅ **17/17 OK** (`MILESTONE: TEBAKKATA OK`).
+
+| Tantangan Harian Katla ID (Gelap · ID) | Daily Wordle English (Dark · EN) |
+|---|---|
+| ![TebakKata Katla Dark](src/Games/TebakKata/docs/screenshot/01-katla-id-dark.png) | ![TebakKata Wordle EN](src/Games/TebakKata/docs/screenshot/03-wordle-en-dark.png) |
 
 ---
 
