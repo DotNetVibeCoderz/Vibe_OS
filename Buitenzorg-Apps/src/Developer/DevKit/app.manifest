@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.devkit",
+  "name": "DevKit",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "DevKit.dll",
+  "category": "DEVELOPER",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Perkakas serbaguna pengembang (Swiss-Army Toolbox) 100% luring dwibahasa ID/EN untuk Buitenzorg OS: Base64 Encode/Decode, SHA-256 FIPS & CRC32, Dekoder JWT, Lab Regex, Generator UUID v4, serta konverter Unix Epoch & Warna HEX/RGB/HSL.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.kontak",
+  "name": "Kontak",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Kontak.dll",
+  "category": "PRODUCTIVITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Buku alamat, pengelola grup kontak & ekspor vCard 3.0 luring dwibahasa ID/EN untuk Buitenzorg OS: grup Kerja/Keluarga/Komunitas/Favorit, pencarian instan, tambah & ubah kontak cepat, simpan .KTK & ekspor RFC 2426 .VCF.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

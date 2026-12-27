@@ -15,17 +15,17 @@
 | **Wave 0 — Fondasi, Adwam & App Browser** | 3 | 3 | 0 | **100%** | ✅ Selesai |
 | **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 10 | 0 | **90.9%** | 🟡 Hampir Selesai (`PerambanServo` dijadwalkan terakhir) |
 | **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 12 | 0 | **100%** | ✅ Selesai Penuh (12/12 aplikasi terverifikasi QEMU!) |
-| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 0 | 0 | **0%** | ⏳ Berikutnya |
+| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 4 | 0 | **40.0%** | 🟡 Berjalan (Batch A selesai) |
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **23** | **0** | **59.0%** | 🟡 Berjalan (Melampaui Separuh Roadmap!) |
+| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **27** | **0** | **69.2%** | 🟡 Berjalan (Hampir 70% Roadmap!) |
 | **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
 
 ### Progres Berdasarkan Pilar Kebutuhan Harian
 
 | Pilar | Selesai | Direncanakan | Total | Keterangan |
 |---|---:|---:|---:|---|
-| **Kerja, Web Modern & Produktivitas** | 10 *(LembarKerja, Naskah, Slaid, Kalender, Tuntas, KunciBrankas, KasHarian, SketsaVektor, Surat, ApiLab)* | 5 | 15 | Wave 1 (kecuali Servo) & Wave 2 Kerja selesai 100% ✅ |
-| **Belajar & Edukasi** | 6 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir, TutorBelajar)* | 3 | 9 | Wave 1 & Wave 2 Belajar selesai 100% ✅ |
+| **Kerja, Web Modern & Produktivitas** | 13 *(LembarKerja, Naskah, Slaid, Kalender, Kontak, Tuntas, KunciBrankas, KasHarian, SketsaVektor, Surat, ApiLab, DevKit, Konversi)* | 2 | 15 | Tersisa `KlipLayar` & flagship `PerambanServo` |
+| **Belajar & Edukasi** | 7 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir, TutorBelajar, UnsurKimia)* | 2 | 9 | Tersisa `AtlasDunia` & `NadaLatih` |
 | **Bermain, Kreasi & Hiburan / Gaya Hidup** | 7 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed)* | 8 | 15 | Wave 1 & Wave 2 Hiburan/Kreasi selesai 100% ✅ |
 | **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
 
@@ -102,15 +102,15 @@
 
 ---
 
-## ⏳ Wave 3 — Utilitas Harian, Sains & Gaya Hidup (`P1/P2` · 10 Aplikasi)
+## 🟡 Wave 3 — Utilitas Harian, Sains & Gaya Hidup (`P1/P2` · 10 Aplikasi — 40% Selesai)
 
 | ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `W-06` | **Kontak** | `Productivity/Kontak` | Kerja | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `W-11` | **DevKit** | `Developer/DevKit` | Kerja | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-06` | **Kontak** | [`Productivity/Kontak`](src/Productivity/Kontak/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `W-11` | **DevKit** | [`Developer/DevKit`](src/Developer/DevKit/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `W-13` | **KlipLayar** | `Utilities/KlipLayar` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `W-14` | **Konversi** | `Utilities/Konversi` | Kerja | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `L-04` | **UnsurKimia** | `Education/UnsurKimia` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-14` | **Konversi** | [`Utilities/Konversi`](src/Utilities/Konversi/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `L-04` | **UnsurKimia** | [`Education/UnsurKimia`](src/Education/UnsurKimia/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `L-07` | **AtlasDunia** | `Education/AtlasDunia` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `L-09` | **NadaLatih** | `Education/NadaLatih` | Belajar | C# JIT + Media | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `P-04` | **PapanKlasik** | `Games/PapanKlasik` | Bermain | C# JIT / Blood | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
@@ -133,6 +133,13 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-28 (Siklus 7 · Wave 3 Batch A — 4 Aplikasi Utilitas, Developer & Sains)**:
+  - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot terverifikasi QA visual, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN**:
+  1. **`W-06` `Productivity/Kontak` v1.0.0** — Buku Alamat 3-Panel, 5 Grup, Avatar Monogram, Pencarian Instan, Tambah Cepat, `.KTK` & Ekspor RFC 2426 vCard 3.0 (`.VCF`); **11/11 checks lulus di PC & QEMU** (`MILESTONE: KONTAK OK`, `kontak.bzpkg` 118.624 B, peak `779 KiB` RAM).
+  2. **`W-11` `Developer/DevKit` v1.0.0** — Pisau Swiss Army 6-in-1 Developer (Base64/Hex, FIPS 180-4 SHA-256 + IEEE CRC32, Dekoder JWT lokal, Lab Regex .NET, UUID v4, Unix Epoch UTC/WIB & HEX/RGB/HSL); **18/18 checks lulus di PC & QEMU** (`MILESTONE: DEVKIT OK`, `devkit.bzpkg` 123.500 B, peak `617 KiB` RAM).
+  3. **`W-14` `Utilities/Konversi` v1.0.0** — Konverter Satuan Ilmiah SI/IEC 80000 & Kurs FX Luring (6 kategori: Panjang, Massa, Suhu `°C/°F/K/°Ré`, Data `GB`/`GiB`, Kecepatan, Kurs FX + Matriks Konversi Serentak & ekspor `.CSV`); **18/18 checks lulus di PC & QEMU** (`MILESTONE: KONVERSI OK`, `konversi.bzpkg` 134.904 B, peak `766 KiB` RAM).
+  4. **`L-04` `Education/UnsurKimia` v1.0.0** — Laboratorium Kimia Interaktif: Tabel Periodik 50 Unsur IUPAC, Diagram Model Atom Bohr Anti-Aliased (`RustBCL Skia`), Kalkulator Massa Molar parser bersarang (`C6H12O6`, `Ca(OH)2`, `Fe2(SO4)3`) & ekspor `.CSV`; **14/14 checks lulus di PC & QEMU** (`MILESTONE: UNSURKIMIA OK`, `unsurkimia.bzpkg` 171.109 B, peak `1.308 KiB` RAM).
+  - **Wave 3 mencapai 40% (4/10)** · Total aplikasi selesai: **27/39 (69.2%)**!
 - **2026-12-28 (Siklus 6 · Wave 2 Batch C — Menuntaskan Wave 2 100%!)**:
   - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN**:
   1. **`W-07` `Communication/Surat` v1.0.0** — Klien Email Eksekutif 3-Panel (5 folder, pencarian instan, editor tulis/balas surat, `.MBX` & ekspor RFC 5322 `.EML`); **12/12 checks lulus di PC & QEMU** (`MILESTONE: SURAT OK`, `surat.bzpkg` 123.341 B, peak `897 KiB` RAM).

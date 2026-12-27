@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.unsurkimia",
+  "name": "UnsurKimia",
+  "version": "1.0.0",
+  "description": "Tabel periodik interaktif, model atom Bohr Skia, dan kalkulator massa molar untuk Buitenzorg OS / Interactive periodic table, Skia Bohr atom viewer & molar mass calculator",
+  "category": "EDUCATION",
+  "entry": "UnsurKimia.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

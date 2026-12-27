@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.konversi",
+  "name": "Konversi",
+  "version": "1.0.0",
+  "description": "Konverter satuan ilmiah, data digital, suhu, kecepatan, dan mata uang offline untuk Buitenzorg OS / Offline scientific unit & currency converter for Buitenzorg OS",
+  "category": "UTILITY",
+  "entry": "Konversi.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

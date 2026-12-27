@@ -21,12 +21,14 @@ Buitenzorg-Apps/
 ├── src/                                   # Kode sumber aplikasi (Level 1: Kategori / Level 2: Aplikasi)
 │   ├── Communication/Surat/               # Klien Email Eksekutif 3-Panel, .MBX & RFC 5322 .EML (Original · ID/EN)
 │   ├── Developer/ApiLab/                  # Klien REST API, Inspektor JSON Berwarna & cURL (Original · ID/EN)
+│   ├── Developer/DevKit/                  # 6-in-1 Base64, SHA-256/CRC32, JWT, Regex, UUID & Epoch (Original · ID/EN)
 │   ├── Education/GrafikaMath/             # Kalkulator Grafik 2D & Studio Kalkulus Skia (Original · ID/EN)
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
 │   ├── Education/KamusNusantara/          # Kamus Offline KBBI & EN↔ID + Fuzzy Levenshtein (Original · ID/EN)
 │   ├── Education/KetikCepat/              # Pelatih Mengetik 10 Jari, Peta QWERTY & WPM (Original · ID/EN)
 │   ├── Education/PetaPikir/               # Studio Mind Map Kurva Bezier Skia & Outline MD (Original · ID/EN)
 │   ├── Education/TutorBelajar/            # Pendamping Belajar Sokratik & Kuis Adaptif STEM (Original · ID/EN)
+│   ├── Education/UnsurKimia/              # Tabel Periodik 50 Unsur, Model Bohr Skia & Massa Molar (Original · ID/EN)
 │   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
@@ -40,17 +42,21 @@ Buitenzorg-Apps/
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
 │   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
 │   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
+│   ├── Productivity/Kontak/               # Buku Alamat 3-Panel, Grup & Ekspor vCard 3.0 (Original · ID/EN)
 │   ├── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
-│   └── Security/KunciBrankas/             # Brankas Sandi PBKDF2/HMAC & 2FA TOTP RFC 6238 (Original · ID/EN)
+│   ├── Security/KunciBrankas/             # Brankas Sandi PBKDF2/HMAC & 2FA TOTP RFC 6238 (Original · ID/EN)
+│   └── Utilities/Konversi/                # Konverter Satuan Ilmiah SI/IEC, Suhu & Kurs FX (Original · ID/EN)
 ├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256 + README)
 │   ├── Communication/Surat/surat.bzpkg
 │   ├── Developer/ApiLab/apilab.bzpkg
+│   ├── Developer/DevKit/devkit.bzpkg
 │   ├── Education/GrafikaMath/grafikamath.bzpkg
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
 │   ├── Education/KamusNusantara/kamusnusantara.bzpkg
 │   ├── Education/KetikCepat/ketikcepat.bzpkg
 │   ├── Education/PetaPikir/petapikir.bzpkg
 │   ├── Education/TutorBelajar/tutorbelajar.bzpkg
+│   ├── Education/UnsurKimia/unsurkimia.bzpkg
 │   ├── Finance/KasHarian/kasharian.bzpkg
 │   ├── Games/Catur/catur.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
@@ -64,8 +70,10 @@ Buitenzorg-Apps/
 │   ├── Office/Naskah/naskah.bzpkg
 │   ├── Office/Slaid/slaid.bzpkg
 │   ├── Productivity/Kalender/kalender.bzpkg
+│   ├── Productivity/Kontak/kontak.bzpkg
 │   ├── Productivity/Tuntas/tuntas.bzpkg
-│   └── Security/KunciBrankas/kuncibrankas.bzpkg
+│   ├── Security/KunciBrankas/kuncibrankas.bzpkg
+│   └── Utilities/Konversi/konversi.bzpkg
 └── tools/                                 # Aplikasi pendukung lintas OS
     └── app-browser/                       # Buitenzorg App Browser (.NET 10 + Avalonia UI — Win/Mac/Linux)
 ```
@@ -99,6 +107,10 @@ Buitenzorg-Apps/
 | 21 | **ApiLab** | `Developer` (`DEVELOPER`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `109 KiB` (4 berkas) | ✅ **12/12 OK** (`MILESTONE: APILAB OK` di QEMU) | Klien **REST API** & inspektor JSON berwarna (*JetBrains Mono*) dwibahasa **ID/EN**: metode GET/POST/PUT/PATCH/DELETE, koleksi endpoint, pretty-printer JSON, sandbox luring `bz://` + HTTP live, simpan `.API` & ekspor skrip **cURL**. | [Source & README](src/Developer/ApiLab/README.md) · [Docs](src/Developer/ApiLab/docs/architecture.md) · [Package](packages/Developer/ApiLab/README.md) · [Marketing ID](src/Developer/ApiLab/docs/marketing/id/marketing-copy.md) · [EN](src/Developer/ApiLab/docs/marketing/en/marketing-copy.md) |
 | 22 | **TutorBelajar** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `147 KiB` (4 berkas) | ✅ **13/13 OK** (`MILESTONE: TUTORBELAJAR OK` di QEMU) | Pendamping belajar Sokratik & studio **kuis adaptif** 100% luring dwibahasa **ID/EN**: 4 bidang STEM (*Matematika*, *Ilmu Komputer*, *Fisika*, *Bahasa/Sejarah*), kartu rumus kunci, batang penguasaan dinamis, simpan `.TTR` & ekspor catatan `.MD`. | [Source & README](src/Education/TutorBelajar/README.md) · [Docs](src/Education/TutorBelajar/docs/architecture.md) · [Package](packages/Education/TutorBelajar/README.md) · [Marketing ID](src/Education/TutorBelajar/docs/marketing/id/marketing-copy.md) · [EN](src/Education/TutorBelajar/docs/marketing/en/marketing-copy.md) |
 | 23 | **KabarFeed** | `Internet` (`INTERNET`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `129 KiB` (4 berkas) | ✅ **13/13 OK** (`MILESTONE: KABARFEED OK` di QEMU) | Pembaca berita **RSS 2.0 / Atom 1.0** & majalah editorial 3-panel bebas iklan dwibahasa **ID/EN**: parser XML RSS/Atom murni, 5 kanal, pencarian judul/isi, markah baca, simpan `.KBF` & ekspor langganan **OPML 2.0**. | [Source & README](src/Internet/KabarFeed/README.md) · [Docs](src/Internet/KabarFeed/docs/architecture.md) · [Package](packages/Internet/KabarFeed/README.md) · [Marketing ID](src/Internet/KabarFeed/docs/marketing/id/marketing-copy.md) · [EN](src/Internet/KabarFeed/docs/marketing/en/marketing-copy.md) |
+| 24 | **Kontak** | `Productivity` (`PRODUCTIVITY`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `116 KiB` (4 berkas) | ✅ **11/11 OK** (`MILESTONE: KONTAK OK` di QEMU) | Buku alamat **3-panel** 100% luring dwibahasa **ID/EN**: 5 grup (*Semua*, *Favorit*, *Kerja*, *Keluarga*, *Komunitas*), avatar monogram, pencarian instan, formulir tambah cepat, simpan `.KTK` & ekspor **RFC 2426 vCard 3.0 (`.VCF`)**. | [Source & README](src/Productivity/Kontak/README.md) · [Docs](src/Productivity/Kontak/docs/architecture.md) · [Package](packages/Productivity/Kontak/README.md) · [Marketing ID](src/Productivity/Kontak/docs/marketing/id/marketing-copy.md) · [EN](src/Productivity/Kontak/docs/marketing/en/marketing-copy.md) |
+| 25 | **DevKit** | `Developer` (`DEVELOPER`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `121 KiB` (4 berkas) | ✅ **18/18 OK** (`MILESTONE: DEVKIT OK` di QEMU) | Pisau Swiss Army developer **6-in-1** luring dwibahasa **ID/EN**: Base64/Hex, **FIPS 180-4 SHA-256 & IEEE CRC32**, **Dekoder JWT**, **Lab Regex .NET**, **RFC 4122 UUID v4**, serta **Unix Epoch (UTC/WIB) & Konverter Warna HEX/RGB/HSL**. | [Source & README](src/Developer/DevKit/README.md) · [Docs](src/Developer/DevKit/docs/architecture.md) · [Package](packages/Developer/DevKit/README.md) · [Marketing ID](src/Developer/DevKit/docs/marketing/id/marketing-copy.md) · [EN](src/Developer/DevKit/docs/marketing/en/marketing-copy.md) |
+| 26 | **Konversi** | `Utilities` (`UTILITY`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `132 KiB` (4 berkas) | ✅ **18/18 OK** (`MILESTONE: KONVERSI OK` di QEMU) | Konverter satuan ilmiah **SI & IEC 80000** + kurs FX luring dwibahasa **ID/EN**: 6 kategori (Panjang, Massa, Suhu `°C/°F/K/°Ré`, Data `GB`/`GiB`, Kecepatan, Kurs FX), **Matriks Konversi Serentak**, riwayat & ekspor **`.CSV`**. | [Source & README](src/Utilities/Konversi/README.md) · [Docs](src/Utilities/Konversi/docs/architecture.md) · [Package](packages/Utilities/Konversi/README.md) · [Marketing ID](src/Utilities/Konversi/docs/marketing/id/marketing-copy.md) · [EN](src/Utilities/Konversi/docs/marketing/en/marketing-copy.md) |
+| 27 | **UnsurKimia** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `167 KiB` (4 berkas) | ✅ **14/14 OK** (`MILESTONE: UNSURKIMIA OK` di QEMU) | Laboratorium kimia interaktif luring dwibahasa **ID/EN**: **Tabel Periodik 50 Unsur IUPAC**, **Model Atom Bohr Skia** (kulit K–Q + elektron valensi), **Kalkulator Massa Molar** rumus bersarang (`C6H12O6`, `Ca(OH)2`, `Fe2(SO4)3`) & ekspor **`.CSV`**. | [Source & README](src/Education/UnsurKimia/README.md) · [Docs](src/Education/UnsurKimia/docs/architecture.md) · [Package](packages/Education/UnsurKimia/README.md) · [Marketing ID](src/Education/UnsurKimia/docs/marketing/id/marketing-copy.md) · [EN](src/Education/UnsurKimia/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -359,6 +371,46 @@ Buitenzorg-Apps/
 | Pembaca Editorial 3-Panel (Gelap · ID) | All Stories English (Dark · EN) |
 |---|---|
 | ![KabarFeed All Dark](src/Internet/KabarFeed/docs/screenshot/01-feed-dark.png) | ![KabarFeed EN Dark](src/Internet/KabarFeed/docs/screenshot/03-feed-en.png) |
+
+---
+
+### 24. Kontak (`v1.0.0`) — Kategori: `Productivity`
+
+- **Source Code**: [`src/Productivity/Kontak`](src/Productivity/Kontak/README.md) · **Installer**: [`kontak.bzpkg`](packages/Productivity/Kontak/kontak.bzpkg) (`116 KiB`, universal) · **QEMU**: ✅ **11/11 OK** (`MILESTONE: KONTAK OK`).
+
+| Direktori 3-Panel (Gelap · ID) | Formulir Tambah Kontak & vCard 3.0 (Gelap · ID) |
+|---|---|
+| ![Kontak Directory Dark](src/Productivity/Kontak/docs/screenshot/01-directory-dark.png) | ![Kontak Add Dark](src/Productivity/Kontak/docs/screenshot/02-add-contact-dark.png) |
+
+---
+
+### 25. DevKit (`v1.0.0`) — Kategori: `Developer`
+
+- **Source Code**: [`src/Developer/DevKit`](src/Developer/DevKit/README.md) · **Installer**: [`devkit.bzpkg`](packages/Developer/DevKit/devkit.bzpkg) (`121 KiB`, universal) · **QEMU**: ✅ **18/18 OK** (`MILESTONE: DEVKIT OK`).
+
+| SHA-256 & CRC32 (Gelap · ID) | Dekoder JWT Lokal (Gelap · ID) |
+|---|---|
+| ![DevKit Hash Dark](src/Developer/DevKit/docs/screenshot/01-hash-dark.png) | ![DevKit JWT Dark](src/Developer/DevKit/docs/screenshot/02-jwt-dark.png) |
+
+---
+
+### 26. Konversi (`v1.0.0`) — Kategori: `Utilities`
+
+- **Source Code**: [`src/Utilities/Konversi`](src/Utilities/Konversi/README.md) · **Installer**: [`konversi.bzpkg`](packages/Utilities/Konversi/konversi.bzpkg) (`132 KiB`, universal) · **QEMU**: ✅ **18/18 OK** (`MILESTONE: KONVERSI OK`).
+
+| Panjang SI & Matriks Serentak (Gelap · ID) | Kurs Mata Uang Referensi Luring (Gelap · ID) |
+|---|---|
+| ![Konversi Length Dark](src/Utilities/Konversi/docs/screenshot/01-length-dark.png) | ![Konversi Currency Dark](src/Utilities/Konversi/docs/screenshot/02-currency-dark.png) |
+
+---
+
+### 27. UnsurKimia (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/UnsurKimia`](src/Education/UnsurKimia/README.md) · **Installer**: [`unsurkimia.bzpkg`](packages/Education/UnsurKimia/unsurkimia.bzpkg) (`167 KiB`, universal) · **QEMU**: ✅ **14/14 OK** (`MILESTONE: UNSURKIMIA OK`).
+
+| Tabel Periodik & Model Bohr Emas `Au` (Gelap · ID) | Kalkulator Massa Molar `C6H12O6` (Gelap · ID) |
+|---|---|
+| ![UnsurKimia Periodic Dark](src/Education/UnsurKimia/docs/screenshot/01-periodic-dark.png) | ![UnsurKimia Molar Dark](src/Education/UnsurKimia/docs/screenshot/02-molar-dark.png) |
 
 ---
 

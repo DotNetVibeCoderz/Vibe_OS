@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    DevKit — Swiss-Army Developer Utilities (Base64, SHA-256, JWT, Regex, UUID, Epoch/Color) for Buitenzorg OS
+    C# .NET 10 Managed JIT (RustCLR) + Buitenzorg.UI
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>DevKit</AssemblyName>
+    <RootNamespace>DevKit</RootNamespace>
+    <BuitenzorgRoot Condition="'$(BuitenzorgRoot)' == ''">..\..\..\..\Buitenzorg</BuitenzorgRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(BuitenzorgRoot)\userland\clr-apps\Buitenzorg.UI\Buitenzorg.UI.csproj" />
+  </ItemGroup>
+</Project>
