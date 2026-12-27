@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.iramabeat",
+  "name": "IramaBeat",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "IramaBeat.dll",
+  "category": "MULTIMEDIA",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Studio mesin drum 16-langkah & synthesizer beat luring dwibahasa ID/EN untuk Buitenzorg OS: 6 kanal instrumen (Kick 808, Snare, Hi-Hat, Clap, Kendang, Bass Synth), 4 pola preset, visualisasi gelombang & spektrum Skia, simpan .IRM & ekspor audio PCM 16-bit WAV.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.petapikir",
+  "name": "PetaPikir",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PetaPikir.dll",
+  "category": "EDUCATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Studio Peta Pikiran (Mind Map) & kerangka konsep dwibahasa ID/EN untuk Buitenzorg OS: cabang organik kurva Bezier anti-aliased (Skia), 3 templat belajar/produk/OS, tampilan Peta & Kerangka Teks, tambah/ubah simpul, simpan .PMAP & ekspor Markdown.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.sketsavektor",
+  "name": "SketsaVektor",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SketsaVektor.dll",
+  "category": "GRAPHICS",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Studio diagram, flowchart, dan ilustrasi vektor 2D dwibahasa ID/EN untuk Buitenzorg OS: kanvas Skia anti-aliased, 4 bentuk vektor, konektor panah kurva, 3 templat arsitektur/alur/jaringan, seret & snap kisi, simpan .VKTR & ekspor SVG 1.1.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

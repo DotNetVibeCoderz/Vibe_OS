@@ -23,11 +23,15 @@ Buitenzorg-Apps/
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
 │   ├── Education/KamusNusantara/          # Kamus Offline KBBI & EN↔ID + Fuzzy Levenshtein (Original · ID/EN)
 │   ├── Education/KetikCepat/              # Pelatih Mengetik 10 Jari, Peta QWERTY & WPM (Original · ID/EN)
+│   ├── Education/PetaPikir/               # Studio Mind Map Kurva Bezier Skia & Outline MD (Original · ID/EN)
 │   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
 │   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
+│   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
+│   ├── Graphics/SketsaVektor/             # Studio Diagram & Flowchart Vektor 2D Skia + SVG (Original · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
+│   ├── Multimedia/IramaBeat/              # Mesin Drum 6×16, Synthesizer PCM & Ekspor WAV (Original · ID/EN)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
 │   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
@@ -39,11 +43,15 @@ Buitenzorg-Apps/
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
 │   ├── Education/KamusNusantara/kamusnusantara.bzpkg
 │   ├── Education/KetikCepat/ketikcepat.bzpkg
+│   ├── Education/PetaPikir/petapikir.bzpkg
 │   ├── Finance/KasHarian/kasharian.bzpkg
 │   ├── Games/Catur/catur.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
 │   ├── Games/TebakKata/tebakkata.bzpkg
+│   ├── Graphics/PikselKarya/pikselkarya.bzpkg
+│   ├── Graphics/SketsaVektor/sketsavektor.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
+│   ├── Multimedia/IramaBeat/iramabeat.bzpkg
 │   ├── Office/LembarKerja/lembarkerja.bzpkg
 │   ├── Office/Naskah/naskah.bzpkg
 │   ├── Office/Slaid/slaid.bzpkg
@@ -75,6 +83,10 @@ Buitenzorg-Apps/
 | 13 | **KasHarian** | `Finance` (`FINANCE`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `120 KiB` (4 berkas) | ✅ **16/16 OK** (`MILESTONE: KASHARIAN OK` di QEMU) | Pembukuan arus kas & **Studio Invoice** 100% luring dwibahasa **ID (`Rp`) / EN (`$`)**: 4 kartu KPI, saldo **multi-dompet** (*Kas*, *Bank*, *E-Wallet*), grafik donat pengeluaran anti-aliased (`Skia`), faktur **PPN 11%**, simpan `.KAS`, ekspor **`.CSV`** & faktur **`.HTML`**. | [Source & README](src/Finance/KasHarian/README.md) · [Docs](src/Finance/KasHarian/docs/architecture.md) · [Package](packages/Finance/KasHarian/README.md) · [Marketing ID](src/Finance/KasHarian/docs/marketing/id/marketing-copy.md) · [EN](src/Finance/KasHarian/docs/marketing/en/marketing-copy.md) |
 | 14 | **GrafikaMath** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `135 KiB` (4 berkas) | ✅ **18/18 OK** (`MILESTONE: GRAFIKAMATH OK` di QEMU) | Kalkulator grafik **2D** & studio eksplorasi kalkulus 100% luring dwibahasa **ID/EN**: parser *recursive-descent* 17 fungsi, plot **3 kurva serentak** (`Skia`), turunan $f'(x_0)$ & garis singgung klik-kanvas, integral **Simpson**, pencari akar real, 4 preset STEM, Tabel Nilai, simpan `.GRF` & ekspor **`.CSV`**. | [Source & README](src/Education/GrafikaMath/README.md) · [Docs](src/Education/GrafikaMath/docs/architecture.md) · [Package](packages/Education/GrafikaMath/README.md) · [Marketing ID](src/Education/GrafikaMath/docs/marketing/id/marketing-copy.md) · [EN](src/Education/GrafikaMath/docs/marketing/en/marketing-copy.md) |
 | 15 | **TebakKata** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `133 KiB` (4 berkas) | ✅ **17/17 OK** (`MILESTONE: TEBAKKATA OK` di QEMU) | Permainan tebak kata 5 huruf luring (**Katla ID & Wordle EN**): **160 kata terkurasi** (80 ID + 80 EN), evaluasi huruf ganda 2-lintasan, papan **QWERTY interaktif** berkode warna, mode Harian & Bebas, petunjuk 2-tingkat, statistik beruntun & distribusi 1–6 (`.TKT`). | [Source & README](src/Games/TebakKata/README.md) · [Docs](src/Games/TebakKata/docs/architecture.md) · [Package](packages/Games/TebakKata/README.md) · [Marketing ID](src/Games/TebakKata/docs/marketing/id/marketing-copy.md) · [EN](src/Games/TebakKata/docs/marketing/en/marketing-copy.md) |
+| 16 | **SketsaVektor** | `Graphics` (`GRAPHICS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `117 KiB` (4 berkas) | ✅ **13/13 OK** (`MILESTONE: SKETSAVEKTOR OK` di QEMU) | Studio diagram arsitektur, *flowchart* & vektor 2D 100% luring dwibahasa **ID/EN**: kanvas Skia anti-aliased, 4 bentuk, konektor panah berlabel, seret + snap kisi 10 px, 3 templat, simpan `.VKTR` & ekspor standar **SVG 1.1**. | [Source & README](src/Graphics/SketsaVektor/README.md) · [Docs](src/Graphics/SketsaVektor/docs/architecture.md) · [Package](packages/Graphics/SketsaVektor/README.md) · [Marketing ID](src/Graphics/SketsaVektor/docs/marketing/id/marketing-copy.md) · [EN](src/Graphics/SketsaVektor/docs/marketing/en/marketing-copy.md) |
+| 17 | **PetaPikir** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `132 KiB` (4 berkas) | ✅ **14/14 OK** (`MILESTONE: PETAPIKIR OK` di QEMU) | Studio *Mind Map* & kerangka konsep 100% luring dwibahasa **ID/EN**: tata letak radial seimbang dengan kurva **Bezier Skia**, tampilan ganda *Peta Visual* + *Kerangka Teks*, 3 templat, simpan `.PMAP` & ekspor **Markdown `.MD`**. | [Source & README](src/Education/PetaPikir/README.md) · [Docs](src/Education/PetaPikir/docs/architecture.md) · [Package](packages/Education/PetaPikir/README.md) · [Marketing ID](src/Education/PetaPikir/docs/marketing/id/marketing-copy.md) · [EN](src/Education/PetaPikir/docs/marketing/en/marketing-copy.md) |
+| 18 | **PikselKarya** | `Graphics` (`GRAPHICS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `131 KiB` (4 berkas) | ✅ **14/14 OK** (`MILESTONE: PIKSELKARYA OK` di QEMU) | Studio seni piksel **16×16** & animator sprite **4-frame** 100% luring dwibahasa **ID/EN**: Pena, Penghapus, Ember BFS, Pipet, Simetri-X, Onion Skin, palet 16 warna Nusantara, 3 sprite animasi (*Robot*, *Kujang*, *Garuda*), `.PXL` & ekspor **PNG Sprite Sheet**. | [Source & README](src/Graphics/PikselKarya/README.md) · [Docs](src/Graphics/PikselKarya/docs/architecture.md) · [Package](packages/Graphics/PikselKarya/README.md) · [Marketing ID](src/Graphics/PikselKarya/docs/marketing/id/marketing-copy.md) · [EN](src/Graphics/PikselKarya/docs/marketing/en/marketing-copy.md) |
+| 19 | **IramaBeat** | `Multimedia` (`MULTIMEDIA`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `127 KiB` (4 berkas) | ✅ **16/16 OK** (`MILESTONE: IRAMABEAT OK` di QEMU) | Studio mesin drum **6×16** & synthesizer PCM 16-bit 100% luring dwibahasa **ID/EN**: *Kick 808*, *Snare*, *Hi-Hat*, *Clap*, **Kendang**, *Bass Synth*, 4 *groove* (Lo-Fi/House/Nusantara/Synthwave), osiloskop gelombang & spektrum Skia, simpan `.IRM` & ekspor audio **`.WAV`**. | [Source & README](src/Multimedia/IramaBeat/README.md) · [Docs](src/Multimedia/IramaBeat/docs/architecture.md) · [Package](packages/Multimedia/IramaBeat/README.md) · [Marketing ID](src/Multimedia/IramaBeat/docs/marketing/id/marketing-copy.md) · [EN](src/Multimedia/IramaBeat/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -255,6 +267,46 @@ Buitenzorg-Apps/
 | Tantangan Harian Katla ID (Gelap · ID) | Daily Wordle English (Dark · EN) |
 |---|---|
 | ![TebakKata Katla Dark](src/Games/TebakKata/docs/screenshot/01-katla-id-dark.png) | ![TebakKata Wordle EN](src/Games/TebakKata/docs/screenshot/03-wordle-en-dark.png) |
+
+---
+
+### 16. SketsaVektor (`v1.0.0`) — Kategori: `Graphics`
+
+- **Source Code**: [`src/Graphics/SketsaVektor`](src/Graphics/SketsaVektor/README.md) · **Installer**: [`sketsavektor.bzpkg`](packages/Graphics/SketsaVektor/sketsavektor.bzpkg) (`117 KiB`, universal) · **QEMU**: ✅ **13/13 OK** (`MILESTONE: SKETSAVEKTOR OK`).
+
+| Diagram Arsitektur Sistem (Gelap · ID) | Flowchart Pengujian (Gelap · ID) |
+|---|---|
+| ![SketsaVektor Arch Dark](src/Graphics/SketsaVektor/docs/screenshot/01-arch-dark.png) | ![SketsaVektor Flow Dark](src/Graphics/SketsaVektor/docs/screenshot/02-flowchart-dark.png) |
+
+---
+
+### 17. PetaPikir (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/PetaPikir`](src/Education/PetaPikir/README.md) · **Installer**: [`petapikir.bzpkg`](packages/Education/PetaPikir/petapikir.bzpkg) (`132 KiB`, universal) · **QEMU**: ✅ **14/14 OK** (`MILESTONE: PETAPIKIR OK`).
+
+| Peta Pikiran Bezier Skia (Gelap · ID) | Kerangka Teks Markdown (Gelap · ID) |
+|---|---|
+| ![PetaPikir Map Dark](src/Education/PetaPikir/docs/screenshot/01-osmap-dark.png) | ![PetaPikir Outline Dark](src/Education/PetaPikir/docs/screenshot/02-outline-dark.png) |
+
+---
+
+### 18. PikselKarya (`v1.0.0`) — Kategori: `Graphics`
+
+- **Source Code**: [`src/Graphics/PikselKarya`](src/Graphics/PikselKarya/README.md) · **Installer**: [`pikselkarya.bzpkg`](packages/Graphics/PikselKarya/pikselkarya.bzpkg) (`131 KiB`, universal) · **QEMU**: ✅ **14/14 OK** (`MILESTONE: PIKSELKARYA OK`).
+
+| Robot Buitenzorg 16×16 4-Frame (Gelap · ID) | Kujang Emas Nusantara (Gelap · ID) |
+|---|---|
+| ![PikselKarya Robot Dark](src/Graphics/PikselKarya/docs/screenshot/01-robot-dark.png) | ![PikselKarya Kujang Dark](src/Graphics/PikselKarya/docs/screenshot/02-kujang-dark.png) |
+
+---
+
+### 19. IramaBeat (`v1.0.0`) — Kategori: `Multimedia`
+
+- **Source Code**: [`src/Multimedia/IramaBeat`](src/Multimedia/IramaBeat/README.md) · **Installer**: [`iramabeat.bzpkg`](packages/Multimedia/IramaBeat/iramabeat.bzpkg) (`127 KiB`, universal) · **QEMU**: ✅ **16/16 OK** (`MILESTONE: IRAMABEAT OK`).
+
+| Sequencer Lo-Fi + Osiloskop Skia (Gelap · ID) | Groove Kendang Nusantara 132 BPM (Gelap · ID) |
+|---|---|
+| ![IramaBeat LoFi Dark](src/Multimedia/IramaBeat/docs/screenshot/01-lofi-dark.png) | ![IramaBeat Nusantara Dark](src/Multimedia/IramaBeat/docs/screenshot/02-nusantara-dark.png) |
 
 ---
 

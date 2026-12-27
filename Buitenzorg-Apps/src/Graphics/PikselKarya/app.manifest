@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.pikselkarya",
+  "name": "PikselKarya",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PikselKarya.dll",
+  "category": "GRAPHICS",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Studio seni piksel 16x16 & animator sprite 4-frame dwibahasa ID/EN untuk Buitenzorg OS: pena, penghapus, isi ember BFS, pipet, simetri-X, kulit bawang (onion skin), palet 16 warna Nusantara, 3 sprite animasi siap pakai, simpan .PXL & ekspor sprite sheet PNG.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
