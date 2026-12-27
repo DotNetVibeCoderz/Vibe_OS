@@ -1,0 +1,477 @@
+/// BloodHeroUI Showcase & Native Self-Test for Buitenzorg OS.
+///
+/// Demonstrates BloodHeroUI's typed UI controls, 7 theme presets, live corner
+/// radius & appearance switching, keyboard-editable inputs, sliders, tabs,
+/// cards, modals, and vector Lucide icons running natively over Buitenzorg OS's
+/// `blood_ui_*` WindowHost backend (`userland/posix/src/bz_blood_ui.c`).
+///
+/// Usage on Buitenzorg OS:
+///   run heroui            Launch interactive BloodHeroUI showcase window
+///   run heroui --selftest Run automated harness + native pixel render test
+namespace blood_heroui
+
+@derive(Copy, Eq)
+priv enum Tab { Overview, Controls, Icons, Dialogs }
+
+priv enum Msg {
+    SelectTab { nav: hero.Navigation }
+    ToggleDark
+    Preset { value: hero.theme.Preset }
+    Vibrant
+    Radius { points: f32 }
+    Increment
+    ResetCount
+    ToggleAuto
+    ToggleCheck
+    SetName { value: str }
+    SetPlan { nav: hero.Navigation }
+    Progress { value: f32 }
+    OpenModal { owner: ui.Id }
+    CloseModal
+    ShowToast
+    DismissToast { key: str }
+}
+
+priv struct Model {
+    source: hero.theme.ThemeDocument
+    theme: hero.theme.Theme
+    tab: u64 = 0
+    tab_items: Vec<hero.Item>
+    plans: Vec<hero.Item>
+    plan: u64 = 1
+    clicks: u64 = 0
+    auto_sync: bool = true
+    accepted: bool = true
+    name: str = "Buitenzorg OS"
+    progress: f32 = 0.72
+    modal_open: bool = false
+    layer: hero.OverlayState = hero.OverlayState {}
+    notices: Vec<hero.Toast> = []
+}
+
+priv const SKINS: [hero.theme.Preset; 7] = [
+    .BloodRed, .Default, .Emerald, .Rose, .Amber, .Violet, .Cyan
+]
+priv const SKIN_NAMES: [str; 7] = [
+    "Blood", "Blue", "Emerald", "Rose", "Amber", "Violet", "Cyan"
+]
+
+priv fn new_model(dark: bool, preset: hero.theme.Preset) -> Model {
+    let source = hero.theme.ThemeDocument {
+        appearance: if dark { .Dark } else { .Light }
+        preset
+    }
+    let theme = source.resolve()
+    Model {
+        source: move source
+        theme: move theme
+        tab_items: [
+            hero.Item { key: "overview", label: "Overview", icon: .Some(.LayoutDashboard) }
+            hero.Item { key: "controls", label: "Forms", icon: .Some(.SlidersHorizontal) }
+            hero.Item { key: "icons", label: "Lucide Icons", icon: .Some(.Sparkles) }
+            hero.Item { key: "dialogs", label: "Overlays", icon: .Some(.Layers) }
+        ]
+        plans: [
+            hero.Item { key: "native", label: "Native ELF", detail: "Direct Blood + libbz.a compilation" }
+            hero.Item { key: "heroui", label: "BloodHeroUI", detail: "74 controls + 245 Lucide vector icons" }
+        ]
+    }
+}
+
+priv fn active_tab(idx: u64) -> Tab {
+    match idx { 1 => .Controls, 2 => .Icons, 3 => .Dialogs, _ => .Overview }
+}
+
+priv fn draw_header(s: Model, mut v: ui.View<Msg>) {
+    let t = s.theme
+    hero.surface(mut v, "header", t, .Default, ui.Box {
+        pad: ui.Insets.xy(18.0, 10.0), gap: 8.0
+    }) { mut v =>
+        v.row("top", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+            hero.hero_icon(mut v, "brand_icon", .Sparkles, 22.0, t.accent, "")
+            hero.heading(mut v, "title", "BloodHeroUI", t, .H3)
+            hero.chip(mut v, "badge_os", "Buitenzorg OS", t, hero.Chip { color: .Accent, size: .Sm })
+            hero.chip(mut v, "badge_ver", "Blood 0.0.24", t, hero.Chip { color: .Success, size: .Sm })
+            v.spacer("gap", .Fill, .Hug)
+            hero.button(mut v, "toast_btn", "Notify", t, hero.Button {
+                variant: .Outline, icon: .Some(.Bell), size: .Sm
+            }, .ShowToast)
+            hero.button(mut v, "theme_btn", if t.is_dark() { "Light" } else { "Dark" }, t, hero.Button {
+                variant: .Secondary, icon: .Some(.SunMoon), size: .Sm
+            }, .ToggleDark)
+        }
+        v.row("skins", ui.Box { align: .Center, gap: 6.0 }) { mut v =>
+            for i in 0..SKINS.len() {
+                let preset = SKINS[i]
+                v.row_ix(i, ui.Box { align: .Center, gap: 4.0 }) { mut v =>
+                    hero.color_swatch(mut v, "sw", hero.core.PickerColor.from_linear(preset.accent(t.is_dark())), 14.0, t)
+                    hero.toggle_button(mut v, "btn", SKIN_NAMES[i], preset == t.preset, t, hero.Button {
+                        size: .Sm
+                    }, .Preset(preset))
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_overview(s: Model, mut v: ui.View<Msg>) {
+    let t = s.theme
+    v.row("stats", ui.Box { gap: 10.0 }) { mut v =>
+        hero.card(mut v, "c_ctrl", t, hero.Card { padding: 11.0, gap: 3.0 }) { mut v =>
+            hero.card_description(mut v, "UI Controls", t)
+            hero.heading(mut v, "val", "74", t, .H3)
+            hero.chip(mut v, "tag", "Typed Blood", t, hero.Chip { color: .Accent, size: .Sm })
+        }
+        hero.card(mut v, "c_icon", t, hero.Card { padding: 11.0, gap: 3.0 }) { mut v =>
+            hero.card_description(mut v, "Lucide Vector Icons", t)
+            hero.heading(mut v, "val", "245", t, .H3)
+            hero.chip(mut v, "tag", "Bezier Strokes", t, hero.Chip { color: .Success, size: .Sm })
+        }
+        hero.card(mut v, "c_clicks", t, hero.Card { padding: 11.0, gap: 3.0 }) { mut v =>
+            hero.card_description(mut v, "Interactive Counter", t)
+            hero.heading(mut v, "val", "${s.clicks}", t, .H3)
+            hero.chip(mut v, "tag", if t.is_dark() { "Dark Mode" } else { "Light Mode" }, t, hero.Chip { color: .Warning, size: .Sm })
+        }
+    }
+
+    hero.card(mut v, "actions", t, hero.Card { padding: 12.0, gap: 9.0 }) { mut v =>
+        hero.card_title(mut v, "Buttons & Semantic Roles", t)
+        v.row("row1", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            hero.button(mut v, "inc", "Count +1 (${s.clicks})", t, hero.Button {
+                variant: .Primary, icon: .Some(.Plus)
+            }, .Increment)
+            hero.button(mut v, "sec", "Secondary", t, hero.Button {
+                variant: .Secondary, icon: .Some(.Zap)
+            }, .Increment)
+            hero.button(mut v, "out", "Outline", t, hero.Button {
+                variant: .Outline, icon: .Some(.Palette)
+            }, .ToggleDark)
+            hero.button(mut v, "ghost", "Reset", t, hero.Button {
+                variant: .Ghost, icon: .Some(.RotateCcw)
+            }, .ResetCount)
+            hero.button(mut v, "danger", "Alert", t, hero.Button {
+                variant: .DangerSoft, icon: .Some(.Bell)
+            }, .ShowToast)
+        }
+        v.row("chips", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            hero.chip(mut v, "ch1", "Default", t, hero.Chip { color: .Default })
+            hero.chip(mut v, "ch2", "Accent", t, hero.Chip { color: .Accent, icon: .Some(.Sparkles) })
+            hero.chip(mut v, "ch3", "Ready", t, hero.Chip { color: .Success, icon: .Some(.Check) })
+            hero.chip(mut v, "ch4", "Software SDF", t, hero.Chip { color: .Warning, icon: .Some(.Cpu) })
+            hero.chip(mut v, "ch5", "Zero GPU Req", t, hero.Chip { color: .Danger, icon: .Some(.Shield) })
+        }
+    }
+
+    v.row("bottom", ui.Box { gap: 10.0 }) { mut v =>
+        hero.card(mut v, "prog_card", t, hero.Card { padding: 12.0, gap: 8.0 }) { mut v =>
+            hero.card_title(mut v, "Progress & Indicators", t)
+            hero.progress_bar(mut v, "bar", "Build Pipeline", .Some(s.progress), t, hero.Progress { width: 260.0 })
+            v.row("rings", ui.Box { gap: 14.0, align: .Center }) { mut v =>
+                hero.progress_circle(mut v, "pc1", "Completion", s.progress, t, hero.ProgressCircle {
+                    size: 46.0, thickness: 4.5, show_value: true, color: .Accent
+                })
+                hero.progress_circle(mut v, "pc2", "Health", 0.94, t, hero.ProgressCircle {
+                    size: 46.0, thickness: 4.5, show_value: true, color: .Success
+                })
+                hero.spinner(mut v, "spin", "Active", t, .Accent, 24.0)
+                hero.button(mut v, "step_p", "+10%", t, hero.Button {
+                    variant: .Outline, size: .Sm
+                }, .Progress { value: if s.progress >= 0.95 { 0.25 } else { s.progress + 0.1 } })
+            }
+        }
+        hero.card(mut v, "status_card", t, hero.Card { padding: 12.0, gap: 8.0 }) { mut v =>
+            hero.card_title(mut v, "Native Host Status", t)
+            hero.alert(mut v, "info", t, hero.Alert {
+                title: "Running on Buitenzorg OS"
+                description: "TrueType fonts via kernel FONT_OP, SDF rounded rects, and Bezier strokes via libbz.a."
+                color: .Accent
+            }, .None)
+        }
+    }
+}
+
+priv fn draw_controls(s: Model, mut v: ui.View<Msg>) {
+    let t = s.theme
+    v.row("cols", ui.Box { gap: 14.0 }) { mut v =>
+        hero.card(mut v, "left", t, hero.Card { width: .Fixed(380.0), padding: 16.0, gap: 14.0 }) { mut v =>
+            hero.card_title(mut v, "Text Input & Choices", t)
+            hero.field(mut v, "f_name", "Workspace Name", true, t) { mut v =>
+                hero.input(mut v, "in_name", "Enter project name", s.name, t, hero.Input { secondary: true }) { move val => .SetName { value: move val } }
+            }
+            hero.description(mut v, "echo", "Active workspace: ${s.name}", t)
+            hero.separator(mut v, "sep1", .Horizontal, t)
+            hero.switch(mut v, "sw_sync", "Live spring animations", s.auto_sync, t, hero.Choice { color: .Success }, .ToggleAuto)
+            hero.switch(mut v, "sw_vib", "Vibrant OKLCH palette", t.vibrant, t, hero.Choice { color: .Accent }, .Vibrant)
+            hero.checkbox(mut v, "chk_ok", "Enable Buitenzorg native font metrics", s.accepted, t, hero.Choice {}, .ToggleCheck)
+        }
+        hero.card(mut v, "right", t, hero.Card { width: .Fixed(380.0), padding: 16.0, gap: 14.0 }) { mut v =>
+            hero.card_title(mut v, "Live Theme Geometry", t)
+            hero.slider(mut v, "sl_rad", "Corner Radius (${std.f32.round(t.radius).to_u64()} pt)", t.radius, t, hero.Slider {
+                min: 0.0, max: 20.0, width: 320.0
+            }) { x => .Radius { points: x } }
+            hero.separator(mut v, "sep2", .Horizontal, t)
+            hero.field(mut v, "f_plan", "App Stack", false, t) { mut v =>
+                hero.radio_group(mut v, "rg_plan", s.plans.view_of(), s.plan, t, hero.Choice {}) { nav => .SetPlan { nav } }
+            }
+        }
+    }
+}
+
+priv const ICON_SHOWCASE: [hero.theme.IconName; 16] = [
+    .Sparkles, .Palette, .SunMoon, .Heart,
+    .Zap, .Shield, .Terminal, .Cpu,
+    .Layers, .Search, .Settings, .Bell,
+    .Check, .Star, .Rocket, .Globe
+]
+priv const ICON_LABELS: [str; 16] = [
+    "Sparkles", "Palette", "SunMoon", "Heart",
+    "Zap", "Shield", "Terminal", "Cpu",
+    "Layers", "Search", "Settings", "Bell",
+    "Check", "Star", "Rocket", "Globe"
+]
+
+priv fn draw_icons(s: Model, mut v: ui.View<Msg>) {
+    let t = s.theme
+    hero.card(mut v, "icons_card", t, hero.Card { padding: 18.0, gap: 14.0 }) { mut v =>
+        v.row("hdr", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+            hero.card_title(mut v, "Vector Lucide Icons (245 Built-In)", t)
+            v.spacer("sp", .Fill, .Hug)
+            hero.chip(mut v, "cnt", "Quadratic Bezier + Arc SDF", t, hero.Chip { color: .Accent, size: .Sm })
+        }
+        hero.description(mut v, "desc", "Rendered directly from BloodHeroUI's compressed stroke paths with round caps and anti-aliasing.", t)
+        for row in 0..4 {
+            v.row_ix(row, ui.Box { gap: 10.0 }) { mut v =>
+                for col in 0..4 {
+                    let i = row * 4 + col
+                    let tint = if i % 4 == 0 { t.accent } else if i % 4 == 1 { t.success } else if i % 4 == 2 { t.warning } else { t.foreground }
+                    hero.surface(mut v, ICON_LABELS[i], t, .Secondary, ui.Box {
+                        w: .Fixed(176.0), pad: ui.Insets.all(12.0), gap: 8.0, align: .Center
+                    }) { mut v =>
+                        hero.hero_icon(mut v, "g", ICON_SHOWCASE[i], 24.0, tint, "")
+                        hero.description(mut v, "n", ICON_LABELS[i], t)
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_dialogs(s: Model, mut v: ui.View<Msg>) {
+    let t = s.theme
+    hero.card(mut v, "ov_card", t, hero.Card { padding: 18.0, gap: 14.0 }) { mut v =>
+        hero.card_title(mut v, "Modal Dialogs & Toast Notifications", t)
+        hero.description(mut v, "ov_desc", "Overlays render in an independent draw band above base cards, buttons, and text.", t)
+        v.row("btns", ui.Box { gap: 10.0 }) { mut v =>
+            let parent = v.scope_id()
+            hero.button(mut v, "open_dlg", "Open Modal Dialog", t, hero.Button {
+                variant: .Primary, icon: .Some(.Layers)
+            }, .OpenModal { owner: parent.child("open_dlg").child("action") })
+            hero.button(mut v, "open_toast", "Push Toast Notice", t, hero.Button {
+                variant: .Outline, icon: .Some(.Bell)
+            }, .ShowToast)
+        }
+        hero.alert(mut v, "a_ok", t, hero.Alert {
+            title: "Apache-2.0 Port Ready"
+            description: "Use `bz new hero-blood <name>` to scaffold your own BloodHeroUI desktop app for Buitenzorg OS."
+            color: .Success
+        }, .None)
+    }
+}
+
+impl ui.App<Msg> for Model {
+    fn draw(s: Model, mut v: ui.View<Msg>) {
+        let t = s.theme
+        let bg = ui.Style { bg: .Some(hero.ink(t.background)) }
+        v.stack("root", ui.Box { h: .Fill, style: v.style(bg) }) { mut v =>
+            v.col("shell", ui.Box { h: .Fill }) { mut v =>
+                draw_header(s, mut v)
+                hero.separator(mut v, "hdr_sep", .Horizontal, t)
+                v.scroll("body", ui.Box { h: .Fill, pad: ui.Insets.all(14.0), gap: 10.0 }) { mut v =>
+                    hero.tabs(mut v, "nav", s.tab_items.view_of(), s.tab, t, hero.Tabs {}) { nav => .SelectTab { nav } }
+                    match active_tab(s.tab) {
+                        .Overview => draw_overview(s, mut v)
+                        .Controls => draw_controls(s, mut v)
+                        .Icons => draw_icons(s, mut v)
+                        .Dialogs => draw_dialogs(s, mut v)
+                    }
+                }
+            }
+            if s.modal_open {
+                hero.modal(mut v, "demo_modal", "BloodHeroUI on Buitenzorg OS", t, hero.Panel { width: 420.0 }, .CloseModal) { mut v =>
+                    hero.description(mut v, "m_body", "This modal renders on Blood's overlay band with rounded clipping, shadow, and Escape-to-dismiss.", t)
+                    hero.card_footer(mut v) { mut v =>
+                        v.spacer("sp", .Fill, .Hug)
+                        hero.button(mut v, "ok", "Close", t, hero.Button { icon: .Some(.Check) }, .CloseModal)
+                    }
+                }
+            }
+            hero.toast_region(mut v, "toasts", s.notices.view_of(), t) { key => .DismissToast { key: key.clone() } }
+        }
+    }
+
+    fn on(mut s: Model, msg: Msg, mut cmds: ui.Cmds<Msg>) {
+        match msg {
+            .SelectTab { nav } => s.tab = nav.focus(mut cmds)
+            .ToggleDark => {
+                s.source.appearance = if s.theme.is_dark() { .Light } else { .Dark }
+                s.theme = s.source.resolve()
+            }
+            .Preset { value } => {
+                s.source.preset = value
+                s.theme = s.source.resolve()
+            }
+            .Vibrant => {
+                s.source.vibrant = !s.theme.vibrant
+                s.theme = s.source.resolve()
+            }
+            .Radius { points } => {
+                s.source.radius = .Some(points)
+                s.theme = s.source.resolve()
+            }
+            .Increment => s.clicks += 1
+            .ResetCount => s.clicks = 0
+            .ToggleAuto => s.auto_sync = !s.auto_sync
+            .ToggleCheck => s.accepted = !s.accepted
+            .SetName { value } => s.name = value.clone()
+            .SetPlan { nav } => s.plan = nav.focus(mut cmds)
+            .Progress { value } => s.progress = std.f32.clamp(value, 0.0, 1.0)
+            .OpenModal { owner } => {
+                s.modal_open = true
+                let close_id = ui.key("root").child("demo_modal").child("place").child("panel").child("title").child("close").child("action")
+                s.layer.show(owner, close_id, mut cmds)
+            }
+            .CloseModal => {
+                s.modal_open = false
+                s.layer.dismiss(mut cmds)
+            }
+            .ShowToast => {
+                s.notices.clear()
+                s.notices.push(hero.Toast {
+                    key: "bz_ok"
+                    title: "BloodHeroUI Active"
+                    detail: "Theme: ${SKIN_NAMES[0]} · Clicks: ${s.clicks}"
+                })
+            }
+            .DismissToast { key } => {
+                let _ = key
+                s.notices.clear()
+            }
+        }
+    }
+}
+
+priv fn has_flag(args: Vec<str>, flag: str) -> bool {
+    for a in args {
+        if a == flag { return true }
+    }
+    false
+}
+
+/// Automated self-test verifying:
+/// 1. BloodHeroUI `hero.scene.Harness` layout, theme switch & interactive click routing.
+/// 2. Native `blood_ui_*` headless render, kernel `FONT_OP` measurement, and pixel readback.
+priv fn run_selftest() -> u8 needs { bz.Sys, ui.WindowHost } {
+    bz.println("[heroui] running BloodHeroUI self-test...")
+
+    // Part 1: Deterministic scene harness interaction check
+    let h = hero.scene.Harness.open<Model, Msg>(new_model(true, .BloodRed), 860.0, 560.0, true)
+    let _ = h.frame(0)
+    let _ = h.settle(24)
+    if !h.model.theme.is_dark() {
+        bz.println("[heroui] FAIL: expected initial dark theme")
+        return 1
+    }
+    let clicked_theme = h.click("root/shell/header/top/theme_btn/action")
+    let _ = h.frame(16000000)
+    let _ = h.settle(24)
+    if !clicked_theme || h.model.theme.is_dark() {
+        bz.println("[heroui] FAIL: theme toggle click did not switch to light mode")
+        return 1
+    }
+    let clicked_inc = h.click("root/shell/body/actions/row1/inc/action")
+    let _ = h.frame(16000000)
+    if !clicked_inc || h.model.clicks != 1 {
+        bz.println("[heroui] FAIL: button click did not increment counter (clicks=${h.model.clicks})")
+        return 1
+    }
+
+    // Part 2: Real native `blood_ui_*` software rasterizer + pixel readback
+    let model = new_model(true, .BloodRed)
+    let sh = ui.Window.open(640.0, 420.0, "BloodHeroUI Selftest", .Dark, ui.SurfaceMode.Headless { scale: .Scale1x })
+    if !sh.is_open() {
+        bz.println("[heroui] FAIL: blood_ui_open headless returned 0")
+        return 1
+    }
+    let tw = sh.measure_text("BloodHeroUI", 16.0, ui.FACE_BOLD, "")
+    if tw < 20.0 {
+        bz.println("[heroui] FAIL: blood_ui_measure_text returned too small width")
+        sh.close()
+        return 1
+    }
+    let scene = ui.Scene.open<Msg>(512, 640.0, 420.0)
+    hero.scene.reserve_motion(mut scene)
+    let _ = sh.post_event(ui.engine.EV_QUIT, 0u32, 0, 0)
+    sh.run_app(mut scene, mut model, 0u64)
+
+    let sz = sh.pixel_size()
+    let byte_len = sz.byte_len()
+    if sz.w != 640u32 || sz.h != 420u32 || byte_len == 0u64 {
+        bz.println("[heroui] FAIL: unexpected pixel_size ${sz.w}x${sz.h}")
+        sh.close()
+        return 1
+    }
+    let px: Vec<u8> = Vec.filled(byte_len, 0u8)
+    let got = sh.read_pixels(mut px.items.slice_mut(0, byte_len))
+    sh.close()
+    if got != byte_len {
+        bz.println("[heroui] FAIL: read_pixels returned ${got}, expected ${byte_len}")
+        return 1
+    }
+
+    // Verify rendered image is rich multi-color UI (not blank/flat fill)
+    let first_b = px[0]
+    let first_g = px[1]
+    let first_r = px[2]
+    let diff_pixels: u64 = 0
+    let step: u64 = 16
+    let i: u64 = 0
+    while i + 3 < got {
+        if px[i] != first_b || px[i + 1] != first_g || px[i + 2] != first_r {
+            diff_pixels += 1
+        }
+        i += step * 4
+    }
+    if diff_pixels < 200 {
+        bz.println("[heroui] FAIL: rendered frame appears blank (diff_pixels=${diff_pixels})")
+        return 1
+    }
+
+    bz.println("MILESTONE: BLOODHEROUI OK (${hero.theme.ICON_COUNT} Lucide icons, 7 themes, ${sz.w}x${sz.h} px rendered, ${diff_pixels} sampled UI pixels)")
+    0
+}
+
+pub fn main() -> u8 {
+    provide { bz.Sys, ui.WindowHost } {
+        let argv = bz.args()
+        if has_flag(argv, "--selftest") || !bz.is_interactive() {
+            return run_selftest()
+        }
+        let dark = !has_flag(argv, "--light")
+        let model = new_model(dark, .BloodRed)
+        let sh = ui.Window.open(
+            860.0, 610.0,
+            "BloodHeroUI - Buitenzorg OS",
+            hero.kit(model.theme),
+            ui.SurfaceMode.Standard { min_w_pt: 640.0, min_h_pt: 440.0 }
+        )
+        if !sh.is_open() {
+            bz.println("[heroui] failed to open window")
+            return 1
+        }
+        let scene = ui.Scene.open<Msg>(512, 860.0, 610.0)
+        hero.scene.reserve_motion(mut scene)
+        sh.run_app(mut scene, mut model, 16u64)
+        sh.close()
+        0
+    }
+}

@@ -1,0 +1,93 @@
+/// __APPNAME__ — a BloodHeroUI desktop app for Buitenzorg OS.
+namespace __IDENT__
+
+priv enum Msg {
+    Increment
+    Reset
+    ToggleTheme
+    SetNote { value: str }
+    ToggleNotify
+}
+
+priv struct Model {
+    source: hero.theme.ThemeDocument
+    theme: hero.theme.Theme
+    count: u64 = 0
+    note: str = "Halo Buitenzorg OS!"
+    notify: bool = true
+}
+
+priv fn new_model() -> Model {
+    let source = hero.theme.ThemeDocument { appearance: .Dark, preset: .BloodRed }
+    let theme = source.resolve()
+    Model { source: move source, theme: move theme }
+}
+
+impl ui.App<Msg> for Model {
+    fn draw(s: Model, mut v: ui.View<Msg>) {
+        let t = s.theme
+        let w = std.f32.clamp(v.width() - 48.0, 280.0, 520.0)
+        hero.page(mut v, "page", t) { mut v =>
+            hero.card(mut v, "card", t, hero.Card { width: .Fixed(w), padding: 22.0, gap: 16.0 }) { mut v =>
+                v.row("hdr", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                    hero.hero_icon(mut v, "ico", .Sparkles, 22.0, t.accent, "")
+                    hero.heading(mut v, "title", "__APPNAME__", t, .H2)
+                    v.spacer("sp", .Fill, .Hug)
+                    hero.button(mut v, "mode", if t.is_dark() { "Light" } else { "Dark" }, t, hero.Button {
+                        variant: .Outline, icon: .Some(.SunMoon), size: .Sm
+                    }, .ToggleTheme)
+                }
+                hero.description(mut v, "sub", "Built with BloodHeroUI (74 controls + 245 Lucide icons) on Buitenzorg OS.", t)
+                hero.field(mut v, "f_note", "Note", false, t) { mut v =>
+                    hero.input(mut v, "in_note", "Type a note...", s.note, t, hero.Input { secondary: true }) { move value => .SetNote { value: move value } }
+                }
+                hero.switch(mut v, "sw_notify", "Enable notifications", s.notify, t, hero.Choice { color: .Success }, .ToggleNotify)
+                hero.alert(mut v, "status", t, hero.Alert {
+                    title: "Counter: ${s.count}"
+                    description: s.note.clone()
+                    color: .Accent
+                }, .None)
+                hero.card_footer(mut v) { mut v =>
+                    hero.chip(mut v, "chip", if t.is_dark() { "Dark" } else { "Light" }, t, hero.Chip { color: .Accent })
+                    v.spacer("sp", .Fill, .Hug)
+                    hero.button(mut v, "reset", "Reset", t, hero.Button { variant: .Ghost, icon: .Some(.RotateCcw) }, .Reset)
+                    hero.button(mut v, "inc", "Count +1", t, hero.Button { icon: .Some(.Plus) }, .Increment)
+                }
+            }
+        }
+    }
+
+    fn on(mut s: Model, msg: Msg, mut _cmds: ui.Cmds<Msg>) {
+        match msg {
+            .Increment => s.count += 1
+            .Reset => s.count = 0
+            .ToggleTheme => {
+                s.source.appearance = if s.theme.is_dark() { .Light } else { .Dark }
+                s.theme = s.source.resolve()
+            }
+            .SetNote { value } => s.note = value.clone()
+            .ToggleNotify => s.notify = !s.notify
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bz.Sys, ui.WindowHost } {
+        let model = new_model()
+        let sh = ui.Window.open(
+            620.0, 480.0,
+            "__APPNAME__",
+            hero.kit(model.theme),
+            ui.SurfaceMode.Standard { min_w_pt: 420.0, min_h_pt: 360.0 }
+        )
+        if !sh.is_open() {
+            bz.println("__APPNAME__: requires interactive desktop")
+            return 0
+        }
+        let scene = ui.Scene.open<Msg>(256, 620.0, 480.0)
+        hero.scene.reserve_motion(mut scene)
+        sh.run_app(mut scene, mut model, 16u64)
+        sh.close()
+        0
+    }
+}

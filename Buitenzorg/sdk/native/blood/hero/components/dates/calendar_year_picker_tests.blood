@@ -1,0 +1,515 @@
+namespace hero
+
+priv enum DatesTestMsg {
+    Day { event: CalendarEvent }
+    Year { event: YearPickerEvent }
+    Field { event: SegmentEvent }
+}
+
+priv struct DatesTestModel {
+    theme: hero.theme.Theme
+    nav: hero.core.CalendarNavState
+    selected: Option<hero.core.DateValue> = .None
+    range: hero.core.DateRangePickerState = hero.core.DateRangePickerState {}
+    years: hero.core.YearPickerState = hero.core.YearPickerState {}
+    year_spec: CalendarYearPicker = CalendarYearPicker {}
+    cal_spec: Calendar = Calendar {}
+    date_field: hero.core.DateFieldState
+    input_spec: Input = Input {}
+    mode: u8 = 0 // 0=standalone year, 1=calendar+year, 2=range+year, 3=date_field, 4=calendar, 5=range_calendar
+    rtl: bool = false
+    chosen_year: Option<i32> = .None
+    closed_count: u64 = 0
+}
+
+impl ui.App<DatesTestMsg> for DatesTestModel {
+    fn draw(s: DatesTestModel, mut v: ui.View<DatesTestMsg>) {
+        if s.rtl {
+            let dir = v.style(ui.Style { direction: .RightToLeft })
+            v.col("rtl", ui.Box { w: .Fill, h: .Fill, style: dir }) { mut v =>
+                match s.mode {
+                    0 => calendar_year_picker(mut v, "years", s.years, s.chosen_year, s.theme, s.year_spec) { e => .Year(e) }
+                    _ => date_field(mut v, "field", s.date_field, s.theme, s.input_spec) { move e => .Field(move e) }
+                }
+            }
+            return
+        }
+        match s.mode {
+            0 => calendar_year_picker(mut v, "years", s.years, s.chosen_year, s.theme, s.year_spec) { e => .Year(e) }
+            1 => calendar_with_year_picker(mut v, "cal", s.nav, s.selected, s.years, s.theme, s.cal_spec, s.year_spec,
+                { e => .Day(e) }, { e => .Year(e) })
+            2 => range_calendar_with_year_picker(mut v, "cal", s.nav, s.range, s.years, s.theme, s.cal_spec, s.year_spec,
+                { e => .Day(e) }, { e => .Year(e) })
+            3 => date_field(mut v, "field", s.date_field, s.theme, s.input_spec) { move e => .Field(move e) }
+            4 => calendar(mut v, "cal", s.nav, s.selected, s.theme, s.cal_spec) { e => .Day(e) }
+            _ => range_calendar(mut v, "cal", s.nav, s.range, s.theme, s.cal_spec) { e => .Day(e) }
+        }
+    }
+
+    fn on(mut s: DatesTestModel, msg: DatesTestMsg, mut cmds: ui.Cmds<DatesTestMsg>) {
+        match msg {
+            .Day(event) => {
+                if calendar_change(mut s.nav, event, mut cmds) is .Some(d) {
+                    if s.mode == 2 || s.mode == 5 { let _ = s.range.pick(d) }
+                    else { s.selected = .Some(d) }
+                }
+            }
+            .Year(event) => {
+                if event is .Close { .. } { s.closed_count += 1 }
+                if year_picker_change(mut s.years, event, mut cmds) is .Some(year) {
+                    s.chosen_year = .Some(year)
+                    let _ = s.nav.set_year(year)
+                }
+            }
+            .Field(event) => edit_date(mut s.date_field, event, mut cmds)
+        }
+    }
+}
+
+priv fn dt(y: i32, m: u8, d: u8) -> hero.core.DateValue {
+    hero.core.DateValue.new(y, m, d) ?? hero.core.DateValue.epoch()
+}
+
+@budget(max_heap_allocs: 0)
+priv fn redraw_dates(mut h: hero.scene.Harness<DatesTestModel, DatesTestMsg>) { h.redraw() }
+
+test "standalone calendar year picker supports keyboard navigation, bounds, wheel and Enter/Space" {
+    let bounds = hero.core.DateRange.between(dt(2022, 3, 1), dt(2028, 11, 30))
+    let model = DatesTestModel {
+        theme: hero.theme.Theme.light()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 5), bounds: .Some(bounds) }
+        years: hero.core.YearPickerState { open: true, focused: 2026, min_year: 2020, max_year: 2031, bounds: .Some(bounds) }
+        year_spec: CalendarYearPicker { current_year: .Some(2026) }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 5) }
+        mode: 0
+        chosen_year: .Some(2025)
+    }
+    let h = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move model, 300.0, 260.0, false)
+    h.redraw()
+    // 2020 (idx 0) and 2021 (idx 1) are disabled; 2022 (idx 2) is first enabled.
+    assert (h.flags("years/rows/#0/#0") ?? 0u8) & ui.DISABLED != 0u8
+    assert (h.flags("years/rows/#0/#1") ?? 0u8) & ui.DISABLED != 0u8
+    assert (h.flags("years/rows/#0/#2") ?? 0u8) & ui.DISABLED == 0u8
+    assert (h.flags("years/rows/#1/#2") ?? 0u8) & ui.SELECTED != 0u8
+    // Disabled year click is ignored.
+    assert !h.click("years/rows/#0/#0") || h.model.chosen_year == .Some(2025)
+
+    // Focus 2026 (idx 6 -> row 2, col 0) and navigate.
+    let cell_2026 = "years/rows/#2/#0"
+    h.input(.Focus(hero.scene.id(cell_2026)))
+    h.key(.Left)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2025
+    h.key(.Right)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2026
+    h.key(.Up)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2023
+    h.key(.Down)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2026
+    h.key(.Home)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2022
+    h.key(.End)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2028
+    h.key(.PageUp)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2022
+    h.key(.PageDown)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2028
+    h.key(.Enter)
+    let _ = h.frame(16666667)
+    assert h.model.chosen_year == .Some(2028)
+    h.key(.Space)
+    let _ = h.frame(16666667)
+    assert h.model.chosen_year == .Some(2028)
+    h.key(.Escape)
+    let _ = h.frame(16666667)
+    assert h.model.closed_count == 1
+}
+
+test "calendar year picker reverses Left and Right arrows in RTL" {
+    let model = DatesTestModel {
+        theme: hero.theme.Theme.light()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 5) }
+        years: hero.core.YearPickerState { open: true, focused: 2025, min_year: 2020, max_year: 2031 }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 5) }
+        mode: 0
+        rtl: true
+    }
+    let h = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move model, 300.0, 260.0, false)
+    h.redraw()
+    h.input(.Focus(hero.scene.id("rtl/years/rows/#1/#2")))
+    h.key(.Left)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2026
+    h.key(.Right)
+    let _ = h.frame(16666667)
+    assert h.model.years.focused == 2025
+}
+
+test "calendar and range calendar year picker toggle, hide nav buttons, leap-clamp and restore focus" {
+    for mode in [1u8, 2u8] {
+        let model = DatesTestModel {
+            theme: hero.theme.Theme.light()
+            nav: hero.core.CalendarNavState { focused: dt(2024, 2, 29) }
+            selected: .Some(dt(2024, 2, 29))
+            years: hero.core.YearPickerState.from_nav(hero.core.CalendarNavState { focused: dt(2024, 2, 29) })
+            year_spec: CalendarYearPicker { current_year: .Some(2026) }
+            date_field: hero.core.DateFieldState { value: dt(2024, 2, 29) }
+            mode
+        }
+        let h = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move model, 320.0, 340.0, false)
+        h.redraw()
+        let trigger = "cal/header/year_trigger"
+        assert (h.flags(trigger) ?? 0u8) & ui.EXPANDED == 0u8
+        assert h.find("cal/body/days").is_some()
+        assert h.find("cal/body/years").is_none()
+        let .Some(body_closed) = h.find("cal/body") else { assert false
+            return }
+
+        assert h.click(trigger)
+        assert h.settle(240)
+        assert h.model.years.open
+        assert (h.flags(trigger) ?? 0u8) & ui.EXPANDED != 0u8
+        assert h.find("cal/body/years").is_some()
+        let .Some(body_open) = h.find("cal/body") else { assert false
+            return }
+        assert (body_open.h - body_closed.h).abs() < 0.01
+
+        // Nav buttons fade to opacity 0 while year picker is open.
+        if h.scene.slab.shown.find(hero.scene.id("cal/header/nav/previous/action")) is .Some(idx) {
+            assert h.scene.slab.shown.style[idx].opacity == 0.0
+        } else { assert false }
+
+        // Escape closes back to day grid and restores trigger focus.
+        h.key(.Escape)
+        assert h.settle(240)
+        assert !h.model.years.open
+        assert h.scene.focused() == hero.scene.id(trigger)
+
+        // Open again, move down 2 years via Right+Right (2024 -> 2026), commit and verify Feb 29 -> Feb 28.
+        assert h.click(trigger)
+        assert h.settle(240)
+        h.key(.Right)
+        let _ = h.frame(16666667)
+        h.key(.Right)
+        let _ = h.frame(16666667)
+        h.key(.Enter)
+        assert h.settle(240)
+        assert !h.model.years.open
+        assert h.model.chosen_year == .Some(2026)
+        assert h.model.nav.focused == dt(2026, 2, 28)
+        assert h.scene.focused() == hero.scene.id(trigger)
+    }
+}
+
+test "calendar year picker steady redraw allocates zero heap bytes and handles wheel scrolling" {
+    let model = DatesTestModel {
+        theme: hero.theme.Theme.dark()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 5) }
+        years: hero.core.YearPickerState { open: true, focused: 2026, min_year: 1900, max_year: 2099 }
+        year_spec: CalendarYearPicker { current_year: .Some(2026) }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 5) }
+        mode: 0
+    }
+    let h = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move model, 300.0, 260.0, false)
+    h.redraw()
+    h.input(.Wheel { x: 80.0, y: 80.0, dy: 240.0 })
+    let _ = h.frame(16666667)
+    assert h.model.years.offset == 240.0
+    h.redraw()
+    h.redraw()
+    let before = std.perf.heap_allocs()
+    redraw_dates(mut h)
+    assert before == std.perf.heap_allocs()
+}
+
+test "calendar and range calendar with year picker allocate zero heap bytes closed and open" {
+    for mode in [1u8, 2u8] {
+        for is_open in [false, true] {
+            let model = DatesTestModel {
+                theme: hero.theme.Theme.dark()
+                nav: hero.core.CalendarNavState { focused: dt(2026, 9, 5) }
+                selected: .Some(dt(2026, 9, 5))
+                range: hero.core.DateRangePickerState { value: .Some(hero.core.DateRange.between(dt(2026, 9, 10), dt(2026, 9, 15))) }
+                years: hero.core.YearPickerState { open: is_open, focused: 2026, min_year: 1900, max_year: 2099 }
+                year_spec: CalendarYearPicker { current_year: .Some(2026) }
+                date_field: hero.core.DateFieldState { value: dt(2026, 9, 5) }
+                mode
+            }
+            let h = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move model, 320.0, 340.0, false)
+            h.redraw()
+            let _ = h.settle(240)
+            h.redraw()
+            let before = std.perf.heap_allocs()
+            redraw_dates(mut h)
+            assert before == std.perf.heap_allocs()
+        }
+    }
+}
+
+test "range calendar middle cell suppresses hover flash and disabled calendar days show strikethrough" {
+    let t = hero.theme.Theme.light()
+    let span = hero.core.DateRange.between(dt(2026, 9, 10), dt(2026, 9, 15))
+    let rc_model = DatesTestModel {
+        theme: t.clone()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 12) }
+        range: hero.core.DateRangePickerState { value: .Some(span) }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 12) }
+        mode: 5
+    }
+    let rc = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move rc_model, 320.0, 320.0, false)
+    rc.redraw()
+    // 2026-09-12 is Saturday of week 1 (index 13? Wait: Sep 1 2026 is Tue, Monday-first -> col 1, Sep 12 is row 1 col 5).
+    let .Some(mid_idx) = hero.core.MonthGrid.new(dt(2026, 9, 12), .Mon).index(dt(2026, 9, 12)) else { assert false
+        return }
+    let mid_path = "cal/#${mid_idx / 7}/#${mid_idx % 7}"
+    let band_hover = for_blend(t.soft(.Accent, true), t.surface)
+    let picked_hover = t.hover(.Accent)
+    if rc.scene.slab.shown.find(hero.scene.id(mid_path)) is .Some(i) {
+        assert rc.scene.slab.shown.style[i].hover_bg == .Some(ink(band_hover))
+    } else { assert false }
+    let .Some(start_idx) = hero.core.MonthGrid.new(dt(2026, 9, 10), .Mon).index(dt(2026, 9, 10)) else { assert false
+        return }
+    let start_cap = "cal/#${start_idx / 7}/#${start_idx % 7}/cap"
+    if rc.scene.slab.shown.find(hero.scene.id(start_cap)) is .Some(i) {
+        assert rc.scene.slab.shown.style[i].hover_bg == .Some(ink(picked_hover))
+    } else { assert false }
+
+    let dis_model = DatesTestModel {
+        theme: t.clone()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 12) }
+        cal_spec: Calendar { disabled: true }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 12) }
+        mode: 4
+    }
+    let dis = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move dis_model, 320.0, 320.0, false)
+    dis.redraw()
+    assert dis.find("$mid_path/strike/line").is_some()
+}
+
+test "date field reverses Left and Right segment navigation in RTL and blends secondary over fill" {
+    let t = hero.theme.Theme.light()
+    let model = DatesTestModel {
+        theme: t.clone()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 5) }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 5), segment: .Day }
+        input_spec: Input { secondary: true }
+        mode: 3
+        rtl: true
+    }
+    let h = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move model, 300.0, 80.0, false)
+    h.redraw()
+    let ground = for_blend(t.fill, t.surface)
+    let expected = for_blend(t.soft(.Accent, false), ground)
+    if h.scene.slab.shown.find(hero.scene.id("rtl/field/segments/#1/value")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ink(expected))
+    } else { assert false }
+    h.input(.Focus(hero.scene.id("rtl/field/segments/#1/value")))
+    h.key(.Left)
+    let _ = h.frame(16666667)
+    assert h.model.date_field.segment == .Year
+    h.key(.Right)
+    let _ = h.frame(16666667)
+    assert h.model.date_field.segment == .Day
+}
+
+test "range calendar keeps continuous band and endpoint caps across month boundary and previews hover" {
+    let dark = hero.theme.Theme.dark()
+    let span = hero.core.DateRange.between(dt(2026, 9, 28), dt(2026, 10, 3))
+    let model = DatesTestModel {
+        theme: dark.clone()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 10, 3), first: .Sun }
+        range: hero.core.DateRangePickerState { value: .Some(span) }
+        date_field: hero.core.DateFieldState { value: dt(2026, 10, 3) }
+        mode: 5
+    }
+    let h = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move model, 320.0, 320.0, false)
+    h.redraw()
+    let grid = hero.core.MonthGrid.new(dt(2026, 10, 3), .Sun)
+    let .Some(sep28_i) = grid.index(dt(2026, 9, 28)) else { assert false
+        return }
+    let .Some(sep29_i) = grid.index(dt(2026, 9, 29)) else { assert false
+        return }
+    let cap_path = "cal/#${sep28_i / 7}/#${sep28_i % 7}/cap"
+    let mid_path = "cal/#${sep29_i / 7}/#${sep29_i % 7}"
+    if h.scene.slab.shown.find(hero.scene.id(cap_path)) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ink(dark.accent))
+    } else { assert false }
+    let expected_band = for_blend(hero.core.soft_mix(dark.accent, 0.22), dark.surface)
+    let run_path = "cal/#${sep28_i / 7}/#${sep28_i % 7}/run_bg"
+    if h.scene.slab.shown.find(hero.scene.id(run_path)) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ink(expected_band))
+        assert (h.scene.slab.shown.style[i].radius - 18.0).abs() < 0.01
+    } else { assert false }
+    if h.find(run_path) is .Some(rr) {
+        assert (rr.w - 36.0 * 6.0).abs() < 0.01
+    } else { assert false }
+    if h.scene.slab.shown.find(hero.scene.id(mid_path)) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ui.Color.clear())
+    } else { assert false }
+
+    // Week-wrap ends use pill cap radius (pitch * 0.5 = 18.0).
+    let wrap_model = DatesTestModel {
+        theme: dark.clone()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 14), first: .Sun }
+        range: hero.core.DateRangePickerState { value: .Some(hero.core.DateRange.between(dt(2026, 9, 14), dt(2026, 9, 22))) }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 14) }
+        mode: 5
+    }
+    let wrap = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move wrap_model, 320.0, 320.0, false)
+    wrap.redraw()
+    let wgrid = hero.core.MonthGrid.new(dt(2026, 9, 14), .Sun)
+    let .Some(sat19) = wgrid.index(dt(2026, 9, 19)) else { assert false
+        return }
+    let .Some(sun20) = wgrid.index(dt(2026, 9, 20)) else { assert false
+        return }
+    if wrap.scene.slab.shown.find(hero.scene.id("cal/#${sat19 / 7}/#${sat19 % 7}")) is .Some(i) {
+        assert wrap.scene.slab.shown.style[i].radii == .Some(ui.CornerRadii { tr: 18.0, br: 18.0 })
+    } else { assert false }
+    if wrap.scene.slab.shown.find(hero.scene.id("cal/#${sun20 / 7}/#${sun20 % 7}")) is .Some(i) {
+        assert wrap.scene.slab.shown.style[i].radii == .Some(ui.CornerRadii { tl: 18.0, bl: 18.0 })
+    } else { assert false }
+
+    // Pointer hover previews intermediate band while anchor is active, with zero steady-redraw allocs.
+    let anchor_model = DatesTestModel {
+        theme: dark.clone()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 14), first: .Sun }
+        range: hero.core.DateRangePickerState { anchor: .Some(dt(2026, 9, 14)) }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 14) }
+        mode: 5
+    }
+    let prev = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move anchor_model, 320.0, 320.0, false)
+    prev.redraw()
+    let .Some(day14_i) = wgrid.index(dt(2026, 9, 14)) else { assert false
+        return }
+    let .Some(day18_i) = wgrid.index(dt(2026, 9, 18)) else { assert false
+        return }
+    let .Some(day16_i) = wgrid.index(dt(2026, 9, 16)) else { assert false
+        return }
+    let .Some(day18_r) = prev.find("cal/#${day18_i / 7}/#${day18_i % 7}") else { assert false
+        return }
+    prev.input(.Move { x: day18_r.x + day18_r.w * 0.5, y: day18_r.y + day18_r.h * 0.5 })
+    assert prev.settle(240)
+    let prev_run_path = "cal/#${day14_i / 7}/#${day14_i % 7}/run_bg"
+    if prev.scene.slab.shown.find(hero.scene.id(prev_run_path)) is .Some(i) {
+        assert prev.scene.slab.shown.style[i].bg == .Some(ink(expected_band))
+    } else { assert false }
+    if prev.find(prev_run_path) is .Some(rr) {
+        assert (rr.w - 36.0 * 5.0).abs() < 0.01
+    } else { assert false }
+    if prev.scene.slab.shown.find(hero.scene.id("cal/#${day16_i / 7}/#${day16_i % 7}")) is .Some(i) {
+        assert prev.scene.slab.shown.style[i].bg == .Some(ui.Color.clear())
+    } else { assert false }
+    prev.redraw()
+    let before = std.perf.heap_allocs()
+    redraw_dates(mut prev)
+    assert before == std.perf.heap_allocs()
+}
+
+test "calendar year picker aligns initial offset and reveals clipped year on Choose" {
+    let model = DatesTestModel {
+        theme: hero.theme.Theme.dark()
+        nav: hero.core.CalendarNavState { focused: dt(2026, 9, 5) }
+        years: hero.core.YearPickerState { open: true, focused: 2026, min_year: 1900, max_year: 2099, offset: 1430.0 }
+        date_field: hero.core.DateFieldState { value: dt(2026, 9, 5) }
+        mode: 0
+    }
+    let h = hero.scene.Harness.open<DatesTestModel, DatesTestMsg>(move model, 300.0, 260.0, false)
+    h.redraw()
+    // 2017 is index 117 (row 39, top = 1404.0), clipped when offset = 1430.0 — click its visible bottom slice.
+    let .Some(yr2017) = h.find("years/rows/#39/#0") else { assert false
+        return }
+    let click_x = yr2017.x + yr2017.w * 0.5
+    let click_y = yr2017.y + yr2017.h - 2.0
+    h.input(.Move { x: click_x, y: click_y })
+    h.input(.Down { x: click_x, y: click_y })
+    h.input(.Up { x: click_x, y: click_y })
+    assert h.model.chosen_year == .Some(2017)
+    assert (h.model.years.offset - 1404.0).abs() < 0.01
+
+    // Embedded Toggle aligns row 42 (2026) cleanly to 1440.0 (unclipped top row 2020-2022).
+    let cmds = ui.Cmds.new<DatesTestMsg>()
+    let closed = hero.core.YearPickerState { open: false, focused: 2026, min_year: 1900, max_year: 2099 }
+    let _ = year_picker_change(mut closed, .Toggle { trigger: ui.Id.none(), grid: ui.Id.none(), focus_target: false }, mut cmds)
+    assert (closed.offset - 1440.0).abs() < 0.01
+}
+
+priv struct DateRangeControlApp {
+    state: DatePickerState
+    time: hero.core.TimeFieldState
+    theme: hero.theme.Theme
+    range: bool
+}
+
+impl ui.App<DateEvent> for DateRangeControlApp {
+    fn draw(s: DateRangeControlApp, mut v: ui.View<DateEvent>) {
+        v.stack("root", ui.Box { h: .Fill }) { mut v =>
+            let spec = DatePicker { anchor: .Some(ui.Rect.new(20.0, 20.0, 320.0, 36.0)) }
+            if s.range { date_range_picker(mut v, "picker", s.state, s.theme, spec) { move e => move e } }
+            else { time_field(mut v, "clock", s.time, TimeField { twelve_hour: true }, s.theme, Input { width: .Fixed(256.0) }) { move _ => .Close } }
+        }
+    }
+    fn on(mut s: DateRangeControlApp, msg: DateEvent, mut cmds: ui.Cmds<DateEvent>) {
+        s.state.apply(msg, mut cmds)
+    }
+}
+
+test "date range picker highlights only active endpoint and fits range popover height" {
+    let t = hero.theme.Theme.light()
+    let span = hero.core.DateRange.between(dt(2025, 12, 8), dt(2025, 12, 14))
+    let app = DateRangeControlApp {
+        state: DatePickerState.between(span)
+        time: hero.core.TimeFieldState { value: hero.core.TimeValue { hour: 9, minute: 30 }, segment: .Hour }
+        theme: t.clone()
+        range: true
+    }
+    let h = hero.scene.Harness.open<DateRangeControlApp, DateEvent>(move app, 400.0, 420.0, false)
+    h.redraw()
+    let active_bg = for_blend(t.soft(.Accent, false), t.field)
+    if h.scene.slab.shown.find(hero.scene.id("root/picker/position/control/start/#0/value")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ink(active_bg))
+        assert (h.scene.slab.shown.style[i].radius - t.radius * 0.75).abs() < 0.01
+        assert h.scene.slab.shown.style[i].pad.left == 5.0
+    } else { assert false }
+    if h.scene.slab.shown.find(hero.scene.id("root/picker/position/control/end/#0/value")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ui.Color.clear())
+    } else { assert false }
+    // Clicking end segment moves active highlight exclusively to end.
+    assert h.click("root/picker/position/control/end/#0/value")
+    h.redraw()
+    if h.scene.slab.shown.find(hero.scene.id("root/picker/position/control/start/#0/value")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ui.Color.clear())
+    } else { assert false }
+    if h.scene.slab.shown.find(hero.scene.id("root/picker/position/control/end/#0/value")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ink(active_bg))
+    } else { assert false }
+    // Open via pointer click keeps calendar cells unfocused (no U1 ring), and popover fits full 5-week range calendar.
+    assert h.click("root/picker/position/control/trigger/action")
+    assert h.settle(240)
+    assert h.model.state.overlay.open
+    let .Some(panel) = h.find("root/picker/place/panel") else { assert false
+        return }
+    let .Some(last_week) = h.find("root/picker/place/panel/calendar/#4") else { assert false
+        return }
+    assert panel.y + panel.h >= last_week.y + last_week.h + 12.0
+    assert h.scene.focused() == hero.scene.id("root/picker/position/control/trigger/action")
+
+    // Time field active segment pill has balanced width/height and theme-derived radius.
+    let clk = DateRangeControlApp {
+        state: DatePickerState.between(span)
+        time: hero.core.TimeFieldState { value: hero.core.TimeValue { hour: 9, minute: 30 }, segment: .Hour }
+        theme: t.clone()
+        range: false
+    }
+    let ch = hero.scene.Harness.open<DateRangeControlApp, DateEvent>(move clk, 300.0, 80.0, false)
+    ch.redraw()
+    let .Some(hr) = ch.find("root/clock/#0/value") else { assert false
+        return }
+    assert hr.h == 22.0 && hr.w >= 16.0
+}

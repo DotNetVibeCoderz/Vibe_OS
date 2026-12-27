@@ -8,7 +8,8 @@ ABI v1 syscalls. `bz pack` cross-compiles it into static non-PIE ELFs for
 **x86-64** and **ARM64** and packs both into [one installer](packages.md).
 
 ```sh
-bz new desktop-blood my-app     # a native window; console-blood = terminal app
+bz new hero-blood my-app        # BloodHeroUI app (74 controls + 245 Lucide icons)
+bz new desktop-blood my-app     # raw bz.Window app; console-blood = terminal app
 cd my-app
 bz pack .                       # -> my-app.bzpkg (x86_64 + aarch64)
 bz deploy .                     # ... or straight onto a running device
@@ -106,21 +107,67 @@ All `bz` calls go through `bz.Sys` (`shareable extern service`, backed by
 `userland/posix/src/bz_bridge.c` in `libbz.a`) with zero `std.Unsafe` required
 in application code.
 
+## BloodHeroUI (`sdk/native/blood/hero`)
+
+Buitenzorg OS includes a native port of
+[BloodHeroUI](https://github.com/Porabuild/BloodHeroUI) (v0.1.4, Apache-2.0)
+migrated to Blood v0.0.24, backed by a built-in Buitenzorg `blood_ui_*`
+`WindowHost` and software renderer in `libbz.a` (`userland/posix/src/bz_blood_ui.c`).
+
+What works out of the box on both **x86-64** and **ARM64** (zero external GPU
+drivers required):
+
+- **74 typed UI controls** (`hero.button`, `hero.card`, `hero.tabs`, `hero.input`,
+  `hero.switch`, `hero.checkbox`, `hero.radio_group`, `hero.slider`, `hero.progress_bar`,
+  `hero.progress_circle`, `hero.alert`, `hero.modal`, `hero.drawer`, `hero.table`,
+  `hero.select`, `hero.calendar`, `hero.color_picker`, `hero.toast_region`, …).
+- **245 Lucide vector icons** (`hero.hero_icon`) rendered directly as anti-aliased
+  quadratic Bézier and arc SDF strokes (`StrokeInst`).
+- **7 OKLCH theme presets** (Light & Dark modes: `BloodRed`, `Default`, `Emerald`,
+  `Rose`, `Amber`, `Violet`, `Cyan`) with live corner-radius and vibrant toggles.
+- **TrueType typography** powered by Buitenzorg's kernel `FONT_OP` (Plus Jakarta
+  Sans & JetBrains Mono) with kerning, optical cap-height alignment, and multiline
+  word-wrapping.
+- **Full desktop integration:** mouse hover/press/right-click/wheel/scroll,
+  keyboard navigation and text entry, system clipboard (`CLIPBOARD`), resize,
+  cursor shapes, and offscreen PNG screenshots (`Window.screenshot`).
+
+![BloodHeroUI showcase running natively on Buitenzorg OS](img/blood-heroui.png)
+
+Try the built-in showcase app on Buitenzorg OS via Start → *Multimedia* →
+**BloodHeroUI** or from the terminal:
+
+```sh
+run heroui              # interactive showcase window
+run heroui --selftest   # automated harness + native pixel render verification
+```
+
+Scaffold a new BloodHeroUI app with:
+
+```sh
+bz new hero-blood my-ui-app
+cd my-ui-app
+bz pack .
+```
+
 ## Automated QEMU verification
 
-`userland/blood` is compiled into `kernel/target/blood/elf/<arch>/BLOOD.ELF` by
+`userland/blood` and `userland/blood-heroui` are compiled into
+`kernel/target/blood/elf/<arch>/{BLOOD,LBBLOOD,HEROUI}.ELF` by
 `scripts/build-blood-tests.sh` (or `scripts/build-blood-tests.ps1`), embedded on
 `/disk` by `bzimage`, and executed automatically during the self-test boot on
 x86-64 and ARM64:
 
 ```sh
-scripts/build-blood-tests.sh        # builds x86_64 and aarch64 BLOOD.ELF
+scripts/build-blood-tests.sh        # builds BLOOD.ELF, LBBLOOD.ELF, HEROUI.ELF
 ```
 
-It exercises console I/O, zero-RC strings/Vec/Map/Box/Bytes/JSON, clocks &
+`BLOOD.ELF` exercises console I/O, zero-RC strings/Vec/Map/Box/Bytes/JSON, clocks &
 timers, multi-threaded `PoolTasks` + `Atomic`/`Mutex`/`Channel` (futex), POSIX
 file I/O on `/ram` and `/disk`, `std.sys.Poll` (`epoll` + `eventfd` `Waker`),
-and the native `bz` SDK, printing `MILESTONE: BLOOD OK`.
+and the native `bz` SDK (`MILESTONE: BLOOD OK`). `HEROUI.ELF` runs the
+BloodHeroUI `hero.scene.Harness` interaction checks and native `blood_ui_*`
+headless frame render + pixel readback (`MILESTONE: BLOODHEROUI OK`).
 
 ## Limits
 
@@ -130,8 +177,10 @@ and the native `bz` SDK, printing `MILESTONE: BLOOD OK`.
   and is not self-hosted on Buitenzorg OS.
 - **No `fork`/`exec`/`wait`:** `std.sys.Process` is unavailable under
   `userland/posix`; launch child apps with `bz.syscall(bz.nr.PROC_SPAWN, ...)`.
-- **Blood `pkg/ui`:** Blood's upstream `pkg/ui` depends on host GPU/windowing
-  backends (Cocoa/Wayland/Win32); use `bz.Window` for Buitenzorg desktop apps.
+- **Blood `pkg/ui` backend:** Buitenzorg implements Blood's `ui.WindowHost`
+  (`blood_ui_*`) as a software SDF + kernel TrueType renderer in `libbz.a`;
+  macOS-only extensions (vibrancy glass, SF Symbols `IconRun`, AT-SPI/VoiceOver
+  a11y, system haptics) are cleanly capability-gated off.
 - **Pre-alpha language:** Blood is pre-1.0; `scripts/fetch-blood.*` pins v0.0.24.
 
 See also [POSIX programs](posix.md), [Rust programs](rust.md), [Zig programs](zig.md), and [C programs](c-programs.md).

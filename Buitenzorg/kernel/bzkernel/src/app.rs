@@ -310,6 +310,7 @@ pub fn posix_self_test() {
         ("/disk/POSIX.ELF", "build-c-tests"),
         ("/disk/MUSL.ELF", "build-posix-tests"),
         ("/disk/BLOOD.ELF", "build-blood-tests"),
+        ("/disk/HEROUI.ELF", "build-blood-tests"),
     ] {
         if crate::vfs::stat(path).is_err() {
             crate::println!("[posix] {} not on this image (scripts/{}): test skipped", path, script);
@@ -579,6 +580,8 @@ fn builtin_app_file(name: &str) -> Option<&'static str> {
         "doom" => Some("DOOM.ELF"),
         // the browser (userland/browser), when scripts/build-browser.py ran
         "peramban" => Some("PERAMBAN.ELF"),
+        // BloodHeroUI showcase (userland/blood-heroui), when scripts/build-blood-tests ran
+        "heroui" => Some("HEROUI.ELF"),
         "hello" => Some("HELLO.ELF"),
         "svc" => Some("SVC.ELF"),
         "taskmgr" | "monitor" => Some("TASKMGR.ELF"),

@@ -214,3 +214,19 @@ Write your app in **C# / .NET**, **Blood**, **Rust**, **Zig**, **C**, **JavaScri
 #BuitenzorgOS #Polyglot #BloodLang #rustlang #dotnet #osdev
 
 **Alt text:** A painted sunlit Bogor wooden jetty with emerald-ribboned wax-sealed parcels and orchids; a real screenshot of Pemasang opening a .bzpkg package sits beside badges for C#, Blood, Rust, Zig, C, JS/TS/Python, and Web Apps.
+
+## BloodHeroUI, native & crisp.
+
+![](44-blood-heroui.png)
+
+Blood apps on Buitenzorg OS now ship with a full, strongly-typed native UI library: **[BloodHeroUI](https://github.com/Porabuild/BloodHeroUI)** (Apache-2.0, originally by Porabuild), ported to Blood v0.0.24 and wired straight into Buitenzorg's compositor through `libbz.a` — no GPU driver or X11/Wayland stack required.
+
+- **74 typed UI controls** — buttons, tabs, badges, cards, progress rings, spinners, switches, inputs, modals, popovers, tables, and alerts
+- **245 vector Lucide icons** drawn live via our quadratic Bézier + circular arc SDF rasterizer
+- **7 OKLCH color themes** with instant Dark & Light switching (`theme_dark` / `theme_light`)
+- **Crisp TrueType text** rendered by the kernel's `FONT_OP` engine (`Plus Jakarta Sans` & `JetBrains Mono`)
+- **Zero-friction workflow**: `bz new hero-blood my-app` scaffolds a ready-to-compile project; try the built-in interactive gallery on the device with `run heroui` (or *Start → Multimedia → BloodHeroUI*)
+
+#BuitenzorgOS #BloodLang #BloodHeroUI #UIDesign #osdev
+
+**Alt text:** A painted sunlit Bogor conservatory glasshouse with crimson hibiscus blooms and emerald foliage on a carved teak desk; two real QEMU screenshots show BloodHeroUI running natively on Buitenzorg OS in both Dark Mode overview and Light Mode 245-icon Lucide vector grid, beside metric badges for 74 Controls, 245 Lucide icons, 7 Themes, and TrueType FONT_OP rendering.

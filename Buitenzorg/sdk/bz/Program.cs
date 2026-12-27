@@ -18,7 +18,7 @@ return args switch
     [] or ["help"] or ["--help"] or ["-h"] => Help(),
     ["version"] or ["--version"] => Version(),
     ["new", var template, var name] => NewProject(template, name),
-    ["new", ..] => Fail("usage: bz new <template> <name>   (templates: console-csharp, desktop-csharp, terminal-csharp, console-c, desktop-c, console-zig, desktop-zig, console-rust, desktop-rust, console-blood, desktop-blood, ai-csharp, game-csharp, widget-csharp, js-app, ts-app, python-app, ai-js, game-js, web-app, notes-web, minesweeper-csharp, utilities-csharp, phone-csharp, tv-csharp, watch-csharp, kiosk-csharp)"),
+    ["new", ..] => Fail("usage: bz new <template> <name>   (templates: console-csharp, desktop-csharp, terminal-csharp, console-c, desktop-c, console-zig, desktop-zig, console-rust, desktop-rust, console-blood, desktop-blood, hero-blood, ai-csharp, game-csharp, widget-csharp, js-app, ts-app, python-app, ai-js, game-js, web-app, notes-web, minesweeper-csharp, utilities-csharp, phone-csharp, tv-csharp, watch-csharp, kiosk-csharp)"),
     ["manifest", "validate", var path] => ValidateManifest(path),
     ["manifest", ..] => Fail("usage: bz manifest validate <path-to-app.manifest>"),
     ["pack", .. var rest] when rest.Length >= 1 => Pack(rest),
@@ -118,6 +118,23 @@ static int NewProject(string template, string name)
         var bzSdk = Path.Combine(bzRoot, "sdk", "native", "blood", "bz");
         if (Directory.Exists(bzSdk))
             CopyTree(bzSdk, Path.Combine(target, "bz"));
+        if (template.Equals("hero-blood", StringComparison.OrdinalIgnoreCase))
+        {
+            var heroSdk = Path.Combine(bzRoot, "sdk", "native", "blood", "hero");
+            if (Directory.Exists(heroSdk))
+            {
+                var heroDst = Path.Combine(target, "hero");
+                foreach (var pkg in new[] { "core", "theme", "components", "scene" })
+                    if (Directory.Exists(Path.Combine(heroSdk, pkg)))
+                        CopyTree(Path.Combine(heroSdk, pkg), Path.Combine(heroDst, pkg));
+                foreach (var meta in new[] { "LICENSE", "NOTICE", "README.md" })
+                    if (File.Exists(Path.Combine(heroSdk, meta)))
+                        File.Copy(Path.Combine(heroSdk, meta), Path.Combine(heroDst, meta), true);
+                var lockFile = Path.Combine(heroSdk, "package.lock");
+                if (File.Exists(lockFile))
+                    File.Copy(lockFile, Path.Combine(target, "package.lock"), true);
+            }
+        }
     }
     Personalize(target, name, bzRoot);
 

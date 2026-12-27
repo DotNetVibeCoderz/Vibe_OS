@@ -1,0 +1,168 @@
+/// Boundary between the pure palette and Blood's linear GPU colors.
+namespace hero
+
+/// Convert straight linear RGBA without a second transfer function.
+pub fn ink(c: hero.core.RgbaColor) -> ui.Color { ui.Color { r: c.r, g: c.g, b: c.b, a: c.a } }
+
+/// Resolve the appearance enum accepted by ui.kit widgets.
+pub fn kit(t: hero.theme.Theme) -> ui.tokens.Theme { if t.is_dark() { .Dark } else { .Light } }
+
+/// The seven-slot Blood palette. Subtle is a foreground fainter than muted, never a surface.
+pub fn ui_theme(t: hero.theme.Theme) -> ui.Theme {
+    ui.Theme {
+        bg: ink(t.background), surface: ink(t.surface), border: ink(t.border)
+        text: ink(t.foreground), muted: ink(t.muted), subtle: ink(hero.core.mix_oklab(t.muted, t.background, 0.25))
+        accent: ink(t.accent)
+    }
+}
+
+priv fn rgb(c: hero.core.RgbaColor) -> u32 { c.packed() >> 8 }
+
+/// Five-tone, eight-ink theme specification projected from a `hero.theme.Theme`.
+pub struct ThemeSpec {
+    pub tones: [u32; 5]
+    pub inks: [u32; 8]
+    pub is_dark: bool
+    pub border_rgb: u32
+    pub border_alpha: f32
+    pub focus_rgb: u32
+}
+
+/// Project all five tones and eight inks into a `hero.ThemeSpec`.
+pub fn theme_spec(t: hero.theme.Theme) -> hero.ThemeSpec {
+    hero.ThemeSpec {
+        tones: [rgb(t.background), rgb(t.surface), rgb(t.surface_secondary), rgb(t.overlay), rgb(t.segment)]
+        inks: [rgb(t.foreground), rgb(t.muted), rgb(hero.core.mix_oklab(t.muted, t.background, 0.25)), rgb(t.accent), rgb(t.link), rgb(t.success), rgb(t.warning), rgb(t.danger)]
+        is_dark: t.is_dark(), border_rgb: rgb(t.border), border_alpha: t.border.a, focus_rgb: rgb(t.focus)
+    }
+}
+
+/// Resolve a primary control's height, in logical points.
+pub fn control_height(size: hero.core.Size) -> f32 { match size { .Sm => 32.0, .Md => 36.0, .Lg => 40.0 } }
+
+priv fn control_font(t: hero.theme.Theme, size: hero.core.Size) -> f32 {
+    match size { .Sm => t.font_xs, .Md => t.font_sm, .Lg => t.font_md }
+}
+
+priv fn font(points: f32, face: u8) -> ui.Font { ui.Font { size_pt: points, face, explicit_face: true } }
+
+priv fn label_style(c: hero.core.RgbaColor, points: f32, face: u8) -> ui.Style {
+    ui.Style { color: .Some(ink(c)), font: font(points, face) }
+}
+
+priv fn cap_label_style(c: hero.core.RgbaColor, points: f32, face: u8) -> ui.Style {
+    ui.Style { text_trim: .Cap, ..label_style(c, points, face) }
+}
+
+priv fn range_fill(t: hero.theme.Theme, role: hero.core.Color) -> hero.core.RgbaColor {
+    if role == .Default { t.default_foreground } else { t.role(role).color }
+}
+
+priv fn wrapped_lines<Msg>(mut v: ui.View<Msg>, text: str, face: ui.Font, avail: f32) -> f32 {
+    if text.is_empty() { return 0.0 }
+    let width = std.f32.max(1.0, avail)
+    let lines: f32 = 0.0
+    let start: u64 = 0
+    for i in 0..text.len() {
+        if text.byte(i) == '\n' {
+            let part = text[start..i]
+            lines += std.f32.max(1.0, std.f32.ceil(measure_ui_text(mut v, part, face) / width))
+            start = i + 1
+        }
+    }
+    let tail = text[start..text.len()]
+    lines + std.f32.max(1.0, std.f32.ceil(measure_ui_text(mut v, tail, face) / width))
+}
+
+// Always query the host's native measurement first so desktop backends cache real
+// CoreText/DirectWrite/Pango widths; fall back to proportional BloodInter tables only
+// when the host returns ui.OutlineText's monospace 7.8pt/glyph fallback ("iiii" >= 24pt).
+priv fn measure_ui_bytes<Msg>(mut v: ui.View<Msg>, bytes: [u8], face: ui.Font) -> f32 {
+    let raw = v.measure_bytes(bytes, face)
+    let probe = v.measure_text("iiii", font(13.0, ui.FACE_REGULAR))
+    if probe < 24.0 { return raw }
+    hero.core.inter_advance_bytes(bytes, face.face, face.effective_scale(), face.letter_spacing)
+}
+
+priv fn measure_ui_text<Msg>(mut v: ui.View<Msg>, text: str, face: ui.Font) -> f32 {
+    let raw = v.measure_text(text, face)
+    let probe = v.measure_text("iiii", font(13.0, ui.FACE_REGULAR))
+    if probe < 24.0 { return raw }
+    hero.core.inter_advance_str(text, face.face, face.effective_scale(), face.letter_spacing)
+}
+
+priv fn caption<Msg>(mut v: ui.View<Msg>, key: str, label: str, c: hero.core.RgbaColor, points: f32, face: u8) {
+    v.text(key, label, v.style(label_style(c, points, face)))
+}
+
+priv fn disabled_flag(disabled: bool) -> u8 { if disabled { ui.DISABLED } else { 0 } }
+
+priv fn opacity(t: hero.theme.Theme, disabled: bool) -> f32 { if disabled { t.disabled_opacity } else { 1.0 } }
+
+priv fn solid(c: hero.core.RgbaColor, radius: f32) -> ui.Style { ui.Style { bg: .Some(ink(c)), radius } }
+
+priv fn rounded(c: hero.core.RgbaColor) -> ui.Style { ui.Style { bg: .Some(ink(c)), corners: .Capsule } }
+
+priv fn square(side: f32, style: ui.StyleId) -> ui.Box { ui.Box { w: .Fixed(side), h: .Fixed(side), style } }
+
+priv fn clear() -> hero.core.RgbaColor { hero.core.RgbaColor { a: 0.0 } }
+
+// Keep a single scoped callback site on both axes. Match ui.View.row/col's
+// probe pruning so a key event only rebuilds the relevant branch.
+@inline
+priv fn axis<Msg>(mut v: ui.View<Msg>, key: str, vertical: bool, box: ui.Box, body: |mut ui.View<Msg>| -> ()) {
+    let group = if vertical { v.open_col(key, box) } else { v.open_row(key, box) }
+    defer v.end(move group)
+    if !v.is_probe || ui.engine.probe_enter(v) { body(mut v) }
+}
+
+priv fn press_scale(size: hero.core.Size) -> f32 { match size { .Sm => 0.98, .Md => 0.97, .Lg => 0.96 } }
+
+priv fn srgb_light(c: hero.core.RgbaColor) -> bool {
+    let packed = c.packed()
+    let r = ((packed >> 24) & 0xff).to_f32()
+    let g = ((packed >> 16) & 0xff).to_f32()
+    let b = ((packed >> 8) & 0xff).to_f32()
+    (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0 > 0.5
+}
+
+priv fn elevated(t: hero.theme.Theme, c: hero.core.RgbaColor, radius: f32, overlay: bool) -> ui.Style {
+    let levels = t.elevation(overlay)
+    if overlay && t.is_dark() {
+        return ui.Style {
+            bg: .Some(ink(c)), radius, shadow_blur: 0.0, shadow_dy: 0.0, shadow_alpha: 0.0
+            border: .Some(ink(for_blend(t.overlay_hairline, c))), border_w: t.border_width
+        }
+    }
+    let layer = if overlay { levels[2] } else { levels[0] }
+    ui.Style {
+        bg: .Some(ink(c)), radius, shadow_blur: layer.blur, shadow_dy: layer.y, shadow_alpha: layer.opacity
+        border: .Some(ink(for_blend(t.surface_ring(), c))), border_w: if overlay { 0.0 } else { t.border_width }
+    }
+}
+
+/// Root background with the current page color, including unused viewport space.
+pub fn page<Msg>(mut v: ui.View<Msg>, key: str, t: hero.theme.Theme, body: (mut ui.View<Msg>) -> ()) {
+    v.col(key, ui.Box { h: .Fill, align: .Center, justify: .Center, style: v.style(solid(t.background, 0.0)) }) { mut v => body(mut v) }
+}
+
+priv fn minimum_alpha(bg: f32, result: f32) -> f32 {
+    if result < bg && bg > 0.0 { return (bg - result) / bg }
+    if result > bg && bg < 1.0 { return (result - bg) / (1.0 - bg) }
+    0.0
+}
+
+/// Convert a CSS translucent paint to a linear-GPU source over the supplied background.
+/// Choose the smallest opacity that keeps all unassociated channels in gamut.
+pub fn for_blend(c: hero.core.RgbaColor, ground: hero.core.RgbaColor) -> hero.core.RgbaColor {
+    if c.a <= 0.0 || c.a >= 1.0 { return c }
+    let dest = ink(ground).over_srgb(ink(c), c.a)
+    let a = std.f32.max(c.a, std.f32.max(minimum_alpha(ground.r, dest.r),
+        std.f32.max(minimum_alpha(ground.g, dest.g), minimum_alpha(ground.b, dest.b))))
+    hero.core.RgbaColor {
+        r: hero.core.unit(ground.r + (dest.r - ground.r) / a)
+        g: hero.core.unit(ground.g + (dest.g - ground.g) / a)
+        b: hero.core.unit(ground.b + (dest.b - ground.b) / a)
+        a
+    }
+}

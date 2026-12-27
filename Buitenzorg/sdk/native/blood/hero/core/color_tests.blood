@@ -1,0 +1,47 @@
+namespace hero.core
+
+test "CSS primaries and straight alpha agree with pkg color" {
+    assert oklch(0.627955, 0.257683, 29.233885).packed() == 0xff0000ff
+    assert oklch(0.86644, 0.294827, 142.495339).packed() == 0x00ff00ff
+    assert oklch(0.452014, 0.313214, 264.05202).packed() == 0x0000ffff
+    let tint = rgba32(0x56789080)
+    assert tint.packed() == 0x56789080
+    assert mix_oklab(tint, RgbaColor { a: 0.0 }, 0.5) == soft_mix(tint, 0.5)
+    assert soft_mix(tint, 0.0) == RgbaColor { a: 0.0 }
+    assert mix(tint, rgba32(0xff000000), 0.5).packed() == 0x56789040
+}
+
+test "OKLab round trips and WCAG contrast has a readable endpoint" (seed: u64) {
+    let n = seed.wrapping_mul(2654435761).wrapping_add(1013904223)
+    let pixel = rgba32(((n & 0xffffff) * 256 + 255).to_u32())
+    let back = pixel.oklab().linear()
+    assert (pixel.r - back.r).abs() < 0.00001
+    assert (pixel.g - back.g).abs() < 0.00001
+    assert (pixel.b - back.b).abs() < 0.00001
+    assert contrast(pixel, readable_color(pixel)) >= 4.5
+    assert contrast(pixel, pixel) == 1.0
+}
+
+test "OKLCH retains coordinates beyond the sRGB gamut" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let l = t.pick(1001).to_f32() / 1000.0
+    let c = t.pick(401).to_f32() / 1000.0
+    let h = t.pick(3600).to_f32() / 10.0
+    let p = oklcha(l, c, h, (seed % 11).to_f32() / 10.0)
+    let q = p.oklab().linear()
+    assert (p.r - q.r).abs() < 0.0001
+    assert (p.g - q.g).abs() < 0.0001
+    assert (p.b - q.b).abs() < 0.0001
+    assert p.a == q.a
+}
+
+test "contrast is symmetric and remains readable across two opaque RGB samples" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let a = rgba32(t.draw<u32>() | 0xff)
+    let b = rgba32(t.draw<u32>() | 0xff)
+    let c = contrast(a, b)
+    assert c == contrast(b, a)
+    assert c >= 1.0 && c <= 21.0
+    assert contrast(a, readable_color(a)) >= 4.5
+    assert contrast(b, readable_color(b)) >= 4.5
+}

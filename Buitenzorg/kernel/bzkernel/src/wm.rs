@@ -84,7 +84,7 @@ const CATEGORIES: [Category; 7] = [
     Category {
         name: "Multimedia",
         leaf: gfx::rgb(0xC7, 0x92, 0xEA),
-        apps: &[("mmusik", "Musik"), ("mvideo", "Video"), ("mimage", "Gambar"), ("mpiano", "Piano"), ("mpaint", "Paint"), ("mgallery", "Galeri Kontrol"), ("mrekam", "Perekam Suara"), ("mradio", "Radio & Podcast")],
+        apps: &[("mmusik", "Musik"), ("mvideo", "Video"), ("mimage", "Gambar"), ("mpiano", "Piano"), ("mpaint", "Paint"), ("mgallery", "Galeri Kontrol"), ("heroui", "BloodHeroUI"), ("mrekam", "Perekam Suara"), ("mradio", "Radio & Podcast")],
     },
     Category {
         name: "Permainan",
@@ -230,6 +230,7 @@ fn icon_name(name: &str) -> &str {
         "mpiano" => "piano",
         "mpaint" => "paint",
         "peramban" => "mweb",
+        "heroui" => "mgallery",
         "mtanam" => "mpasang",
         n => n.trim_start_matches('@'),
     }

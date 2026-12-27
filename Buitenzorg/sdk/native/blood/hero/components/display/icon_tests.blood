@@ -1,0 +1,128 @@
+namespace hero
+
+@budget(max_heap_allocs: 0)
+priv fn vector_frame(mut ctx: ui.canvas.Ctx, name: hero.theme.IconName, size: f32) {
+    ctx.begin()
+    paint_icon(mut ctx, name, size, hero.core.rgba32(0x2828ffff))
+}
+
+test "all Lucide paths emit bounded nonempty strokes at 1x and 2x with no heap allocations" {
+    let ctx = ui.canvas.Ctx.new(ui.Rect.new(0.0, 0.0, 48.0, 48.0), 0)
+    for i in 0..hero.theme.ICON_COUNT {
+        let .Some(icon) = hero.theme.IconName.at(i) else { assert false
+            return }
+        assert hero.theme.IconName.parse(icon.name()) == .Some(icon)
+        assert !icon.symbol().is_empty() && icon.index() == i
+        for scale in 1..=2 {
+            let before = std.perf.heap_allocs()
+            vector_frame(mut ctx, icon, scale.to_f32() * 24.0)
+            assert std.perf.heap_allocs() == before
+            assert ctx.len() > 0
+            assert ctx.dropped() == 0
+        }
+    }
+    assert hero.theme.IconName.at(hero.theme.ICON_COUNT).is_none()
+    assert hero.theme.IconName.parse("missing").is_none()
+}
+
+@budget(max_heap_allocs: 0)
+priv fn vector_frame_rotated(mut ctx: ui.canvas.Ctx, name: hero.theme.IconName, size: f32, degrees: f32) {
+    ctx.begin()
+    paint_icon_rotated(mut ctx, name, size, hero.core.rgba32(0x2828ffff), degrees)
+}
+
+priv struct RotatedIconApp {
+    degrees: f32 = 0.0
+    label: str = ""
+}
+
+impl ui.App<u64> for RotatedIconApp {
+    fn draw(s: RotatedIconApp, mut v: ui.View<u64>) {
+        hero_icon_rotated(mut v, "glyph", .ChevronDown, 24.0, hero.core.rgba32(0x2828ffff), s.degrees, s.label)
+    }
+    fn on(mut _s: RotatedIconApp, _m: u64, mut _cmds: ui.Cmds<u64>) {}
+}
+
+priv fn stroke_bounds(h: hero.scene.Harness<RotatedIconApp, u64>) -> (f32, f32, f32, f32) {
+    let min_x: f32 = 9999.0
+    let max_x: f32 = -9999.0
+    let min_y: f32 = 9999.0
+    let max_y: f32 = -9999.0
+    for s in h.scene.slab.shown.live {
+        let c = std.simd.f32x4.to_array(s.ctrl)
+        let e = std.simd.f32x4.to_array(s.end_w)
+        for p in [(c[0], c[1]), (e[0], e[1])] {
+            min_x = std.f32.min(min_x, p.0)
+            max_x = std.f32.max(max_x, p.0)
+            min_y = std.f32.min(min_y, p.1)
+            max_y = std.f32.max(max_y, p.1)
+        }
+    }
+    (min_x, min_y, max_x, max_y)
+}
+
+priv fn close(a: f32, b: f32) -> bool { (a - b).abs() < 0.01 }
+
+test "rotated vector icons preserve exact cardinal geometry, bounds and zero heap allocations" {
+    let ctx = ui.canvas.Ctx.new(ui.Rect.new(0.0, 0.0, 48.0, 48.0), 0)
+    let angles: [f32; 9] = [0.0, 90.0, 180.0, -180.0, 270.0, -90.0, 360.0, 45.0, std.f32.NAN]
+    for deg in angles {
+        let before = std.perf.heap_allocs()
+        vector_frame_rotated(mut ctx, .ChevronDown, 24.0, deg)
+        assert std.perf.heap_allocs() == before
+        assert ctx.len() > 0 && ctx.dropped() == 0
+    }
+    let h = hero.scene.Harness.open<RotatedIconApp, u64>(RotatedIconApp { degrees: 0.0 }, 48.0, 48.0, false)
+    h.redraw()
+    let (x0, y0, x1, y1) = stroke_bounds(h)
+    assert close(x0, 6.0) && close(y0, 9.0) && close(x1, 18.0) && close(y1, 15.0)
+    let apex0 = std.simd.f32x4.lane(h.scene.slab.shown.live[0].end_w, 1)
+
+    // 90 deg CW: chevron points left (x: 9..15, y: 6..18).
+    h.model.degrees = 90.0
+    h.redraw()
+    let (ax0, ay0, ax1, ay1) = stroke_bounds(h)
+    assert close(ax0, 9.0) && close(ay0, 6.0) && close(ax1, 15.0) && close(ay1, 18.0)
+
+    // 180 deg and -180 deg produce identical upward chevron (apex at y=9).
+    h.model.degrees = 180.0
+    h.redraw()
+    let b180 = stroke_bounds(h)
+    let apex180 = std.simd.f32x4.lane(h.scene.slab.shown.live[0].end_w, 1)
+    assert close(b180.0, 6.0) && close(b180.1, 9.0) && close(b180.2, 18.0) && close(b180.3, 15.0)
+    assert close(apex0, 15.0) && close(apex180, 9.0)
+
+    h.model.degrees = -180.0
+    h.redraw()
+    let bm180 = stroke_bounds(h)
+    let apexm180 = std.simd.f32x4.lane(h.scene.slab.shown.live[0].end_w, 1)
+    assert close(bm180.0, b180.0) && close(bm180.1, b180.1) && close(bm180.2, b180.2) && close(bm180.3, b180.3)
+    assert close(apexm180, 9.0)
+
+    // 270 deg CW: chevron points right (x: 9..15, y: 6..18) with opposite apex x from 90 deg.
+    h.model.degrees = 270.0
+    h.redraw()
+    let (cx0, cy0, cx1, cy1) = stroke_bounds(h)
+    assert close(cx0, 9.0) && close(cy0, 6.0) && close(cx1, 15.0) && close(cy1, 18.0)
+    assert close(std.simd.f32x4.lane(h.scene.slab.shown.live[0].end_w, 0), 15.0)
+
+    // Labelled rotated icon keeps READ_ONLY accessibility semantics.
+    h.model.label = "Expanded chevron"
+    h.redraw()
+    assert ((h.flags("glyph") ?? 0) & ui.READ_ONLY) != 0
+}
+
+test "all original Lucide SVGs rasterize nonempty masks" {
+    for i in 0..hero.theme.ICON_COUNT {
+        let .Some(icon) = hero.theme.IconName.at(i) else { assert false
+            return }
+        let surface = raster_icon(icon, 24, hero.core.rgba32(0x0080ffff))?
+        assert surface.pixels.len() == 24 * 24 * 4
+        let hit = false
+        for j in 0..576 {
+            if surface.pixels[j * 4 + 3] != 0 { hit = true
+                break }
+        }
+        assert hit
+    }
+}

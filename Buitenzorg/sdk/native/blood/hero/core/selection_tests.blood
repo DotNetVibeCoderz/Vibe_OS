@@ -1,0 +1,121 @@
+namespace hero.core
+
+@budget(max_heap_allocs: 0)
+priv fn search_budget(f: Filter, keys: SelectedKeys) -> bool {
+    keys.contains("first") && f.matches("Ætna, Αθήνα, Warszawa, CAFÉ and Zürich") && f.matches("café")
+}
+
+test "unicode search folds labels once and streams matches without allocation" {
+    let f = Filter.query("café", .Base)
+    let keys = SelectedKeys.from_keys(["first", "first", "last"], .Multiple)
+    assert search_budget(f, keys)
+    assert !Filter.query("café", .Accent).matches("Cafe")
+    assert !Filter.query("Café", .Case).matches("café")
+    assert Filter.query("маш", .Base).matches("МАШИНА")
+    assert Filter.query("lodz", .Base).matches("Łódź")
+    assert Filter.query("  ", .Variant).matches("")
+    assert Filter.query("abab", .Base).ends_with("ababab")
+    assert !Filter.query("abab", .Base).ends_with("ababa")
+    assert Filter.query("ab", .Variant).starts_with("abc")
+    assert !Filter.query("ab", .Variant).starts_with("xabc")
+    assert keys.len() == 2
+    assert format_selected_names(keys.items()) == "first and last"
+}
+
+test "exact streaming search agrees with standard substring search" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let a = t.utf8(60)
+    let b = t.utf8(20)
+    let f = Filter.query(b, .Variant)
+    assert f.matches(a) == (b.trim().is_empty() || a.contains(b))
+    assert f.matches("$a$b$seed")
+}
+
+test "selection revisions distinguish replaced keys and ignore duplicate membership" {
+    let a = SelectedKeys.from_keys(["a", "a"], .Multiple)
+    let b = SelectedKeys.from_keys(["b"], .Multiple)
+    assert a.revision() == SelectedKeys.from_keys(["a"], .Multiple).revision()
+    assert a.revision() != b.revision()
+    let previous = a.revision()
+    assert !a.activate("a", .Single, .Replace, true)
+    assert a.revision() == previous
+    assert a.activate("a", .Single, .Toggle, false)
+    assert a.revision() != previous
+    assert a.revision() == SelectedKeys.new().revision()
+    let replaced = SelectedKeys.from_keys(["a", "b"], .Multiple)
+    let toggled = SelectedKeys.from_keys(["a", "b"], .Multiple)
+    assert replaced.activate("a", .Multiple, .Replace, false)
+    assert toggled.activate("a", .Multiple, .Toggle, false)
+    assert replaced.revision() != toggled.revision()
+}
+
+test "selection invariants after repeated toggles" (seed: u64) {
+    let s = SelectedKeys.new()
+    let x = seed
+    let mask: u64 = 0
+    for _ in 0..40 {
+        x = x.wrapping_mul(1664525).wrapping_add(1013904223)
+        let bit = (x >> 16) % 8
+        assert s.activate("$bit", .Multiple, .Toggle, false)
+        mask = mask ^ (1u64 << bit)
+        assert s.contains("$bit") == ((mask & (1u64 << bit)) != 0)
+        assert s.len() <= 8
+    }
+    let _ = s.activate("a", .Single, .Replace, true)
+    assert s.len() == 1
+    assert !s.activate("a", .Single, .Toggle, true)
+    assert !s.activate("b", .None, .Toggle, false)
+    assert s.activate("a", .Single, .Toggle, false)
+    assert s.len() == 0
+}
+
+test "field errors recover independently and revision changes on removal" {
+    let errors = ValidationErrors.new()
+    errors.set("name", "Required")
+    errors.set_many("email", ["Invalid", "Try another address"])
+    assert !errors.is_empty()
+    let .Some(messages) = errors.get("email") else { assert false
+        return }
+    assert messages.len() == 2
+    errors.clear("email")
+    assert errors.get("email").is_none()
+    assert errors.revision() == 3
+    errors.set("name", "")
+    assert errors.is_empty()
+}
+
+test "case-insensitive base matching covers combining marks dotted I and expanded ligatures" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let query = ["cafe", "cafe", "izmir", "straße", "strasse", "aether", "oeuvre", "office", "αθηνα", "лодка"]
+    let label = ["CAFÉ", "Café", "İZMİR", "STRASSE", "Straße", "Æther", "ŒUVRE", "oﬃce", "Αθήνα", "ЛОДКА"]
+    let i = t.pick(query.len())
+    let a = t.utf8(28)
+    let b = t.utf8(28)
+    let f = Filter.query(query[i], .Base)
+    let value = label[i]
+    assert f.matches("$a$value$b")
+    assert f.starts_with("$value$b")
+    assert f.ends_with("$a$value")
+    assert Filter.query(value, .Base).matches(query[i])
+}
+
+test "selection cardinality holds across required and optional multi-select operations" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let s = SelectedKeys.new()
+    let required = t.bool()
+    let count: u64 = 0
+    for _ in 0..50 {
+        let i = t.pick(9)
+        let before = s.contains("$i")
+        let changed = s.activate("$i", .Multiple, .Toggle, required)
+        let blocked = before && required && count == 1
+        assert changed != blocked
+        if changed {
+            count = if before { count - 1 } else { count + 1 }
+        }
+        assert count == s.len()
+        assert s.contains("$i") == (!before || blocked)
+        assert !required || count > 0
+        assert count <= 9
+    }
+}

@@ -1,0 +1,38 @@
+namespace hero.core
+
+test "picker channels round trip all sRGB bytes and opacity" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let bits = t.draw<u32>()
+    let p = PickerColor.from_linear(rgba32(bits))
+    assert p.linear().packed() == bits
+    let .Some(back) = PickerColor.from_hex(p.to_hex()) else { assert false
+        return }
+    assert back.linear().packed() == bits
+    let raw = t.utf8(20)
+    if parse_color_input(p, .None, .Hsb, raw) is .Some(parsed) {
+        assert PickerColor.from_hex(parsed.to_hex()).is_some()
+    }
+}
+
+test "picker preserves endpoint and latent saturation" {
+    let p = PickerColor.hsl(360.0, 0.75, 0.0)
+    assert p.channel(.Saturation, .Hsl) == 0.75
+    assert p.with_channel(.Lightness, .Hsl, 0.5).channel(.Hue, .Hsl) == 360.0
+    assert format_channel_value(p, .Hue, .Hsl) == "360°"
+    assert format_channel_value(p, .Saturation, .Hsl) == "75%"
+    assert parse_color_input(p, .Some(.Alpha), .Hsb, " 50% ") == .Some(p.with_alpha(0.5))
+    assert parse_color_input(p, .Some(.Hue), .Hsb, "nan").is_none()
+    assert parse_color_input(p, .None, .Hsb, "#zz0000").is_none()
+    assert PickerColor.from_hex("#F08C") == PickerColor.from_hex("FF0088CC")
+    assert PickerColor.hsb(180.0, 1.0, 1.0).to_hex() == "#00FFFF"
+}
+
+test "numbers group, round, scale and preserve accounting" {
+    assert NumberFormat {}.format(999.9999) == "1,000"
+    assert NumberFormat {}.format(0.0000001) == "0"
+    assert NumberFormat { style: .Percent }.format(0.145) == "15%"
+    assert NumberFormat { style: .Currency, currency_sign: .Accounting }.format(-1200.5) == "($1,200.50)"
+    assert NumberFormat { style: .Currency, currency: "JPY" }.format(9.5) == "¥10"
+    assert NumberFormat { style: .Unit, unit: "kilogram", unit_display: .Long }.format(1.5) == "1.5 kilograms"
+    assert NumberFormat { maximum_fraction_digits: .Some(1) }.format(101.15) == "101.2"
+}

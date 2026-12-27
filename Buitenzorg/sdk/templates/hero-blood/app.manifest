@@ -1,0 +1,9 @@
+{
+  "id": "com.example.hero-blood",
+  "name": "hero-blood",
+  "type": "desktop",
+  "language": "blood",
+  "version": "0.1.0",
+  "permissions": [],
+  "description": "Aplikasi desktop BloodHeroUI untuk Buitenzorg OS"
+}

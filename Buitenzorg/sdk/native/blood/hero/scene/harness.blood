@@ -1,0 +1,101 @@
+/// Deterministic hostless testing without bringing up a native shell.
+namespace hero.scene
+
+/// Own a model, its full scene and the headless renderer for repeatable input tests.
+pub struct Harness<A, Msg> {
+    /// Caller-owned state updated through ui.App.on.
+    pub model: A
+    /// Retained UI tree, routing, semantic projection and motion state.
+    pub scene: ui.Scene<Msg>
+    /// A zero-handle headless host for drawing.
+    pub window: ui.Window
+    /// Monotonic simulation time, starting at one second.
+    pub now_ns: u64 = 1000000000
+}
+
+/// Reserve native spring slots once for interactive controls, including interrupted overlay exits.
+/// Blood 0.0.23 starts with 64 tracks independently of node capacity. A standard drawer needs 256.
+pub fn reserve_motion<Msg>(mut scene: ui.Scene<Msg>) {
+    ui.engine.reserve_track_slots(mut scene.motion, 256)
+}
+
+/// Create a harness. Perform the first frame before resolving control rectangles.
+pub fn Harness.open<A, Msg>(move model: A, width: f32, height: f32, dark: bool) -> Harness<A, Msg> {
+    let scene = ui.Scene.open<Msg>(256, width, height)
+    reserve_motion(mut scene)
+    Harness { model: move model, scene: move scene, window: ui.Window.headless(if dark { .Dark } else { .Light }) }
+}
+
+/// Deliver an event through Blood's ordinary input path.
+pub fn Harness.input<A: ui.App<Msg>, Msg: std.Clone>(mut h: Harness<A, Msg>, move event: ui.Input) {
+    h.scene.input(mut h.model, event)
+}
+
+/// Step by a relative duration, including ordered input, without sleeping or allocating a display.
+pub fn Harness.frame<A: ui.App<Msg>, Msg: std.Clone + std.Storable>(mut h: Harness<A, Msg>, delta_ns: u64) -> ui.engine.FrameKind {
+    h.now_ns += delta_ns
+    h.input(.Tick(h.now_ns))
+    h.scene.step_outline_with(h.model, mut h.window, ui.OutlineText { advance: 7.0 }) { model, mut v => ui.App.draw(model, mut v) }
+}
+
+/// Force a rebuild at the current simulation time.
+pub fn Harness.redraw<A: ui.App<Msg>, Msg: std.Clone + std.Storable>(mut h: Harness<A, Msg>) {
+    h.scene.invalidate()
+    let _ = h.frame(0)
+}
+
+/// Settle finite animation. Return false for a live indeterminate indicator or a stuck spring.
+pub fn Harness.settle<A: ui.App<Msg>, Msg: std.Clone + std.Storable>(mut h: Harness<A, Msg>, limit: u64) -> bool {
+    for _ in 0..limit {
+        if !h.scene.wants_frame_now() { return true }
+        let _ = h.frame(8333333)
+    }
+    !h.scene.wants_frame_now()
+}
+
+/// Find a presented rectangle by slash-separated key path.
+pub fn Harness.find<A, Msg>(h: Harness<A, Msg>, path: str) -> Option<ui.Rect> { h.scene.rect_of(id(path)) }
+
+/// Deliver a real pointer sequence through layout hit testing. False means no such rectangle.
+pub fn Harness.click<A: ui.App<Msg>, Msg: std.Clone>(mut h: Harness<A, Msg>, path: str) -> bool {
+    let .Some(box) = h.find(path) else { return false }
+    let x = box.x + box.w * 0.5
+    let y = box.y + box.h * 0.5
+    h.input(.Move { x, y })
+    h.input(.Down { x, y })
+    h.input(.Up { x, y })
+    true
+}
+
+/// Resolve the spoken accessibility description from the committed semantic tree.
+pub fn Harness.speak<A, Msg>(h: Harness<A, Msg>, path: str) -> str { h.scene.a11y.speak(id(path)) }
+
+/// Resolve semantic state flags without a label allocation.
+pub fn Harness.flags<A, Msg>(h: Harness<A, Msg>, path: str) -> Option<u8> {
+    let node = h.scene.a11y.node(id(path))?
+    .Some(node.flags)
+}
+
+/// Send a named key using the focused node and normal shortcut priority.
+pub fn Harness.key<A: ui.App<Msg>, Msg: std.Clone>(mut h: Harness<A, Msg>, key: ui.KeyIn) {
+    h.input(.Key { key })
+}
+
+/// Derive a stable control identifier from slash-separated keys and #index segments.
+pub fn id(path: str) -> ui.Id {
+    let current = ui.Id.root()
+    let start: u64 = 0
+    while start < path.len() {
+        let end = path.find_from("/", start) ?? path.len()
+        let part = path[start..end]
+        if part.starts_with("#") {
+            let i = std.num.parse_u64(part[1..part.len()]) catch {
+                std.Malformed { .. } => return ui.Id.none()
+                std.Overflow { .. } => return ui.Id.none()
+            }
+            current = current.index(i)
+        } else { current = current.child(part) }
+        start = end + 1
+    }
+    current
+}

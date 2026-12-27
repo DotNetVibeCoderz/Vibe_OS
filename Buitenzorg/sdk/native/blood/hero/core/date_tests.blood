@@ -1,0 +1,217 @@
+namespace hero.core
+
+test "leap days, month ends and extreme shifts" {
+    assert DateValue.parse("1900-02-29").is_none()
+    assert DateValue.parse("2100-02-29").is_none()
+    assert DateValue.parse("2000-02-29").is_some()
+    assert DateValue.parse("0000-01-01").is_none()
+    assert DateValue.new(2024, 4, 31).is_none()
+    let .Some(end) = DateValue.parse("2024-01-31") else { assert false
+        return }
+    assert add_months(end, 1) == DateValue.parse("2024-02-29")
+    assert add_months(end, -1) == DateValue.parse("2023-12-31")
+    assert add_days(end, std.i64.MAX).is_none()
+    assert add_months(end, std.i64.MIN).is_none()
+    assert add_years(end, std.i64.MIN).is_none()
+    let .Some(leap) = DateValue.parse("2000-02-29") else { assert false
+        return }
+    assert add_years(leap, 100) == DateValue.parse("2100-02-28")
+    assert add_years(leap, 400) == DateValue.parse("2400-02-29")
+}
+
+test "civil add, format and month grid are inverse on valid days" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let year = t.pick(9999).to_i32() + 1
+    let month = t.pick(12).to_u8() + 1
+    let day = t.pick(31).to_u8() + 1
+    let .Some(d) = DateValue.new(year, month, day) else {
+        assert day > std.time.days_in_month(year, std.time.Month(month))
+        return
+    }
+    assert DateValue.parse(d.format()) == .Some(d)
+    let grid = MonthGrid.new(d, if t.bool() { .Mon } else { .Sun })
+    let .Some(i) = grid.index(d) else { assert false
+        return }
+    assert grid.cell(i) == .Some(d)
+    assert grid.cell(42).is_none()
+    let delta = t.int_span(-146097, 146097)
+    if add_days(d, delta) is .Some(next) {
+        assert next.ordinal() - d.ordinal() == delta
+        assert add_days(next, -delta) == .Some(d)
+        let r = DateRange.between(d, next)
+        assert r.contains(d) && r.contains(next)
+        assert r.len() == (if delta >= 0 { delta } else { -delta }).to_u64() + 1
+    }
+}
+
+test "date range cancel restores committed bounds and focus honors limits" {
+    let .Some(a) = DateValue.parse("2026-03-01") else { assert false
+        return }
+    let .Some(b) = DateValue.parse("2026-03-10") else { assert false
+        return }
+    let s = DateRangePickerState {}
+    assert !s.pick(b)
+    assert s.pick(a)
+    assert !s.pick(a)
+    s.cancel()
+    assert s.anchor.is_none()
+    assert s.value == .Some(DateRange.between(a, b))
+    let nav = CalendarNavState { focused: a, bounds: s.value }
+    assert !nav.navigate(.Left)
+    assert nav.navigate(.Down)
+    assert !nav.navigate(.NextMonth)
+    assert nav.navigate(.Home)
+    assert nav.focused.format() == "2026-03-02"
+}
+
+test "civil time parser rejects malformed and non-ASCII input and wraps at midnight" {
+    assert TimeValue.parse("24:00").is_none()
+    assert TimeValue.parse("01:59:60").is_none()
+    assert TimeValue.parse("0é25").is_none()
+    assert TimeValue.parse("12:00") == TimeValue.new(12, 0, 0)
+    assert TimeValue {}.advance(-1).format(true) == "23:59:59"
+    let .Some(dt) = DateTimeValue.parse("2026-01-01T04:05:06") else { assert false
+        return }
+    assert dt.format() == "2026-01-01T04:05:06"
+    assert dt.time.format(false) == "04:05"
+}
+
+test "civil time never splits a malformed field and always round trips" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let text = t.utf8(28)
+    if DateTimeValue.parse(text) is .Some(value) {
+        assert DateTimeValue.parse(value.format()) == .Some(value)
+    }
+    let time = TimeValue {}.advance(t.draw<i64>())
+    assert TimeValue.parse(time.format(true)) == .Some(time)
+}
+
+test "12-hour clock entry and meridiem stepping handle noon, midnight and rollover" {
+    let am = TimeFieldState { value: TimeValue { hour: 9, minute: 30 }, segment: .Hour }
+    assert !am.enter_12(1, false)
+    assert am.value.hour.to_u64() == 1
+    assert am.enter_12(2, false)
+    assert am.value.hour.to_u64() == 0
+
+    let pm = TimeFieldState { value: TimeValue { hour: 15, minute: 0 }, segment: .Hour }
+    assert !pm.enter_12(1, true)
+    assert pm.value.hour.to_u64() == 13
+    assert pm.enter_12(2, true)
+    assert pm.value.hour.to_u64() == 12
+
+    let zero = TimeFieldState { value: TimeValue { hour: 9, minute: 0 }, segment: .Hour }
+    assert !zero.enter_12(0, false)
+    assert zero.value.hour.to_u64() == 9
+    assert !zero.enter_12(0, false)
+    assert zero.value.hour.to_u64() == 9
+
+    let rollover = TimeFieldState { value: TimeValue { hour: 9, minute: 0 }, segment: .Hour }
+    assert !rollover.enter_12(1, false)
+    assert rollover.enter_12(5, false)
+    assert rollover.value.hour.to_u64() == 5
+
+    let mer = TimeFieldState { value: TimeValue { hour: 9, minute: 15 }, segment: .Meridiem }
+    assert !mer.enter(5)
+    assert !mer.enter_12(5, false)
+    mer.step(1)
+    assert mer.value.hour.to_u64() == 21
+    mer.step(-1)
+    assert mer.value.hour.to_u64() == 9
+
+    let min = TimeFieldState { value: TimeValue { hour: 9, minute: 0 }, segment: .Minute }
+    assert !min.enter_12(4, true)
+    assert min.value.minute.to_u64() == 4
+}
+
+test "12-hour clock entry preserves AM/PM half across valid digits" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let pm = t.bool()
+    let start_h = if pm { 12u8 + t.pick(12).to_u8() } else { t.pick(12).to_u8() }
+    let s = TimeFieldState { value: TimeValue { hour: std.time.Hour(start_h), minute: 0 }, segment: .Hour }
+    let d1 = t.pick(10).to_u8()
+    let _ = s.enter_12(d1, pm)
+    let d2 = t.pick(10).to_u8()
+    let _ = s.enter_12(d2, pm)
+    assert (s.value.hour >= 12) == pm
+}
+
+test "year picker navigation, bounds clamping and leap-safe year jumps" {
+    let .Some(leap) = DateValue.parse("2024-02-29") else { assert false
+        return }
+    let .Some(min_d) = DateValue.parse("2022-06-15") else { assert false
+        return }
+    let .Some(max_d) = DateValue.parse("2028-02-10") else { assert false
+        return }
+    let bounds = DateRange.between(min_d, max_d)
+    assert clamp_date_to_year(leap, 2026, .None) == DateValue.parse("2026-02-28")
+    assert clamp_date_to_year(leap, 2021, .Some(bounds)).is_none()
+    assert clamp_date_to_year(leap, 2029, .Some(bounds)).is_none()
+    assert clamp_date_to_year(leap, 2028, .Some(bounds)) == .Some(max_d)
+    let .Some(jan) = DateValue.parse("2024-01-10") else { assert false
+        return }
+    assert clamp_date_to_year(jan, 2022, .Some(bounds)) == .Some(min_d)
+    assert clamp_date_to_year(leap, 0, .None).is_none()
+    assert clamp_date_to_year(leap, 10000, .None).is_none()
+
+    let nav = CalendarNavState { focused: leap, bounds: .Some(bounds) }
+    assert nav.set_year(2026)
+    assert nav.focused == (DateValue.parse("2026-02-28") ?? leap)
+    assert !nav.set_year(2021)
+    assert nav.focused == (DateValue.parse("2026-02-28") ?? leap)
+
+    let yp = YearPickerState { focused: 2026, min_year: 2020, max_year: 2031, bounds: .Some(bounds) }
+    assert yp.year_count() == 12
+    assert !yp.year_allowed(2021)
+    assert yp.year_allowed(2022)
+    assert yp.year_allowed(2028)
+    assert !yp.year_allowed(2029)
+    assert yp.navigate(.Left, 9) && yp.focused == 2025
+    assert yp.navigate(.Up, 9) && yp.focused == 2022
+    assert !yp.navigate(.Left, 9) && yp.focused == 2022
+    assert !yp.navigate(.Up, 9) && yp.focused == 2022
+    assert yp.navigate(.Down, 9) && yp.focused == 2025
+    assert yp.navigate(.Down, 9) && yp.focused == 2028
+    assert !yp.navigate(.Right, 9) && yp.focused == 2028
+    assert yp.navigate(.Home, 9) && yp.focused == 2022
+    assert yp.navigate(.End, 9) && yp.focused == 2028
+    assert yp.navigate(.PageUp, 9) && yp.focused == 2022
+    assert yp.navigate(.PageDown, 9) && yp.focused == 2028
+
+    let reversed = YearPickerState { focused: 2000, min_year: 2050, max_year: 1990 }
+    assert reversed.span() == (1990, 2050)
+    assert reversed.year_count() == 61
+}
+
+test "year picker from_nav expands default 1900..2099 only when needed" {
+    let .Some(d_mid) = DateValue.parse("2026-09-05") else { assert false
+        return }
+    let yp_mid = YearPickerState.from_nav(CalendarNavState { focused: d_mid })
+    assert yp_mid.span() == (1900, 2099)
+    assert yp_mid.focused == 2026
+    let .Some(d_old) = DateValue.parse("1850-01-01") else { assert false
+        return }
+    let yp_old = YearPickerState.from_nav(CalendarNavState { focused: d_old })
+    assert yp_old.span() == (1850, 2099)
+    let .Some(d_far) = DateValue.parse("2200-01-01") else { assert false
+        return }
+    let yp_far = YearPickerState.from_nav(CalendarNavState { focused: d_far })
+    assert yp_far.span() == (1900, 2200)
+}
+
+test "year picker navigate never leaves allowed span" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let y1 = t.pick(200).to_i32() + 1900
+    let y2 = t.pick(200).to_i32() + 1900
+    let lo = std.num.min(y1, y2)
+    let hi = std.num.max(y1, y2)
+    let .Some(min_d) = DateValue.new(lo, 1, 1) else { assert false
+        return }
+    let .Some(max_d) = DateValue.new(hi, 12, 31) else { assert false
+        return }
+    let yp = YearPickerState { focused: t.pick(200).to_i32() + 1900, min_year: 1900, max_year: 2099, bounds: .Some(DateRange.between(min_d, max_d)) }
+    let moves: [YearPickerMove; 8] = [.Left, .Right, .Up, .Down, .Home, .End, .PageUp, .PageDown]
+    for _ in 0..12 {
+        let _ = yp.navigate(moves[t.pick(8)], 9)
+        assert yp.year_allowed(yp.focused)
+    }
+}

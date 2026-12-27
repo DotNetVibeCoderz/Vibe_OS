@@ -214,3 +214,19 @@ Tulis aplikasi Anda memakai **C# / .NET**, **Blood**, **Rust**, **Zig**, **C**, 
 #BuitenzorgOS #Polyglot #BloodLang #rustlang #dotnet #osdev
 
 **Teks alternatif:** Lukisan dermaga kayu Bogor bermandikan cahaya pagi dengan peti bambu berpita zamrud dan segel lilin serta anggrek emas; tangkapan layar asli Pemasang membuka berkas .bzpkg berdampingan dengan daftar bahasa C#, Blood, Rust, Zig, C, JS/TS/Python, dan Web Apps.
+
+## BloodHeroUI, native & tajam.
+
+![](44-blood-heroui.png)
+
+Aplikasi berbahasa **Blood** di Buitenzorg OS kini memiliki pustaka UI native yang lengkap dan bertipe kuat: **[BloodHeroUI](https://github.com/Porabuild/BloodHeroUI)** (lisensi Apache-2.0, karya Porabuild), dimigrasikan ke Blood v0.0.24 dan terhubung langsung ke kompositor Buitenzorg melalui `libbz.a` — tanpa driver GPU khusus maupun X11/Wayland.
+
+- **74 kontrol UI bertipe kuat** — tombol, tab, lencana, kartu, cincin progres, spinner, sakelar, input, dialog modal, popover, tabel, hingga notifikasi
+- **245 ikon vektor Lucide** digambar langsung oleh rasterizer SDF kurva Bézier kuadratik + busur lingkaran
+- **7 tema warna OKLCH** dengan perpindahan mode Gelap & Terang seketika (`theme_dark` / `theme_light`)
+- **Teks TrueType tajam** dirender langsung oleh mesin `FONT_OP` kernel (`Plus Jakarta Sans` & `JetBrains Mono`)
+- **Mulai dalam satu perintah**: `bz new hero-blood app-saya` menyiapkan proyek siap kompilasi; coba galeri interaktif bawaannya langsung di OS lewat `run heroui` (atau *Mulai → Multimedia → BloodHeroUI*)
+
+#BuitenzorgOS #BloodLang #BloodHeroUI #UIDesign #osdev
+
+**Teks alternatif:** Lukisan rumah kaca konservatori Bogor bermandikan cahaya matahari dengan bunga kembang sepatu merah tua dan dedaunan zamrud di atas meja jati ukir; dua tangkapan layar asli QEMU menampilkan BloodHeroUI berjalan native di Buitenzorg OS dalam tampilan Dark Mode serta grid ikon vektor Lucide dalam Light Mode, berdampingan dengan lencana 74 Kontrol, 245 Lucide, 7 Tema OKLCH, dan teks TrueType FONT_OP.

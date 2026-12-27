@@ -216,7 +216,7 @@ public static class NativeBuild
         var buildArgs = new List<string> { "build" };
         if (entry is not null) buildArgs.Add(entry);
         buildArgs.AddRange(["--target", triple, "--emit", "ir", "--release", "-o", irDir]);
-        ProjectPacker.Run(blood, buildDir, [("BLOOD_CPU", "generic")], [.. buildArgs]);
+        ProjectPacker.Run(blood, buildDir, [("BLOOD_CPU", "generic"), ("BLOOD_TOOLCHAIN", "local")], [.. buildArgs]);
 
         var shards = Directory.GetFiles(irDir, "*.ll").OrderBy(f => f, StringComparer.Ordinal).ToArray();
         if (shards.Length == 0) throw new PackingException($"blood emitted no LLVM IR shards in {irDir}");

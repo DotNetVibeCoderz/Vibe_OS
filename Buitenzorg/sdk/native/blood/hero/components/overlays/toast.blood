@@ -1,0 +1,46 @@
+/// Nonmodal, dismissible notifications with stable IDs.
+namespace hero
+
+/// Notification data owned by the application.
+pub struct Toast {
+    /// Unique instance key. Use a fresh key when replacing a message.
+    pub key: str
+    /// Short announcement.
+    pub title: str
+    /// Supporting detail, empty by default.
+    pub detail: str = ""
+    /// Status, default Success.
+    pub color: hero.core.Color = .Success
+}
+
+/// Emit one notification, reserving a labelled close action.
+pub fn toast<Msg>(mut v: ui.View<Msg>, notice: Toast, t: hero.theme.Theme, move dismiss: Msg) {
+    let tint = t.soft_foreground(notice.color)
+    let style = with_layer_motion(elevated(t, t.surface, t.capped(t.radius * 3.0), true), motion.GLIDE, 10.0)
+    v.row(notice.key, ui.Box { gap: 10.0, pad: ui.Insets.xy(16.0, 12.0), align: .Start, style: v.style(style) }) { mut v =>
+        v.row("icon", ui.Box { w: .Hug, pad: ui.Insets { top: 2.0 } }) { mut v =>
+            v.decorative()
+            hero_icon(mut v, "status", status_icon(notice.color), 18.0, tint, "")
+        }
+        v.col("message", ui.Box { gap: 4.0 }) { mut v =>
+            caption(mut v, "title", notice.title, tint, t.font_sm, ui.FACE_SEMIBOLD)
+            if !notice.detail.is_empty() { description(mut v, "detail", notice.detail, t) }
+        }
+        close_button(mut v, "close", "Dismiss notification", t, move dismiss)
+    }
+    v.describe(ui.READ_ONLY, notice.title)
+}
+
+/// A trailing notification stack. Timed dismissal should send the original key to avoid stale timers.
+pub fn toast_region<Msg: std.Storable>(mut v: ui.View<Msg>, key: str, messages: [Toast], t: hero.theme.Theme, send: (str) -> Msg) {
+    if messages.len() == 0 { return }
+    let w = std.f32.clamp(v.width() - 32.0, 1.0, 380.0)
+    let stack_style = ui.Style { overlay: true, blocks_input: false }
+    v.col(key, ui.Box { h: .Fill, align: .End, justify: .End, pad: ui.Insets.all(16.0), style: v.style(stack_style) }) { mut v =>
+        v.col("messages", ui.Box { w: .Fixed(w), gap: 8.0 }) { mut v =>
+            let first = if messages.len() > 3 { messages.len() - 3 } else { 0 }
+            for i in first..messages.len() { toast(mut v, messages[i], t, send(messages[i].key)) }
+        }
+        v.key(.Escape, ui.Mods {}, send(messages[messages.len() - 1].key))
+    }
+}

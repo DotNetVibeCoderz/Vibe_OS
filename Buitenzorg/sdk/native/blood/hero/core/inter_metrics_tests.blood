@@ -1,0 +1,34 @@
+namespace hero.core
+
+@budget(max_heap_allocs: 0)
+priv fn measure_span(s: str, face: u8, scale: f32, letter_spacing: f32) -> f32 {
+    inter_advance_str(s, face, scale, letter_spacing)
+}
+
+test "inter_metrics is proportional, scales across sizes/weights, handles Unicode, and allocates zero heap" {
+    let narrow = measure_span("iiii", 0u8, 1.0, 0.0)
+    let wide = measure_span("WWWW", 0u8, 1.0, 0.0)
+    assert narrow > 0.0 && wide > narrow * 3.0
+
+    // Monotonicity across weights for representative text and across font scale.
+    let w400 = measure_span("Overview", 0u8, 1.0, 0.0)
+    let w500 = measure_span("Overview", 1u8, 1.0, 0.0)
+    let w600 = measure_span("Overview", 2u8, 1.0, 0.0)
+    let w700 = measure_span("Overview", 3u8, 1.0, 0.0)
+    assert w400 <= w500 && w500 <= w600 && w600 <= w700
+
+    let scaled = measure_span("Overview", 1u8, 2.0, 0.0)
+    assert (scaled - w500 * 2.0).abs() < 0.01
+
+    // Letter spacing adds once per decoded Unicode scalar, not per UTF-8 byte.
+    let bullet_plain = measure_span("•—…⌘", 0u8, 1.0, 0.0)
+    let bullet_spaced = measure_span("•—…⌘", 0u8, 1.0, 1.5)
+    assert bullet_plain > 0.0
+    assert ((bullet_spaced - bullet_plain) - 6.0).abs() < 0.01
+
+    // Zero heap allocations on repeated calls.
+    let before = std.perf.heap_allocs()
+    let _ = measure_span("Merge pull request", 1u8, 14.0 / 13.0, 0.25)
+    let _ = inter_glyph_advance(0x2014u32, 0u8)
+    assert std.perf.heap_allocs() == before
+}

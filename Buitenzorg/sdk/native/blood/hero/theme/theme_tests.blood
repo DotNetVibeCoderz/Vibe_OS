@@ -1,0 +1,125 @@
+namespace hero.theme
+
+test "Blood Red keeps white labels readable and the native HeroUI default remains blue" {
+    for mode in [Appearance.Light, .Dark] {
+        let t = Theme.skin(mode, .BloodRed)
+        let doc = ThemeDocument { appearance: mode, preset: .BloodRed }
+        let restored = ThemeDocument.from_json(doc.to_json())?
+        assert restored.resolve() == t
+        assert restored.accent.is_none()
+        assert t.focus == t.accent
+        assert t.accent.packed() == (if mode == .Dark { 0xd91e3effu32 } else { 0xbe1835ffu32 })
+        assert t.accent_foreground.packed() == 0xffffffff
+        for fill in [t.accent, t.hover(.Accent), t.pressed(.Accent)] {
+            assert hero.core.contrast(fill, t.accent_foreground) >= 4.5
+        }
+        assert hero.core.contrast(t.soft_foreground(.Accent), t.surface) >= 4.5
+        assert Theme.skin(mode, .Default).accent.packed() == 0x0485f7ff
+    }
+    assert Preset.parse("blood-red") == .Some(.BloodRed)
+    assert Preset.parse("default-blue") == .Some(.Default)
+    assert Preset.parse("unknown").is_none()
+}
+
+test "official light and dark tokens stay distinct from secondary text" {
+    let light = Theme.light()
+    let dark = Theme.dark()
+    assert light.surface.packed() == 0xffffffff
+    assert light.background.packed() == 0xf5f5f5ff
+    assert dark.background.packed() != dark.surface.packed()
+    assert hero.core.contrast(light.foreground, light.surface) > 10.0
+    assert hero.core.contrast(dark.foreground, dark.surface) > 10.0
+    assert hero.core.contrast(light.foreground, light.surface_secondary) > 10.0
+    assert light.field_radius == 12.0
+    assert light.soft(.Accent, false).a == 0.15
+    assert dark.soft(.Accent, false).a == 0.12
+    assert dark.soft(.Danger, false).a == 0.15
+    assert dark.soft(.Default, true).a == 0.6
+    assert light.accent != light.hover(.Accent)
+    assert light.hover(.Accent) != light.pressed(.Accent)
+    assert light.fill.a == 0.045
+    assert light.fill_hover.a == 0.07
+    assert dark.fill.a == 0.09
+    assert dark.fill_hover.a == 0.12
+    assert light.surface_ring().a == 0.04
+    assert dark.surface_ring().a == 0.07
+    assert light.overlay_hairline.a == 0.0
+    assert dark.overlay_hairline.a == 0.10
+    assert dark.elevation(false)[0].opacity == 0.40
+    assert dark.elevation(false)[1].opacity == 0.0
+    assert light.elevation(false)[0].opacity == 0.04
+    assert light.elevation(false)[1].opacity == 0.0
+    assert light.background_inverse() == light.foreground
+    assert dark.background_inverse() == dark.foreground
+    assert light.surface_hover() != light.surface
+    assert light.field_focus() == light.field
+    assert light.capped(40.0) == 32.0
+    assert hero.core.contrast(light.pressed(.Accent), light.accent_foreground) > hero.core.contrast(light.hover(.Accent), light.accent_foreground)
+    assert hero.core.contrast(light.pressed(.Danger), light.danger_foreground) > hero.core.contrast(light.hover(.Danger), light.danger_foreground)
+    assert hero.core.contrast(dark.pressed(.Danger), dark.danger_foreground) > hero.core.contrast(dark.hover(.Danger), dark.danger_foreground)
+}
+
+test "sparse defaults stay live after JSON reload" {
+    let empty = ThemeDocument.from_json("{}")?
+    assert empty.resolve() == Theme.light()
+    let b = ThemeBuilder.new(.Dark, .Rose)
+    b.accent(hero.core.oklch(0.55, 0.12, 72.0))
+    b.radius(16.0)
+    let doc = ThemeDocument.from_theme(b.build())
+    let json = doc.to_json()
+    assert !json.contains("hover")
+    assert !json.contains("fill")
+    assert !json.contains("field_radius")
+    assert !json.contains("focus")
+    let reloaded = ThemeDocument.from_json(json)?
+    assert doc == reloaded
+    assert reloaded.resolve() == b.build()
+    let old = reloaded.resolve()
+    reloaded.accent = .Some(hero.core.oklch(0.75, 0.12, 158.0))
+    let next = reloaded.resolve()
+    assert old.hover(.Accent) != next.hover(.Accent)
+    assert next.accent == next.focus
+    assert old.field_radius == 24.0
+    assert old.soft_foreground(.Accent) != next.soft_foreground(.Accent)
+    reloaded.accent_hover = .Some(old.foreground)
+    assert reloaded.resolve().hover(.Accent) == old.foreground
+}
+
+test "theme property sparse document round trips both appearances and arbitrary colors" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let b = ThemeBuilder.new(if t.bool() { .Light } else { .Dark }, if t.bool() { .Emerald } else { .Default })
+    if t.bool() { b.accent(hero.core.rgba32(t.draw<u32>())) }
+    if t.bool() { b.document.foreground = .Some(hero.core.rgba32(t.draw<u32>())) }
+    if t.bool() { b.document.warning = .Some(hero.core.rgba32(t.draw<u32>())) }
+    b.document.vibrant = t.bool()
+    b.radius(t.pick(64).to_f32() * 0.5)
+    let d = ThemeDocument.from_json(b.document.to_json())?
+    assert d == b.document
+    assert ThemeDocument.from_theme(d.resolve()).resolve() == b.build()
+}
+
+test "dark soft foregrounds keep WCAG AA contrast across all presets and vibrant mode" {
+    let presets: [Preset; 7] = [.Default, .Emerald, .Rose, .Amber, .Violet, .Cyan, .BloodRed]
+    let roles: [hero.core.Color; 4] = [.Accent, .Success, .Warning, .Danger]
+    for preset in presets {
+        for vibrant in [false, true] {
+            let t = ThemeDocument { appearance: .Dark, preset, vibrant }.resolve()
+            for role in roles {
+                let ink = t.soft_foreground(role)
+                let soft_bg = hero.core.mix(t.surface, hero.core.with_alpha(t.role(role).color, 1.0), t.soft(role, false).a)
+                assert hero.core.contrast(ink, t.surface) >= 4.5
+                assert hero.core.contrast(ink, soft_bg) >= 4.5
+                assert hero.core.contrast(ink, t.default) >= 4.5
+            }
+        }
+    }
+}
+
+test "malformed overrides fail and geometry has finite bounds" {
+    let result = try ThemeDocument.from_json(r#"{"radius":"wide"}"#)
+    assert result.is_err()
+    let input = ThemeDocument { radius: .Some(-1.0), disabled_opacity: .Some(5.0), border_width: .Some(128.0) }
+    assert input.resolve().radius == 0.0
+    assert input.resolve().border_width == 16.0
+    assert input.resolve().disabled_opacity == 1.0
+}

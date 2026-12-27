@@ -1,0 +1,300 @@
+namespace hero
+
+priv struct ListTest {
+    data: Collection
+    theme: hero.theme.Theme
+    table: bool = false
+    columns: Vec<TableColumn>
+    cache: Option<u64> = .None
+}
+
+impl ui.App<ListEvent> for ListTest {
+    fn draw(s: ListTest, mut v: ui.View<ListEvent>) {
+        let options = ListBox { rows: 5, revision: s.cache, follow_focus: true }
+        if s.table { table(mut v, "list", s.data, s.columns.view_of(), s.theme, options) { e => e } }
+        else { list_box(mut v, "list", s.data, s.theme, options) { e => e } }
+    }
+
+    fn on(mut s: ListTest, msg: ListEvent, mut cmds: ui.Cmds<ListEvent>) {
+        let _ = s.data.apply(msg, mut cmds)
+    }
+}
+
+priv fn list_model(n: u64) -> ListTest {
+    let rows: Vec<Item> = []
+    for i in 0..n {
+        rows.push(Item { key: "key-$i", label: "Item $i", detail: if i == 42 { "Réservé" } else { "" }, cells: ["Team $i"], disabled: i == 1 })
+    }
+    ListTest {
+        data: Collection.new(move rows, .Single), theme: hero.theme.Theme.dark()
+        columns: [TableColumn { title: "Name" }, TableColumn { title: "Group" }]
+    }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn redraw_list(mut h: hero.scene.Harness<ListTest, ListEvent>) { h.redraw() }
+
+test "virtualized list roves past disabled rows, reveals endpoints and activates by keyboard" {
+    let h = hero.scene.Harness.open<ListTest, ListEvent>(list_model(1000), 360.0, 280.0, true)
+    h.redraw()
+    assert h.scene.node_count() < 60
+    assert h.find("list/rows/#0").is_some()
+    assert h.find("list/rows/#999").is_none()
+    h.key(.Tab)
+    assert h.scene.focused() == hero.scene.id("list/rows/#0")
+    h.key(.Down)
+    let _ = h.frame(16666667)
+    assert h.model.data.active() == .Some(2)
+    assert h.scene.focused() == hero.scene.id("list/rows/#2")
+    assert h.model.data.selected.contains("key-2")
+    h.key(.End)
+    let _ = h.frame(16666667)
+    assert h.find("list/rows/#999").is_some()
+    assert h.scene.focused() == hero.scene.id("list/rows/#999")
+    assert h.model.data.selected.contains("key-999")
+    h.key(.Enter)
+    let _ = h.frame(16666667)
+    assert h.model.data.selected.len() == 0
+    assert h.scene.node_count() < 60
+}
+
+test "virtualized list wheel and filtered selection survive projection changes" {
+    let h = hero.scene.Harness.open<ListTest, ListEvent>(list_model(1000), 360.0, 280.0, true)
+    h.redraw()
+    h.input(.Wheel { x: 40.0, y: 30.0, dy: 400.0 })
+    let _ = h.frame(16666667)
+    assert h.model.data.scroll_offset() == 400.0
+    assert h.find("list/rows/#10").is_some()
+    assert h.click("list/rows/#10")
+    assert h.model.data.selected.contains("key-10")
+    h.model.data.search("reserve")
+    h.redraw()
+    assert h.model.data.len() == 1
+    assert h.model.data.source(0) == .Some(42)
+    assert h.model.data.scroll_offset() == 0.0
+    assert h.model.data.selected.contains("key-10")
+    h.model.data.search("  ")
+    assert h.model.data.len() == h.model.data.total()
+    h.model.data.replace([Item { key: "a", label: "A" }, Item { key: "a", label: "Duplicate" }])
+    assert h.model.data.total() == 1
+    assert h.model.data.selected.len() == 0
+}
+
+test "table and list steady frames stay allocation free with and without revision caching" {
+    let h = hero.scene.Harness.open<ListTest, ListEvent>(list_model(1000), 360.0, 280.0, true)
+    for i in 0..4 {
+        h.model.table = i >= 2
+        h.model.cache = if i % 2 == 0 { .None } else { .Some(i) }
+        h.redraw()
+        h.redraw()
+        let before = std.perf.heap_allocs()
+        redraw_list(mut h)
+        assert before == std.perf.heap_allocs()
+        assert h.scene.node_count() < 80
+    }
+    assert h.click("list/head/#0")
+    assert h.model.data.sort() == .Some(TableSort {})
+    h.redraw()
+    assert h.click("list/head/#0")
+    assert h.model.data.sort() == .Some(TableSort { descending: true })
+}
+
+test "danger items keep destructive styling after selection" {
+    let t = hero.theme.Theme.light()
+    let rows: Vec<Item> = [
+        Item { key: "edit", label: "Edit" }
+        Item { key: "delete", label: "Delete", danger: true, icon: .Some(.Trash2) }
+    ]
+    let model = ListTest { data: Collection.new(move rows, .Single), theme: t.clone(), columns: [] }
+    let h = hero.scene.Harness.open<ListTest, ListEvent>(move model, 320.0, 200.0, false)
+    h.redraw()
+    assert h.find("list/rows/#1").is_some()
+    assert h.click("list/rows/#1")
+    h.redraw()
+    assert h.model.data.selected.contains("delete")
+    let row_path = if h.find("list/rows/#1/line").is_some() { "list/rows/#1/line" } else { "list/rows/#1" }
+    let label_path = if h.find("list/rows/#1/line/body/label").is_some() { "list/rows/#1/line/body/label" } else { "list/rows/#1/body/label" }
+    if h.scene.slab.shown.find(hero.scene.id(row_path)) is .Some(i) {
+        assert h.scene.slab.shown.style[i].bg == .Some(ink(for_blend(t.soft(.Danger, false), t.surface)))
+    } else { assert false }
+    if h.scene.slab.shown.find(hero.scene.id(label_path)) is .Some(i) {
+        assert h.scene.slab.shown.style[i].color == .Some(ink(t.danger))
+    } else { assert false }
+}
+
+priv struct FixedTableTest {
+    data: Collection
+    theme: hero.theme.Theme
+    columns: Vec<TableColumn>
+}
+
+impl ui.App<ListEvent> for FixedTableTest {
+    fn draw(s: FixedTableTest, mut v: ui.View<ListEvent>) {
+        table(mut v, "list", s.data, s.columns.view_of(), s.theme, ListBox { rows: 4 }) { e => e }
+    }
+    fn on(mut s: FixedTableTest, msg: ListEvent, mut cmds: ui.Cmds<ListEvent>) {
+        let _ = s.data.apply(msg, mut cmds)
+    }
+}
+
+test "table header headings align with body cells for fill and fixed columns" {
+    let fill = hero.scene.Harness.open<ListTest, ListEvent>(ListTest { table: true, ..list_model(4) }, 510.0, 260.0, true)
+    fill.redraw()
+    for col in 0..2 {
+        let .Some(head) = fill.find("list/head/#$col/heading") else { assert false
+            return }
+        let .Some(cell) = fill.find("list/surface/body/rows/#0/#$col/value") else { assert false
+            return }
+        assert (head.x - cell.x).abs() < 0.5
+    }
+    let rows: Vec<Item> = [Item { key: "r0", label: "Ada", cells: ["Core", "Active"] }]
+    let cols: Vec<TableColumn> = [
+        TableColumn { title: "Name", width: .Fixed(100.0) }
+        TableColumn { title: "Team", width: .Fixed(100.0) }
+        TableColumn { title: "State", width: .Fixed(100.0) }
+    ]
+    let fixed = hero.scene.Harness.open<FixedTableTest, ListEvent>(
+        FixedTableTest { data: Collection.new(move rows, .Single), theme: hero.theme.Theme.dark(), columns: move cols },
+        340.0, 200.0, true
+    )
+    fixed.redraw()
+    for col in 0..3 {
+        let .Some(head) = fixed.find("list/head/#$col/heading") else { assert false
+            return }
+        let .Some(cell) = fixed.find("list/surface/body/rows/#0/#$col/value") else { assert false
+            return }
+        assert (head.x - cell.x).abs() < 0.5
+    }
+    let mrows: Vec<Item> = [Item { key: "tony", label: "Tony Reichert", cells: ["CEO", "Active"] }]
+    let mcols: Vec<TableColumn> = [
+        TableColumn { title: "Name", width: .Fixed(124.0) }
+        TableColumn { title: "Role" }
+        TableColumn { title: "Status" }
+    ]
+    let mixed = hero.scene.Harness.open<FixedTableTest, ListEvent>(
+        FixedTableTest { data: Collection.new(move mrows, .Single), theme: hero.theme.Theme.dark(), columns: move mcols },
+        326.0, 200.0, true
+    )
+    mixed.redraw()
+    for col in 0..3 {
+        let .Some(head) = mixed.find("list/head/#$col/heading") else { assert false
+            return }
+        let .Some(cell) = mixed.find("list/surface/body/rows/#0/#$col/value") else { assert false
+            return }
+        assert (head.x - cell.x).abs() < 0.5
+    }
+}
+
+test "compact tile table columns align and leave wide-font room for the status pill" {
+    let rows: Vec<Item> = [
+        Item { key: "tony", label: "Tony Reichert", cells: ["CEO", "Active"], status: .Some(.Success) }
+        Item { key: "zoey", label: "Zoey Lang", cells: ["Tech Lead", "Paused"], status: .Some(.Warning) }
+        Item { key: "jane", label: "Jane Fisher", cells: ["Designer", "Vacation"], status: .Some(.Danger) }
+    ]
+    let cols: Vec<TableColumn> = [
+        TableColumn { title: "Name", width: .Fixed(126.0) }
+        TableColumn { title: "Role", width: .Fixed(92.0) }
+        TableColumn { title: "Status" }
+    ]
+    let h = hero.scene.Harness.open<FixedTableTest, ListEvent>(
+        FixedTableTest { data: Collection.new(move rows, .Single), theme: hero.theme.Theme.dark(), columns: move cols },
+        340.0, 200.0, true
+    )
+    h.redraw()
+    for col in 0..3 {
+        let .Some(head) = h.find("list/head/#$col/heading") else { assert false
+            return }
+        let path = if col == 2 { "list/surface/body/rows/#2/#$col/status" } else { "list/surface/body/rows/#2/#$col/value" }
+        let .Some(cell) = h.find(path) else { assert false
+            return }
+        assert (head.x - cell.x).abs() < 0.5
+    }
+    let .Some(c0) = h.find("list/surface/body/rows/#0/#0") else { assert false
+        return }
+    let .Some(c1) = h.find("list/surface/body/rows/#1/#1") else { assert false
+        return }
+    let .Some(c2) = h.find("list/surface/body/rows/#2/#2") else { assert false
+        return }
+    let .Some(pill) = h.find("list/surface/body/rows/#2/#2/status") else { assert false
+        return }
+    let .Some(val) = h.find("list/surface/body/rows/#2/#2/status/value") else { assert false
+        return }
+    // Cell padding is 12 pt each side (24 pt); status pill adds 6 pt each side (12 pt).
+    // Budget leaves >= 102 pt for Name, >= 68 pt for Role, and >= 80 pt pill / >= 68 pt text for Status.
+    assert (c0.w - 126.0).abs() < 0.5
+    assert (c1.w - 92.0).abs() < 0.5
+    assert c2.w >= 103.5
+    let status_content = c2.w - 24.0
+    assert status_content >= 79.5
+    assert val.w > 0.0 && pill.w <= status_content - 4.0
+    assert (pill.w - (val.w + 12.0)).abs() < 0.5
+    if h.scene.slab.shown.find(hero.scene.id("list/surface/body/rows/#2/#2/status/value")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].font.face == ui.FACE_MEDIUM
+    } else { assert false }
+    // Focused header and focused row keep 0pt column alignment and Status pill room.
+    h.input(.Focus(hero.scene.id("list/head/#2")))
+    let _ = h.frame(8333333)
+    let .Some(fhead) = h.find("list/head/#2/cell/heading") else { assert false
+        return }
+    let .Some(fpill) = h.find("list/surface/body/rows/#2/#2/status") else { assert false
+        return }
+    assert (fhead.x - fpill.x).abs() < 0.5
+    h.input(.Focus(hero.scene.id("list/surface/body/rows/#2")))
+    let _ = h.frame(8333333)
+    let .Some(rhead) = h.find("list/head/#2/cell/heading") else { assert false
+        return }
+    let .Some(rc2) = h.find("list/surface/body/rows/#2/line/#2") else { assert false
+        return }
+    let .Some(rpill) = h.find("list/surface/body/rows/#2/line/#2/status") else { assert false
+        return }
+    assert (rhead.x - rpill.x).abs() < 0.5
+    assert (rc2.w - c2.w).abs() < 0.5
+}
+
+test "light-mode selected list and table rows strengthen secondary copy contrast and use opaque status pills" {
+    let t = hero.theme.Theme.skin(.Light, .BloodRed)
+    let want_detail = hero.core.mix_oklab(t.muted, t.foreground, 0.35)
+    let lrows: Vec<Item> = [
+        Item { key: "core", label: "hero.core", detail: "Color math and dates" }
+        Item { key: "theme", label: "hero.theme", detail: "OKLCH tokens" }
+    ]
+    let lh = hero.scene.Harness.open<ListTest, ListEvent>(
+        ListTest { data: Collection.new(move lrows, .Single), theme: t.clone(), columns: [] },
+        320.0, 200.0, false
+    )
+    lh.redraw()
+    assert lh.click("list/rows/#0")
+    lh.redraw()
+    let detail_path = if lh.find("list/rows/#0/line/body/detail").is_some() { "list/rows/#0/line/body/detail" } else { "list/rows/#0/body/detail" }
+    if lh.scene.slab.shown.find(hero.scene.id(detail_path)) is .Some(i) {
+        assert lh.scene.slab.shown.style[i].color == .Some(ink(want_detail))
+    } else { assert false }
+    if lh.scene.slab.shown.find(hero.scene.id("list/rows/#1/body/detail")) is .Some(i) {
+        assert lh.scene.slab.shown.style[i].color == .Some(ink(t.muted))
+    } else { assert false }
+
+    let trows: Vec<Item> = [
+        Item { key: "tony", label: "Tony Reichert", cells: ["CEO", "Active"], status: .Some(.Success) }
+    ]
+    let tcols: Vec<TableColumn> = [
+        TableColumn { title: "Name" }
+        TableColumn { title: "Role" }
+        TableColumn { title: "Status" }
+    ]
+    let th = hero.scene.Harness.open<FixedTableTest, ListEvent>(
+        FixedTableTest { data: Collection.new(move trows, .Single), theme: t.clone(), columns: move tcols },
+        360.0, 200.0, false
+    )
+    th.redraw()
+    assert th.click("list/surface/body/rows/#0")
+    th.redraw()
+    let cell_path = if th.find("list/surface/body/rows/#0/line/#1/value").is_some() { "list/surface/body/rows/#0/line/#1/value" } else { "list/surface/body/rows/#0/#1/value" }
+    if th.scene.slab.shown.find(hero.scene.id(cell_path)) is .Some(i) {
+        assert th.scene.slab.shown.style[i].color == .Some(ink(want_detail))
+    } else { assert false }
+    let status_path = if th.find("list/surface/body/rows/#0/line/#2/status").is_some() { "list/surface/body/rows/#0/line/#2/status" } else { "list/surface/body/rows/#0/#2/status" }
+    if th.scene.slab.shown.find(hero.scene.id(status_path)) is .Some(i) {
+        let bg = th.scene.slab.shown.style[i].bg ?? ui.Color.clear()
+        assert (bg.a - 1.0).abs() < 0.001
+    } else { assert false }
+}

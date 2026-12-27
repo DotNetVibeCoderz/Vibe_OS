@@ -34,13 +34,18 @@ native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else ech
 
 work="$blood_base/work"
 rm -rf "$work"
-mkdir -p "$work/app" "$work/lbblood" "$work/bz"
+mkdir -p "$work/app" "$work/lbblood" "$work/heroui" "$work/bz" "$work/hero"
 cp -r "$root/userland/blood/." "$work/app/"
 cp -r "$root/userland/blood-bench/." "$work/lbblood/"
+cp -r "$root/userland/blood-heroui/." "$work/heroui/"
 cp -r "$root/sdk/native/blood/bz/." "$work/bz/"
-printf 'Workspace { members: ["app", "lbblood", "bz"] }\n' > "$work/workspace.blood"
+for p in core theme components scene; do
+    cp -r "$root/sdk/native/blood/hero/$p" "$work/hero/$p"
+done
+cp "$root/sdk/native/blood/hero/package.lock" "$work/package.lock"
+printf 'Workspace { members: ["app", "lbblood", "heroui", "bz", "hero/core", "hero/theme", "hero/components", "hero/scene"] }\n' > "$work/workspace.blood"
 
-(cd "$work" && "$BLOOD" check)
+(cd "$work" && BLOOD_TOOLCHAIN=local "$BLOOD" check)
 
 J="${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 ZIG_NATIVE="$(native "$zig")"
@@ -59,7 +64,7 @@ build_entry() {
     rm -rf "$ir_dir" "$obj_dir"
     mkdir -p "$ir_dir" "$obj_dir" "$elf_dir"
 
-    (cd "$work" && BLOOD_CPU=generic "$BLOOD" build "$entry" --target "$triple" --emit ir --release -o "$(native "$ir_dir")")
+    (cd "$work" && BLOOD_TOOLCHAIN=local BLOOD_CPU=generic "$BLOOD" build "$entry" --target "$triple" --emit ir --release -o "$(native "$ir_dir")")
 
     local cache="$HOME/.bz/cache/zig-$arch"
     mkdir -p "$cache"
@@ -96,6 +101,7 @@ build_arch() {
 
     build_entry "$arch" "$cpu" "$triple" "blood_test.main" "BLOOD.ELF"
     build_entry "$arch" "$cpu" "$triple" "lbblood.main" "LBBLOOD.ELF"
+    build_entry "$arch" "$cpu" "$triple" "blood_heroui.main" "HEROUI.ELF"
 }
 
 for arch in $arches; do

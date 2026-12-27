@@ -1,0 +1,270 @@
+namespace hero
+
+priv struct ColorAreaApp {
+    color: hero.core.PickerColor
+    theme: hero.theme.Theme
+}
+
+impl ui.App<hero.core.PickerColor> for ColorAreaApp {
+    fn draw(s: ColorAreaApp, mut v: ui.View<hero.core.PickerColor>) {
+        v.col("root", ui.Box { h: .Fill }) { mut v =>
+            color_area(mut v, "area", s.color, s.theme, ColorArea {}) { p => p }
+        }
+    }
+    fn on(mut s: ColorAreaApp, msg: hero.core.PickerColor, mut _cmds: ui.Cmds<hero.core.PickerColor>) { s.color = msg }
+}
+
+priv struct ColorSliderApp {
+    color: hero.core.PickerColor
+    theme: hero.theme.Theme
+    channel: hero.core.ColorChannel
+    space: hero.core.ColorSpace = .Hsb
+    width: f32 = 256.0
+}
+
+impl ui.App<hero.core.PickerColor> for ColorSliderApp {
+    fn draw(s: ColorSliderApp, mut v: ui.View<hero.core.PickerColor>) {
+        color_slider(mut v, "slider", "Channel", s.color, s.theme, ColorSlider { channel: s.channel, space: s.space, width: s.width }) { p => p }
+    }
+    fn on(mut s: ColorSliderApp, msg: hero.core.PickerColor, mut _cmds: ui.Cmds<hero.core.PickerColor>) { s.color = msg }
+}
+
+priv struct ColorPickerApp {
+    state: ColorPickerState
+    theme: hero.theme.Theme
+    palette: Vec<hero.core.PickerColor>
+    disabled: bool = false
+    anchor: ui.Rect = ui.Rect.new(120.0, 32.0, 136.0, 48.0)
+}
+
+impl ui.App<ColorEvent> for ColorPickerApp {
+    fn draw(s: ColorPickerApp, mut v: ui.View<ColorEvent>) {
+        v.stack("root", ui.Box { h: .Fill }) { mut v =>
+            v.col("below", ui.Box { h: .Fill, pad: ui.Insets { top: 120.0 }, gap: 16.0 }) { mut v =>
+                color_swatch_picker(mut v, "swatches", s.palette.view_of(), s.state.value, s.theme) { move e => move e }
+                color_field(mut v, "hex", "Hex", s.state, s.theme, Input { width: .Fixed(180.0), disabled: s.disabled }) { move e => move e }
+            }
+            color_picker(mut v, "picker", "Accent ColorPicker", s.state, s.theme, ColorPicker {
+                anchor: .Some(s.anchor), placement: .Bottom, side: 176.0, field: Input { width: .Fixed(128.0), disabled: s.disabled }
+            }) { move e => move e }
+        }
+    }
+    fn on(mut s: ColorPickerApp, msg: ColorEvent, mut cmds: ui.Cmds<ColorEvent>) {
+        s.state.apply(msg, mut cmds)
+    }
+}
+
+priv struct CardClipApp {
+    theme: hero.theme.Theme
+    clip: bool
+}
+
+impl ui.App<u64> for CardClipApp {
+    fn draw(s: CardClipApp, mut v: ui.View<u64>) {
+        card(mut v, "card", s.theme, Card { clip: s.clip }) { mut v =>
+            card_title(mut v, "Preview", s.theme)
+        }
+    }
+    fn on(mut _s: CardClipApp, _m: u64, mut _cmds: ui.Cmds<u64>) {}
+}
+
+@budget(max_heap_allocs: 0)
+priv fn warm_area_draw(mut h: hero.scene.Harness<ColorAreaApp, hero.core.PickerColor>) {
+    h.redraw()
+}
+
+test "color area renders smooth contiguous saturation and brightness gradients with zero corner bleed and zero warm allocations" {
+    let t = hero.theme.Theme.skin(.Dark, .BloodRed)
+    let bw = t.border_width
+    let app = ColorAreaApp { color: hero.core.PickerColor.from_linear(t.accent), theme: t }
+    let h = hero.scene.Harness.open<ColorAreaApp, hero.core.PickerColor>(move app, 320.0, 320.0, true)
+    h.redraw()
+    h.redraw()
+    let before = std.perf.heap_allocs()
+    warm_area_draw(mut h)
+    assert std.perf.heap_allocs() == before
+
+    // 5 contiguous horizontal saturation bands underneath 5 contiguous vertical brightness alpha bands.
+    let .Some(plane) = h.find("root/area/plane") else { assert false
+        return }
+    for i in 0u64..4u64 {
+        let next = i + 1u64
+        let .Some(sa) = h.find("root/area/plane/saturation/#$i/g") else { assert false
+            return }
+        let .Some(sb) = h.find("root/area/plane/saturation/#$next/g") else { assert false
+            return }
+        assert (sa.x + sa.w - sb.x).abs() < 0.01
+        let .Some(sa_ix) = h.scene.slab.shown.find(hero.scene.id("root/area/plane/saturation/#$i/g")) else { assert false
+            return }
+        let .Some(sb_ix) = h.scene.slab.shown.find(hero.scene.id("root/area/plane/saturation/#$next/g")) else { assert false
+            return }
+        let .Some(ga) = h.scene.slab.shown.style[sa_ix].gradient else { assert false
+            return }
+        let .Some(gb) = h.scene.slab.shown.style[sb_ix].gradient else { assert false
+            return }
+        assert !ga.vertical && ga.to == gb.from
+        let .Some(va) = h.find("root/area/plane/brightness/#$i/g") else { assert false
+            return }
+        let .Some(vb) = h.find("root/area/plane/brightness/#$next/g") else { assert false
+            return }
+        assert (va.y + va.h - vb.y).abs() < 0.01
+    }
+
+    // Plane corners align cleanly and bottom brightness band terminates at exact opaque black.
+    let .Some(s0) = h.find("root/area/plane/saturation/#0/g") else { assert false
+        return }
+    let .Some(s4) = h.find("root/area/plane/saturation/#4/g") else { assert false
+        return }
+    let .Some(v0) = h.find("root/area/plane/brightness/#0/g") else { assert false
+        return }
+    let .Some(v4) = h.find("root/area/plane/brightness/#4/g") else { assert false
+        return }
+    assert s0.x <= plane.x + bw && s4.x + s4.w >= plane.x + plane.w - bw
+    assert v0.y <= plane.y + bw && v4.y + v4.h >= plane.y + plane.h - bw
+    let .Some(v4_ix) = h.scene.slab.shown.find(hero.scene.id("root/area/plane/brightness/#4/g")) else { assert false
+        return }
+    let .Some(vg) = h.scene.slab.shown.style[v4_ix].gradient else { assert false
+        return }
+    assert vg.vertical && vg.to.r == 0.0 && vg.to.g == 0.0 && vg.to.b == 0.0 && vg.to.a == 1.0
+    let .Some(v0_ix) = h.scene.slab.shown.find(hero.scene.id("root/area/plane/brightness/#0/g")) else { assert false
+        return }
+    let .Some(vg0) = h.scene.slab.shown.style[v0_ix].gradient else { assert false
+        return }
+    assert vg0.vertical && vg0.from.a == 0.0
+}
+
+test "color slider uses seamless contiguous hue and lightness bands and keeps alpha thumb inside rounded caps" {
+    let t = hero.theme.Theme.skin(.Dark, .BloodRed)
+    let hue = hero.scene.Harness.open<ColorSliderApp, hero.core.PickerColor>(
+        ColorSliderApp { color: hero.core.PickerColor.hsb(0.0, 1.0, 1.0), theme: t.clone(), channel: .Hue, width: 176.0 }, 240.0, 64.0, true
+    )
+    hue.redraw()
+    let .Some(grad_ix) = hue.scene.slab.shown.find(hero.scene.id("slider/slider/center/gradient")) else { assert false
+        return }
+    assert hue.scene.slab.shown.style[grad_ix].bg.is_none()
+    for i in 0u64..23u64 {
+        let next = i + 1u64
+        let .Some(a) = hue.find("slider/slider/center/gradient/track/#$i/g") else { assert false
+            return }
+        let .Some(b) = hue.find("slider/slider/center/gradient/track/#$next/g") else { assert false
+            return }
+        assert (a.x + a.w - b.x).abs() < 0.01
+        let .Some(a_ix) = hue.scene.slab.shown.find(hero.scene.id("slider/slider/center/gradient/track/#$i/g")) else { assert false
+            return }
+        let .Some(b_ix) = hue.scene.slab.shown.find(hero.scene.id("slider/slider/center/gradient/track/#$next/g")) else { assert false
+            return }
+        let .Some(ga) = hue.scene.slab.shown.style[a_ix].gradient else { assert false
+            return }
+        let .Some(gb) = hue.scene.slab.shown.style[b_ix].gradient else { assert false
+            return }
+        assert ga.to == gb.from
+    }
+
+    let light = hero.scene.Harness.open<ColorSliderApp, hero.core.PickerColor>(
+        ColorSliderApp { color: hero.core.PickerColor.hsl(180.0, 1.0, 0.5), theme: t.clone(), channel: .Lightness, space: .Hsl, width: 176.0 }, 240.0, 64.0, true
+    )
+    light.redraw()
+    let .Some(l0) = light.find("slider/slider/center/gradient/track/#0/g") else { assert false
+        return }
+    let .Some(l1) = light.find("slider/slider/center/gradient/track/#1/g") else { assert false
+        return }
+    assert (l0.x + l0.w - l1.x).abs() < 0.01
+
+    for alpha_val in [0.0f32, 1.0f32] {
+        let alpha = hero.scene.Harness.open<ColorSliderApp, hero.core.PickerColor>(
+            ColorSliderApp { color: hero.core.PickerColor.hsb(350.0, 0.85, 0.85).with_alpha(alpha_val), theme: t.clone(), channel: .Alpha, width: 176.0 }, 240.0, 64.0, true
+        )
+        alpha.redraw()
+        let n = alpha.scene.slab.shown.live.len()
+        assert n >= 4
+        let cursor = alpha.scene.slab.shown.live[n - 1]
+        let cx = std.simd.f32x4.lane(cursor.ctrl, 0)
+        // Outer white ring has radius 7.0 + 2.5 * 0.5 = 8.25; shadow reaches 7.2 + 4.5 * 0.5 = 9.45.
+        assert cx - 9.45 >= 0.0
+        assert cx + 9.45 <= 176.0
+        assert (cx - (if alpha_val == 0.0 { 10.0 } else { 166.0 })).abs() < 0.01
+    }
+}
+
+test "color picker trigger contains its label, disables field swatch, uses field placeholder and gates Choose focus" {
+    let t = hero.theme.Theme.skin(.Dark, .BloodRed)
+    let c0 = hero.core.PickerColor.hsb(350.0, 0.86, 0.85)
+    let c1 = hero.core.PickerColor.hsb(208.0, 0.98, 0.97)
+    let state = ColorPickerState { value: c0, draft: .Some(""), overlay: OverlayState { open: true } }
+    let placeholder = ink(t.field_placeholder)
+    let disabled_opacity = t.disabled_opacity
+    let row_theme = t.clone()
+    let h = hero.scene.Harness.open<ColorPickerApp, ColorEvent>(
+        ColorPickerApp { state, theme: t, palette: [c0, c1] }, 640.0, 480.0, true
+    )
+    h.redraw()
+    let .Some(trigger) = h.find("root/picker/position/trigger") else { assert false
+        return }
+    let .Some(label) = h.find("root/picker/position/trigger/name_row/name") else { assert false
+        return }
+    let .Some(panel) = h.find("root/picker/place/panel") else { assert false
+        return }
+    assert label.x >= trigger.x && label.x + label.w <= trigger.x + trigger.w
+    assert label.y >= trigger.y && label.y + label.h <= trigger.y + trigger.h
+    assert trigger.y + trigger.h <= panel.y
+
+    // Empty color_field uses field_placeholder rather than tinted foreground.
+    let .Some(edit_ix) = h.scene.slab.shown.find(hero.scene.id("root/below/hex/edit")) else { assert false
+        return }
+    assert h.scene.slab.shown.style[edit_ix].color == .Some(placeholder)
+
+    // Pointer Choose (from_key: false) does not force keyboard focus; keyboard Choose (from_key: true) does.
+    h.model.state.overlay.open = false
+    h.redraw()
+    let cmds = ui.Cmds.new<ColorEvent>()
+    h.model.state.apply(.Choose { value: c1, target: hero.scene.id("root/below/swatches/#1") }, mut cmds)
+    assert h.model.state.value == c1
+    assert h.scene.focused().is_none()
+    assert h.click("root/below/swatches/#0")
+    let _ = h.frame(16666667)
+    assert h.model.state.value == c0
+    assert !h.scene.focus_visible()
+    h.input(.Focus(hero.scene.id("root/below/swatches/#0")))
+    let _ = h.frame(16666667)
+    h.key(.Right)
+    let _ = h.frame(16666667)
+    assert h.model.state.value == c1
+    assert h.scene.focus_visible()
+    assert h.scene.focused() == hero.scene.id("root/below/swatches/#1")
+
+    // Seven swatches fit in a single row when the container is >= 300 pt wide.
+    let seven: Vec<hero.core.PickerColor> = [c0, c1, c0, c1, c0, c1, c0]
+    let row_h = hero.scene.Harness.open<ColorPickerApp, ColorEvent>(
+        ColorPickerApp { state: ColorPickerState { value: c0 }, theme: row_theme, palette: move seven }, 320.0, 200.0, true
+    )
+    row_h.redraw()
+    let .Some(s0) = row_h.find("root/below/swatches/#0") else { assert false
+        return }
+    let .Some(s6) = row_h.find("root/below/swatches/#6") else { assert false
+        return }
+    assert s0.y == s6.y && s6.x > s0.x
+
+    // Disabled color_field dims leading swatch.
+    h.model.disabled = true
+    h.redraw()
+    let .Some(lead_ix) = h.scene.slab.shown.find(hero.scene.id("root/below/hex/leading")) else { assert false
+        return }
+    assert h.scene.slab.shown.style[lead_ix].opacity == disabled_opacity
+}
+
+test "card preserves unclipped default and supports opt-in rounded clipping at max radius" {
+    let t = hero.theme.ThemeDocument { appearance: .Dark, preset: .BloodRed, radius: .Some(32.0) }.resolve()
+    let unclipped = hero.scene.Harness.open<CardClipApp, u64>(CardClipApp { theme: t.clone(), clip: false }, 320.0, 120.0, true)
+    unclipped.redraw()
+    let .Some(u_ix) = unclipped.scene.slab.shown.find(hero.scene.id("card")) else { assert false
+        return }
+    assert !unclipped.scene.slab.shown.style[u_ix].clip_children
+    assert unclipped.scene.slab.shown.style[u_ix].radius == 32.0
+
+    let clipped = hero.scene.Harness.open<CardClipApp, u64>(CardClipApp { theme: t, clip: true }, 320.0, 120.0, true)
+    clipped.redraw()
+    let .Some(c_ix) = clipped.scene.slab.shown.find(hero.scene.id("card")) else { assert false
+        return }
+    assert clipped.scene.slab.shown.style[c_ix].clip_children
+    assert clipped.scene.slab.shown.style[c_ix].radius == 32.0
+}

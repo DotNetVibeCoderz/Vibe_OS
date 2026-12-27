@@ -1,0 +1,683 @@
+namespace hero
+
+priv enum FormMsg {
+    Name { value: str }
+    Code { value: str }
+    Search { value: str }
+    Notes { change: ui.FieldChange }
+    Number { change: NumberEvent }
+    Volume { value: f32 }
+    Send
+}
+
+priv struct Editor {
+    theme: hero.theme.Theme
+    name: str = ""
+    code: str = ""
+    search: str = "Blood"
+    notes: TextAreaState
+    number: NumberFieldState = NumberFieldState { value: 2.0, max: 5.0 }
+    volume: f32 = 50.0
+    sent: bool = false
+    disabled: bool = false
+}
+
+impl ui.App<FormMsg> for Editor {
+    fn draw(s: Editor, mut v: ui.View<FormMsg>) {
+        let t = s.theme
+        let config = Input { disabled: s.disabled }
+        v.col("form", ui.Box { gap: 8.0 }) { mut v =>
+            input(mut v, "name", "Name", s.name, t, config) { move value => .Name(move value) }
+            input_otp(mut v, "code", s.code, 6, t, config) { move value => .Code(move value) }
+            search_field(mut v, "find", "Find", s.search, t, config) { move value => .Search(move value) }
+            number_field(mut v, "number", "Quantity", s.number, t, config) { move change => .Number(move change) }
+            slider(mut v, "volume", "Volume", s.volume, t, Slider { disabled: s.disabled }) { x => .Volume(x) }
+            text_area(mut v, "notes", "Notes", s.notes, 88.0, t, config) { move change => .Notes(move change) }
+            button(mut v, "send", "Send", t, Button { pending: s.disabled }, FormMsg.Send)
+        }
+    }
+
+    fn on(mut s: Editor, msg: FormMsg, mut _cmds: ui.Cmds<FormMsg>) {
+        match msg {
+            .Name(value) => s.name = value.clone()
+            .Code(value) => s.code = value.clone()
+            .Search(value) => s.search = value.clone()
+            .Notes(change) => { let _ = s.notes.apply(change) }
+            .Number(change) => s.number.apply(change)
+            .Volume(value) => s.volume = value
+            .Send => s.sent = true
+        }
+    }
+}
+
+priv fn editor_harness() -> hero.scene.Harness<Editor, FormMsg> {
+    let model = Editor { theme: hero.theme.Theme.light(), notes: TextAreaState.new("") }
+    let h = hero.scene.Harness.open<Editor, FormMsg>(move model, 320.0, 620.0, false)
+    h.redraw()
+    move h
+}
+
+test "text input, paste, Escape, number keys and slider all route to their owners" {
+    let h = editor_harness()
+    h.input(.Focus(hero.scene.id("form/name/edit")))
+    h.input(.Commit { text: "Zoë" })
+    assert h.model.name == "Zoë"
+    h.redraw()
+    h.input(.Focus(hero.scene.id("form/code/edit")))
+    h.input(.Commit { text: "42-98😎168" })
+    assert h.model.code == "429816"
+    h.redraw()
+    h.input(.Focus(hero.scene.id("form/find/edit")))
+    h.key(.Escape)
+    assert h.model.search.is_empty()
+    h.redraw()
+    h.input(.Focus(hero.scene.id("form/number/edit")))
+    h.key(.Up)
+    assert h.model.number.value == 3.0
+    h.redraw()
+    h.input(.Focus(hero.scene.id("form/volume/slider/action")))
+    h.key(.End)
+    assert h.model.volume == 100.0
+    h.redraw()
+    assert h.click("form/volume/slider/action")
+    assert h.model.volume == 50.0
+}
+
+test "search field clear button never overlaps input and stays clickable after typing from empty" {
+    let h = editor_harness()
+    // Start non-empty: clear button sits strictly right of the edit box and clears on click.
+    if h.find("form/find/edit") is .Some(e) && h.find("form/find/trailing/clear") is .Some(c) {
+        assert e.x + e.w <= c.x + 0.01
+    } else { assert false }
+    assert h.click("form/find/trailing/clear/action")
+    assert h.model.search.is_empty()
+    h.redraw()
+    // Start empty -> focus -> type -> verify focus stays on edit, clear button is non-overlapping, and clicking X clears.
+    h.input(.Focus(hero.scene.id("form/find/edit")))
+    h.input(.Commit { text: "arrow" })
+    assert h.model.search == "arrow"
+    h.redraw()
+    assert h.scene.focused() == hero.scene.id("form/find/edit")
+    if h.find("form/find/edit") is .Some(e) && h.find("form/find/trailing/clear") is .Some(c) {
+        assert e.x + e.w <= c.x + 0.01
+    } else { assert false }
+    assert h.click("form/find/trailing/clear/action")
+    assert h.model.search.is_empty()
+    h.redraw()
+    // Editable fields never bind outer GPU focus rings or loud focus pressed borders unless invalid.
+    let t = hero.theme.Theme.dark()
+    let rest_st = input_style(t, Input {})
+    assert rest_st.pressed_border == .Some(ink(for_blend(t.field_edge(true), t.field)))
+    let inv_st = input_style(t, Input { invalid: true })
+    assert inv_st.pressed_border == .Some(ink(t.danger))
+    assert (h.scene.slab.shown.find(hero.scene.id("form/name/edit")).map { move i => h.scene.slab.shown.style[i].focus_for } ?? ui.Id.none()) == ui.Id.none()
+    assert (h.scene.slab.shown.find(hero.scene.id("form/notes")).map { move i => h.scene.slab.shown.style[i].focus_for } ?? ui.Id.none()) == ui.Id.none()
+    assert (h.scene.slab.shown.find(hero.scene.id("form/code/slots/#0")).map { move i => h.scene.slab.shown.style[i].focus_for } ?? ui.Id.none()) == ui.Id.none()
+}
+
+test "dark OTP separator, dark muted switch thumb and RTL choice alignment" {
+    let dt = hero.theme.Theme.dark()
+    let model = GroupDisplayApp { theme: dt.clone(), items: [], selected: hero.core.SelectedKeys.new(), rtl: true }
+    let h = hero.scene.Harness.open<GroupDisplayApp, GroupDisplayMsg>(move model, 480.0, 960.0, true)
+    h.redraw()
+    if group_display_style(h, "stage/root/otp6/slots/#6") is .Some(ss) {
+        assert ss.bg == .Some(ink(dt.muted))
+    } else { assert false }
+    if group_display_style(h, "stage/root/sw_state/indicator/track/thumb") is .Some(ts) {
+        assert ts.bg == .Some(ink(dt.muted))
+    } else { assert false }
+    if group_display_style(h, "stage/root/sw_state/action") is .Some(act) {
+        assert act.text_align == .Some(.Right)
+    } else { assert false }
+}
+
+test "multiline selection, undo, redo and stale browser revisions are isolated" {
+    let h = editor_harness()
+    h.input(.Focus(hero.scene.id("form/notes")))
+    h.input(.Commit { text: "Hello" })
+    h.redraw()
+    h.key(.Enter)
+    h.redraw()
+    h.input(.Commit { text: "👩‍💻" })
+    assert h.model.notes.value() == "Hello\n👩‍💻"
+    h.redraw()
+    h.key(.Backspace)
+    assert h.model.notes.value() == "Hello\n"
+    h.redraw()
+    h.input(.Key { key: .Char(122), mods: ui.Mods { ctrl: true } })
+    assert h.model.notes.value() == "Hello\n👩‍💻"
+    h.redraw()
+    h.input(.Key { key: .Char(122), mods: ui.Mods { ctrl: true, shift: true } })
+    assert h.model.notes.value() == "Hello\n"
+    assert !h.model.notes.apply(ui.FieldChange { operation: .Type, text: "stale", selection: ui.FieldSelection {}, basis: .Some(0) })
+    assert h.model.notes.value() == "Hello\n"
+}
+
+test "pending buttons and disabled fields never dispatch" {
+    let h = editor_harness()
+    h.model.disabled = true
+    h.redraw()
+    assert h.click("form/send/action")
+    assert !h.model.sent
+    assert h.speak("form/send/action").contains("Busy")
+    assert h.speak("form/send/action").contains("dimmed")
+    assert ((h.flags("form/send/action") ?? 0) & ui.DISABLED) != 0
+    h.input(.Focus(hero.scene.id("form/name/edit")))
+    h.input(.Commit { text: "blocked" })
+    assert h.model.name.is_empty()
+}
+
+test "number drafts support cancel and reject invalid input" {
+    let n = NumberFieldState { value: 10.0, min: 2.0, max: 50.0, step: 2.0 }
+    n.apply(.Edit("21"))
+    n.apply(.Commit)
+    assert n.value == 22.0
+    n.apply(.Edit("NaN"))
+    n.apply(.Commit)
+    assert n.value == 22.0
+    n.apply(.Edit("50"))
+    n.apply(.Cancel)
+    assert n.value == 22.0
+    n.apply(.Step(300))
+    assert n.value == 50.0
+}
+
+priv struct ParityForm {
+    theme: hero.theme.Theme
+    on: bool = false
+    value: f32 = 50.0
+    code: str = "12"
+    num: NumberFieldState = NumberFieldState { value: 0.0, min: 0.0, max: 1.0 }
+}
+
+impl ui.App<FormMsg> for ParityForm {
+    fn draw(s: ParityForm, mut v: ui.View<FormMsg>) {
+        let t = s.theme
+        v.col("root", ui.Box { gap: 8.0 }) { mut v =>
+            input(mut v, "primary", "Primary", "", t, Input {}) { move value => .Name(move value) }
+            input(mut v, "secondary", "Secondary", "hi", t, Input { secondary: true }) { move value => .Name(move value) }
+            input(mut v, "disabled", "Disabled", "", t, Input { disabled: true }) { move value => .Name(move value) }
+            search_field(mut v, "search", "Search", "q", t, Input {}) { move value => .Search(move value) }
+            input_group(mut v, "group", "Site", "", Affixes { prefix: "https://" }, t, Input {}) { move value => .Name(move value) }
+            input_otp(mut v, "otp", s.code, 6, t, Input { preview: .Focus }) { move value => .Code(move value) }
+            number_field(mut v, "num", "Qty", s.num, t, Input {}) { move change => .Number(move change) }
+            switch(mut v, "sw_sm", "Small", s.on, t, Choice { size: .Sm }, .Send)
+            switch(mut v, "sw_md", "Medium", s.on, t, Choice {}, .Send)
+            switch(mut v, "sw_lg", "Large", s.on, t, Choice { size: .Lg }, .Send)
+            checkbox(mut v, "cb", "Check", true, t, Choice {}, .Send)
+            progress_bar(mut v, "bar", "Default", .Some(0.5), t, Progress { color: .Default })
+            progress_bar(mut v, "indet", "Busy", .None, t, Progress { color: .Default })
+        }
+    }
+
+    fn on(mut _s: ParityForm, _msg: FormMsg, mut _cmds: ui.Cmds<FormMsg>) {}
+}
+
+priv fn node_style(h: hero.scene.Harness<ParityForm, FormMsg>, path: str) -> Option<ui.Style> {
+    if h.scene.slab.shown.find(hero.scene.id(path)) is .Some(i) {
+        return .Some(h.scene.slab.shown.style[i])
+    }
+    .None
+}
+
+test "form focus ownership, secondary fields, clear button, OTP slots, switch geometry and default progress fill" {
+    let h = hero.scene.Harness.open<ParityForm, FormMsg>(ParityForm { theme: hero.theme.Theme.light() }, 360.0, 900.0, false)
+    let t = hero.theme.Theme.light()
+    h.redraw()
+    let primary_st = node_style(h, "root/primary/edit")
+    assert primary_st.is_some()
+    let secondary_st = node_style(h, "root/secondary/edit")
+    assert secondary_st.is_some()
+    let disabled_st = node_style(h, "root/disabled/edit")
+    assert disabled_st.is_some()
+    if primary_st is .Some(ps) {
+        assert ps.border_w == t.border_width
+        assert ps.shadow_alpha == 0.04
+        assert ps.color == .Some(ink(t.field_placeholder))
+    }
+    if secondary_st is .Some(ss) {
+        assert ss.border_w == 0.0
+        assert ss.shadow_alpha == 0.0
+        assert ss.bg == .Some(ink(for_blend(t.fill, t.surface)))
+    }
+    if disabled_st is .Some(ds) {
+        assert ds.hover_border.is_none()
+        assert ds.pressed_border.is_none()
+    }
+    if h.find("root/search/trailing/clear") is .Some(r) {
+        assert r.w == 20.0 && r.h == 20.0
+        if h.find("root/search/edit") is .Some(e) {
+            assert e.x + e.w <= r.x + 0.01
+        } else { assert false }
+    } else { assert false }
+    if node_style(h, "root/group") is .Some(gs) {
+        assert gs.focus_for == ui.Id.none()
+    } else { assert false }
+    if node_style(h, "root/group/edit") is .Some(ge) {
+        assert ge.focus_for == ui.Id.none()
+        assert ge.pad == ui.Insets.all(0.0)
+    } else { assert false }
+    if node_style(h, "root/num") is .Some(ns) {
+        assert ns.focus_for == ui.Id.none()
+    } else { assert false }
+    if node_style(h, "root/num/edit") is .Some(ne) {
+        assert ne.focus_for == ui.Id.none()
+        assert ne.text_align == .Some(.Center)
+        assert ne.pad == ui.Insets.all(0.0)
+    } else { assert false }
+    assert ((h.flags("root/num/decrement/action") ?? 0) & ui.DISABLED) != 0
+    assert ((h.flags("root/num/increment/action") ?? 0) & ui.DISABLED) == 0
+    if h.find("root/otp/slots/#0") is .Some(s0) { assert s0.w == 38.0 && s0.h == 40.0 } else { assert false }
+    if h.find("root/otp/slots/#2/caret") is .Some(c) { assert c.w == 2.0 && c.h == 16.0 } else { assert false }
+    if node_style(h, "root/otp/slots/#0") is .Some(o0) { assert o0.border_w == t.border_width } else { assert false }
+    if node_style(h, "root/otp/slots/#2") is .Some(o2) { assert o2.border_w == 2.0 } else { assert false }
+    if h.find("root/sw_sm/indicator/track") is .Some(r) { assert r.w == 32.0 && r.h == 20.0 } else { assert false }
+    if h.find("root/sw_md/indicator/track") is .Some(r) { assert r.w == 40.0 && r.h == 24.0 } else { assert false }
+    if h.find("root/sw_lg/indicator/track") is .Some(r) { assert r.w == 48.0 && r.h == 28.0 } else { assert false }
+    if h.find("root/sw_md/indicator/track/thumb") is .Some(r) { assert r.w == 22.0 && r.h == 16.0 } else { assert false }
+    if h.find("root/cb/indicator/track") is .Some(r) { assert r.w == 16.0 && r.h == 16.0 } else { assert false }
+    if node_style(h, "root/bar/track/fill") is .Some(fs) {
+        assert fs.bg == .Some(ink(t.default_foreground))
+    } else { assert false }
+}
+
+priv enum DateTestMsg { Seg { event: SegmentEvent }, Num { event: NumberEvent }, Noop }
+
+priv struct DateFieldTestApp {
+    time: hero.core.TimeFieldState = hero.core.TimeFieldState { value: hero.core.TimeValue { hour: 9, minute: 0 }, segment: .Hour }
+    twelve: bool = true
+    seconds: bool = false
+    num: NumberFieldState = NumberFieldState { value: 0.0, min: 0.0, max: 0.05, step: 0.01 }
+    theme: hero.theme.Theme
+    rtl: bool = false
+    preview: hero.core.Interaction = .Rest
+}
+
+impl ui.App<DateTestMsg> for DateFieldTestApp {
+    fn draw(s: DateFieldTestApp, mut v: ui.View<DateTestMsg>) {
+        let dir = ui.Style { direction: if s.rtl { .RightToLeft } else { .LeftToRight } }
+        v.col("root", ui.Box { gap: 8.0, style: v.style(dir) }) { mut v =>
+            time_field(mut v, "tf", s.time, TimeField { twelve_hour: s.twelve, seconds: s.seconds }, s.theme, Input {}) { move event => .Seg(move event) }
+            number_field(mut v, "num", "Qty", s.num, s.theme, Input { icon: .Some(.Hash), clearable: true }) { move event => .Num(move event) }
+            slider(mut v, "sl", "Level", 50.0, s.theme, Slider { preview: s.preview }) { _ => .Noop }
+            switch(mut v, "sw", "Toggle", false, s.theme, Choice { preview: s.preview }, .Noop)
+        }
+    }
+    fn on(mut s: DateFieldTestApp, msg: DateTestMsg, mut cmds: ui.Cmds<DateTestMsg>) {
+        match msg {
+            .Seg(e) => edit_time(mut s.time, e, mut cmds)
+            .Num(e) => s.num.apply(e)
+            .Noop => ()
+        }
+    }
+}
+
+test "time field default seconds=false, 12-hour auto-advance, number bounds/RTL/flush steppers, focus preview and reduced motion" {
+    let t = hero.theme.Theme.light()
+    // Default SegmentEvent.Type has seconds: false, staying on Minute without focusing missing #2.
+    let tf24 = hero.core.TimeFieldState { value: hero.core.TimeValue { hour: 9, minute: 0 }, segment: .Minute }
+    let cmds = ui.Cmds.new<DateTestMsg>()
+    edit_time(mut tf24, SegmentEvent.Type { index: 1, value: "45", root: hero.scene.id("root/tf") }, mut cmds)
+    assert tf24.segment == .Minute
+    assert tf24.value.minute.to_u64() == 45
+
+    // 12-hour without seconds: "9","3","0","p" -> 21:30 on Meridiem.
+    let h = hero.scene.Harness.open<DateFieldTestApp, DateTestMsg>(DateFieldTestApp { theme: t.clone() }, 360.0, 320.0, false)
+    h.redraw()
+    h.input(.Focus(hero.scene.id("root/tf/#0/value")))
+    for ch in ["9", "3", "0", "p"] {
+        h.input(.Commit { text: ch.clone() })
+        let _ = h.frame(8333333)
+    }
+    assert h.model.time.value.hour.to_u64() == 21
+    assert h.model.time.value.minute.to_u64() == 30
+    assert h.model.time.segment == .Meridiem
+    assert h.scene.focused() == hero.scene.id("root/tf/#3/value")
+
+    // 12-hour with seconds: "9","3","0","1","5","p" -> 21:30:15.
+    h.model.seconds = true
+    h.model.time = hero.core.TimeFieldState { value: hero.core.TimeValue { hour: 9, minute: 0 }, segment: .Hour }
+    h.redraw()
+    h.input(.Focus(hero.scene.id("root/tf/#0/value")))
+    for ch in ["9", "3", "0", "1", "5", "p"] {
+        h.input(.Commit { text: ch.clone() })
+        let _ = h.frame(8333333)
+    }
+    assert h.model.time.value.hour.to_u64() == 21
+    assert h.model.time.value.minute.to_u64() == 30
+    assert h.model.time.value.second.to_u64() == 15
+    assert h.model.time.segment == .Meridiem
+
+    // Flush steppers even with icon + clearable.
+    let .Some(num_r) = h.find("root/num") else { assert false
+        return }
+    let .Some(dec_r) = h.find("root/num/decrement") else { assert false
+        return }
+    let .Some(inc_r) = h.find("root/num/increment") else { assert false
+        return }
+    assert (dec_r.x - num_r.x).abs() < 0.01
+    assert ((inc_r.x + inc_r.w) - (num_r.x + num_r.w)).abs() < 0.01
+
+    // Fractional max step disables increment on 5th step.
+    for _ in 0..5 { h.model.num.apply(.Step(1)) }
+    h.redraw()
+    assert ((h.flags("root/num/increment/action") ?? 0) & ui.DISABLED) != 0
+
+    // Tiny range 0..1e-9 step 1e-10 keeps both steppers enabled.
+    h.model.num = NumberFieldState { value: 0.0000000005, min: 0.0, max: 0.000000001, step: 0.0000000001 }
+    h.redraw()
+    assert ((h.flags("root/num/decrement/action") ?? 0) & ui.DISABLED) == 0
+    assert ((h.flags("root/num/increment/action") ?? 0) & ui.DISABLED) == 0
+
+    // RTL stepper CornerRadii flip.
+    h.model.rtl = true
+    h.redraw()
+    let r = t.field_radius
+    if h.scene.slab.shown.find(hero.scene.id("root/num/decrement/action")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].radii == .Some(ui.CornerRadii { tr: r, br: r })
+    } else { assert false }
+    if h.scene.slab.shown.find(hero.scene.id("root/num/increment/action")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].radii == .Some(ui.CornerRadii { tl: r, bl: r })
+    } else { assert false }
+    if h.scene.slab.shown.find(hero.scene.id("root/num/edit")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].text_align == .Some(.Center)
+        assert h.scene.slab.shown.style[i].pad == ui.Insets.all(0.0)
+    } else { assert false }
+
+    // input_style disables focus ring when disabled and preserves focus border on hover.
+    let dis_f = input_style(t, Input { preview: .Focus, disabled: true })
+    assert dis_f.border_w == t.border_width
+    let en_f = input_style(t, Input { preview: .Focus })
+    assert en_f.hover_border == .Some(ink(t.focus))
+
+    // Slider & Switch honor reduced motion on hover/press.
+    h.scene.prefer(.Reduced)
+    h.model.preview = .Hover
+    h.redraw()
+    let _ = h.settle(120)
+    if h.scene.slab.shown.find(hero.scene.id("root/sl/slider/handle/thumb")) is .Some(i) {
+        assert h.scene.slab.shown.style[i].scale == 1.0
+    } else { assert false }
+    if h.find("root/sw/indicator/track/thumb") is .Some(thumb) {
+        assert thumb.w == 22.0
+    } else { assert false }
+}
+
+@derive(Copy)
+priv enum GroupDisplayMsg {
+    ToggleSwitch { index: u64 }
+    EmptyAction
+    DismissDrawer
+}
+
+priv struct GroupDisplayApp {
+    theme: hero.theme.Theme
+    items: Vec<Item>
+    selected: hero.core.SelectedKeys
+    orientation: hero.core.Orientation = .Vertical
+    group_disabled: bool = false
+    show_error: bool = false
+    rtl: bool = false
+    empty_rich: bool = false
+    empty_acted: bool = false
+    drawer_side: Option<DrawerSide> = .None
+    drawer_dismissed: bool = false
+    disabled_progress: bool = true
+    radio_press: hero.core.Interaction = .Rest
+    switch_disabled: bool = false
+    switch_on: bool = false
+}
+
+impl ui.App<GroupDisplayMsg> for GroupDisplayApp {
+    fn draw(s: GroupDisplayApp, mut v: ui.View<GroupDisplayMsg>) {
+        let dir = ui.Style { direction: if s.rtl { .RightToLeft } else { .LeftToRight } }
+        v.stack("stage", ui.Box { h: .Fill }) { mut v =>
+            v.col("root", ui.Box { gap: 12.0, style: v.style(dir) }) { mut v =>
+                input_otp(mut v, "otp6", "1234", 6, s.theme, Input { preview: .Focus }) { move _ => .EmptyAction }
+                input_otp(mut v, "otp6_dis", "12", 6, s.theme, Input { disabled: true }) { move _ => .EmptyAction }
+                input_otp_grouped(mut v, "otp4", "12", 4, 2, s.theme, Input {}) { move _ => .EmptyAction }
+                input_otp_grouped(mut v, "otp6_flat", "123456", 6, 0, s.theme, Input {}) { move _ => .EmptyAction }
+                switch_group(mut v, "swg", s.items.view_of(), s.selected, s.theme, SwitchGroup {
+                    label: "Notifications"
+                    description: "Choose alerts"
+                    error: if s.show_error { "Select at least one" } else { "" }
+                    orientation: s.orientation
+                    choice: Choice { disabled: s.group_disabled }
+                }) { index => .ToggleSwitch(index) }
+                empty_state(mut v, "empty_default", s.theme, EmptyState {}) { mut _v => () }
+                empty_state(mut v, "empty_rich", s.theme, EmptyState {
+                    title: if s.empty_rich { "No messages" } else { "" }
+                    description: if s.empty_rich { "Nothing matched your search." } else { "" }
+                    icon: if s.empty_rich { .Some(.Inbox) } else { .None }
+                    surface: if s.empty_rich { .Secondary } else { .Transparent }
+                }) { mut v =>
+                    button(mut v, "cta", "Reset filters", s.theme, Button { size: .Sm }, .EmptyAction)
+                }
+                progress_bar(mut v, "pb_dis", "Upload", .Some(0.4), s.theme, Progress { disabled: s.disabled_progress })
+                meter(mut v, "meter_dis", "Storage", 0.7, s.theme, Progress { disabled: s.disabled_progress })
+                progress_circle(mut v, "pc_dis", "Sync", 0.5, s.theme, ProgressCircle { disabled: s.disabled_progress })
+                switch(mut v, "sw_state", "Disabled", s.switch_on, s.theme, Choice { disabled: s.switch_disabled }, .EmptyAction)
+                checkbox(mut v, "cb_r", "Rounded", false, s.theme, Choice {}, .EmptyAction)
+                radio_group(mut v, "rg_press", [Item { key: "a", label: "Alpha" }], 0, s.theme, Choice { preview: s.radio_press }) { _ => .EmptyAction }
+                number_field(mut v, "num_md", "Width", NumberFieldState { value: 1024.0 }, s.theme, Input {}) { move _ => .EmptyAction }
+                number_field(mut v, "num_sm", "Small", NumberFieldState { value: 8.0 }, s.theme, Input { size: .Sm }) { move _ => .EmptyAction }
+            }
+            if s.drawer_side is .Some(side) {
+                drawer(mut v, "drw", "Filters", side, s.theme, Panel {}, .DismissDrawer) { mut v =>
+                    text(mut v, "body", "Drawer body", s.theme, Text {})
+                }
+            }
+        }
+    }
+
+    fn on(mut s: GroupDisplayApp, msg: GroupDisplayMsg, mut _cmds: ui.Cmds<GroupDisplayMsg>) {
+        match msg {
+            .ToggleSwitch(index) => {
+                if index < s.items.len() && !s.group_disabled && !s.items[index].disabled {
+                    let _ = s.selected.activate(s.items[index].key, .Multiple, .Toggle, false)
+                }
+            }
+            .EmptyAction => s.empty_acted = true
+            .DismissDrawer => {
+                s.drawer_side = .None
+                s.drawer_dismissed = true
+            }
+        }
+    }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn redraw_group_display(mut h: hero.scene.Harness<GroupDisplayApp, GroupDisplayMsg>) { h.redraw() }
+
+priv fn group_display_style(h: hero.scene.Harness<GroupDisplayApp, GroupDisplayMsg>, path: str) -> Option<ui.Style> {
+    if h.scene.slab.shown.find(hero.scene.id(path)) is .Some(i) {
+        return .Some(h.scene.slab.shown.style[i])
+    }
+    .None
+}
+
+test "input_otp separators, RTL order, focus/hover ring, number stepper width, disabled progress and switch/checkbox/radio polish" {
+    let t = hero.theme.Theme.light()
+    let items: Vec<Item> = [
+        Item { key: "email", label: "Email", detail: "Send digests" }
+        Item { key: "sms", label: "SMS", disabled: true }
+        Item { key: "push", label: "Push" }
+    ]
+    let model = GroupDisplayApp { theme: t.clone(), items: move items, selected: hero.core.SelectedKeys.new() }
+    let h = hero.scene.Harness.open<GroupDisplayApp, GroupDisplayMsg>(move model, 480.0, 960.0, true)
+    h.redraw()
+
+    // 6-digit OTP defaults to 000 - 000 with 6x2 separator at 282pt total width.
+    if h.find("stage/root/otp6") is .Some(r) { assert (r.w - 282.0).abs() < 0.01 && r.h == 40.0 } else { assert false }
+    if h.find("stage/root/otp6/slots/#6") is .Some(sep) { assert sep.w == 6.0 && sep.h == 2.0 } else { assert false }
+    if group_display_style(h, "stage/root/otp6/slots/#6") is .Some(ss) {
+        assert ss.bg == .Some(ink(t.separator))
+        assert ss.opacity == 1.0
+    } else { assert false }
+    if group_display_style(h, "stage/root/otp6_dis/slots/#6") is .Some(ds) {
+        assert ds.opacity == t.disabled_opacity
+    } else { assert false }
+    if h.find("stage/root/otp4") is .Some(r) { assert (r.w - 190.0).abs() < 0.01 } else { assert false }
+    if h.find("stage/root/otp4/slots/#4") is .Some(sep) { assert sep.w == 6.0 && sep.h == 2.0 } else { assert false }
+    if h.find("stage/root/otp6_flat") is .Some(r) { assert (r.w - 268.0).abs() < 0.01 } else { assert false }
+    assert h.find("stage/root/otp6_flat/slots/#6").is_none()
+
+    // Focused input keeps resting background on hover (input.css parity).
+    let focused_st = input_style(t, Input { preview: .Focus })
+    assert focused_st.hover_bg == .Some(ink(t.field))
+    assert focused_st.border == .Some(ink(t.focus))
+
+    // Number field uses 40pt steppers at Md (36pt at Sm) while keeping centered edit text.
+    if h.find("stage/root/num_md/decrement") is .Some(d) { assert d.w == 40.0 } else { assert false }
+    if h.find("stage/root/num_md/increment") is .Some(d) { assert d.w == 40.0 } else { assert false }
+    if h.find("stage/root/num_sm/decrement") is .Some(d) { assert d.w == 36.0 } else { assert false }
+    if group_display_style(h, "stage/root/num_md/edit") is .Some(ne) {
+        assert ne.text_align == .Some(.Center)
+        assert ne.pad == ui.Insets.all(0.0)
+    } else { assert false }
+
+    // Disabled progress_bar, meter, progress_circle apply disabled opacity and flag.
+    for path in ["stage/root/pb_dis", "stage/root/meter_dis", "stage/root/pc_dis"] {
+        assert ((h.flags(path) ?? 0) & ui.DISABLED) != 0
+        if group_display_style(h, path) is .Some(ps) {
+            assert ps.opacity == t.disabled_opacity
+        } else { assert false }
+    }
+
+    // Checkbox uses rounded-md (radius * 0.75).
+    if group_display_style(h, "stage/root/cb_r/indicator/track") is .Some(cs) {
+        assert (cs.radius - t.radius * 0.75).abs() < 0.01
+    } else { assert false }
+
+    // Disabled switch thumb tints to HeroUI 3.2.9 values (unchecked & checked).
+    h.model.switch_disabled = true
+    h.model.switch_on = false
+    h.redraw()
+    if group_display_style(h, "stage/root/sw_state/indicator/track/thumb") is .Some(ts) {
+        assert ts.bg == .Some(ink(hero.core.soft_mix(t.default_foreground, 0.20)))
+    } else { assert false }
+    h.model.switch_on = true
+    h.redraw()
+    if group_display_style(h, "stage/root/sw_state/indicator/track/thumb") is .Some(ts) {
+        assert ts.bg == .Some(ink(hero.core.soft_mix(t.role(.Accent).foreground, 0.40)))
+    } else { assert false }
+
+    // Radio pressed scales track to 0.95 and grows dot to 0.5 * h (8pt).
+    h.model.radio_press = .Pressed
+    h.redraw()
+    if group_display_style(h, "stage/root/rg_press/#0/control/indicator/track") is .Some(rs) {
+        assert (rs.scale - 0.95).abs() < 0.01
+    } else { assert false }
+    if h.find("stage/root/rg_press/#0/control/indicator/track/dot") is .Some(dot) {
+        assert (dot.w - 8.0).abs() < 0.01
+    } else { assert false }
+
+    // RTL preserves left-to-right OTP slot ordering (slot 0 left of slot 5).
+    h.model.rtl = true
+    h.redraw()
+    let .Some(s0) = h.find("stage/root/otp6/slots/#0") else { assert false
+        return }
+    let .Some(s5) = h.find("stage/root/otp6/slots/#5") else { assert false
+        return }
+    assert s0.x < s5.x
+}
+
+test "switch_group, empty_state and drawer top/bottom handle spacing" {
+    let t = hero.theme.Theme.light()
+    let items: Vec<Item> = [
+        Item { key: "email", label: "Email", detail: "Send digests" }
+        Item { key: "sms", label: "SMS", disabled: true }
+        Item { key: "push", label: "Push" }
+    ]
+    let model = GroupDisplayApp {
+        theme: t.clone()
+        items: move items
+        selected: hero.core.SelectedKeys.new()
+        empty_rich: true
+    }
+    let h = hero.scene.Harness.open<GroupDisplayApp, GroupDisplayMsg>(move model, 480.0, 960.0, true)
+    h.redraw()
+
+    // SwitchGroup header, description, vertical items, detail indent, and Space toggling.
+    assert h.find("stage/root/swg/header/label").is_some()
+    assert h.find("stage/root/swg/header/description").is_some()
+    let .Some(sw0) = h.find("stage/root/swg/items/#0") else { assert false
+        return }
+    let .Some(sw2) = h.find("stage/root/swg/items/#2") else { assert false
+        return }
+    assert sw2.y > sw0.y
+    assert ((h.flags("stage/root/swg/items/#1/control/action") ?? 0) & ui.DISABLED) != 0
+    h.input(.Focus(hero.scene.id("stage/root/swg/items/#0/control/action")))
+    h.key(.Space)
+    assert h.model.selected.contains("email")
+    h.redraw()
+    assert h.click("stage/root/swg/items/#1/control/action")
+    assert !h.model.selected.contains("sms")
+
+    // Horizontal orientation places items side-by-side; error marks group & children invalid.
+    h.model.orientation = .Horizontal
+    h.model.show_error = true
+    h.redraw()
+    let .Some(h0) = h.find("stage/root/swg/items/#0") else { assert false
+        return }
+    let .Some(h2) = h.find("stage/root/swg/items/#2") else { assert false
+        return }
+    assert h2.x > h0.x
+    assert h.find("stage/root/swg/error").is_some()
+    assert ((h.flags("stage/root/swg") ?? 0) & INVALID) != 0
+    assert ((h.flags("stage/root/swg/items/#0/control/action") ?? 0) & INVALID) != 0
+
+    // RTL reverses horizontal switch_group items; group_disabled blocks toggling enabled item.
+    h.model.rtl = true
+    h.model.group_disabled = true
+    h.redraw()
+    let .Some(rh0) = h.find("stage/root/swg/items/#0") else { assert false
+        return }
+    let .Some(rh2) = h.find("stage/root/swg/items/#2") else { assert false
+        return }
+    assert rh0.x > rh2.x
+    assert h.click("stage/root/swg/items/#2/control/action")
+    assert !h.model.selected.contains("push")
+    h.model.rtl = false
+    h.model.group_disabled = false
+    h.redraw()
+
+    // EmptyState fallback copy and rich boxed variant with working action button.
+    assert h.find("stage/root/empty_default/message").is_some()
+    assert h.speak("stage/root/empty_default").contains("No results found")
+    assert h.find("stage/root/empty_rich/visual/icon").is_some()
+    assert h.find("stage/root/empty_rich/title").is_some()
+    assert h.find("stage/root/empty_rich/description").is_some()
+    if group_display_style(h, "stage/root/empty_rich") is .Some(es) {
+        assert es.bg == .Some(ink(t.surface_secondary))
+        assert es.pad == ui.Insets.all(24.0)
+    } else { assert false }
+    assert h.click("stage/root/empty_rich/actions/cta/action")
+    assert h.model.empty_acted
+
+    // Warm redraw stays zero-alloc.
+    h.redraw()
+    h.redraw()
+    let before = std.perf.heap_allocs()
+    redraw_group_display(mut h)
+    assert std.perf.heap_allocs() == before
+
+    // Drawer Top uses 8pt bottom padding (pb-2) around grabber; Bottom keeps 24pt and close path.
+    h.model.drawer_side = .Some(.Top)
+    h.redraw()
+    if group_display_style(h, "stage/drw/place/panel") is .Some(tp) {
+        assert tp.pad.bottom == 8.0
+        assert tp.pad.top == 24.0
+    } else { assert false }
+    if h.find("stage/drw/place/panel/grabber/pill") is .Some(g) {
+        assert g.w == 36.0 && g.h == 4.0
+    } else { assert false }
+    h.model.drawer_side = .Some(.Bottom)
+    h.redraw()
+    assert h.settle(240)
+    if group_display_style(h, "stage/drw/place/panel") is .Some(bp) {
+        assert bp.pad.bottom == 24.0
+    } else { assert false }
+    assert h.click("stage/drw/place/panel/title/close/action")
+    assert h.model.drawer_dismissed
+}

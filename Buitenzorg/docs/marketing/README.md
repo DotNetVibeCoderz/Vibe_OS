@@ -70,7 +70,7 @@ boot; in 33 and 34 the mouse pointer was painted out). Ready-to-paste posts:
 | ![](en/35-sound-devices.png) `35-sound-devices.png` | **Sound, where you want it.** / *Suara, ke mana Anda mau.* | Pengaturan > Suara and the shell's `audio`, while Musik plays. The meters are live. Checked in QEMU with HD Audio and USB audio; the laptop test is still to be done |
 | ![](en/36-more-dotnet.png) `36-more-dotnet.png` | **More .NET inside.** / *Lebih banyak .NET di dalam.* | `panen.cs` (DataTable, LINQ to XML, `dynamic`, System.Text.Json) compiled and run on the device. The picture shows part of the source and its real output |
 
-## 37-40: Blood native, production apps, bootable installer & 8-game NES arcade (2026-12-27)
+## 37-44: Blood native, BloodHeroUI, production apps, console, ecosystem & installer (2026-12-27)
 
 Same painted botanical + real-screenshot style, in [`en/`](en) and [`id/`](id), with ready-to-paste posts appended to [`en/POSTS.md`](en/POSTS.md) and [`id/POSTING.md`](id/POSTING.md).
 
@@ -83,6 +83,7 @@ Same painted botanical + real-screenshot style, in [`en/`](en) and [`id/`](id), 
 | ![](en/41-modern-console.png) `41-modern-console.png` | **A terminal built for today.** / *Konsol modern, penuh warna.* | Real QEMU screenshots (`terminal-konsol.png`, `terminal-spectre.png`) of the multi-tab Konsol & kernel terminal engine ([terminal.md](../terminal.md)): 24-bit color, Sixel graphics, Twemoji color emoji, 16 color schemes + Windows Terminal JSON import, and Spectre.Console / PrettyConsole / RazorConsole running unchanged |
 | ![](en/42-third-party-ecosystem.png) `42-third-party-ecosystem.png` | **Open for third-party apps.** / *Ekosistem app pihak ketiga.* | Official third-party & community app repo [`Buitenzorg-Apps`](https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps): real QEMU screenshots of **Adwam v1.44** (34/34 checks, offline prayer times, Qibla compass, 75k OSM mosques, 406 RTL duas) alongside the cross-platform **Buitenzorg App Browser** (Win/Mac/Linux) |
 | ![](en/43-polyglot-packages.png) `43-polyglot-packages.png` | **One package. Every language.** / *Satu paket. Semua bahasa.* | Real QEMU screenshot of **Pemasang** (`pemasang-pkg.png`) installing a `.bzpkg` archive ([packages.md](../packages.md)): one Ed25519-signed universal installer format supporting **C#, Blood, Rust, Zig, C, JS, TS, Python, and Web** across x86-64, ARM64, and RISC-V via `bz pack`, Studio (`F8`), VS Code, or Magic App Generator |
+| ![](en/44-blood-heroui.png) `44-blood-heroui.png` | **BloodHeroUI, native & crisp.** / *BloodHeroUI, native & tajam.* | Real QEMU WHPX screenshots (`blood-heroui.png`, `blood-heroui-light.png`) of [Porabuild/BloodHeroUI](https://github.com/Porabuild/BloodHeroUI) (Apache-2.0) ported to Blood v0.0.24 over Buitenzorg's native `blood_ui_*` software SDF + Bézier + kernel `FONT_OP` host in `libbz.a` ([blood.md](../blood.md)): 74 typed UI controls, 245 vector Lucide icons, 7 OKLCH Dark/Light themes, `bz new hero-blood`, and `run heroui` (`MILESTONE: BLOODHEROUI OK`) |
 
 Suggested one-liners:
 
