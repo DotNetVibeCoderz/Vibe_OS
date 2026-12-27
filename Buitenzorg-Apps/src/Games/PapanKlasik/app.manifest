@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.papanklasik",
+  "name": "PapanKlasik",
+  "version": "1.0.0",
+  "description": "Koleksi permainan papan strategi Reversi (Othello 8x8) & Empat Beruntun (Connect Four 6x7) dengan AI & papan Skia / Classic Reversi & Connect Four board games with AI & Skia rendering",
+  "category": "GAME",
+  "entry": "PapanKlasik.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

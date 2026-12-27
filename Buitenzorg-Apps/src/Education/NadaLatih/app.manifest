@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.nadalatih",
+  "name": "NadaLatih",
+  "version": "1.0.0",
+  "description": "Studio teori musik, piano interaktif 2 oktaf, tangga nada (termasuk Pelog Nusantara), latih pendengaran & ekspor WAV / Music theory, interactive piano, scales/chords, ear trainer & WAV studio",
+  "category": "EDUCATION",
+  "entry": "NadaLatih.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

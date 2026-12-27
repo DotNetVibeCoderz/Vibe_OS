@@ -22,15 +22,18 @@ Buitenzorg-Apps/
 │   ├── Communication/Surat/               # Klien Email Eksekutif 3-Panel, .MBX & RFC 5322 .EML (Original · ID/EN)
 │   ├── Developer/ApiLab/                  # Klien REST API, Inspektor JSON Berwarna & cURL (Original · ID/EN)
 │   ├── Developer/DevKit/                  # 6-in-1 Base64, SHA-256/CRC32, JWT, Regex, UUID & Epoch (Original · ID/EN)
+│   ├── Education/AtlasDunia/              # Atlas Kartografi Skia, Busur Geodesik Haversine & Kuis (Original · ID/EN)
 │   ├── Education/GrafikaMath/             # Kalkulator Grafik 2D & Studio Kalkulus Skia (Original · ID/EN)
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
 │   ├── Education/KamusNusantara/          # Kamus Offline KBBI & EN↔ID + Fuzzy Levenshtein (Original · ID/EN)
 │   ├── Education/KetikCepat/              # Pelatih Mengetik 10 Jari, Peta QWERTY & WPM (Original · ID/EN)
+│   ├── Education/NadaLatih/               # Teori Musik, Piano 2 Oktaf, Pelog Nusantara & Ekspor WAV (Original · ID/EN)
 │   ├── Education/PetaPikir/               # Studio Mind Map Kurva Bezier Skia & Outline MD (Original · ID/EN)
 │   ├── Education/TutorBelajar/            # Pendamping Belajar Sokratik & Kuis Adaptif STEM (Original · ID/EN)
 │   ├── Education/UnsurKimia/              # Tabel Periodik 50 Unsur, Model Bohr Skia & Massa Molar (Original · ID/EN)
 │   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
+│   ├── Games/PapanKlasik/                 # Reversi 8×8 & Empat Beruntun 6×7 AI Alpha-Beta Skia (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
 │   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
 │   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
@@ -45,20 +48,24 @@ Buitenzorg-Apps/
 │   ├── Productivity/Kontak/               # Buku Alamat 3-Panel, Grup & Ekspor vCard 3.0 (Original · ID/EN)
 │   ├── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
 │   ├── Security/KunciBrankas/             # Brankas Sandi PBKDF2/HMAC & 2FA TOTP RFC 6238 (Original · ID/EN)
+│   ├── Utilities/KlipLayar/               # Studio Anotasi Vektor Skia, Sensor Privasi & PNG (Original · ID/EN)
 │   └── Utilities/Konversi/                # Konverter Satuan Ilmiah SI/IEC, Suhu & Kurs FX (Original · ID/EN)
 ├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256 + README)
 │   ├── Communication/Surat/surat.bzpkg
 │   ├── Developer/ApiLab/apilab.bzpkg
 │   ├── Developer/DevKit/devkit.bzpkg
+│   ├── Education/AtlasDunia/atlasdunia.bzpkg
 │   ├── Education/GrafikaMath/grafikamath.bzpkg
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
 │   ├── Education/KamusNusantara/kamusnusantara.bzpkg
 │   ├── Education/KetikCepat/ketikcepat.bzpkg
+│   ├── Education/NadaLatih/nadalatih.bzpkg
 │   ├── Education/PetaPikir/petapikir.bzpkg
 │   ├── Education/TutorBelajar/tutorbelajar.bzpkg
 │   ├── Education/UnsurKimia/unsurkimia.bzpkg
 │   ├── Finance/KasHarian/kasharian.bzpkg
 │   ├── Games/Catur/catur.bzpkg
+│   ├── Games/PapanKlasik/papanklasik.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
 │   ├── Games/TebakKata/tebakkata.bzpkg
 │   ├── Graphics/PikselKarya/pikselkarya.bzpkg
@@ -73,6 +80,7 @@ Buitenzorg-Apps/
 │   ├── Productivity/Kontak/kontak.bzpkg
 │   ├── Productivity/Tuntas/tuntas.bzpkg
 │   ├── Security/KunciBrankas/kuncibrankas.bzpkg
+│   ├── Utilities/KlipLayar/kliplayar.bzpkg
 │   └── Utilities/Konversi/konversi.bzpkg
 └── tools/                                 # Aplikasi pendukung lintas OS
     └── app-browser/                       # Buitenzorg App Browser (.NET 10 + Avalonia UI — Win/Mac/Linux)
@@ -111,6 +119,10 @@ Buitenzorg-Apps/
 | 25 | **DevKit** | `Developer` (`DEVELOPER`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `121 KiB` (4 berkas) | ✅ **18/18 OK** (`MILESTONE: DEVKIT OK` di QEMU) | Pisau Swiss Army developer **6-in-1** luring dwibahasa **ID/EN**: Base64/Hex, **FIPS 180-4 SHA-256 & IEEE CRC32**, **Dekoder JWT**, **Lab Regex .NET**, **RFC 4122 UUID v4**, serta **Unix Epoch (UTC/WIB) & Konverter Warna HEX/RGB/HSL**. | [Source & README](src/Developer/DevKit/README.md) · [Docs](src/Developer/DevKit/docs/architecture.md) · [Package](packages/Developer/DevKit/README.md) · [Marketing ID](src/Developer/DevKit/docs/marketing/id/marketing-copy.md) · [EN](src/Developer/DevKit/docs/marketing/en/marketing-copy.md) |
 | 26 | **Konversi** | `Utilities` (`UTILITY`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `132 KiB` (4 berkas) | ✅ **18/18 OK** (`MILESTONE: KONVERSI OK` di QEMU) | Konverter satuan ilmiah **SI & IEC 80000** + kurs FX luring dwibahasa **ID/EN**: 6 kategori (Panjang, Massa, Suhu `°C/°F/K/°Ré`, Data `GB`/`GiB`, Kecepatan, Kurs FX), **Matriks Konversi Serentak**, riwayat & ekspor **`.CSV`**. | [Source & README](src/Utilities/Konversi/README.md) · [Docs](src/Utilities/Konversi/docs/architecture.md) · [Package](packages/Utilities/Konversi/README.md) · [Marketing ID](src/Utilities/Konversi/docs/marketing/id/marketing-copy.md) · [EN](src/Utilities/Konversi/docs/marketing/en/marketing-copy.md) |
 | 27 | **UnsurKimia** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `167 KiB` (4 berkas) | ✅ **14/14 OK** (`MILESTONE: UNSURKIMIA OK` di QEMU) | Laboratorium kimia interaktif luring dwibahasa **ID/EN**: **Tabel Periodik 50 Unsur IUPAC**, **Model Atom Bohr Skia** (kulit K–Q + elektron valensi), **Kalkulator Massa Molar** rumus bersarang (`C6H12O6`, `Ca(OH)2`, `Fe2(SO4)3`) & ekspor **`.CSV`**. | [Source & README](src/Education/UnsurKimia/README.md) · [Docs](src/Education/UnsurKimia/docs/architecture.md) · [Package](packages/Education/UnsurKimia/README.md) · [Marketing ID](src/Education/UnsurKimia/docs/marketing/id/marketing-copy.md) · [EN](src/Education/UnsurKimia/docs/marketing/en/marketing-copy.md) |
+| 28 | **KlipLayar** | `Utilities` (`UTILITY`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `114 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: KLIPLAYAR OK` di QEMU) | Studio tangkapan layar & anotasi vektor **Skia** luring dwibahasa **ID/EN**: 6 alat (*Panah*, *Kotak*, *Elips*, *Stabilo*, **Sensor Mosaik Privasi**, **Lencana Langkah**), 5 warna, 3 kanvas, `.KLP` & ekspor **`.PNG`**. | [Source & README](src/Utilities/KlipLayar/README.md) · [Docs](src/Utilities/KlipLayar/docs/architecture.md) · [Package](packages/Utilities/KlipLayar/README.md) · [Marketing ID](src/Utilities/KlipLayar/docs/marketing/id/marketing-copy.md) · [EN](src/Utilities/KlipLayar/docs/marketing/en/marketing-copy.md) |
+| 29 | **AtlasDunia** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `156 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: ATLASDUNIA OK` di QEMU) | Atlas kartografi dunia & **Nusantara** luring dwibahasa **ID/EN**: peta vektor Skia 28 negara, **busur jarak geodesik Haversine (SLERP)**, arah azimuth, estimasi terbang, **Kuis Ibu Kota** & ekspor **`.CSV`**. | [Source & README](src/Education/AtlasDunia/README.md) · [Docs](src/Education/AtlasDunia/docs/architecture.md) · [Package](packages/Education/AtlasDunia/README.md) · [Marketing ID](src/Education/AtlasDunia/docs/marketing/id/marketing-copy.md) · [EN](src/Education/AtlasDunia/docs/marketing/en/marketing-copy.md) |
+| 30 | **NadaLatih** | `Education` (`EDUCATION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `116 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: NADALATIH OK` di QEMU) | Studio teori musik & **Piano Interaktif 2 Oktaf** (`C4–B5`) dwibahasa **ID/EN**: 6 akor, 6 tangga nada termasuk **Pelog Nusantara**, **gelombang harmonik Skia (`A4 = 440 Hz`)**, Kuis Interval & sintesis **PCM `.WAV`**. | [Source & README](src/Education/NadaLatih/README.md) · [Docs](src/Education/NadaLatih/docs/architecture.md) · [Package](packages/Education/NadaLatih/README.md) · [Marketing ID](src/Education/NadaLatih/docs/marketing/id/marketing-copy.md) · [EN](src/Education/NadaLatih/docs/marketing/en/marketing-copy.md) |
+| 31 | **PapanKlasik** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `139 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: PAPANKLASIK OK` di QEMU) | Studio permainan papan strategi luring dwibahasa **ID/EN**: **Reversi 8×8** (AI Heuristik Sudut) & **Empat Beruntun 6×7** (AI Alpha-Beta 4-Ply), papan & keping 3D **Skia**, mode AI / 2 Pemain & catatan skor `.PPK`. | [Source & README](src/Games/PapanKlasik/README.md) · [Docs](src/Games/PapanKlasik/docs/architecture.md) · [Package](packages/Games/PapanKlasik/README.md) · [Marketing ID](src/Games/PapanKlasik/docs/marketing/id/marketing-copy.md) · [EN](src/Games/PapanKlasik/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -411,6 +423,46 @@ Buitenzorg-Apps/
 | Tabel Periodik & Model Bohr Emas `Au` (Gelap · ID) | Kalkulator Massa Molar `C6H12O6` (Gelap · ID) |
 |---|---|
 | ![UnsurKimia Periodic Dark](src/Education/UnsurKimia/docs/screenshot/01-periodic-dark.png) | ![UnsurKimia Molar Dark](src/Education/UnsurKimia/docs/screenshot/02-molar-dark.png) |
+
+---
+
+### 28. KlipLayar (`v1.0.0`) — Kategori: `Utilities`
+
+- **Source Code**: [`src/Utilities/KlipLayar`](src/Utilities/KlipLayar/README.md) · **Installer**: [`kliplayar.bzpkg`](packages/Utilities/KlipLayar/kliplayar.bzpkg) (`114 KiB`, universal) · **QEMU**: ✅ **10/10 OK** (`MILESTONE: KLIPLAYAR OK`).
+
+| Anotasi Terminal & Sensor Privasi (Gelap · ID) | Audit UI Dasbor Skia (Gelap · ID) |
+|---|---|
+| ![KlipLayar Terminal Dark](src/Utilities/KlipLayar/docs/screenshot/01-terminal-markup-dark.png) | ![KlipLayar Audit Dark](src/Utilities/KlipLayar/docs/screenshot/02-audit-markup-dark.png) |
+
+---
+
+### 29. AtlasDunia (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/AtlasDunia`](src/Education/AtlasDunia/README.md) · **Installer**: [`atlasdunia.bzpkg`](packages/Education/AtlasDunia/atlasdunia.bzpkg) (`156 KiB`, universal) · **QEMU**: ✅ **10/10 OK** (`MILESTONE: ATLASDUNIA OK`).
+
+| Peta Kartografi & Busur Geodesik Jakarta → Tokyo (Gelap · ID) | Kuis Ibu Kota Dunia (Gelap · ID) |
+|---|---|
+| ![AtlasDunia Map Dark](src/Education/AtlasDunia/docs/screenshot/01-world-arc-dark.png) | ![AtlasDunia Quiz Dark](src/Education/AtlasDunia/docs/screenshot/02-quiz-dark.png) |
+
+---
+
+### 30. NadaLatih (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/NadaLatih`](src/Education/NadaLatih/README.md) · **Installer**: [`nadalatih.bzpkg`](packages/Education/NadaLatih/nadalatih.bzpkg) (`116 KiB`, universal) · **QEMU**: ✅ **10/10 OK** (`MILESTONE: NADALATIH OK`).
+
+| Piano 2 Oktaf, C Mayor 7 & Pelog Nusantara (Gelap · ID) | Kuis Interval & Gelombang Harmonik (Gelap · ID) |
+|---|---|
+| ![NadaLatih Piano Dark](src/Education/NadaLatih/docs/screenshot/01-piano-pelog-dark.png) | ![NadaLatih Ear Quiz Dark](src/Education/NadaLatih/docs/screenshot/02-ear-quiz-dark.png) |
+
+---
+
+### 31. PapanKlasik (`v1.0.0`) — Kategori: `Games`
+
+- **Source Code**: [`src/Games/PapanKlasik`](src/Games/PapanKlasik/README.md) · **Installer**: [`papanklasik.bzpkg`](packages/Games/PapanKlasik/papanklasik.bzpkg) (`139 KiB`, universal) · **QEMU**: ✅ **10/10 OK** (`MILESTONE: PAPANKLASIK OK`).
+
+| Reversi 8×8 Papan Jati & Zamrud (Gelap · ID) | Empat Beruntun 6×7 AI Alpha-Beta (Gelap · ID) |
+|---|---|
+| ![PapanKlasik Reversi Dark](src/Games/PapanKlasik/docs/screenshot/01-reversi-dark.png) | ![PapanKlasik Connect4 Dark](src/Games/PapanKlasik/docs/screenshot/02-connect4-dark.png) |
 
 ---
 

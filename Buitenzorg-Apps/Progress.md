@@ -15,18 +15,18 @@
 | **Wave 0 — Fondasi, Adwam & App Browser** | 3 | 3 | 0 | **100%** | ✅ Selesai |
 | **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 10 | 0 | **90.9%** | 🟡 Hampir Selesai (`PerambanServo` dijadwalkan terakhir) |
 | **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 12 | 0 | **100%** | ✅ Selesai Penuh (12/12 aplikasi terverifikasi QEMU!) |
-| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 4 | 0 | **40.0%** | 🟡 Berjalan (Batch A selesai) |
+| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 8 | 0 | **80.0%** | 🟡 Hampir Selesai (tersisa `Cuaca` & `JurnalHarian`) |
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **27** | **0** | **69.2%** | 🟡 Berjalan (Hampir 70% Roadmap!) |
+| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **31** | **0** | **79.5%** | 🟡 Berjalan (Hampir 80% Roadmap!) |
 | **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
 
 ### Progres Berdasarkan Pilar Kebutuhan Harian
 
 | Pilar | Selesai | Direncanakan | Total | Keterangan |
 |---|---:|---:|---:|---|
-| **Kerja, Web Modern & Produktivitas** | 13 *(LembarKerja, Naskah, Slaid, Kalender, Kontak, Tuntas, KunciBrankas, KasHarian, SketsaVektor, Surat, ApiLab, DevKit, Konversi)* | 2 | 15 | Tersisa `KlipLayar` & flagship `PerambanServo` |
-| **Belajar & Edukasi** | 7 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir, TutorBelajar, UnsurKimia)* | 2 | 9 | Tersisa `AtlasDunia` & `NadaLatih` |
-| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 7 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed)* | 8 | 15 | Wave 1 & Wave 2 Hiburan/Kreasi selesai 100% ✅ |
+| **Kerja, Web Modern & Produktivitas** | 14 *(LembarKerja, Naskah, Slaid, Kalender, Kontak, Tuntas, KunciBrankas, KasHarian, SketsaVektor, Surat, ApiLab, DevKit, Konversi, KlipLayar)* | 1 | 15 | 100% aplikasi kerja harian selesai; tersisa flagship `PerambanServo` |
+| **Belajar & Edukasi** | 9 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir, TutorBelajar, UnsurKimia, AtlasDunia, NadaLatih)* | 0 | 9 | ✅ **Pilar Belajar & Edukasi 100% Selesai Penuh (9/9)!** |
+| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 8 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed, PapanKlasik)* | 7 | 15 | Tersisa `Cuaca`, `JurnalHarian` & 5 aplikasi Wave 4 |
 | **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
 
 ---
@@ -102,18 +102,18 @@
 
 ---
 
-## 🟡 Wave 3 — Utilitas Harian, Sains & Gaya Hidup (`P1/P2` · 10 Aplikasi — 40% Selesai)
+## 🟡 Wave 3 — Utilitas Harian, Sains & Gaya Hidup (`P1/P2` · 10 Aplikasi — 80% Selesai)
 
 | ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `W-06` | **Kontak** | [`Productivity/Kontak`](src/Productivity/Kontak/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `W-11` | **DevKit** | [`Developer/DevKit`](src/Developer/DevKit/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `W-13` | **KlipLayar** | `Utilities/KlipLayar` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-13` | **KlipLayar** | [`Utilities/KlipLayar`](src/Utilities/KlipLayar/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `W-14` | **Konversi** | [`Utilities/Konversi`](src/Utilities/Konversi/README.md) | Kerja | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `L-04` | **UnsurKimia** | [`Education/UnsurKimia`](src/Education/UnsurKimia/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `L-07` | **AtlasDunia** | `Education/AtlasDunia` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `L-09` | **NadaLatih** | `Education/NadaLatih` | Belajar | C# JIT + Media | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `P-04` | **PapanKlasik** | `Games/PapanKlasik` | Bermain | C# JIT / Blood | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-07` | **AtlasDunia** | [`Education/AtlasDunia`](src/Education/AtlasDunia/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `L-09` | **NadaLatih** | [`Education/NadaLatih`](src/Education/NadaLatih/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `P-04` | **PapanKlasik** | [`Games/PapanKlasik`](src/Games/PapanKlasik/README.md) | Bermain | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `P-09` | **Cuaca** | `Lifestyle/Cuaca` | Hiburan/Harian | C# JIT + Net | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 | `P-10` | **JurnalHarian** | `Lifestyle/JurnalHarian` | Hiburan/Harian | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
 
@@ -133,6 +133,13 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-28 (Siklus 8 · Wave 3 Batch B — Menuntaskan Pilar Belajar & Edukasi 100%!)**:
+  - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN** berbasis **Skia**:
+  1. **`W-13` `Utilities/KlipLayar` v1.0.0** — Studio Tangkapan Layar & Anotasi Vektor Skia (6 alat: Panah, Kotak, Elips, Stabilo, Sensor Mosaik Privasi, Lencana Nomor + `.KLP` & ekspor `.PNG`); **10/10 checks lulus di PC & QEMU** (`MILESTONE: KLIPLAYAR OK`, `kliplayar.bzpkg` 116.814 B).
+  2. **`L-07` `Education/AtlasDunia` v1.0.0** — Atlas Kartografi Dunia & Nusantara Skia (28 negara + pulau Nusantara, busur geodesik Haversine SLERP, azimuth kompas, estimasi terbang, Kuis Ibu Kota & ekspor `.CSV`); **10/10 checks lulus di PC & QEMU** (`MILESTONE: ATLASDUNIA OK`, `atlasdunia.bzpkg` 159.510 B).
+  3. **`L-09` `Education/NadaLatih` v1.0.0** — Studio Teori Musik & Piano Interaktif 2 Oktaf `C4–B5` (6 akor, 6 tangga nada termasuk **Pelog Nusantara**, gelombang harmonik Skia `A4 = 440 Hz`, Kuis Interval & sintesis audio PCM 16-bit `.WAV`); **10/10 checks lulus di PC & QEMU** (`MILESTONE: NADALATIH OK`, `nadalatih.bzpkg` 118.543 B).
+  4. **`P-04` `Games/PapanKlasik` v1.0.0** — Studio Permainan Papan Klasik: **Reversi 8×8** (AI Heuristik Sudut) & **Empat Beruntun 6×7** (AI Alpha-Beta 4-Ply), papan & keping 3D Skia, mode Lawan AI / 2 Pemain & catatan skor `.PPK`; **10/10 checks lulus di PC & QEMU** (`MILESTONE: PAPANKLASIK OK`, `papanklasik.bzpkg` 142.489 B).
+  - **Pilar Belajar & Edukasi selesai 100% (9/9)** · **Wave 3 mencapai 80% (8/10)** · Total aplikasi selesai: **31/39 (79.5%)**!
 - **2026-12-28 (Siklus 7 · Wave 3 Batch A — 4 Aplikasi Utilitas, Developer & Sains)**:
   - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot terverifikasi QA visual, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN**:
   1. **`W-06` `Productivity/Kontak` v1.0.0** — Buku Alamat 3-Panel, 5 Grup, Avatar Monogram, Pencarian Instan, Tambah Cepat, `.KTK` & Ekspor RFC 2426 vCard 3.0 (`.VCF`); **11/11 checks lulus di PC & QEMU** (`MILESTONE: KONTAK OK`, `kontak.bzpkg` 118.624 B, peak `779 KiB` RAM).

@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.kliplayar",
+  "name": "KlipLayar",
+  "version": "1.0.0",
+  "description": "Studio tangkapan layar, anotasi vektor Skia, sensor privasi & ekspor PNG untuk Buitenzorg OS / Screen capture, Skia vector annotation, privacy redaction & PNG export studio",
+  "category": "UTILITY",
+  "entry": "KlipLayar.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

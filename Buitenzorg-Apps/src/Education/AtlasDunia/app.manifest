@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.atlasdunia",
+  "name": "AtlasDunia",
+  "version": "1.0.0",
+  "description": "Atlas dunia & Nusantara interaktif, busur jarak geodesik Haversine Skia, dan kuis geografi / Interactive World & Nusantara Atlas, Skia geodesic arc calculator & geography quiz",
+  "category": "EDUCATION",
+  "entry": "AtlasDunia.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}
