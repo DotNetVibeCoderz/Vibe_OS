@@ -15,16 +15,19 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 ```text
 Buitenzorg-Apps/
 ├── README.md                              # Dokumentasi utama & katalog aplikasi (berkas ini)
-├── Instructions.txt                       # Pedoman standar pengembangan ekosistem
+├── PLAN.md                                # Roadmap 38 aplikasi lintas pilar (Kerja, Belajar, Bermain)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus
+├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── src/                                   # Kode sumber aplikasi (Level 1: Kategori / Level 2: Aplikasi)
-│   └── Lifestyle/
-│       └── Adwam/                         # Source code, README, docs/, docs/screenshot/, docs/marketing/
-├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256)
-│   └── Lifestyle/
-│       └── Adwam/
-│           ├── adwam.bzpkg                # Installer universal Buitenzorg OS (x86-64, ARM64, RISC-V)
-│           ├── adwam.bzpkg.sha256
-│           └── README.md
+│   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
+│   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
+│   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
+│   └── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
+├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256 + README)
+│   ├── Education/IngatKartu/ingatkartu.bzpkg
+│   ├── Games/Catur/catur.bzpkg
+│   ├── Lifestyle/Adwam/adwam.bzpkg
+│   └── Office/LembarKerja/lembarkerja.bzpkg
 └── tools/                                 # Aplikasi pendukung lintas OS
     └── app-browser/                       # Buitenzorg App Browser (.NET 10 + Avalonia UI — Win/Mac/Linux)
 ```
@@ -36,6 +39,9 @@ Buitenzorg-Apps/
 | # | Aplikasi | Kategori | Versi | Bahasa / Runtime | Asal (Origin) | Ukuran `.bzpkg` | Status Uji OS | Keterangan Singkat | Tautan |
 |---:|---|---|---|---|---|---:|---|---|---|
 | 1 | **Adwam** | `Lifestyle` (`GAYA HIDUP`) | `1.44.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Port** dari Android `adwam-1.44.0.apk` (berbantuan REA) | `7.05 MiB` (40 berkas) | ✅ **34/34 OK** (`MILESTONE: ADWAM OK` di QEMU) | Pendamping ibadah harian Muslim 100% offline: jadwal shalat Kemenag RI & 7 metode global, ceklis fardhu/rawatib + mode safar, kompas kiblat (3 gaya dial), 75.561 masjid OSM, 34.210 kota dunia, 406 doa Hisnul Muslim + Arab RTL (`rustybuzz`) + audio Opus, tasbih digital, dan hafalan Leitner 4 tahap. | [Source & README](src/Lifestyle/Adwam/README.md) · [Docs](src/Lifestyle/Adwam/docs/architecture.md) · [Package](packages/Lifestyle/Adwam/README.md) · [Marketing](src/Lifestyle/Adwam/docs/marketing/marketing-copy.md) |
+| 2 | **LembarKerja** | `Office` (`PRODUKTIVITAS`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `162 KiB` (4 berkas) | ✅ **30/30 OK** (`MILESTONE: LEMBARKERJA OK` di QEMU) | Pengolah angka (*Spreadsheet & Live Chart Studio*) 100% offline & dwibahasa **ID/EN**: kisi multi-lembar `26×99`, 28+ fungsi Excel (`SUM`, `AVERAGE`, `MEDIAN`, `IF`, `VLOOKUP`, deteksi `#DIV/0!` & `#CIRC!`), grafik Batang/Garis/Donat anti-aliased, 3 templat bawaan, sortir A–Z/Z–A, ekspor `.CSV` & `.BZS`, tema Gelap & Terang. | [Source & README](src/Office/LembarKerja/README.md) · [Docs](src/Office/LembarKerja/docs/architecture.md) · [Package](packages/Office/LembarKerja/README.md) · [Marketing](src/Office/LembarKerja/docs/marketing/marketing-copy.md) |
+| 3 | **IngatKartu** | `Education` (`EDUKASI`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `175 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: INGATKARTU OK` di QEMU) | Studio Flashcard & *Spaced Repetition* (**SM-2**) 100% offline & dwibahasa **ID/EN**: 4 dek bawaan (80 kartu: Inggris, Jepang, Ilmu Komputer & Buitenzorg OS, Sains), Mode Balik Kartu & Mode Ketik, editor kartu kustom, ekspor `.CSV`, heatmap aktivitas 10 minggu, donat penguasaan kartu, tema Gelap & Terang. | [Source & README](src/Education/IngatKartu/README.md) · [Docs](src/Education/IngatKartu/docs/architecture.md) · [Package](packages/Education/IngatKartu/README.md) · [Marketing](src/Education/IngatKartu/docs/marketing/marketing-copy.md) |
+| 4 | **Catur** *(Catur Nusantara)* | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `191 KiB` (4 berkas) | ✅ **20/20 OK** (`MILESTONE: CATUR OK` di QEMU) | Permainan Catur FIDE lengkap 100% offline & dwibahasa **ID/EN**: rokade, *en passant*, promosi pion, mesin AI Negamax Alpha-Beta + Quiescence (4 level), mode 2 Pemain Lokal, 12 teka-teki skakmat + *Hint*, 3 gaya papan (*Jati*, *Zamrud*, *Sabak*), bidak Staunton vektor, jam catur, SAN & ekspor `.PGN`. | [Source & README](src/Games/Catur/README.md) · [Docs](src/Games/Catur/docs/architecture.md) · [Package](packages/Games/Catur/README.md) · [Marketing](src/Games/Catur/docs/marketing/marketing-copy.md) |
 
 ---
 
@@ -61,6 +67,51 @@ Buitenzorg-Apps/
 | Pengaturan & Tema Terang (*Emas Pasir*) | Materi Marketing & Apresiasi Kreator Asli (`@hystericmoon`) |
 |---|---|
 | ![Adwam Pengaturan Terang](src/Lifestyle/Adwam/docs/screenshot/07-settings-light.png) | ![Adwam Apresiasi Kreator Asli](src/Lifestyle/Adwam/docs/marketing/04-creator-attribution-square.png) |
+
+---
+
+### 2. LembarKerja (`v1.0.0`) — Kategori: `Office`
+
+- **Source Code**: [`src/Office/LembarKerja`](src/Office/LembarKerja/README.md)
+- **Installer Package**: [`packages/Office/LembarKerja/lembarkerja.bzpkg`](packages/Office/LembarKerja/lembarkerja.bzpkg) (`162 KiB`, universal `x86_64` / `aarch64` / `riscv64`)
+- **Asal**: **Original** — Dibangun dari nol dalam **C# .NET 10 Managed JIT**, dwibahasa **ID/EN**, tema Gelap & Terang.
+- **Verifikasi Emulator**: Terpasang melalui `bz install lembarkerja` di QEMU x86-64 dan lulus **30/30 self-test** (`MILESTONE: LEMBARKERJA OK`, 246.534 pemanggilan terkompilasi JIT).
+
+| Anggaran Bulanan + Grafik Batang (Gelap · ID) | Penjualan UMKM + Grafik Donat Omzet (Gelap · ID) |
+|---|---|
+| ![LembarKerja Budget Bar Dark](src/Office/LembarKerja/docs/screenshot/01-budget-bar-dark.png) | ![LembarKerja Sales Donut Dark](src/Office/LembarKerja/docs/screenshot/02-sales-donut-dark.png) |
+| **Student Grades + Line Chart (Dark · English)** | **Mode Terang (*Paper Ivory* · ID)** |
+| ![LembarKerja Grades Line EN](src/Office/LembarKerja/docs/screenshot/03-grades-line-en.png) | ![LembarKerja Budget Light](src/Office/LembarKerja/docs/screenshot/04-budget-light.png) |
+
+---
+
+### 3. IngatKartu (`v1.0.0`) — Kategori: `Education`
+
+- **Source Code**: [`src/Education/IngatKartu`](src/Education/IngatKartu/README.md)
+- **Installer Package**: [`packages/Education/IngatKartu/ingatkartu.bzpkg`](packages/Education/IngatKartu/ingatkartu.bzpkg) (`175 KiB`, universal `x86_64` / `aarch64` / `riscv64`)
+- **Asal**: **Original** — Dibangun dari nol dalam **C# .NET 10 Managed JIT**, dwibahasa **ID/EN**, tema Gelap & Terang.
+- **Verifikasi Emulator**: Terpasang melalui `bz install ingatkartu` di QEMU x86-64 dan lulus **20/20 self-test** (`MILESTONE: INGATKARTU OK`, 6.224 pemanggilan terkompilasi JIT).
+
+| Dasbor 4 Dek & Streak (Gelap · ID) | Sesi Belajar SM-2 — Jawaban Terbuka (Gelap · ID) |
+|---|---|
+| ![IngatKartu Decks Dark](src/Education/IngatKartu/docs/screenshot/01-decks-dark.png) | ![IngatKartu Study Revealed](src/Education/IngatKartu/docs/screenshot/02-study-revealed-dark.png) |
+| **Learning Analytics & 10-Week Heatmap (Dark · English)** | **Mode Terang (*Warm Parchment* · ID)** |
+| ![IngatKartu Stats EN](src/Education/IngatKartu/docs/screenshot/03-stats-heatmap-en.png) | ![IngatKartu Decks Light](src/Education/IngatKartu/docs/screenshot/04-decks-light.png) |
+
+---
+
+### 4. Catur — Catur Nusantara (`v1.0.0`) — Kategori: `Games`
+
+- **Source Code**: [`src/Games/Catur`](src/Games/Catur/README.md)
+- **Installer Package**: [`packages/Games/Catur/catur.bzpkg`](packages/Games/Catur/catur.bzpkg) (`191 KiB`, universal `x86_64` / `aarch64` / `riscv64`)
+- **Asal**: **Original** — Dibangun dari nol dalam **C# .NET 10 Managed JIT**, dwibahasa **ID/EN**, 3 tema papan turnamen (*Jati*, *Zamrud*, *Sabak*).
+- **Verifikasi Emulator**: Terpasang melalui `bz install catur` di QEMU x86-64 dan lulus **20/20 self-test** (`MILESTONE: CATUR OK`, 7.006 pemanggilan terkompilasi JIT).
+
+| Pembukaan Italia — Papan Jati (Gelap · ID) | Teka-Teki Skakmat — Papan Zamrud (Gelap · ID) |
+|---|---|
+| ![Catur Opening Wood Dark](src/Games/Catur/docs/screenshot/01-opening-wood-dark.png) | ![Catur Puzzle Emerald Dark](src/Games/Catur/docs/screenshot/02-puzzle-emerald-dark.png) |
+| **Italian Game — Slate Board (Dark · English)** | **Mode Terang — Papan Jati (ID)** |
+| ![Catur Opening Slate EN](src/Games/Catur/docs/screenshot/03-opening-slate-en.png) | ![Catur Opening Light](src/Games/Catur/docs/screenshot/04-opening-light.png) |
 
 ---
 

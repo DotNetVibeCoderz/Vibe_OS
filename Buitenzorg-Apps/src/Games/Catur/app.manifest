@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.catur",
+  "name": "Catur",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Catur.dll",
+  "category": "GAME",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Catur Nusantara dwibahasa ID/EN untuk Buitenzorg OS: aturan FIDE lengkap (rokade, en passant, promosi), mesin AI Alpha-Beta 4 tingkat, mode 2 pemain, jam catur, 12 teka-teki skakmat, 3 gaya papan, dan ekspor PGN.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    LembarKerja — Spreadsheet & Chart Studio for Buitenzorg OS
+    C# .NET 10 Managed JIT (RustCLR) + Buitenzorg.UI + System.Drawing
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>LembarKerja</AssemblyName>
+    <RootNamespace>LembarKerja</RootNamespace>
+    <NoWarn>CA1416</NoWarn>
+    <BuitenzorgRoot Condition="'$(BuitenzorgRoot)' == ''">..\..\..\..\Buitenzorg</BuitenzorgRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(BuitenzorgRoot)\userland\clr-apps\Buitenzorg.UI\Buitenzorg.UI.csproj" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
+  </ItemGroup>
+  <!-- RustBCL provides System.Drawing natively on Buitenzorg OS; omit Windows-only GDI+ assemblies on publish -->
+  <Target Name="ExcludeWinGdiOnPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('System.Private.Windows.'))" />
+    </ItemGroup>
+  </Target>
+</Project>

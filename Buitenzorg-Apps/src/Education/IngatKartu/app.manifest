@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.ingatkartu",
+  "name": "IngatKartu",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "IngatKartu.dll",
+  "category": "EDUKASI",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Studio flashcard & Spaced Repetition (SM-2) dwibahasa ID/EN untuk Buitenzorg OS: 4 dek bawaan (80 kartu), mode balik kartu & ketik jawaban, editor kartu, ekspor CSV, serta heatmap statistik belajar.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet", "phone"],
+  "input": ["pointer", "keyboard", "touch"]
+}

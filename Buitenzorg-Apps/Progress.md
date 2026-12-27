@@ -1,0 +1,142 @@
+# Progress.md — Tracking Pengembangan Buitenzorg-Apps
+
+> Tracker status pengembangan aplikasi ekosistem dan perangkat pendukung **Buitenzorg-Apps**.
+> Roadmap lengkap & analisa kesenjangan built-in apps: [PLAN.md](PLAN.md) · Pedoman standar: [Instructions.txt](Instructions.txt) · Katalog utama: [README.md](README.md)
+
+**Legend:** `[x]` Selesai & terverifikasi · `[~]` Sedang dikerjakan / sebagian · `[ ]` Belum dikerjakan.
+**Pembaruan Terakhir:** 27 Desember 2026
+
+---
+
+## Ringkasan Progres Keseluruhan
+
+| Gelombang / Area | Target | Selesai | Sedang Berjalan | Persentase | Status |
+|---|---:|---:|---:|---:|---|
+| **Wave 0 — Fondasi, Adwam & App Browser** | 3 | 3 | 0 | **100%** | ✅ Selesai |
+| **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 3 | 0 | **27.3%** | 🟡 Berjalan (Siklus 1 selesai) |
+| **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **4** | **0** | **10.3%** | 🟡 Berjalan |
+| **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
+
+### Progres Berdasarkan Pilar Kebutuhan Harian
+
+| Pilar | Selesai | Direncanakan | Total | Keterangan |
+|---|---:|---:|---:|---|
+| **Kerja, Web Modern & Produktivitas** | 1 *(LembarKerja)* | 14 | 15 | `LembarKerja` ✅; berikutnya `Naskah`, `Kalender`, `Tuntas`, `KunciBrankas`, `PerambanServo` *(Flagship)* |
+| **Belajar & Edukasi** | 1 *(IngatKartu)* | 8 | 9 | `IngatKartu` ✅; berikutnya `KamusNusantara`, `KetikCepat` |
+| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 2 *(Adwam, Catur)* | 13 | 15 | `Adwam` ✅ (Wave 0) & `Catur` ✅ (Siklus 1); berikutnya `Sudoku` |
+| **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
+
+---
+
+## ✅ Wave 0 — Fondasi Ekosistem & Rilis Awal (Selesai)
+
+### 0.1. Infrastruktur Repository & Dokumentasi Root
+- [x] Struktur 3 folder utama (`src/<Kategori>/<App>`, `packages/<Kategori>/<App>`, `tools/`) sesuai [Instructions.txt](Instructions.txt)
+- [x] Root [README.md](README.md) dengan katalog aplikasi, tangkapan layar Adwam, dan dokumentasi Buitenzorg App Browser
+- [x] [.gitignore](.gitignore) (mengabaikan `ported/`, `bin/`, `obj/`, artefak build sambil tetap melacak `packages/**/*.bzpkg`)
+- [x] Audit built-in apps Buitenzorg OS & penyusunan roadmap ([PLAN.md](PLAN.md)) serta tracker ([Progress.md](Progress.md))
+- [x] Commit & push rilis perdana ke `origin/main` (`commit a1f4988`)
+- *(Catatan: arsip analisa [blood-support.txt](blood-support.txt) disimpan sebagai referensi; dukungan bahasa Blood v0.0.24 sendiri sudah resmi tersedia di repository `Buitenzorg` OS.)*
+
+### 0.2. Aplikasi #1 — `Lifestyle/Adwam` (`v1.44.0`) ✅
+- [x] **Asal**: Port resmi dari Android `adwam-1.44.0.apk` karya **Hosni Rachmani (`@hystericmoon`)** ([hystericmoon/muslimdaily](https://github.com/hystericmoon/muslimdaily)) dengan static reverse engineering REA
+- [x] **Implementasi**: C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `System.Drawing` RTL `rustybuzz` + `Buitenzorg.Media` Opus) di [`src/Lifestyle/Adwam/`](src/Lifestyle/Adwam/README.md)
+- [x] **Fitur**: Jadwal shalat (Kemenag RI + 7 metode global), ceklis fardhu/rawatib + mode safar, kompas kiblat 3 gaya, 75.561 masjid OSM offline, 34.210 kota dunia, 406 doa Hisnul Muslim + 25 audio Opus kurasi, tasbih digital, hafalan Leitner 4 tahap, tema Gelap & Terang
+- [x] **Verifikasi**: **34/34 self-test lulus** di PC `.NET 10` dan di **QEMU Buitenzorg OS x86-64** (`MILESTONE: ADWAM OK`, 322.145 pemanggilan JIT)
+- [x] **Paket Installer**: [`packages/Lifestyle/Adwam/adwam.bzpkg`](packages/Lifestyle/Adwam/adwam.bzpkg) (`7.05 MiB`, 40 berkas, universal `x86_64`/`aarch64`/`riscv64`) + `.sha256` + `README.md`, teruji via `bz repo` & `bz install adwam`
+- [x] **Dokumentasi & Visual**: `README.md`, `docs/{architecture,reverse-engineering,user-guide,testing}.md`, **7 tangkapan layar asli QEMU** (`docs/screenshot/01..07`), dan **4 aset marketing media sosial + foto & kredit kreator asli `@hystericmoon`** (`docs/marketing/`)
+
+### 0.3. Supporting Tool #1 — `tools/app-browser` (Buitenzorg App Browser) ✅
+- [x] **Implementasi**: `.NET 10 + Avalonia UI 11.2.1` lintas OS (Windows, macOS, Linux) di [`tools/app-browser/`](tools/app-browser/README.md)
+- [x] **Desain & UX**: Tema *Obsidian Dark* & *Morning Glasshouse Light*, kartu *Double-Bezel*, tipografi tersemat *Plus Jakarta Sans* & *JetBrains Mono*
+- [x] **Fitur**: Browsing kategori otomatis, pencarian real-time, filter Origin/Installer, sorting 6 parameter (Asc/Desc), 5 tab detail (Overview Markdown, Screenshots + Lightbox, Documentation, Marketing Kit, Package `BZPK v1` SHA-256 Inspector & Source Viewer)
+- [x] **Verifikasi & Distribusi**: **14/14 self-test lulus**, 4 tangkapan layar di `tools/app-browser/docs/screenshot/`, serta skrip `scripts/publish.ps1` & `publish.sh` terverifikasi untuk `win-x64`, `osx-arm64`, dan `linux-x64`
+
+---
+
+## 🔜 Wave 1 — Esensial Harian (`P0`) & Flagship Browser Servo (11 Aplikasi)
+
+> Target: Melengkapi aplikasi paling fundamental agar Buitenzorg OS siap pakai harian untuk bekerja, browsing web modern penuh, belajar, dan relaksasi.
+
+| ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `W-15` | **PerambanServo** *(Flagship)* | `Internet/PerambanServo` | Kerja / Web Modern | Rust + C++ (Servo + `vello_cpu` + POSIX musl) | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-01` | **LembarKerja** | [`Office/LembarKerja`](src/Office/LembarKerja/README.md) | Kerja | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `W-02` | **Naskah** | `Office/Naskah` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-04` | **Kalender** | `Productivity/Kalender` | Kerja | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-05` | **Tuntas** | `Productivity/Tuntas` | Kerja | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-08` | **KunciBrankas** | `Security/KunciBrankas` | Kerja | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-01` | **IngatKartu** | [`Education/IngatKartu`](src/Education/IngatKartu/README.md) | Belajar | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `L-02` | **KamusNusantara** | `Education/KamusNusantara` | Belajar | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-05` | **KetikCepat** | `Education/KetikCepat` | Belajar | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-01` | **Catur** | [`Games/Catur`](src/Games/Catur/README.md) | Bermain | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `P-02` | **Sudoku** | `Games/Sudoku` | Bermain | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+
+### Sub-Checklist Proyek Flagship — `W-15` Port Browser Servo (`Internet/PerambanServo`)
+- [ ] **S1 — Cross-Build Toolchain & Sysroot**: Siapkan lingkungan Linux/WSL2 + kompilasi silang `mozjs_sys` (SpiderMonkey statis) & crate `servo` (`vello_cpu`/SWGL, tanpa WebGL/XR/GStreamer) ke `userland/posix` (`musl` + `epoll` + `libbz.a`, non-PIE `user.ld`, target `x86_64` lalu `aarch64`)
+- [ ] **S2 — Embedder Buitenzorg OS**: Sambungkan framebuffer software `vello_cpu`/SWGL ke `WIN_CREATE`/`WIN_BLIT`/`WIN_PRESENT`, input mouse/scroll/keyboard, font sistem, dan bundel sertifikat TLS HTTPS
+- [ ] **S3 — Chrome Browser & Verifikasi QEMU**: Tab, bilah alamat, markah, riwayat, unduhan, `--selftest` lokal + uji situs web modern (HTML5/CSS Grid/Flexbox/`:has()`/JS ES2025/WASM) di QEMU (`≥512 MiB` RAM)
+- [ ] **S4 — Paket, Dokumentasi & Marketing**: Kemas `peramban-servo.bzpkg` (+ SHA-256), `README.md`, `docs/`, tangkapan layar QEMU, dan aset `docs/marketing/`
+
+---
+
+## ⏳ Wave 2 — Produktivitas, Edukasi & Kreasi Menengah (`P1` · 12 Aplikasi)
+
+| ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `W-03` | **Slaid** | `Office/Slaid` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-07` | **Surat** | `Communication/Surat` | Kerja | C# JIT + Net/TLS | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-09` | **KasHarian** | `Finance/KasHarian` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-10` | **ApiLab** | `Developer/ApiLab` | Kerja | C# JIT + Net/WS | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-12` | **SketsaVektor** | `Graphics/SketsaVektor` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-03` | **GrafikaMath** | `Education/GrafikaMath` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-06` | **PetaPikir** | `Education/PetaPikir` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-08` | **TutorBelajar** | `Education/TutorBelajar` | Belajar | C# JIT + `Buitenzorg.AI` | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-03` | **TebakKata** | `Games/TebakKata` | Bermain | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-05` | **PikselKarya** | `Graphics/PikselKarya` | Hiburan/Kreasi | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-06` | **IramaBeat** | `Multimedia/IramaBeat` | Hiburan/Kreasi | C# JIT + Media | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-08` | **KabarFeed** | `Internet/KabarFeed` | Hiburan/Baca | C# JIT + Net | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+
+---
+
+## ⏳ Wave 3 — Utilitas Harian, Sains & Gaya Hidup (`P1/P2` · 10 Aplikasi)
+
+| ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `W-06` | **Kontak** | `Productivity/Kontak` | Kerja | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-11` | **DevKit** | `Developer/DevKit` | Kerja | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-13` | **KlipLayar** | `Utilities/KlipLayar` | Kerja | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `W-14` | **Konversi** | `Utilities/Konversi` | Kerja | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-04` | **UnsurKimia** | `Education/UnsurKimia` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-07` | **AtlasDunia** | `Education/AtlasDunia` | Belajar | C# JIT + SkiaSharp | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `L-09` | **NadaLatih** | `Education/NadaLatih` | Belajar | C# JIT + Media | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-04` | **PapanKlasik** | `Games/PapanKlasik` | Bermain | C# JIT / Blood | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-09` | **Cuaca** | `Lifestyle/Cuaca` | Hiburan/Harian | C# JIT + Net | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-10` | **JurnalHarian** | `Lifestyle/JurnalHarian` | Hiburan/Harian | C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+
+---
+
+## ⏳ Wave 4 — Hiburan Lanjutan & Showcase Performa Native (`P2` · 5 Aplikasi)
+
+| ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `P-07` | **PotongAudio** | `Multimedia/PotongAudio` | Hiburan/Kreasi | C# JIT + Media | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-11` | **BentengKebun** | `Games/BentengKebun` | Bermain | C# JIT (`Buitenzorg.Game`) | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-12` | **BalapNusantara** | `Games/BalapNusantara` | Bermain | Blood / Rust | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-13` | **RimbaQuest** | `Games/RimbaQuest` | Bermain | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-14` | **BoyEmu** | `Games/BoyEmu` | Bermain | Rust / Blood | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+
+---
+
+## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-27 (Siklus 1 · Wave 1 Trio)** — Menyelesaikan 100% DoD untuk **3 aplikasi Original dwibahasa ID/EN lintas seluruh pilar**:
+  1. **`W-01` `Office/LembarKerja` v1.0.0** — Pengolah angka 28+ formula Excel + Live Chart Studio (Bar/Line/Donut), **30/30 checks lulus di PC & QEMU** (`MILESTONE: LEMBARKERJA OK`, `lembarkerja.bzpkg` 166.020 B, 4 screenshot QEMU terverifikasi QA visual, docs lengkap, 3 grafis marketing + `marketing-copy.md`).
+  2. **`L-01` `Education/IngatKartu` v1.0.0** — Studio Flashcard SM-2 (4 dek / 80 kartu, Mode Balik & Ketik, Heatmap 10 minggu), **20/20 checks lulus di PC & QEMU** (`MILESTONE: INGATKARTU OK`, `ingatkartu.bzpkg` 179.641 B, 4 screenshot QEMU, docs lengkap, 3 grafis marketing + `marketing-copy.md`).
+  3. **`P-01` `Games/Catur` v1.0.0** — Catur Nusantara FIDE, AI Alpha-Beta Quiescence 4 level, 12 teka-teki skakmat, 3 tema papan, bidak Staunton vektor, **20/20 checks lulus di PC & QEMU** (`MILESTONE: CATUR OK`, `catur.bzpkg` 195.563 B, 4 screenshot QEMU, docs lengkap, 3 grafis marketing + `marketing-copy.md`).
+  - Memperbarui [README.md](README.md), [Progress.md](Progress.md), dan memverifikasi katalog di `tools/app-browser`.
+- **2026-12-27** — Audit menyeluruh terhadap 44+ built-in apps & 5 marketplace apps di Buitenzorg OS; menyusun roadmap **38 aplikasi baru** (Wave 1–4, termasuk proyek *flagship* port **Browser Servo** `W-15`) di [PLAN.md](PLAN.md) dan tracker pengembangan di [Progress.md](Progress.md); memperbarui [Instructions.txt](Instructions.txt) dengan kewajiban dwibahasa **English & Bahasa Indonesia**.
+- **2026-12-26** — Menyelesaikan **Wave 0**: rilis penuh **`Lifestyle/Adwam` v1.44.0** (34/34 checks lulus di QEMU `MILESTONE: ADWAM OK`, `.bzpkg` 7.05 MiB, 7 screenshot QEMU, 4 konten marketing + apresiasi kreator asli `@hystericmoon`), merilis **`tools/app-browser`** (.NET 10 + Avalonia 11, 14/14 self-test, publish multi-OS `win-x64`/`osx-arm64`/`linux-x64`), melengkapi [README.md](README.md) & [.gitignore](.gitignore), serta push ke `origin/main` (`a1f4988`).

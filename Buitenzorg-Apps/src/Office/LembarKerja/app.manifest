@@ -1,0 +1,15 @@
+{
+  "id": "org.buitenzorg.lembarkerja",
+  "name": "LembarKerja",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "LembarKerja.dll",
+  "category": "PRODUKTIVITAS",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "description": "Pengolah angka & studio grafik (Spreadsheet) dwibahasa ID/EN untuk Buitenzorg OS: grid multi-lembar, 25+ fungsi formula, format mata uang/persen, sortir, grafik Batang/Garis/Lingkaran, serta ekspor CSV & BZS.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
