@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.perkaradesk",
+  "name": "PerkaraDesk",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PerkaraDesk.dll",
+  "category": "PROFESSION",
+  "profession": "Legal",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "a case journal with date reminders, evidence copies and Indonesian clause drafts",
+  "description": "Agenda sidang, tanggal banding dan kasasi, salinan bukti dan draf klausul. PerkaraDesk is a case journal with date reminders, evidence copies and Indonesian clause drafts.",
+  "permissions": ["filesystem.read"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

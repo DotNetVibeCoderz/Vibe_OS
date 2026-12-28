@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **67 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 15 kategori termasuk **28 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **68 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 15 kategori termasuk **29 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 67 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 68 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (67/119 live QEMU · 56.3%)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (68/119 live QEMU · 57.1%)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -73,6 +73,7 @@ Buitenzorg-Apps/
 │   ├── Profession/ElectricalEngineer/CircuitLab/  # Simulator Rangkaian RC/Dioda/Logika Digital, Osiloskop 2-Ch, Bode & SPICE .CIR (Original · ID/EN)
 │   ├── Profession/Logistics/GudangWMS/  # Peta rak, opname barcode dan mutasi SQLite (ID/EN)
 │   ├── Profession/Logistics/ContainerLoad3D/  # Simulasi 3D kontainer dan truk (ID/EN)
+│   ├── Profession/Legal/PerkaraDesk/  # Agenda, bukti dan draf (ID/EN)
 │   ├── Profession/Culinary/KitchenCosting/  # HPP dan layar dapur (ID/EN)
 │   ├── Profession/Agriculture/TaniSmart/  # Jurnal petak dan kalender (ID/EN)
 │   ├── Profession/FerryFieldOfficer/FerryLoadBalance/ # Simulator Parkir Geladak Feri Ro-Ro, Heel/Trim/GM & SQLite 3 (Original · ID/EN)
@@ -141,6 +142,7 @@ Buitenzorg-Apps/
 │   ├── Profession/ElectricalEngineer/CircuitLab/circuitlab.bzpkg
 │   ├── Profession/Logistics/GudangWMS/gudangwms.bzpkg
 │   ├── Profession/Logistics/ContainerLoad3D/containerload3d.bzpkg
+│   ├── Profession/Legal/PerkaraDesk/perkaradesk.bzpkg
 │   ├── Profession/Culinary/KitchenCosting/kitchencosting.bzpkg
 │   ├── Profession/Agriculture/TaniSmart/tanismart.bzpkg
 │   ├── Profession/FerryFieldOfficer/FerryLoadBalance/ferryloadbalance.bzpkg
@@ -235,6 +237,7 @@ Buitenzorg-Apps/
 | 65 | **ContainerLoad3D** (Logistik) | `Profession/Logistics` | `1.0.0` | C# .NET 10 + Buitenzorg.UI + Skia | Original | 41 KiB (4 berkas) | 17/17 OK di QEMU | Simulasi penataan 3D, distribusi muatan dan panduan bertahap ID/EN. | [Source](src/Profession/Logistics/ContainerLoad3D/README.md) · [Paket](packages/Profession/Logistics/ContainerLoad3D/README.md) |
 | 66 | **TaniSmart** (Pertanian) | `Profession/Agriculture` | `1.0.0` | C# .NET 10 + SQLite + CV | Original | 46 KiB (4 berkas) | 13/13 OK di QEMU | Jurnal petak, alokasi NPK, kalender, HPP dan indikator warna daun. Layanan awan belum diuji. | [Source](src/Profession/Agriculture/TaniSmart/README.md) · [Paket](packages/Profession/Agriculture/TaniSmart/README.md) |
 | 67 | **KitchenCosting** (Kuliner) | `Profession/Culinary` | `1.0.0` | C# .NET 10 + SQLite | Original | 46 KiB (4 berkas) | 13/13 OK di QEMU | HPP, skala porsi, persediaan empat bahan dan antrean dapur SQLite. | [Source](src/Profession/Culinary/KitchenCosting/README.md) · [Paket](packages/Profession/Culinary/KitchenCosting/README.md) |
+| 68 | **PerkaraDesk** (Hukum) | `Profession/Legal` | `1.0.0` | C# .NET 10 + SQLite | Original | 43 KiB (4 berkas) | 11/11 OK di QEMU | Agenda perkara, salinan bukti lokal dan templat klausul Indonesia. | [Source](src/Profession/Legal/PerkaraDesk/README.md) · [Paket](packages/Profession/Legal/PerkaraDesk/README.md) |
 
 ---
 
@@ -646,7 +649,7 @@ Buitenzorg-Apps/
 | **Uji CSS Grid & Flexbox (Gelap · ID)** | **Galeri SVG Vello CPU (Terang · ID)** |
 | ![PerambanServo CSS Grid](src/Internet/PerambanServo/docs/screenshot/02-css-grid.png) | ![PerambanServo SVG Light](src/Internet/PerambanServo/docs/screenshot/04-home-light.png) |
 
-### 40–67. Suite Aplikasi Profesi Khusus (Fase 2 · Wave 5–7 · 28 Aplikasi Live QEMU)
+### 40–68. Suite Aplikasi Profesi Khusus (Fase 2 · Wave 5–7 · 29 Aplikasi Live QEMU)
 
 Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession/<Profesi>/<Aplikasi>` — dilengkapi mesin simulasi fisika/teknik/klinis, Computer Vision, grafik Skia, standar pertukaran industri (`.DXF`, `.GEOJSON`, `SPICE .CIR`, `MAVLink .PLAN`, `OFP`, `AAR`), serta basis data **SQLite 3** murni C# (`PosKasir`, `ObdReader`, `PlateGate`, `FerryLoadBalance`, `GradeBook`, `RoadBridgeInspect`, `RabEstimator`, `PetaBidang`, `KlinikEMR`, `ApotekDesk`).
 

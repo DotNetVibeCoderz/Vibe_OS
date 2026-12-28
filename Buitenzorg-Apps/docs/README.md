@@ -102,3 +102,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 ## Kuliner
 
 - [KitchenCosting](../src/Profession/Culinary/KitchenCosting/README.md) · [Tangkapan layar](../src/Profession/Culinary/KitchenCosting/docs/screenshot/) · [Promosi ID](../src/Profession/Culinary/KitchenCosting/docs/marketing/id/) · [English](../src/Profession/Culinary/KitchenCosting/docs/marketing/en/)
+
+## Hukum
+
+- [PerkaraDesk](../src/Profession/Legal/PerkaraDesk/README.md) · [Tangkapan layar](../src/Profession/Legal/PerkaraDesk/docs/screenshot/) · [Promosi ID](../src/Profession/Legal/PerkaraDesk/docs/marketing/id/) · [English](../src/Profession/Legal/PerkaraDesk/docs/marketing/en/)

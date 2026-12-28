@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 67,
+    "osApps": 68,
     "desktopTools": 1,
-    "totalProducts": 68,
+    "totalProducts": 69,
     "categories": 15,
-    "screenshots": 275,
-    "totalPkgBytes": 30963722,
-    "totalPkgHuman": "29.53 MiB",
+    "screenshots": 279,
+    "totalPkgBytes": 31008046,
+    "totalPkgHuman": "29.57 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 28
+      "count": 29
     },
     {
       "key": "Security",
@@ -2436,6 +2436,55 @@
       ],
       "marketingId": "assets/mkt/papanklasik/banner-id.webp",
       "marketingEn": "assets/mkt/papanklasik/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.perkaradesk",
+      "slug": "perkaradesk",
+      "name": "PerkaraDesk",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Legal",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a case journal with date reminders, evidence copies and Indonesian clause drafts",
+      "descId": "Agenda sidang, tanggal banding dan kasasi, salinan bukti dan draf klausul.",
+      "descEn": "PerkaraDesk is a case journal with date reminders, evidence copies and Indonesian clause drafts.",
+      "selftest": "11/11 OK",
+      "pkgFile": "perkaradesk.bzpkg",
+      "pkgBytes": 44324,
+      "pkgSize": "43 KiB",
+      "sha256": "e457a2fc1194527e1b7f6955c8118d2c858df7e0d4750c6a5803b3556f2148f3",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Legal/PerkaraDesk/perkaradesk.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Legal/PerkaraDesk/perkaradesk.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Legal/PerkaraDesk",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Legal/PerkaraDesk/docs",
+      "installCmd": "bz install perkaradesk",
+      "runCmd": "run perkaradesk",
+      "icon": "assets/icons/perkaradesk.webp",
+      "screenshots": [
+        "assets/shots/perkaradesk/01-perkara-id.webp",
+        "assets/shots/perkaradesk/02-draf-id.webp",
+        "assets/shots/perkaradesk/03-cases-en.webp",
+        "assets/shots/perkaradesk/04-evidence-en.webp"
+      ],
+      "marketingId": "assets/mkt/perkaradesk/banner-id.webp",
+      "marketingEn": "assets/mkt/perkaradesk/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
