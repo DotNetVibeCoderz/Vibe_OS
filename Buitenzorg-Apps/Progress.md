@@ -17,17 +17,27 @@
 | **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 12 | 0 | **100%** | ✅ Selesai Penuh (12/12 aplikasi terverifikasi QEMU!) |
 | **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 aplikasi terverifikasi QEMU!) |
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 aplikasi terverifikasi QEMU!) |
-| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **39** | **0** | **100%** | 🏆 **100% SELESAI PENUH (39/39 TERVERIFIKASI LIVE DI QEMU!)** |
-| **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
+| **Subtotal Fase 1 (Aplikasi Harian · Wave 0–4)** | **39** | **39** | **0** | **100%** | 🏆 **FASE 1 SELESAI 100% (39/39 LIVE QEMU!)** |
+| **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 3 | 0 | **30%** | 🔄 Berjalan (Batch A: `PosKasir`, `ObdReader`, `PlateGate` ✅) |
+| **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–10)* | **113** | **42** | **0** | **37.2%** | 🚀 **42/113 Terverifikasi Live QEMU (Fase 2 Wave 5 aktif!)** |
+| **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
-### Progres Berdasarkan Pilar Kebutuhan Harian
+### Progres Berdasarkan Pilar Ekosistem
 
 | Pilar | Selesai | Direncanakan | Total | Keterangan |
 |---|---:|---:|---:|---|
-| **Kerja, Web Modern & Produktivitas** | 15 *(PerambanServo, LembarKerja, Naskah, Slaid, Kalender, Kontak, Tuntas, KunciBrankas, KasHarian, SketsaVektor, Surat, ApiLab, DevKit, Konversi, KlipLayar)* | 0 | 15 | ✅ **Pilar Kerja & Web Modern 100% Selesai Penuh (15/15)!** |
-| **Belajar & Edukasi** | 9 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir, TutorBelajar, UnsurKimia, AtlasDunia, NadaLatih)* | 0 | 9 | ✅ **Pilar Belajar & Edukasi 100% Selesai Penuh (9/9)!** |
-| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 15 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed, PapanKlasik, Cuaca, JurnalHarian, PotongAudio, BentengKebun, BalapNusantara, RimbaQuest, BoyEmu)* | 0 | 15 | ✅ **Pilar Bermain & Hiburan 100% Selesai Penuh (15/15)!** |
-| **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
+| **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
+| **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
+| **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 3 *(PosKasir, ObdReader, PlateGate)* | 29 | 32 | 🔄 Wave 5 sedang berjalan (3/10 · 30%) |
+| **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 0 | 22 | 22 | ⏳ Wave 8 (Work 6, Education 5, Home 6, Entertainment 5) |
+| **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
+| **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
 ---
 
@@ -131,8 +141,137 @@
 
 ---
 
+## 🔄 Wave 5 — Aplikasi Profesi Khusus Batch 1 (10 Aplikasi · `src/Profession/<ProfessionName>/<AppName>` · 30% Selesai)
+
+> **Prasyarat Infrastruktur Wave 5:**
+> - [x] Upgrade pemindai katalog di `tools/app-browser` (`RepoScanner.cs` & `AppEntry.cs`) & `site/scripts/build_catalog.py` + `site/app.js` agar mendukung struktur 3-level `src/Profession/<Profession>/<App>` dan `src/Widget/<Category>/<Widget>` sekaligus 2-level standar.
+
+| ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `PR-01` | Cashier | **PosKasir** | [`Profession/Cashier/PosKasir`](src/Profession/Cashier/PosKasir/README.md) | C# JIT + Skia + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-02` | Mechanic | **ObdReader** | [`Profession/Mechanic/ObdReader`](src/Profession/Mechanic/ObdReader/README.md) | C# JIT + Skia + UART + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-03` | ParkingGateAttendant | **PlateGate** | [`Profession/ParkingGateAttendant/PlateGate`](src/Profession/ParkingGateAttendant/PlateGate/README.md) | C# JIT + Skia + Webcam CV OCR + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-04` | MissileExpert | **GuidedMissileSim** | `Profession/MissileExpert/GuidedMissileSim` | C# JIT + Skia/3D (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
+| `PR-05` | DronePilot | **DroneMissionPlanner** | `Profession/DronePilot/DroneMissionPlanner` | C# JIT + Skia/3D (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-06` | Army | **GroundWarSim** | `Profession/Army/GroundWarSim` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-07` | Navy | **SonarSimulator** | `Profession/Navy/SonarSimulator` | C# JIT + Skia + Audio (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-08` | Navy | **BridgeNavSim** | `Profession/Navy/BridgeNavSim` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-09` | Aviation | **AtcRadarSim** | `Profession/Aviation/AtcRadarSim` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-10` | Aviation | **FlightPlanner** | `Profession/Aviation/FlightPlanner` | C# JIT + Skia + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+
+---
+
+## ⏳ Wave 6 — Aplikasi Profesi Khusus Batch 2 (10 Aplikasi · Arsitektur, Polantas, Feri, Guru, Sipil & BPN)
+
+| ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `PR-11` | Architect | **BuitenzorgCAD** | `Profession/Architect/BuitenzorgCAD` | C# JIT + Skia + DXF (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-12` | Architect | **SunPathStudio** | `Profession/Architect/SunPathStudio` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-13` | TrafficPolice | **TrafficLightSim** | `Profession/TrafficPolice/TrafficLightSim` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-14` | FerryFieldOfficer | **FerryLoadBalance** | `Profession/FerryFieldOfficer/FerryLoadBalance` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-15` | Teacher | **InteractiveWhiteboard** | `Profession/Teacher/InteractiveWhiteboard` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-16` | Teacher | **GradeBook** | `Profession/Teacher/GradeBook` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-17` | CivilEngineer | **StructSim** | `Profession/CivilEngineer/StructSim` | C# JIT + Skia FEM (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-18` | CivilEngineer | **RoadBridgeInspect** | `Profession/CivilEngineer/RoadBridgeInspect` | C# JIT + Skia + CV/AI + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-19` | CivilEngineer | **RabEstimator** | `Profession/CivilEngineer/RabEstimator` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-20` | BPN | **PetaBidang** | `Profession/BPN/PetaBidang` | C# JIT + Skia + GeoJSON + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+
+---
+
+## ⏳ Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media)
+
+| ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `PR-21` | Healthcare | **KlinikEMR** | `Profession/Healthcare/KlinikEMR` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-22` | Healthcare | **EcgVitalMonitor** | `Profession/Healthcare/EcgVitalMonitor` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-23` | Pharmacist | **ApotekDesk** | `Profession/Pharmacist/ApotekDesk` | C# JIT + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-24` | ElectricalEngineer | **CircuitLab** | `Profession/ElectricalEngineer/CircuitLab` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-25` | Logistics | **GudangWMS** | `Profession/Logistics/GudangWMS` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-26` | Logistics | **ContainerLoad3D** | `Profession/Logistics/ContainerLoad3D` | C# JIT + Skia/3D (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-27` | Agriculture | **TaniSmart** | `Profession/Agriculture/TaniSmart` | C# JIT + Skia + CV + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-28` | Culinary | **KitchenCosting** | `Profession/Culinary/KitchenCosting` | C# JIT + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-29` | Legal | **PerkaraDesk** | `Profession/Legal/PerkaraDesk` | C# JIT + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-30` | Mining | **BoreholeLog** | `Profession/Mining/BoreholeLog` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-31` | NetworkAdmin | **NetTopoLab** | `Profession/NetworkAdmin/NetTopoLab` | C# JIT + Skia + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-32` | Media | **TeleprompterPro** | `Profession/Media/TeleprompterPro` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+
+---
+
+## ⏳ Wave 8 — Widget Desktop Harian (22 Widget · `src/Widget/<Category>/<NamaWidget>`)
+
+| ID | Kategori | Widget | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `WG-01` | Work | **Stocks** | `Widget/Work/Stocks` | C# JIT + Skia + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-02` | Work | **WorldClock** | `Widget/Work/WorldClock` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-03` | Work | **FocusTimer** | `Widget/Work/FocusTimer` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-04` | Work | **StickyNotes** | `Widget/Work/StickyNotes` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-05` | Work | **CurrencyRate** | `Widget/Work/CurrencyRate` | C# JIT + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-06` | Work | **SystemPulse** | `Widget/Work/SystemPulse` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-07` | Education | **WordOfTheDay** | `Widget/Education/WordOfTheDay` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-08` | Education | **ExamCountdown** | `Widget/Education/ExamCountdown` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-09` | Education | **FormulaCard** | `Widget/Education/FormulaCard` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-10` | Education | **StudyStreak** | `Widget/Education/StudyStreak` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-11` | Education | **FlashPeek** | `Widget/Education/FlashPeek` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-12` | Home | **PrayerTimes** | `Widget/Home/PrayerTimes` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-13` | Home | **WeatherMini** | `Widget/Home/WeatherMini` | C# JIT + Skia + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-14` | Home | **SmartHomeTile** | `Widget/Home/SmartHomeTile` | C# JIT + Net/GPIO (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-15` | Home | **WaterHabit** | `Widget/Home/WaterHabit` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-16` | Home | **ShoppingMini** | `Widget/Home/ShoppingMini` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-17` | Home | **BillReminder** | `Widget/Home/BillReminder` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-18` | Entertainment | **NowPlaying** | `Widget/Entertainment/NowPlaying` | C# JIT + Skia + Media (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-19` | Entertainment | **PhotoFrame** | `Widget/Entertainment/PhotoFrame` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-20` | Entertainment | **DailyQuote** | `Widget/Entertainment/DailyQuote` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-21` | Entertainment | **SportsScore** | `Widget/Entertainment/SportsScore` | C# JIT + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-22` | Entertainment | **MiniPet** | `Widget/Entertainment/MiniPet` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+
+---
+
+## ⏳ Wave 9 — Aplikasi Berbasis AI & Internet Batch 1 (10 Aplikasi · Local LLM + OS Vault/Manual Cloud)
+
+| ID | Kategori | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `AI-01` | Education | **SpeakEnglish** | `Education/SpeakEnglish` | C# JIT + `Buitenzorg.AI` + Vault + Audio (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-02` | Education | **CodeMentorAI** | `Education/CodeMentorAI` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-03` | Education | **PaperDigest** | `Education/PaperDigest` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-04` | Work | **ScanBusinessCard** | `Work/ScanBusinessCard` | C# JIT + Webcam/CV + `Buitenzorg.AI` + Vault + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-05` | Work | **MeetingScribe** | `Work/MeetingScribe` | C# JIT + Audio + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-06` | Work | **ResumeCraft** | `Work/ResumeCraft` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-07` | Work | **DocTranslate** | `Work/DocTranslate` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-08` | Work | **ReceiptScan** | `Work/ReceiptScan` | C# JIT + Webcam/CV + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-09` | Work | **MailDrafter** | `Work/MailDrafter` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-10` | Productivity | **SecondBrain** | `Productivity/SecondBrain` | C# JIT + Local RAG + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+
+---
+
+## ⏳ Wave 10 — Aplikasi Berbasis AI & Internet Batch 2 (10 Aplikasi · Local LLM + OS Vault/Manual Cloud)
+
+| ID | Kategori | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `AI-11` | Productivity | **SmartPlanner** | `Productivity/SmartPlanner` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-12` | Home | **ChefFridge** | `Home/ChefFridge` | C# JIT + Vision/`Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-13` | Home | **HomeFixAI** | `Home/HomeFixAI` | C# JIT + Vision/`Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-14` | Lifestyle | **FitCoachAI** | `Lifestyle/FitCoachAI` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-15` | Lifestyle | **TripGenius** | `Lifestyle/TripGenius` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-16` | Multimedia | **PodcastStudioAI** | `Multimedia/PodcastStudioAI` | C# JIT + Audio + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-17` | Multimedia | **VisionCaption** | `Multimedia/VisionCaption` | C# JIT + CV + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-18` | Developer | **SqlPilot** | `Developer/SqlPilot` | C# JIT + SQLite + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-19` | Entertainment | **StoryForge** | `Entertainment/StoryForge` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-20` | Games | **TriviaArenaAI** | `Games/TriviaArenaAI` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+
+---
+
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-28 (Siklus 12 · Fase 2 Wave 5 Batch A — Upgrade Scanner 3-Level + 3 Aplikasi Profesi SQLite 3 · 42/113 Produk!)**:
+  - Meng-upgrade pemindai katalog 3-level (`Profession/<Profession>/<App>` & `Widget/<Category>/<Widget>`) pada `tools/app-browser` dan generator GitHub Pages `site/scripts/build_catalog.py` + `site/app.js`.
+  - Menyelesaikan 100% DoD (kode, 6 aset GPT Image Flare, penulis/pembaca biner **SQLite 3** murni C# `SQLite format 3\0`, uji PC & live QEMU, 12 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 18 visual & copy marketing dwibahasa `id/` & `en/`) untuk **3 aplikasi Profesi Original dwibahasa ID/EN**:
+  1. **`PR-01` `Profession/Cashier/PosKasir` v1.0.0** — Point of Sale (POS) kasir ritel lengkap: 12 SKU & barcode `F1`, diskon & PPN 11%, pembayaran QRIS/Tunai/Debit, pratinjau struk termal 58mm Skia + `.TXT`, grafik shift, & SQLite 3 `POSKASIR.DB`; **9/9 checks lulus di PC & QEMU** (`MILESTONE: POSKASIR OK`, `poskasir.bzpkg` 160.728 B).
+  2. **`PR-02` `Profession/Mechanic/ObdReader` v1.0.0** — Penganalisis kendaraan OBD-II ELM327 Mode 01/03/04 (UART + simulator ECU 4 profil), takometer & osiloskop 3-kanal Skia, kamus DTC `P/C/B/U` + solusi perbaikan, reset MIL, & SQLite 3 `OBDLOG.DB`; **9/9 checks lulus di PC & QEMU** (`MILESTONE: OBDREADER OK`, `obdreader.bzpkg` 166.670 B).
+  3. **`PR-03` `Profession/ParkingGateAttendant/PlateGate` v1.0.0** — Detektor & pembaca OCR pelat nomor kendaraan Computer Vision via webcam, alur lengkap *Vehicle-In*, *Vehicle-Out*, tarif progresif & pembayaran QRIS/Tunai/E-Money, kendali palang gerbang, grafik okupansi Skia, & SQLite 3 `PLATEGATE.DB`; **11/11 checks lulus di PC & QEMU** (`MILESTONE: PLATEGATE OK`, `plategate.bzpkg` 146.516 B).
+- **2026-12-28 (Ekspansi Roadmap Fase 2 + GitHub Pages 3D & Kit Marketing GPT Image Flare)**:
+  - Memublikasikan **GitHub Pages 3D Storefront** live di `https://dotnetvibecoderz.github.io/Vibe_OS/` (Three.js 3D Constellation, 14 kategori, filter, unduh `.bzpkg`/`.sha256`, panduan 3 metode install & simulator MKonsol, tema Gelap/Terang, dwibahasa ID/EN, tipografi proporsional `Space Grotesk`, `dd4be1a`) beserta kit marketing 8 gambar (*MCP GPT Image 2.5 Flare*) + 8 screenshot di `docs/`.
+  - Memperbarui [Instructions.txt](Instructions.txt) dengan aturan **anti-duplikasi aplikasi**, struktur 3-level **Profesi** (`src/Profession/<ProfessionName>/<AppName>`) & **Widget** (`src/Widget/<Category>/<NamaWidget>`), serta standar **AI Hibrida** (Lokal `Buitenzorg.AI` + Eksternal manual / `Buitenzorg.Security.SecretVault`).
+  - Memperluas [PLAN.md](PLAN.md) & [Progress.md](Progress.md) dengan **Fase 2 (Wave 5–10 · 74 produk baru tanpa duplikasi)**: **32 Aplikasi Profesi Khusus** (24 profesi), **22 Widget Harian** (4 kategori), dan **20 Aplikasi AI/Internet** (total target ekosistem: **113 paket Buitenzorg OS**).
 - **2026-12-28 (Siklus 11 · GRAND FINALE 100% ROADMAP — Flagship `W-15` `Internet/PerambanServo` v1.0.0 · 39/39 Aplikasi!)**:
   - Menuntaskan proyek *flagship* penutup roadmap dengan **terobosan linking Rust `std` penuh ke `userland/posix` Buitenzorg OS (`patched musl` + `libbz.a`)** — menghasilkan biner **ELF statis non-PIE `x86_64` murni Rust berukuran hanya `14,0 MiB`** (`perambanservo.bzpkg` `14,11 MiB`, < 22% batas `64 MiB` kernel `bzpkg.rs`!) + workflow GitHub Actions CI [`.github/workflows/peramban-servo.yml`](../.github/workflows/peramban-servo.yml) untuk `x86_64` & `aarch64`!
   - **`W-15` `Internet/PerambanServo` v1.0.0** — Peramban web modern ("Peramban 2") berbasis **Servo `stylo 0.26` + `html5ever 0.40` + `taffy 0.17` + `parley 0.14`/`harfrust` + Linebender `vello_cpu 0.5` SIMD + `usvg 0.51` SVG + `boa_engine 0.20` ES2025 JS + `rustls` TLS 1.3**, multi-tab, 5 portal interaktif `servo://`, DevTools Inspector live, dwibahasa ID/EN, tema Gelap/Terang; **12/12 checks lulus di PC & live QEMU** (`MILESTONE: PERAMBANSERVO OK`, 4 screenshot QEMU tanpa cacat, 6 grafis & copy marketing `id/` + `en/`).

@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.obdreader",
+  "name": "ObdReader",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ObdReader.dll",
+  "category": "PROFESSION",
+  "profession": "Mechanic",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "OBD-II vehicle diagnostic analyzer with ELM327 PID decoding, live Skia gauges, DTC fault repair guide & SQLite log",
+  "description": "ObdReader adalah aplikasi penganalisis kendaraan OBD-II profesional untuk profesi Mekanik di Buitenzorg OS: dekoder protokol ELM327 Mode 01/03/04 (UART + simulator ECU live), takometer & osiloskop sensor Skia, kamus kode kerusakan DTC (P/C/B/U) + langkah perbaikan, reset MIL, dan log servis SQLite 3. ObdReader is a professional OBD-II automotive analyzer for Mechanics on Buitenzorg OS featuring ELM327 Mode 01/03/04 decoding (UART + live ECU simulator), Skia gauges & sensor oscilloscope, bilingual DTC repair guide, MIL reset, and SQLite 3 service logs.",
+  "permissions": ["filesystem.read", "filesystem.write", "devices"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

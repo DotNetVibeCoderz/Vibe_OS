@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 39,
+    "osApps": 42,
     "desktopTools": 1,
-    "totalProducts": 40,
-    "categories": 14,
-    "screenshots": 163,
-    "totalPkgBytes": 27346368,
-    "totalPkgHuman": "26.08 MiB",
+    "totalProducts": 43,
+    "categories": 15,
+    "screenshots": 175,
+    "totalPkgBytes": 27820282,
+    "totalPkgHuman": "26.53 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -101,6 +101,14 @@
       "count": 3
     },
     {
+      "key": "Profession",
+      "label": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "count": 3
+    },
+    {
       "key": "Security",
       "label": {
         "id": "Keamanan",
@@ -132,6 +140,7 @@
       "name": "PerambanServo",
       "version": "1.0.0",
       "category": "Internet",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Internet & Web",
         "en": "Internet & Web"
@@ -180,6 +189,7 @@
       "name": "Adwam",
       "version": "1.44.0",
       "category": "Lifestyle",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Gaya Hidup",
         "en": "Lifestyle"
@@ -231,6 +241,7 @@
       "name": "BalapNusantara",
       "version": "1.0.0",
       "category": "Games",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Permainan",
         "en": "Games"
@@ -280,6 +291,7 @@
       "name": "BoyEmu",
       "version": "1.0.0",
       "category": "Games",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Permainan",
         "en": "Games"
@@ -328,6 +340,7 @@
       "name": "RimbaQuest",
       "version": "1.0.0",
       "category": "Games",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Permainan",
         "en": "Games"
@@ -376,6 +389,7 @@
       "name": "LembarKerja",
       "version": "1.0.0",
       "category": "Office",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Perkantoran",
         "en": "Office"
@@ -424,6 +438,7 @@
       "name": "Catur",
       "version": "1.0.0",
       "category": "Games",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Permainan",
         "en": "Games"
@@ -472,6 +487,7 @@
       "name": "IramaBeat",
       "version": "1.0.0",
       "category": "Multimedia",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Multimedia",
         "en": "Multimedia"
@@ -568,6 +584,7 @@
       "name": "ApiLab",
       "version": "1.0.0",
       "category": "Developer",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Pengembang",
         "en": "Developer"
@@ -616,6 +633,7 @@
       "name": "AtlasDunia",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"
@@ -664,6 +682,7 @@
       "name": "BentengKebun",
       "version": "1.0.0",
       "category": "Games",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Permainan",
         "en": "Games"
@@ -712,6 +731,7 @@
       "name": "Cuaca",
       "version": "1.0.0",
       "category": "Lifestyle",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Gaya Hidup",
         "en": "Lifestyle"
@@ -760,6 +780,7 @@
       "name": "DevKit",
       "version": "1.0.0",
       "category": "Developer",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Pengembang",
         "en": "Developer"
@@ -808,6 +829,7 @@
       "name": "GrafikaMath",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"
@@ -856,6 +878,7 @@
       "name": "IngatKartu",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"
@@ -904,6 +927,7 @@
       "name": "JurnalHarian",
       "version": "1.0.0",
       "category": "Lifestyle",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Gaya Hidup",
         "en": "Lifestyle"
@@ -952,6 +976,7 @@
       "name": "KabarFeed",
       "version": "1.0.0",
       "category": "Internet",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Internet & Web",
         "en": "Internet & Web"
@@ -1000,6 +1025,7 @@
       "name": "Kalender",
       "version": "1.0.0",
       "category": "Productivity",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Produktivitas",
         "en": "Productivity"
@@ -1048,6 +1074,7 @@
       "name": "KamusNusantara",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"
@@ -1096,6 +1123,7 @@
       "name": "KasHarian",
       "version": "1.0.0",
       "category": "Finance",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Keuangan",
         "en": "Finance"
@@ -1144,6 +1172,7 @@
       "name": "KetikCepat",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"
@@ -1192,6 +1221,7 @@
       "name": "KlipLayar",
       "version": "1.0.0",
       "category": "Utilities",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Utilitas",
         "en": "Utilities"
@@ -1240,6 +1270,7 @@
       "name": "Kontak",
       "version": "1.0.0",
       "category": "Productivity",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Produktivitas",
         "en": "Productivity"
@@ -1288,6 +1319,7 @@
       "name": "Konversi",
       "version": "1.0.0",
       "category": "Utilities",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Utilitas",
         "en": "Utilities"
@@ -1336,6 +1368,7 @@
       "name": "KunciBrankas",
       "version": "1.0.0",
       "category": "Security",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Keamanan",
         "en": "Security"
@@ -1384,6 +1417,7 @@
       "name": "NadaLatih",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"
@@ -1432,6 +1466,7 @@
       "name": "Naskah",
       "version": "1.0.0",
       "category": "Office",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Perkantoran",
         "en": "Office"
@@ -1475,11 +1510,61 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.obdreader",
+      "slug": "obdreader",
+      "name": "ObdReader",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Mechanic",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "OBD-II vehicle diagnostic analyzer with ELM327 PID decoding, live Skia gauges, DTC fault repair guide & SQLite log",
+      "descId": "ObdReader adalah aplikasi penganalisis kendaraan OBD-II profesional untuk profesi Mekanik di Buitenzorg OS: dekoder protokol ELM327 Mode 01/03/04 (UART + simulator ECU live), takometer & osiloskop sensor Skia, kamus kode kerusakan DTC (P/C/B/U) + langkah perbaikan, reset MIL, dan log servis SQLite 3.",
+      "descEn": "ObdReader is a professional OBD-II automotive analyzer for Mechanics on Buitenzorg OS featuring ELM327 Mode 01/03/04 decoding (UART + live ECU simulator), Skia gauges & sensor oscilloscope, bilingual DTC repair guide, MIL reset, and SQLite 3 service logs.",
+      "selftest": "9/9 OK",
+      "pkgFile": "obdreader.bzpkg",
+      "pkgBytes": 166670,
+      "pkgSize": "163 KiB",
+      "sha256": "cf67da92e8f3f9c3eabf1daf68f57cf1ea7565aa51c80497926757f9d45172f4",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Mechanic/ObdReader/obdreader.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Mechanic/ObdReader/obdreader.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Mechanic/ObdReader",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Mechanic/ObdReader/docs",
+      "installCmd": "bz install obdreader",
+      "runCmd": "run obdreader",
+      "icon": "assets/icons/obdreader.webp",
+      "screenshots": [
+        "assets/shots/obdreader/01-gauges-dark.webp",
+        "assets/shots/obdreader/02-dtc-dark.webp",
+        "assets/shots/obdreader/03-gauges-en.webp",
+        "assets/shots/obdreader/04-gauges-light.webp"
+      ],
+      "marketingId": "assets/mkt/obdreader/banner-id.webp",
+      "marketingEn": "assets/mkt/obdreader/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.papanklasik",
       "slug": "papanklasik",
       "name": "PapanKlasik",
       "version": "1.0.0",
       "category": "Games",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Permainan",
         "en": "Games"
@@ -1528,6 +1613,7 @@
       "name": "PetaPikir",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"
@@ -1576,6 +1662,7 @@
       "name": "PikselKarya",
       "version": "1.0.0",
       "category": "Graphics",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Grafis & Desain",
         "en": "Graphics"
@@ -1619,11 +1706,110 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.plategate",
+      "slug": "plategate",
+      "name": "PlateGate",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "ParkingGateAttendant",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Smart parking gate attendant system with webcam license plate detector & OCR, vehicle-in/out, tariff billing, shift reports & SQLite 3 DB",
+      "descId": "PlateGate adalah aplikasi sistem gerbang parkir cerdas untuk Petugas Gerbang Parkir di Buitenzorg OS: pemindai & OCR pelat nomor kendaraan berbasis Computer Vision via kamera/webcam, pencatatan kendaraan masuk (vehicle-in) & keluar (vehicle-out), kalkulasi tarif progresif & pembayaran Tunai/QRIS/E-Money, kendali palang pintu, laporan okupansi & pendapatan Skia, serta penyimpanan database SQLite 3 asli.",
+      "descEn": "PlateGate is a smart parking gate management suite for Buitenzorg OS featuring webcam computer-vision license plate detection & OCR, vehicle-in/out tracking, progressive tariff billing, barrier control, Skia occupancy reports, and native SQLite 3 database persistence.",
+      "selftest": "11/11 OK",
+      "pkgFile": "plategate.bzpkg",
+      "pkgBytes": 146516,
+      "pkgSize": "143 KiB",
+      "sha256": "aa09a989048e85afbd40a2b1ed6ad792cde52ddad1a4bc3f72d8c8e09cefd90d",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/ParkingGateAttendant/PlateGate/plategate.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/ParkingGateAttendant/PlateGate/plategate.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/ParkingGateAttendant/PlateGate",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/ParkingGateAttendant/PlateGate/docs",
+      "installCmd": "bz install plategate",
+      "runCmd": "run plategate",
+      "icon": "assets/icons/plategate.webp",
+      "screenshots": [
+        "assets/shots/plategate/01-scanner-dark.webp",
+        "assets/shots/plategate/02-reports-dark.webp",
+        "assets/shots/plategate/03-parked-en.webp",
+        "assets/shots/plategate/04-scanner-light.webp"
+      ],
+      "marketingId": "assets/mkt/plategate/banner-id.webp",
+      "marketingEn": "assets/mkt/plategate/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.poskasir",
+      "slug": "poskasir",
+      "name": "PosKasir",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Cashier",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Point of Sale (POS) cashier terminal with barcode scan, cart, PPN tax, QRIS/cash checkout, thermal receipt & SQLite DB",
+      "descId": "PosKasir adalah aplikasi Point of Sale (POS) profesional untuk profesi Kasir di Buitenzorg OS dengan katalog SKU & pemindai barcode, keranjang transaksi cepat, diskon & PPN 11%, pembayaran Tunai/QRIS/Debit, pratinjau struk termal 58mm, laporan shift Skia, dan database SQLite 3 asli.",
+      "descEn": "PosKasir is a professional Point of Sale (POS) cashier terminal for Buitenzorg OS featuring SKU & barcode scanning, fast checkout cart, discounts & 11% VAT, Cash/QRIS/Debit tender, 58mm thermal receipt preview, Skia shift analytics, and native SQLite 3 database persistence.",
+      "selftest": "9/9 OK",
+      "pkgFile": "poskasir.bzpkg",
+      "pkgBytes": 160728,
+      "pkgSize": "157 KiB",
+      "sha256": "540461fcfa33012af5e561217974730a91efcab6086292120996165d9497c84a",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Cashier/PosKasir/poskasir.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Cashier/PosKasir/poskasir.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Cashier/PosKasir",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Cashier/PosKasir/docs",
+      "installCmd": "bz install poskasir",
+      "runCmd": "run poskasir",
+      "icon": "assets/icons/poskasir.webp",
+      "screenshots": [
+        "assets/shots/poskasir/01-register-dark.webp",
+        "assets/shots/poskasir/02-reports-dark.webp",
+        "assets/shots/poskasir/03-receipt-en.webp",
+        "assets/shots/poskasir/04-register-light.webp"
+      ],
+      "marketingId": "assets/mkt/poskasir/banner-id.webp",
+      "marketingEn": "assets/mkt/poskasir/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.potongaudio",
       "slug": "potongaudio",
       "name": "PotongAudio",
       "version": "1.0.0",
       "category": "Multimedia",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Multimedia",
         "en": "Multimedia"
@@ -1672,6 +1858,7 @@
       "name": "SketsaVektor",
       "version": "1.0.0",
       "category": "Graphics",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Grafis & Desain",
         "en": "Graphics"
@@ -1720,6 +1907,7 @@
       "name": "Slaid",
       "version": "1.0.0",
       "category": "Office",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Perkantoran",
         "en": "Office"
@@ -1768,6 +1956,7 @@
       "name": "Sudoku",
       "version": "1.0.0",
       "category": "Games",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Permainan",
         "en": "Games"
@@ -1816,6 +2005,7 @@
       "name": "Surat",
       "version": "1.0.0",
       "category": "Communication",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Komunikasi",
         "en": "Communication"
@@ -1864,6 +2054,7 @@
       "name": "TebakKata",
       "version": "1.0.0",
       "category": "Games",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Permainan",
         "en": "Games"
@@ -1912,6 +2103,7 @@
       "name": "Tuntas",
       "version": "1.0.0",
       "category": "Productivity",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Produktivitas",
         "en": "Productivity"
@@ -1960,6 +2152,7 @@
       "name": "TutorBelajar",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"
@@ -2008,6 +2201,7 @@
       "name": "UnsurKimia",
       "version": "1.0.0",
       "category": "Education",
+      "subCategory": "",
       "categoryLabel": {
         "id": "Edukasi",
         "en": "Education"

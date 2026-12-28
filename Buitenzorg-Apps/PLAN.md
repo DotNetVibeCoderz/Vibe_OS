@@ -1,10 +1,10 @@
 # PLAN.md — Roadmap Ekosistem Aplikasi Buitenzorg-Apps
 
-> Roadmap pengembangan aplikasi sehari-hari (**Kerja**, **Belajar**, dan **Bermain/Hiburan**) untuk melengkapi ekosistem **[Buitenzorg OS](https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg)**.
+> Roadmap pengembangan aplikasi sehari-hari (**Kerja**, **Belajar**, **Bermain/Hiburan**), **Aplikasi Profesi Khusus**, **Widget Desktop Harian**, dan **Aplikasi Berbasis AI & Internet** untuk melengkapi ekosistem **[Buitenzorg OS](https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg)**.
 >
-> Pedoman standar repo: [Instructions.txt](Instructions.txt) · Tracking progres harian: [Progress.md](Progress.md) · Katalog terpasang: [README.md](README.md)
+> Pedoman standar repo: [Instructions.txt](Instructions.txt) · Tracking progres harian: [Progress.md](Progress.md) · Katalog terpasang: [README.md](README.md) · Katalog Web 3D: [dotnetvibecoderz.github.io/Vibe_OS](https://dotnetvibecoderz.github.io/Vibe_OS/)
 >
-> **Tanggal Analisa & Penyusunan:** 27 Desember 2026
+> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet):** 28 Desember 2026
 
 ---
 
@@ -187,45 +187,184 @@ Mengacu pada evaluasi resmi **`Buitenzorg/docs/browser-engines.id.md`**, **Servo
 
 ## 4. Pentahapan Rilis (Release Waves)
 
-| Gelombang | Fokus Utama | Jumlah App | Daftar Aplikasi | Status |
+| Gelombang | Fokus Utama | Jumlah Produk | Daftar Produk | Status |
 |---|---|---:|---|---|
 | **Wave 0** | Fondasi Ekosistem & Aplikasi Perdana | 1 app + 1 tool | `Lifestyle/Adwam`, `tools/app-browser`, katalog `README.md`, `.gitignore` | ✅ **Selesai** |
-| **Wave 1** | **Esensial Harian (`P0`) + Flagship Web Modern** — produktivitas inti, belajar inti, 2 puzzle abadi, & port **Servo** | **11** | `PerambanServo` *(Flagship)*, `LembarKerja`, `Naskah`, `Kalender`, `Tuntas`, `KunciBrankas`, `IngatKartu`, `KamusNusantara`, `KetikCepat`, `Catur`, `Sudoku` | 🔜 **Berikutnya** |
-| **Wave 2** | **Produktivitas, Edukasi & Kreasi Menengah (`P1`)** | **12** | `Slaid`, `Surat`, `KasHarian`, `ApiLab`, `SketsaVektor`, `GrafikaMath`, `PetaPikir`, `TutorBelajar`, `TebakKata`, `PikselKarya`, `IramaBeat`, `KabarFeed` | ⏳ Direncanakan |
-| **Wave 3** | **Utilitas Harian, Sains & Gaya Hidup (`P1/P2`)** | **10** | `Kontak`, `DevKit`, `KlipLayar`, `Konversi`, `UnsurKimia`, `AtlasDunia`, `NadaLatih`, `PapanKlasik`, `Cuaca`, `JurnalHarian` | ⏳ Direncanakan |
-| **Wave 4** | **Hiburan Lanjutan & Showcase Performa Native (`P2`)** | **5** | `PotongAudio`, `BentengKebun`, `BalapNusantara`, `RimbaQuest`, `BoyEmu` | ⏳ Direncanakan |
+| **Wave 1** | **Esensial Harian (`P0`) + Flagship Web Modern** — produktivitas inti, belajar inti, 2 puzzle abadi, & port **Servo** | **11** | `PerambanServo` *(Flagship)*, `LembarKerja`, `Naskah`, `Kalender`, `Tuntas`, `KunciBrankas`, `IngatKartu`, `KamusNusantara`, `KetikCepat`, `Catur`, `Sudoku` | ✅ **Selesai (11/11)** |
+| **Wave 2** | **Produktivitas, Edukasi & Kreasi Menengah (`P1`)** | **12** | `Slaid`, `Surat`, `KasHarian`, `ApiLab`, `SketsaVektor`, `GrafikaMath`, `PetaPikir`, `TutorBelajar`, `TebakKata`, `PikselKarya`, `IramaBeat`, `KabarFeed` | ✅ **Selesai (12/12)** |
+| **Wave 3** | **Utilitas Harian, Sains & Gaya Hidup (`P1/P2`)** | **10** | `Kontak`, `DevKit`, `KlipLayar`, `Konversi`, `UnsurKimia`, `AtlasDunia`, `NadaLatih`, `PapanKlasik`, `Cuaca`, `JurnalHarian` | ✅ **Selesai (10/10)** |
+| **Wave 4** | **Hiburan Lanjutan & Showcase Performa Native (`P2`)** | **5** | `PotongAudio`, `BentengKebun`, `BalapNusantara`, `RimbaQuest`, `BoyEmu` | ✅ **Selesai (5/5)** |
+| **Wave 5** | **Fase 2 — Aplikasi Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | **10** | `PosKasir`, `ObdReader`, `PlateGate`, `GuidedMissileSim`, `DroneMissionPlanner`, `GroundWarSim`, `SonarSimulator`, `BridgeNavSim`, `AtcRadarSim`, `FlightPlanner` | 🔜 **Berikutnya** |
+| **Wave 6** | **Fase 2 — Aplikasi Profesi Batch 2** *(Arsitektur, Lalu Lintas, Feri, Pendidikan, Teknik Sipil & BPN)* | **10** | `BuitenzorgCAD`, `SunPathStudio`, `TrafficLightSim`, `FerryLoadBalance`, `InteractiveWhiteboard`, `GradeBook`, `StructSim`, `RoadBridgeInspect`, `RabEstimator`, `PetaBidang` | ⏳ Direncanakan |
+| **Wave 7** | **Fase 2 — Aplikasi Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Pertanian, Kuliner, Hukum, Tambang, Jaringan & Media)* | **12** | `KlinikEMR`, `EcgVitalMonitor`, `ApotekDesk`, `CircuitLab`, `GudangWMS`, `ContainerLoad3D`, `TaniSmart`, `KitchenCosting`, `PerkaraDesk`, `BoreholeLog`, `NetTopoLab`, `TeleprompterPro` | ⏳ Direncanakan |
+| **Wave 8** | **Fase 2 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | **22** | 6 Work (`Stocks`, `WorldClock`, `FocusTimer`, `StickyNotes`, `CurrencyRate`, `SystemPulse`), 5 Education, 6 Home, 5 Entertainment | ⏳ Direncanakan |
+| **Wave 9** | **Fase 2 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas · Local LLM + Vault/Cloud)* | **10** | `SpeakEnglish`, `CodeMentorAI`, `PaperDigest`, `ScanBusinessCard`, `MeetingScribe`, `ResumeCraft`, `DocTranslate`, `ReceiptScan`, `MailDrafter`, `SecondBrain` | ⏳ Direncanakan |
+| **Wave 10** | **Fase 2 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | **10** | `SmartPlanner`, `ChefFridge`, `HomeFixAI`, `FitCoachAI`, `TripGenius`, `PodcastStudioAI`, `VisionCaption`, `SqlPilot`, `StoryForge`, `TriviaArenaAI` | ⏳ Direncanakan |
 
-> **Ringkasan Distribusi:**
-> - **Total Aplikasi Roadmap Baru:** **38 aplikasi** (15 Kerja, Web Modern & Produktivitas · 9 Belajar & Edukasi · 14 Bermain, Kreasi & Hiburan)
-> - **Total Jika Termasuk Wave 0:** **39 aplikasi Buitenzorg OS** + **1 aplikasi pendukung lintas-OS (`Buitenzorg App Browser`)**
+> **Ringkasan Total Roadmap Ekosistem:**
+> - **Fase 1 (Wave 0–4 — Selesai 100%):** **39 aplikasi Buitenzorg OS** + **1 Supporting Tool (`Buitenzorg App Browser`)** + **GitHub Pages 3D Storefront**
+> - **Fase 2 (Wave 5–10 — Ekspansi Baru):** **74 produk baru** (**32 Aplikasi Profesi** di 24 profesi · **22 Widget Harian** di 4 kategori · **20 Aplikasi AI/Internet**)
+> - **Grand Total Target Buitenzorg-Apps:** **113 paket `.bzpkg` Buitenzorg OS** + **1 Supporting Tool PC** (0 duplikat fungsi!)
+
+---
+
+## 4B. Ekspansi Fase 2 — Aplikasi Profesi Khusus, Widget Harian & Aplikasi AI/Internet (74 Produk Baru)
+
+> **Prinsip Anti-Duplikasi (Wajib):** Seluruh daftar di bawah telah diaudit terhadap 44+ built-in apps Buitenzorg OS dan 39 aplikasi Fase 1 agar **tidak ada satupun fungsi yang tumpang tindih/duplikat**.
+> - `PosKasir` (kasir ritel/barcode/shift/struk) ≠ `KasHarian` (pembukuan pribadi/UMKM & invoice)
+> - `BuitenzorgCAD` (CAD presisi berskala & DXF) ≠ `SketsaVektor` (diagram/flowchart umum)
+> - `InteractiveWhiteboard` (papan tulis mengajar layar penuh + alat ukur) ≠ `Slaid` (presentasi) ≠ `MPaint` (coretan dasar)
+> - `ScanBusinessCard` (OCR kamera → CRM/vCard) ≠ `Kontak` (buku alamat)
+> - `SecondBrain` (pencarian semantik lintas dokumen / RAG) ≠ `Catatan` (editor Markdown tunggal)
+> - Widget (`PrayerTimes`, `WeatherMini`, `FocusTimer`, dll.) adalah **ubin ringkas real-time di desktop**, bukan duplikat aplikasi penuh.
+
+---
+
+### Pilar D — Aplikasi Profesi Khusus (`src/Profession/<ProfessionName>/<AppName>` · 32 Aplikasi di 24 Profesi)
+
+Satu profesi dapat didukung oleh lebih dari 1 aplikasi. Seluruh aplikasi profesi yang mengelola data transaksi/aset menggunakan **SQLite DB** lokal yang persisten di `/disk`, serta mendukung **mode simulasi sensor/perangkat keras otomatis** saat diuji di PC/QEMU (`Buitenzorg.Devices` / `Webcam` / `Serial UART`).
+
+| ID | Profesi | Aplikasi & Path (`src/Profession/...`) | Wave | Prioritas | Bahasa / Stack | Deskripsi & Fitur Utama |
+|---|---|---|---:|---|---|---|
+| `PR-01` | **Cashier** | **PosKasir** (`Profession/Cashier/PosKasir`) | Wave 5 | `P0` | C# JIT + Skia + SQLite | **Point of Sale (POS) Kasir**: katalog SKU & pemindai barcode (keyboard/webcam), keranjang transaksi cepat, diskon/PPN, pembayaran Tunai/QRIS/Split, cetak struk termal ESC/POS & PDF, laporan kas shift & tutup kasir harian (SQLite). |
+| `PR-02` | **Mechanic** | **ObdReader** (`Profession/Mechanic/ObdReader`) | Wave 5 | `P0` | C# JIT + Skia + `Buitenzorg.Devices` (UART) + SQLite | **OBD-II Vehicle Analyzer**: pembaca & penghapus kode DTC (`P0xxx/C0xxx/B0xxx/U0xxx`) + kamus diagnosis kerusakan, telemetri live RPM/suhu coolant/O2/MAF/throttle via adapter ELM327 (+ simulator mesin live), grafik osiloskop sensor Skia, & log servis kendaraan. |
+| `PR-03` | **ParkingGateAttendant** | **PlateGate** (`Profession/ParkingGateAttendant/PlateGate`) | Wave 5 | `P0` | C# JIT + Skia + Webcam/CV + SQLite | **Plate Detector & Parking Gate Manager**: pindai & baca pelat nomor kendaraan via webcam/kamera (+ mode uji foto), pencatatan *vehicle-in* & *vehicle-out*, tarif progresif/langganan, pembayaran & buka palang (GPIO/serial), laporan pendapatan shift/harian, & **SQLite DB**. |
+| `PR-04` | **MissileExpert** | **GuidedMissileSim** (`Profession/MissileExpert/GuidedMissileSim`) | Wave 5 | `P1` | C# JIT + Skia / `Buitenzorg.Three` | **Missile / Guided Missile Simulator**: simulasi balistik & kendali rudal terpandu (*Proportional Navigation* PN/APN, fase boost-midcourse-terminal), model aerodinamika (angin, hambat, gravitasi, multi-stage), visualisasi lintasan 2D/3D, radar target bergerak, & laporan akurasi intercept. |
+| `PR-05` | **DronePilot** | **DroneMissionPlanner** (`Profession/DronePilot/DroneMissionPlanner`) | Wave 5 | `P0` | C# JIT + Skia + `Buitenzorg.Three` | **Mission Planner, Drone Route & Flight Simulator**: perencana rute *waypoint* & grid pemetaan udara, estimasi baterai/angin/RTH, zona geofence, ekspor misi MAVLink/JSON, dan simulator terbang quadcopter/fixed-wing dengan HUD horizon buatan. |
+| `PR-06` | **Army** | **GroundWarSim** (`Profession/Army/GroundWarSim`) | Wave 5 | `P1` | C# JIT + Skia | **Tactical Ground War Simulator**: simulasi taktik pertempuran darat pada peta topografi/kontur & garis pandang (*Line-of-Sight*), formasi satuan (infanteri, lapis baja, artileri, pertahanan udara), simulasi logistik amunisi/BBM, & laporan evaluasi taktis (AAR). |
+| `PR-07` | **Navy** | **SonarSimulator** (`Profession/Navy/SonarSimulator`) | Wave 5 | `P1` | C# JIT + Skia + `Buitenzorg.Media` | **Naval Active/Passive Sonar Simulator**: tampilan PPI sonar-radar & *waterfall* B-scan/LOFAR, propagasi akustik laut (termoklin, salinitas, derau lingkungan), klasifikasi kontak bawah air/permukaan, serta analisis *Target Motion Analysis* (TMA). |
+| `PR-08` | **Navy** | **BridgeNavSim** (`Profession/Navy/BridgeNavSim`) | Wave 5 | `P2` | C# JIT + Skia | **Maritime Bridge & ARPA Radar Simulator**: simulasi navigasi anjungan kapal, plot ARPA anti-tubrukan (CPA/TCPA sesuai COLREG), kompas giro, peta batimetri & arus pasang surut. |
+| `PR-09` | **Aviation** | **AtcRadarSim** (`Profession/Aviation/AtcRadarSim`) | Wave 5 | `P1` | C# JIT + Skia | **Air Traffic Control (ATC) Radar Simulator**: layar radar ruang udara terminal/approach, instruksi heading/ketinggian/kecepatan, separasi aman antar pesawat, manajemen antrean runway, sel cuaca badai, & penilaian keselamatan. |
+| `PR-10` | **Aviation** | **FlightPlanner** (`Profession/Aviation/FlightPlanner`) | Wave 5 | `P2` | C# JIT + Skia + `Buitenzorg.Net` | **Flight Dispatch, Weight & Balance & METAR**: rencana rute penerbangan, kalkulasi *Weight & Balance* (CG envelope), perhitungan bahan bakar trip/alternate/reserve, serta dekoder cuaca penerbangan METAR/TAF. |
+| `PR-11` | **Architect** | **BuitenzorgCAD** (`Profession/Architect/BuitenzorgCAD`) | Wave 6 | `P0` | C# JIT + Skia | **2D/2.5D Architectural CAD**: gambar denah berskala presisi (mm/cm/m), dinding/pintu/jendela parametrik, dimensi & anotasi otomatis, layer CAD, *object snap* (endpoint/midpoint/ortho), kalkulasi luas lantai, dan impor/ekspor **DXF / SVG / PDF**. |
+| `PR-12` | **Architect** | **SunPathStudio** (`Profession/Architect/SunPathStudio`) | Wave 6 | `P2` | C# JIT + Skia | **Solar Path & Daylighting Analyzer**: diagram lintasan matahari tahunan berdasarkan lintang/bujur proyek, simulasi bayangan fasad bangunan & evaluasi pencahayaan/panas tropis. |
+| `PR-13` | **TrafficPolice** | **TrafficLightSim** (`Profession/TrafficPolice/TrafficLightSim`) | Wave 6 | `P0` | C# JIT + Skia | **Traffic Light & Intersection Flow Simulator**: simulasi persimpangan 4 lengan/bundaran/koridor arteri, pengaturan fase lampu (*fixed* vs adaptif sensor), simulasi kendaraan (motor/mobil/bus/ambulans prioritas), analisis panjang antrean & *Level of Service* (LOS A–F), serta optimasi *green wave*. |
+| `PR-14` | **FerryFieldOfficer** | **FerryLoadBalance** (`Profession/FerryFieldOfficer/FerryLoadBalance`) | Wave 6 | `P0` | C# JIT + Skia + SQLite | **Ferry Vehicle Deck Parking & Ship Balance Simulator**: simulasi penataan parkir kendaraan di geladak kapal feri Ro-Ro (motor, sedan, bus, truk tronton), kalkulasi real-time **Trim, Heel/List, Titik Berat (CoG), & Stabilitas GM**, peringatan bahaya miring, serta cetak rencana muat (*stowage plan*). |
+| `PR-15` | **Teacher** | **InteractiveWhiteboard** (`Profession/Teacher/InteractiveWhiteboard`) | Wave 6 | `P0` | C# JIT + Skia | **Classroom Interactive Whiteboard**: papan tulis digital layar penuh (pena anti-aliased, stabilo, penggaris/busur derajat/jangka interaktif, latar kisi/garis/koordinat Kartesius, sisip gambar soal, sorotan fokus, timer kelas, & ekspor papan ke PDF/PNG). |
+| `PR-16` | **Teacher** | **GradeBook** (`Profession/Teacher/GradeBook`) | Wave 6 | `P1` | C# JIT + Skia + SQLite | **Buku Nilai, Presensi & Analisis Kelas**: kelola rombongan belajar, absensi harian, pembobotan tugas/UTS/UAS, grafik distribusi nilai & ketuntasan KKM, serta ekspor rapor PDF/CSV. |
+| `PR-17` | **CivilEngineer** | **StructSim** (`Profession/CivilEngineer/StructSim`) | Wave 6 | `P0` | C# JIT + Skia | **Simulator Struktur Bangunan (Truss & Portal FEM)**: pemodelan struktur 2D rangka batang & portal gedung bertingkat, input beban mati/hidup/angin/gempa (SNI), visualisasi diagram **Gaya Geser (SFD), Momen Lentur (BMD), Gaya Aksial, & Deformasi elastis**, plus cek faktor keamanan material. |
+| `PR-18` | **CivilEngineer** | **RoadBridgeInspect** (`Profession/CivilEngineer/RoadBridgeInspect`) | Wave 6 | `P0` | C# JIT + Skia + CV/AI + SQLite | **Inspeksi Kerusakan Jalan & Jembatan (Computer Vision)**: analisis foto/kamera permukaan aspal & struktur jembatan (deteksi retak buaya, lubang/*pothole*, *spalling* beton, korosi), pemetaan keparahan PCI/kondisi jembatan, penandaan koordinat, & laporan inspeksi PDF + SQLite. |
+| `PR-19` | **CivilEngineer** | **RabEstimator** (`Profession/CivilEngineer/RabEstimator`) | Wave 6 | `P1` | C# JIT + Skia + SQLite | **Estimator RAB & AHSP Konstruksi**: perhitungan volume item pekerjaan & Rencana Anggaran Biaya berdasarkan koefisien AHSP (bahan, upah, alat), grafik Kurva-S jadwal proyek, & ekspor RAB ke CSV/PDF. |
+| `PR-20` | **BPN** | **PetaBidang** (`Profession/BPN/PetaBidang`) | Wave 6 | `P0` | C# JIT + Skia + SQLite | **Pendataan & Pemetaan Tanah dan Bangunan (Kadastral)**: input & plot poligon bidang tanah (TM-3°/UTM/WGS84 atau jarak-azimuth ukur lapangan), hitung luas otomatis, deteksi tumpang tindih (*overlap*) antar bidang, basis data NIB/pemilik/hak/NJOP/bangunan (SQLite), cetak Peta Bidang / Surat Ukur PDF & ekspor GeoJSON. |
+| `PR-21` | **Healthcare** | **KlinikEMR** (`Profession/Healthcare/KlinikEMR`) | Wave 7 | `P1` | C# JIT + Skia + SQLite | **Rekam Medis Klinik (EMR) & Resep Digital**: registrasi pasien, catatan klinis SOAP, pencarian kode ICD-10 offline, tren tanda vital, peringatan alergi obat, & cetak resep PDF (SQLite). |
+| `PR-22` | **Healthcare** | **EcgVitalMonitor** (`Profession/Healthcare/EcgVitalMonitor`) | Wave 7 | `P2` | C# JIT + Skia | **ECG & Vital Signs Monitor Simulator**: simulasi real-time gelombang EKG 12-lead, SpO2 pletismograf, NIBP, laju napas, & skenario pelatihan deteksi aritmia bagi dokter/perawat/paramedis. |
+| `PR-23` | **Pharmacist** | **ApotekDesk** (`Profession/Pharmacist/ApotekDesk`) | Wave 7 | `P1` | C# JIT + SQLite | **Manajemen Obat Apotek, FEFO & Kalkulator Dosis**: inventaris batch & tanggal kadaluarsa (peringatan FEFO), kalkulator dosis pediatrik/berat badan, cek interaksi obat dasar, & laporan stok SQLite. |
+| `PR-24` | **ElectricalEngineer** | **CircuitLab** (`Profession/ElectricalEngineer/CircuitLab`) | Wave 7 | `P1` | C# JIT + Skia | **Electronic Circuit & Digital Logic Simulator**: perancangan rangkaian analog/digital (R, L, C, dioda, transistor, op-amp, gerbang logika & flip-flop), simulasi arus/tegangan DC/AC/transient live dengan osiloskop virtual. |
+| `PR-25` | **Logistics** | **GudangWMS** (`Profession/Logistics/GudangWMS`) | Wave 7 | `P1` | C# JIT + Skia + SQLite | **Warehouse Management & Rack Map**: peta rak gudang 2D, pencatatan *inbound/outbound*, *stock opname* barcode/webcam, peringatan *reorder point*, & laporan pergerakan stok SQLite. |
+| `PR-26` | **Logistics** | **ContainerLoad3D** (`Profession/Logistics/ContainerLoad3D`) | Wave 7 | `P2` | C# JIT + Skia / `Buitenzorg.Three` | **3D Container & Truck Cargo Optimizer**: optimasi *bin-packing* 3D muatan boks untuk kontainer 20ft/40ft & truk boks, perhitungan distribusi beban sumbu, serta panduan susun bertahap. |
+| `PR-27` | **Agriculture** | **TaniSmart** (`Profession/Agriculture/TaniSmart`) | Wave 7 | `P1` | C# JIT + Skia + CV/AI + SQLite | **Manajemen Lahan, Dosis Pupuk & Kesehatan Tanaman**: kalkulator dosis pupuk NPK per luas & fase tumbuh, kalender tanam/irigasi, pencatatan hasil panen & HPP per petak (SQLite), plus deteksi gejala hama/penyakit daun dari foto. |
+| `PR-28` | **Culinary** | **KitchenCosting** (`Profession/Culinary/KitchenCosting`) | Wave 7 | `P2` | C# JIT + SQLite | **Recipe Scaler, Food Cost & Kitchen Display**: kalkulasi HPP resep & margin menu (*food cost %*), penskalaan porsi otomatis, manajemen stok bahan dapur, & tampilan antrean pesanan (*KDS*). |
+| `PR-29` | **Legal** | **PerkaraDesk** (`Profession/Legal/PerkaraDesk`) | Wave 7 | `P2` | C# JIT + SQLite | **Manajemen Perkara, Tenggat Sidang & Draf Kontrak**: pelacakan nomor perkara, pengingat jadwal sidang & batas banding/kasasi, repositori dokumen bukti, & templat klausul kontrak hukum Indonesia. |
+| `PR-30` | **Mining** | **BoreholeLog** (`Profession/Mining/BoreholeLog`) | Wave 7 | `P2` | C# JIT + Skia + SQLite | **Drillhole Stratigraphy & Reserve Estimator**: pencatatan log bor litologi, penampang stratigrafi 2D Skia, kalkulasi kadar rata-rata & estimasi volume cadangan mineral (SQLite + CSV). |
+| `PR-31` | **NetworkAdmin** | **NetTopoLab** (`Profession/NetworkAdmin/NetTopoLab`) | Wave 7 | `P1` | C# JIT + Skia + `Buitenzorg.Net` | **Network Subnetting, Topology & Diagnostics**: kalkulator IPv4/IPv6 CIDR & VLSM, desainer topologi VLAN/router/firewall, simulasi tabel routing, & utilitas diagnostik ping/DNS/TCP port. |
+| `PR-32` | **Media** | **TeleprompterPro** (`Profession/Media/TeleprompterPro`) | Wave 7 | `P2` | C# JIT + Skia | **Studio Teleprompter & Broadcast Rundown**: teleprompter 60fps ultra-halus dengan kontrol kecepatan/ukuran font/mode cermin (*mirror flip* glass rig), penanda segmen & stopwatch rundown siaran. |
+
+---
+
+### Pilar E — Widget Desktop Harian (`src/Widget/<Category>/<NamaWidget>` · 22 Widget di 4 Kategori)
+
+Widget dirancang ultra-ringan, berformat ubin kompak (*compact glanceable tile* / jendela tanpa bingkai atau *always-on-desktop*), hemat RAM & CPU, dwibahasa ID/EN, dan mendukung tema Gelap/Terang Buitenzorg OS.
+
+| ID | Kategori | Widget & Path (`src/Widget/...`) | Wave | Prioritas | Deskripsi & Fungsi Harian |
+|---|---|---|---:|---|---|
+| `WG-01` | **Work** | **Stocks** (`Widget/Work/Stocks`) | Wave 8 | `P0` | Ticker saham IHSG/IDX, saham global & aset kripto dengan grafik *sparkline* mini, persentase perubahan harian, & daftar pantau kustom (cache offline + update HTTP). |
+| `WG-02` | **Work** | **WorldClock** (`Widget/Work/WorldClock`) | Wave 8 | `P0` | Jam multi-zona waktu kerja (WIB/WITA/WIT, UTC, Tokyo, London, New York) lengkap dengan indikator siang/malam & jam kerja aktif. |
+| `WG-03` | **Work** | **FocusTimer** (`Widget/Work/FocusTimer`) | Wave 8 | `P0` | Widget cincin timer fokus/Pomodoro mini 1-klik mulai/jeda di sudut layar lengkap penghitung sesi harian. |
+| `WG-04` | **Work** | **StickyNotes** (`Widget/Work/StickyNotes`) | Wave 8 | `P0` | Kertas tempel (*sticky notes*) warna pastel/obsidian langsung di desktop untuk catatan kilat & daftar ceklis mini. |
+| `WG-05` | **Work** | **CurrencyRate** (`Widget/Work/CurrencyRate`) | Wave 8 | `P1` | Papan kurs mata uang mini (USD/EUR/SGD/JPY/MYR/SAR ↔ IDR + emas XAU) dengan konversi instan 1 baris. |
+| `WG-06` | **Work** | **SystemPulse** (`Widget/Work/SystemPulse`) | Wave 8 | `P1` | Monitor telemetri sistem ringkas (CPU, memori, kapasitas `/disk`, & trafik jaringan RX/TX) secara live di desktop. |
+| `WG-07` | **Education** | **WordOfTheDay** (`Widget/Education/WordOfTheDay`) | Wave 8 | `P0` | Kartu kosakata harian (KBBI baku + English IELTS/TOEFL) lengkap arti, contoh kalimat & tombol ganti cepat. |
+| `WG-08` | **Education** | **ExamCountdown** (`Widget/Education/ExamCountdown`) | Wave 8 | `P1` | Hitung mundur menuju tanggal ujian/skripsi/beasiswa dilengkapi bilah progres target jam belajar harian. |
+| `WG-09` | **Education** | **FormulaCard** (`Widget/Education/FormulaCard`) | Wave 8 | `P1` | Kartu rumus cepat bergilir (Matematika, Fisika, Kimia, Kompleksitas Algoritma) dengan tombol pin & acak. |
+| `WG-10` | **Education** | **StudyStreak** (`Widget/Education/StudyStreak`) | Wave 8 | `P1` | Heatmap mini konsistensi belajar 7 minggu terakhir & tombol catat sesi 1-klik untuk menjaga *streak*. |
+| `WG-11` | **Education** | **FlashPeek** (`Widget/Education/FlashPeek`) | Wave 8 | `P2` | Kuis mikro 1 kartu flashcard langsung di desktop (baca dek `IngatKartu` atau dek bawaan) untuk hafalan sambil lalu. |
+| `WG-12` | **Home** | **PrayerTimes** (`Widget/Home/PrayerTimes`) | Wave 8 | `P0` | Jadwal shalat 5 waktu ringkas + hitung mundur waktu shalat berikutnya & tanggal Hijriah langsung di desktop. |
+| `WG-13` | **Home** | **WeatherMini** (`Widget/Home/WeatherMini`) | Wave 8 | `P0` | Widget cuaca atmosferik ringkas: suhu aktual, prakiraan hujan 6 jam, indeks UV, & kualitas udara (AQI). |
+| `WG-14` | **Home** | **SmartHomeTile** (`Widget/Home/SmartHomeTile`) | Wave 8 | `P1` | Panel sakelar rumah pintar (*MQTT / HTTP REST / GPIO*) untuk lampu, suhu ruang, & status sensor IoT rumah. |
+| `WG-15` | **Home** | **WaterHabit** (`Widget/Home/WaterHabit`) | Wave 8 | `P1` | Pelacak hidrasi harian (target gelas air minum) dengan animasi level air & tombol tambah 1-klik. |
+| `WG-16` | **Home** | **ShoppingMini** (`Widget/Home/ShoppingMini`) | Wave 8 | `P2` | Daftar belanja dapur/rumah tangga ringkas langsung centang di desktop + estimasi total belanja. |
+| `WG-17` | **Home** | **BillReminder** (`Widget/Home/BillReminder`) | Wave 8 | `P2` | Pengingat tanggal jatuh tempo tagihan bulanan rumah (PLN, PDAM, internet, iuran) dengan indikator warna H-3. |
+| `WG-18` | **Entertainment** | **NowPlaying** (`Widget/Entertainment/NowPlaying`) | Wave 8 | `P0` | Kontrol pemutar musik mini (Putar/Jeda/Lanjut), sampul album, & bar equalizer spektrum mini di desktop. |
+| `WG-19` | **Entertainment** | **PhotoFrame** (`Widget/Entertainment/PhotoFrame`) | Wave 8 | `P1` | Bingkai foto digital (*slideshow*) bergaya minimalis dari folder foto pilihan di `/disk`. |
+| `WG-20` | **Entertainment** | **DailyQuote** (`Widget/Entertainment/DailyQuote`) | Wave 8 | `P1` | Kartu kutipan inspiratif, peribahasa Nusantara, & fakta sains unik harian (ID/EN) dengan tombol salin. |
+| `WG-21` | **Entertainment** | **SportsScore** (`Widget/Entertainment/SportsScore`) | Wave 8 | `P2` | Papan skor ringkas & jadwal pertandingan olahraga favorit (sepak bola, bulu tangkis, balap) dengan cache offline. |
+| `WG-22` | **Entertainment** | **MiniPet** (`Widget/Entertainment/MiniPet`) | Wave 8 | `P2` | Peliharaan virtual botani/kucing mini interaktif di desktop yang bereaksi pada waktu & sentuhan kursor. |
+
+---
+
+### Pilar F — Aplikasi Berbasis AI & Internet (`src/<Category>/<AppName>` · 20 Aplikasi)
+
+Seluruh aplikasi di pilar ini wajib mengimplementasikan **Arsitektur AI Hibrida Buitenzorg OS**:
+1. **Mode Lokal (Offline / Gratis)**: menggunakan `Buitenzorg.AI` (`LocalChatClient` GGUF `/disk/STORIES.GGU`, pemrosesan CV/OCR/DSP & indeks vektor lokal).
+2. **Mode Awan / Eksternal**: mendukung `OpenAIChatClient` (OpenAI, Azure OpenAI, DeepSeek, Ollama/endpoint kompatibel OpenAI), `AnthropicChatClient`, `ReplicateChatClient` / `ReplicateCaptioner`, dan `ElevenLabsAudioGenerator`.
+3. **Konfigurasi Fleksibel & Aman**: otomatis membaca daftar penyedia `/disk/AIPROV.CFG` & kunci terenkripsi dari **Brankas Rahasia OS** (`Buitenzorg.Security.SecretVault` `/disk/VAULT.BIN`, izin manifest `ai.cloud`), **atau** memungkinkan pengguna mengisi Endpoint, Model, & API Key **secara manual** di halaman Pengaturan aplikasi (disimpan tersamar / per sesi).
+
+| ID | Kategori | Aplikasi & Path (`src/...`) | Wave | Prioritas | Model Lokal & Eksternal | Deskripsi & Fitur Utama |
+|---|---|---|---:|---|---|---|
+| `AI-01` | **Education** | **SpeakEnglish** (`Education/SpeakEnglish`) | Wave 9 | `P0` | Lokal LLM + Cloud LLM / STT-TTS (Vault/Manual) | **AI English Speaking & Pronunciation Coach**: latihan percakapan bahasa Inggris real-time (skenario wawancara, kerja, travel, IELTS), input suara/teks, koreksi *grammar* & pelafalan instan, skor CEFR (A1–C2), serta audio balasan. |
+| `AI-02` | **Education** | **CodeMentorAI** (`Education/CodeMentorAI`) | Wave 9 | `P1` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Code Reviewer & Algorithm Tutor**: bedah kode C#/Rust/Python/Blood baris-per-baris, analisis Big-O, deteksi potensi bug & saran refactor, serta latihan soal pemrograman adaptif. |
+| `AI-03` | **Education** | **PaperDigest** (`Education/PaperDigest`) | Wave 9 | `P1` | Lokal LLM/RAG + Cloud LLM (Vault/Manual) | **AI Research Paper & PDF Analyzer**: muat jurnal/PDF ilmiah, hasilkan ringkasan terstruktur (Latar Belakang, Metodologi, Temuan, Keterbatasan), tanya-jawab langsung isi makalah, & ekspor sitasi BibTeX/APA. |
+| `AI-04` | **Work** | **ScanBusinessCard** (`Work/ScanBusinessCard`) | Wave 9 | `P0` | Lokal OCR/CV + Cloud Vision LLM (Vault/Manual) | **AI Business Card Scanner & CRM Extractor**: pindai kartu nama via webcam/foto, ekstrak otomatis nama, jabatan, perusahaan, telepon, email, & website ke database prospek SQLite, serta ekspor 1-klik ke **vCard (`.VCF`)** / CSV. |
+| `AI-05` | **Work** | **MeetingScribe** (`Work/MeetingScribe`) | Wave 9 | `P0` | Lokal Audio/LLM + Cloud STT/LLM (Vault/Manual) | **AI Meeting Transcriber & Minutes of Meeting**: rekam rapat atau impor WAV/MP3, buat transkrip, ringkasan keputusan rapat (MoM), & daftar *action items* + tenggat siap ekspor ke Markdown/`Tuntas`. |
+| `AI-06` | **Work** | **ResumeCraft** (`Work/ResumeCraft`) | Wave 9 | `P1` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI CV Tailor, ATS Optimizer & Interview Prep**: analisis kecocokan CV terhadap lowongan kerja, skor ATS, saran perbaikan pencapaian, generator surat lamaran ID/EN, & simulasi tanya-jawab wawancara. |
+| `AI-07` | **Work** | **DocTranslate** (`Work/DocTranslate`) | Wave 9 | `P1` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Document & Subtitle Translator**: terjemahkan dokumen panjang (`.MD`/`.TXT`/`.HTML`) & subtitle (`.SRT`/`.VTT`) dengan glosarium konsisten, editor paralel *side-by-side*, serta kontrol gaya bahasa. |
+| `AI-08` | **Work** | **ReceiptScan** (`Work/ReceiptScan`) | Wave 9 | `P1` | Lokal OCR + Cloud Vision LLM (Vault/Manual) | **AI Receipt & Invoice OCR Scanner**: pindai struk belanja/faktur lewat kamera/gambar, baca nama merchant, tanggal, rincian item, & total PPN secara otomatis ke rekap CSV siap impor ke `KasHarian`. |
+| `AI-09` | **Work** | **MailDrafter** (`Work/MailDrafter`) | Wave 9 | `P2` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Executive Email & Proposal Assistant**: susun draf email bisnis, surat resmi, & proposal penawaran (ID/EN) dengan pengatur nada (*Formal/Persuasif/Ringkas*) serta templat siap kirim. |
+| `AI-10` | **Productivity** | **SecondBrain** (`Productivity/SecondBrain`) | Wave 9 | `P0` | Lokal Index/RAG + Cloud LLM (Vault/Manual) | **Semantic Personal Knowledge Base (Local RAG)**: indeks seluruh dokumen `.MD`/`.TXT` di `/disk`, cari berdasarkan makna/konteks, tanya-jawab lintas catatan pribadi, & visualisasi graf keterkaitan topik. |
+| `AI-11` | **Productivity** | **SmartPlanner** (`Productivity/SmartPlanner`) | Wave 10 | `P1` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Time-Blocker & Goal Breakdown**: pecah target besar menjadi jadwal blok waktu harian otomatis, deteksi kelebihan beban jadwal, & ekspor kalender `.ICS`. |
+| `AI-12` | **Home** | **ChefFridge** (`Home/ChefFridge`) | Wave 10 | `P0` | Lokal LLM + Cloud Vision/LLM (Vault/Manual) | **AI Fridge-to-Recipe & Meal Planner**: foto isi kulkas atau ketik bahan yang tersedia, dapatkan resep masakan Nusantara/global sesuai diet/alergi, estimasi gizi, rencana menu 7 hari, & daftar belanja. |
+| `AI-13` | **Home** | **HomeFixAI** (`Home/HomeFixAI`) | Wave 10 | `P1` | Lokal LLM + Cloud Vision/LLM (Vault/Manual) | **AI Home Repair & Appliance Troubleshooter**: foto kerusakan rumah/peralatan atau tulis keluhan (AC, listrik, pipa, kode error mesin cuci), peroleh diagnosis, daftar perkakas, langkah perbaikan aman, & estimasi biaya. |
+| `AI-14` | **Lifestyle** | **FitCoachAI** (`Lifestyle/FitCoachAI`) | Wave 10 | `P1` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Personal Workout & Nutrition Coach**: program latihan adaptif rumahan/gym sesuai target & alat yang tersedia, target kalori/makro harian, & log progres kebugaran mingguan. |
+| `AI-15` | **Lifestyle** | **TripGenius** (`Lifestyle/TripGenius`) | Wave 10 | `P1` | Lokal LLM + Cloud LLM / Web (Vault/Manual) | **AI Travel Itinerary & Budget Planner**: susun rencana perjalanan harian lengkap (destinasi, rute efisien, kuliner lokal/halal, estimasi anggaran, & daftar perlengkapan) dengan simpan offline. |
+| `AI-16` | **Multimedia** | **PodcastStudioAI** (`Multimedia/PodcastStudioAI`) | Wave 10 | `P1` | Lokal Audio/LLM + ElevenLabs/Cloud LLM (Vault/Manual) | **AI Podcast Script, Voiceover & Show-Notes**: tulis naskah siaran, sintesis sulih suara/efek via `Buitenzorg.AI` (`ElevenLabs`/lokal), rapikan jeda audio, & hasilkan *chapter timestamps* otomatis. |
+| `AI-17` | **Multimedia** | **VisionCaption** (`Multimedia/VisionCaption`) | Wave 10 | `P2` | Lokal CV + ReplicateCaptioner/Vision LLM (Vault/Manual) | **AI Photo Organizer, Smart Tagger & Alt-Text**: pindai galeri foto `/disk`, hasilkan takarir/alt-text otomatis, tag semantik, & pencarian foto berbahasa alami (*"matahari terbenam di pantai"*). |
+| `AI-18` | **Developer** | **SqlPilot** (`Developer/SqlPilot`) | Wave 10 | `P0` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Natural-Language to SQLite Studio**: muat berkas `.db`/`.sqlite`, ketik pertanyaan dalam bahasa manusia, hasilkan & jalankan kueri SQL aman (*read-only guard*), jelaskan *query plan*, & tampilkan grafik tabel. |
+| `AI-19` | **Entertainment** | **StoryForge** (`Entertainment/StoryForge`) | Wave 10 | `P1` | Lokal LLM/Img + Cloud LLM/Img/TTS (Vault/Manual) | **AI Interactive Fiction & Dungeon Master**: petualangan cerita interaktif dinamis (fantasi Nusantara, detektif, sci-fi) lengkap dengan status karakter, inventaris, ilustrasi adegan, & opsi narasi suara. |
+| `AI-20` | **Games** | **TriviaArenaAI** (`Games/TriviaArenaAI`) | Wave 10 | `P2` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Dynamic Quiz & Party Trivia Host**: kuis interaktif dengan topik kustom tak terbatas, mode 1–4 pemain lokal, tingkat kesulitan adaptif, & penjelasan fakta menarik di tiap ronde. |
+
+---
+
+### Pembaruan Infrastruktur Pendukung untuk Fase 2
+- **Upgrade `tools/app-browser` & `site/scripts/build_catalog.py`**: memperluas pemindai katalog agar mengenali sekaligus struktur **2 tingkat** (`src/<Category>/<App>`) dan **3 tingkat** (`src/Profession/<ProfessionName>/<AppName>` serta `src/Widget/<Category>/<NamaWidget>`), lengkap dengan filter **Profesi**, **Widget**, dan **AI/Internet** di App Browser maupun GitHub Pages 3D Storefront.
 
 ---
 
 ## 5. Standar Struktur Kategori Repository
 
-Setiap aplikasi baru wajib mengikuti struktur 2 tingkat sesuai [Instructions.txt](Instructions.txt) agar otomatis terdeteksi oleh **`Buitenzorg App Browser`**:
+Setiap produk baru wajib mengikuti salah satu dari 3 pola struktur resmi sesuai [Instructions.txt](Instructions.txt) agar otomatis terdeteksi oleh **`Buitenzorg App Browser`** dan generator GitHub Pages:
 
 ```text
+# 1. Aplikasi Umum & Aplikasi AI/Internet (2 level):
 src/<Kategori>/<NamaAplikasi>/
-├── app.manifest                 # Manifest resmi Buitenzorg OS (id, name, type, language, permissions, dll.)
-├── icon.png                     # Ikon aplikasi beresolusi bersih
+packages/<Kategori>/<NamaAplikasi>/
+
+# 2. Aplikasi Profesi Khusus (3 level — 1 profesi dapat memiliki >1 aplikasi):
+src/Profession/<ProfessionName>/<AppName>/
+packages/Profession/<ProfessionName>/<AppName>/
+
+# 3. Widget Desktop Harian (3 level):
+src/Widget/<Category>/<NamaWidget>/
+packages/Widget/<Category>/<NamaWidget>/
+
+# Struktur internal standar di setiap folder produk:
+├── app.manifest                 # Manifest resmi Buitenzorg OS (id, name, type, language, permissions, mis. ai.cloud)
+├── icon.png                     # Ikon aplikasi/widget beresolusi bersih
 ├── README.md                    # Penjelasan fitur, asal (Original vs Port/Clone + atribusi), cara build & jalankan
 ├── docs/
-│   ├── architecture.md          # Arsitektur teknis & keputusan desain
+│   ├── architecture.md          # Arsitektur teknis, skema DB SQLite / AI Vault & keputusan desain
 │   ├── user-guide.md            # Panduan pemakaian & pintasan keyboard
 │   ├── testing.md               # Hasil self-test PC & verifikasi QEMU Buitenzorg OS
 │   ├── screenshot/              # Minimal 2-5 screenshot live dari emulator Buitenzorg OS (QEMU)
-│   └── marketing/               # Grafis siap posting media sosial (MCP Rodin / GPT Image Flare) + marketing-copy.md
+│   └── marketing/
+│       ├── id/                  # Grafis promosi Bahasa Indonesia (GPT Image Flare) + marketing-copy.md
+│       └── en/                  # Grafis promosi English (GPT Image Flare) + marketing-copy.md
 └── ... (kode sumber & aset)
-
-packages/<Kategori>/<NamaAplikasi>/
-├── <namaapp>.bzpkg              # Paket installer universal / multi-arch siap pasang via bz install / Pemasang
-├── <namaapp>.bzpkg.sha256       # Checksum SHA-256 terverifikasi
-└── README.md                    # Panduan instalasi singkat
 ```
 
 Kategori resmi yang digunakan pada `src/` dan `packages/`:
-`Office`, `Productivity`, `Communication`, `Finance`, `Security`, `Developer`, `Education`, `Games`, `Graphics`, `Multimedia`, `Internet`, `Lifestyle`, `Utilities`.
+- **Aplikasi Umum & AI/Internet:** `Office`, `Work`, `Productivity`, `Communication`, `Finance`, `Security`, `Developer`, `Education`, `Games`, `Entertainment`, `Graphics`, `Multimedia`, `Internet`, `Lifestyle`, `Home`, `Utilities`.
+- **Aplikasi Profesi (`Profession/<ProfessionName>`):** `Cashier`, `Mechanic`, `ParkingGateAttendant`, `MissileExpert`, `DronePilot`, `Army`, `Navy`, `Aviation`, `Architect`, `TrafficPolice`, `FerryFieldOfficer`, `Teacher`, `CivilEngineer`, `BPN`, `Healthcare`, `Pharmacist`, `ElectricalEngineer`, `Logistics`, `Agriculture`, `Culinary`, `Legal`, `Mining`, `NetworkAdmin`, `Media`.
+- **Widget Harian (`Widget/<Category>`):** `Work`, `Education`, `Home`, `Entertainment`.
 
 ---
 
@@ -233,8 +372,8 @@ Kategori resmi yang digunakan pada `src/` dan `packages/`:
 
 Sebuah aplikasi baru baru boleh ditandai `[x]` (**Selesai**) di [Progress.md](Progress.md) apabila seluruh kriteria berikut terpenuhi:
 
-1. **Bahasa & Toolchain Resmi**: Dibangun dengan bahasa yang didukung resmi Buitenzorg OS (`C#`, `Blood`, `Rust`, `Zig`, `C`, `JS/TS/Python`, atau `Web`) tanpa dependensi eksternal terlarang.
-2. **Kualitas UI/UX & Multi-Bahasa (Wajib ID + EN)**: Tampilan modern, responsif, mendukung tema gelap/terang, **minimal mendukung 2 bahasa (Bahasa Indonesia & English)** — mengikuti pengaturan bahasa OS (`SETTING LANGUAGE`) maupun dapat diganti langsung di dalam aplikasi — serta pintasan keyboard yang rapi dan tidak membeku (*non-blocking* saat I/O/jaringan).
+1. **Bahasa, Toolchain Resmi & Anti-Duplikasi**: Dibangun dengan bahasa yang didukung resmi Buitenzorg OS (`C#`, `Blood`, `Rust`, `Zig`, `C`, `JS/TS/Python`, atau `Web`) tanpa dependensi eksternal terlarang, serta **tidak menduplikasi fungsi** built-in apps maupun aplikasi yang sudah ada di repository.
+2. **Kualitas UI/UX, Multi-Bahasa (Wajib ID + EN) & Standar AI Hibrida**: Tampilan modern, responsif, mendukung tema gelap/terang, **minimal mendukung 2 bahasa (Bahasa Indonesia & English)** — mengikuti pengaturan bahasa OS (`SETTING LANGUAGE`) maupun toggle langsung di aplikasi — dan khusus aplikasi AI/Internet wajib menyediakan **mode AI lokal (`Buitenzorg.AI`) serta mode eksternal/awan dengan konfigurasi manual maupun baca otomatis dari OS Secret Vault (`Buitenzorg.Security.SecretVault`, izin `ai.cloud`)**.
 3. **Verifikasi Otomatis (`--selftest`)**: Lulus 100% uji otomatis di PC **dan** di emulator **Buitenzorg OS (QEMU)** dengan penanda `MILESTONE: <APP> OK`.
 4. **Kemasan Installer (`.bzpkg`)**: Berhasil dikemas dengan `bz pack` (ukuran di bawah batas pengunggahan/distribusi wajar, terpasang mulus via `bz install` / `bz repo`), dilengkapi berkas `.sha256` dan `packages/.../README.md`.
 5. **Dokumentasi & Visual Lengkap**: Tersedia `README.md` (dengan info jelas *Original* vs *Port/Clone*), dokumentasi teknis di `docs/`, tangkapan layar asli QEMU di `docs/screenshot/`, dan paket promosi di `docs/marketing/`.

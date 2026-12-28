@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.poskasir",
+  "name": "PosKasir",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PosKasir.dll",
+  "category": "PROFESSION",
+  "profession": "Cashier",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Point of Sale (POS) cashier terminal with barcode scan, cart, PPN tax, QRIS/cash checkout, thermal receipt & SQLite DB",
+  "description": "PosKasir adalah aplikasi Point of Sale (POS) profesional untuk profesi Kasir di Buitenzorg OS dengan katalog SKU & pemindai barcode, keranjang transaksi cepat, diskon & PPN 11%, pembayaran Tunai/QRIS/Debit, pratinjau struk termal 58mm, laporan shift Skia, dan database SQLite 3 asli. PosKasir is a professional Point of Sale (POS) cashier terminal for Buitenzorg OS featuring SKU & barcode scanning, fast checkout cart, discounts & 11% VAT, Cash/QRIS/Debit tender, 58mm thermal receipt preview, Skia shift analytics, and native SQLite 3 database persistence.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

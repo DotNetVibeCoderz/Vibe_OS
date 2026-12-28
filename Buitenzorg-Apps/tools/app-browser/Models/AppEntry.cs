@@ -46,6 +46,8 @@ public sealed class AppEntry
     public string Id { get; init; } = "";
     public string Name { get; init; } = "";
     public string Category { get; init; } = "";
+    public string SubCategory { get; init; } = "";
+    public string CategoryDisplay => string.IsNullOrEmpty(SubCategory) ? Category : $"{Category} · {SubCategory}";
     public string Version { get; init; } = "1.0.0";
     public string Language { get; init; } = "C#";
     public string AppType { get; init; } = "desktop";

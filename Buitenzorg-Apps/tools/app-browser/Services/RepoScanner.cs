@@ -45,6 +45,9 @@ public static class RepoScanner
         return null;
     }
 
+    static readonly HashSet<string> ThreeLevelRoots = new(StringComparer.OrdinalIgnoreCase)
+        { "Profession", "Widget" };
+
     public static List<AppEntry> Scan(string repoRoot)
     {
         var results = new List<AppEntry>();
@@ -57,19 +60,38 @@ public static class RepoScanner
             string category = Path.GetFileName(catDir);
             if (category.StartsWith('.')) continue;
 
+            if (ThreeLevelRoots.Contains(category))
+            {
+                foreach (var subDir in Directory.GetDirectories(catDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+                {
+                    string subCategory = Path.GetFileName(subDir);
+                    if (subCategory.StartsWith('.')) continue;
+
+                    foreach (var appDir in Directory.GetDirectories(subDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+                    {
+                        string folderName = Path.GetFileName(appDir);
+                        if (folderName.StartsWith('.')) continue;
+
+                        string matchingPkgDir = Path.Combine(pkgRoot, category, subCategory, folderName);
+                        results.Add(ScanApp(category, subCategory, folderName, appDir, Directory.Exists(matchingPkgDir) ? matchingPkgDir : ""));
+                    }
+                }
+                continue;
+            }
+
             foreach (var appDir in Directory.GetDirectories(catDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
             {
                 string folderName = Path.GetFileName(appDir);
                 if (folderName.StartsWith('.')) continue;
 
                 string matchingPkgDir = Path.Combine(pkgRoot, category, folderName);
-                results.Add(ScanApp(category, folderName, appDir, Directory.Exists(matchingPkgDir) ? matchingPkgDir : ""));
+                results.Add(ScanApp(category, "", folderName, appDir, Directory.Exists(matchingPkgDir) ? matchingPkgDir : ""));
             }
         }
         return results;
     }
 
-    static AppEntry ScanApp(string category, string folderName, string appDir, string pkgDir)
+    static AppEntry ScanApp(string category, string subCategory, string folderName, string appDir, string pkgDir)
     {
         string id = $"org.buitenzorg.{folderName.ToLowerInvariant()}";
         string name = folderName;
@@ -244,6 +266,7 @@ public static class RepoScanner
             Id = id,
             Name = name,
             Category = category,
+            SubCategory = subCategory,
             Version = version,
             Language = lang,
             AppType = appType,

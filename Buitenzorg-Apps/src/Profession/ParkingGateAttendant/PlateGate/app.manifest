@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.plategate",
+  "name": "PlateGate",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PlateGate.dll",
+  "category": "PROFESSION",
+  "profession": "ParkingGateAttendant",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Smart parking gate attendant system with webcam license plate detector & OCR, vehicle-in/out, tariff billing, shift reports & SQLite 3 DB",
+  "description": "PlateGate adalah aplikasi sistem gerbang parkir cerdas untuk Petugas Gerbang Parkir di Buitenzorg OS: pemindai & OCR pelat nomor kendaraan berbasis Computer Vision via kamera/webcam, pencatatan kendaraan masuk (vehicle-in) & keluar (vehicle-out), kalkulasi tarif progresif & pembayaran Tunai/QRIS/E-Money, kendali palang pintu, laporan okupansi & pendapatan Skia, serta penyimpanan database SQLite 3 asli. PlateGate is a smart parking gate management suite for Buitenzorg OS featuring webcam computer-vision license plate detection & OCR, vehicle-in/out tracking, progressive tariff billing, barrier control, Skia occupancy reports, and native SQLite 3 database persistence.",
+  "permissions": ["filesystem.read", "filesystem.write", "camera"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

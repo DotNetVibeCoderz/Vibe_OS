@@ -9,12 +9,12 @@ const I18N = {
     nav_catalog: 'Katalog',
     nav_install: 'Cara Install',
     nav_browser: 'App Browser',
-    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 39/39 TERVERIFIKASI LIVE QEMU',
+    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 42+ APLIKASI TERVERIFIKASI LIVE QEMU',
     hero_t1: 'Satu Ekosistem',
     hero_t2: 'Aplikasi Native',
     hero_t3: 'untuk Buitenzorg OS.',
-    hero_lead: 'Jelajahi 39 aplikasi resmi siap pakai untuk kerja, belajar, dan bermain — mulai dari PerambanServo berbasis Servo Stylo + Vello CPU, suite Office, studio kreatif, hingga emulator SM83. Dikemas sebagai paket universal .bzpkg yang teruji langsung di Buitenzorg OS.',
-    hero_cta_explore: 'Jelajahi 39 Aplikasi',
+    hero_lead: 'Jelajahi 42+ aplikasi resmi siap pakai untuk kerja, profesi khusus, belajar, dan bermain — mulai dari PerambanServo berbasis Servo Stylo + Vello CPU, suite Office, POS Kasir, OBD-II Mekanik, Gerbang Parkir OCR, hingga emulator SM83. Dikemas sebagai paket universal .bzpkg.',
+    hero_cta_explore: 'Jelajahi 42+ Aplikasi',
     hero_cta_install: 'Cara Install di OS',
     stat_apps: 'Aplikasi OS',
     stat_cats: 'Kategori',
@@ -103,12 +103,12 @@ const I18N = {
     nav_catalog: 'Catalog',
     nav_install: 'How to Install',
     nav_browser: 'App Browser',
-    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 39/39 VERIFIED LIVE ON QEMU',
+    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 42+ APPS VERIFIED LIVE ON QEMU',
     hero_t1: 'One Native App',
     hero_t2: 'Ecosystem Built',
     hero_t3: 'for Buitenzorg OS.',
-    hero_lead: 'Explore 39 ready-to-run apps for work, learning, and play — from the Servo Stylo + Vello CPU powered PerambanServo browser to Office suites, creative studios, and a real Sharp SM83 emulator. Distributed as verified .bzpkg installers.',
-    hero_cta_explore: 'Explore 39 Apps',
+    hero_lead: 'Explore 42+ ready-to-run apps for work, specialized professions, learning, and play — from the Servo Stylo + Vello CPU powered PerambanServo browser to Office suites, Retail POS, OBD-II Diagnostics, Plate OCR Gate, and a Sharp SM83 emulator. Distributed as verified .bzpkg installers.',
+    hero_cta_explore: 'Explore 42+ Apps',
     hero_cta_install: 'Install on OS',
     stat_apps: 'OS Apps',
     stat_cats: 'Categories',
@@ -254,7 +254,8 @@ function getAppDesc(app) {
 }
 
 function getCatLabel(app) {
-  return app.categoryLabel?.[state.lang] || app.category;
+  const base = app.categoryLabel?.[state.lang] || app.category;
+  return app.subCategory ? `${base} · ${app.subCategory}` : base;
 }
 
 function getAppIcon(app) {
@@ -528,7 +529,7 @@ function getFilteredApps() {
     if (state.runtime !== 'all' && app.runtimeKey !== state.runtime) return false;
     if (q) {
       const hay = [
-        app.name, app.slug, app.id, app.category,
+        app.name, app.slug, app.id, app.category, app.subCategory,
         app.categoryLabel?.id, app.categoryLabel?.en,
         app.descId, app.descEn, app.summary,
         app.runtime, app.installCmd, app.author

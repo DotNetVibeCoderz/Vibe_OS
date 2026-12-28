@@ -18,6 +18,7 @@ BLOB_BASE = "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Ap
 
 PILLAR_MAP = {
     "Office": "work",
+    "Work": "work",
     "Productivity": "work",
     "Security": "work",
     "Finance": "work",
@@ -27,27 +28,38 @@ PILLAR_MAP = {
     "Graphics": "work",
     "Education": "learn",
     "Games": "play",
+    "Entertainment": "play",
     "Lifestyle": "play",
+    "Home": "play",
     "Multimedia": "play",
     "Internet": "work",
+    "Profession": "work",
+    "Widget": "work",
 }
 
 CAT_LABELS = {
     "Office":        {"id": "Perkantoran",     "en": "Office"},
+    "Work":          {"id": "Kerja & AI",      "en": "Work & AI"},
     "Productivity":  {"id": "Produktivitas",   "en": "Productivity"},
     "Education":     {"id": "Edukasi",         "en": "Education"},
     "Games":         {"id": "Permainan",       "en": "Games"},
+    "Entertainment": {"id": "Hiburan & AI",    "en": "Entertainment"},
     "Graphics":      {"id": "Grafis & Desain", "en": "Graphics"},
     "Multimedia":    {"id": "Multimedia",      "en": "Multimedia"},
     "Developer":     {"id": "Pengembang",      "en": "Developer"},
     "Internet":      {"id": "Internet & Web",  "en": "Internet & Web"},
     "Lifestyle":     {"id": "Gaya Hidup",      "en": "Lifestyle"},
+    "Home":          {"id": "Rumah & Harian",  "en": "Home & Living"},
     "Finance":       {"id": "Keuangan",        "en": "Finance"},
     "Communication": {"id": "Komunikasi",      "en": "Communication"},
     "Security":      {"id": "Keamanan",        "en": "Security"},
     "Utilities":     {"id": "Utilitas",        "en": "Utilities"},
+    "Profession":    {"id": "Profesi Khusus",  "en": "Professions"},
+    "Widget":        {"id": "Widget Desktop",  "en": "Desktop Widgets"},
     "Tools":         {"id": "Perangkat PC",    "en": "Desktop Tools"},
 }
+
+THREE_LEVEL_ROOTS = {"Profession", "Widget"}
 
 FEATURED_SLUGS = [
     "perambanservo",
@@ -117,16 +129,29 @@ def build():
     total_pkg_bytes = 0
     total_screenshots = 0
 
+    discovered = []
     for cat in sorted(os.listdir(SRC_DIR)):
         cat_path = os.path.join(SRC_DIR, cat)
-        if not os.path.isdir(cat_path):
+        if not os.path.isdir(cat_path) or cat.startswith("."):
             continue
-        for app_dir_name in sorted(os.listdir(cat_path)):
-            app_path = os.path.join(cat_path, app_dir_name)
-            manifest_path = os.path.join(app_path, "app.manifest")
-            if not os.path.isfile(manifest_path):
-                continue
+        if cat in THREE_LEVEL_ROOTS:
+            for sub_cat in sorted(os.listdir(cat_path)):
+                sub_path = os.path.join(cat_path, sub_cat)
+                if not os.path.isdir(sub_path) or sub_cat.startswith("."):
+                    continue
+                for app_dir_name in sorted(os.listdir(sub_path)):
+                    app_path = os.path.join(sub_path, app_dir_name)
+                    if os.path.isfile(os.path.join(app_path, "app.manifest")):
+                        discovered.append((cat, sub_cat, app_dir_name, app_path, f"{cat}/{sub_cat}/{app_dir_name}"))
+        else:
+            for app_dir_name in sorted(os.listdir(cat_path)):
+                app_path = os.path.join(cat_path, app_dir_name)
+                if os.path.isfile(os.path.join(app_path, "app.manifest")):
+                    discovered.append((cat, "", app_dir_name, app_path, f"{cat}/{app_dir_name}"))
 
+    for cat, sub_cat, app_dir_name, app_path, rel_path in discovered:
+        manifest_path = os.path.join(app_path, "app.manifest")
+        if True:
             man = json.load(open(manifest_path, "r", encoding="utf-8"))
             name = man.get("name", app_dir_name)
             app_id = man.get("id", f"org.buitenzorg.{app_dir_name.lower()}")
@@ -161,7 +186,7 @@ def build():
                 arch = "Universal (x86_64 / ARM64 / RISC-V)"
 
             # Package info
-            pkg_folder = os.path.join(PKG_DIR, cat, app_dir_name)
+            pkg_folder = os.path.join(PKG_DIR, *rel_path.split("/"))
             bzpkg_file = None
             bzpkg_size = 0
             sha256 = ""
@@ -220,13 +245,17 @@ def build():
 
             selftest_badge = extract_selftest_badge(os.path.join(app_path, "docs", "testing.md"))
             pillar = "play" if slug == "kabarfeed" else PILLAR_MAP.get(cat, "work")
+            if cat == "Widget" and sub_cat == "Education":
+                pillar = "learn"
+            elif cat == "Widget" and sub_cat in ("Home", "Entertainment"):
+                pillar = "play"
             if slug == "adwam":
                 pillar = "play"
 
-            download_url = f"{RAW_BASE}/packages/{cat}/{app_dir_name}/{bzpkg_file}" if bzpkg_file else ""
-            sha_url = f"{RAW_BASE}/packages/{cat}/{app_dir_name}/{bzpkg_file}.sha256" if bzpkg_file else ""
-            source_url = f"{BLOB_BASE}/src/{cat}/{app_dir_name}"
-            docs_url = f"{BLOB_BASE}/src/{cat}/{app_dir_name}/docs"
+            download_url = f"{RAW_BASE}/packages/{rel_path}/{bzpkg_file}" if bzpkg_file else ""
+            sha_url = f"{RAW_BASE}/packages/{rel_path}/{bzpkg_file}.sha256" if bzpkg_file else ""
+            source_url = f"{BLOB_BASE}/src/{rel_path}"
+            docs_url = f"{BLOB_BASE}/src/{rel_path}/docs"
 
             featured_rank = FEATURED_SLUGS.index(slug) if slug in FEATURED_SLUGS else 999
 
@@ -236,6 +265,7 @@ def build():
                 "name": name,
                 "version": version,
                 "category": cat,
+                "subCategory": sub_cat,
                 "categoryLabel": CAT_LABELS.get(cat, {"id": cat, "en": cat}),
                 "pillar": pillar,
                 "origin": "port" if is_port else "original",
