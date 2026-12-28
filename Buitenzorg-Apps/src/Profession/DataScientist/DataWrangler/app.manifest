@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.datawrangler",
+  "name": "DataWrangler",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "DataWrangler.dll",
+  "category": "PROFESSION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Interactive EDA profiler, IQR outlier detector, Pearson correlation heatmap & 1-click CSV data cleaner",
+  "description": "DataWrangler adalah studio Exploratory Data Analysis (EDA) dan pembersihan dataset tabular untuk Data Scientist di Buitenzorg OS: profil statistik lengkap tiap kolom (Missing %, Mean, Median, StdDev, IQR Outlier 1.5x), heatmap matriks korelasi Pearson r, pembersihan 1-klik (Imputasi Median, Hapus Duplikat, Winsorize Outlier, Z-Score Scaling), ekspor .CSV bersih & laporan .MD. DataWrangler is an interactive EDA profiler, IQR outlier detector, Pearson correlation heatmap, and 1-click CSV data cleaning studio for data scientists.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

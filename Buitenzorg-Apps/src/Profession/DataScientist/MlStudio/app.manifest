@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.mlstudio",
+  "name": "MlStudio",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "MlStudio.dll",
+  "category": "PROFESSION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Azure ML Studio-style visual ML pipeline designer with live Linear/Logistic Regression, K-Means & SQLite 3",
+  "description": "MlStudio adalah studio desain pipeline Machine Learning visual bergaya Azure Machine Learning Studio untuk Data Scientist di Buitenzorg OS: rangkai alur node (Dataset -> Clean -> Z-Score Scale -> Split -> Train -> Evaluate), latih model nyata pure-C# (Linear Regression, Logistic Regression & K-Means Clustering), visualisasi kurva loss & Confusion Matrix, simpan eksperimen di SQLite 3 asli (MLSTUDIO.DB), ekspor pipeline .JSON, & AI Copilot. MlStudio is an Azure ML Studio-style visual ML pipeline designer with genuine pure-C# Linear Regression, Logistic Regression, K-Means training, live loss curve & confusion matrix visualization, SQLite 3 experiment registry, and JSON export.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

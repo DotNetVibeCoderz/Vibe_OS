@@ -25,7 +25,8 @@
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 4 | 6 | **40%** | 10 paket lulus QEMU |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **110** | **9** | **92,4%** | 🏆 **119/119 PAKET ROADMAP LULUS LIVE QEMU (100%!)** *(110 penuh + 9 parsial)* |
+| **Wave 12 — Profesi Khusus: Data Scientist & ML Suite** *(Visual ML Studio, EDA/Cleaning, ROC-AUC Eval, Notebook `.IPYNB` & Feature/Drift Vault)* | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 terverifikasi live QEMU!) |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–12)* | **124** | **115** | **9** | **92,7%** | 🏆 **124/124 PAKET ROADMAP LULUS LIVE QEMU (100%!)** *(115 penuh + 9 parsial · 134 paket Pasar)* |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -35,7 +36,7 @@
 | **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
-| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 34 | 3 | 37 | ✅ **37/37 paket tersedia di 25 profesi** (termasuk 5 Data Scientist Wave 12 · 3 parsial) |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 14 | 6 | 20 | ✅ **20/20 paket teruji QEMU** (14 penuh + 6 parsial · Wave 9 & Wave 10 selesai!) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 6 | 0 | 6 | ✅ **100% Selesai Penuh (6/6 Live QEMU!)** — Wave 11 Grand Finale |
@@ -275,7 +276,27 @@
 
 ---
 
+## ✅ Wave 12 — Profesi Khusus: Data Scientist & ML Suite (5 Aplikasi · `src/Profession/DataScientist/<AppName>` — 100% Selesai!)
+
+| ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `PR-33` | DataScientist | **MlStudio** | [`Profession/DataScientist/MlStudio`](src/Profession/DataScientist/MlStudio/README.md) | C# JIT + Visual ML Pipeline + SQLite 3 + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `PR-34` | DataScientist | **DataWrangler** | [`Profession/DataScientist/DataWrangler`](src/Profession/DataScientist/DataWrangler/README.md) | C# JIT + EDA + Pearson Heatmap + CSV + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU |
+| `PR-35` | DataScientist | **ModelEvalLab** | [`Profession/DataScientist/ModelEvalLab`](src/Profession/DataScientist/ModelEvalLab/README.md) | C# JIT + ROC-AUC + Threshold + Fairness + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 10/10 QEMU |
+| `PR-36` | DataScientist | **NotebookLab** | [`Profession/DataScientist/NotebookLab`](src/Profession/DataScientist/NotebookLab/README.md) | C# JIT + Live Vector Runner + Jupyter `.IPYNB` + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `PR-37` | DataScientist | **FeatureVault** | [`Profession/DataScientist/FeatureVault`](src/Profession/DataScientist/FeatureVault/README.md) | C# JIT + Feature Store SQLite 3 + PSI/KS Drift + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 10/10 QEMU |
+
+---
+
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-29 (Siklus 40 · WAVE 12 DATA SCIENTIST SUITE — 5 Aplikasi ML & Data Science: `MlStudio`, `DataWrangler`, `ModelEvalLab`, `NotebookLab`, `FeatureVault` · 124/124 PAKET ROADMAP LULUS LIVE QEMU = 100% · 134 PAKET PASAR!)**:
+  - Menyelesaikan 100% DoD (AI Hibrida `Local GGUF` + `Brankas OS` + `Manual Cloud`, 10 karya 3D GPT Image 2.5 Flare, uji PC & live QEMU **54/54 checks lulus**, 20 tangkapan layar Dark/Light × ID/EN, 5 `.bzpkg` + `.sha256`, pembaruan **Index Pasar `Buitenzorg/marketplace/INDEX.TXT` (134 paket)**, pembaruan **GitHub Pages 3D Storefront** & **kit marketing `docs/`**, serta 30 grafis & copy marketing dwibahasa `id/` & `en/`):
+  1. **`PR-33` `Profession/DataScientist/MlStudio` v1.0.0** — Visual ML Pipeline Designer bergaya *Azure Machine Learning Studio*: kanvas 6 node visual (`Dataset → Clean NA → Z-Scale → Split → Train ML → Evaluate`), pelatihan pure-C# nyata (**Linear Regression**, **Logistic Regression**, **K-Means K=3**), kurva loss real-time, **SQLite 3 (`MLSTUDIO.DB`)**, & ekspor `.JSON`; **11/11 checks lulus di PC & QEMU** (`MILESTONE: MLSTUDIO OK`, `mlstudio.bzpkg` 149.454 B).
+  2. **`PR-34` `Profession/DataScientist/DataWrangler` v1.0.0** — Studio EDA & pembersihan dataset tabular: profil statistik kolom, detektor **Outlier IQR 1.5×**, **Heatmap Korelasi Pearson $r$ `4×4`**, pembersihan 1-klik (Imputasi Median, Hapus Duplikat, Winsorize Outlier), & ekspor `.CSV` bersih; **12/12 checks lulus di PC & QEMU** (`MILESTONE: DATAWRANGLER OK`, `datawrangler.bzpkg` 135.338 B).
+  3. **`PR-35` `Profession/DataScientist/ModelEvalLab` v1.0.0** — Laboratorium evaluasi model ML: bandingkan 3 model kandidat, slider threshold (`0.25–0.80`), **Confusion Matrix `2×2`** live, plot **Kurva ROC & AUC Trapezoidal nyata**, *Feature Importance*, audit *Demographic Parity Fairness* & Model Card `.MD`; **10/10 checks lulus di PC & QEMU** (`MILESTONE: MODELEVALLAB OK`, `modelevallab.bzpkg` 120.712 B).
+  4. **`PR-36` `Profession/DataScientist/NotebookLab` v1.0.0** — Notebook Data Science multi-sel dengan evaluator vektor statistik live (`mean`, `std`, `corr`, `linreg`, `zscore`), grafik batang mini, & ekspor asli **Jupyter Notebook v4 (`.IPYNB`)**; **11/11 checks lulus di PC & QEMU** (`MILESTONE: NOTEBOOKLAB OK`, `notebooklab.bzpkg` 122.465 B).
+  5. **`PR-37` `Profession/DataScientist/FeatureVault` v1.0.0** — MLOps Feature Store **SQLite 3 (`FEATVAULT.DB`)** & detektor **Data Drift statistik nyata (`PSI` & `KS-Statistic`)** dengan histogram ganda 6-bin (*Training Baseline* vs *Live Production*) & laporan audit `.MD`; **10/10 checks lulus di PC & QEMU** (`MILESTONE: FEATUREVAULT OK`, `featurevault.bzpkg` 137.374 B).
 
 - **2026-12-29 (Siklus 39 · WAVE 11 GRAND FINALE — 6 Aplikasi Aksesibilitas & Dukungan Disabilitas: `SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl` · 119/119 PAKET ROADMAP LULUS LIVE QEMU = 100%!)**:
   - Menyelesaikan 100% DoD (antarmuka inklusif kontras tinggi + AI Hibrida `Local GGUF` + `Brankas OS` + `Manual Cloud`, 12 karya 3D GPT Image 2.5 Flare, uji PC & live QEMU **66/66 checks lulus**, 24 tangkapan layar ter-QA visual Dark/Light × ID/EN, 6 `.bzpkg` + `.sha256`, docs lengkap, serta 36 grafis & copy marketing dwibahasa `id/` & `en/`):

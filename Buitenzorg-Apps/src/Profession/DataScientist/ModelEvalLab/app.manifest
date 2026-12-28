@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.modelevallab",
+  "name": "ModelEvalLab",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ModelEvalLab.dll",
+  "category": "PROFESSION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "ML model evaluation studio with live ROC-AUC curve, threshold slider, Confusion Matrix & Fairness Audit",
+  "description": "ModelEvalLab adalah laboratorium evaluasi model Machine Learning untuk Data Scientist di Buitenzorg OS: bandingkan 3 model kandidat (Logistic Baseline, Random Forest, Gradient Boosted), ubah threshold klasifikasi real-time (0.25-0.80), hitung Confusion Matrix 2x2, kurva ROC & kalkulasi Trapezoidal AUC-ROC nyata, audit keadilan Demographic Parity, & ekspor Model Card .MD. ModelEvalLab is a machine learning model evaluation lab with live ROC-AUC calculation, interactive threshold tuning, 2x2 confusion matrix, demographic parity fairness audit, and Model Card export.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

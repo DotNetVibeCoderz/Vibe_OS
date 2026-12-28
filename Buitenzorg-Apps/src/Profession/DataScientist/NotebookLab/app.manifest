@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.notebooklab",
+  "name": "NotebookLab",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "NotebookLab.dll",
+  "category": "PROFESSION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Interactive Data Science multi-cell notebook with live vector stats runner & Jupyter .IPYNB v4 export",
+  "description": "NotebookLab adalah studio notebook interaktif multi-sel bergaya Jupyter untuk Data Scientist di Buitenzorg OS: tulis sel Markdown & kode analisis statistik (x = [12, 15, 18], mean, std, corr, linreg, zscore) yang dieksekusi live, lihat keluaran numerik & grafik batang mini, serta ekspor langsung ke format asli Jupyter Notebook v4 (.IPYNB). NotebookLab is an interactive multi-cell data science notebook with a live statistical vector expression runner, mini bar plots, and native Jupyter .IPYNB v4 export.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **119 aplikasi OS + App Browser (100% Roadmap!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **124 aplikasi OS + App Browser (100% Roadmap · 134 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **37 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 119 aplikasi OS (berkas ini)
-├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (119/119 live QEMU · 100%!)
+├── README.md                              # Dokumentasi utama & katalog 124 aplikasi OS (berkas ini)
+├── PLAN.md                                # Roadmap 124 produk (Fase 1 Harian + Fase 2 Profesi/DataSci, Widget, AI & Aksesibilitas)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (124/124 live QEMU · 100%!)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -85,6 +85,11 @@ Buitenzorg-Apps/
 │   ├── Profession/CivilEngineer/RabEstimator/      # Estimator RAB Konstruksi, AHSP PUPR, Kurva-S 12 Minggu & SQLite 3 (Original · ID/EN)
 │   ├── Profession/CivilEngineer/RoadBridgeInspect/ # Inspeksi Jalan & Jembatan CV Sobel/Blob, Skor PCI/NK & SQLite 3 (Original · ID/EN)
 │   ├── Profession/CivilEngineer/StructSim/# Simulator Struktur 2D FEM Pratt Truss, Balok WF, SFD/BMD & SNI (Original · ID/EN)
+│   ├── Profession/DataScientist/DataWrangler/ # Studio EDA, Profil Statistik, Outlier IQR, Heatmap Pearson r & CSV (Original · ID/EN)
+│   ├── Profession/DataScientist/FeatureVault/ # Feature Store MLOps SQLite 3 & Monitor Data Drift PSI/KS (Original · ID/EN)
+│   ├── Profession/DataScientist/MlStudio/     # Visual ML Pipeline Designer ala Azure ML Studio, Linear/Logistic/K-Means & SQLite 3 (Original · ID/EN)
+│   ├── Profession/DataScientist/ModelEvalLab/ # Evaluasi Model ML, Kurva ROC-AUC Nyata, Threshold & Fairness Audit (Original · ID/EN)
+│   ├── Profession/DataScientist/NotebookLab/  # Notebook Data Science Multi-Sel & Ekspor Asli Jupyter .IPYNB v4 (Original · ID/EN)
 │   ├── Profession/DronePilot/DroneMissionPlanner/ # Perencana Misi UAV, Geofence 520m, MAVLink .PLAN & HUD Skia (Original · ID/EN)
 │   ├── Profession/ElectricalEngineer/CircuitLab/  # Simulator Rangkaian RC/Dioda/Logika Digital, Osiloskop 2-Ch, Bode & SPICE .CIR (Original · ID/EN)
 │   ├── Profession/Logistics/GudangWMS/  # Peta rak, opname barcode dan mutasi SQLite (ID/EN)
@@ -173,6 +178,11 @@ Buitenzorg-Apps/
 │   ├── Profession/CivilEngineer/RabEstimator/rabestimator.bzpkg
 │   ├── Profession/CivilEngineer/RoadBridgeInspect/roadbridgeinspect.bzpkg
 │   ├── Profession/CivilEngineer/StructSim/structsim.bzpkg
+│   ├── Profession/DataScientist/DataWrangler/datawrangler.bzpkg
+│   ├── Profession/DataScientist/FeatureVault/featurevault.bzpkg
+│   ├── Profession/DataScientist/MlStudio/mlstudio.bzpkg
+│   ├── Profession/DataScientist/ModelEvalLab/modelevallab.bzpkg
+│   ├── Profession/DataScientist/NotebookLab/notebooklab.bzpkg
 │   ├── Profession/DronePilot/DroneMissionPlanner/dronemissionplanner.bzpkg
 │   ├── Profession/ElectricalEngineer/CircuitLab/circuitlab.bzpkg
 │   ├── Profession/Logistics/GudangWMS/gudangwms.bzpkg
@@ -327,6 +337,11 @@ Buitenzorg-Apps/
 | 117 | **VoiceBoardAAC** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + SQLite 3 | Original | 142 KiB | ✅ **11/11 OK** (`MILESTONE: VOICEBOARDAAC OK` di QEMU) | Papan komunikasi **AAC `3×3` Fitzgerald Key** WCAG AAA (4 profil: Rumah/Medis/Sekolah/Darurat), **Switch Scanning 1-Tombol**, SQLite 3 asli (`VOICEAAC.DB`) & `.WAV`. | [Source & README](src/Accessibility/VoiceBoardAAC/README.md) · [Paket](packages/Accessibility/VoiceBoardAAC/README.md) · [Marketing ID](src/Accessibility/VoiceBoardAAC/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/VoiceBoardAAC/docs/marketing/en/marketing-copy.md) |
 | 118 | **DyslexiaReader** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + Audio | Original | 118 KiB | ✅ **11/11 OK** (`MILESTONE: DYSLEXIAREADER OK` di QEMU) | Pembaca ramah **disleksia & ADHD**: mode *Bionic Reading*, *Reading Ruler* anti-loncat baris, 4 palet kertas rendah-silau, pemecah suku kata ID/EN, tempo `.WAV` & `.MD`. | [Source & README](src/Accessibility/DyslexiaReader/README.md) · [Paket](packages/Accessibility/DyslexiaReader/README.md) · [Marketing ID](src/Accessibility/DyslexiaReader/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/DyslexiaReader/docs/marketing/en/marketing-copy.md) |
 | 119 | **EyeSwitchControl** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + CV | Original | 115 KiB | ✅ **11/11 OK** (`MILESTONE: EYESWITCHCONTROL OK` di QEMU) | Kendali **disabilitas motorik**: papan ketik **Row-Column Single-Switch 4×6**, dekoder **Kode Morse (`A–Z`, `0–9`)**, simulator pelacak kepala & kedipan CV & prediksi kata ID/EN. | [Source & README](src/Accessibility/EyeSwitchControl/README.md) · [Paket](packages/Accessibility/EyeSwitchControl/README.md) · [Marketing ID](src/Accessibility/EyeSwitchControl/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/EyeSwitchControl/docs/marketing/en/marketing-copy.md) |
+| 120 | **MlStudio** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + SQLite 3 | Original | 146 KiB | ✅ **11/11 OK** (`MILESTONE: MLSTUDIO OK` di QEMU) | **Visual ML Pipeline Designer** bergaya *Azure ML Studio*: kanvas 6 node visual, pelatihan pure-C# nyata (**Linear/Logistic Regression, K-Means K=3**), kurva *loss*, SQLite 3 (`MLSTUDIO.DB`) & `.JSON`. | [Source & README](src/Profession/DataScientist/MlStudio/README.md) · [Paket](packages/Profession/DataScientist/MlStudio/README.md) · [Marketing ID](src/Profession/DataScientist/MlStudio/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/MlStudio/docs/marketing/en/marketing-copy.md) |
+| 121 | **DataWrangler** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + CSV | Original | 132 KiB | ✅ **12/12 OK** (`MILESTONE: DATAWRANGLER OK` di QEMU) | Studio **EDA & Data Cleaning**: profil statistik kolom, detektor **Outlier IQR 1.5×**, **Heatmap Korelasi Pearson $r$ `4×4`**, imputasi median/dedup/winsorize 1-klik & ekspor `.CSV` bersih. | [Source & README](src/Profession/DataScientist/DataWrangler/README.md) · [Paket](packages/Profession/DataScientist/DataWrangler/README.md) · [Marketing ID](src/Profession/DataScientist/DataWrangler/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/DataWrangler/docs/marketing/en/marketing-copy.md) |
+| 122 | **ModelEvalLab** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 118 KiB | ✅ **10/10 OK** (`MILESTONE: MODELEVALLAB OK` di QEMU) | Laboratorium **Evaluasi Model ML**: bandingkan 3 model kandidat, slider threshold (`0.25–0.80`), **Confusion Matrix `2×2`** live, plot **Kurva ROC & AUC Trapezoidal nyata**, & audit *Fairness*. | [Source & README](src/Profession/DataScientist/ModelEvalLab/README.md) · [Paket](packages/Profession/DataScientist/ModelEvalLab/README.md) · [Marketing ID](src/Profession/DataScientist/ModelEvalLab/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/ModelEvalLab/docs/marketing/en/marketing-copy.md) |
+| 123 | **NotebookLab** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + `.IPYNB` | Original | 120 KiB | ✅ **11/11 OK** (`MILESTONE: NOTEBOOKLAB OK` di QEMU) | **Notebook Data Science Multi-Sel** dengan evaluator vektor statistik live (`mean`, `std`, `corr`, `linreg`, `zscore`), grafik batang mini, & ekspor asli **Jupyter Notebook v4 (`.IPYNB`)**. | [Source & README](src/Profession/DataScientist/NotebookLab/README.md) · [Paket](packages/Profession/DataScientist/NotebookLab/README.md) · [Marketing ID](src/Profession/DataScientist/NotebookLab/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/NotebookLab/docs/marketing/en/marketing-copy.md) |
+| 124 | **FeatureVault** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + SQLite 3 | Original | 134 KiB | ✅ **10/10 OK** (`MILESTONE: FEATUREVAULT OK` di QEMU) | **MLOps Feature Store SQLite 3 (`FEATVAULT.DB`)** & monitor **Data Drift statistik nyata (`PSI` & `KS-Statistic`)** dengan histogram distribusi ganda 6-bin & laporan audit `.MD`. | [Source & README](src/Profession/DataScientist/FeatureVault/README.md) · [Paket](packages/Profession/DataScientist/FeatureVault/README.md) · [Marketing ID](src/Profession/DataScientist/FeatureVault/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/FeatureVault/docs/marketing/en/marketing-copy.md) |
 
 ---
 

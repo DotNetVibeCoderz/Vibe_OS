@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.featurevault",
+  "name": "FeatureVault",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "FeatureVault.dll",
+  "category": "PROFESSION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "MLOps Feature Store (SQLite 3), live PSI & KS Data Drift monitor & model experiment registry",
+  "description": "FeatureVault adalah pusat MLOps Feature Store dan pemantau Data Drift statistik untuk Data Scientist di Buitenzorg OS: registri fitur persisten di SQLite 3 asli (FEATVAULT.DB), perhitungan nyata Population Stability Index (PSI) & Kolmogorov-Smirnov (KS-Statistic) antara baseline pelatihan vs produksi live, grafik histogram distribusi ganda, & rekomendasi retraining AI Hibrida. FeatureVault is an MLOps Feature Store with genuine SQLite 3 storage, real PSI & KS-Statistic data drift detection, dual-histogram visualizer, and hybrid AI retraining advisor.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -199,13 +199,14 @@ Mengacu pada evaluasi resmi **`Buitenzorg/docs/browser-engines.id.md`**, **Servo
 | **Wave 7** | **Fase 2 — Aplikasi Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Pertanian, Kuliner, Hukum, Tambang, Jaringan & Media)* | **12** | `KlinikEMR`, `EcgVitalMonitor`, `ApotekDesk`, `CircuitLab`, `GudangWMS`, `ContainerLoad3D`, `TaniSmart`, `KitchenCosting`, `PerkaraDesk`, `BoreholeLog`, `NetTopoLab`, `TeleprompterPro` | 12 paket lulus QEMU, 3 parsial. Lihat Progress.md |
 | **Wave 8** | **Fase 2 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | **22** | 6 Work (`Stocks`, `WorldClock`, `FocusTimer`, `StickyNotes`, `CurrencyRate`, `SystemPulse`), 5 Education, 6 Home, 5 Entertainment | ✅ Selesai (22/22) |
 | **Wave 9** | **Fase 2 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas · Local LLM + Vault/Cloud)* | **10** | `SpeakEnglish`, `CodeMentorAI`, `PaperDigest`, `ScanBusinessCard`, `MeetingScribe`, `ResumeCraft`, `DocTranslate`, `ReceiptScan`, `MailDrafter`, `SecondBrain` | Berjalan (10/10 teruji, 6 parsial), berikutnya SmartPlanner |
-| **Wave 10** | **Fase 2 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | **10** | `SmartPlanner`, `ChefFridge`, `HomeFixAI`, `FitCoachAI`, `TripGenius`, `PodcastStudioAI`, `VisionCaption`, `SqlPilot`, `StoryForge`, `TriviaArenaAI` | ⏳ Direncanakan |
-| **Wave 11** | **Fase 2 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | **6** | `SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl` | ⏳ Direncanakan |
+| **Wave 10** | **Fase 2 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | **10** | `SmartPlanner`, `ChefFridge`, `HomeFixAI`, `FitCoachAI`, `TripGenius`, `PodcastStudioAI`, `VisionCaption`, `SqlPilot`, `StoryForge`, `TriviaArenaAI` | ✅ Selesai (10/10) |
+| **Wave 11** | **Fase 2 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | **6** | `SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl` | ✅ Selesai (6/6) |
+| **Wave 12** | **Fase 2 — Profesi Khusus: Data Scientist & ML Suite** *(Visual ML Studio, EDA/Cleaning, ROC-AUC Eval, Notebook `.IPYNB` & Feature/Drift Vault)* | **5** | `MlStudio`, `DataWrangler`, `ModelEvalLab`, `NotebookLab`, `FeatureVault` | 🔄 Sedang Dikerjakan |
 
 > **Ringkasan Total Roadmap Ekosistem:**
 > - **Fase 1 (Wave 0–4 — Selesai 100%):** **39 aplikasi Buitenzorg OS** + **1 Supporting Tool (`Buitenzorg App Browser`)** + **GitHub Pages 3D Storefront**
-> - **Fase 2 (Wave 5–11 — Ekspansi Baru):** **80 produk baru** (**32 Aplikasi Profesi** di 24 profesi · **22 Widget Harian** di 4 kategori · **20 Aplikasi AI/Internet** · **6 Aplikasi Aksesibilitas/Disabilitas**)
-> - **Grand Total Target Buitenzorg-Apps:** **119 paket `.bzpkg` Buitenzorg OS** + **1 Supporting Tool PC** (0 duplikat fungsi!)
+> - **Fase 2 (Wave 5–12 — Ekspansi Baru):** **85 produk baru** (**37 Aplikasi Profesi** di 25 profesi · **22 Widget Harian** di 4 kategori · **20 Aplikasi AI/Internet** · **6 Aplikasi Aksesibilitas/Disabilitas**)
+> - **Grand Total Target Buitenzorg-Apps:** **124 paket `.bzpkg` Buitenzorg OS** + **1 Supporting Tool PC** (0 duplikat fungsi!)
 
 ---
 
@@ -221,7 +222,7 @@ Mengacu pada evaluasi resmi **`Buitenzorg/docs/browser-engines.id.md`**, **Servo
 
 ---
 
-### Pilar D — Aplikasi Profesi Khusus (`src/Profession/<ProfessionName>/<AppName>` · 32 Aplikasi di 24 Profesi)
+### Pilar D — Aplikasi Profesi Khusus (`src/Profession/<ProfessionName>/<AppName>` · 37 Aplikasi di 25 Profesi)
 
 Satu profesi dapat didukung oleh lebih dari 1 aplikasi. Seluruh aplikasi profesi yang mengelola data transaksi/aset menggunakan **SQLite DB** lokal yang persisten di `/disk`, serta mendukung **mode simulasi sensor/perangkat keras otomatis** saat diuji di PC/QEMU (`Buitenzorg.Devices` / `Webcam` / `Serial UART`).
 
@@ -259,6 +260,11 @@ Satu profesi dapat didukung oleh lebih dari 1 aplikasi. Seluruh aplikasi profesi
 | `PR-30` | **Mining** | **BoreholeLog** (`Profession/Mining/BoreholeLog`) | Wave 7 | `P2` | C# JIT + Skia + SQLite | **Drillhole Stratigraphy & Reserve Estimator**: pencatatan log bor litologi, penampang stratigrafi 2D Skia, kalkulasi kadar rata-rata & estimasi volume cadangan mineral (SQLite + CSV). |
 | `PR-31` | **NetworkAdmin** | **NetTopoLab** (`Profession/NetworkAdmin/NetTopoLab`) | Wave 7 | `P1` | C# JIT + Skia + `Buitenzorg.Net` | **Network Subnetting, Topology & Diagnostics**: kalkulator IPv4/IPv6 CIDR & VLSM, desainer topologi VLAN/router/firewall, simulasi tabel routing, & utilitas diagnostik ping/DNS/TCP port. |
 | `PR-32` | **Media** | **TeleprompterPro** (`Profession/Media/TeleprompterPro`) | Wave 7 | `P2` | C# JIT + Skia | **Studio Teleprompter & Broadcast Rundown**: teleprompter 60fps ultra-halus dengan kontrol kecepatan/ukuran font/mode cermin (*mirror flip* glass rig), penanda segmen & stopwatch rundown siaran. |
+| `PR-33` | **DataScientist** | **MlStudio** (`Profession/DataScientist/MlStudio`) | Wave 12 | `P0` | C# JIT + `Buitenzorg.AI` + SQLite 3 | **Visual ML Pipeline Studio (ala Azure Machine Learning Studio)**: desainer alur kerja node visual (*Dataset → Clean → Normalize Z-Score → Split 80/20 → Train [Linear/Logistic Regression/K-Means] → Evaluate*), pelatihan & evaluasi model ML pure-C# nyata ($R^2$/RMSE/F1/Confusion Matrix/Centroid), grafik *loss/scatter*, riwayat eksperimen **SQLite 3 (`MLSTUDIO.DB`)**, ekspor `.JSON` & AI Copilot. |
+| `PR-34` | **DataScientist** | **DataWrangler** (`Profession/DataScientist/DataWrangler`) | Wave 12 | `P0` | C# JIT + `Buitenzorg.AI` + CSV | **Interactive EDA, Data Profiler & Cleaning Studio**: profil statistik lengkap tiap kolom (Missing %, Mean/Median/StdDev/Q1/Q3/Skewness, deteksi **Outlier IQR 1.5×**), *heatmap* **Korelasi Pearson $r$**, operasi cleaning 1-klik (Imputasi Mean/Median, Hapus Duplikat, Winsorize Outlier, Normalisasi Min-Max/Z-Score), & ekspor dataset bersih `.CSV` + laporan `.MD`. |
+| `PR-35` | **DataScientist** | **ModelEvalLab** (`Profession/DataScientist/ModelEvalLab`) | Wave 12 | `P0` | C# JIT + `Buitenzorg.AI` | **ML Model Evaluation, ROC-AUC & Fairness Auditor**: bandingkan 3 model kandidat (*Logistic*, *Random Forest*, *GBDT*), slider threshold klasifikasi interaktif (`0.20–0.85`), **Confusion Matrix 2×2** real-time, kurva **ROC & kalkulasi AUC Trapezoidal nyata**, *Feature Importance*, audit *Demographic Parity Fairness*, & ekspor Model Card `.MD` / `.CSV`. |
+| `PR-36` | **DataScientist** | **NotebookLab** (`Profession/DataScientist/NotebookLab`) | Wave 12 | `P1` | C# JIT + `Buitenzorg.AI` + `.IPYNB` | **Interactive Data Science Notebook (`.IPYNB`)**: notebook multi-sel (Markdown + Kode Statistik) dengan evaluator ekspresi vektor live (`mean`, `std`, `corr`, `linreg`, `zscore`, `sum`, `min`, `max`), tombol *Run Cell / Run All*, pratinjau grafik batang mini, & ekspor format asli **Jupyter Notebook v4 `.IPYNB`**. |
+| `PR-37` | **DataScientist** | **FeatureVault** (`Profession/DataScientist/FeatureVault`) | Wave 12 | `P1` | C# JIT + `Buitenzorg.AI` + SQLite 3 | **MLOps Feature Store, Drift Monitor (PSI/KS) & Experiment Registry**: registri fitur persisten **SQLite 3 (`FEATVAULT.DB`)**, detektor **Data Drift statistik nyata** (**PSI — Population Stability Index** & **KS-Statistic**) antara baseline vs produksi dengan grafik distribusi ganda, *hyperparameter leaderboard*, & laporan `.MD`/`.CSV`. |
 
 ---
 
@@ -379,7 +385,7 @@ packages/Widget/<Category>/<NamaWidget>/
 
 Kategori resmi yang digunakan pada `src/` dan `packages/`:
 - **Aplikasi Umum, Aksesibilitas & AI/Internet:** `Office`, `Work`, `Productivity`, `Communication`, `Finance`, `Security`, `Developer`, `Education`, `Games`, `Entertainment`, `Graphics`, `Multimedia`, `Internet`, `Lifestyle`, `Home`, `Utilities`, `Accessibility`.
-- **Aplikasi Profesi (`Profession/<ProfessionName>`):** `Cashier`, `Mechanic`, `ParkingGateAttendant`, `MissileExpert`, `DronePilot`, `Army`, `Navy`, `Aviation`, `Architect`, `TrafficPolice`, `FerryFieldOfficer`, `Teacher`, `CivilEngineer`, `BPN`, `Healthcare`, `Pharmacist`, `ElectricalEngineer`, `Logistics`, `Agriculture`, `Culinary`, `Legal`, `Mining`, `NetworkAdmin`, `Media`.
+- **Aplikasi Profesi (`Profession/<ProfessionName>`):** `Cashier`, `Mechanic`, `ParkingGateAttendant`, `MissileExpert`, `DronePilot`, `Army`, `Navy`, `Aviation`, `Architect`, `TrafficPolice`, `FerryFieldOfficer`, `Teacher`, `CivilEngineer`, `BPN`, `Healthcare`, `Pharmacist`, `ElectricalEngineer`, `Logistics`, `Agriculture`, `Culinary`, `Legal`, `Mining`, `NetworkAdmin`, `Media`, `DataScientist`.
 - **Widget Harian (`Widget/<Category>`):** `Work`, `Education`, `Home`, `Entertainment`.
 
 ---
