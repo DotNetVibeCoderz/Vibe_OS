@@ -384,8 +384,12 @@ pub mod sysno {
     /// which a program may also write itself; RISC-V: nothing to do, `tp` is
     /// an ordinary register. Kept across task switches. Returns 0.
     pub const THREAD_TLS: u64 = 87;
+    /// USB webcam capture (UVC): `a0` = op ([`crate::camera_op`]) `| index << 8`,
+    /// `a1` = buffer pointer (or mode index for `START`), `a2` = buffer length.
+    /// `START`, `READ`, and `STOP` require the `camera` permission.
+    pub const CAMERA_OP: u64 = 88;
     /// Number of defined syscalls (exclusive upper bound of the v1 table).
-    pub const COUNT: u64 = 88;
+    pub const COUNT: u64 = 89;
 }
 
 /// Operations of [`sysno::TTY_OP`] (the low 8 bits of `a0`). All of them
@@ -766,6 +770,24 @@ pub mod audio_read_op {
     /// recording device. The input is what the caller has recorded, 0 unless
     /// it holds the microphone.
     pub const LEVELS: u64 = 4;
+}
+
+/// Operations of [`sysno::CAMERA_OP`] (low 8 bits of `a0`; camera index in bits 8..16).
+pub mod camera_op {
+    /// Query camera status: returns `count (bits 0..8) | active (bit 8) | format (bits 9..12: 1=RGB32, 2=JPEG) | width (bits 16..32) | height (bits 32..48) | seq_low16 (bits 48..64)`.
+    pub const INFO: u64 = 0;
+    /// Start streaming from camera `index` (mode in `a1`, `0xFFFF` = automatic). Caller becomes owner.
+    pub const START: u64 = 1;
+    /// Stop streaming and release camera ownership (turns off hardware LED).
+    pub const STOP: u64 = 2;
+    /// Read latest frame into `a1` (`a2` bytes max): 16-byte header (`"BZCM"`, format u32, width u16, height u16, seq u32) followed by RGB32 or JPEG payload. Returns bytes written (0 if no frame yet).
+    pub const READ: u64 = 3;
+    /// Copy UTF-8 metadata line (`name\tvid:pid\tformat_summary`) for camera `index` into `a1` (`a2` bytes max). Returns bytes written.
+    pub const NAME: u64 = 4;
+    /// Frame pixel format: packed 32-bit `0x00RRGGBB` rows (4 bytes/pixel).
+    pub const FMT_RGB32: u32 = 1;
+    /// Frame pixel format: standard JPEG (with Huffman tables intact).
+    pub const FMT_JPEG: u32 = 2;
 }
 
 /// Operations of [`sysno::CLIPBOARD`].
@@ -1982,7 +2004,9 @@ mod tests {
         assert_eq!(tty_op::flags::BELL, 32);
         assert_eq!(draw_op::DRAW_TERMINAL, 15);
         assert_eq!(core::mem::size_of::<TtyState>(), 56);
-        assert_eq!(sysno::COUNT, 88);
+        assert_eq!(sysno::CAMERA_OP, 88);
+        assert_eq!(camera_op::NAME, 4);
+        assert_eq!(sysno::COUNT, 89);
         assert_eq!(clipboard_op::SEQ, 2);
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
@@ -2003,7 +2027,7 @@ mod tests {
     #[test]
     fn abi_v1_is_frozen() {
         assert_eq!(ABI_VERSION, 1, "ABI major version changed - that is a breaking change");
-        assert_eq!(sysno::COUNT, 88, "syscall count changed: append only, and update both mirrors");
+        assert_eq!(sysno::COUNT, 89, "syscall count changed: append only, and update both mirrors");
         assert_eq!(core::mem::size_of::<DeviceInfo>(), 80);
         assert_eq!(core::mem::align_of::<DeviceInfo>(), 8);
 

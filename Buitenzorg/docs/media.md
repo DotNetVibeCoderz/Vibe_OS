@@ -53,6 +53,23 @@ Programs record through `Buitenzorg.Media.Recorder`
 (`Start()`, `Read(byte[])`, `Stop()`), which needs the `microphone`
 permission in a package's manifest.
 
+## Kamera (USB UVC webcam)
+
+`run mkamera`, or **Start > Multimedia > Kamera**. Works with USB Video Class
+(UVC 1.0 / 1.1 / 1.5) integrated laptop webcams and external USB webcams over
+xHCI Isochronous IN (including high-bandwidth 3×1024 B/µFrame) and Bulk IN,
+supporting both **MJPEG** (with automatic Annex-K Huffman table injection) and
+uncompressed **YUY2 / NV12**. Offers live preview, horizontal mirror,
+rule-of-thirds grid, filters (*Normal*, *Hitam-putih*, *Sepia*, *Hangat*), and
+instant capture (Space or **Ambil Foto**) saved to `/disk/FOTO/FOTOxxx.JPG` or
+`.BMP`. Stopping the stream or closing the window immediately switches the USB
+interface back to alt setting 0 so the webcam's LED turns off.
+
+In the Terminal: `camera` lists connected webcams, `camera modes` shows
+resolutions/formats/FPS, and `camera snap [FILE]` takes a photo directly.
+Programs capture frames via `Buitenzorg.Media.Camera` (`CAMERA_OP` syscall),
+guarded by the `camera` permission in `app.manifest`.
+
 ## Sound devices and level meters
 
 **Pengaturan > Suara** has the master volume and

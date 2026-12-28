@@ -61,7 +61,7 @@ const SETTINGS: [(&str, &str, &str); 11] = [
 
 /// Other words people type for an app (English names, what it does), so a
 /// search does not need the app's Indonesian label: (launch name, words).
-const KEYWORDS: [(&str, &str); 49] = [
+const KEYWORDS: [(&str, &str); 50] = [
     ("mpasang", "install installer setup pasang paket package bzpkg uninstall hapus copot aplikasi"),
     ("mpasar", "store toko pasar marketplace app aplikasi install pasang tema theme wallpaper model game unduh"),
     ("mcalc", "calculator kalkulator hitung math"),
@@ -86,6 +86,7 @@ const KEYWORDS: [(&str, &str); 49] = [
     ("mpaint", "paint draw gambar lukis"),
     ("mpiano", "piano music musik keyboard"),
     ("mrekam", "recorder record voice rekam mikrofon microphone"),
+    ("mkamera", "camera kamera webcam foto photo capture uvc video"),
     ("mgallery", "gallery controls widgets ui"),
     ("mbaca", "reader book buku ebook epub komik comic"),
     ("masisten", "assistant ai chat llm tanya"),

@@ -103,6 +103,7 @@ mod hwio;
 mod settings;
 mod usb;
 mod printer;
+mod camera;
 mod virtio;
 mod vmm;
 mod wallpaper;

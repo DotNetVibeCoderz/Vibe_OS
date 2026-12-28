@@ -29,6 +29,7 @@ const FS_READ: u64 = 30;
 const FS_WRITE: u64 = 32;
 const FS_APPEND: u64 = 68;
 const AUDIO_READ: u64 = 69;
+const CAMERA_OP: u64 = 88;
 const PROC_SPAWN: u64 = 40;
 const PROC_WAIT: u64 = 41;
 const WIN_EVENT: u64 = 45;
@@ -705,6 +706,72 @@ fn audio_read(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
     ret_i32(if sys::is_err(r) { err(r) } else { r as i64 })
 }
 
+/// `CameraInfo()` -> `CAMERA_OP(INFO)`: packed count | active | fmt | w | h | seq.
+fn camera_info(_i: &mut Interpreter, _a: &[Value]) -> ExecResult<Option<Value>> {
+    let r = sys::syscall(CAMERA_OP, 0, 0, 0);
+    Ok(Some(Value::I64(if sys::is_err(r) { 0 } else { r as i64 })))
+}
+
+/// `CameraName(int index)` -> `CAMERA_OP(NAME | index<<8)`: `"name\tvid:pid\tsummary"`.
+fn camera_name(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let idx = int(a, 0).max(0) as u64;
+    let mut buf = [0u8; 512];
+    let n = sys::syscall(CAMERA_OP, 4 | (idx << 8), buf.as_mut_ptr() as u64, buf.len() as u64);
+    let s = if sys::is_err(n) || n == 0 {
+        ""
+    } else {
+        core::str::from_utf8(&buf[..(n as usize).min(buf.len())]).unwrap_or("")
+    };
+    ret_string(i, s)
+}
+
+/// `CameraOp(int op, int index, int mode, byte[]? buffer)` -> `CAMERA_OP`:
+/// START=1 (0 or negative error), STOP=2 (0), READ=3 (bytes written incl. 16B header, 0 if no frame yet).
+/// Errors: -1 no camera, -2 busy/invalid, -3 no `camera` permission.
+fn camera_op(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let op = int(a, 0) as u64;
+    let idx = int(a, 1).max(0) as u64;
+    let mode = int(a, 2);
+    let err = |r: u64| -> i64 {
+        if r == u64::MAX {
+            -1
+        } else if r == u64::MAX - 2 {
+            -3
+        } else {
+            -2
+        }
+    };
+    if op == 3 {
+        let cap = match a.get(3) {
+            Some(Value::Obj(h)) if !h.is_null() => i
+                .heap
+                .with::<ClrArray, _>(*h, |arr| match &arr.storage {
+                    ArrayStorage::U8(v) => v.len(),
+                    _ => 0,
+                })
+                .unwrap_or(0),
+            _ => 0,
+        }
+        .min(2 * 1024 * 1024 + 16);
+        if cap < 16 {
+            return ret_i32(0);
+        }
+        let mut buf = alloc::vec![0u8; cap];
+        let n = sys::syscall(CAMERA_OP, 3 | (idx << 8), buf.as_mut_ptr() as u64, cap as u64);
+        if sys::is_err(n) {
+            return ret_i32(err(n));
+        }
+        let n = (n as usize).min(cap);
+        if n > 0 {
+            store_bytes(i, a, 3, &buf[..n]);
+        }
+        return ret_i32(n as i64);
+    }
+    let m = if mode < 0 { 0xFFFFu64 } else { mode as u64 };
+    let r = sys::syscall(CAMERA_OP, (op & 0xFF) | (idx << 8), m, 0);
+    ret_i32(if sys::is_err(r) { err(r) } else { r as i64 })
+}
+
 /// `ProcList()` -> one process per line: `pid,state,cpu_ticks,kind,name`.
 fn proc_list(i: &mut Interpreter, _a: &[Value]) -> ExecResult<Option<Value>> {
     // bz_abi::ProcInfo: 4 x u64 + a 32-byte name = 8 words.
@@ -999,7 +1066,7 @@ fn win_ctl(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
 
 /// Register the bindings.
 pub fn install(interp: &mut Interpreter) {
-    let natives: [(&str, rustclr_core::interp::NativeFn); 62] = [
+    let natives: [(&str, rustclr_core::interp::NativeFn); 65] = [
         ("Notify", notify),
         ("ProfZone", prof_zone),
         ("WinCtl", win_ctl),
@@ -1036,6 +1103,9 @@ pub fn install(interp: &mut Interpreter) {
         ("FsWriteBytes", fs_write_bytes),
         ("FsAppend", fs_append),
         ("AudioRead", audio_read),
+        ("CameraInfo", camera_info),
+        ("CameraName", camera_name),
+        ("CameraOp", camera_op),
         ("ProcList", proc_list),
         ("ProcKill", proc_kill),
         ("SysStat", sys_stat),

@@ -272,8 +272,23 @@ public static class SyscallNumbers
     /// <summary>The calling thread's thread pointer (thread-local storage): a0 = its new value.</summary>
     public const ulong ThreadTls = 87;
 
+    /// <summary>USB webcam capture (UVC): a0 = op (<see cref="CameraOp"/>) | index &lt;&lt; 8.</summary>
+    public const ulong CameraOp = 88;
+
     /// <summary>Exclusive upper bound of the v1 table.</summary>
-    public const ulong Count = 88;
+    public const ulong Count = 89;
+}
+
+/// <summary>Operations of <see cref="SyscallNumbers.CameraOp"/> (mirrors <c>bz_abi::camera_op</c>).</summary>
+public static class CameraOp
+{
+    public const ulong Info = 0;
+    public const ulong Start = 1;
+    public const ulong Stop = 2;
+    public const ulong Read = 3;
+    public const ulong Name = 4;
+    public const uint FmtRgb32 = 1;
+    public const uint FmtJpeg = 2;
 }
 
 /// <summary>Operations of <see cref="SyscallNumbers.ScreenOp"/> (mirrors <c>bz_abi::screen_op</c>).</summary>

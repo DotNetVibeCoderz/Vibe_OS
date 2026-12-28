@@ -156,23 +156,25 @@ pub fn add_controller(mmio: u64, dma_limit: u64, name: &'static str) -> Result<(
     let mut c = xhci::Xhci::new(mmio, dma_limit, name)?;
     crate::println!("[usb] {}: xHCI running, {} ports", name, c.ports());
     c.scan();
-    let (k, m, h, n, d, p) = (c.keyboards, c.mice, c.hubs, c.device_count(), c.disks, c.printers);
+    let (k, m, h, n, d, p, cam_n) = (c.keyboards, c.mice, c.hubs, c.device_count(), c.disks, c.printers, c.cameras);
     if n > 0 {
         crate::println!(
-            "[kernel] MILESTONE: USB OK ({}: xHCI, {} device(s): {} hub(s), {} keyboard(s), {} mouse/mice, {} disk(s), {} printer(s); HID boot protocol)",
+            "[kernel] MILESTONE: USB OK ({}: xHCI, {} device(s): {} hub(s), {} keyboard(s), {} mouse/mice, {} disk(s), {} printer(s), {} webcam(s); HID boot protocol)",
             name,
             n,
             h,
             k,
             m,
             d,
-            p
+            p,
+            cam_n
         );
     } else {
         crate::println!("[usb] {}: no devices connected", name);
     }
     let disks = c.disks_found();
     let printers = c.printers_found();
+    let cameras = c.cameras_found();
     // provisional: the platform's audio init (which may run later) decides
     if c.speakers > 0 && (crate::audio::wants_usb() || !crate::audio::has_card()) {
         AUDIO_SINK.store(true, Ordering::Relaxed);
@@ -196,6 +198,20 @@ pub fn add_controller(mmio: u64, dma_limit: u64, name: &'static str) -> Result<(
                 protocol: pr.protocol,
                 label: pr.label,
                 device_id: pr.device_id,
+            });
+        }
+    }
+    {
+        let mut clist = CAMERAS.lock();
+        for cm in cameras {
+            clist.push(UsbCamera {
+                controller,
+                device: cm.device,
+                vid: cm.vid,
+                pid: cm.pid,
+                name: cm.name,
+                label: cm.label,
+                uvc: cm.uvc,
             });
         }
     }
@@ -327,6 +343,54 @@ pub fn printer_reset(index: usize) -> Result<(), &'static str> {
     CONTROLLERS.lock()[ci].printer_reset(di)
 }
 
+/// An attached USB Video Class (UVC) webcam.
+#[derive(Clone)]
+pub struct UsbCamera {
+    pub controller: usize,
+    pub device: usize,
+    pub vid: u16,
+    pub pid: u16,
+    pub name: String,
+    pub label: String,
+    pub uvc: crate::camera::UvcDescriptor,
+}
+
+static CAMERAS: Mutex<Vec<UsbCamera>> = Mutex::new(Vec::new());
+
+/// Snapshot of all currently attached USB UVC webcams.
+pub fn cameras() -> Vec<UsbCamera> {
+    CAMERAS.lock().clone()
+}
+
+/// Start streaming UVC video from webcam `index` in `mode`.
+pub fn camera_start(index: usize, mode: crate::camera::UvcMode) -> Result<(), &'static str> {
+    let (ci, di) = {
+        let list = CAMERAS.lock();
+        let c = list.get(index).ok_or("kamera USB tidak ditemukan")?;
+        (c.controller, c.device)
+    };
+    CONTROLLERS.lock()[ci].camera_start(di, mode)
+}
+
+/// Stop streaming UVC video from webcam `index` (sets alt 0 -> LED off).
+pub fn camera_stop(index: usize) -> Result<(), &'static str> {
+    let (ci, di) = {
+        let list = CAMERAS.lock();
+        let c = list.get(index).ok_or("kamera USB tidak ditemukan")?;
+        (c.controller, c.device)
+    };
+    CONTROLLERS.lock()[ci].camera_stop(di)
+}
+
+/// Poll xHCI event rings so active UVC streams receive frames promptly.
+pub fn camera_pump() {
+    if let Some(mut list) = CONTROLLERS.try_lock() {
+        for c in list.iter_mut() {
+            c.poll();
+        }
+    }
+}
+
 /// Hot-plugged disks that are mounted: (controller, device, mount name).
 static HOT_MOUNTS: Mutex<Vec<(usize, usize, String)>> = Mutex::new(Vec::new());
 
@@ -337,6 +401,8 @@ pub fn poll() {
     let mut gone_disks = Vec::new();
     let mut new_printers = Vec::new();
     let mut gone_printers = Vec::new();
+    let mut new_cameras = Vec::new();
+    let mut gone_cameras = Vec::new();
     if let Some(mut list) = CONTROLLERS.try_lock() {
         for (ci, c) in list.iter_mut().enumerate() {
             c.poll();
@@ -347,6 +413,9 @@ pub fn poll() {
             let (np, gp) = c.take_printer_changes();
             new_printers.extend(np.into_iter().map(|p| (ci, p)));
             gone_printers.extend(gp.into_iter().map(|d| (ci, d)));
+            let (nc, gc) = c.take_camera_changes();
+            new_cameras.extend(nc.into_iter().map(|cm| (ci, cm)));
+            gone_cameras.extend(gc.into_iter().map(|d| (ci, d)));
         }
         // endpoint states every 5 s, a dozen times, for hardware bring-up
         let now = crate::arch::cpu::timestamp();
@@ -358,6 +427,30 @@ pub fn poll() {
                 c.report_endpoints();
             }
         }
+    }
+    for (controller, device) in gone_cameras {
+        let mut clist = CAMERAS.lock();
+        if let Some(k) = clist.iter().position(|c| c.controller == controller && c.device == device) {
+            let gone = clist.remove(k);
+            drop(clist);
+            crate::camera::on_unplug(k);
+            crate::println!("[usb] webcam {} unplugged ({})", gone.label, gone.name);
+            crate::notify::post("Kamera", "Kamera USB dilepas", &gone.name);
+        }
+    }
+    for (controller, cm) in new_cameras {
+        let title = cm.name.clone();
+        CAMERAS.lock().push(UsbCamera {
+            controller,
+            device: cm.device,
+            vid: cm.vid,
+            pid: cm.pid,
+            name: cm.name,
+            label: cm.label,
+            uvc: cm.uvc,
+        });
+        crate::println!("[usb] hot-plugged webcam ready: {} ({:04x}:{:04x})", title, cm.vid, cm.pid);
+        crate::notify::post("Kamera", "Kamera USB terhubung", &title);
     }
     for (controller, device) in gone_printers {
         let mut plist = PRINTERS.lock();

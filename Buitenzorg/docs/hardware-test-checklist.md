@@ -71,6 +71,8 @@ drawn by the CPU. Step 20 below looks for the reason.
 | 22 | Load A4 plain paper, open **Pengaturan > Printer** (or run `print test` / `print test --mono`), and click **Cetak halaman uji** | The printer feeds A4 paper and prints the 300 DPI Buitenzorg OS test page with text, alignment crosshairs, CMYK/RGB swatches, and grayscale ramp (**photo** of printed sheet) |
 | 23 | Run `print /disk/README.TXT` or print a `.png`/`.bmp` via Pengaturan > Printer > **Cetak berkas** | Clean 300 DPI A4 printout; unplugging the USB cable shows "Printer USB dilepas" without hanging the desktop |
 | 24 | Connect to Wi-Fi, open **Pasar**, and verify catalog + **Segarkan** + **Gudang** | Pasar auto-connects to the official repository in the background and lists all 48 packages (official + `Buitenzorg-Apps`); adding/removing an extra repo works in **Gudang** (**photo**) |
+| 25 | On a laptop with a built-in USB webcam or with an external USB UVC webcam plugged in, run `camera` and `camera modes` | Shows the webcam name, USB `VID:PID`, UVC version, and advertised MJPEG/YUY2 resolutions; hot-plugging triggers a "Kamera USB terhubung" toast (**photo**) |
+| 26 | Open **Start > Multimedia > Kamera** (`run mkamera`) or run `camera snap`; click **Ambil Foto**, then close the window | Live video preview streams smoothly, **Ambil Foto** saves `/disk/FOTO/FOTO001.JPG` or `.BMP`, and closing the window turns the webcam LED off immediately (**photo**) |
 
 If you have them: a USB gamepad in one of the Managed Apps games; a USB headset
 (step 11 with the output **Audio USB**); an NTFS, HFS+ or APFS disk on USB, then

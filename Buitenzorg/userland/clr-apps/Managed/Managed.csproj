@@ -30,6 +30,7 @@
     <ProjectReference Include="..\MPasang\MPasang.csproj" />
     <ProjectReference Include="..\MKonsol\MKonsol.csproj" />
     <ProjectReference Include="..\MRekam\MRekam.csproj" />
+    <ProjectReference Include="..\MKamera\MKamera.csproj" />
     <ProjectReference Include="..\MAsisten\MAsisten.csproj" />
     <ProjectReference Include="..\MGenAI\MGenAI.csproj" />
     <ProjectReference Include="..\MImage\MImage.csproj" />

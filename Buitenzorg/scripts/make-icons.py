@@ -170,6 +170,26 @@ def mrekam():
     save(img, "mrekam")
 
 
+def mkamera():
+    img = background(0x6AD3D6, 0x1D6E76)
+    body = shape(lambda d: (
+        d.rounded_rectangle([140, 270, 884, 790], radius=96, fill=255),
+        d.rounded_rectangle([350, 180, 674, 310], radius=54, fill=255),
+    ))
+    paint(img, body, 0x263238, gloss=0.22)
+    outer = shape(lambda d: d.ellipse([312, 330, 712, 730], fill=255))
+    paint(img, outer, 0xCFD8DC, gloss=0.25)
+    lens = shape(lambda d: d.ellipse([364, 382, 660, 678], fill=255))
+    paint(img, lens, 0x10222A, gloss=0.35)
+    iris = shape(lambda d: d.ellipse([430, 448, 594, 612], fill=255))
+    paint(img, iris, 0x2B95A2, shadow=False, gloss=0.45, rim=False)
+    glint = shape(lambda d: d.ellipse([460, 470, 514, 524], fill=255))
+    paint(img, glint, 0xFFFFFF, shadow=False, gloss=0.0, rim=False, flat=True)
+    led = shape(lambda d: d.ellipse([746, 336, 816, 406], fill=255))
+    paint(img, led, 0xFF5A5F, shadow=False, gloss=0.1, rim=False)
+    save(img, "mkamera")
+
+
 def mular():
     img = background(0x9BD86A, 0x2F7A3A)
     body = new_mask()
@@ -589,7 +609,7 @@ def mpasang():
     save(img, "mpasang")
 
 
-ALL = [mjaring, mmusik, mvideo, mrekam, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol, mgenai, mpasar, mpasang]
+ALL = [mjaring, mmusik, mvideo, mrekam, mkamera, mular, mranjau, mbata, mbalok, mkartu, mkonsol, munduh, mbaca, mlabirin, mchip8, mlompat, mtaman, masisten, doom, mnes, mradio, mobrol, mgenai, mpasar, mpasang]
 
 if __name__ == "__main__":
     want = set(sys.argv[1:])

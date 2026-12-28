@@ -84,7 +84,7 @@ const CATEGORIES: [Category; 7] = [
     Category {
         name: "Multimedia",
         leaf: gfx::rgb(0xC7, 0x92, 0xEA),
-        apps: &[("mmusik", "Musik"), ("mvideo", "Video"), ("mimage", "Gambar"), ("mpiano", "Piano"), ("mpaint", "Paint"), ("mgallery", "Galeri Kontrol"), ("heroui", "BloodHeroUI"), ("mrekam", "Perekam Suara"), ("mradio", "Radio & Podcast")],
+        apps: &[("mmusik", "Musik"), ("mvideo", "Video"), ("mimage", "Gambar"), ("mkamera", "Kamera"), ("mpiano", "Piano"), ("mpaint", "Paint"), ("mgallery", "Galeri Kontrol"), ("heroui", "BloodHeroUI"), ("mrekam", "Perekam Suara"), ("mradio", "Radio & Podcast")],
     },
     Category {
         name: "Permainan",

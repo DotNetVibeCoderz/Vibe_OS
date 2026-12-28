@@ -211,6 +211,7 @@ pub fn bkl_free(nr: u64, a0: u64) -> bool {
             | sysno::HW_UART
             | sysno::HW_LED
             | sysno::AUDIO_READ
+            | sysno::CAMERA_OP
     )
 }
 
@@ -557,6 +558,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::FS_WRITE_AT => sys_fs_write_at(a0, a1, a2),
         sysno::TTY_OP => crate::tty::syscall(a0, a1, a2, crate::aspace::current_id()),
         sysno::AUDIO_READ => sys_audio_read(a0, a1, a2),
+        sysno::CAMERA_OP => sys_camera_op(a0, a1, a2),
         sysno::FS_OP => sys_fs_op(a0, a1, a2),
         sysno::USER_OP => sys_user_op(a0, a1, a2),
         sysno::GFX3D => sys_gfx3d(a0),
@@ -1732,6 +1734,53 @@ fn sys_audio_read(op: u64, buf: u64, len: u64) -> u64 {
         audio_read_op::QUEUED => {
             crate::audio::capture_pump();
             crate::audio::capture_queued_ms()
+        }
+        _ => syserr::INVAL,
+    }
+}
+
+/// CAMERA_OP: USB webcam (UVC) query, start, stop, and frame read (`camera_op`).
+fn sys_camera_op(a0: u64, a1: u64, a2: u64) -> u64 {
+    use bz_abi::camera_op;
+    let op = a0 & 0xFF;
+    let index = ((a0 >> 8) & 0xFF) as usize;
+    let me = crate::aspace::current_id();
+    match op {
+        camera_op::INFO => crate::camera::info_word(),
+        camera_op::NAME => {
+            let cap = (a2 as usize).min(1024);
+            if cap == 0 || !user_write(a1, cap as u64) {
+                return syserr::INVAL;
+            }
+            let Some(line) = crate::camera::name_line(index) else {
+                return 0;
+            };
+            let bytes = line.as_bytes();
+            let n = bytes.len().min(cap);
+            unsafe { core::ptr::copy_nonoverlapping(bytes.as_ptr(), a1 as *mut u8, n) };
+            n as u64
+        }
+        camera_op::START => {
+            let mode = if a1 == 0xFFFF || a1 == u64::MAX { None } else { Some(a1 as usize) };
+            match crate::camera::start_stream(me, index, mode) {
+                Ok(_) => 0,
+                Err(_) => syserr::INVAL,
+            }
+        }
+        camera_op::STOP => {
+            crate::camera::stop_stream(me);
+            0
+        }
+        camera_op::READ => {
+            let cap = (a2 as usize).min(crate::camera::MAX_FRAME_BYTES + crate::camera::READ_HEADER_BYTES);
+            if cap < crate::camera::READ_HEADER_BYTES || !user_write(a1, cap as u64) {
+                return syserr::INVAL;
+            }
+            let dst = unsafe { core::slice::from_raw_parts_mut(a1 as *mut u8, cap) };
+            match crate::camera::read_frame(me, dst) {
+                Ok(n) => n as u64,
+                Err(_) => syserr::INVAL,
+            }
         }
         _ => syserr::INVAL,
     }

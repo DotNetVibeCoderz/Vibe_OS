@@ -197,6 +197,7 @@ pub fn app_exit(pid: u64, code: u64) {
     crate::mixer::on_exit(pid);
     crate::appnet::on_exit(pid);
     crate::syscall::capture_release(pid);
+    crate::camera::on_exit(pid);
     set_idle_inhibit(pid, false);
     // the code first: whoever sees that the program is gone asks for it
     {

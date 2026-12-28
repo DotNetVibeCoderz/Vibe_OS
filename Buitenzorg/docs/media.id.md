@@ -51,6 +51,24 @@ berfungsi dengan Intel HD Audio (kebanyakan laptop), AC'97 dan virtio-sound;
 mikrofon USB dan Raspberry Pi belum bisa merekam -- aplikasinya memberi tahu. Program merekam lewat `Buitenzorg.Media.Recorder` (`Start()`,
 `Read(byte[])`, `Stop()`), yang butuh izin `microphone` di manifest paket.
 
+## Kamera (webcam USB UVC)
+
+`run mkamera`, atau **Mulai > Multimedia > Kamera**. Mendukung webcam bawaan
+laptop maupun webcam USB eksternal berstandar **USB Video Class (UVC 1.0 / 1.1
+/ 1.5)** lewat xHCI Isochronous IN (termasuk high-bandwidth hingga 3×1024
+B/µFrame) dan Bulk IN, baik format **MJPEG** (dengan injeksi otomatis tabel
+Huffman Annex K bila ditiadakan kamera) maupun **YUY2 / NV12** tanpa kompresi.
+Menyediakan pratinjau langsung, mode cermin, kisi 3×3, filter (*Normal*,
+*Hitam-putih*, *Sepia*, *Hangat*), serta tombol **Ambil Foto** (atau Spasi)
+yang tersimpan di `/disk/FOTO/FOTOxxx.JPG` atau `.BMP`. Saat kamera dihentikan
+atau jendela ditutup, antarmuka USB dikembalikan ke alt setting 0 sehingga LED
+kamera langsung padam.
+
+Di Terminal: `camera` / `kamera` menampilkan daftar webcam, `camera modes`
+menampilkan resolusi/format/FPS, dan `camera snap [BERKAS]` langsung memotret.
+Aplikasi menggunakan `Buitenzorg.Media.Camera` (syscall `CAMERA_OP`) dengan
+penjagaan izin `camera` di `app.manifest`.
+
 ## Perangkat suara dan meter level
 
 **Pengaturan > Suara** berisi volume utama dan

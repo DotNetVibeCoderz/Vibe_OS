@@ -71,6 +71,8 @@ dicari dengan langkah 20 di bawah.
 | 22 | Isi kertas HVS A4, buka **Pengaturan > Printer** (atau jalankan `print test` / `print test --mono`), lalu klik **Cetak halaman uji** | Printer menarik kertas A4 dan mencetak halaman uji 300 DPI Buitenzorg OS lengkap dengan teks, tanda sudut A4, kotak warna CMYK/RGB, dan gradasi abu-abu (**foto** hasil cetakan) |
 | 23 | Jalankan `print /disk/README.TXT` atau cetak `.png`/`.bmp` lewat Pengaturan > Printer > **Cetak berkas** | Hasil cetakan A4 300 DPI rapi; mencabut kabel USB memunculkan notifikasi "Printer USB dilepas" tanpa membuat desktop macet |
 | 24 | Sambungkan Wi-Fi, buka **Pasar**, lalu cek katalog, tombol **Segarkan**, dan tab **Gudang** | Pasar otomatis tersambung ke repo resmi di latar belakang dan memuat 48 paket (resmi + `Buitenzorg-Apps`); tambah/hapus repo tambahan bekerja di tab **Gudang** (**foto**) |
+| 25 | Di laptop dengan webcam internal USB atau webcam USB UVC eksternal, jalankan `camera` dan `camera modes` | Menampilkan nama webcam, `VID:PID`, versi UVC, serta daftar resolusi MJPEG/YUY2; colok hot-plug memunculkan notifikasi "Kamera USB terhubung" (**foto**) |
+| 26 | Buka **Mulai > Multimedia > Kamera** (`run mkamera`) atau jalankan `camera snap`; klik **Ambil Foto**, lalu tutup jendela | Pratinjau video tampil mulus, **Ambil Foto** menyimpan `/disk/FOTO/FOTO001.JPG` atau `.BMP`, dan menutup jendela langsung mematikan LED kamera (**foto**) |
 
 Bila alatnya ada: gamepad USB di salah satu permainan Managed Apps; headset
 USB (langkah 11 dengan keluaran **Audio USB**); disk NTFS, HFS+ atau APFS lewat

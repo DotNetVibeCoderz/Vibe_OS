@@ -35,6 +35,8 @@ const CC_RING_OVERRUN: u32 = 15;
 /// (48 frames of 16-bit stereo at 48 kHz).
 pub const ISO_SLOTS: usize = 32;
 const ISO_PACKET: usize = 192;
+/// USB UVC webcam: isochronous/bulk IN DMA pages kept queued while streaming.
+const UVC_SLOTS: usize = 32;
 const TRB_ENABLE_SLOT: u32 = 9;
 const TRB_DISABLE_SLOT: u32 = 10;
 const TRB_ADDRESS_DEVICE: u32 = 11;
@@ -366,6 +368,58 @@ pub struct PrinterFound {
     pub device_id: alloc::string::String,
 }
 
+/// Active UVC Isochronous IN or Bulk IN stream (only allocated while streaming).
+struct CamStream {
+    dci: u32,
+    is_bulk: bool,
+    ring: Ring,
+    taken: usize,
+    skipped: bool,
+    pages: Vec<Page>,
+    next: usize,
+    pkt_len: usize,
+    ring_slot: [u8; RING_TRBS],
+}
+
+impl CamStream {
+    fn queued(&self) -> usize {
+        (self.ring.idx + RING_TRBS - 1 - self.taken) % (RING_TRBS - 1)
+    }
+
+    fn took(&mut self, at: u64) -> Option<usize> {
+        let i = at.wrapping_sub(self.ring.page.phys) / 16;
+        self.skipped = i >= RING_TRBS as u64 - 1;
+        if !self.skipped {
+            let idx = i as usize;
+            self.taken = (idx + 1) % (RING_TRBS - 1);
+            Some(idx)
+        } else {
+            None
+        }
+    }
+}
+
+/// A USB Video Class (UVC) webcam interface.
+struct Cam {
+    vid: u16,
+    pid: u16,
+    name: alloc::string::String,
+    label: alloc::string::String,
+    uvc: crate::camera::UvcDescriptor,
+    stream: Option<CamStream>,
+}
+
+/// Metadata reported by xHCI for each attached USB webcam.
+#[derive(Clone)]
+pub struct CameraFound {
+    pub device: usize,
+    pub vid: u16,
+    pub pid: u16,
+    pub name: alloc::string::String,
+    pub label: alloc::string::String,
+    pub uvc: crate::camera::UvcDescriptor,
+}
+
 struct PrinterCandidate {
     iface: u8,
     alt: u8,
@@ -389,6 +443,7 @@ struct Device {
     intr: Option<Interrupt>,
     msd: Option<Msd>,
     prn: Option<Prn>,
+    cam: Option<Cam>,
     audio: Option<AudioOut>,
     /// Port path ("3", "1.2") and what it is ("046d:c52b keyboard"), for logs.
     label: alloc::string::String,
@@ -451,6 +506,8 @@ pub struct Xhci {
     pub disks: usize,
     /// USB printers attached to this controller.
     pub printers: usize,
+    /// USB UVC webcams attached to this controller.
+    pub cameras: usize,
     /// USB audio outputs.
     pub speakers: usize,
     /// Hot-plug work found while handling events, done by `service`: root
@@ -463,6 +520,9 @@ pub struct Xhci {
     /// Printers that appeared / disappeared since `take_printer_changes`.
     new_printers: Vec<PrinterFound>,
     gone_printers: Vec<usize>,
+    /// Webcams that appeared / disappeared since `take_camera_changes`.
+    new_cameras: Vec<CameraFound>,
+    gone_cameras: Vec<usize>,
     /// Devices attached / detached after boot (`lsusb`, smoke test).
     pub attached: usize,
     pub detached: usize,
@@ -576,6 +636,7 @@ impl Xhci {
             hubs: 0,
             disks: 0,
             printers: 0,
+            cameras: 0,
             speakers: 0,
             root_changes: Vec::new(),
             hub_changes: Vec::new(),
@@ -583,6 +644,8 @@ impl Xhci {
             gone_disks: Vec::new(),
             new_printers: Vec::new(),
             gone_printers: Vec::new(),
+            new_cameras: Vec::new(),
+            gone_cameras: Vec::new(),
             attached: 0,
             detached: 0,
         })
@@ -723,6 +786,7 @@ impl Xhci {
         self.hub_changes.clear();
         self.new_disks.clear();
         self.new_printers.clear();
+        self.new_cameras.clear();
     }
 
     fn portsc(&self, port: u32) -> u64 {
@@ -798,6 +862,7 @@ impl Xhci {
             intr: None,
             msd: None,
             prn: None,
+            cam: None,
             audio: None,
             label: alloc::string::String::from(label),
             what: alloc::string::String::from("device"),
@@ -823,10 +888,12 @@ impl Xhci {
         let (class, protocol) = (dd[4], dd[6]);
         let vid = u16::from_le_bytes([dd[8], dd[9]]);
         let pid = u16::from_le_bytes([dd[10], dd[11]]);
+        let prod_idx = dd[15];
 
         // Configuration descriptor (+ interfaces + endpoints).
+        // UVC webcams carry large mode tables (up to ~3.5 KiB), fitting inside `self.buf` (4 KiB).
         self.control(di, 0x80, 6, 0x0200, 0, 9)?;
-        let total = (u16::from_le_bytes([self.buf.byte(2), self.buf.byte(3)]) as usize).clamp(9, 2048);
+        let total = (u16::from_le_bytes([self.buf.byte(2), self.buf.byte(3)]) as usize).clamp(9, 4096);
         self.control(di, 0x80, 6, 0x0200, 0, total as u16)?;
         let cfg = self.bytes(total);
         self.control(di, 0x00, 9, cfg[5] as u16, 0, 0)?; // SET_CONFIGURATION
@@ -1042,8 +1109,304 @@ impl Xhci {
             self.devices[di].what = alloc::format!("{:04x}:{:04x} disk", vid, pid);
             return self.setup_msd(di, label, BulkEndpoints { iface, in_ep, out_ep });
         }
+        if let Some(uvc) = crate::camera::parse_uvc_config(&cfg) {
+            return self.setup_camera(di, label, vid, pid, speed, prod_idx, uvc);
+        }
         crate::println!("[usb] {} port {}: {:04x}:{:04x} {} class {:#04x} (no driver)", self.name, label, vid, pid, speed_name(speed), class);
         Ok(())
+    }
+
+    /// Read a USB UTF-16LE string descriptor (English 0x0409) as clean ASCII/UTF-8.
+    fn read_string_desc(&mut self, di: usize, index: u8) -> alloc::string::String {
+        if index == 0 {
+            return alloc::string::String::new();
+        }
+        let Ok(got) = self.control(di, 0x80, 6, 0x0300 | (index as u16), 0x0409, 128) else {
+            return alloc::string::String::new();
+        };
+        if got < 4 {
+            return alloc::string::String::new();
+        }
+        let raw = self.bytes(got);
+        let len = (raw[0] as usize).min(raw.len());
+        let mut units = Vec::new();
+        let mut i = 2;
+        while i + 1 < len {
+            let u = u16::from_le_bytes([raw[i], raw[i + 1]]);
+            if u == 0 {
+                break;
+            }
+            units.push(u);
+            i += 2;
+        }
+        let mut s = alloc::string::String::new();
+        for ch in char::decode_utf16(units).flatten() {
+            if !ch.is_control() {
+                s.push(ch);
+            }
+        }
+        alloc::string::String::from(s.trim())
+    }
+
+    /// Record a USB Video Class (UVC) webcam; keeps it idle (alt 0, LED off) until `camera_start`.
+    fn setup_camera(
+        &mut self,
+        di: usize,
+        label: &str,
+        vid: u16,
+        pid: u16,
+        speed: u32,
+        prod_idx: u8,
+        uvc: crate::camera::UvcDescriptor,
+    ) -> Result<(), &'static str> {
+        let product = self.read_string_desc(di, prod_idx);
+        let name = crate::camera::friendly_name(vid, pid, &product);
+        let def = uvc.modes[crate::camera::pick_default_mode(&uvc.modes)];
+        let lbl = alloc::format!("usb-cam{}", label);
+        crate::println!(
+            "[usb] {} port {}: {:04x}:{:04x} {} webcam '{}' (UVC {:x}.{:02x}, {} mode(s), default {} {}x{}@{}fps, {})",
+            self.name,
+            label,
+            vid,
+            pid,
+            speed_name(speed),
+            name,
+            uvc.bcd_uvc >> 8,
+            uvc.bcd_uvc & 0xFF,
+            uvc.modes.len(),
+            def.format.label(),
+            def.width,
+            def.height,
+            def.fps(),
+            if !uvc.isoch_alts.is_empty() {
+                alloc::format!("{} isoch alt(s)", uvc.isoch_alts.len())
+            } else {
+                alloc::string::String::from("bulk IN")
+            }
+        );
+        self.devices[di].what = alloc::format!("{:04x}:{:04x} webcam ({})", vid, pid, name);
+        self.devices[di].cam = Some(Cam {
+            vid,
+            pid,
+            name: name.clone(),
+            label: lbl.clone(),
+            uvc: uvc.clone(),
+            stream: None,
+        });
+        self.cameras += 1;
+        self.new_cameras.push(CameraFound {
+            device: di,
+            vid,
+            pid,
+            name,
+            label: lbl,
+            uvc,
+        });
+        Ok(())
+    }
+
+    /// Negotiate UVC Probe/Commit and start streaming (Isoch IN or Bulk IN) on device `di`.
+    pub fn camera_start(&mut self, di: usize, mode: crate::camera::UvcMode) -> Result<(), &'static str> {
+        if !self.devices.alive(di) || self.devices[di].cam.is_none() {
+            return Err("webcam USB tidak terhubung");
+        }
+        // Stop any existing stream cleanly first
+        let _ = self.camera_stop(di);
+
+        let (vs_iface, bcd_uvc, isoch_alts, bulk_in) = {
+            let c = self.devices[di].cam.as_ref().ok_or("webcam: gone")?;
+            (c.uvc.vs_iface, c.uvc.bcd_uvc, c.uvc.isoch_alts.clone(), c.uvc.bulk_in)
+        };
+        // UVC 1.1+ uses 34-byte probe/commit, UVC 1.0 uses 26-byte; try matching version then fallback.
+        let try_lens: &[u16] = if bcd_uvc >= 0x0110 { &[34, 26] } else { &[26, 34] };
+        let mut negotiated_payload = 0u32;
+        let mut committed = false;
+        for &plen in try_lens {
+            let mut probe = [0u8; 34];
+            probe[0] = 0x01; // bmHint: keep dwFrameInterval fixed
+            probe[2] = mode.format_idx;
+            probe[3] = mode.frame_idx;
+            probe[4..8].copy_from_slice(&mode.interval.to_le_bytes());
+            self.buf.zero(0, 64);
+            for k in 0..plen as usize {
+                unsafe { self.buf.va.add(k).write_volatile(probe[k]) };
+            }
+            if self.control(di, 0x21, 0x01, 0x0100, vs_iface as u16, plen).is_err() {
+                continue;
+            }
+            let got = match self.control(di, 0xA1, 0x81, 0x0100, vs_iface as u16, plen) {
+                Ok(n) if n >= 26 => n,
+                _ => continue,
+            };
+            let cur = self.bytes(got);
+            negotiated_payload = u32::from_le_bytes([cur[22], cur[23], cur[24], cur[25]]);
+            self.buf.zero(0, 64);
+            for k in 0..plen as usize {
+                let v = if k < cur.len() { cur[k] } else { 0 };
+                unsafe { self.buf.va.add(k).write_volatile(v) };
+            }
+            if self.control(di, 0x21, 0x01, 0x0200, vs_iface as u16, plen).is_ok() {
+                committed = true;
+                break;
+            }
+        }
+        if !committed {
+            return Err("UVC Probe/Commit ditolak kamera");
+        }
+
+        let ring = Ring::new(self.limit)?;
+        let mut pages = Vec::with_capacity(UVC_SLOTS);
+        for _ in 0..UVC_SLOTS {
+            pages.push(Page::new(self.limit)?);
+        }
+
+        let (dci, is_bulk, pkt_len, chosen_alt) = if !isoch_alts.is_empty() {
+            let alt = crate::camera::pick_isoch_alt(&isoch_alts, negotiated_payload)
+                .ok_or("UVC: tidak ada alt setting isochronous")?;
+            let dci = (alt.ep_addr as u32 & 0xF) * 2 + 1; // IN
+            let dev = &self.devices[di];
+            let interval = if dev.speed >= 3 {
+                (alt.b_interval.max(1) as u32 - 1).min(15)
+            } else {
+                (alt.b_interval.max(1) as u32 - 1 + 3).min(15)
+            };
+            let max_burst = if dev.speed >= 4 { alt.ss_burst } else { alt.mult };
+            let esit = alt.bytes_per_interval().clamp(64, 4096);
+            let s = self.csz;
+            let e = (dci as usize + 1) * s;
+            dev.inp.zero(0, 4096);
+            dev.inp.w32(4, 1 | (1 << dci));
+            dev.inp.w32(s, (dci << 27) | (dev.speed << 20) | if dev.mtt { 1 << 25 } else { 0 } | dev.route);
+            dev.inp.w32(s + 4, dev.root_port << 16);
+            dev.inp.w32(s + 8, (dev.tt_port << 8) | dev.tt_slot);
+            dev.inp.w32(e, interval << 16);
+            dev.inp.w32(e + 4, (alt.mps << 16) | (max_burst << 8) | (5u32 << 3)); // Isoch IN, CErr 0
+            dev.inp.w64(e + 8, ring.page.phys | 1);
+            dev.inp.w32(e + 16, (esit << 16) | esit); // MaxESITPayloadLo | AvgTRBLength
+            dev.inp.sync(0, 4096);
+            let (p, slot) = (dev.inp.phys, dev.slot);
+            self.command(p, (TRB_CONFIGURE_EP << 10) | (slot << 24))?;
+            self.control(di, 0x01, 11, alt.alt as u16, vs_iface as u16, 0)?; // SET_INTERFACE(alt)
+            crate::println!(
+                "[usb] {}: webcam stream ON (isoch alt {} ep {:#04x}, {} B/uFrame, payload req {})",
+                self.name,
+                alt.alt,
+                alt.ep_addr,
+                esit,
+                negotiated_payload
+            );
+            (dci, false, esit as usize, alt.alt)
+        } else if let Some((ep_addr, mps, ss_burst)) = bulk_in {
+            let dci = (ep_addr as u32 & 0xF) * 2 + 1;
+            let dev = &self.devices[di];
+            let s = self.csz;
+            let e = (dci as usize + 1) * s;
+            dev.inp.zero(0, 4096);
+            dev.inp.w32(4, 1 | (1 << dci));
+            dev.inp.w32(s, (dci << 27) | (dev.speed << 20) | if dev.mtt { 1 << 25 } else { 0 } | dev.route);
+            dev.inp.w32(s + 4, dev.root_port << 16);
+            dev.inp.w32(s + 8, (dev.tt_port << 8) | dev.tt_slot);
+            dev.inp.w32(e + 4, (mps << 16) | (ss_burst << 8) | (6u32 << 3) | (3 << 1)); // Bulk IN, CErr 3
+            dev.inp.w64(e + 8, ring.page.phys | 1);
+            dev.inp.w32(e + 16, 4096);
+            dev.inp.sync(0, 4096);
+            let (p, slot) = (dev.inp.phys, dev.slot);
+            self.command(p, (TRB_CONFIGURE_EP << 10) | (slot << 24))?;
+            crate::println!("[usb] {}: webcam stream ON (bulk IN ep {:#04x}, mps {})", self.name, ep_addr, mps);
+            (dci, true, 4096, 0)
+        } else {
+            return Err("UVC: tidak ada endpoint IN");
+        };
+        let _ = chosen_alt;
+
+        if let Some(c) = self.devices[di].cam.as_mut() {
+            c.stream = Some(CamStream {
+                dci,
+                is_bulk,
+                ring,
+                taken: 0,
+                skipped: false,
+                pages,
+                next: 0,
+                pkt_len,
+                ring_slot: [0; RING_TRBS],
+            });
+        }
+        self.fill_camera(di);
+        Ok(())
+    }
+
+    /// Stop UVC streaming on device `di`, set alt 0 (turns off sensor/LED), free DMA pages.
+    pub fn camera_stop(&mut self, di: usize) -> Result<(), &'static str> {
+        if !self.devices.alive(di) {
+            return Ok(());
+        }
+        let slot = self.devices[di].slot;
+        let stop_info = self.devices[di].cam.as_mut().and_then(|c| {
+            let s = c.stream.take()?;
+            Some((s.dci, s.is_bulk, c.uvc.vs_iface))
+        });
+        if let Some((dci, is_bulk, vs_iface)) = stop_info {
+            let _ = self.command(0, (TRB_STOP_EP << 10) | (dci << 16) | (slot << 24));
+            if !is_bulk {
+                let _ = self.control(di, 0x01, 11, 0, vs_iface as u16, 0); // SET_INTERFACE(alt 0): LED off!
+            }
+            crate::println!("[usb] {}: webcam stream OFF (slot {}, alt 0)", self.name, slot);
+        }
+        Ok(())
+    }
+
+    fn fill_camera(&mut self, di: usize) {
+        while self.devices[di]
+            .cam
+            .as_ref()
+            .and_then(|c| c.stream.as_ref())
+            .is_some_and(|s| s.queued() < UVC_SLOTS)
+        {
+            self.queue_camera(di);
+        }
+    }
+
+    fn queue_camera(&mut self, di: usize) {
+        let dev = &mut self.devices[di];
+        let slot = dev.slot;
+        let Some(s) = dev.cam.as_mut().and_then(|c| c.stream.as_mut()) else { return };
+        let k = s.next % UVC_SLOTS;
+        s.next += 1;
+        let ring_idx = s.ring.idx;
+        s.ring_slot[ring_idx] = k as u8;
+        let phys = s.pages[k].phys;
+        s.pages[k].sync(0, s.pkt_len);
+        let ctrl = if s.is_bulk {
+            (TRB_NORMAL << 10) | IOC | ISP
+        } else {
+            (TRB_ISOCH << 10) | IOC | ISP | SIA
+        };
+        s.ring.push(phys, s.pkt_len as u32, ctrl);
+        let dci = s.dci;
+        self.doorbell(slot, dci);
+    }
+
+    /// Every attached USB UVC webcam on this controller.
+    pub fn cameras_found(&self) -> Vec<CameraFound> {
+        self.devices
+            .live()
+            .filter_map(|(i, d)| {
+                d.cam.as_ref().map(|c| CameraFound {
+                    device: i,
+                    vid: c.vid,
+                    pid: c.pid,
+                    name: c.name.clone(),
+                    label: c.label.clone(),
+                    uvc: c.uvc.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// Webcams plugged in / unplugged since the last call.
+    pub fn take_camera_changes(&mut self) -> (Vec<CameraFound>, Vec<usize>) {
+        (core::mem::take(&mut self.new_cameras), core::mem::take(&mut self.gone_cameras))
     }
 
     /// Parse the 2-byte big-endian length prefixed IEEE 1284 Device ID string.
@@ -1967,6 +2330,46 @@ impl Xhci {
             self.fill_audio(di);
             return;
         }
+        let cam_dev = self
+            .devices
+            .live()
+            .find(|(_, d)| d.slot == slot && d.cam.as_ref().and_then(|c| c.stream.as_ref()).is_some_and(|s| s.dci == dci))
+            .map(|(i, _)| i);
+        if let Some(di) = cam_dev {
+            let cc = completion(&ev);
+            let mut pkt_buf = [0u8; 4096];
+            let mut pkt_got = 0usize;
+            if let Some(s) = self.devices[di].cam.as_mut().and_then(|c| c.stream.as_mut()) {
+                match cc {
+                    CC_SUCCESS | CC_SHORT => {
+                        if let Some(ridx) = s.took(trb_ptr(&ev)) {
+                            let k = s.ring_slot[ridx] as usize;
+                            let res = (ev[2] & 0xFF_FFFF) as usize;
+                            let got = s.pkt_len.saturating_sub(res).min(pkt_buf.len());
+                            if got >= 2 && k < s.pages.len() {
+                                s.pages[k].sync(0, got);
+                                unsafe { core::ptr::copy_nonoverlapping(s.pages[k].va, pkt_buf.as_mut_ptr(), got) };
+                                pkt_got = got;
+                            }
+                        }
+                    }
+                    CC_RING_UNDERRUN | CC_RING_OVERRUN => {
+                        if s.skipped {
+                            s.taken = s.ring.idx;
+                            s.skipped = false;
+                        }
+                    }
+                    _ => {
+                        let _ = s.took(trb_ptr(&ev));
+                    }
+                }
+            }
+            if pkt_got >= 2 {
+                crate::camera::feed_uvc_packet(&pkt_buf[..pkt_got]);
+            }
+            self.fill_camera(di);
+            return;
+        }
         let Some(di) = self.devices.live().find(|(_, d)| d.slot == slot && d.intr.as_ref().is_some_and(|i| i.dci == dci)).map(|(i, _)| i) else { return };
         let cc = completion(&ev);
         let i = self.devices[di].intr.as_mut().unwrap();
@@ -2149,6 +2552,10 @@ impl Xhci {
         if dev.prn.is_some() {
             self.printers = self.printers.saturating_sub(1);
             self.gone_printers.push(di);
+        }
+        if dev.cam.is_some() {
+            self.cameras = self.cameras.saturating_sub(1);
+            self.gone_cameras.push(di);
         }
         let ok = self.command(0, (TRB_DISABLE_SLOT << 10) | (dev.slot << 24)).is_ok();
         self.dcbaa.w64(dev.slot as usize * 8, 0);

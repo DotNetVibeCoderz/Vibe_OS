@@ -155,7 +155,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "disk", "partisi", "pasang", "numa",
-    "dmesg", "lspci", "lsusb", "printer", "print", "cetak", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "terminal", "ps", "layanan", "services", "antarmuka", "iface", "wadah", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "printer", "print", "cetak", "camera", "kamera", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "terminal", "ps", "layanan", "services", "antarmuka", "iface", "wadah", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "touchpad", "mouse", "tetikus", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
@@ -1280,6 +1280,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "lsusb" => (crate::usb::describe(), Effect::None),
         "printer" => (crate::printer::printer_command(&args), Effect::None),
         "print" | "cetak" => (crate::printer::print_command(&args), Effect::None),
+        "camera" | "kamera" => (crate::camera::command(&args), Effect::None),
         "wifi" => (crate::wifi::command(&args), Effect::None),
         "notify" | "notif" => (crate::notify::command(&args), Effect::None),
         "cari" | "search" => (crate::search::command(&args), Effect::None),

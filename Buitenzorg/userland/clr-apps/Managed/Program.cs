@@ -56,6 +56,7 @@ public static class Folder
         new AppInfo("mradio", "Radio & Podcast", "Radio internet dan langganan podcast", IconKind.Play, 0xE8A25F),
         new AppInfo("mobrol", "Obrolan", "Chat IRC: kanal, pesan pribadi, TLS", IconKind.Leaf, 0x7CC4A4),
         new AppInfo("mrekam", "Perekam Suara", "Rekam dari mikrofon, simpan WAV", IconKind.Play, 0xE5735F),
+        new AppInfo("mkamera", "Kamera", "Pratinjau webcam USB (UVC), filter & ambil foto", IconKind.Sun, 0x4EC3C7),
         new AppInfo("mular", "Ular", "Animasi halus, 5 level kebun & musuh opsional", IconKind.Leaf, 0x5FB85A),
         new AppInfo("mranjau", "Ranjau", "Multi-ukuran, tombol smiley & chord minesweeper", IconKind.Grid, 0xE0563B),
         new AppInfo("mbata", "Bata", "Pantulkan biji, runtuhkan tembok bata", IconKind.Grid, 0xE9A64C),
@@ -295,6 +296,7 @@ public static class Folder
         Report(MVideo.VideoApp.SelfTest()); // AVI: MJPEG frames through Picture, PCM through the mixer
         Report(MKonsol.KonsolApp.SelfTest()); // the standalone terminal: tabs, folders, colours, copy/paste through SHELL_RUN
         Report(MRekam.RekamApp.SelfTest()); // AUDIO_READ: record 0.7 s, save a WAV, play it back
+        Report(MKamera.KameraApp.SelfTest()); // CAMERA_OP: UVC webcam preview, filters, BMP24 capture
         Report(MRadio.RadioApp.SelfTest()); // internet radio (MP3 stream through the mixer) + podcast RSS, local server
         Report(MObrol.ObrolApp.SelfTest()); // IRC over TCP_OP against a local server thread
         Report(MXaml.XamlApp.SelfTest()); // Buitenzorg.UI XAML loader: markup -> controls, bindings, styles, events

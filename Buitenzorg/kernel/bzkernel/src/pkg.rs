@@ -55,6 +55,7 @@ pub const REGISTRY: &[Package] = &[
     Package { name: "mobrol", version: "1.0.0", description: "Obrolan -- klien chat IRC", elf: "MOBROL.DLL", kind: "desktop", category: "INTERNET", pre: true },
     Package { name: "mgenai", version: "1.0.0", description: "Galeri GenAI -- gambar, obrolan, suara: lokal dan API awan", elf: "MGENAI.DLL", kind: "desktop", category: "PRODUKTIVITAS", pre: true },
     Package { name: "mrekam", version: "1.0.0", description: "Perekam Suara", elf: "MREKAM.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
+    Package { name: "mkamera", version: "1.0.0", description: "Kamera -- Webcam USB (UVC) + ambil foto", elf: "MKAMERA.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mpiano", version: "1.0.0", description: "Piano (C#)", elf: "MPIANO.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mpaint", version: "1.0.0", description: "Paint (C#)", elf: "MPAINT.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },
     Package { name: "mgallery", version: "1.0.0", description: "Galeri", elf: "MGALLERY.DLL", kind: "desktop", category: "MULTIMEDIA", pre: true },

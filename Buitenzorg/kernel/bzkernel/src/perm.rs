@@ -37,8 +37,8 @@
 //!
 //! A refused call returns `syserr::DENIED` and the first refusal per process
 //! and permission is logged with the command that grants it. Drawing, input,
-//! clocks and the rest stay open; `camera` is recorded and shown, with no
-//! syscall to guard yet. Shell scripts (`.SH` entries) run in the kernel's
+//! clocks and the rest stay open; `camera` guards `CAMERA_OP` streaming
+//! (`START` / `READ` / `STOP`). Shell scripts (`.SH` entries) run in the kernel's
 //! shell with the user's rights, like commands typed in the Terminal.
 
 use alloc::{format, string::String, vec::Vec};
@@ -193,6 +193,8 @@ pub fn needed(nr: u64, a0: u64, me: u64) -> u32 {
         // the output's level is no secret; the input's only its recorder gets
         AUDIO_READ if a0 == bz_abi::audio_read_op::LEVELS => 0,
         AUDIO_READ => MICROPHONE,
+        CAMERA_OP if matches!(a0 & 0xFF, bz_abi::camera_op::INFO | bz_abi::camera_op::NAME) => 0,
+        CAMERA_OP => CAMERA,
         HW_GPIO | HW_I2C | HW_SPI | HW_UART | HW_LED => DEVICES,
         SHELL_RUN | USER_OP | PKG_SET => SYSTEM,
         SETTING if a0 == bz_abi::setting_op::SET => SYSTEM,
@@ -213,7 +215,7 @@ fn gated(nr: u64) -> bool {
     matches!(
         nr,
         NET_SOCKET | NET_BIND | NET_SEND | NET_RECV | NET_CLOSE | TCP_OP | DNS_RESOLVE | DNS_RESOLVE6 | AUDIO_SET_VOLUME | AUDIO_TONE | AUDIO_PLAY
-            | AUDIO_WRITE | AUDIO_READ | HW_GPIO | HW_I2C | HW_SPI | HW_UART | HW_LED | SHELL_RUN | USER_OP | PKG_SET | SETTING | PROC_KILL | FONT_OP | SECRET_OP | SCREEN_OP | TTY_OP
+            | AUDIO_WRITE | AUDIO_READ | CAMERA_OP | HW_GPIO | HW_I2C | HW_SPI | HW_UART | HW_LED | SHELL_RUN | USER_OP | PKG_SET | SETTING | PROC_KILL | FONT_OP | SECRET_OP | SCREEN_OP | TTY_OP
     )
 }
 

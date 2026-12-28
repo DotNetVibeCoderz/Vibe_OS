@@ -101,6 +101,7 @@ mod hwio;
 mod settings;
 mod usb;
 mod printer;
+mod camera;
 mod virtio;
 mod vmm;
 mod wallpaper;
@@ -318,6 +319,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
     }
     iface::self_test();
     printer::self_test();
+    camera::self_test();
     startup::self_test();
     remote::self_test();
 

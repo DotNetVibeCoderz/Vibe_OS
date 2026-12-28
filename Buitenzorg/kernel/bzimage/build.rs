@@ -81,10 +81,10 @@ const OFFICIAL_WALLPAPERS: [(&str, &str); 8] = [
 /// App icons, in launcher order: (asset name in assets/icons, launch name used
 /// by the kernel's `icons.rs` / `wm.rs` LAUNCH list).
 // The later ones (mmusik onward) are drawn by scripts/make-icons.py.
-const APP_ICONS: [&str; 48] = [
+const APP_ICONS: [&str; 49] = [
     "files", "editor", "calc", "store", "imgview", "clock", "piano", "2048", "taskmgr", "paint",
     "xox", "audiopanel", "wallpaper", "theme", "managed", "msetting", "mwaktu", "mgallery", "mhwlab",
-    "mruang", "mbuah", "mstudio", "mweb", "mmusik", "mvideo", "mrekam", "mular", "mranjau", "mbata",
+    "mruang", "mbuah", "mstudio", "mweb", "mmusik", "mvideo", "mrekam", "mkamera", "mular", "mranjau", "mbata",
     "mbalok", "mkartu", "mkonsol", "munduh", "mbaca", "mlabirin", "mchip8", "mlompat", "mtaman", "masisten", "mgenai", "doom", "mnes", "mjaring", "mradio", "mobrol", "mquran",
     "mpasar", "mpasang",
 ];
