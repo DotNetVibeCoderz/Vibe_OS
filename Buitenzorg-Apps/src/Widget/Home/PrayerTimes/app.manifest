@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.prayertimes",
+  "name": "PrayerTimes",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PrayerTimes.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a prayer schedule with Hijri date and countdown",
+  "description": "Lima waktu shalat dan tanggal Hijriah. PrayerTimes is a prayer schedule with Hijri date and countdown.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

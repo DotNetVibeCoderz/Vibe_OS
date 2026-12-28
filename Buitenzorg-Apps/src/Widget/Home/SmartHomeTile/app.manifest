@@ -1,0 +1,29 @@
+{
+  "id": "org.buitenzorg.smarthometile",
+  "name": "SmartHomeTile",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SmartHomeTile.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a REST control tile for a lamp and room sensors",
+  "description": "Lampu dan sensor ruangan melalui REST. SmartHomeTile is a REST control tile for a lamp and room sensors.",
+  "permissions": [
+    "network"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

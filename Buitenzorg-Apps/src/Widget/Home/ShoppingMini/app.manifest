@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.shoppingmini",
+  "name": "ShoppingMini",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ShoppingMini.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a shopping checklist with estimated costs",
+  "description": "Daftar belanja dan estimasi biaya. ShoppingMini is a shopping checklist with estimated costs.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

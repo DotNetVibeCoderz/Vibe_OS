@@ -1,0 +1,29 @@
+{
+  "id": "org.buitenzorg.weathermini",
+  "name": "WeatherMini",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "WeatherMini.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a weather feed tile with six hourly rain forecasts",
+  "description": "Cuaca dari umpan HTTP dengan prakiraan hujan enam jam. WeatherMini is a weather feed tile with six hourly rain forecasts.",
+  "permissions": [
+    "network"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

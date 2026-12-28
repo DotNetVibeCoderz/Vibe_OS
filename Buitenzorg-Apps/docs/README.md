@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**82 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**88 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -135,3 +135,12 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [FormulaCard](../src/Widget/Education/FormulaCard/docs/testing.md) · [Promosi ID](../src/Widget/Education/FormulaCard/docs/marketing/id/) · [English](../src/Widget/Education/FormulaCard/docs/marketing/en/)
 - [StudyStreak](../src/Widget/Education/StudyStreak/docs/testing.md) · [Promosi ID](../src/Widget/Education/StudyStreak/docs/marketing/id/) · [English](../src/Widget/Education/StudyStreak/docs/marketing/en/)
 - [FlashPeek](../src/Widget/Education/FlashPeek/docs/testing.md) · [Promosi ID](../src/Widget/Education/FlashPeek/docs/marketing/id/) · [English](../src/Widget/Education/FlashPeek/docs/marketing/en/)
+
+## Widget rumah
+
+- [PrayerTimes](../src/Widget/Home/PrayerTimes/docs/testing.md) · [Promosi ID](../src/Widget/Home/PrayerTimes/docs/marketing/id/) · [English](../src/Widget/Home/PrayerTimes/docs/marketing/en/)
+- [WeatherMini](../src/Widget/Home/WeatherMini/docs/testing.md) · [Promosi ID](../src/Widget/Home/WeatherMini/docs/marketing/id/) · [English](../src/Widget/Home/WeatherMini/docs/marketing/en/)
+- [SmartHomeTile](../src/Widget/Home/SmartHomeTile/docs/testing.md) · [Promosi ID](../src/Widget/Home/SmartHomeTile/docs/marketing/id/) · [English](../src/Widget/Home/SmartHomeTile/docs/marketing/en/)
+- [WaterHabit](../src/Widget/Home/WaterHabit/docs/testing.md) · [Promosi ID](../src/Widget/Home/WaterHabit/docs/marketing/id/) · [English](../src/Widget/Home/WaterHabit/docs/marketing/en/)
+- [ShoppingMini](../src/Widget/Home/ShoppingMini/docs/testing.md) · [Promosi ID](../src/Widget/Home/ShoppingMini/docs/marketing/id/) · [English](../src/Widget/Home/ShoppingMini/docs/marketing/en/)
+- [BillReminder](../src/Widget/Home/BillReminder/docs/testing.md) · [Promosi ID](../src/Widget/Home/BillReminder/docs/marketing/id/) · [English](../src/Widget/Home/BillReminder/docs/marketing/en/)

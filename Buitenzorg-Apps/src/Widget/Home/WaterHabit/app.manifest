@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.waterhabit",
+  "name": "WaterHabit",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "WaterHabit.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a daily glass counter with a fill gauge",
+  "description": "Catatan jumlah gelas harian. WaterHabit is a daily glass counter with a fill gauge.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

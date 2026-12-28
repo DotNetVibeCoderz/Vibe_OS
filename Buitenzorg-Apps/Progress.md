@@ -4,7 +4,7 @@
 > Roadmap lengkap & analisa kesenjangan built-in apps: [PLAN.md](PLAN.md) · Pedoman standar: [Instructions.txt](Instructions.txt) · Katalog utama: [README.md](README.md)
 
 **Legend:** `[x]` Selesai & terverifikasi · `[~]` Sedang dikerjakan / sebagian · `[ ]` Belum dikerjakan.
-**Pembaruan Terakhir:** 28 Desember 2026
+**Pembaruan Terakhir:** 29 Desember 2026
 
 ---
 
@@ -21,11 +21,11 @@
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 9 | 3 | **75%** | 12 paket lulus QEMU. PR-27, PR-31 dan PR-32 masih parsial. |
-| **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 11 | 0 | **50,0%** | 11 widget lulus QEMU |
+| **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 17 | 0 | **77,3%** | 17 widget lulus QEMU |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **79** | **3** | **66,4%** | 82/119 paket lulus QEMU (68,9%), termasuk 3 parsial. |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **85** | **3** | **71,4%** | 88/119 paket lulus QEMU (73,9%), termasuk 3 parsial. |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -36,7 +36,7 @@
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
-| **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 11 | 11 | 22 | 11 widget tersedia |
+| **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 17 | 5 | 22 | 17 widget tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
@@ -214,12 +214,12 @@
 | `WG-09` | Education | **FormulaCard** | [FormulaCard](src/Widget/Education/FormulaCard/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 7/7 QEMU |
 | `WG-10` | Education | **StudyStreak** | [StudyStreak](src/Widget/Education/StudyStreak/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 8/8 QEMU |
 | `WG-11` | Education | **FlashPeek** | [FlashPeek](src/Widget/Education/FlashPeek/README.md) | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 7/7 QEMU |
-| `WG-12` | Home | **PrayerTimes** | `Widget/Home/PrayerTimes` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-13` | Home | **WeatherMini** | `Widget/Home/WeatherMini` | C# JIT + Skia + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-14` | Home | **SmartHomeTile** | `Widget/Home/SmartHomeTile` | C# JIT + Net/GPIO (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-15` | Home | **WaterHabit** | `Widget/Home/WaterHabit` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-16` | Home | **ShoppingMini** | `Widget/Home/ShoppingMini` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-17` | Home | **BillReminder** | `Widget/Home/BillReminder` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-12` | Home | **PrayerTimes** | [PrayerTimes](src/Widget/Home/PrayerTimes/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 8/8 QEMU |
+| `WG-13` | Home | **WeatherMini** | [WeatherMini](src/Widget/Home/WeatherMini/README.md) | C# JIT + UI + Net (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 8/8 QEMU |
+| `WG-14` | Home | **SmartHomeTile** | [SmartHomeTile](src/Widget/Home/SmartHomeTile/README.md) | C# JIT + REST (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 8/8 QEMU |
+| `WG-15` | Home | **WaterHabit** | [WaterHabit](src/Widget/Home/WaterHabit/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 7/7 QEMU |
+| `WG-16` | Home | **ShoppingMini** | [ShoppingMini](src/Widget/Home/ShoppingMini/README.md) | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 7/7 QEMU |
+| `WG-17` | Home | **BillReminder** | [BillReminder](src/Widget/Home/BillReminder/README.md) | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 8/8 QEMU |
 | `WG-18` | Entertainment | **NowPlaying** | `Widget/Entertainment/NowPlaying` | C# JIT + Skia + Media (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `WG-19` | Entertainment | **PhotoFrame** | `Widget/Entertainment/PhotoFrame` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `WG-20` | Entertainment | **DailyQuote** | `Widget/Entertainment/DailyQuote` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
@@ -276,6 +276,8 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-29 (Siklus 30, Wave 8)** — PrayerTimes, WeatherMini, SmartHomeTile, WaterHabit, ShoppingMini, BillReminder lulus 46 pemeriksaan di PC serta QEMU.
 
 - **2026-12-28 (Siklus 29, Wave 8)** — WordOfTheDay, ExamCountdown, FormulaCard, StudyStreak, FlashPeek lulus 35 pemeriksaan di PC serta QEMU.
 

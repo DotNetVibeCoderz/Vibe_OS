@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-28",
+  "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 82,
+    "osApps": 88,
     "desktopTools": 1,
-    "totalProducts": 83,
+    "totalProducts": 89,
     "categories": 16,
-    "screenshots": 335,
-    "totalPkgBytes": 31363029,
-    "totalPkgHuman": "29.91 MiB",
+    "screenshots": 359,
+    "totalPkgBytes": 31515888,
+    "totalPkgHuman": "30.06 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -138,7 +138,7 @@
         "id": "Widget Desktop",
         "en": "Desktop Widgets"
       },
-      "count": 11
+      "count": 17
     }
   ],
   "apps": [
@@ -827,6 +827,55 @@
       ],
       "marketingId": "assets/mkt/bentengkebun/banner-id.webp",
       "marketingEn": "assets/mkt/bentengkebun/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.billreminder",
+      "slug": "billreminder",
+      "name": "BillReminder",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Home",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a monthly due date reminder",
+      "descId": "Pengingat tagihan bulanan.",
+      "descEn": "BillReminder is a monthly due date reminder.",
+      "selftest": "8/8 OK",
+      "pkgFile": "billreminder.bzpkg",
+      "pkgBytes": 22931,
+      "pkgSize": "22 KiB",
+      "sha256": "7e97999da8e49357dfc7e5ddd5bee87d99fb3a37fa95f2d162c5ea1550a6565a",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/BillReminder/billreminder.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/BillReminder/billreminder.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/BillReminder",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/BillReminder/docs",
+      "installCmd": "bz install billreminder",
+      "runCmd": "run billreminder",
+      "icon": "assets/icons/billreminder.webp",
+      "screenshots": [
+        "assets/shots/billreminder/01-main-id.webp",
+        "assets/shots/billreminder/02-action-id.webp",
+        "assets/shots/billreminder/03-main-en.webp",
+        "assets/shots/billreminder/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/billreminder/banner-id.webp",
+      "marketingEn": "assets/mkt/billreminder/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3135,6 +3184,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.prayertimes",
+      "slug": "prayertimes",
+      "name": "PrayerTimes",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Home",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a prayer schedule with Hijri date and countdown",
+      "descId": "Lima waktu shalat dan tanggal Hijriah.",
+      "descEn": "PrayerTimes is a prayer schedule with Hijri date and countdown.",
+      "selftest": "8/8 OK",
+      "pkgFile": "prayertimes.bzpkg",
+      "pkgBytes": 38209,
+      "pkgSize": "37 KiB",
+      "sha256": "cb719a29a3d8d240b0105a26432f9809392ddec6d345974a28d637f2c0f6c99c",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/PrayerTimes/prayertimes.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/PrayerTimes/prayertimes.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/PrayerTimes",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/PrayerTimes/docs",
+      "installCmd": "bz install prayertimes",
+      "runCmd": "run prayertimes",
+      "icon": "assets/icons/prayertimes.webp",
+      "screenshots": [
+        "assets/shots/prayertimes/01-main-id.webp",
+        "assets/shots/prayertimes/02-action-id.webp",
+        "assets/shots/prayertimes/03-main-en.webp",
+        "assets/shots/prayertimes/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/prayertimes/banner-id.webp",
+      "marketingEn": "assets/mkt/prayertimes/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.rabestimator",
       "slug": "rabestimator",
       "name": "RabEstimator",
@@ -3233,6 +3331,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.shoppingmini",
+      "slug": "shoppingmini",
+      "name": "ShoppingMini",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Home",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a shopping checklist with estimated costs",
+      "descId": "Daftar belanja dan estimasi biaya.",
+      "descEn": "ShoppingMini is a shopping checklist with estimated costs.",
+      "selftest": "7/7 OK",
+      "pkgFile": "shoppingmini.bzpkg",
+      "pkgBytes": 23969,
+      "pkgSize": "23 KiB",
+      "sha256": "9f6b3062a149173698a6099fd1c57836cf96e6a7312732b52331a35ebee4fc22",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/ShoppingMini/shoppingmini.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/ShoppingMini/shoppingmini.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/ShoppingMini",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/ShoppingMini/docs",
+      "installCmd": "bz install shoppingmini",
+      "runCmd": "run shoppingmini",
+      "icon": "assets/icons/shoppingmini.webp",
+      "screenshots": [
+        "assets/shots/shoppingmini/01-main-id.webp",
+        "assets/shots/shoppingmini/02-action-id.webp",
+        "assets/shots/shoppingmini/03-main-en.webp",
+        "assets/shots/shoppingmini/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/shoppingmini/banner-id.webp",
+      "marketingEn": "assets/mkt/shoppingmini/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.sketsavektor",
       "slug": "sketsavektor",
       "name": "SketsaVektor",
@@ -3326,6 +3473,55 @@
       ],
       "marketingId": "assets/mkt/slaid/banner-id.webp",
       "marketingEn": "assets/mkt/slaid/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.smarthometile",
+      "slug": "smarthometile",
+      "name": "SmartHomeTile",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Home",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a REST control tile for a lamp and room sensors",
+      "descId": "Lampu dan sensor ruangan melalui REST.",
+      "descEn": "SmartHomeTile is a REST control tile for a lamp and room sensors.",
+      "selftest": "8/8 OK",
+      "pkgFile": "smarthometile.bzpkg",
+      "pkgBytes": 23080,
+      "pkgSize": "23 KiB",
+      "sha256": "4346af82cd3bac2ecad3de13325f616eb62f5b15a171c56567dad50e542d8668",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/SmartHomeTile/smarthometile.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/SmartHomeTile/smarthometile.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/SmartHomeTile",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/SmartHomeTile/docs",
+      "installCmd": "bz install smarthometile",
+      "runCmd": "run smarthometile",
+      "icon": "assets/icons/smarthometile.webp",
+      "screenshots": [
+        "assets/shots/smarthometile/01-main-id.webp",
+        "assets/shots/smarthometile/02-action-id.webp",
+        "assets/shots/smarthometile/03-main-en.webp",
+        "assets/shots/smarthometile/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/smarthometile/banner-id.webp",
+      "marketingEn": "assets/mkt/smarthometile/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -4110,6 +4306,104 @@
       ],
       "marketingId": "assets/mkt/unsurkimia/banner-id.webp",
       "marketingEn": "assets/mkt/unsurkimia/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.waterhabit",
+      "slug": "waterhabit",
+      "name": "WaterHabit",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Home",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a daily glass counter with a fill gauge",
+      "descId": "Catatan jumlah gelas harian.",
+      "descEn": "WaterHabit is a daily glass counter with a fill gauge.",
+      "selftest": "7/7 OK",
+      "pkgFile": "waterhabit.bzpkg",
+      "pkgBytes": 19058,
+      "pkgSize": "19 KiB",
+      "sha256": "f991214c2ba91f556932b43d9c54a6712608c5b04bf92d7a81831ea540d84258",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/WaterHabit/waterhabit.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/WaterHabit/waterhabit.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/WaterHabit",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/WaterHabit/docs",
+      "installCmd": "bz install waterhabit",
+      "runCmd": "run waterhabit",
+      "icon": "assets/icons/waterhabit.webp",
+      "screenshots": [
+        "assets/shots/waterhabit/01-main-id.webp",
+        "assets/shots/waterhabit/02-action-id.webp",
+        "assets/shots/waterhabit/03-main-en.webp",
+        "assets/shots/waterhabit/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/waterhabit/banner-id.webp",
+      "marketingEn": "assets/mkt/waterhabit/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.weathermini",
+      "slug": "weathermini",
+      "name": "WeatherMini",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Home",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a weather feed tile with six hourly rain forecasts",
+      "descId": "Cuaca dari umpan HTTP dengan prakiraan hujan enam jam.",
+      "descEn": "WeatherMini is a weather feed tile with six hourly rain forecasts.",
+      "selftest": "8/8 OK",
+      "pkgFile": "weathermini.bzpkg",
+      "pkgBytes": 25612,
+      "pkgSize": "25 KiB",
+      "sha256": "b25f70ba4e6759ee263409703c7df33decc0794c2487cd6e54dc607f49b5dd6d",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/WeatherMini/weathermini.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Home/WeatherMini/weathermini.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/WeatherMini",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Home/WeatherMini/docs",
+      "installCmd": "bz install weathermini",
+      "runCmd": "run weathermini",
+      "icon": "assets/icons/weathermini.webp",
+      "screenshots": [
+        "assets/shots/weathermini/01-main-id.webp",
+        "assets/shots/weathermini/02-action-id.webp",
+        "assets/shots/weathermini/03-main-en.webp",
+        "assets/shots/weathermini/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/weathermini/banner-id.webp",
+      "marketingEn": "assets/mkt/weathermini/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

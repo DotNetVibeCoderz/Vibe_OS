@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.billreminder",
+  "name": "BillReminder",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "BillReminder.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a monthly due date reminder",
+  "description": "Pengingat tagihan bulanan. BillReminder is a monthly due date reminder.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

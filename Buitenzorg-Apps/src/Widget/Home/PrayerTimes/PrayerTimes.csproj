@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>PrayerTimes</AssemblyName>
+    <RootNamespace>PrayerTimes</RootNamespace>
+    <NoWarn>CA1416</NoWarn>
+    <BuitenzorgRoot Condition="'$(BuitenzorgRoot)' == ''">..\..\..\..\..\Buitenzorg</BuitenzorgRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(BuitenzorgRoot)\userland\clr-apps\Buitenzorg.UI\Buitenzorg.UI.csproj" />
+    <Compile Include="../../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../../../Lifestyle/Adwam/Core/Models.cs" Link="Adwam/Models.cs" />
+    <Compile Include="../../../Lifestyle/Adwam/Core/PrayerEngine.cs" Link="Adwam/PrayerEngine.cs" />
+  </ItemGroup>
+</Project>
