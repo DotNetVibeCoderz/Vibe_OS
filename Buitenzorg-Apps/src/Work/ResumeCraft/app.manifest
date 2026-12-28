@@ -1,0 +1,31 @@
+{
+  "id": "org.buitenzorg.resumecraft",
+  "name": "ResumeCraft",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ResumeCraft.dll",
+  "category": "WORK",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Review CV alignment with job requirements and practice interviews",
+  "description": "Bandingkan CV dan lowongan serta latih jawaban wawancara. Review CV alignment with job requirements and practice interviews.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "filesystem.read"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

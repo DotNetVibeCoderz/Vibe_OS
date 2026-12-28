@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **98 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 17 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **101 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 17 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 98 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 101 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (98/119 live QEMU · 82.4%)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (101/119 live QEMU · 84.9%)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -274,6 +274,9 @@ Buitenzorg-Apps/
 | 96 | **PaperDigest** | `Education` | `1.0.0` | C# .NET 10 | Original | 53 KiB | 18/18 OK di QEMU | Temukan bukti dan halaman sumber dalam makalah | [Source](src/Education/PaperDigest/README.md) · [Paket](packages/Education/PaperDigest/README.md) |
 | 97 | **ScanBusinessCard** | `Work` | `1.0.0` | C# .NET 10 | Original | 66 KiB | 15/15 OK di QEMU | Buat daftar kontak dari kartu nama | [Source](src/Work/ScanBusinessCard/README.md) · [Paket](packages/Work/ScanBusinessCard/README.md) |
 | 98 | **ReceiptScan** | `Work` | `1.0.0` | C# .NET 10 | Original | 59 KiB | 18/18 OK di QEMU | Ubah nota menjadi catatan pengeluaran | [Source](src/Work/ReceiptScan/README.md) · [Paket](packages/Work/ReceiptScan/README.md) |
+| 99 | **MeetingScribe** | `Work` | `1.0.0` | C# .NET 10 | Original | 40 KiB | 13/13 OK di QEMU | Ubah transkrip menjadi catatan rapat | [Source](src/Work/MeetingScribe/README.md) · [Paket](packages/Work/MeetingScribe/README.md) |
+| 100 | **ResumeCraft** | `Work` | `1.0.0` | C# .NET 10 | Original | 32 KiB | 15/15 OK di QEMU | Bandingkan CV dengan kebutuhan posisi | [Source](src/Work/ResumeCraft/README.md) · [Paket](packages/Work/ResumeCraft/README.md) |
+| 101 | **MailDrafter** | `Work` | `1.0.0` | C# .NET 10 | Original | 31 KiB | 13/13 OK di QEMU | Siapkan draf email, surat dan proposal | [Source](src/Work/MailDrafter/README.md) · [Paket](packages/Work/MailDrafter/README.md) |
 
 ---
 

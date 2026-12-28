@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 98,
+    "osApps": 101,
     "desktopTools": 1,
-    "totalProducts": 99,
+    "totalProducts": 102,
     "categories": 17,
-    "screenshots": 399,
-    "totalPkgBytes": 31902710,
-    "totalPkgHuman": "30.42 MiB",
+    "screenshots": 411,
+    "totalPkgBytes": 32008436,
+    "totalPkgHuman": "30.53 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -146,7 +146,7 @@
         "id": "Kerja & AI",
         "en": "Work & AI"
       },
-      "count": 2
+      "count": 5
     }
   ],
   "apps": [
@@ -2702,6 +2702,104 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.maildrafter",
+      "slug": "maildrafter",
+      "name": "MailDrafter",
+      "version": "1.0.0",
+      "category": "Work",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Kerja & AI",
+        "en": "Work & AI"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Draft business emails, formal letters and proposals in two languages",
+      "descId": "Draf surel bisnis, surat resmi dan proposal penawaran dua bahasa. Draft business emails, formal letters and proposals in two languages.",
+      "descEn": "Draft business emails, formal letters and proposals in two languages",
+      "selftest": "13/13 OK",
+      "pkgFile": "maildrafter.bzpkg",
+      "pkgBytes": 31512,
+      "pkgSize": "31 KiB",
+      "sha256": "b242d6e57cc0f96deb7d53877b911e2357cbd8bf03c7ff45322cf71f2a6938b8",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/MailDrafter/maildrafter.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/MailDrafter/maildrafter.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/MailDrafter",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/MailDrafter/docs",
+      "installCmd": "bz install maildrafter",
+      "runCmd": "run maildrafter",
+      "icon": "assets/icons/maildrafter.webp",
+      "screenshots": [
+        "assets/shots/maildrafter/01-main-id.webp",
+        "assets/shots/maildrafter/02-action-id.webp",
+        "assets/shots/maildrafter/03-main-en.webp",
+        "assets/shots/maildrafter/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/maildrafter/banner-id.webp",
+      "marketingEn": "assets/mkt/maildrafter/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.meetingscribe",
+      "slug": "meetingscribe",
+      "name": "MeetingScribe",
+      "version": "1.0.0",
+      "category": "Work",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Kerja & AI",
+        "en": "Work & AI"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Turn recordings and transcripts into meeting notes and tasks",
+      "descId": "Notulen rapat dan daftar tindak lanjut dari rekaman atau transkrip. Turn recordings and transcripts into meeting notes and tasks.",
+      "descEn": "Turn recordings and transcripts into meeting notes and tasks",
+      "selftest": "13/13 OK",
+      "pkgFile": "meetingscribe.bzpkg",
+      "pkgBytes": 40999,
+      "pkgSize": "40 KiB",
+      "sha256": "1f0418398ba140cd85636e3d5883fabefef5c5fd2e6418edd119b5d6bdfadf39",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/MeetingScribe/meetingscribe.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/MeetingScribe/meetingscribe.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/MeetingScribe",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/MeetingScribe/docs",
+      "installCmd": "bz install meetingscribe",
+      "runCmd": "run meetingscribe",
+      "icon": "assets/icons/meetingscribe.webp",
+      "screenshots": [
+        "assets/shots/meetingscribe/01-main-id.webp",
+        "assets/shots/meetingscribe/02-action-id.webp",
+        "assets/shots/meetingscribe/03-main-en.webp",
+        "assets/shots/meetingscribe/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/meetingscribe/banner-id.webp",
+      "marketingEn": "assets/mkt/meetingscribe/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.minipet",
       "slug": "minipet",
       "name": "MiniPet",
@@ -3628,6 +3726,55 @@
       ],
       "marketingId": "assets/mkt/receiptscan/banner-id.webp",
       "marketingEn": "assets/mkt/receiptscan/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.resumecraft",
+      "slug": "resumecraft",
+      "name": "ResumeCraft",
+      "version": "1.0.0",
+      "category": "Work",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Kerja & AI",
+        "en": "Work & AI"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Review CV alignment with job requirements and practice interviews",
+      "descId": "Bandingkan CV dan lowongan serta latih jawaban wawancara. Review CV alignment with job requirements and practice interviews.",
+      "descEn": "Review CV alignment with job requirements and practice interviews",
+      "selftest": "15/15 OK",
+      "pkgFile": "resumecraft.bzpkg",
+      "pkgBytes": 33215,
+      "pkgSize": "32 KiB",
+      "sha256": "ae8b1e6b15e0c5c1e5265d842fdea988b55f5b5bc8b246905c509f3e314cca37",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/ResumeCraft/resumecraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/ResumeCraft/resumecraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/ResumeCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/ResumeCraft/docs",
+      "installCmd": "bz install resumecraft",
+      "runCmd": "run resumecraft",
+      "icon": "assets/icons/resumecraft.webp",
+      "screenshots": [
+        "assets/shots/resumecraft/01-main-id.webp",
+        "assets/shots/resumecraft/02-action-id.webp",
+        "assets/shots/resumecraft/03-main-en.webp",
+        "assets/shots/resumecraft/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/resumecraft/banner-id.webp",
+      "marketingEn": "assets/mkt/resumecraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

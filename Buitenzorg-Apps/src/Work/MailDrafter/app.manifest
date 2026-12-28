@@ -1,0 +1,30 @@
+{
+  "id": "org.buitenzorg.maildrafter",
+  "name": "MailDrafter",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "MailDrafter.dll",
+  "category": "WORK",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Draft business emails, formal letters and proposals in two languages",
+  "description": "Draf surel bisnis, surat resmi dan proposal penawaran dua bahasa. Draft business emails, formal letters and proposals in two languages.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "id": "org.buitenzorg.meetingscribe",
+  "name": "MeetingScribe",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "MeetingScribe.dll",
+  "category": "WORK",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Turn recordings and transcripts into meeting notes and tasks",
+  "description": "Notulen rapat dan daftar tindak lanjut dari rekaman atau transkrip. Turn recordings and transcripts into meeting notes and tasks.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "microphone",
+    "audio",
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}
