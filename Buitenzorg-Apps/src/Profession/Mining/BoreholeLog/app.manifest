@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.boreholelog",
+  "name": "BoreholeLog",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "BoreholeLog.dll",
+  "category": "PROFESSION",
+  "profession": "Mining",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "a three-hole stratigraphy viewer with weighted grades and CSV export",
+  "description": "Log litologi, penampang bor dan simulasi volume. BoreholeLog is a three-hole stratigraphy viewer with weighted grades and CSV export.",
+  "permissions": [],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -106,3 +106,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 ## Hukum
 
 - [PerkaraDesk](../src/Profession/Legal/PerkaraDesk/README.md) · [Tangkapan layar](../src/Profession/Legal/PerkaraDesk/docs/screenshot/) · [Promosi ID](../src/Profession/Legal/PerkaraDesk/docs/marketing/id/) · [English](../src/Profession/Legal/PerkaraDesk/docs/marketing/en/)
+
+## Pertambangan
+
+- [BoreholeLog](../src/Profession/Mining/BoreholeLog/README.md) · [Tangkapan layar](../src/Profession/Mining/BoreholeLog/docs/screenshot/) · [Promosi ID](../src/Profession/Mining/BoreholeLog/docs/marketing/id/) · [English](../src/Profession/Mining/BoreholeLog/docs/marketing/en/)

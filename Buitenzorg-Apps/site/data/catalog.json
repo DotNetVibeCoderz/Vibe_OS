@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 68,
+    "osApps": 69,
     "desktopTools": 1,
-    "totalProducts": 69,
+    "totalProducts": 70,
     "categories": 15,
-    "screenshots": 279,
-    "totalPkgBytes": 31008046,
-    "totalPkgHuman": "29.57 MiB",
+    "screenshots": 283,
+    "totalPkgBytes": 31050775,
+    "totalPkgHuman": "29.61 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 29
+      "count": 30
     },
     {
       "key": "Security",
@@ -819,6 +819,55 @@
       ],
       "marketingId": "assets/mkt/bentengkebun/banner-id.webp",
       "marketingEn": "assets/mkt/bentengkebun/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.boreholelog",
+      "slug": "boreholelog",
+      "name": "BoreholeLog",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Mining",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a three-hole stratigraphy viewer with weighted grades and CSV export",
+      "descId": "Log litologi, penampang bor dan simulasi volume.",
+      "descEn": "BoreholeLog is a three-hole stratigraphy viewer with weighted grades and CSV export.",
+      "selftest": "12/12 OK",
+      "pkgFile": "boreholelog.bzpkg",
+      "pkgBytes": 42729,
+      "pkgSize": "42 KiB",
+      "sha256": "c3fa7577d2afb0f47426eb3bc30fefd8d67f8c72bcbe3c0a2f4d4d39fa44f6fc",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Mining/BoreholeLog/boreholelog.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Mining/BoreholeLog/boreholelog.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Mining/BoreholeLog",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Mining/BoreholeLog/docs",
+      "installCmd": "bz install boreholelog",
+      "runCmd": "run boreholelog",
+      "icon": "assets/icons/boreholelog.webp",
+      "screenshots": [
+        "assets/shots/boreholelog/01-penampang-id.webp",
+        "assets/shots/boreholelog/02-log-id.webp",
+        "assets/shots/boreholelog/03-section-en.webp",
+        "assets/shots/boreholelog/04-estimate-en.webp"
+      ],
+      "marketingId": "assets/mkt/boreholelog/banner-id.webp",
+      "marketingEn": "assets/mkt/boreholelog/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
