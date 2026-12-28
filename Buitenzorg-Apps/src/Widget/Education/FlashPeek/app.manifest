@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.flashpeek",
+  "name": "FlashPeek",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "FlashPeek.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a bilingual flashcard quiz with a built-in deck",
+  "description": "Kuis singkat dengan kartu dua sisi. FlashPeek is a bilingual flashcard quiz with a built-in deck.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

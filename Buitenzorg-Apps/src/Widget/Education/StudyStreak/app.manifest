@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.studystreak",
+  "name": "StudyStreak",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "StudyStreak.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a seven-week study habit tracker",
+  "description": "Riwayat tujuh minggu sesi belajar. StudyStreak is a seven-week study habit tracker.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

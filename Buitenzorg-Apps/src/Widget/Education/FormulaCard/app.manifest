@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.formulacard",
+  "name": "FormulaCard",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "FormulaCard.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a rotating formula card with pin and shuffle",
+  "description": "Kartu rumus acak dengan penanda favorit. FormulaCard is a rotating formula card with pin and shuffle.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

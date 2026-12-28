@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.wordoftheday",
+  "name": "WordOfTheDay",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "WordOfTheDay.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a bilingual vocabulary card with usage examples",
+  "description": "Kosakata harian dengan arti dan contoh. WordOfTheDay is a bilingual vocabulary card with usage examples.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

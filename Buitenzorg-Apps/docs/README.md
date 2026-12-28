@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**77 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**82 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -127,3 +127,11 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [StickyNotes](../src/Widget/Work/StickyNotes/docs/testing.md) · [Promosi ID](../src/Widget/Work/StickyNotes/docs/marketing/id/) · [English](../src/Widget/Work/StickyNotes/docs/marketing/en/)
 - [CurrencyRate](../src/Widget/Work/CurrencyRate/docs/testing.md) · [Promosi ID](../src/Widget/Work/CurrencyRate/docs/marketing/id/) · [English](../src/Widget/Work/CurrencyRate/docs/marketing/en/)
 - [SystemPulse](../src/Widget/Work/SystemPulse/docs/testing.md) · [Promosi ID](../src/Widget/Work/SystemPulse/docs/marketing/id/) · [English](../src/Widget/Work/SystemPulse/docs/marketing/en/)
+
+## Widget pendidikan
+
+- [WordOfTheDay](../src/Widget/Education/WordOfTheDay/docs/testing.md) · [Promosi ID](../src/Widget/Education/WordOfTheDay/docs/marketing/id/) · [English](../src/Widget/Education/WordOfTheDay/docs/marketing/en/)
+- [ExamCountdown](../src/Widget/Education/ExamCountdown/docs/testing.md) · [Promosi ID](../src/Widget/Education/ExamCountdown/docs/marketing/id/) · [English](../src/Widget/Education/ExamCountdown/docs/marketing/en/)
+- [FormulaCard](../src/Widget/Education/FormulaCard/docs/testing.md) · [Promosi ID](../src/Widget/Education/FormulaCard/docs/marketing/id/) · [English](../src/Widget/Education/FormulaCard/docs/marketing/en/)
+- [StudyStreak](../src/Widget/Education/StudyStreak/docs/testing.md) · [Promosi ID](../src/Widget/Education/StudyStreak/docs/marketing/id/) · [English](../src/Widget/Education/StudyStreak/docs/marketing/en/)
+- [FlashPeek](../src/Widget/Education/FlashPeek/docs/testing.md) · [Promosi ID](../src/Widget/Education/FlashPeek/docs/marketing/id/) · [English](../src/Widget/Education/FlashPeek/docs/marketing/en/)

@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.examcountdown",
+  "name": "ExamCountdown",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ExamCountdown.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "an exam countdown with daily study targets",
+  "description": "Hitung mundur ujian dan target menit belajar. ExamCountdown is an exam countdown with daily study targets.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

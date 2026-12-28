@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 77,
+    "osApps": 82,
     "desktopTools": 1,
-    "totalProducts": 78,
+    "totalProducts": 83,
     "categories": 16,
-    "screenshots": 315,
-    "totalPkgBytes": 31258536,
-    "totalPkgHuman": "29.81 MiB",
+    "screenshots": 335,
+    "totalPkgBytes": 31363029,
+    "totalPkgHuman": "29.91 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -138,7 +138,7 @@
         "id": "Widget Desktop",
         "en": "Desktop Widgets"
       },
-      "count": 6
+      "count": 11
     }
   ],
   "apps": [
@@ -1322,6 +1322,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.examcountdown",
+      "slug": "examcountdown",
+      "name": "ExamCountdown",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Education",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "learn",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "an exam countdown with daily study targets",
+      "descId": "Hitung mundur ujian dan target menit belajar.",
+      "descEn": "ExamCountdown is an exam countdown with daily study targets.",
+      "selftest": "7/7 OK",
+      "pkgFile": "examcountdown.bzpkg",
+      "pkgBytes": 19843,
+      "pkgSize": "19 KiB",
+      "sha256": "388f5b5648291bf37961139e0a687c73e9d2d73b4fd7f2d3a4ec60191f0e4a33",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/ExamCountdown/examcountdown.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/ExamCountdown/examcountdown.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/ExamCountdown",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/ExamCountdown/docs",
+      "installCmd": "bz install examcountdown",
+      "runCmd": "run examcountdown",
+      "icon": "assets/icons/examcountdown.webp",
+      "screenshots": [
+        "assets/shots/examcountdown/01-start-id.webp",
+        "assets/shots/examcountdown/02-study-id.webp",
+        "assets/shots/examcountdown/03-study-en.webp",
+        "assets/shots/examcountdown/04-progress-en.webp"
+      ],
+      "marketingId": "assets/mkt/examcountdown/banner-id.webp",
+      "marketingEn": "assets/mkt/examcountdown/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.ferryloadbalance",
       "slug": "ferryloadbalance",
       "name": "FerryLoadBalance",
@@ -1366,6 +1415,55 @@
       ],
       "marketingId": "assets/mkt/ferryloadbalance/banner-id.webp",
       "marketingEn": "assets/mkt/ferryloadbalance/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.flashpeek",
+      "slug": "flashpeek",
+      "name": "FlashPeek",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Education",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "learn",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a bilingual flashcard quiz with a built-in deck",
+      "descId": "Kuis singkat dengan kartu dua sisi.",
+      "descEn": "FlashPeek is a bilingual flashcard quiz with a built-in deck.",
+      "selftest": "7/7 OK",
+      "pkgFile": "flashpeek.bzpkg",
+      "pkgBytes": 20266,
+      "pkgSize": "20 KiB",
+      "sha256": "32188bff1bdf3566718583fb7c6cbbf92f13b9a29061ed49ff5d05395d396d03",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/FlashPeek/flashpeek.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/FlashPeek/flashpeek.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/FlashPeek",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/FlashPeek/docs",
+      "installCmd": "bz install flashpeek",
+      "runCmd": "run flashpeek",
+      "icon": "assets/icons/flashpeek.webp",
+      "screenshots": [
+        "assets/shots/flashpeek/01-quiz-id.webp",
+        "assets/shots/flashpeek/02-answer-id.webp",
+        "assets/shots/flashpeek/03-next-en.webp",
+        "assets/shots/flashpeek/04-answer-en.webp"
+      ],
+      "marketingId": "assets/mkt/flashpeek/banner-id.webp",
+      "marketingEn": "assets/mkt/flashpeek/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -1464,6 +1562,55 @@
       ],
       "marketingId": "assets/mkt/focustimer/banner-id.webp",
       "marketingEn": "assets/mkt/focustimer/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.formulacard",
+      "slug": "formulacard",
+      "name": "FormulaCard",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Education",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "learn",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a rotating formula card with pin and shuffle",
+      "descId": "Kartu rumus acak dengan penanda favorit.",
+      "descEn": "FormulaCard is a rotating formula card with pin and shuffle.",
+      "selftest": "7/7 OK",
+      "pkgFile": "formulacard.bzpkg",
+      "pkgBytes": 20179,
+      "pkgSize": "20 KiB",
+      "sha256": "09e893e0b644e0b25bb810e048e10abf052c292af39ed228a59ffa1d2ae856d9",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/FormulaCard/formulacard.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/FormulaCard/formulacard.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/FormulaCard",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/FormulaCard/docs",
+      "installCmd": "bz install formulacard",
+      "runCmd": "run formulacard",
+      "icon": "assets/icons/formulacard.webp",
+      "screenshots": [
+        "assets/shots/formulacard/01-card-id.webp",
+        "assets/shots/formulacard/02-pin-id.webp",
+        "assets/shots/formulacard/03-pin-en.webp",
+        "assets/shots/formulacard/04-next-en.webp"
+      ],
+      "marketingId": "assets/mkt/formulacard/banner-id.webp",
+      "marketingEn": "assets/mkt/formulacard/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3380,6 +3527,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.studystreak",
+      "slug": "studystreak",
+      "name": "StudyStreak",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Education",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "learn",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a seven-week study habit tracker",
+      "descId": "Riwayat tujuh minggu sesi belajar.",
+      "descEn": "StudyStreak is a seven-week study habit tracker.",
+      "selftest": "8/8 OK",
+      "pkgFile": "studystreak.bzpkg",
+      "pkgBytes": 19904,
+      "pkgSize": "19 KiB",
+      "sha256": "3ef5921d954b8beb793ec478ca1aa0025589c58b4e1d70a8859e7f102a027788",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/StudyStreak/studystreak.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/StudyStreak/studystreak.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/StudyStreak",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/StudyStreak/docs",
+      "installCmd": "bz install studystreak",
+      "runCmd": "run studystreak",
+      "icon": "assets/icons/studystreak.webp",
+      "screenshots": [
+        "assets/shots/studystreak/01-session-id.webp",
+        "assets/shots/studystreak/02-double-id.webp",
+        "assets/shots/studystreak/03-reload-en.webp",
+        "assets/shots/studystreak/04-minus-en.webp"
+      ],
+      "marketingId": "assets/mkt/studystreak/banner-id.webp",
+      "marketingEn": "assets/mkt/studystreak/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.sudoku",
       "slug": "sudoku",
       "name": "Sudoku",
@@ -3914,6 +4110,55 @@
       ],
       "marketingId": "assets/mkt/unsurkimia/banner-id.webp",
       "marketingEn": "assets/mkt/unsurkimia/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.wordoftheday",
+      "slug": "wordoftheday",
+      "name": "WordOfTheDay",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Education",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "learn",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a bilingual vocabulary card with usage examples",
+      "descId": "Kosakata harian dengan arti dan contoh.",
+      "descEn": "WordOfTheDay is a bilingual vocabulary card with usage examples.",
+      "selftest": "6/6 OK",
+      "pkgFile": "wordoftheday.bzpkg",
+      "pkgBytes": 24301,
+      "pkgSize": "24 KiB",
+      "sha256": "8b6ef6405a073f92eb9379f83b52f805592d8ec2d1817b8b51e8da9c3e3fd980",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/WordOfTheDay/wordoftheday.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Education/WordOfTheDay/wordoftheday.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/WordOfTheDay",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Education/WordOfTheDay/docs",
+      "installCmd": "bz install wordoftheday",
+      "runCmd": "run wordoftheday",
+      "icon": "assets/icons/wordoftheday.webp",
+      "screenshots": [
+        "assets/shots/wordoftheday/01-day-id.webp",
+        "assets/shots/wordoftheday/02-next-id.webp",
+        "assets/shots/wordoftheday/03-day-en.webp",
+        "assets/shots/wordoftheday/04-next-en.webp"
+      ],
+      "marketingId": "assets/mkt/wordoftheday/banner-id.webp",
+      "marketingEn": "assets/mkt/wordoftheday/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
