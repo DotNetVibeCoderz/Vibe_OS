@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.containerload3d",
+  "name": "ContainerLoad3D",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ContainerLoad3D.dll",
+  "category": "PROFESSION",
+  "profession": "Logistics",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "3D cargo packing simulator with step-by-step loading",
+  "description": "Simulasi susunan boks dan distribusi muatan / Container and truck cargo simulator.",
+  "permissions": [],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -20,12 +20,12 @@
 | **Subtotal Fase 1 (Aplikasi Harian · Wave 0–4)** | **39** | **39** | **0** | **100%** | 🏆 **FASE 1 SELESAI 100% (39/39 LIVE QEMU!)** |
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
-| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 5 | 0 | **41.7%** | 🔄 Berjalan (GudangWMS lulus QEMU, berikutnya ContainerLoad3D) |
+| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 6 | 0 | **50%** | 🔄 Berjalan (ContainerLoad3D lulus QEMU, berikutnya TaniSmart) |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **64** | **0** | **53.8%** | **64/119 terverifikasi di QEMU** |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **65** | **0** | **54.6%** | **65/119 terverifikasi di QEMU** |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -35,7 +35,7 @@
 | **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
-| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 25 | 7 | 32 | 78.1% selesai, tersisa 7 aplikasi Wave 7 |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 26 | 6 | 32 | 81.3% selesai, tersisa 6 aplikasi Wave 7 |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 0 | 22 | 22 | ⏳ Wave 8 (Work 6, Education 5, Home 6, Entertainment 5) |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
@@ -180,7 +180,7 @@
 
 ---
 
-## 🔄 Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media · 41.7% Selesai)
+## 🔄 Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media · 50% Selesai)
 
 | ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -189,7 +189,7 @@
 | `PR-23` | Pharmacist | **ApotekDesk** | [`Profession/Pharmacist/ApotekDesk`](src/Profession/Pharmacist/ApotekDesk/README.md) | C# JIT + Skia + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-24` | ElectricalEngineer | **CircuitLab** | [`Profession/ElectricalEngineer/CircuitLab`](src/Profession/ElectricalEngineer/CircuitLab/README.md) | C# JIT + Skia + SPICE (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-25` | Logistics | **GudangWMS** | [GudangWMS](src/Profession/Logistics/GudangWMS/README.md) | C# JIT + Skia + SQLite (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU, kamera fisik belum diuji |
-| `PR-26` | Logistics | **ContainerLoad3D** | `Profession/Logistics/ContainerLoad3D` | C# JIT + Skia/3D (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-26` | Logistics | **ContainerLoad3D** | [ContainerLoad3D](src/Profession/Logistics/ContainerLoad3D/README.md) | C# JIT + Skia/3D (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 17/17 QEMU |
 | `PR-27` | Agriculture | **TaniSmart** | `Profession/Agriculture/TaniSmart` | C# JIT + Skia + CV + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-28` | Culinary | **KitchenCosting** | `Profession/Culinary/KitchenCosting` | C# JIT + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-29` | Legal | **PerkaraDesk** | `Profession/Legal/PerkaraDesk` | C# JIT + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
@@ -277,7 +277,9 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
-- **2026-12-28 (Siklus 19, Wave 7)** — PR-25 [GudangWMS](src/Profession/Logistics/GudangWMS/docs/testing.md) v1.0.0 lulus 11/11 di PC dan QEMU. Katalog tetap 12 barang, mutasi SQLite, opname barcode dan dekoder Code 39 sintetis. Webcam fisik belum diuji. Paket lokal tersedia, belum dipublikasikan.
+- **2026-12-28 (Siklus 20, Wave 7)** — PR-26 [ContainerLoad3D](src/Profession/Logistics/ContainerLoad3D/docs/testing.md) v1.0.0 lulus 17/17 di PC dan QEMU. Simulasi susunan 3D dengan tiga profil ruang, reaksi dua tumpuan, dan panduan bertahap. Empat screenshot serta materi promosi ID/EN.
+
+- **2026-12-28 (Siklus 19, Wave 7)** — PR-25 [GudangWMS](src/Profession/Logistics/GudangWMS/docs/testing.md) v1.0.0 lulus 11/11 di PC dan QEMU. Katalog tetap 12 barang, mutasi SQLite, opname barcode dan dekoder Code 39 sintetis. Webcam fisik belum diuji. Paket dan katalog masuk ke main melalui 2aa85b9.
 
 - **2026-12-28 (Siklus 18 · Wave 7 Batch A — 4 Aplikasi Medis, Farmasi & Teknik Elektro · MELAMPAUI 50% → 63/119 Produk!)**:
   - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa `id/` & `en/`) untuk **4 aplikasi Profesi Original dwibahasa ID/EN**:

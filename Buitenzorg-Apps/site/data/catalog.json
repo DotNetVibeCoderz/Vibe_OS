@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 64,
+    "osApps": 65,
     "desktopTools": 1,
-    "totalProducts": 65,
+    "totalProducts": 66,
     "categories": 15,
-    "screenshots": 263,
-    "totalPkgBytes": 30826676,
-    "totalPkgHuman": "29.40 MiB",
+    "screenshots": 267,
+    "totalPkgBytes": 30869085,
+    "totalPkgHuman": "29.44 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 25
+      "count": 26
     },
     {
       "key": "Security",
@@ -966,6 +966,55 @@
       ],
       "marketingId": "assets/mkt/circuitlab/banner-id.webp",
       "marketingEn": "assets/mkt/circuitlab/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.containerload3d",
+      "slug": "containerload3d",
+      "name": "ContainerLoad3D",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Logistics",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "3D cargo packing simulator with step-by-step loading",
+      "descId": "Simulasi susunan boks dan distribusi muatan / Container and truck cargo simulator.",
+      "descEn": "3D cargo packing simulator with step-by-step loading",
+      "selftest": "17/17 OK",
+      "pkgFile": "containerload3d.bzpkg",
+      "pkgBytes": 42409,
+      "pkgSize": "41 KiB",
+      "sha256": "1ff61d177bb21251643536e07500502812f629d717262a4bc9065ac72dd921fb",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Logistics/ContainerLoad3D/containerload3d.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Logistics/ContainerLoad3D/containerload3d.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Logistics/ContainerLoad3D",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Logistics/ContainerLoad3D/docs",
+      "installCmd": "bz install containerload3d",
+      "runCmd": "run containerload3d",
+      "icon": "assets/icons/containerload3d.webp",
+      "screenshots": [
+        "assets/shots/containerload3d/01-kontainer-id.webp",
+        "assets/shots/containerload3d/02-truk-id.webp",
+        "assets/shots/containerload3d/03-step-en.webp",
+        "assets/shots/containerload3d/04-forty-en.webp"
+      ],
+      "marketingId": "assets/mkt/containerload3d/banner-id.webp",
+      "marketingEn": "assets/mkt/containerload3d/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
