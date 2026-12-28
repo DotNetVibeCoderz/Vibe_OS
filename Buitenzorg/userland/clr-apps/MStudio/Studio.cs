@@ -61,12 +61,12 @@ public sealed partial class Studio
     public ListBox Explorer { get; }
     public ListBox ProblemList { get; }
     public TabControl Bottom { get; } = new TabControl();
-    readonly TextBox _output = new TextBox { AcceptsReturn = true, IsReadOnly = true, BorderThickness = 0, CornerRadius = 0, Height = 128 };
-    readonly TextBox _terminal = new TextBox { AcceptsReturn = true, IsReadOnly = true, BorderThickness = 0, CornerRadius = 0, Height = 98 };
-    readonly StackPanel _tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
-    readonly DockPanel _findBar = new DockPanel { IsVisible = false, Background = Theme.Surface };
-    readonly TextBlock _status = new TextBlock { Margin = new Thickness(12, 4), TextTrimming = TextTrimming.CharacterEllipsis };
-    readonly TextBlock _folderLabel = new TextBlock { Margin = new Thickness(12, 2), TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly TextBox _output = new TextBox { AcceptsReturn = true, IsReadOnly = true, BorderThickness = 0, CornerRadius = 6, Background = Theme.SurfaceLo, Height = 118 };
+    readonly TextBox _terminal = new TextBox { AcceptsReturn = true, IsReadOnly = true, BorderThickness = 0, CornerRadius = 6, Background = Theme.SurfaceLo, Height = 88 };
+    readonly StackPanel _tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+    readonly Border _findBar;
+    readonly TextBlock _status = new TextBlock { Margin = new Thickness(12, 5), TextTrimming = TextTrimming.CharacterEllipsis };
+    readonly TextBlock _folderLabel = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
     readonly SplitView _split;
     readonly WindowNotificationManager? _notes;
     bool _syncing;
@@ -76,17 +76,20 @@ public sealed partial class Studio
         Root = root;
         Folder = root;
         if (Files.GetInfo(root) == null) Files.CreateDirectory(root);
-        W = new Window("Buitenzorg Studio", 900, 580, headless);
+        W = new Window("Buitenzorg Studio", 940, 600, headless);
         _notes = headless ? null : new WindowNotificationManager(W);
 
-        Explorer = new ListBox { ItemsSource = Entries, BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0 };
+        Editor.CornerRadius = 8;
+        Editor.Margin = new Thickness(0, 6, 0, 8);
+
+        Explorer = new ListBox { ItemsSource = Entries, BorderThickness = 0, Background = Color.Transparent, CornerRadius = 6, Margin = new Thickness(6, 4, 6, 4) };
         Explorer.SelectionChanged += l =>
         {
             if (_syncing || l.SelectedItem is not Entry e) return;
             if (e.IsDir) OpenFolder(e.Path);
             else OpenFile(e.Path);
         };
-        ProblemList = new ListBox { ItemsSource = Problems, BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Height = 128 };
+        ProblemList = new ListBox { ItemsSource = Problems, BorderThickness = 0, Background = Theme.SurfaceLo, CornerRadius = 6, Height = 118 };
         ProblemList.SelectionChanged += l =>
         {
             if (l.SelectedItem is Problem p) { OpenFile(p.File); if (p.Line > 0) Editor.GoToLine(p.Line); Editor.Focus(); }
@@ -100,49 +103,104 @@ public sealed partial class Studio
         };
         Editor.CaretMoved += _ => UpdateStatus();
 
-        // find / replace bar
-        var close = new Button(new TextBlock("x"), _ => HideFind()) { Padding = new Thickness(8, 2) }.WithClass("subtle");
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 4) };
-        row.Children.Add(FindBox);
-        row.Children.Add(new Button(new TextBlock("Berikutnya"), _ => FindNext()).WithClass("subtle"));
-        row.Children.Add(ReplaceBox);
-        row.Children.Add(new Button(new TextBlock("Ganti"), _ => Editor.ReplaceCurrent(FindBox.Text, ReplaceBox.Text)).WithClass("subtle"));
-        row.Children.Add(new Button(new TextBlock("Semua"), _ => ReplaceAll()).WithClass("subtle"));
-        _findBar.Children.Add(close.DockTo(Dock.Right));
-        _findBar.Children.Add(row);
+        // find / replace floating bar
+        var close = new Button(new TextBlock("×"), _ => HideFind()) { Padding = new Thickness(8, 3) }.WithClass("subtle");
+        var findRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        findRow.Children.Add(FindBox);
+        findRow.Children.Add(new Button(new TextBlock("Berikutnya"), _ => FindNext()) { Padding = new Thickness(9, 4) }.WithClass("subtle"));
+        findRow.Children.Add(ReplaceBox);
+        findRow.Children.Add(new Button(new TextBlock("Ganti"), _ => Editor.ReplaceCurrent(FindBox.Text, ReplaceBox.Text)) { Padding = new Thickness(9, 4) }.WithClass("subtle"));
+        findRow.Children.Add(new Button(new TextBlock("Semua"), _ => ReplaceAll()) { Padding = new Thickness(9, 4) }.WithClass("subtle"));
+        var findInner = new DockPanel();
+        findInner.Children.Add(close.DockTo(Dock.Right));
+        findInner.Children.Add(findRow);
+        _findBar = new Border
+        {
+            IsVisible = false,
+            Background = Theme.Surface,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 8,
+            Padding = new Thickness(8, 5),
+            Margin = new Thickness(0, 6, 0, 0),
+            Child = findInner,
+        };
         FindBox.KeyDown += (_, e) => { if (e.Key == Keys.Enter) { FindNext(); e.Handled = true; } else if (e.Key == Keys.Escape) { HideFind(); e.Handled = true; } };
         TerminalInput.KeyDown += (_, e) => { if (e.Key == Keys.Enter) { TerminalRun(TerminalInput.Text); TerminalInput.Text = ""; e.Handled = true; } };
 
-        // explorer pane
+        // left explorer sidebar with crisp header, path pill & cleanly separated action footer
         var pane = new DockPanel();
-        pane.Children.Add(new TextBlock("PROYEK") { Margin = new Thickness(12, 10, 0, 2) }.WithClass("eyebrow").DockTo(Dock.Top));
-        pane.Children.Add(_folderLabel.WithClass("faint").DockTo(Dock.Top));
-        var buttons = new StackPanel { Spacing = 4, Margin = new Thickness(8) };
-        buttons.Children.Add(new Button(new TextBlock("+ Proyek baru"), _ => NewProjectDialog()) { HorizontalAlignment = HorizontalAlignment.Stretch });
-        buttons.Children.Add(new Button(new TextBlock("+ Berkas baru"), _ => NewFileDialog()) { HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("subtle"));
-        pane.Children.Add(buttons.DockTo(Dock.Bottom));
+        var paneHead = new StackPanel { Spacing = 4, Margin = new Thickness(12, 12, 12, 6) };
+        paneHead.Children.Add(new TextBlock("PROYEK").WithClass("eyebrow"));
+        paneHead.Children.Add(new Border
+        {
+            Background = Theme.SurfaceLo,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 6,
+            Padding = new Thickness(8, 4),
+            Child = _folderLabel.WithClass("faint"),
+        });
+        pane.Children.Add(paneHead.DockTo(Dock.Top));
+
+        var buttons = new StackPanel { Spacing = 6, Margin = new Thickness(10, 8, 10, 10) };
+        buttons.Children.Add(new Button(new TextBlock("+ Proyek baru"), _ => NewProjectDialog()) { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 6) });
+        buttons.Children.Add(new Button(new TextBlock("+ Berkas baru"), _ => NewFileDialog()) { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 6) }.WithClass("subtle"));
+        var footerWrap = new StackPanel { Spacing = 0 };
+        footerWrap.Children.Add(new Border { Height = 1, Background = Theme.StrokeSoft });
+        footerWrap.Children.Add(buttons);
+        pane.Children.Add(footerWrap.DockTo(Dock.Bottom));
         pane.Children.Add(Explorer);
 
-        // editor column: tabs, find bar, editor
+        // editor column: crisp tab + action header, find bar, double-bezel rounded editor bay
         var editorCol = new DockPanel();
-        var tabsRow = new DockPanel { Background = Theme.Surface };
-        tabsRow.Children.Add(new Button(new TextBlock("Jalankan (F5)"), _ => Run()) { Margin = new Thickness(4, 3) }.DockTo(Dock.Right));
-        tabsRow.Children.Add(new Button(new TextBlock("Debug (F6)"), _ => Debug()) { Margin = new Thickness(4, 3) }.WithClass("subtle").DockTo(Dock.Right));
-        tabsRow.Children.Add(_tabs);
+        var runBtn = new Button(new TextBlock("▶ Jalankan (F5)"), _ => Run()) { Padding = new Thickness(12, 5) }.WithClass("accent");
+        var dbgBtn = new Button(new TextBlock("Debug (F6)"), _ => Debug()) { Padding = new Thickness(10, 5) }.WithClass("subtle");
+        var actGroup = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        actGroup.Children.Add(dbgBtn);
+        actGroup.Children.Add(runBtn);
+
+        var tabsInner = new DockPanel();
+        tabsInner.Children.Add(actGroup.DockTo(Dock.Right));
+        tabsInner.Children.Add(_tabs);
+        var tabsRow = new Border
+        {
+            Background = Theme.Surface,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 8,
+            Padding = new Thickness(8, 4),
+            Child = tabsInner,
+        };
         editorCol.Children.Add(tabsRow.DockTo(Dock.Top));
         editorCol.Children.Add(_findBar.DockTo(Dock.Top));
         editorCol.Children.Add(Editor);
 
-        // bottom panel: output, problems, terminal
+        // bottom console card: output, problems, terminal, debug
         var term = new DockPanel();
+        TerminalInput.Margin = new Thickness(0, 6, 0, 0);
         term.Children.Add(TerminalInput.DockTo(Dock.Bottom));
         term.Children.Add(_terminal);
         Bottom.Add("Keluaran", _output).Add("Masalah", ProblemList).Add("Terminal", term).Add("Debug", BuildDebugPanel());
+        var bottomCard = new Border
+        {
+            Background = Theme.Surface,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 8,
+            Padding = new Thickness(8, 2, 8, 8),
+            Child = Bottom,
+        };
 
-        var center = new DockPanel();
-        center.Children.Add(Bottom.DockTo(Dock.Bottom));
+        // spacious workspace container: keeps focus rings completely clear of all window edges
+        var center = new DockPanel { Margin = new Thickness(10, 8, 10, 8) };
+        center.Children.Add(bottomCard.DockTo(Dock.Bottom));
         center.Children.Add(editorCol);
-        _split = new SplitView { OpenPaneLength = 190, CompactPaneLength = 0, DisplayMode = SplitViewDisplayMode.CompactInline, PaneBackground = Theme.Surface, Pane = pane, Content = center };
+
+        var paneFramed = new DockPanel { Background = Theme.Surface };
+        paneFramed.Children.Add(new Border { Width = 1, Background = Theme.StrokeSoft }.DockTo(Dock.Right));
+        paneFramed.Children.Add(pane);
+        _split = new SplitView { OpenPaneLength = 212, CompactPaneLength = 0, DisplayMode = SplitViewDisplayMode.CompactInline, PaneBackground = Theme.Surface, Pane = paneFramed, Content = center };
 
         var menu = new Menu();
         menu.Add(new MenuItem("Berkas")
@@ -172,11 +230,19 @@ public sealed partial class Studio
             .Add(new MenuItem("Panel proyek", _ => _split.IsPaneOpen = !_split.IsPaneOpen, "Ctrl+B", IconKind.Menu))
             .Add(new MenuItem("Tema terang / gelap", _ => ToggleTheme(), "Ctrl+T", IconKind.Sun)));
 
-        var status = new DockPanel { Background = Theme.Surface };
-        status.Children.Add(_status.WithClass("muted"));
+        var menuWrap = new StackPanel { Spacing = 0 };
+        menuWrap.Children.Add(menu);
+        menuWrap.Children.Add(new Border { Height = 1, Background = Theme.StrokeSoft });
+
+        var statusInner = new DockPanel { Background = Theme.Surface };
+        statusInner.Children.Add(new TextBlock("F5 Jalankan  ·  F6 Debug  ·  Ctrl+S Simpan") { Margin = new Thickness(0, 5, 12, 5) }.WithClass("faint").DockTo(Dock.Right));
+        statusInner.Children.Add(_status.WithClass("muted"));
+        var status = new StackPanel { Spacing = 0 };
+        status.Children.Add(new Border { Height = 1, Background = Theme.StrokeSoft });
+        status.Children.Add(statusInner);
 
         var root2 = new DockPanel();
-        root2.Children.Add(menu.DockTo(Dock.Top));
+        root2.Children.Add(menuWrap.DockTo(Dock.Top));
         root2.Children.Add(status.DockTo(Dock.Bottom));
         root2.Children.Add(_split);
         W.Content = root2;
@@ -320,7 +386,8 @@ public sealed partial class Studio
         foreach (var d in Docs)
         {
             var doc = d;
-            var b = new Button(new TextBlock(d.Name + (d.Dirty ? " *" : "")), _ => Show(doc)) { Padding = new Thickness(10, 3), Margin = new Thickness(0, 3) };
+            var label = new TextBlock(d.Name + (d.Dirty ? " •" : "")) { FontWeight = d == Current ? FontWeight.Bold : FontWeight.Normal };
+            var b = new Button(label, _ => Show(doc)) { Padding = new Thickness(11, 4), CornerRadius = 6 };
             if (d != Current) b.Classes.Add("subtle");
             _tabs.Children.Add(b);
         }

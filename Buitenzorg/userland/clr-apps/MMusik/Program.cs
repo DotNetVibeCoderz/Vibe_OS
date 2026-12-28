@@ -113,7 +113,7 @@ public sealed class AudioVisualizer : Control
         InvalidateVisual();
     }
 
-    protected override Size MeasureOverride(Size a) => new Size(Math.Max(220, a.Width), 88);
+    protected override Size MeasureOverride(Size a) => new Size(Math.Max(220, a.Width), 146);
 
     protected override void OnPointerPressed(PointerEventArgs e)
     {
@@ -124,10 +124,10 @@ public sealed class AudioVisualizer : Control
     public override void Render(DrawingContext dc)
     {
         var b = Bounds;
-        // Obsidian Winamp LCD bay with subtle double border
-        dc.FillRoundRect(b, 8, 0x07110D);
-        dc.StrokeRoundRect(b, 8, Theme.StrokeSoft);
-        var inner = b.Inflate(-6);
+        // Double-bezel obsidian Winamp LCD bay
+        dc.FillRoundRect(b, 10, 0x06100B);
+        dc.StrokeRoundRect(b, 10, Theme.Stroke);
+        var inner = b.Inflate(-8);
         if (inner.Width < 20 || inner.Height < 20) return;
 
         switch (Mode)
@@ -145,7 +145,12 @@ public sealed class AudioVisualizer : Control
                 DrawVu(dc, inner);
                 break;
         }
-        dc.Text(b.Right - Fonts.Measure(ModeLabel, 0) - 10, b.Y + 4, ModeLabel, 0x6A8A78);
+        string lbl = ModeLabel;
+        int lw = Fonts.Measure(lbl, 0) + 14;
+        var pill = new Rect(b.Right - lw - 8, b.Y + 6, lw, 20);
+        dc.BlendRoundRect(pill, 6, 0x11251B, 210);
+        dc.StrokeRoundRect(pill, 6, Theme.StrokeSoft);
+        dc.Text(pill.X + 7, pill.Y + 2, lbl, Theme.Accent);
     }
 
     void DrawSpectrum(DrawingContext dc, Rect r)
@@ -277,27 +282,29 @@ public sealed class MusikApp
 
     public MusikApp(bool headless)
     {
-        W = new Window("Musik", 660, 640, headless);
-        _list = new ListBox { ItemsSource = Tracks, Height = 160 };
-        MoodButton = new Button("Daftar suasana", _ => MakeMood(MoodBox.Text)) { Padding = new Thickness(9, 5) }.WithClass("subtle");
+        W = new Window("Musik", 880, 560, headless);
+        _list = new ListBox { ItemsSource = Tracks };
+        MoodCover.IsVisible = false;
+        MoodText.IsVisible = false;
+        MoodButton = new Button("Buat", _ => MakeMood(MoodBox.Text)) { Padding = new Thickness(12, 6) }.WithClass("accent");
         _list.SelectionChanged += l => { if (!_syncing && l.SelectedIndex >= 0) PlayTrack(l.SelectedIndex); };
 
-        _play = new Button(_playText, _ => Toggle()) { MinWidth = 88 }.WithClass("accent");
-        var prev = new Button("|◀", _ => Step(-1)) { Padding = new Thickness(9, 5) }.WithClass("subtle").WithTip("Sebelumnya");
-        var stop = new Button("■", _ => { Player.Stop(); _timer.Stop(); Refresh(); }) { Padding = new Thickness(9, 5) }.WithClass("subtle").WithTip("Henti");
-        var next = new Button("▶|", _ => Step(1)) { Padding = new Thickness(9, 5) }.WithClass("subtle").WithTip("Berikutnya");
-        _shufBtn = new Button("Acak", _ => ToggleShuffle()) { Name = "shuffle", Padding = new Thickness(8, 5) }.WithClass("subtle");
-        _repBtn = new Button("Ulang: Off", _ => CycleRepeat()) { Name = "repeat", Padding = new Thickness(8, 5) }.WithClass("subtle");
-        _visBtn = new Button("Vis: Spektrum", _ => Visualizer.CycleMode()) { Name = "visBtn", Padding = new Thickness(8, 5) }.WithClass("subtle");
-        Visualizer.ModeChanged += _ => _visBtn.Content = "Vis: " + Visualizer.ModeLabel;
+        _play = new Button(_playText, _ => Toggle()) { MinWidth = 104, Padding = new Thickness(14, 7) }.WithClass("accent");
+        var prev = new Button("|◀", _ => Step(-1)) { Padding = new Thickness(11, 7) }.WithClass("subtle").WithTip("Sebelumnya");
+        var stop = new Button("■", _ => { Player.Stop(); _timer.Stop(); Refresh(); }) { Padding = new Thickness(11, 7) }.WithClass("subtle").WithTip("Henti");
+        var next = new Button("▶|", _ => Step(1)) { Padding = new Thickness(11, 7) }.WithClass("subtle").WithTip("Berikutnya");
+        _shufBtn = new Button("Acak", _ => ToggleShuffle()) { Name = "shuffle", Padding = new Thickness(6, 6), HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("subtle");
+        _repBtn = new Button("Ulang: Off", _ => CycleRepeat()) { Name = "repeat", Padding = new Thickness(6, 6), HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("subtle");
+        _visBtn = new Button("Spektrum", _ => Visualizer.CycleMode()) { Name = "visBtn", Padding = new Thickness(6, 6), HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("subtle");
+        Visualizer.ModeChanged += _ => _visBtn.Content = Visualizer.ModeLabel;
 
-        // ---- 5-Band Equalizer Drawer
+        // ---- 5-Band Equalizer Drawer (toggled via EQ)
         string[] eqLabels = { "60Hz", "230Hz", "910Hz", "4kHz", "14kHz" };
         var eqPresetBar = new WrapPanel { ItemSpacing = 4, LineSpacing = 4 };
         for (int p = 0; p < EqPresets.Length; p++)
         {
             int idx = p;
-            eqPresetBar.Children.Add(new Button(EqPresets[p].Name, _ => ApplyEqPreset(idx)) { Padding = new Thickness(7, 3) }.WithClass("subtle"));
+            eqPresetBar.Children.Add(new Button(EqPresets[p].Name, _ => ApplyEqPreset(idx)) { Padding = new Thickness(8, 3) }.WithClass("subtle"));
         }
         var eqGrid = new Grid { ColumnDefinitions = "*,*,*,*,*", ColumnSpacing = 8 };
         for (int i = 0; i < 5; i++)
@@ -316,76 +323,180 @@ public sealed class MusikApp
         var eqStack = new StackPanel { Spacing = 6 };
         eqStack.Children.Add(eqPresetBar);
         eqStack.Children.Add(eqGrid);
-        _eqPanel = new Border { Child = eqStack, IsVisible = false, Margin = new Thickness(0, 6, 0, 6) }.WithClass("card");
+        _eqPanel = new Border { Child = eqStack, IsVisible = false, Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(12, 10) }.WithClass("card");
         Button eqBtn = null!;
-        eqBtn = new Button("EQ", _ => { _eqPanel.IsVisible = !_eqPanel.IsVisible; if (_eqPanel.IsVisible) { eqBtn.Classes.Add("accent"); eqBtn.Classes.Remove("subtle"); } else { eqBtn.Classes.Remove("accent"); eqBtn.Classes.Add("subtle"); } W.InvalidateLayout(); }) { Name = "eqBtn", Padding = new Thickness(8, 5) }.WithClass("subtle");
+        eqBtn = new Button("EQ", _ => { _eqPanel.IsVisible = !_eqPanel.IsVisible; if (_eqPanel.IsVisible) { eqBtn.Classes.Add("accent"); eqBtn.Classes.Remove("subtle"); } else { eqBtn.Classes.Remove("accent"); eqBtn.Classes.Add("subtle"); } W.InvalidateLayout(); }) { Name = "eqBtn", Padding = new Thickness(6, 6), HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("subtle");
 
-        _volume.ValueChanged += s => Audio.AppVolume(0, (int)s.Value);
+        var volPct = new TextBlock("100%") { Width = 42, VerticalAlignment = VerticalAlignment.Center }.WithClass("muted");
+        _volume.Width = 132;
+        _volume.ValueChanged += s => { int v = (int)Math.Round(s.Value); Audio.AppVolume(0, v); volPct.Text = v + "%"; };
         _bar.PointerPressed += (_, e) => SeekTo(e.X);
 
-        // ---- Winamp Deck Header Card
+        // ---- Compact Header Strip
+        var fmtPill = new Border
+        {
+            Background = Theme.SurfaceLo,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 8,
+            Padding = new Thickness(10, 4),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock("WAV · FLAC · MP3 · OGG · OPUS · MIDI").WithClass("faint"),
+        };
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var headLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        headLeft.Children.Add(new GlyphTile(IconKind.Play, 0xB99AE8, 34));
+        var headTxt = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+        headTxt.Children.Add(new TextBlock("Musik") { FontSize = 20, FontWeight = FontWeight.Bold });
+        headTxt.Children.Add(new TextBlock("Konsol Audio Studio · 4 Visualizer & Equalizer").WithClass("faint"));
+        headLeft.Children.Add(headTxt);
+        header.Children.Add(fmtPill.DockTo(Dock.Right));
+        header.Children.Add(headLeft);
+
+        // ---- LEFT COLUMN: Master Deck Card + Collapsible EQ + Volume Strip
         var deckTop = new DockPanel();
-        var ledClock = new Border { Padding = new Thickness(10, 4), CornerRadius = 6, Background = 0x07110D, BorderBrush = Theme.StrokeSoft, BorderThickness = 1, Child = _time };
+        var ledClock = new Border
+        {
+            Padding = new Thickness(10, 5),
+            CornerRadius = 7,
+            Background = 0x06100B,
+            BorderBrush = Theme.Stroke,
+            BorderThickness = 1,
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = _time,
+        };
         _time.Foreground = 0x5EE0A0; _time.FontWeight = FontWeight.Bold;
         deckTop.Children.Add(ledClock.DockTo(Dock.Right));
-        var titleBox = new StackPanel { Spacing = 2 };
-        _title.FontSize = 16; _title.FontWeight = FontWeight.Bold;
+        var titleBox = new StackPanel { Spacing = 3, Margin = new Thickness(0, 0, 10, 0) };
+        titleBox.Children.Add(new TextBlock("SEDANG DIPUTAR").WithClass("eyebrow"));
+        _title.FontSize = 18; _title.FontWeight = FontWeight.Bold; _title.TextTrimming = TextTrimming.CharacterEllipsis;
+        _meta.TextTrimming = TextTrimming.CharacterEllipsis;
         titleBox.Children.Add(_title);
         titleBox.Children.Add(_meta.WithClass("faint"));
         deckTop.Children.Add(titleBox);
 
-        var transport = new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Margin = new Thickness(0, 6, 0, 0) };
-        transport.Children.Add(prev);
-        transport.Children.Add(_play);
-        transport.Children.Add(stop);
-        transport.Children.Add(next);
-        transport.Children.Add(_shufBtn);
-        transport.Children.Add(_repBtn);
-        transport.Children.Add(_visBtn);
-        transport.Children.Add(eqBtn);
+        var primaryTransport = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 6, 0, 2),
+        };
+        primaryTransport.Children.Add(prev);
+        primaryTransport.Children.Add(_play);
+        primaryTransport.Children.Add(stop);
+        primaryTransport.Children.Add(next);
 
-        var deckStack = new StackPanel { Spacing = 6 };
+        var modeGrid = new Grid { ColumnDefinitions = "*,*,*,*", ColumnSpacing = 6 };
+        modeGrid.Children.Add(_shufBtn.Col(0));
+        modeGrid.Children.Add(_repBtn.Col(1));
+        modeGrid.Children.Add(_visBtn.Col(2));
+        modeGrid.Children.Add(eqBtn.Col(3));
+        var modeStrip = new Border
+        {
+            Background = Theme.SurfaceLo,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 9,
+            Padding = new Thickness(5),
+            Child = modeGrid,
+        };
+
+        var deckStack = new StackPanel { Spacing = 12 };
         deckStack.Children.Add(deckTop);
         deckStack.Children.Add(Visualizer);
         deckStack.Children.Add(_bar);
-        deckStack.Children.Add(transport);
-        var deckCard = new Border { Child = deckStack, Margin = new Thickness(0, 0, 0, 8) }.WithClass("card");
+        deckStack.Children.Add(primaryTransport);
+        deckStack.Children.Add(modeStrip);
+        var deckCard = new Border { Child = deckStack, Padding = new Thickness(16, 14) }.WithClass("card");
 
-        // ---- Playlist queue toolbar & volume footer
-        var queueBar = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-        var queueBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8, 0, 0, 0) };
-        queueBtns.Children.Add(new Button("↑", _ => MoveTrack(-1)) { Padding = new Thickness(7, 3) }.WithClass("subtle").WithTip("Geser lagu ke atas"));
-        queueBtns.Children.Add(new Button("↓", _ => MoveTrack(1)) { Padding = new Thickness(7, 3) }.WithClass("subtle").WithTip("Geser lagu ke bawah"));
-        queueBtns.Children.Add(new Button("×", _ => RemoveSelectedTrack()) { Padding = new Thickness(7, 3) }.WithClass("subtle").WithTip("Hapus dari daftar putar"));
-        queueBtns.Children.Add(_count.WithClass("faint"));
-        queueBar.Children.Add(queueBtns.DockTo(Dock.Right));
-        queueBar.Children.Add(_search);
+        var volRow = new DockPanel();
+        var volLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        volLeft.Children.Add(new TextBlock("Volume").WithClass("muted"));
+        volLeft.Children.Add(_volume);
+        volLeft.Children.Add(volPct);
+        volRow.Children.Add(volLeft.DockTo(Dock.Left));
+        volRow.Children.Add(new TextBlock("Spasi: Putar/Jeda") { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }.WithClass("faint").DockTo(Dock.Right));
+        var volCard = new Border
+        {
+            Background = Theme.Surface,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 10,
+            Padding = new Thickness(12, 8),
+            Margin = new Thickness(0, 10, 0, 0),
+            Child = volRow,
+        };
+
+        var leftCol = new DockPanel();
+        leftCol.Children.Add(volCard.DockTo(Dock.Bottom));
+        var deckScroll = new StackPanel { Spacing = 0 };
+        deckScroll.Children.Add(deckCard);
+        deckScroll.Children.Add(_eqPanel);
+        leftCol.Children.Add(deckScroll);
+
+        // ---- RIGHT COLUMN: Antrian Lagu Card + Suasana (Mood) Card
+        var queueHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var queueTitleGroup = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        queueTitleGroup.Children.Add(new TextBlock("ANTRIAN LAGU") { VerticalAlignment = VerticalAlignment.Center }.WithClass("eyebrow"));
+        var countPill = new Border
+        {
+            Background = Theme.SurfaceLo,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 8,
+            Padding = new Thickness(8, 2),
+            Child = _count.WithClass("faint"),
+        };
+        queueTitleGroup.Children.Add(countPill);
+
+        var queueBtns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        queueBtns.Children.Add(new Button("↑", _ => MoveTrack(-1)) { Padding = new Thickness(8, 3) }.WithClass("subtle").WithTip("Geser lagu ke atas"));
+        queueBtns.Children.Add(new Button("↓", _ => MoveTrack(1)) { Padding = new Thickness(8, 3) }.WithClass("subtle").WithTip("Geser lagu ke bawah"));
+        queueBtns.Children.Add(new Button("×", _ => RemoveSelectedTrack()) { Padding = new Thickness(8, 3) }.WithClass("danger").WithTip("Hapus dari daftar putar"));
+        queueHeader.Children.Add(queueBtns.DockTo(Dock.Right));
+        queueHeader.Children.Add(queueTitleGroup);
+
+        _search.Margin = new Thickness(0, 0, 0, 8);
         _search.TextChanged += t => Filter(t.Text);
 
-        var mood = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        MoodCover.Margin = new Thickness(0, 0, 8, 0);
-        mood.Children.Add(MoodCover.DockTo(Dock.Left));
-        mood.Children.Add(MoodButton.DockTo(Dock.Right));
-        var moodText = new StackPanel { Orientation = Orientation.Vertical, Spacing = 2, Margin = new Thickness(0, 0, 8, 0) };
-        moodText.Children.Add(MoodBox);
-        moodText.Children.Add(MoodText.WithClass("faint"));
-        mood.Children.Add(moodText);
+        var queuePanel = new DockPanel();
+        queuePanel.Children.Add(queueHeader.DockTo(Dock.Top));
+        queuePanel.Children.Add(_search.DockTo(Dock.Top));
+        queuePanel.Children.Add(_list);
+        var queueCard = new Border { Child = queuePanel, Padding = new Thickness(12) }.WithClass("card");
 
-        var vol = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-        var volLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        volLeft.Children.Add(new TextBlock("Volume app").WithClass("faint"));
-        volLeft.Children.Add(_volume);
-        vol.Children.Add(volLeft.DockTo(Dock.Left));
-        vol.Children.Add(new TextBlock("Klik visualizer untuk ganti mode · Spasi Putar/Jeda").WithClass("faint").DockTo(Dock.Right));
+        // Dedicated cleanly aligned Mood card
+        var moodInputRow = new DockPanel();
+        MoodButton.Margin = new Thickness(8, 0, 0, 0);
+        moodInputRow.Children.Add(MoodButton.DockTo(Dock.Right));
+        moodInputRow.Children.Add(MoodBox);
+
+        var moodContent = new DockPanel();
+        MoodCover.Margin = new Thickness(0, 0, 10, 0);
+        moodContent.Children.Add(MoodCover.DockTo(Dock.Left));
+        var moodFields = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        moodFields.Children.Add(moodInputRow);
+        MoodText.TextWrapping = TextWrapping.Wrap;
+        moodFields.Children.Add(MoodText.WithClass("faint"));
+        moodContent.Children.Add(moodFields);
+
+        var moodStack = new StackPanel { Spacing = 6 };
+        moodStack.Children.Add(new TextBlock("DAFTAR SUASANA").WithClass("eyebrow"));
+        moodStack.Children.Add(moodContent);
+        var moodCard = new Border { Child = moodStack, Padding = new Thickness(12, 10), Margin = new Thickness(0, 10, 0, 0) }.WithClass("card");
+
+        var rightCol = new DockPanel();
+        rightCol.Children.Add(moodCard.DockTo(Dock.Bottom));
+        rightCol.Children.Add(queueCard);
+
+        var body = new Grid { ColumnDefinitions = "446,*", ColumnSpacing = 12 };
+        body.Children.Add(leftCol.Col(0));
+        body.Children.Add(rightCol.Col(1));
 
         var root = new DockPanel { Margin = new Thickness(14) };
-        root.Children.Add(Kit.Header("Multimedia", "Musik", IconKind.Play, 0xB99AE8).DockTo(Dock.Top));
-        root.Children.Add(deckCard.DockTo(Dock.Top));
-        root.Children.Add(_eqPanel.DockTo(Dock.Top));
-        root.Children.Add(vol.DockTo(Dock.Bottom));
-        root.Children.Add(queueBar.DockTo(Dock.Top));
-        root.Children.Add(mood.DockTo(Dock.Top));
-        root.Children.Add(_list);
+        root.Children.Add(header.DockTo(Dock.Top));
+        root.Children.Add(body);
         W.Content = root;
         W.UnhandledKey += e => { if (e.Key == ' ') { Toggle(); e.Handled = true; } };
         W.Resized += () => _list.Height = Math.Max(150, W.ClientHeight - 370);
@@ -516,10 +627,12 @@ public sealed class MusikApp
         _syncing = false;
         Current = -1;
         MoodCover.Make(m.Scene + " " + words);
+        MoodCover.IsVisible = true;
         int measured = 0;
         foreach (var t in Library) if (t.Features != null) measured++;
         MoodText.Text = (m.Words == 0 ? "suasana tidak dikenali: campuran" : "suasana " + m.Name) + " -- " + measured + " lagu diukur, terdekat di atas";
-        _count.Text = "daftar putar: " + Tracks.Count + " lagu";
+        MoodText.IsVisible = true;
+        _count.Text = Tracks.Count + " lagu";
         W.UpdateLayout();
     }
 

@@ -104,7 +104,7 @@ public sealed class PhotoView : Control
         return Math.Min(1.0, Math.Min((double)aw / Math.Max(1, LW), (double)ah / Math.Max(1, LH)));
     }
 
-    (int, int) Area() => (Math.Max(16, Bounds.Width - 16), Math.Max(16, Bounds.Height - (Info != null ? 54 : 36)));
+    (int, int) Area() => (Math.Max(16, Bounds.Width - 28), Math.Max(16, Bounds.Height - (Info != null ? 68 : 48)));
 
     public void SetZoom(double z)
     {
@@ -129,7 +129,9 @@ public sealed class PhotoView : Control
     public override void Render(DrawingContext dc)
     {
         var b = Bounds;
-        dc.FillRoundRect(b, 10, Theme.SurfaceLo);
+        // Double-bezel obsidian gallery stage
+        dc.FillRoundRect(b, 10, 0x07120D);
+        dc.StrokeRoundRect(b, 10, Theme.StrokeSoft);
         string caption = Message;
         if (_pic != null || _editedPx != null)
         {
@@ -171,22 +173,28 @@ public sealed class PhotoView : Control
                     if (delay > 0) _anim.IntervalMs = Math.Max(20, delay);
                 }
             }
-            int x = b.X + (b.Width - dw) / 2, y = b.Y + 8 + (ah - dh) / 2;
+            int x = b.X + (b.Width - dw) / 2, y = b.Y + 12 + (ah - dh) / 2;
             if (_key.Length > 0)
             {
+                // crisp hairline photo matte frame
+                dc.StrokeRoundRect(new Rect(x - 1, y - 1, dw + 2, dh + 2), 2, Theme.StrokeSoft);
                 if (_buf.Length != dw * dh) { var exact = new int[dw * dh]; Array.Copy(_buf, exact, dw * dh); dc.Blit(x, y, dw, dh, exact); }
                 else dc.Blit(x, y, dw, dh, _buf);
             }
             ShownW = dw; ShownH = dh;
             string fmt = _pic?.Format ?? "IMG";
-            caption = Name + "   " + fmt + " " + LW + " × " + LH
+            caption = Name + "  ·  " + fmt + " " + LW + " × " + LH
                     + (ActiveFilterName.Length > 0 ? "  ·  " + ActiveFilterName : "")
                     + (_orient != 1 ? " (diputar)" : "")
-                    + "   " + (Zoom == 0 ? "pas (" + (int)Math.Round(scale * 100) + "%)" : (int)Math.Round(Zoom * 100) + "%")
-                    + (_pic != null && _pic.FrameCount > 1 && _editedPx == null ? "   bingkai " + (Frame + 1) + "/" + _pic.FrameCount : "");
-            if (Info != null) { string sum = Info.Summary(); if (sum.Length > 0) dc.Text(b.X + 10, b.Y + b.Height - 38, sum, Theme.TextFaint); }
+                    + "  ·  " + (Zoom == 0 ? "Pas (" + (int)Math.Round(scale * 100) + "%)" : (int)Math.Round(Zoom * 100) + "%")
+                    + (_pic != null && _pic.FrameCount > 1 && _editedPx == null ? "  ·  Bingkai " + (Frame + 1) + "/" + _pic.FrameCount : "");
+            if (Info != null) { string sum = Info.Summary(); if (sum.Length > 0) dc.Text(b.X + 14, b.Bottom - 54, sum, Theme.TextFaint); }
         }
-        dc.Text(b.X + 10, b.Y + b.Height - 20, caption, Theme.TextFaint);
+        // Integrated sleek translucent metadata bar at the bottom of the gallery stage
+        var pill = new Rect(b.X + 10, b.Bottom - 34, Math.Max(40, b.Width - 20), 26);
+        dc.BlendRoundRect(pill, 7, 0x0E1E16, 220);
+        dc.StrokeRoundRect(pill, 7, Theme.StrokeSoft);
+        dc.Text(pill.X + 10, pill.Y + 5, caption, Theme.TextMuted);
     }
 
     protected override void OnPointerPressed(PointerEventArgs e)
@@ -268,7 +276,9 @@ public sealed class ThumbStrip : Control
     public override void Render(DrawingContext dc)
     {
         var b = Bounds;
-        dc.FillRoundRect(b, 8, 0x101A15);
+        dc.FillRoundRect(b, 9, 0x0A1610);
+        dc.StrokeRoundRect(b, 9, Theme.StrokeSoft);
+        dc.PushClip(new Rect(b.X + 2, b.Y + 2, Math.Max(0, b.Width - 4), Math.Max(0, b.Height - 4)));
         bool madeOne = false;
         for (int i = 0; i < _app.Paths.Count; i++)
         {
@@ -277,15 +287,30 @@ public sealed class ThumbStrip : Control
             var path = _app.Paths[i];
             if (!_cache.TryGetValue(path, out int[]? px))
             {
-                if (madeOne) { dc.FillRect(new Rect(x, y, TW, TH), 0x22302A); continue; }
+                if (madeOne)
+                {
+                    var pr = new Rect(x, y, TW, TH);
+                    dc.FillRoundRect(pr, 4, 0x13241C);
+                    dc.StrokeRoundRect(pr, 4, Theme.StrokeSoft);
+                    continue;
+                }
                 px = Thumb(path);
                 madeOne = true;
             }
             var r = new Rect(x, y, TW, TH);
-            if (px != null && x >= b.X && x + TW <= b.Right) dc.Blit(x, y, TW, TH, px);
-            else dc.FillRect(r, 0x22302A);
-            if (i == _app.Current) dc.StrokeRoundRect(new Rect(x - 3, y - 3, TW + 6, TH + 6), 4, 0x7CC4A4, 2);
+            if (px != null && x >= b.X + 2 && x + TW <= b.Right - 2)
+            {
+                dc.Blit(x, y, TW, TH, px);
+                dc.StrokeRoundRect(r, 3, Theme.StrokeSoft);
+            }
+            else
+            {
+                dc.FillRoundRect(r, 4, 0x13241C);
+                dc.StrokeRoundRect(r, 4, Theme.StrokeSoft);
+            }
+            if (i == _app.Current) dc.StrokeRoundRect(new Rect(x - 3, y - 3, TW + 6, TH + 6), 5, Theme.AccentHi, 2);
         }
+        dc.PopClip();
         if (madeOne) InvalidateVisual();
     }
 
@@ -337,6 +362,8 @@ public sealed class PhotoApp
     readonly WindowNotificationManager? _notes;
     readonly Border _studioPane;
     readonly Slider _bright, _contrast, _sat, _warm;
+    readonly TextBlock _imgCount = new("0");
+    readonly List<(string Name, Button Btn)> _presetBtns = new();
     public string ActiveFolder { get; private set; } = "";
     public int Current { get; private set; } = -1;
     public bool SlideShow => _slides.IsEnabled;
@@ -346,14 +373,23 @@ public sealed class PhotoApp
     int _baseW, _baseH;
     string _activePreset = "Asli";
 
+    void HighlightPreset(string name)
+    {
+        foreach (var (pn, btn) in _presetBtns)
+        {
+            if (pn == name) { btn.Classes.Add("accent"); }
+            else { btn.Classes.Remove("accent"); }
+        }
+    }
+
     public PhotoApp(bool headless)
     {
-        W = new Window("Gambar", 960, 640, headless);
+        W = new Window("Gambar", 980, 640, headless);
         _notes = headless ? null : new WindowNotificationManager(W);
         Scan();
         Thumbs = new ThumbStrip(this) { Margin = new Thickness(0, 8, 0, 0) };
 
-        _folders = new ListBox { ItemsSource = Subfolders, Height = 110 };
+        _folders = new ListBox { ItemsSource = Subfolders, Height = 104 };
         _folders.SelectionChanged += l =>
         {
             if (l.SelectedIndex >= 0 && l.SelectedIndex < Subfolders.Count)
@@ -369,17 +405,25 @@ public sealed class PhotoApp
         _slides.Tick += () => Step(1);
         View.Message = Paths.Count == 0 ? "Tidak ada gambar di folder ini." : "Pilih gambar di kiri.";
 
-        // ---- Filter & Effect Studio Drawer (right side)
+        // ---- Filter & Effect Studio Drawer (right side) with structured 2-col pills & pinned export footer
         _bright = new Slider { Minimum = -100, Maximum = 100, Value = 0 };
         _contrast = new Slider { Minimum = -100, Maximum = 100, Value = 0 };
         _sat = new Slider { Minimum = -100, Maximum = 100, Value = 0 };
         _warm = new Slider { Minimum = -100, Maximum = 100, Value = 0 };
-        _bright.ValueChanged += _ => ApplyAdjust();
-        _contrast.ValueChanged += _ => ApplyAdjust();
-        _sat.ValueChanged += _ => ApplyAdjust();
-        _warm.ValueChanged += _ => ApplyAdjust();
 
-        var filterGrid = new WrapPanel { ItemSpacing = 5, LineSpacing = 5 };
+        Control SliderRow(string label, Slider sl)
+        {
+            var valLbl = new TextBlock("0") { HorizontalAlignment = HorizontalAlignment.Right }.WithClass("muted");
+            sl.ValueChanged += s => { int v = (int)Math.Round(s.Value); valLbl.Text = (v > 0 ? "+" : "") + v; ApplyAdjust(); };
+            var head = new DockPanel();
+            head.Children.Add(valLbl.DockTo(Dock.Right));
+            head.Children.Add(new TextBlock(label).WithClass("faint"));
+            var box = new StackPanel { Spacing = 1 };
+            box.Children.Add(head);
+            box.Children.Add(sl);
+            return box;
+        }
+
         (string Label, Action Act)[] presets =
         {
             ("Asli", ResetFilters),
@@ -399,76 +443,138 @@ public sealed class PhotoApp
             ("Duotone", () => ApplyPreset("Duotone", PixelFilter.Duotone, 0x0E1D17, 0xF2C25B)),
             ("Invert", () => ApplyPreset("Invert", PixelFilter.Invert)),
         };
-        foreach (var (lbl, act) in presets)
-            filterGrid.Children.Add(new Button(lbl, _ => act()) { Padding = new Thickness(7, 4), Tag = "fx:" + lbl }.WithClass("subtle"));
+        int rows = (presets.Length + 1) / 2;
+        var rowDefs = new List<string>();
+        for (int r = 0; r < rows; r++) rowDefs.Add("Auto");
+        var filterGrid = new Grid { ColumnDefinitions = "*,*", RowDefinitions = string.Join(",", rowDefs), ColumnSpacing = 5, RowSpacing = 5 };
+        for (int i = 0; i < presets.Length; i++)
+        {
+            var (lbl, act) = presets[i];
+            var btn = new Button(lbl, _ => act()) { Padding = new Thickness(6, 5), CornerRadius = 7, HorizontalAlignment = HorizontalAlignment.Stretch, Tag = "fx:" + lbl };
+            if (lbl == "Asli") btn.Classes.Add("accent");
+            _presetBtns.Add((lbl, btn));
+            filterGrid.Children.Add(btn.Cell(i / 2, i % 2));
+        }
 
-        var transformRow = new WrapPanel { ItemSpacing = 5, LineSpacing = 5 };
-        transformRow.Children.Add(new Button("Putar +90", _ => TransformImage(rotCw: true)) { Padding = new Thickness(7, 4) }.WithClass("subtle"));
-        transformRow.Children.Add(new Button("Putar -90", _ => TransformImage(rotCcw: true)) { Padding = new Thickness(7, 4) }.WithClass("subtle"));
-        transformRow.Children.Add(new Button("Balik H", _ => TransformImage(flipH: true)) { Padding = new Thickness(7, 4) }.WithClass("subtle"));
-        transformRow.Children.Add(new Button("Balik V", _ => TransformImage(flipV: true)) { Padding = new Thickness(7, 4) }.WithClass("subtle"));
+        var transformGrid = new Grid { ColumnDefinitions = "*,*", RowDefinitions = "Auto,Auto", ColumnSpacing = 5, RowSpacing = 5 };
+        transformGrid.Children.Add(new Button("Putar +90°", _ => TransformImage(rotCw: true)) { Padding = new Thickness(6, 5), CornerRadius = 7, HorizontalAlignment = HorizontalAlignment.Stretch }.Cell(0, 0));
+        transformGrid.Children.Add(new Button("Putar -90°", _ => TransformImage(rotCcw: true)) { Padding = new Thickness(6, 5), CornerRadius = 7, HorizontalAlignment = HorizontalAlignment.Stretch }.Cell(0, 1));
+        transformGrid.Children.Add(new Button("Balik H", _ => TransformImage(flipH: true)) { Padding = new Thickness(6, 5), CornerRadius = 7, HorizontalAlignment = HorizontalAlignment.Stretch }.Cell(1, 0));
+        transformGrid.Children.Add(new Button("Balik V", _ => TransformImage(flipV: true)) { Padding = new Thickness(6, 5), CornerRadius = 7, HorizontalAlignment = HorizontalAlignment.Stretch }.Cell(1, 1));
 
-        var saveRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        saveRow.Children.Add(new Button("Simpan PNG", _ => SaveCurrent("PNG")) { Padding = new Thickness(8, 5) }.WithClass("accent"));
-        saveRow.Children.Add(new Button("Simpan JPG", _ => SaveCurrent("JPG")) { Padding = new Thickness(8, 5) }.WithClass("subtle"));
-        saveRow.Children.Add(new Button("BMP", _ => SaveCurrent("BMP")) { Padding = new Thickness(7, 5) }.WithClass("subtle"));
-
-        var studioStack = new StackPanel { Spacing = 8 };
+        var studioStack = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 6, 4) };
         studioStack.Children.Add(new TextBlock("FILTER & EFEK ARTISTIK").WithClass("eyebrow"));
         studioStack.Children.Add(filterGrid);
-        studioStack.Children.Add(new TextBlock("TRANSFORMASI").WithClass("eyebrow"));
-        studioStack.Children.Add(transformRow);
-        studioStack.Children.Add(new TextBlock("PENYESUAIAN WARNA").WithClass("eyebrow"));
-        studioStack.Children.Add(new TextBlock("Kecerahan").WithClass("faint")); studioStack.Children.Add(_bright);
-        studioStack.Children.Add(new TextBlock("Kontras").WithClass("faint")); studioStack.Children.Add(_contrast);
-        studioStack.Children.Add(new TextBlock("Saturasi").WithClass("faint")); studioStack.Children.Add(_sat);
-        studioStack.Children.Add(new TextBlock("Hangat").WithClass("faint")); studioStack.Children.Add(_warm);
-        studioStack.Children.Add(new TextBlock("EKSPOR GAMBAR INI").WithClass("eyebrow"));
-        studioStack.Children.Add(saveRow);
+        studioStack.Children.Add(new TextBlock("TRANSFORMASI") { Margin = new Thickness(0, 4, 0, 0) }.WithClass("eyebrow"));
+        studioStack.Children.Add(transformGrid);
+        studioStack.Children.Add(new TextBlock("PENYESUAIAN WARNA") { Margin = new Thickness(0, 4, 0, 0) }.WithClass("eyebrow"));
+        studioStack.Children.Add(SliderRow("Kecerahan", _bright));
+        studioStack.Children.Add(SliderRow("Kontras", _contrast));
+        studioStack.Children.Add(SliderRow("Saturasi", _sat));
+        studioStack.Children.Add(SliderRow("Hangat", _warm));
+
+        // Pinned Export Footer (ALWAYS visible at the bottom of the Studio panel!)
+        var saveGrid = new Grid { ColumnDefinitions = "2*,*,*", ColumnSpacing = 5 };
+        saveGrid.Children.Add(new Button("Simpan PNG", _ => SaveCurrent("PNG")) { Padding = new Thickness(6, 6), HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("accent").Col(0));
+        saveGrid.Children.Add(new Button("JPG", _ => SaveCurrent("JPG")) { Padding = new Thickness(6, 6), HorizontalAlignment = HorizontalAlignment.Stretch }.Col(1));
+        saveGrid.Children.Add(new Button("BMP", _ => SaveCurrent("BMP")) { Padding = new Thickness(6, 6), HorizontalAlignment = HorizontalAlignment.Stretch }.Col(2));
+        var exportFooter = new StackPanel { Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
+        exportFooter.Children.Add(new Border { Height = 1, Background = Theme.StrokeSoft });
+        exportFooter.Children.Add(new TextBlock("SIMPAN HASIL").WithClass("eyebrow"));
+        exportFooter.Children.Add(saveGrid);
+
+        var studioDock = new DockPanel();
+        studioDock.Children.Add(exportFooter.DockTo(Dock.Bottom));
+        studioDock.Children.Add(new ScrollViewer { Content = studioStack });
 
         _studioPane = new Border
         {
-            Width = 236,
+            Width = 252,
             IsVisible = true,
+            Padding = new Thickness(12, 10),
             Margin = new Thickness(10, 0, 0, 0),
-            Child = new ScrollViewer { Content = studioStack },
+            Child = studioDock,
         }.WithClass("card");
 
-        // ---- Top toolbar
-        var bar = new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Margin = new Thickness(0, 0, 0, 8) };
-        bar.Children.Add(new Button("<", _ => Step(-1)).WithClass("subtle"));
-        bar.Children.Add(new Button(">", _ => Step(1)).WithClass("subtle"));
-        bar.Children.Add(new Button("Perkecil", _ => View.ZoomBy(0.8)).WithClass("subtle"));
-        bar.Children.Add(new Button("Pas", _ => View.SetZoom(0)).WithClass("subtle"));
-        bar.Children.Add(new Button("1:1", _ => View.SetZoom(1)).WithClass("subtle"));
-        bar.Children.Add(new Button("Perbesar", _ => View.ZoomBy(1.25)).WithClass("subtle"));
-        bar.Children.Add(new Button(_showText, _ => ToggleSlideShow()).WithClass("subtle"));
-        bar.Children.Add(new Button("Studio Filter", _ => { _studioPane.IsVisible = !_studioPane.IsVisible; W.InvalidateLayout(); }).WithClass("subtle"));
-        bar.Children.Add(new Button("Konversi Massal", _ => ShowBulkConvertDialog()) { Name = "bulkBtn" }.WithClass("accent"));
+        // ---- Compact Unified Top Header & Toolbar (maximizes gallery viewport height!)
+        var topLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, VerticalAlignment = VerticalAlignment.Center };
+        topLeft.Children.Add(new GlyphTile(IconKind.Sun, 0xC792EA, 30));
+        topLeft.Children.Add(new TextBlock("Gambar") { FontSize = 18, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center });
 
-        // ---- Left Folder Browser + Image list
-        var drivesRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 0, 4) };
-        drivesRow.Children.Add(new Button("/disk", _ => BrowseFolder("/disk")) { Padding = new Thickness(6, 3) }.WithClass("subtle"));
-        if (Files.GetInfo("/ram") != null) drivesRow.Children.Add(new Button("/ram", _ => BrowseFolder("/ram")) { Padding = new Thickness(6, 3) }.WithClass("subtle"));
-        drivesRow.Children.Add(new Button("Semua", _ => Scan()) { Padding = new Thickness(6, 3) }.WithClass("subtle"));
+        var navCapsuleInner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        navCapsuleInner.Children.Add(new Button("‹", _ => Step(-1)) { Padding = new Thickness(9, 4) }.WithClass("subtle").WithTip("Gambar sebelumnya"));
+        navCapsuleInner.Children.Add(new Button("›", _ => Step(1)) { Padding = new Thickness(9, 4) }.WithClass("subtle").WithTip("Gambar berikutnya"));
+        navCapsuleInner.Children.Add(new Border { Width = 1, Height = 16, Background = Theme.StrokeSoft, Margin = new Thickness(4, 0) });
+        navCapsuleInner.Children.Add(new Button("−", _ => View.ZoomBy(0.8)) { Padding = new Thickness(9, 4) }.WithClass("subtle").WithTip("Perkecil"));
+        navCapsuleInner.Children.Add(new Button("Pas", _ => View.SetZoom(0)) { Padding = new Thickness(8, 4) }.WithClass("subtle").WithTip("Pas di layar (0)"));
+        navCapsuleInner.Children.Add(new Button("1:1", _ => View.SetZoom(1)) { Padding = new Thickness(8, 4) }.WithClass("subtle").WithTip("Ukuran asli (1)"));
+        navCapsuleInner.Children.Add(new Button("+", _ => View.ZoomBy(1.25)) { Padding = new Thickness(9, 4) }.WithClass("subtle").WithTip("Perbesar"));
+        navCapsuleInner.Children.Add(new Border { Width = 1, Height = 16, Background = Theme.StrokeSoft, Margin = new Thickness(4, 0) });
+        navCapsuleInner.Children.Add(new Button(_showText, _ => ToggleSlideShow()) { Padding = new Thickness(9, 4) }.WithClass("subtle").WithTip("Putar slide show (Spasi)"));
+        var navCapsule = new Border
+        {
+            Background = Theme.Surface,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 9,
+            Padding = new Thickness(4, 3),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = navCapsuleInner,
+        };
 
-        var leftPane = new DockPanel { Width = 192 };
-        leftPane.Children.Add(new TextBlock("BROWSER FOLDER").WithClass("eyebrow").DockTo(Dock.Top));
-        leftPane.Children.Add(drivesRow.DockTo(Dock.Top));
-        leftPane.Children.Add(_folderLabel.WithClass("faint").DockTo(Dock.Top));
-        leftPane.Children.Add(_folders.DockTo(Dock.Top));
-        leftPane.Children.Add(new TextBlock("GAMBAR") { Margin = new Thickness(0, 8, 0, 4) }.WithClass("eyebrow").DockTo(Dock.Top));
-        leftPane.Children.Add(_list);
+        Button studioBtn = null!;
+        studioBtn = new Button("Studio Efek", _ => { _studioPane.IsVisible = !_studioPane.IsVisible; if (_studioPane.IsVisible) studioBtn.Classes.Remove("subtle"); else studioBtn.Classes.Add("subtle"); W.InvalidateLayout(); }) { Padding = new Thickness(10, 5) };
+        var topRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        topRight.Children.Add(studioBtn);
+        topRight.Children.Add(new Button("Konversi Massal", _ => ShowBulkConvertDialog()) { Name = "bulkBtn", Padding = new Thickness(11, 5) }.WithClass("accent"));
 
-        var root = new DockPanel { Margin = new Thickness(14) };
-        root.Children.Add(Kit.Header("Multimedia", "Gambar & Studio Efek", IconKind.Sun, 0xC792EA).DockTo(Dock.Top));
-        root.Children.Add(bar.DockTo(Dock.Top));
-        root.Children.Add(Thumbs.DockTo(Dock.Bottom));
+        var topBar = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+        topBar.Children.Add(topLeft.DockTo(Dock.Left));
+        topBar.Children.Add(topRight.DockTo(Dock.Right));
+        topBar.Children.Add(navCapsule);
+
+        // ---- Left Folder Browser + Image list card
+        var drivesGrid = new Grid { ColumnDefinitions = "*,*,*", ColumnSpacing = 4, Margin = new Thickness(0, 4, 0, 6) };
+        drivesGrid.Children.Add(new Button("/disk", _ => BrowseFolder("/disk")) { Padding = new Thickness(4, 4), CornerRadius = 6, HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("subtle").Col(0));
+        if (Files.GetInfo("/ram") != null) drivesGrid.Children.Add(new Button("/ram", _ => BrowseFolder("/ram")) { Padding = new Thickness(4, 4), CornerRadius = 6, HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("subtle").Col(1));
+        drivesGrid.Children.Add(new Button("Semua", _ => Scan()) { Padding = new Thickness(4, 4), CornerRadius = 6, HorizontalAlignment = HorizontalAlignment.Stretch }.WithClass("subtle").Col(Files.GetInfo("/ram") != null ? 2 : 1));
+
+        var folderBadge = new Border
+        {
+            Background = Theme.SurfaceLo,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 6,
+            Padding = new Thickness(7, 3),
+            Margin = new Thickness(0, 0, 0, 6),
+            Child = _folderLabel.WithClass("faint"),
+        };
+
+        var imgHead = new DockPanel { Margin = new Thickness(0, 8, 0, 4) };
+        imgHead.Children.Add(_imgCount.WithClass("faint").DockTo(Dock.Right));
+        imgHead.Children.Add(new TextBlock("GAMBAR").WithClass("eyebrow"));
+        _imgCount.Text = Paths.Count + " foto";
+
+        var leftInner = new DockPanel();
+        leftInner.Children.Add(new TextBlock("FOLDER").WithClass("eyebrow").DockTo(Dock.Top));
+        leftInner.Children.Add(drivesGrid.DockTo(Dock.Top));
+        leftInner.Children.Add(folderBadge.DockTo(Dock.Top));
+        leftInner.Children.Add(_folders.DockTo(Dock.Top));
+        leftInner.Children.Add(imgHead.DockTo(Dock.Top));
+        leftInner.Children.Add(_list);
+        var leftPane = new Border { Width = 198, Padding = new Thickness(10), Margin = new Thickness(0, 0, 10, 0), Child = leftInner }.WithClass("card");
+
+        var centerCol = new DockPanel();
+        centerCol.Children.Add(Thumbs.DockTo(Dock.Bottom));
+        centerCol.Children.Add(View);
+
         var body = new DockPanel();
         body.Children.Add(leftPane.DockTo(Dock.Left));
         body.Children.Add(_studioPane.DockTo(Dock.Right));
-        View.Margin = new Thickness(10, 0, 0, 0);
-        body.Children.Add(View);
+        body.Children.Add(centerCol);
+
+        var root = new DockPanel { Margin = new Thickness(12) };
+        root.Children.Add(topBar.DockTo(Dock.Top));
         root.Children.Add(body);
         W.Content = root;
         W.UnhandledKey += Key;
@@ -495,6 +601,7 @@ public sealed class PhotoApp
     public void ResetFilters()
     {
         _activePreset = "Asli";
+        HighlightPreset("Asli");
         _bright.Value = _contrast.Value = _sat.Value = _warm.Value = 0;
         _basePx = null;
         View.SetEditedPixels(null, 0, 0, "");
@@ -505,6 +612,7 @@ public sealed class PhotoApp
         EnsureBasePixels();
         if (_basePx == null) return;
         _activePreset = name;
+        HighlightPreset(name);
         var work = (int[])_basePx.Clone();
         ImageEncoder.ApplyFilter(work, _baseW, _baseH, filter, p0, p1);
         View.SetEditedPixels(work, _baseW, _baseH, name);
@@ -652,6 +760,7 @@ public sealed class PhotoApp
         }
         _folders.ItemsSource = new List<string>(Subfolders);
         _list.ItemsSource = new List<string>(Names);
+        _imgCount.Text = Paths.Count + " foto";
         Thumbs?.ClearCache();
         Current = -1;
         if (Paths.Count > 0) Show(0);
@@ -676,6 +785,7 @@ public sealed class PhotoApp
         }
         if (_folders != null) _folders.ItemsSource = new List<string>(Subfolders);
         if (_list != null) _list.ItemsSource = new List<string>(Names);
+        _imgCount.Text = Paths.Count + " foto";
     }
 
     public bool OpenFile(string path)
@@ -696,6 +806,7 @@ public sealed class PhotoApp
         Current = i;
         _list.SelectedIndex = i;
         _basePx = null; _activePreset = "Asli";
+        HighlightPreset("Asli");
         _bright.Value = _contrast.Value = _sat.Value = _warm.Value = 0;
         var bytes = Files.ReadAllBytes(Paths[i]);
         var pic = bytes == null ? null : Picture.FromBytes(bytes);

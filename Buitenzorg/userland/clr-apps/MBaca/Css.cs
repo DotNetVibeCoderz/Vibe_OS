@@ -6,7 +6,7 @@
 // background(-color), border(-*), font-weight, font-size / font, display,
 // text-align, margin(-left) / padding(-left).
 
-namespace MWeb;
+namespace MBaca;
 
 public sealed class CssCompound
 {

@@ -659,6 +659,7 @@ public sealed class ProgressBar : Control
         int h = Math.Min(b.Height, 8);
         var track = new Rect(b.X, b.Y + (b.Height - h) / 2, b.Width, h);
         dc.FillRoundRect(track, h / 2, Background);
+        dc.StrokeRoundRect(track, h / 2, Theme.StrokeSoft);
         if (_indeterminate)
         {
             int p = _phase < 256 ? _phase : 511 - _phase;
@@ -1225,7 +1226,9 @@ public sealed class Expander : Control
 
     public Expander(string header, Control? content = null, bool expanded = false)
     {
-        _header = new Button(new TextBlock(header) { FontWeight = FontWeight.Bold });
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        titleRow.Children.Add(new TextBlock(header) { FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Left });
+        _header = new Button(titleRow);
         _header.Classes.Add("subtle");
         _header.HorizontalAlignment = HorizontalAlignment.Stretch;
         _header.Padding = new Thickness(12, 9, 36, 9);

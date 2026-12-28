@@ -1206,7 +1206,7 @@ pub fn select_self_test() -> bool {
     // config round trip
     let full = Config { manual: true, pack: "taman".into(), per_class: alloc::vec![("tablet".into(), "kebun-saku".into())], kiosk_app: "mcalc".into(), kiosk_pin: stored.clone(), kiosk_allow: alloc::vec!["mfiles".into()], kiosk_watchdog: Some(30), switch: 2 };
     let cfg_ok = Config::parse(&full.text()) == full
-        && Config::parse("kiosk.allow= MFiles , mweb").kiosk_allow == alloc::vec![String::from("mfiles"), String::from("mweb")]
+        && Config::parse("kiosk.allow= MFiles , peramban").kiosk_allow == alloc::vec![String::from("mfiles"), String::from("peramban")]
         && Config::parse("").kiosk_watchdog.is_none()
         && launch_name("/disk/MCALC.DLL") == "mcalc"
         && launch_name("mcalc") == "mcalc";

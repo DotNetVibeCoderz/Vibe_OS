@@ -822,23 +822,34 @@ public sealed class CodeEditor : Control
     {
         var r = Bounds;
         bool dark = Application.Current == null || Application.Current.ThemeVariant == ThemeVariant.Dark;
-        int bg = dark ? Buitenzorg.UI.Color.Darken(Theme.Surface, 60) : Buitenzorg.UI.Color.Lighten(Theme.Surface, 120);
-        int gutterBg = dark ? Buitenzorg.UI.Color.Darken(Theme.Surface, 25) : Theme.Surface;
+        int bg = dark ? 0x09150E : Buitenzorg.UI.Color.Lighten(Theme.Surface, 120);
+        int gutterBg = dark ? 0x0D1E15 : Theme.Surface;
         int gw = Gw, lh = Lh, gutter = GutterWidth;
-        dc.FillRect(r, bg);
-        dc.FillRect(new Rect(r.X, r.Y, gutter, r.Height), gutterBg);
+        int rad = CornerRadius;
+        if (rad > 0)
+        {
+            dc.FillRoundRect(r, rad, bg);
+            dc.FillRect(new Rect(r.X + 2, r.Y + 2, Math.Max(0, gutter - 2), Math.Max(0, r.Height - 4)), gutterBg);
+        }
+        else
+        {
+            dc.FillRect(r, bg);
+            dc.FillRect(new Rect(r.X, r.Y, gutter, r.Height), gutterBg);
+        }
+        // subtle vertical hairline between gutter and code area
+        dc.FillRect(new Rect(r.X + gutter, r.Y + 4, 1, Math.Max(0, r.Height - 8)), Theme.StrokeSoft);
         int vis = VisibleLines;
         bool inBlock = Syntax.StateBefore(_lines, _top, _lang);
-        int textX = r.X + gutter + 6;
+        int textX = r.X + gutter + 8;
         int cols = VisibleCols;
-        dc.PushClip(r);
+        dc.PushClip(r.Inflate(-1));
         for (int i = _top; i < _lines.Count && i < _top + vis + 1; i++)
         {
-            int y = r.Y + 4 + (i - _top) * lh;
+            int y = r.Y + 6 + (i - _top) * lh;
             if (i == _line && IsFocused)
-                dc.FillRect(new Rect(r.X + gutter, y - 1, r.Width - gutter, lh), dark ? Buitenzorg.UI.Color.Lighten(bg, 12) : Buitenzorg.UI.Color.Darken(bg, 10));
+                dc.FillRect(new Rect(r.X + gutter + 1, y - 1, Math.Max(0, r.Width - gutter - 3), lh), dark ? 0x12261C : Buitenzorg.UI.Color.Darken(bg, 10));
             if (i + 1 == _exec)
-                dc.FillRect(new Rect(r.X + gutter, y - 1, r.Width - gutter, lh), dark ? 0x4A4214 : 0xFFF1A8);
+                dc.FillRect(new Rect(r.X + gutter + 1, y - 1, Math.Max(0, r.Width - gutter - 3), lh), dark ? 0x4A4214 : 0xFFF1A8);
             if (HasSelection)
             {
                 var (l1, c1, l2, c2) = SelRange();
@@ -847,7 +858,7 @@ public sealed class CodeEditor : Control
                     int from = i == l1 ? c1 : 0;
                     int to = i == l2 ? c2 : _lines[i].Length + 1;
                     int a = Math.Max(from, _left), b = Math.Min(to, _left + cols + 1);
-                    if (b > a) dc.FillRect(new Rect(textX + (a - _left) * gw, y - 1, (b - a) * gw, lh), dark ? 0x264F78 : 0xADD6FF);
+                    if (b > a) dc.FillRect(new Rect(textX + (a - _left) * gw, y - 1, (b - a) * gw, lh), dark ? 0x224E3E : 0xADD6FF);
                 }
             }
             if (i == _matchLine)
@@ -858,10 +869,10 @@ public sealed class CodeEditor : Control
             // line number (an error line gets a red mark)
             string num = (i + 1).ToString();
             bool err = ErrorLines.Contains(i + 1);
-            if (err) dc.FillRect(new Rect(r.X + 2, y + 1, 4, lh - 4), Theme.Danger);
-            if (_bps.Contains(i + 1)) dc.Ellipse(new Rect(r.X + 3, y + (lh - 10) / 2, 10, 10), Theme.Danger, true);
-            if (i + 1 == _exec) dc.Text(r.X + 2, y, ">", Theme.Accent, 1);
-            dc.MonoText(r.X + gutter - (num.Length + 1) * gw, y, num, err ? Theme.Danger : i == _line ? Theme.Text : Theme.TextFaint, 0);
+            if (err) dc.FillRect(new Rect(r.X + 3, y + 1, 4, lh - 4), Theme.Danger);
+            if (_bps.Contains(i + 1)) dc.Ellipse(new Rect(r.X + 4, y + (lh - 10) / 2, 10, 10), Theme.Danger, true);
+            if (i + 1 == _exec) dc.Text(r.X + 3, y, ">", Theme.Accent, 1);
+            dc.MonoText(r.X + gutter - (num.Length + 1) * gw, y, num, err ? Theme.Danger : i == _line ? Theme.Accent : Theme.TextFaint, 0);
             // the line's colored runs, cut to the visible columns
             string line = _lines[i];
             foreach (var s in Syntax.Line(line, _lang, ref inBlock))
@@ -875,12 +886,14 @@ public sealed class CodeEditor : Control
         if (IsFocused && _caretOn)
         {
             int cx = textX + (_col - _left) * gw;
-            int cy = r.Y + 4 + (_line - _top) * lh;
-            if (_line >= _top && _line < _top + vis + 1) dc.FillRect(new Rect(cx, cy, 2, lh - 2), Theme.Accent);
+            int cy = r.Y + 6 + (_line - _top) * lh;
+            if (_line >= _top && _line < _top + vis + 1) dc.FillRect(new Rect(cx, cy, 2, lh - 2), Theme.AccentHi);
         }
         if (IsFocused && _sig != null) RenderSignature(dc, dark);
         if (IsFocused && _comp != null) RenderCompletion(dc, dark);
         dc.PopClip();
+        // crisp double-bezel resting border (warm amber focus ring wraps outside via Window.RenderFocusRing)
+        dc.StrokeRoundRect(r, rad, IsFocused ? Theme.Stroke : Theme.StrokeSoft, 1);
     }
 
     static int KindColor(ItemKind k, bool dark) => k switch
@@ -903,12 +916,12 @@ public sealed class CodeEditor : Control
     {
         var (list, detail) = CompletionRects();
         int gw = Gw, lh = Lh;
-        int panel = dark ? 0x252526 : 0xF3F3F3, border = dark ? 0x454545 : 0xC8C8C8;
-        int selBg = dark ? 0x04395E : 0xCCE4F7;
+        int panel = dark ? Theme.SurfaceHi : 0xF3F3F3, border = dark ? Theme.Stroke : 0xC8C8C8;
+        int selBg = dark ? 0x1F4F3C : 0xCCE4F7;
         var all = new Rect(list.X, list.Y, list.Width, list.Height + detail.Height);
-        dc.FillRect(new Rect(all.X + 3, all.Y + 3, all.Width, all.Height), dark ? 0x101010 : 0xB8B8B8);
-        dc.FillRect(all, panel);
-        dc.StrokeRoundRect(all, 0, border);
+        dc.FillRoundRect(new Rect(all.X + 3, all.Y + 3, all.Width, all.Height), 6, dark ? 0x060E0A : 0xB8B8B8);
+        dc.FillRoundRect(all, 6, panel);
+        dc.StrokeRoundRect(all, 6, border);
         int n = Math.Min(CompRows, _comp!.Items.Count - _compTop);
         string prefix = _comp.Prefix;
         for (int i = 0; i < n; i++)
@@ -972,9 +985,9 @@ public sealed class CodeEditor : Control
         int x = r.X + GutterWidth + 6 + Math.Max(0, Math.Min(_col - _left, VisibleCols) - 2) * gw;
         x = Math.Max(r.X + 2, Math.Min(x, r.X + r.Width - w - 4));
         var box = new Rect(x, y, w, lh + 4);
-        dc.FillRect(new Rect(box.X + 2, box.Y + 2, box.Width, box.Height), dark ? 0x101010 : 0xB8B8B8);
-        dc.FillRect(box, dark ? 0x252526 : 0xF3F3F3);
-        dc.StrokeRoundRect(box, 0, dark ? 0x454545 : 0xC8C8C8);
+        dc.FillRoundRect(new Rect(box.X + 2, box.Y + 2, box.Width, box.Height), 6, dark ? 0x060E0A : 0xB8B8B8);
+        dc.FillRoundRect(box, 6, dark ? Theme.SurfaceHi : 0xF3F3F3);
+        dc.StrokeRoundRect(box, 6, dark ? Theme.Stroke : 0xC8C8C8);
         int tx = box.X + gw;
         foreach (var p in parts)
         {

@@ -5,7 +5,6 @@
 // in-book search, and saved reading bookmarks (/disk/BACA.CFG).
 
 using Buitenzorg.UI;
-using MWeb;
 using Files = Buitenzorg.App.Files;
 
 namespace MBaca;

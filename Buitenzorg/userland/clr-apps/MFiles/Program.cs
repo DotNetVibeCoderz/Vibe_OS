@@ -434,18 +434,18 @@ public static class FilesApp
     public static (Window, FilesViewModel, DataGrid, TreeView) Build(bool headless = false)
     {
         var vm = new FilesViewModel();
-        var w = new Window("Berkas", 840, 560, headless);
+        var w = new Window("Berkas", 930, 580, headless);
         var notes = headless ? null : new WindowNotificationManager(w);
 
         // Left: Quick Access places + Mounts tree
-        var places = new StackPanel { Spacing = 2, Margin = new Thickness(6, 0, 6, 8) };
+        var places = new StackPanel { Spacing = 2, Margin = new Thickness(8, 0, 8, 8) };
         void AddPlace(string label, string target, IconKind icon)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(new Icon(icon, 13) { VerticalAlignment = VerticalAlignment.Center });
             row.Children.Add(new TextBlock(label));
             var b = new Button(row, _ => { if (target.Length == 0 || Files.GetInfo(target) != null) vm.Open(target); })
-                { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8, 5) }.WithClass("subtle");
+                { HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(9, 6), CornerRadius = 7 }.WithClass("subtle");
             places.Children.Add(b);
         }
         AddPlace("Semua media", "", IconKind.Home);
@@ -454,7 +454,7 @@ public static class FilesApp
         if (Files.GetInfo("/disk/PROYEK") != null) AddPlace("Proyek Studio", "/disk/PROYEK", IconKind.File);
         if (Files.GetInfo("/ram") != null) AddPlace("Disk RAM (/ram)", "/ram", IconKind.Cpu);
 
-        var tree = new TreeView { BorderThickness = 0, CornerRadius = 0, Background = Color.Transparent };
+        var tree = new TreeView { BorderThickness = 0, CornerRadius = 0, Background = Color.Transparent, Margin = new Thickness(4, 0, 4, 8) };
         var root = new TreeViewItem("Buitenzorg", IconKind.Home) { Value = "" };
         foreach (var m in Files.List("")) root.Add(new TreeViewItem(m.Name, IconKind.Folder) { Value = m.Path });
         root.IsExpanded = true;
@@ -462,7 +462,7 @@ public static class FilesApp
         tree.SelectionChanged += t => { if (t.SelectedItem?.Value is string p) vm.Open(p); };
 
         // Right: Details DataGrid + Grid Icon View
-        var grid = new DataGrid { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0 };
+        var grid = new DataGrid { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(4, 2, 12, 2) };
         grid.AddColumn(new DataGridColumn("Nama", o => ((FileEntry)o).Name, "3*"));
         grid.AddColumn(new DataGridColumn("Jenis", o => Kinds.Describe((FileEntry)o), "2*"));
         grid.AddColumn(new DataGridColumn("Ukuran", o => vm.SizeOf((FileEntry)o), "1*"));
@@ -618,9 +618,9 @@ public static class FilesApp
         grid.WithContextMenu(menu);
 
         // ---- Navigation bar: Back / Forward / Up / Breadcrumbs / Filter / View Toggle
-        var backBtn = new Button(new Icon(IconKind.ChevronLeft, 13), _ => vm.Back()) { Name = "back", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Kembali");
-        var fwdBtn = new Button(new Icon(IconKind.ChevronRight, 13), _ => vm.Forward()) { Name = "fwd", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Maju");
-        var upBtn = new Button("↑", _ => vm.Open(vm.Parent)) { Name = "up", Padding = new Thickness(8, 4) }.WithClass("subtle").WithTip("Naik satu folder (Backspace)");
+        var backBtn = new Button(new Icon(IconKind.ChevronLeft, 13), _ => vm.Back()) { Name = "back", Padding = new Thickness(8, 5) }.WithClass("subtle").WithTip("Kembali");
+        var fwdBtn = new Button(new Icon(IconKind.ChevronRight, 13), _ => vm.Forward()) { Name = "fwd", Padding = new Thickness(8, 5) }.WithClass("subtle").WithTip("Maju");
+        var upBtn = new Button("↑", _ => vm.Open(vm.Parent)) { Name = "up", Padding = new Thickness(9, 4) }.WithClass("subtle").WithTip("Naik satu folder (Backspace)");
         var crumbs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
 
         void RebuildCrumbs()
@@ -628,7 +628,7 @@ public static class FilesApp
             crumbs.Children.Clear();
             backBtn.IsEnabled = vm.CanBack;
             fwdBtn.IsEnabled = vm.CanForward;
-            crumbs.Children.Add(new Button("Media", _ => vm.Open("")) { Padding = new Thickness(6, 3) }.WithClass("subtle"));
+            crumbs.Children.Add(new Button("Media", _ => vm.Open("")) { Padding = new Thickness(7, 3) }.WithClass("subtle"));
             if (vm.Path.Length > 0)
             {
                 var parts = vm.Path.Trim('/').Split('/');
@@ -639,19 +639,27 @@ public static class FilesApp
                     accum += "/" + seg;
                     string target = accum;
                     crumbs.Children.Add(new TextBlock("›") { VerticalAlignment = VerticalAlignment.Center }.WithClass("faint"));
-                    crumbs.Children.Add(new Button(seg, _ => vm.Open(target)) { Padding = new Thickness(6, 3), FontWeight = target == vm.Path ? FontWeight.Bold : FontWeight.Normal }.WithClass("subtle"));
+                    crumbs.Children.Add(new Button(seg, _ => vm.Open(target)) { Padding = new Thickness(7, 3), FontWeight = target == vm.Path ? FontWeight.Bold : FontWeight.Normal }.WithClass("subtle"));
                 }
             }
             w.InvalidateLayout();
         }
         vm.PathNavigated += RebuildCrumbs;
 
-        var filterBox = new TextBox { Name = "filter", Watermark = "Saring folder...", Width = 140 };
+        var filterBox = new TextBox { Name = "filter", Watermark = "Saring folder...", Width = 148 };
         filterBox.TextChanged += t => vm.FilterQuery = t.Text;
 
         bool isGridView = false;
-        var viewToggle = new Button("Kisi") { Name = "viewToggle", Padding = new Thickness(8, 4) }.WithClass("subtle").WithTip("Ubah tampilan Daftar / Kisi");
-        var viewContainer = new Border { Child = grid }.WithClass("inset");
+        var viewToggle = new Button("Kisi") { Name = "viewToggle", Padding = new Thickness(9, 5) }.WithClass("subtle").WithTip("Ubah tampilan Daftar / Kisi");
+        var viewContainer = new Border
+        {
+            Child = grid,
+            Background = Theme.SurfaceLo,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 10,
+            Padding = new Thickness(6, 4, 6, 4),
+        };
         viewToggle.Click += _ =>
         {
             isGridView = !isGridView;
@@ -662,42 +670,68 @@ public static class FilesApp
             w.InvalidateLayout();
         };
 
-        var summary = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) }.WithClass("faint")
+        var summary = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) }.WithClass("muted")
             .Bind(TextBlock.TextProperty, vm, () => vm.Summary, nameof(FilesViewModel.Summary));
 
-        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        var navLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 8, 0) };
-        navLeft.Children.Add(backBtn);
-        navLeft.Children.Add(fwdBtn);
-        navLeft.Children.Add(upBtn);
+        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var navLeftInner = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        navLeftInner.Children.Add(backBtn);
+        navLeftInner.Children.Add(fwdBtn);
+        navLeftInner.Children.Add(upBtn);
+        var navLeft = new Border
+        {
+            Background = Theme.Surface,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 8,
+            Padding = new Thickness(2),
+            Margin = new Thickness(0, 0, 8, 0),
+            Child = navLeftInner,
+        };
         bar.Children.Add(navLeft.DockTo(Dock.Left));
 
+        var openRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        openRow.Children.Add(new Icon(IconKind.Play, 11) { VerticalAlignment = VerticalAlignment.Center });
+        openRow.Children.Add(new TextBlock("Buka"));
         var navRight = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 0, 0) };
         navRight.Children.Add(filterBox);
         navRight.Children.Add(viewToggle);
-        navRight.Children.Add(new Button(new Icon(IconKind.Refresh, 13), _ => vm.Open(vm.Path, false)) { Padding = new Thickness(7, 5) }.WithTip("Muat ulang"));
-        navRight.Children.Add(new Button(new Icon(IconKind.Play, 13), _ => OpenSelected()) { Padding = new Thickness(8, 5) }.WithClass("accent").WithTip("Buka / jalankan (Enter)"));
+        navRight.Children.Add(new Button(new Icon(IconKind.Refresh, 13), _ => vm.Open(vm.Path, false)) { Padding = new Thickness(8, 5) }.WithClass("subtle").WithTip("Muat ulang"));
+        navRight.Children.Add(new Button(openRow, _ => OpenSelected()) { Padding = new Thickness(10, 5) }.WithClass("accent").WithTip("Buka / jalankan (Enter)"));
         bar.Children.Add(navRight.DockTo(Dock.Right));
-        bar.Children.Add(new Border { Child = crumbs, Padding = new Thickness(6, 2), CornerRadius = 6, Background = Theme.SurfaceLo, BorderBrush = Theme.StrokeSoft, BorderThickness = 1 });
+        bar.Children.Add(new Border { Child = crumbs, Padding = new Thickness(6, 2), CornerRadius = 8, Background = Theme.SurfaceLo, BorderBrush = Theme.StrokeSoft, BorderThickness = 1 });
 
-        Button Tool(IconKind glyph, string label, Action act, string tip)
+        // Single unbroken command strip (all 8 tools fit on one aligned horizontal row, zero wrapping!)
+        Button Tool(IconKind glyph, string label, string tag, Action act, string tip, bool danger = false)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-            row.Children.Add(new Icon(glyph, 12) { VerticalAlignment = VerticalAlignment.Center });
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+            row.Children.Add(new Icon(glyph, 11) { VerticalAlignment = VerticalAlignment.Center });
             row.Children.Add(new TextBlock(label));
-            var b = new Button(row, _ => act()) { Padding = new Thickness(7, 4), Tag = label };
+            var b = new Button(row, _ => act()) { Padding = new Thickness(6, 4), CornerRadius = 6, Tag = tag };
             b.Classes.Add("subtle");
+            if (danger) b.Classes.Add("danger");
             return (Button)b.WithTip(tip);
         }
-        var tools = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-        tools.Children.Add(Tool(IconKind.Folder, "Folder baru", NewFolder, "Buat folder di sini"));
-        tools.Children.Add(Tool(IconKind.Plus, "Berkas baru", NewFile, "Buat berkas teks kosong (Ctrl+N)"));
-        tools.Children.Add(Tool(IconKind.File, "Ganti nama", Rename, "Ganti nama yang dipilih (F2)"));
-        tools.Children.Add(Tool(IconKind.ChevronRight, "Pindahkan", Move, "Pindahkan ke folder lain"));
-        tools.Children.Add(Tool(IconKind.Trash, "Hapus", Delete, "Hapus yang dipilih (Del)"));
-        tools.Children.Add(Tool(IconKind.Folder, "Kompres", Compress, "Kemas ke arsip zip / 7z / tar.gz"));
-        tools.Children.Add(Tool(IconKind.ChevronRight, "Ekstrak", Extract, "Ekstrak arsip di sini"));
-        tools.Children.Add(Tool(IconKind.Info, "Properti", Properties, "Ukuran, jenis, tanggal"));
+        var toolsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        toolsRow.Children.Add(Tool(IconKind.Folder, "Folder", "Folder baru", NewFolder, "Buat folder baru di sini"));
+        toolsRow.Children.Add(Tool(IconKind.Plus, "Berkas", "Berkas baru", NewFile, "Buat berkas teks kosong (Ctrl+N)"));
+        toolsRow.Children.Add(new Border { Width = 1, Height = 16, Background = Theme.StrokeSoft, Margin = new Thickness(4, 0), VerticalAlignment = VerticalAlignment.Center });
+        toolsRow.Children.Add(Tool(IconKind.File, "Ubah nama", "Ganti nama", Rename, "Ganti nama yang dipilih (F2)"));
+        toolsRow.Children.Add(Tool(IconKind.ChevronRight, "Pindah", "Pindahkan", Move, "Pindahkan ke folder lain"));
+        toolsRow.Children.Add(Tool(IconKind.Folder, "Kompres", "Kompres", Compress, "Kemas ke arsip zip / 7z / tar.gz"));
+        toolsRow.Children.Add(Tool(IconKind.ChevronRight, "Ekstrak", "Ekstrak", Extract, "Ekstrak arsip di sini"));
+        toolsRow.Children.Add(Tool(IconKind.Info, "Properti", "Properti", Properties, "Ukuran, jenis, tanggal"));
+        toolsRow.Children.Add(Tool(IconKind.Trash, "Hapus", "Hapus", Delete, "Hapus yang dipilih (Del)", danger: true));
+        var toolsBar = new Border
+        {
+            Background = Theme.Surface,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 8,
+            Padding = new Thickness(6, 3),
+            Margin = new Thickness(0, 0, 0, 8),
+            Child = toolsRow,
+        };
 
         // Preview pane with image thumbnail + text
         var previewThumb = new PreviewThumb { IsVisible = false, Margin = new Thickness(0, 0, 10, 0) };
@@ -706,27 +740,28 @@ public static class FilesApp
             .Bind(TextBlock.TextProperty, vm, () => vm.Preview.Length == 0 ? "Pilih berkas untuk melihat pratinjau." : vm.Preview, nameof(FilesViewModel.Preview));
         var previewRow = new DockPanel();
         previewRow.Children.Add(previewThumb.DockTo(Dock.Left));
-        previewRow.Children.Add(new ScrollViewer { Content = preview, Height = 58 });
-        var previewBox = new Expander("Pratinjau", previewRow, true) { Margin = new Thickness(0, 6, 0, 0) };
+        previewRow.Children.Add(new ScrollViewer { Content = preview, Height = 56 });
+        var previewBox = new Expander("Pratinjau", previewRow, true) { Margin = new Thickness(0, 8, 0, 0) };
 
-        var statusBar = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+        var statusBar = new DockPanel { Margin = new Thickness(2, 8, 2, 0) };
         statusBar.Children.Add(summary.DockTo(Dock.Left));
-        statusBar.Children.Add(new TextBlock("Enter buka · F2 ganti nama · Ctrl+C/X/V · Del hapus").WithClass("faint").DockTo(Dock.Right));
+        statusBar.Children.Add(new TextBlock("Enter buka  ·  F2 ubah  ·  Ctrl+C/X/V  ·  Del hapus").WithClass("faint").DockTo(Dock.Right));
 
-        var right = new DockPanel { Margin = new Thickness(12) };
+        var right = new DockPanel { Margin = new Thickness(12, 10, 12, 10) };
         right.Children.Add(bar.DockTo(Dock.Top));
-        right.Children.Add(tools.DockTo(Dock.Top));
+        right.Children.Add(toolsBar.DockTo(Dock.Top));
         right.Children.Add(statusBar.DockTo(Dock.Bottom));
         right.Children.Add(previewBox.DockTo(Dock.Bottom));
         right.Children.Add(viewContainer);
 
         var leftPane = new DockPanel { Background = Theme.Surface };
-        leftPane.Children.Add(new TextBlock("TEMPAT CEPAT") { Margin = new Thickness(14, 12, 0, 4) }.WithClass("eyebrow").DockTo(Dock.Top));
+        leftPane.Children.Add(new TextBlock("TEMPAT CEPAT") { Margin = new Thickness(14, 14, 0, 6) }.WithClass("eyebrow").DockTo(Dock.Top));
         leftPane.Children.Add(places.DockTo(Dock.Top));
-        leftPane.Children.Add(new TextBlock("MEDIA") { Margin = new Thickness(14, 6, 0, 4) }.WithClass("eyebrow").DockTo(Dock.Top));
+        leftPane.Children.Add(new Border { Height = 1, Background = Theme.StrokeSoft, Margin = new Thickness(12, 2, 12, 6) }.DockTo(Dock.Top));
+        leftPane.Children.Add(new TextBlock("MEDIA") { Margin = new Thickness(14, 4, 0, 4) }.WithClass("eyebrow").DockTo(Dock.Top));
         leftPane.Children.Add(tree);
 
-        var layout = new Grid { ColumnDefinitions = "196,6,*" };
+        var layout = new Grid { ColumnDefinitions = "204,4,*" };
         layout.Children.Add(leftPane.Col(0));
         layout.Children.Add(new GridSplitter().Col(1));
         layout.Children.Add(right.Col(2));

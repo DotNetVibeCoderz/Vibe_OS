@@ -8,7 +8,7 @@
 using System.Text;
 using Buitenzorg.UI;
 
-namespace MWeb;
+namespace MBaca;
 
 /// <summary>Bar = a block's CSS background (drawn behind its content), Frame = its border.</summary>
 public enum ItemKind { Text, Rule, Image, Bar, PreBack, Frame }

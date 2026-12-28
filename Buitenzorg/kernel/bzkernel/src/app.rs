@@ -538,16 +538,13 @@ pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Resu
         if let Some(entry) = crate::bzpkg::entry_for(target).filter(|e| e.to_ascii_uppercase().ends_with(".DLL") || crate::clr::script_for(&alloc::format!("/{}", e)).is_some()) {
             return crate::clr::spawn_as(called.as_deref(), &alloc::format!("/disk/{}", entry), args, grant);
         }
-        // a package of pages: the browser shows its first one
+        // a package of pages: the native browser shows its first one
         if let Some(page) = crate::bzpkg::entry_for(target).filter(|e| is_page(e)) {
             let page = crate::clr::quote(&alloc::format!("/disk/{}", page));
-            if browser() == "peramban" {
-                let name = called.unwrap_or_else(|| target.to_lowercase());
-                // no tabs, no address bar; what the pages keep is the package's
-                let data = crate::clr::quote(&crate::perm::data_dir(pkg.as_ref().map(|(n, _)| n.as_str()).unwrap_or("")));
-                return spawn_image_granted(&name, &read_app("peramban")?, &alloc::format!("--app --data {} {}", data, page), grant);
-            }
-            return crate::clr::spawn_as(called.as_deref(), "/disk/MWEB.DLL", &page, grant);
+            let name = called.unwrap_or_else(|| target.to_lowercase());
+            // no tabs, no address bar; what the pages keep is the package's
+            let data = crate::clr::quote(&crate::perm::data_dir(pkg.as_ref().map(|(n, _)| n.as_str()).unwrap_or("")));
+            return spawn_image_granted(&name, &read_app("peramban")?, &alloc::format!("--app --data {} {}", data, page), grant);
         }
         if let Some(dll) = crate::clr::dll_for(target) {
             return crate::clr::spawn_as(called.as_deref(), &dll, args, grant);
@@ -630,9 +627,9 @@ fn builtin_app_file(name: &str) -> Option<&'static str> {
     }
 }
 
-/// The launch name of the browser on this disk.
+/// The launch name of the native browser on this disk.
 pub fn browser() -> &'static str {
-    if vfs::stat("/disk/PERAMBAN.ELF").is_ok() { "peramban" } else { "mweb" }
+    "peramban"
 }
 
 fn is_page(file: &str) -> bool {

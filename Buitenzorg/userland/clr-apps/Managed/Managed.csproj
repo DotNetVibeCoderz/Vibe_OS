@@ -40,7 +40,6 @@
     <ProjectReference Include="..\MBuah\MBuah.csproj" />
     <ProjectReference Include="..\MUlar\MUlar.csproj" />
     <ProjectReference Include="..\MMusik\MMusik.csproj" />
-    <ProjectReference Include="..\MWeb\MWeb.csproj" />
     <ProjectReference Include="..\MChip8\MChip8.csproj" />
     <ProjectReference Include="..\MNes\MNes.csproj" />
     <ProjectReference Include="..\MBaca\MBaca.csproj" />

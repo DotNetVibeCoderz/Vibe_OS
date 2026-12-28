@@ -179,36 +179,39 @@ public sealed class VideoView : Control
     public override void Render(DrawingContext dc)
     {
         var b = Bounds;
-        dc.FillRect(b, 0x080F0C);
+        // Double-bezel obsidian cinema stage
+        dc.FillRoundRect(b, 10, 0x060E0A);
         if (_w > 0 && _w <= b.Width && _h <= b.Height)
             dc.Blit(b.X + (b.Width - _w) / 2, b.Y + (b.Height - _h) / 2, _w, _h, _px);
-        if (Message.Length > 0) dc.Text(b.X + 14, b.Y + 14, Message, 0xE0E0E0);
+        dc.StrokeRoundRect(b, 10, Theme.StrokeSoft);
+        if (Message.Length > 0) dc.Text(b.X + 16, b.Y + 16, Message, Theme.TextMuted);
 
         if (ShowInfo && InfoOverlay.Length > 0)
         {
-            int iw = Math.Min(b.Width - 24, Fonts.Measure(InfoOverlay, 0) + 20);
-            dc.BlendRoundRect(new Rect(b.X + 12, b.Y + 12, iw, 28), 6, 0x07110D, 210);
-            dc.Text(b.X + 22, b.Y + 19, InfoOverlay, 0x9BD8BC);
+            int iw = Math.Min(b.Width - 28, Fonts.Measure(InfoOverlay, 0) + 20);
+            dc.BlendRoundRect(new Rect(b.X + 14, b.Y + 14, iw, 28), 7, 0x07110D, 215);
+            dc.StrokeRoundRect(new Rect(b.X + 14, b.Y + 14, iw, 28), 7, Theme.StrokeSoft);
+            dc.Text(b.X + 24, b.Y + 20, InfoOverlay, Theme.AccentHi);
         }
         if (OsdText.Length > 0 && Environment.TickCount64 < OsdUntil)
         {
             int ow = Math.Min(b.Width - 32, Fonts.Measure(OsdText, 1) + 24);
             int ox = b.Right - ow - 14, oy = b.Y + 14;
-            dc.BlendRoundRect(new Rect(ox, oy, ow, 30), 8, 0x07110D, 215);
-            dc.StrokeRoundRect(new Rect(ox, oy, ow, 30), 8, 0xF2C25B);
+            dc.BlendRoundRect(new Rect(ox, oy, ow, 30), 8, 0x07110D, 220);
+            dc.StrokeRoundRect(new Rect(ox, oy, ow, 30), 8, Theme.Sun);
             dc.Text(ox + 12, oy + 7, OsdText, 0xF3EBD6, 1);
         }
         if (SubtitlesEnabled && Caption != null)
         {
             int lh = Fonts.LineHeight(1) + 2;
             int n = Caption.Lines.Count;
-            int y = b.Bottom - 14 - n * lh;
+            int y = b.Bottom - 16 - n * lh;
             for (int i = 0; i < n; i++)
             {
                 string t = Caption.Lines[i];
-                int w = Math.Min(b.Width - 16, Fonts.Measure(t, 1));
+                int w = Math.Min(b.Width - 20, Fonts.Measure(t, 1));
                 int x = b.X + (b.Width - w) / 2;
-                dc.BlendRoundRect(new Rect(x - 10, y + i * lh - 2, w + 20, lh + 2), 5, 0x09120E, 215);
+                dc.BlendRoundRect(new Rect(x - 10, y + i * lh - 2, w + 20, lh + 2), 6, 0x09120E, 220);
                 dc.Text(x, y + i * lh, t, 0xFFF6D8, 1);
             }
         }
@@ -224,13 +227,14 @@ public sealed class VideoApp
     public Avi? Clip { get; private set; }
     public Subtitles? Subs { get; private set; }
     readonly ProgressBar _bar = new() { Maximum = 1000, Height = 10 };
+    readonly TextBlock _meta = new("Siap memutar video");
     readonly TextBlock _time = new("0:00 / 0:00");
     readonly TextBlock _playText = new("▶ Putar");
     readonly DispatcherTimer _timer = new(40);
     readonly ListBox _list;
-    readonly DockPanel _playlistPane;
+    readonly Border _playlistPane;
     readonly Button _speedBtn, _aspectBtn, _subBtn, _muteBtn, _loopBtn;
-    readonly Slider _volume = new() { Minimum = 0, Maximum = 100, Value = 100, Width = 96 };
+    readonly Slider _volume = new() { Minimum = 0, Maximum = 100, Value = 100, Width = 72 };
 
     static readonly double[] Speeds = { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 };
     int _speedIdx = 2;
@@ -250,43 +254,86 @@ public sealed class VideoApp
 
     public VideoApp(bool headless)
     {
-        W = new Window("Video", 920, 600, headless);
+        W = new Window("Video", 960, 600, headless);
         Scan();
-        _list = new ListBox { ItemsSource = Names, Width = 186 };
+        _list = new ListBox { ItemsSource = Names, BorderThickness = 0, Background = Color.Transparent };
         _list.SelectionChanged += l => { if (l.SelectedIndex >= 0 && l.SelectedIndex != CurrentIndex) Open(l.SelectedIndex); };
         View.Tapped += Toggle;
 
-        var play = new Button(_playText, _ => Toggle()) { MinWidth = 84 }.WithClass("accent");
+        var play = new Button(_playText, _ => Toggle()) { MinWidth = 78, Padding = new Thickness(10, 5) }.WithClass("accent");
         var prevBtn = new Button("|◀", _ => StepTrack(-1)) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Video sebelumnya");
-        var back5 = new Button("-5d", _ => SeekRelative(-5)) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Mundur 5 detik");
+        var back5 = new Button("-5d", _ => SeekRelative(-5)) { Padding = new Thickness(6, 5) }.WithClass("subtle").WithTip("Mundur 5 detik");
         var stopBtn = new Button("■", _ => { Seek(0); Stop(); Refresh(); }) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Henti");
-        var fwd5 = new Button("+5d", _ => SeekRelative(5)) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Maju 5 detik");
+        var fwd5 = new Button("+5d", _ => SeekRelative(5)) { Padding = new Thickness(6, 5) }.WithClass("subtle").WithTip("Maju 5 detik");
         var nextBtn = new Button("▶|", _ => StepTrack(1)) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Video berikutnya");
-        var frameBtn = new Button(">|", _ => StepFrame()) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Bingkai berikutnya (.)");
+        var frameBtn = new Button(">|", _ => StepFrame()) { Padding = new Thickness(6, 5) }.WithClass("subtle").WithTip("Bingkai berikutnya (.)");
 
-        _speedBtn = new Button("1.0x", _ => CycleSpeed(1)) { Name = "speedBtn", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Kecepatan putar ([ / ])");
-        _aspectBtn = new Button("Pas", _ => CycleAspect()) { Name = "aspectBtn", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Rasio aspek (A)");
-        _subBtn = new Button("CC", _ => ToggleSubtitles()) { Name = "subBtn", Padding = new Thickness(7, 5) }.WithClass("accent").WithTip("Takarir (V)");
-        _loopBtn = new Button("Ulang", _ => ToggleLoop()) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Ulangi video");
-        _muteBtn = new Button("🔊", _ => ToggleMute()) { Name = "muteBtn", Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Bisukan (M)");
+        _speedBtn = new Button("1.0x", _ => CycleSpeed(1)) { Name = "speedBtn", Padding = new Thickness(6, 5) }.WithClass("subtle").WithTip("Kecepatan putar ([ / ])");
+        _aspectBtn = new Button("Pas", _ => CycleAspect()) { Name = "aspectBtn", Padding = new Thickness(6, 5) }.WithClass("subtle").WithTip("Rasio aspek (A)");
+        _subBtn = new Button("CC", _ => ToggleSubtitles()) { Name = "subBtn", Padding = new Thickness(6, 5) }.WithClass("accent").WithTip("Takarir (V)");
+        _loopBtn = new Button("Ulang", _ => ToggleLoop()) { Padding = new Thickness(6, 5) }.WithClass("subtle").WithTip("Ulangi video");
+        _muteBtn = new Button("🔊", _ => ToggleMute()) { Name = "muteBtn", Padding = new Thickness(6, 5) }.WithClass("subtle").WithTip("Bisukan (M)");
         var listToggle = new Button("Daftar", _ => TogglePlaylist()) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Panel daftar putar (L)");
         var fsBtn = new Button("Penuh", _ => ToggleFullscreen()) { Padding = new Thickness(7, 5) }.WithClass("subtle").WithTip("Layar penuh (F / F11)");
 
         _volume.ValueChanged += s => { if (!Muted) Audio.AppVolume(0, (int)s.Value); ShowOsd($"Volume {(int)s.Value}%"); };
         _bar.PointerPressed += (_, e) => { var b = _bar.Bounds; if (b.Width > 0 && Clip != null) Seek(Clip.Seconds * (e.X - b.X) / b.Width); };
 
-        var transport = new WrapPanel { ItemSpacing = 5, LineSpacing = 5, Margin = new Thickness(0, 6, 0, 0) };
-        foreach (var ctrl in new Control[] { prevBtn, back5, play, stopBtn, fwd5, nextBtn, frameBtn, _speedBtn, _aspectBtn, _subBtn, _loopBtn, _muteBtn, _volume, listToggle, fsBtn })
-            transport.Children.Add(ctrl);
+        // Top row of console: video title + codec badge on left, glowing mint clock pill on right
+        _time.Foreground = 0x5EE0A0; _time.FontWeight = FontWeight.Bold;
+        var timePill = new Border
+        {
+            Background = 0x06100B,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 6,
+            Padding = new Thickness(9, 3),
+            Child = _time,
+        };
+        _meta.TextTrimming = TextTrimming.CharacterEllipsis;
+        _meta.VerticalAlignment = VerticalAlignment.Center;
+        var metaRow = new DockPanel();
+        metaRow.Children.Add(timePill.DockTo(Dock.Right));
+        metaRow.Children.Add(_meta.WithClass("muted"));
 
-        var bottomDeck = new StackPanel { Spacing = 4, Margin = new Thickness(0, 8, 0, 0) };
-        bottomDeck.Children.Add(_bar);
-        bottomDeck.Children.Add(_time.WithClass("muted"));
-        bottomDeck.Children.Add(transport);
+        // Single unbroken horizontal transport + cinema tools row (zero wrapping!)
+        var leftCtrls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var ctrl in new Control[] { prevBtn, back5, play, stopBtn, fwd5, nextBtn, frameBtn })
+            leftCtrls.Children.Add(ctrl);
 
-        _playlistPane = new DockPanel { Width = 194, Margin = new Thickness(0, 0, 10, 0) };
-        _playlistPane.Children.Add(new TextBlock("DAFTAR PUTAR").WithClass("eyebrow").DockTo(Dock.Top));
-        _playlistPane.Children.Add(_list);
+        var rightCtrls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var ctrl in new Control[] { _speedBtn, _aspectBtn, _subBtn, _loopBtn, _muteBtn, _volume, listToggle, fsBtn })
+            rightCtrls.Children.Add(ctrl);
+
+        var ctrlRow = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
+        ctrlRow.Children.Add(leftCtrls.DockTo(Dock.Left));
+        ctrlRow.Children.Add(rightCtrls.DockTo(Dock.Right));
+
+        var deckStack = new StackPanel { Spacing = 8 };
+        deckStack.Children.Add(metaRow);
+        deckStack.Children.Add(_bar);
+        deckStack.Children.Add(ctrlRow);
+        var bottomDeck = new Border { Child = deckStack, Padding = new Thickness(12, 10), Margin = new Thickness(0, 10, 0, 0) }.WithClass("card");
+
+        // Left collapsible playlist card with count pill
+        var plHead = new DockPanel { Margin = new Thickness(2, 0, 2, 8) };
+        var countPill = new Border
+        {
+            Background = Theme.SurfaceLo,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 7,
+            Padding = new Thickness(7, 2),
+            Child = new TextBlock(Paths.Count + " video").WithClass("faint"),
+        };
+        plHead.Children.Add(countPill.DockTo(Dock.Right));
+        plHead.Children.Add(new TextBlock("DAFTAR PUTAR") { VerticalAlignment = VerticalAlignment.Center }.WithClass("eyebrow"));
+
+        var plInner = new DockPanel();
+        plInner.Children.Add(plHead.DockTo(Dock.Top));
+        plInner.Children.Add(new Border { Height = 1, Background = Theme.StrokeSoft, Margin = new Thickness(0, 0, 0, 6) }.DockTo(Dock.Top));
+        plInner.Children.Add(_list);
+        _playlistPane = new Border { Width = 200, Padding = new Thickness(10), Margin = new Thickness(0, 0, 10, 0), Child = plInner }.WithClass("card");
 
         var main = new DockPanel();
         main.Children.Add(bottomDeck.DockTo(Dock.Bottom));
@@ -565,9 +612,10 @@ public sealed class VideoApp
     {
         if (Clip == null) return;
         double pos = Position;
-        _time.Text = Clock(pos) + " / " + Clock(Clip.Seconds) + "   " + (Clip.Title.Length > 0 ? Clip.Title + "  ·  " : "")
-            + Clip.Width + "×" + Clip.Height + ", " + (int)Math.Round(Clip.Fps) + " fps"
-            + (Clip.HasSound ? ", " + Clip.AudioRate / 1000 + " kHz" : ", tanpa suara")
+        _time.Text = Clock(pos) + " / " + Clock(Clip.Seconds);
+        _meta.Text = (Clip.Title.Length > 0 ? Clip.Title + "  ·  " : "")
+            + Clip.Width + "×" + Clip.Height + " · " + (int)Math.Round(Clip.Fps) + " fps"
+            + (Clip.HasSound ? " · " + Clip.AudioRate / 1000 + " kHz" : " · tanpa suara")
             + (Clip.Codecs.Length > 0 ? "  (" + Clip.Codecs + ")" : "");
         _bar.Value = Clip.Seconds > 0 ? pos * 1000 / Clip.Seconds : 0;
         var cap = Subs?.At(pos);

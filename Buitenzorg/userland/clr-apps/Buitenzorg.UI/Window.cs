@@ -250,10 +250,16 @@ public sealed partial class Window : Control
         LastFrameOps = dc.Ops;
     }
 
-    static void RenderFocusRing(DrawingContext dc, Control c)
+    void RenderFocusRing(DrawingContext dc, Control c)
     {
         var r = c.Bounds.Inflate(2);
-        dc.StrokeRoundRect(r, c.CornerRadius + 2, Theme.FocusRing, 2);
+        // Keep all four sides inside the client clip so the amber focus border is never cut off at a window edge.
+        int x0 = Math.Max(1, r.X);
+        int y0 = Math.Max(1, r.Y);
+        int x1 = Math.Min(ClientWidth - 1, r.Right);
+        int y1 = Math.Min(ClientHeight - 1, r.Bottom);
+        if (x1 - x0 < 6 || y1 - y0 < 6) return;
+        dc.StrokeRoundRect(new Rect(x0, y0, x1 - x0, y1 - y0), c.CornerRadius + 2, Theme.FocusRing, 2);
     }
 
     public override void Render(DrawingContext dc) { }
