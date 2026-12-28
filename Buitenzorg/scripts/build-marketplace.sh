@@ -44,4 +44,11 @@ for dir in "$market"/src/*/; do
 done
 # a language model is a line in the index; its file stays where its makers keep it
 for model in "$market"/*.model; do cp "$market/src/model/icon.png" "$market/ICONS/$(basename "$model" .model).png"; done
-bz repo index "$market" --sign
+
+# Include third-party & community packages from sibling Buitenzorg-Apps/packages/ using absolute GitHub raw URLs
+extra_args=()
+apps_pkg="$root/../Buitenzorg-Apps/packages"
+if [ -d "$apps_pkg" ]; then
+    extra_args=(--extra "$apps_pkg" "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages")
+fi
+bz repo index "$market" --sign "${extra_args[@]}"

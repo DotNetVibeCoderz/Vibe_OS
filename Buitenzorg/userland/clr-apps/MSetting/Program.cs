@@ -126,6 +126,13 @@ public static class SettingsApp
         public Slider PadSpeed = null!;
         public Button InputReset = null!;
         public TextBlock MouseSpeedText = null!, PadSpeedText = null!, PadInfo = null!, InputStatus = null!;
+        // Printer
+        public ListBox Printers = null!;
+        public ComboBox PrintMode = null!;
+        public Button PrintTest = null!, PrinterRefresh = null!, PrinterReset = null!, PrintFileBtn = null!;
+        public TextBox PrintFilePath = null!;
+        public TextBlock PrinterDetail = null!, PrinterStatus = null!;
+        public Action ReloadPrinters = null!;
         public ToggleSwitch ShellAuto = null!;
         public ListBox Shells = null!;
         public Button Back = null!;
@@ -905,6 +912,133 @@ public static class SettingsApp
             new ScrollViewer { Content = content, Height = 350 });
     }
 
+    /// <summary>Printer: USB printers (Canon PIXMA E410, PCL3, Raw), live port status,
+    /// color/mono mode, test page, soft reset, and quick file print.</summary>
+    static StackPanel PrinterPage(Parts parts)
+    {
+        var items = new ObservableCollection<Buitenzorg.App.PrinterInfo>();
+        parts.Printers = new ListBox { ItemsSource = items, Height = 108 };
+        parts.Printers.ItemTemplate = o =>
+        {
+            var p = (Buitenzorg.App.PrinterInfo)o;
+            var row = new DockPanel();
+            row.Children.Add(new TextBlock(p.StatusText) { VerticalAlignment = VerticalAlignment.Center }.WithClass("faint").DockTo(Dock.Right));
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock(p.Name).WithClass("strong"));
+            text.Children.Add(new TextBlock(p.UsbId + "  ·  " + p.Driver).WithClass("faint"));
+            row.Children.Add(text);
+            return row;
+        };
+        parts.PrinterDetail = new TextBlock("") { TextWrapping = TextWrapping.Wrap }.WithClass("faint");
+        parts.PrinterStatus = new TextBlock("Hubungkan printer via kabel USB (mis. Canon PIXMA E410) lalu klik Segarkan.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint");
+
+        parts.PrintMode = new ComboBox(new List<object> { "Warna (CMYK 300 DPI)", "Hitam-putih (Mono K)" }, 0) { Width = 210 };
+        Buitenzorg.App.PrinterInfo? Selected() => parts.Printers.SelectedItem as Buitenzorg.App.PrinterInfo;
+        bool IsMono() => parts.PrintMode.SelectedIndex == 1;
+
+        void UpdateDetail()
+        {
+            var p = Selected();
+            bool has = p != null;
+            parts.PrintTest.IsEnabled = has;
+            parts.PrinterReset.IsEnabled = has;
+            parts.PrintFileBtn.IsEnabled = has;
+            if (p == null)
+            {
+                parts.PrinterDetail.Text = "Tidak ada printer USB terhubung. Colokkan kabel USB printer, nyalakan printer, lalu klik Segarkan.";
+            }
+            else
+            {
+                string id = p.DeviceId.Length > 0 ? p.DeviceId : "(tidak dilaporkan)";
+                parts.PrinterDetail.Text = "Status: " + p.StatusText + "  ·  Driver: " + p.Driver + "\nIEEE 1284: " + id;
+            }
+        }
+
+        parts.PrintTest = new Button("Cetak halaman uji", _ =>
+        {
+            if (Selected() is not Buitenzorg.App.PrinterInfo p) return;
+            parts.PrinterStatus.Text = "Mengirim halaman uji 300 DPI ke " + p.Name + " ...";
+            var res = Buitenzorg.App.Printers.PrintTest(p.Index, IsMono());
+            parts.PrinterStatus.Text = res.Message;
+        }) { Tag = "Cetak uji" }.WithClass("accent");
+
+        parts.PrinterRefresh = new Button("Segarkan", _ =>
+        {
+            parts.ReloadPrinters();
+            parts.PrinterStatus.Text = items.Count > 0
+                ? items.Count + " printer USB terdeteksi."
+                : "Belum ada printer USB terdeteksi. Pastikan printer menyala dan kabel USB terpasang.";
+        }) { Tag = "Segarkan printer" }.WithClass("subtle");
+
+        parts.PrinterReset = new Button("Reset printer", _ =>
+        {
+            if (Selected() is not Buitenzorg.App.PrinterInfo p) return;
+            var res = Buitenzorg.App.Printers.Reset(p.Index);
+            parts.PrinterStatus.Text = res.Message;
+            parts.ReloadPrinters();
+        }) { Tag = "Reset printer" }.WithClass("subtle");
+
+        parts.PrintFilePath = new TextBox { Watermark = "/disk/CATATAN.TXT atau /disk/FOTO.PNG", Width = 280 };
+        parts.PrintFileBtn = new Button("Cetak berkas", _ =>
+        {
+            if (Selected() is not Buitenzorg.App.PrinterInfo p) return;
+            var res = Buitenzorg.App.Printers.PrintFile(parts.PrintFilePath.Text, p.Index, IsMono());
+            parts.PrinterStatus.Text = res.Message;
+        }) { Tag = "Cetak berkas" };
+
+        parts.Printers.SelectionChanged += _ => UpdateDetail();
+        parts.ReloadPrinters = () =>
+        {
+            int prev = Selected()?.Index ?? 0;
+            var list = Buitenzorg.App.Printers.List();
+            items.ResetWith(list);
+            int sel = -1;
+            for (int i = 0; i < items.Count; i++) if (items[i].Index == prev) sel = i;
+            if (sel < 0 && items.Count > 0) sel = 0;
+            parts.Printers.SelectedIndex = sel;
+            UpdateDetail();
+        };
+
+        // Card 1: Connected USB printers
+        var devBody = new StackPanel { Spacing = 8 };
+        devBody.Children.Add(new TextBlock("Printer USB Terhubung").WithClass("strong"));
+        devBody.Children.Add(parts.Printers);
+        devBody.Children.Add(parts.PrinterDetail);
+        var devCard = new Border { Padding = new Thickness(12), Child = devBody }.WithClass("card");
+
+        // Card 2: Mode & actions
+        var modeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        modeRow.Children.Add(new TextBlock("Mode cetak") { VerticalAlignment = VerticalAlignment.Center });
+        modeRow.Children.Add(parts.PrintMode);
+        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        btnRow.Children.Add(parts.PrintTest);
+        btnRow.Children.Add(parts.PrinterRefresh);
+        btnRow.Children.Add(parts.PrinterReset);
+        var actBody = new StackPanel { Spacing = 8 };
+        actBody.Children.Add(new TextBlock("Aksi & Uji Cetak (Kertas A4)").WithClass("strong"));
+        actBody.Children.Add(modeRow);
+        actBody.Children.Add(btnRow);
+        var actCard = new Border { Padding = new Thickness(12), Child = actBody }.WithClass("card");
+
+        // Card 3: Quick file print
+        var fileRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        fileRow.Children.Add(parts.PrintFilePath);
+        fileRow.Children.Add(parts.PrintFileBtn);
+        var fileBody = new StackPanel { Spacing = 6 };
+        fileBody.Children.Add(new TextBlock("Cetak Berkas (.txt, .md, .png, .bmp)").WithClass("strong"));
+        fileBody.Children.Add(fileRow);
+        var fileCard = new Border { Padding = new Thickness(12), Child = fileBody }.WithClass("card");
+
+        parts.ReloadPrinters();
+        var content = new StackPanel { Spacing = 10 };
+        content.Children.Add(devCard);
+        content.Children.Add(actCard);
+        content.Children.Add(fileCard);
+        content.Children.Add(parts.PrinterStatus);
+        return Page("Printer", "Dukungan printer USB langsung (Canon PIXMA E410, PCL3, dan teks mentah). Hot-plug otomatis.",
+            new ScrollViewer { Content = content, Height = 350 });
+    }
+
     /// <summary>Shows what the kernel decided (a choice may be refused, e.g. a locked Kios).</summary>
     static void Sync(Parts parts)
     {
@@ -1139,6 +1273,7 @@ public static class SettingsApp
         parts.Network = new MJaring.NetworkPanel(headless);
         var device = DevicePage(parts);
         var inputPage = MouseTouchpadPage(parts);
+        var printerPage = PrinterPage(parts);
         var network = Page("Jaringan", "Status kabel dan Wi-Fi, cari dan sambungkan jaringan nirkabel.", new ScrollViewer { Content = parts.Network.Root, Height = 330 });
         var pages = new List<(string, IconKind, Control)>
         {
@@ -1154,6 +1289,7 @@ public static class SettingsApp
             ("AI", IconKind.Cpu, aiPage),
             ("Layanan", IconKind.Gear, servicesPage),
             ("Mouse/Touchpad", IconKind.Info, inputPage),
+            ("Printer", IconKind.File, printerPage),
         };
         var host = new Border { Padding = new Thickness(16, 0, 0, 0) };
         var nav = new ListBox { BorderThickness = 0, Background = Color.Transparent, CornerRadius = 0, Padding = new Thickness(6), Width = 168 };
@@ -1203,6 +1339,7 @@ public static class SettingsApp
             if (pages[l.SelectedIndex].Item1 == "Aplikasi") parts.ReloadApps();
             if (pages[l.SelectedIndex].Item1 == "AI") parts.ReloadAi();
             if (pages[l.SelectedIndex].Item1 == "Layanan") parts.ReloadServices();
+            if (pages[l.SelectedIndex].Item1 == "Printer") parts.ReloadPrinters();
             if (compact && !showingPage) { showingPage = true; Arrange(); }
         };
         nav.SelectedIndex = 0;
@@ -1369,6 +1506,18 @@ public static class SettingsApp
         p.Nav.SelectedIndex = 11;
         w.RenderFrame();
         c.That(w.LastFrameOps > 25, "Mouse & Touchpad page drew " + w.LastFrameOps + " ops");
+        p.Nav.SelectedIndex = 12;
+        w.UpdateLayout();
+        w.RenderFrame();
+        c.That(w.LastFrameOps > 20, "Printer page drew " + w.LastFrameOps + " ops");
+        if (!Buitenzorg.App.Shell.IsAvailable)
+        {
+            c.That(p.Printers.ItemCount == 1 && p.PrintTest.IsEnabled, "Printer page lists simulated Canon PIXMA E410");
+            p.PrintTest.BringIntoView();
+            w.UpdateLayout();
+            p.PrintTest.PerformClick();
+            c.That(p.PrinterStatus.Text.Contains("Canon PIXMA E410"), "Printer test button sends test page: " + p.PrinterStatus.Text);
+        }
         p.Nav.SelectedIndex = 7;
         w.RenderFrame();
         c.That(w.LastFrameOps > 20, "Perangkat page drew " + w.LastFrameOps + " ops");

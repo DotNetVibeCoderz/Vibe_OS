@@ -63,6 +63,15 @@ drawn by the CPU. Step 20 below looks for the reason.
 | 19 | Drag the edge of the Terminal window, also while a program runs; install **Etalase Spectre** from Pasar and run it; `terminal tema Dracula` | The text is laid out again and fills the window; tables, charts, menus and emoji are drawn whole (**photo**) |
 | 20 | `run mtaman --ukur`, wait for it to finish | Below the table there are now lines `ukur GPU: ...`: how often the GPU drew and, if there are any, the calls that were refused and why (**photo** of the last lines) |
 
+### New on 2026-12-28: USB Printer (Canon PIXMA E410) & Upgraded Pasar
+
+| # | Do | Expect |
+|---|---|---|
+| 21 | Plug a **Canon PIXMA E410** (or any USB Printer Class printer) into a USB port, then run `lsusb` and `printer` | A desktop notification "Printer USB terhubung" appears; `printer` lists `Canon PIXMA E410 (04A9:181E)`, driver `Canon PIXMA (IVEC/BJRaster3)`, IEEE 1284 Device ID, and status `Siap mencetak` (**photo**) |
+| 22 | Load A4 plain paper, open **Pengaturan > Printer** (or run `print test` / `print test --mono`), and click **Cetak halaman uji** | The printer feeds A4 paper and prints the 300 DPI Buitenzorg OS test page with text, alignment crosshairs, CMYK/RGB swatches, and grayscale ramp (**photo** of printed sheet) |
+| 23 | Run `print /disk/README.TXT` or print a `.png`/`.bmp` via Pengaturan > Printer > **Cetak berkas** | Clean 300 DPI A4 printout; unplugging the USB cable shows "Printer USB dilepas" without hanging the desktop |
+| 24 | Connect to Wi-Fi, open **Pasar**, and verify catalog + **Segarkan** + **Gudang** | Pasar auto-connects to the official repository in the background and lists all 48 packages (official + `Buitenzorg-Apps`); adding/removing an extra repo works in **Gudang** (**photo**) |
+
 If you have them: a USB gamepad in one of the Managed Apps games; a USB headset
 (step 11 with the output **Audio USB**); an NTFS, HFS+ or APFS disk on USB, then
 `mount` and `ls /usb0`. APFS and HFS+ are read only. NTFS on USB can be written,

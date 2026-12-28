@@ -41,6 +41,7 @@ const TRB_ADDRESS_DEVICE: u32 = 11;
 const TRB_CONFIGURE_EP: u32 = 12;
 const TRB_EVALUATE_CTX: u32 = 13;
 const TRB_RESET_EP: u32 = 14;
+const TRB_STOP_EP: u32 = 15;
 const TRB_SET_DEQUEUE: u32 = 16;
 const EV_TRANSFER: u32 = 32;
 const EV_COMMAND: u32 = 33;
@@ -60,6 +61,10 @@ const MSD_PAGES: usize = 16;
 const MSD_MAX_SECTORS: usize = MSD_PAGES * 4096 / 512;
 /// A stick may take seconds for a write (wear levelling) or its first read.
 const MSD_TIMEOUT_MS: u64 = 15_000;
+/// A USB printer chunk moves up to 32 KiB per transfer; real inkjets pause
+/// while feeding paper or sweeping the printhead, so allow 30 seconds.
+const PRN_PAGES: usize = 8;
+const PRN_TIMEOUT_MS: u64 = 30_000;
 
 // PORTSC
 const PORT_CCS: u32 = 1 << 0;
@@ -332,6 +337,43 @@ struct BulkEndpoints {
     out_ep: (u8, u32, u32),
 }
 
+/// A USB Printer Class interface (0x07/0x01, unidirectional or bidirectional):
+/// bulk OUT (required), optional bulk IN, and DMA transfer pages.
+struct Prn {
+    iface: u8,
+    alt: u8,
+    protocol: u8,
+    vid: u16,
+    pid: u16,
+    device_id: alloc::string::String,
+    label: alloc::string::String,
+    out_dci: u32,
+    out_addr: u8,
+    out_mps: u32,
+    out_ring: Ring,
+    in_ep: Option<(u32, u8, u32, Ring)>,
+    pages: Vec<Page>,
+}
+
+/// Metadata reported by xHCI for each attached USB printer.
+#[derive(Clone)]
+pub struct PrinterFound {
+    pub device: usize,
+    pub vid: u16,
+    pub pid: u16,
+    pub protocol: u8,
+    pub label: alloc::string::String,
+    pub device_id: alloc::string::String,
+}
+
+struct PrinterCandidate {
+    iface: u8,
+    alt: u8,
+    protocol: u8,
+    out_ep: Option<(u8, u32, u32)>,
+    in_ep: Option<(u8, u32, u32)>,
+}
+
 struct Device {
     slot: u32,
     speed: u32,
@@ -346,6 +388,7 @@ struct Device {
     ep0: Ring,
     intr: Option<Interrupt>,
     msd: Option<Msd>,
+    prn: Option<Prn>,
     audio: Option<AudioOut>,
     /// Port path ("3", "1.2") and what it is ("046d:c52b keyboard"), for logs.
     label: alloc::string::String,
@@ -406,6 +449,8 @@ pub struct Xhci {
     pub mice: usize,
     pub hubs: usize,
     pub disks: usize,
+    /// USB printers attached to this controller.
+    pub printers: usize,
     /// USB audio outputs.
     pub speakers: usize,
     /// Hot-plug work found while handling events, done by `service`: root
@@ -415,6 +460,9 @@ pub struct Xhci {
     /// Disks that appeared / disappeared since `take_disk_changes`.
     new_disks: Vec<(usize, u64, alloc::string::String)>,
     gone_disks: Vec<usize>,
+    /// Printers that appeared / disappeared since `take_printer_changes`.
+    new_printers: Vec<PrinterFound>,
+    gone_printers: Vec<usize>,
     /// Devices attached / detached after boot (`lsusb`, smoke test).
     pub attached: usize,
     pub detached: usize,
@@ -527,11 +575,14 @@ impl Xhci {
             mice: 0,
             hubs: 0,
             disks: 0,
+            printers: 0,
             speakers: 0,
             root_changes: Vec::new(),
             hub_changes: Vec::new(),
             new_disks: Vec::new(),
             gone_disks: Vec::new(),
+            new_printers: Vec::new(),
+            gone_printers: Vec::new(),
             attached: 0,
             detached: 0,
         })
@@ -671,6 +722,7 @@ impl Xhci {
         self.root_changes.clear();
         self.hub_changes.clear();
         self.new_disks.clear();
+        self.new_printers.clear();
     }
 
     fn portsc(&self, port: u32) -> u64 {
@@ -745,6 +797,7 @@ impl Xhci {
             ep0,
             intr: None,
             msd: None,
+            prn: None,
             audio: None,
             label: alloc::string::String::from(label),
             what: alloc::string::String::from("device"),
@@ -773,7 +826,7 @@ impl Xhci {
 
         // Configuration descriptor (+ interfaces + endpoints).
         self.control(di, 0x80, 6, 0x0200, 0, 9)?;
-        let total = (u16::from_le_bytes([self.buf.byte(2), self.buf.byte(3)]) as usize).clamp(9, 1024);
+        let total = (u16::from_le_bytes([self.buf.byte(2), self.buf.byte(3)]) as usize).clamp(9, 2048);
         self.control(di, 0x80, 6, 0x0200, 0, total as u16)?;
         let cfg = self.bytes(total);
         self.control(di, 0x00, 9, cfg[5] as u16, 0, 0)?; // SET_CONFIGURATION
@@ -796,14 +849,17 @@ impl Xhci {
             return self.setup_hub(di, label, protocol, status_ep);
         }
         // the first HID boot-protocol interface with an interrupt-IN endpoint,
-        // or a mass-storage one (SCSI over Bulk-Only Transport) with two bulk ones
+        // or a mass-storage one (SCSI over Bulk-Only Transport) with two bulk ones,
+        // or a USB Printer Class (0x07/0x01) interface (including composite MFPs)
         let mut i = 0;
         let mut iface: Option<(u8, u8)> = None;
         // a HID interface without the boot protocol (gamepads): (number, report
         // descriptor length, XInput)
         let mut pad_iface: Option<(u8, u16, bool)> = None;
         let mut storage: Option<u8> = None;
-        let (mut bulk_in, mut bulk_out) = (None, None);
+        let mut storage_found: Option<(u8, Option<(u8, u32, u32)>, Option<(u8, u32, u32)>)> = None;
+        let mut cur_prn: Option<usize> = None;
+        let mut prn_list: Vec<PrinterCandidate> = Vec::new();
         // USB Audio Class 1 streaming: (interface, alternate setting) of the
         // current interface descriptor, whether its format is 2 ch / 16 bit /
         // 48 kHz, and the first such setting with an isochronous OUT endpoint
@@ -825,6 +881,23 @@ impl Xhci {
                         None
                     };
                     storage = (cfg[i + 5] == 8 && cfg[i + 6] == 6 && cfg[i + 7] == 0x50).then_some(cfg[i + 2]);
+                    if let Some(sn) = storage {
+                        if storage_found.is_none() {
+                            storage_found = Some((sn, None, None));
+                        }
+                    }
+                    if cfg[i + 5] == 7 && cfg[i + 6] == 1 && (1..=3).contains(&cfg[i + 7]) {
+                        prn_list.push(PrinterCandidate {
+                            iface: cfg[i + 2],
+                            alt: cfg[i + 3],
+                            protocol: cfg[i + 7],
+                            out_ep: None,
+                            in_ep: None,
+                        });
+                        cur_prn = Some(prn_list.len() - 1);
+                    } else {
+                        cur_prn = None;
+                    }
                     pad_iface = if iface.is_none() && cfg[i + 5] == 3 {
                         Some((cfg[i + 2], 0, false))
                     } else if cfg[i + 5] == 0xFF && cfg[i + 6] == 0x5D && cfg[i + 7] == 1 {
@@ -865,16 +938,31 @@ impl Xhci {
                             audio_out = Some((num, alt, cfg[i + 2], mps, cfg[i + 6]));
                         }
                     }
-                    if storage.is_some() && cfg[i + 3] & 3 == 2 {
-                        let mps = u16::from_le_bytes([cfg[i + 4], cfg[i + 5]]) as u32 & 0x7FF;
-                        // SuperSpeed: bMaxBurst in the companion descriptor that follows
-                        let next = i + len;
-                        let burst = if next + 3 <= cfg.len() && cfg[next + 1] == 0x30 { cfg[next + 2] as u32 } else { 0 };
-                        let ep = Some((cfg[i + 2], mps, burst));
-                        if cfg[i + 2] & 0x80 != 0 {
-                            bulk_in = bulk_in.or(ep);
-                        } else {
-                            bulk_out = bulk_out.or(ep);
+                    if let Some(pi) = cur_prn {
+                        if cfg[i + 3] & 3 == 2 {
+                            let mps = u16::from_le_bytes([cfg[i + 4], cfg[i + 5]]) as u32 & 0x7FF;
+                            let next = i + len;
+                            let burst = if next + 3 <= cfg.len() && cfg[next + 1] == 0x30 { cfg[next + 2] as u32 } else { 0 };
+                            let ep = Some((cfg[i + 2], mps, burst));
+                            if cfg[i + 2] & 0x80 != 0 {
+                                prn_list[pi].in_ep = prn_list[pi].in_ep.or(ep);
+                            } else {
+                                prn_list[pi].out_ep = prn_list[pi].out_ep.or(ep);
+                            }
+                        }
+                    }
+                    if let (Some(sn), Some(sf)) = (storage, storage_found.as_mut()) {
+                        if sf.0 == sn && cfg[i + 3] & 3 == 2 {
+                            let mps = u16::from_le_bytes([cfg[i + 4], cfg[i + 5]]) as u32 & 0x7FF;
+                            // SuperSpeed: bMaxBurst in the companion descriptor that follows
+                            let next = i + len;
+                            let burst = if next + 3 <= cfg.len() && cfg[next + 1] == 0x30 { cfg[next + 2] as u32 } else { 0 };
+                            let ep = Some((cfg[i + 2], mps, burst));
+                            if cfg[i + 2] & 0x80 != 0 {
+                                sf.1 = sf.1.or(ep);
+                            } else {
+                                sf.2 = sf.2.or(ep);
+                            }
                         }
                     }
                     if let Some((num, proto)) = iface {
@@ -933,13 +1021,322 @@ impl Xhci {
             self.devices[di].what = alloc::format!("{:04x}:{:04x} audio", vid, pid);
             return self.setup_audio(di, num, alt, ep, mps, b_interval);
         }
-        if let (Some(iface), Some(in_ep), Some(out_ep)) = (storage, bulk_in, bulk_out) {
+        // Prefer bidirectional (protocol 2) printer interface with bulk OUT + IN,
+        // then unidirectional (protocol 1), then IEEE 1284.4 (protocol 3).
+        if let Some(best_prn) = prn_list
+            .into_iter()
+            .filter(|c| c.out_ep.is_some())
+            .max_by_key(|c| {
+                let proto_rank = match c.protocol {
+                    2 => 3,
+                    1 => 2,
+                    _ => 1,
+                };
+                (proto_rank, c.in_ep.is_some() as u8)
+            })
+        {
+            return self.setup_printer(di, label, vid, pid, speed, best_prn);
+        }
+        if let Some((iface, Some(in_ep), Some(out_ep))) = storage_found {
             crate::println!("[usb] {} port {}: {:04x}:{:04x} {} mass storage", self.name, label, vid, pid, speed_name(speed));
             self.devices[di].what = alloc::format!("{:04x}:{:04x} disk", vid, pid);
             return self.setup_msd(di, label, BulkEndpoints { iface, in_ep, out_ep });
         }
         crate::println!("[usb] {} port {}: {:04x}:{:04x} {} class {:#04x} (no driver)", self.name, label, vid, pid, speed_name(speed), class);
         Ok(())
+    }
+
+    /// Parse the 2-byte big-endian length prefixed IEEE 1284 Device ID string.
+    fn parse_ieee1284_id(raw: &[u8]) -> alloc::string::String {
+        if raw.len() < 2 {
+            return alloc::string::String::new();
+        }
+        let declared = u16::from_be_bytes([raw[0], raw[1]]) as usize;
+        let body = if declared >= 2 && declared <= raw.len() { &raw[2..declared] } else { &raw[2..] };
+        let mut s = alloc::string::String::new();
+        for &b in body {
+            if b == 0 {
+                break;
+            }
+            if (0x20..=0x7E).contains(&b) {
+                s.push(b as char);
+            }
+        }
+        alloc::string::String::from(s.trim())
+    }
+
+    fn setup_printer(&mut self, di: usize, label: &str, vid: u16, pid: u16, speed: u32, cand: PrinterCandidate) -> Result<(), &'static str> {
+        let (out_addr, out_mps, out_burst) = cand.out_ep.ok_or("printer: no bulk OUT endpoint")?;
+        if out_mps == 0 {
+            return Err("printer: bulk OUT endpoint has zero packet size");
+        }
+        let out_dci = (out_addr as u32 & 0xF) * 2;
+        let out_ring = Ring::new(self.limit)?;
+        let mut in_cfg: Option<(u32, u8, u32, u32, Ring)> = None;
+        if let Some((in_addr, in_mps, in_burst)) = cand.in_ep {
+            if in_mps > 0 {
+                let in_dci = (in_addr as u32 & 0xF) * 2 + 1;
+                in_cfg = Some((in_dci, in_addr, in_mps, in_burst, Ring::new(self.limit)?));
+            }
+        }
+        let mut pages = Vec::with_capacity(PRN_PAGES);
+        for _ in 0..PRN_PAGES {
+            pages.push(Page::new(self.limit)?);
+        }
+        let s = self.csz;
+        let dev = &self.devices[di];
+        let mut add_flags = 1u32 | (1 << out_dci);
+        let mut max_dci = out_dci;
+        if let Some((in_dci, _, _, _, _)) = &in_cfg {
+            add_flags |= 1 << *in_dci;
+            max_dci = max_dci.max(*in_dci);
+        }
+        dev.inp.zero(0, 4096);
+        dev.inp.w32(4, add_flags);
+        dev.inp.w32(s, (max_dci << 27) | (dev.speed << 20) | if dev.mtt { 1 << 25 } else { 0 } | dev.route);
+        dev.inp.w32(s + 4, dev.root_port << 16);
+        dev.inp.w32(s + 8, (dev.tt_port << 8) | dev.tt_slot);
+        let eo = (out_dci as usize + 1) * s;
+        dev.inp.w32(eo + 4, (out_mps << 16) | (out_burst << 8) | (2u32 << 3) | (3 << 1)); // Bulk OUT, CErr 3
+        dev.inp.w64(eo + 8, out_ring.page.phys | 1);
+        dev.inp.w32(eo + 16, 3072);
+        if let Some((in_dci, _, in_mps, in_burst, ref in_ring)) = in_cfg {
+            let ei = (in_dci as usize + 1) * s;
+            dev.inp.w32(ei + 4, (in_mps << 16) | (in_burst << 8) | (6u32 << 3) | (3 << 1)); // Bulk IN, CErr 3
+            dev.inp.w64(ei + 8, in_ring.page.phys | 1);
+            dev.inp.w32(ei + 16, 512);
+        }
+        dev.inp.sync(0, 4096);
+        let (p, slot) = (dev.inp.phys, dev.slot);
+        self.command(p, (TRB_CONFIGURE_EP << 10) | (slot << 24))?;
+        if cand.alt != 0 {
+            let _ = self.control(di, 0x01, 11, cand.alt as u16, cand.iface as u16, 0); // SET_INTERFACE
+        }
+        // USB Printer Class 1.1 GET_DEVICE_ID (wIndex = (iface << 8) | alt, fallback wIndex = iface)
+        let windex = ((cand.iface as u16) << 8) | (cand.alt as u16);
+        let device_id = match self.control(di, 0xA1, 0x00, 0, windex, 512) {
+            Ok(got) if got >= 2 => Self::parse_ieee1284_id(&self.bytes(got)),
+            _ => match self.control(di, 0xA1, 0x00, 0, cand.iface as u16, 512) {
+                Ok(got) if got >= 2 => Self::parse_ieee1284_id(&self.bytes(got)),
+                _ => alloc::string::String::new(),
+            },
+        };
+        let in_ep = in_cfg.map(|(dci, addr, mps, _, ring)| (dci, addr, mps, ring));
+        let lbl = alloc::format!("usb-prn{}", label);
+        crate::println!(
+            "[usb] {} port {}: {:04x}:{:04x} {} printer (iface {} alt {} proto {}, out {:#04x}{}, id: {})",
+            self.name,
+            label,
+            vid,
+            pid,
+            speed_name(speed),
+            cand.iface,
+            cand.alt,
+            cand.protocol,
+            out_addr,
+            if let Some((_, ia, _, _)) = &in_ep { alloc::format!(" in {:#04x}", ia) } else { alloc::string::String::new() },
+            if device_id.is_empty() { "none" } else { &device_id }
+        );
+        self.devices[di].what = if device_id.is_empty() {
+            alloc::format!("{:04x}:{:04x} printer", vid, pid)
+        } else {
+            alloc::format!("{:04x}:{:04x} printer [{}]", vid, pid, device_id)
+        };
+        self.devices[di].prn = Some(Prn {
+            iface: cand.iface,
+            alt: cand.alt,
+            protocol: cand.protocol,
+            vid,
+            pid,
+            device_id: device_id.clone(),
+            label: lbl.clone(),
+            out_dci,
+            out_addr,
+            out_mps,
+            out_ring,
+            in_ep,
+            pages,
+        });
+        self.printers += 1;
+        self.new_printers.push(PrinterFound {
+            device: di,
+            vid,
+            pid,
+            protocol: cand.protocol,
+            label: lbl,
+            device_id,
+        });
+        Ok(())
+    }
+
+    fn prn_clear_stall(&mut self, di: usize, dir_in: bool) -> Result<(), &'static str> {
+        let dev = &self.devices[di];
+        let slot = dev.slot;
+        let prn = dev.prn.as_ref().ok_or("printer: gone")?;
+        let (dci, addr, deq) = if dir_in {
+            let (d, a, _, r) = prn.in_ep.as_ref().ok_or("printer: no bulk IN endpoint")?;
+            (*d, *a, (r.page.phys + (r.idx * 16) as u64) | r.cycle as u64)
+        } else {
+            (prn.out_dci, prn.out_addr, (prn.out_ring.page.phys + (prn.out_ring.idx * 16) as u64) | prn.out_ring.cycle as u64)
+        };
+        self.command(0, (TRB_RESET_EP << 10) | (dci << 16) | (slot << 24))?;
+        self.command(deq, (TRB_SET_DEQUEUE << 10) | (dci << 16) | (slot << 24))?;
+        self.control(di, 0x02, 1, 0, addr as u16, 0)?; // CLEAR_FEATURE(ENDPOINT_HALT)
+        Ok(())
+    }
+
+    fn prn_bulk_out_chunk(&mut self, di: usize, segs: &[(u64, u32)]) -> Result<u32, &'static str> {
+        let dev = &mut self.devices[di];
+        let slot = dev.slot;
+        let prn = dev.prn.as_mut().ok_or("printer: gone")?;
+        let (dci, mps) = (prn.out_dci, prn.out_mps);
+        let mut left: u32 = segs.iter().map(|s| s.1).sum();
+        for (k, &(phys, len)) in segs.iter().enumerate() {
+            left -= len;
+            let last = k + 1 == segs.len();
+            let td = if last { 0 } else { left.div_ceil(mps).min(31) };
+            let flags = if last { IOC } else { CHAIN };
+            prn.out_ring.push(phys, len | (td << 17), (TRB_NORMAL << 10) | flags);
+        }
+        self.doorbell(slot, dci);
+        let ev = self
+            .wait_event(PRN_TIMEOUT_MS, |e| trb_type(e) == EV_TRANSFER && e[3] >> 24 == slot && (e[3] >> 16) & 0x1F == dci)
+            .ok_or("printer: bulk OUT timed out")?;
+        Ok(completion(&ev))
+    }
+
+    /// Write raw bytes to USB printer `di` over its Bulk OUT endpoint.
+    pub fn printer_write(&mut self, di: usize, data: &[u8]) -> Result<usize, &'static str> {
+        if !self.devices.alive(di) || self.devices[di].prn.is_none() {
+            return Err("USB printer was unplugged");
+        }
+        if data.is_empty() {
+            return Ok(0);
+        }
+        let mut written = 0usize;
+        for chunk in data.chunks(PRN_PAGES * 4096) {
+            if !self.devices.alive(di) {
+                return Err("USB printer was unplugged");
+            }
+            let mut segs = [(0u64, 0u32); PRN_PAGES];
+            let mut n = 0usize;
+            {
+                let prn = self.devices[di].prn.as_ref().ok_or("printer: gone")?;
+                for (k, part) in chunk.chunks(4096).enumerate() {
+                    unsafe { core::ptr::copy_nonoverlapping(part.as_ptr(), prn.pages[k].va, part.len()) };
+                    prn.pages[k].sync(0, part.len());
+                    segs[k] = (prn.pages[k].phys, part.len() as u32);
+                    n += 1;
+                }
+            }
+            match self.prn_bulk_out_chunk(di, &segs[..n])? {
+                CC_SUCCESS | CC_SHORT => {}
+                CC_STALL => {
+                    self.prn_clear_stall(di, false)?;
+                    match self.prn_bulk_out_chunk(di, &segs[..n])? {
+                        CC_SUCCESS | CC_SHORT => {}
+                        _ => return Err("printer: bulk OUT stalled"),
+                    }
+                }
+                _ => return Err("printer: bulk OUT transfer failed"),
+            }
+            written += chunk.len();
+        }
+        Ok(written)
+    }
+
+    /// Read available status bytes from USB printer `di`'s Bulk IN endpoint (if bidirectional).
+    pub fn printer_read(&mut self, di: usize, out: &mut [u8], timeout_ms: u64) -> Result<usize, &'static str> {
+        if !self.devices.alive(di) {
+            return Err("USB printer was unplugged");
+        }
+        if out.is_empty() {
+            return Ok(0);
+        }
+        let req = out.len().min(4096);
+        let (slot, dci, phys) = {
+            let dev = &mut self.devices[di];
+            let prn = dev.prn.as_mut().ok_or("printer: gone")?;
+            let Some((in_dci, _, _, in_ring)) = prn.in_ep.as_mut() else {
+                return Ok(0);
+            };
+            let phys = prn.pages[0].phys;
+            prn.pages[0].sync(0, req);
+            in_ring.push(phys, req as u32, (TRB_NORMAL << 10) | IOC | ISP);
+            (dev.slot, *in_dci, phys)
+        };
+        let _ = phys;
+        self.doorbell(slot, dci);
+        let Some(ev) = self.wait_event(timeout_ms.max(50), |e| {
+            trb_type(e) == EV_TRANSFER && e[3] >> 24 == slot && (e[3] >> 16) & 0x1F == dci
+        }) else {
+            // Stop the endpoint and advance dequeue past the timed-out TRB so no stale event arrives later.
+            let _ = self.command(0, (TRB_STOP_EP << 10) | (dci << 16) | (slot << 24));
+            if let Some(prn) = self.devices[di].prn.as_ref() {
+                if let Some((_, _, _, r)) = prn.in_ep.as_ref() {
+                    let deq = (r.page.phys + (r.idx * 16) as u64) | r.cycle as u64;
+                    let _ = self.command(deq, (TRB_SET_DEQUEUE << 10) | (dci << 16) | (slot << 24));
+                }
+            }
+            return Ok(0);
+        };
+        let cc = completion(&ev);
+        if cc == CC_STALL {
+            let _ = self.prn_clear_stall(di, true);
+            return Err("printer: bulk IN stalled");
+        }
+        if cc != CC_SUCCESS && cc != CC_SHORT {
+            return Err("printer: bulk IN transfer failed");
+        }
+        let residual = (ev[2] & 0xFF_FFFF) as usize;
+        let got = req.saturating_sub(residual).min(out.len());
+        let prn = self.devices[di].prn.as_ref().ok_or("printer: gone")?;
+        prn.pages[0].sync(0, got);
+        unsafe { core::ptr::copy_nonoverlapping(prn.pages[0].va, out.as_mut_ptr(), got) };
+        Ok(got)
+    }
+
+    /// USB Printer Class GET_PORT_STATUS: bit 5 = paper empty, bit 4 = selected, bit 3 = not error.
+    pub fn printer_status(&mut self, di: usize) -> Result<u8, &'static str> {
+        if !self.devices.alive(di) {
+            return Err("USB printer was unplugged");
+        }
+        let iface = self.devices[di].prn.as_ref().ok_or("printer: gone")?.iface;
+        self.control(di, 0xA1, 0x01, 0, iface as u16, 1)?;
+        Ok(self.buf.byte(0))
+    }
+
+    /// USB Printer Class SOFT_RESET.
+    pub fn printer_reset(&mut self, di: usize) -> Result<(), &'static str> {
+        if !self.devices.alive(di) {
+            return Err("USB printer was unplugged");
+        }
+        let iface = self.devices[di].prn.as_ref().ok_or("printer: gone")?.iface;
+        self.control(di, 0x21, 0x02, 0, iface as u16, 0)?;
+        let _ = self.prn_clear_stall(di, false);
+        Ok(())
+    }
+
+    /// Every attached USB printer on this controller.
+    pub fn printers_found(&self) -> Vec<PrinterFound> {
+        self.devices
+            .live()
+            .filter_map(|(i, d)| {
+                d.prn.as_ref().map(|p| PrinterFound {
+                    device: i,
+                    vid: p.vid,
+                    pid: p.pid,
+                    protocol: p.protocol,
+                    label: p.label.clone(),
+                    device_id: p.device_id.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// Printers plugged in / unplugged since the last call.
+    pub fn take_printer_changes(&mut self) -> (Vec<PrinterFound>, Vec<usize>) {
+        (core::mem::take(&mut self.new_printers), core::mem::take(&mut self.gone_printers))
     }
 
     fn setup_msd(&mut self, di: usize, label: &str, eps: BulkEndpoints) -> Result<(), &'static str> {
@@ -1748,6 +2145,10 @@ impl Xhci {
         if dev.msd.is_some() {
             self.disks = self.disks.saturating_sub(1);
             self.gone_disks.push(di);
+        }
+        if dev.prn.is_some() {
+            self.printers = self.printers.saturating_sub(1);
+            self.gone_printers.push(di);
         }
         let ok = self.command(0, (TRB_DISABLE_SLOT << 10) | (dev.slot << 24)).is_ok();
         self.dcbaa.w64(dev.slot as usize * 8, 0);

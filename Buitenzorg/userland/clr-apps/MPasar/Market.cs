@@ -51,20 +51,33 @@ public sealed class Item
 /// <summary>What an action did: the kernel's words when it did not work.</summary>
 public readonly record struct Outcome(bool Ok, string Message);
 
+/// <summary>One configured repository source.</summary>
+public readonly record struct RepoInfo(string Address, string Key);
+
 public static class Market
 {
     /// <summary>The project's own repository (`bz repo resmi`).</summary>
     public const string Official = "resmi";
 
-    /// <summary>The repository's address, "" when none is set.</summary>
+    const string OffMarker = "/disk/REPOOFF.FLG";
+
+    /// <summary>The primary repository's address, "" when none is set.</summary>
     public static string Address { get; private set; } = "";
-    /// <summary>The key that signs its index, "" when it is not signed.</summary>
+    /// <summary>The key that signs the primary index, "" when it is not signed.</summary>
     public static string Key { get; private set; } = "";
+    /// <summary>All configured repositories (multi-repo).</summary>
+    public static List<RepoInfo> Repos { get; private set; } = new();
+
+    /// <summary>True when the user explicitly disconnected the repository (disables first-run auto-connect).</summary>
+    public static bool ManuallyDisconnected => Shell.IsAvailable && Files.GetInfo(OffMarker) != null;
 
     public static List<Item> Load()
     {
         var lines = Shell.IsAvailable ? Shell.Run("bz market --raw").Lines : Sample();
         var items = new List<Item>();
+        var repos = new List<RepoInfo>();
+        Address = "";
+        Key = "";
         foreach (var line in lines)
         {
             if (line.StartsWith("@repo\t"))
@@ -73,8 +86,17 @@ public static class Market
                 Address = f[1] == "-" ? "" : f[1];
                 Key = f.Length > 2 && f[2] != "-" ? f[2] : "";
             }
+            else if (line.StartsWith("@repos\t"))
+            {
+                var f = line.Split('\t');
+                string u = f.Length > 1 && f[1] != "-" ? f[1] : "";
+                string k = f.Length > 2 && f[2] != "-" ? f[2] : "";
+                if (u.Length > 0) repos.Add(new RepoInfo(u, k));
+            }
             else if (Item.Parse(line) is { } item) items.Add(item);
         }
+        if (repos.Count == 0 && Address.Length > 0) repos.Add(new RepoInfo(Address, Key));
+        Repos = repos;
         // the newest of each name: an index may keep older versions
         var best = new Dictionary<string, Item>();
         foreach (var i in items)
@@ -111,15 +133,41 @@ public static class Market
         return last;
     }
 
+    static bool BadAddress(string address) =>
+        address.Contains(' ') || address.Contains('"') || address.Contains('\'') || address.Contains(';') || address.Contains('|');
+
     /// <summary>Use this repository and read its index. An address is http(s)://...; or <see cref="Official"/>.</summary>
     public static Outcome Connect(string address)
     {
-        if (address.Contains(' ') || address.Contains('"') || address.Contains('\'') || address.Contains(';') || address.Contains('|')) return new Outcome(false, "alamat tidak boleh berisi spasi atau tanda kutip");
+        if (BadAddress(address)) return new Outcome(false, "alamat tidak boleh berisi spasi atau tanda kutip");
+        if (Shell.IsAvailable) Files.Delete(OffMarker);
         var set = Do("bz repo " + address, t => t.Contains("bz update"));
         return set.Ok ? Update() : set;
     }
 
-    public static Outcome Disconnect() => Do("bz repo off", _ => true);
+    /// <summary>Add another repository alongside existing ones and refresh the merged catalog.</summary>
+    public static Outcome AddRepo(string address)
+    {
+        if (BadAddress(address)) return new Outcome(false, "alamat tidak boleh berisi spasi atau tanda kutip");
+        if (Shell.IsAvailable) Files.Delete(OffMarker);
+        var add = Do("bz repo add " + address, t => t.Contains("ditambahkan") || t.Contains("sudah terdaftar"));
+        return add.Ok ? Update() : add;
+    }
+
+    /// <summary>Remove one repository by URL.</summary>
+    public static Outcome RemoveRepo(string address)
+    {
+        if (BadAddress(address)) return new Outcome(false, "alamat tidak sah");
+        var rem = Do("bz repo remove " + address, t => t.Contains("dihapus"));
+        if (!rem.Ok) return rem;
+        return Repos.Count > 1 ? Update() : rem;
+    }
+
+    public static Outcome Disconnect()
+    {
+        if (Shell.IsAvailable) Files.WriteAllText(OffMarker, "off\n");
+        return Do("bz repo off", _ => true);
+    }
 
     /// <summary>Read the index again, and the icons that are new.</summary>
     public static Outcome Update()
@@ -146,12 +194,18 @@ public static class Market
     // ---- off the device ----------------------------------------------------
 
     static List<Item>? _pretend;
-    static bool _connected;
+    static readonly List<RepoInfo> _pretendRepos = new();
+    static bool _connected => _pretendRepos.Count > 0;
 
     static string[] Sample()
     {
         _pretend ??= Made();
-        var lines = new List<string> { "@repo\t" + (_connected ? "https://contoh.id/pasar\t" + new string('a', 64) : "-\t-") };
+        var lines = new List<string>
+        {
+            "@repo\t" + (_connected ? _pretendRepos[0].Address + "\t" + (_pretendRepos[0].Key.Length > 0 ? _pretendRepos[0].Key : "-") : "-\t-")
+        };
+        foreach (var r in _pretendRepos)
+            lines.Add("@repos\t" + r.Address + "\t" + (r.Key.Length > 0 ? r.Key : "-"));
         foreach (var i in _pretend)
         {
             if (i.Origin == "repo" && !_connected && !i.Have) continue;
@@ -181,8 +235,27 @@ public static class Market
         var i = _pretend.Find(x => x.Name == w[^1]) ?? _pretend.Find(x => w.Length > 2 && x.Name == w[2]);
         switch (w.Length > 1 ? w[1] : "")
         {
-            case "repo": _connected = w[2] != "off"; return new Outcome(true, "'bz update' untuk membaca daftar");
-            case "update": return new Outcome(_connected, _connected ? "5 paket di contoh" : "belum ada repo");
+            case "repo":
+                if (w.Length >= 3 && w[2] == "off") { _pretendRepos.Clear(); return new Outcome(true, "dilepas"); }
+                if (w.Length >= 4 && w[2] == "add")
+                {
+                    string u = w[3] == Official ? "https://contoh.id/pasar" : w[3];
+                    if (!_pretendRepos.Any(r => r.Address == u)) _pretendRepos.Add(new RepoInfo(u, w[3] == Official ? new string('a', 64) : ""));
+                    return new Outcome(true, u + " ditambahkan");
+                }
+                if (w.Length >= 4 && w[2] == "remove")
+                {
+                    _pretendRepos.RemoveAll(r => r.Address == w[3]);
+                    return new Outcome(true, "dihapus");
+                }
+                if (w.Length >= 3)
+                {
+                    _pretendRepos.Clear();
+                    string u = w[2] == Official ? "https://contoh.id/pasar" : w[2];
+                    _pretendRepos.Add(new RepoInfo(u, w[2] == Official ? new string('a', 64) : ""));
+                }
+                return new Outcome(true, "'bz update' untuk membaca daftar");
+            case "update": return new Outcome(_connected, _connected ? "5 paket di " + _pretendRepos.Count + " gudang" : "belum ada repo");
             case "install" when i != null:
                 i.State = ItemState.Installed; i.InstalledVersion = i.Version;
                 return new Outcome(true, "terpasang: " + i.Name);

@@ -23,8 +23,11 @@ public sealed class StoreApp
     readonly ComboBox _narrowNav;
     readonly Border _page = new();
     readonly TextBlock _repoText = new() { TextWrapping = TextWrapping.Wrap };
+    readonly Button _refreshBtn;
     readonly ProgressBar _busy = new() { IsIndeterminate = true, IsVisible = false, Height = 4 };
     readonly TextBlock _busyText = new("") { IsVisible = false };
+    string _syncNote = "";
+    volatile bool _autoSyncing;
     readonly WindowNotificationManager? _notes;
     readonly DispatcherTimer _poll = new(1500);
     readonly bool _headless;
@@ -85,9 +88,17 @@ public sealed class StoreApp
         rail.Children.Add(Nav);
         _rail = new Border { Child = rail, Background = Theme.Surface };
 
-        var top = new Grid { ColumnDefinitions = "Auto,*", ColumnSpacing = 10, Margin = new Thickness(20, 16, 20, 10) };
+        _refreshBtn = new Button(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Children = { new Icon(IconKind.Refresh, 13) { VerticalAlignment = VerticalAlignment.Center }, new TextBlock("Segarkan") }
+        }, _ => { if (Market.Address.Length > 0) Refresh(); else Connect(Market.Official); })
+        { Name = "refresh" }.WithClass("subtle");
+        var top = new Grid { ColumnDefinitions = "Auto,*,Auto", ColumnSpacing = 10, Margin = new Thickness(20, 16, 20, 10) };
         top.Children.Add(_narrowNav.Col(0));
         top.Children.Add(Search.Col(1));
+        top.Children.Add(_refreshBtn.Col(2));
         _bar = top;
         var busy = new StackPanel { Margin = new Thickness(20, 0, 20, 6), Spacing = 4 };
         busy.Children.Add(_busyText.WithClass("muted"));
@@ -122,8 +133,12 @@ public sealed class StoreApp
         if (Open != null) Open = Items.Find(i => i.Name == Open.Name);
         bool coming = Items.Exists(i => i.State == ItemState.Downloading);
         if (coming && !_headless) _poll.Start(); else _poll.Stop();
-        _repoText.Text = Market.Address.Length == 0 ? "Belum tersambung ke gudang"
-            : "Gudang: " + Host(Market.Address) + (Market.Key.Length > 0 ? "\nDaftar bertanda tangan" : "\nDaftar tanpa tanda tangan");
+        _repoText.Text = Market.Address.Length == 0
+            ? ("Belum tersambung ke gudang" + (_syncNote.Length > 0 ? "\n" + _syncNote : ""))
+            : ((Market.Repos.Count > 1 ? Market.Repos.Count + " gudang aktif" : "Gudang: " + Host(Market.Address))
+               + (Market.Key.Length > 0 ? "\nDaftar bertanda tangan" : "\nDaftar tanpa tanda tangan")
+               + (_syncNote.Length > 0 ? "\n" + _syncNote : ""));
+        _refreshBtn.IsEnabled = !Busy && !_autoSyncing;
         int at = Nav.SelectedIndex;
         _setting = true;
         Nav.Regenerate();
@@ -150,6 +165,46 @@ public sealed class StoreApp
         Show();
     }
 
+    /// <summary>Quiet background refresh when Pasar opens: updates the catalog from
+    /// GitHub / configured repositories (or auto-connects the official repository on
+    /// first run). Offline failures never disrupt the local cache.</summary>
+    public void StartAutoSync()
+    {
+        if (_headless || _autoSyncing) return;
+        bool hadRepo = Market.Address.Length > 0;
+        if (!hadRepo && Market.ManuallyDisconnected) return;
+        _autoSyncing = true;
+        _syncNote = hadRepo ? "Memeriksa pembaruan..." : "Menyambung gudang resmi...";
+        Reload();
+        new Thread(() =>
+        {
+            Outcome r;
+            try
+            {
+                r = hadRepo ? Market.Update() : Market.Connect(Market.Official);
+            }
+            catch (Exception e)
+            {
+                r = new Outcome(false, e.Message);
+            }
+            Dispatcher.Post(() =>
+            {
+                _autoSyncing = false;
+                if (r.Ok)
+                {
+                    _syncNote = "Daftar terbaru";
+                    Art.Clear();
+                    Reload();
+                }
+                else
+                {
+                    // Offline-safe: keep local cache silently without interrupting the user
+                    _syncNote = hadRepo ? "Mode luring (cache lokal)" : "";
+                    Reload();
+                }
+            });
+        }) { IsBackground = true }.Start();
+    }
     public void OpenItem(Item i) { Open = i; Show(); }
     public void Back() { Open = null; Show(); }
 
@@ -246,27 +301,40 @@ public sealed class StoreApp
     {
         var s = Column();
         s.Children.Add(new TextBlock("Gudang").WithClass("h1"));
-        if (Market.Address.Length > 0)
+        if (Market.Repos.Count > 0)
         {
-            var now = new StackPanel { Spacing = 8 };
-            now.Children.Add(new TextBlock(Market.Address) { TextWrapping = TextWrapping.Wrap }.WithClass("strong"));
-            now.Children.Add(new TextBlock(Market.Key.Length > 0
-                ? "Daftarnya bertanda tangan. Kunci " + Market.Key.Substring(0, 16) + "... diingat; daftar dari kunci lain akan ditolak."
-                : "Daftarnya tidak bertanda tangan. Tiap paket tetap diperiksa dengan SHA-256, tetapi daftarnya sendiri bisa diubah orang di jaringan bila alamatnya http.") { TextWrapping = TextWrapping.Wrap }.WithClass("muted"));
+            var now = new StackPanel { Spacing = 10 };
+            foreach (var r in Market.Repos)
+            {
+                var item = new Grid { ColumnDefinitions = "*,Auto", ColumnSpacing = 8 };
+                var info = new StackPanel { Spacing = 2 };
+                info.Children.Add(new TextBlock(r.Address) { TextWrapping = TextWrapping.Wrap }.WithClass("strong"));
+                info.Children.Add(new TextBlock(r.Key.Length > 0
+                    ? "Bertanda tangan · kunci " + r.Key.Substring(0, Math.Min(16, r.Key.Length)) + "..."
+                    : "Tanpa tanda tangan · tiap paket tetap diperiksa SHA-256") { TextWrapping = TextWrapping.Wrap }.WithClass("faint"));
+                item.Children.Add(info.Col(0));
+                if (Market.Repos.Count > 1)
+                {
+                    string addr = r.Address;
+                    item.Children.Add(new Button("Hapus", _ => Run("Menghapus gudang", () => Market.RemoveRepo(addr), res => res.Message, Art.Clear)) { IsEnabled = !Busy, VerticalAlignment = VerticalAlignment.Center }.WithClass("subtle").Col(1));
+                }
+                now.Children.Add(item);
+            }
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             row.Children.Add(new Button("Periksa daftar", _ => Refresh()) { IsEnabled = !Busy }.WithClass("accent"));
-            row.Children.Add(new Button("Putuskan", _ => Run("Memutuskan gudang", Market.Disconnect, _ => "Gudang diputus")) { IsEnabled = !Busy });
+            row.Children.Add(new Button("Putuskan semua", _ => Run("Memutuskan gudang", Market.Disconnect, _ => "Gudang diputus")) { IsEnabled = !Busy });
             now.Children.Add(row);
             s.Children.Add(new Border { Child = now }.WithClass("card"));
         }
-        s.Children.Add(new TextBlock("Ganti gudang").WithClass("strong"));
-        var address = new TextBox { Watermark = "http://192.168.1.10:8080", Name = "address" };
+        s.Children.Add(new TextBlock("Tambah atau ganti gudang").WithClass("strong"));
+        var address = new TextBox { Watermark = "https://raw.githubusercontent.com/... atau http://192.168.1.10:8080", Name = "address" };
         s.Children.Add(address);
-        var set = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        set.Children.Add(new Button("Sambungkan", _ => { if (address.Text.Trim().Length > 0) Connect(address.Text.Trim()); }) { IsEnabled = !Busy, Name = "connect" }.WithClass("accent"));
+        var set = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
+        set.Children.Add(new Button("Ganti ke alamat ini", _ => { if (address.Text.Trim().Length > 0) Connect(address.Text.Trim()); }) { IsEnabled = !Busy, Name = "connect" }.WithClass("accent"));
+        set.Children.Add(new Button("Tambah gudang", _ => { if (address.Text.Trim().Length > 0) AddSource(address.Text.Trim()); }) { IsEnabled = !Busy, Name = "addrepo" });
         set.Children.Add(new Button("Pakai gudang Buitenzorg", _ => Connect(Market.Official)) { IsEnabled = !Busy });
         s.Children.Add(set);
-        s.Children.Add(new TextBlock("Gudang sendiri dibuat di PC dengan 'bz repo serve FOLDER'.") { TextWrapping = TextWrapping.Wrap }.WithClass("faint"));
+        s.Children.Add(new TextBlock("Gudang sendiri dibuat di PC dengan 'bz repo index FOLDER' atau 'bz repo serve FOLDER'.").WithClass("faint"));
         return s;
     }
 
@@ -326,9 +394,11 @@ public sealed class StoreApp
 
     // ---- what the buttons do -----------------------------------------------
 
-    void Connect(string address) => Run("Mengambil daftar gudang", () => Market.Connect(address), r => r.Ok ? r.Message : "Gudang tidak bisa dipakai: " + r.Message, () => { Art.Clear(); if (Market.Address.Length > 0) Nav.SelectedIndex = Home; });
+    void Connect(string address) => Run("Mengambil daftar gudang", () => Market.Connect(address), r => r.Ok ? r.Message : "Gudang tidak bisa dipakai: " + r.Message, () => { _syncNote = ""; Art.Clear(); if (Market.Address.Length > 0) Nav.SelectedIndex = Home; });
 
-    void Refresh() => Run("Memeriksa daftar gudang", Market.Update, r => r.Message, Art.Clear);
+    void AddSource(string address) => Run("Menambahkan gudang", () => Market.AddRepo(address), r => r.Ok ? r.Message : "Gudang tidak bisa ditambahkan: " + r.Message, () => { _syncNote = ""; Art.Clear(); });
+
+    void Refresh() => Run("Memeriksa daftar gudang", Market.Update, r => r.Ok ? r.Message : "Mode luring (cache lokal): " + r.Message, () => { _syncNote = ""; Art.Clear(); });
 
     void Install(Item i, string doing, string done) =>
         Run(doing + " " + i.Title, () => Market.Install(i), r => !r.Ok ? r.Message : r.Message.StartsWith("mengunduh") ? i.Title + " sedang diunduh" : i.Title + " " + done);
@@ -417,6 +487,17 @@ public sealed class StoreApp
 
         a.W.SimulateClick(Get<Button>(a.W, "official"));
         c.That(Market.Address.Length > 0 && a.Items.Count == 7, "connected: 7 items");
+        // top-bar Segarkan button + multi-repo add/remove
+        a.W.SimulateClick(Get<Button>(a.W, "refresh"));
+        c.That(a.Said.Contains("paket"), "Segarkan refreshes repository");
+        a.Nav.SelectedIndex = Source;
+        Get<TextBox>(a.W, "address").Text = "https://contoh-komunitas.id/repo";
+        a.W.SimulateClick(Get<Button>(a.W, "addrepo"));
+        c.That(Market.Repos.Count == 2, "multi-repo: 2 sources configured");
+        Market.RemoveRepo("https://contoh-komunitas.id/repo");
+        a.Reload();
+        c.That(Market.Repos.Count == 1, "multi-repo: removed back to 1 source");
+        a.Nav.SelectedIndex = Home;
         a.Search.Text = "biji lubang";
         a.W.UpdateLayout();
         a.W.SimulateClick(Get<ItemCard>(a.W, "item-congklak"));
@@ -457,11 +538,8 @@ public sealed class StoreApp
         var s = new StoreApp(headless: false);
         // `mpasar NAMA` opens an item's page
         if (args.Length > 0 && s.Items.Find(i => i.Name == args[0]) is { } item) s.OpenItem(item);
-        if (Market.Address.Length > 0)
-            new Thread(() =>
-            {
-                if (Market.FetchIcons()) Dispatcher.Post(() => { Art.Clear(); s.Reload(); });
-            }) { IsBackground = true }.Start();
+        // Automatically update catalog (or connect official repo on first run) in background, offline-safe
+        s.StartAutoSync();
         app.Run(s.W);
         return 0;
     }

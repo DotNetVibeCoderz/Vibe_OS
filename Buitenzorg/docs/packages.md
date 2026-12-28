@@ -221,16 +221,19 @@ On the device:
 
 ```text
 bz repo http://192.168.1.20:8080    # the PC (QEMU user networking: http://10.0.2.2:8080)
-bz update                           # download the index: "2 paket ...", what can be upgraded
+bz repo add https://...             # add a second repository alongside the primary one
+bz repo list                        # show all configured repositories
+bz repo remove https://...          # remove one repository
+bz update                           # download and merge all indices: "48 paket ..."
 bz search                           # built-in, installed and repository packages
 bz install myapp                    # "dependensi: mylib", then both are installed
 bz upgrade                          # every installed package the index has newer
-bz repo off                         # forget the repository
+bz repo off                         # forget all repositories
 ```
 
 `INDEX.TXT` is `BZREPO 1`, then one line per package:
 `name TAB version TAB file TAB sha256 TAB depends (a,b or -) TAB title`
-(`bz repo index DIR` rewrites it). The device checks every download against
+(`bz repo index DIR` scans subfolders recursively and supports `--extra EXTRA_DIR BASE_URL` to index external repositories such as `Buitenzorg-Apps/packages/` using absolute `https://` URLs up to 64 MiB per package). The device checks every download against
 the index's SHA-256 *and* the archive's own hashes before installing it.
 Dependencies are installed first, depth first; a cycle is an error.
 Versions compare part by part, numerically where both parts are numbers
@@ -248,21 +251,27 @@ installs the previous version again; a second rollback goes forward again.
 `bz remove` deletes the history too.
 
 A repository's address is `http://` + an IPv4 address, or `https://` + a name.
+Multiple repositories can be configured at once (`bz repo add` / Pasar > Gudang);
+their catalogs are merged and cached locally in `/disk/REPOIDX.TXT` so browsing
+works offline even when a refresh fails.
 
-Limits: one repository at a time; rollback keeps one version back; `bz remove`
+Limits: rollback keeps one version back; `bz remove`
 does not remove dependencies. Tests: `MILESTONE: REPO OK`
-(versions, index, dependency order, cycle, signed index) at every self-test boot;
+(versions, index, absolute URLs, multi-repo merge, dependency order, cycle, signed index) at every self-test boot;
 `bz repo --selftest` (CI) and `bz repo --check` (smoke `[bzlink]`: update,
 install with a dependency, upgrade 1.0 -> 1.1, a tampered package refused).
 
 ## Pasar: the store, and what a repository can offer
 
-**Pasar** (`mpasar`, Start > Utilitas) shows what the repository has and what is
+**Pasar** (`mpasar`, Start > Utilitas) shows what the repositories have and what is
 installed: apps, games, themes, wallpapers and language models, with their icons,
-size, author, licence and permissions in plain words. It installs, updates,
-removes (it asks, and offers to delete the data), and puts a theme or a wallpaper
-to use. `mpasar NAME` opens an item. It works through these commands, which the
-Terminal has too:
+size, author, licence and permissions in plain words. On launch, Pasar automatically
+refreshes its catalog in the background (connecting to the official repository on
+first run when online, and keeping the cached catalog intact when offline), and
+offers a top-bar **Segarkan** button plus multi-repository management in **Gudang**.
+It installs, updates, removes (it asks, and offers to delete the data), and puts a
+theme or a wallpaper to use. `mpasar NAME` opens an item. It works through these
+commands, which the Terminal has too:
 
 ```text
 bz repo resmi               # the project's own repository, on GitHub, with its key
@@ -304,9 +313,12 @@ on refuses an index that is unsigned or signed by another key. The index holds t
 SHA-256 of every package, icon and model, so this covers all of them, over plain
 HTTP too.
 
-The project's own repository is the folder `marketplace/` of the source tree.
-`scripts/build-marketplace.sh` builds and signs it; a pull request with a folder in
-`marketplace/src` is how to propose something for it.
+The project's own repository is the folder `marketplace/` of the source tree,
+combined with all third-party apps in `Buitenzorg-Apps/packages/`.
+`scripts/build-marketplace.sh` and `.github/workflows/update-marketplace-index.yml`
+rebuild and Ed25519-sign the unified `INDEX.TXT` & `INDEX.SIG` automatically on
+push; a pull request adding an app in `Buitenzorg-Apps/packages/` or `marketplace/src`
+is how to propose something for it.
 
 A line of `INDEX.TXT` goes on after the title, for the store (older devices ignore
 it): `kind TAB category TAB size TAB author TAB icon TAB permissions TAB license TAB

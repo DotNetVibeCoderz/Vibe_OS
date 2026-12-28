@@ -100,6 +100,7 @@ mod vfs;
 mod hwio;
 mod settings;
 mod usb;
+mod printer;
 mod virtio;
 mod vmm;
 mod wallpaper;
@@ -316,6 +317,7 @@ pub(crate) fn kernel_main(boot_info: &'static boot::BootInfo) -> ! {
         Err(e) => println!("[vault] FAILED: {}", e),
     }
     iface::self_test();
+    printer::self_test();
     startup::self_test();
     remote::self_test();
 

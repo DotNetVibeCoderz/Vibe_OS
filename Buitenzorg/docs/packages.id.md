@@ -207,15 +207,18 @@ Di perangkat:
 ```text
 bz repo http://192.168.1.20:8080    # PC-nya (QEMU user networking: http://10.0.2.2:8080)
 bz update                           # unduh indeks: "2 paket ...", yang bisa diperbarui
+bz repo add https://...             # tambah repo tambahan di samping repo utama
+bz repo list                        # tampilkan semua repo yang terdaftar
+bz repo remove https://...          # hapus satu repo
 bz search                           # paket bawaan, terpasang, dan dari repo
 bz install appku                    # "dependensi: libku", lalu keduanya terpasang
 bz upgrade                          # semua paket terpasang yang versinya lebih baru di indeks
-bz repo off                         # lepas repo
+bz repo off                         # lepas semua repo
 ```
 
 `INDEX.TXT` = `BZREPO 1`, lalu satu baris per paket:
 `nama TAB versi TAB berkas TAB sha256 TAB depends (a,b atau -) TAB judul`
-(`bz repo index DIR` menulisnya ulang). Perangkat memeriksa setiap unduhan
+(`bz repo index DIR` memindai subfolder secara rekursif dan mendukung `--extra DIR URL_DASAR` untuk mengindeks repo eksternal seperti `Buitenzorg-Apps/packages/` memakai URL absolut `https://`, hingga 64 MiB per paket). Perangkat memeriksa setiap unduhan
 terhadap SHA-256 di indeks *dan* hash arsipnya sendiri sebelum memasangnya.
 Dependensi dipasang lebih dulu, depth first; dependensi melingkar ditolak.
 Versi dibandingkan per bagian, secara angka bila keduanya angka (`1.10` lebih
@@ -232,22 +235,29 @@ menawarkan yang terbaru.
 appku` memasang lagi versi sebelumnya; rollback kedua maju kembali.
 `bz remove` ikut menghapus riwayatnya.
 
-Alamat repo berupa `http://` + alamat IPv4, atau `https://` + nama.
+Alamat repo berupa `http://` + alamat IPv4, atau `https://` + nama. Beberapa
+repo dapat terdaftar sekaligus (`bz repo add` / Pasar > Gudang); katalognya
+digabungkan dan disimpan lokal di `/disk/REPOIDX.TXT` agar tetap bisa dijelajahi
+saat luring.
 
-Batasan: satu repo pada satu waktu; rollback menyimpan satu versi ke belakang;
+Batasan: rollback menyimpan satu versi ke belakang;
 `bz remove` tidak menghapus dependensi. Pengujian: `MILESTONE: REPO
-OK` (versi, indeks, urutan dependensi, siklus, indeks bertanda tangan) di setiap boot self-test;
+OK` (versi, indeks, URL absolut, multi-repo, urutan dependensi, siklus, indeks bertanda tangan) di setiap boot self-test;
 `bz repo --selftest` (CI) dan `bz repo --check` (smoke `[bzlink]`: update,
 install dengan dependensi, upgrade 1.0 -> 1.1, paket yang diubah ditolak).
 
 ## Pasar: tokonya, dan apa yang bisa ditawarkan sebuah repo
 
-**Pasar** (`mpasar`, Start > Utilitas) menampilkan isi repo dan yang sudah
+**Pasar** (`mpasar`, Start > Utilitas) menampilkan isi semua repo dan yang sudah
 terpasang: aplikasi, permainan, tema, wallpaper, dan model bahasa, lengkap dengan
-ikon, ukuran, pembuat, lisensi, dan izinnya dalam kalimat biasa. Dari sana barang
-dipasang, diperbarui, dihapus (ditanya dulu, dengan pilihan menghapus datanya), dan
-tema atau wallpaper langsung dipakai. `mpasar NAMA` membuka satu barang. Ia bekerja
-lewat perintah berikut, yang juga ada di Terminal:
+ikon, ukuran, pembuat, lisensi, dan izinnya dalam kalimat biasa. Saat dibuka,
+Pasar otomatis menyinkronkan katalog di latar belakang (langsung tersambung ke
+repo resmi saat pertama dijalankan bila daring, dan tetap menjaga cache katalog
+saat luring), serta menyediakan tombol **Segarkan** di bilah atas dan pengelolaan
+multi-repo di tab **Gudang**. Dari sana barang dipasang, diperbarui, dihapus
+(ditanya dulu, dengan pilihan menghapus datanya), dan tema atau wallpaper
+langsung dipakai. `mpasar NAMA` membuka satu barang. Ia bekerja lewat perintah
+berikut, yang juga ada di Terminal:
 
 ```text
 bz repo resmi               # repo milik proyek ini, di GitHub, beserta kuncinya
@@ -289,9 +299,12 @@ membawanya -- dan sejak itu menolak indeks tanpa tanda tangan atau dengan kunci
 lain. Indeks memuat SHA-256 setiap paket, ikon, dan model, jadi semuanya ikut
 terlindungi, termasuk lewat HTTP biasa.
 
-Repo milik proyek adalah folder `marketplace/` di kode sumber.
-`scripts/build-marketplace.sh` membangun dan menandatanganinya; untuk mengusulkan
-isi baru, kirim pull request berisi folder di `marketplace/src`.
+Repo milik proyek adalah folder `marketplace/` di kode sumber, digabungkan
+dengan seluruh aplikasi pihak ketiga di `Buitenzorg-Apps/packages/`.
+`scripts/build-marketplace.sh` dan `.github/workflows/update-marketplace-index.yml`
+membangun dan menandatangani `INDEX.TXT` & `INDEX.SIG` terpadu secara otomatis
+setiap push; untuk mengusulkan aplikasi baru, kirim pull request ke
+`Buitenzorg-Apps/packages/` atau `marketplace/src`.
 
 Baris `INDEX.TXT` berlanjut setelah judul, untuk toko (perangkat lama
 mengabaikannya): `jenis TAB kategori TAB ukuran TAB pembuat TAB ikon TAB izin TAB

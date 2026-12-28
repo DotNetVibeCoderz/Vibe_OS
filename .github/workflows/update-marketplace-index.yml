@@ -1,0 +1,104 @@
+name: Update Marketplace Index
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Buitenzorg/marketplace/**'
+      - 'Buitenzorg-Apps/packages/**'
+      - '!Buitenzorg/marketplace/INDEX.TXT'
+      - '!Buitenzorg/marketplace/INDEX.SIG'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-marketplace-index
+  cancel-in-progress: false
+
+jobs:
+  update-index:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build bz CLI
+        run: dotnet build Buitenzorg/sdk/bz/bz.csproj -c Release -v q -nologo
+
+      - name: Configure signing key (if secret present)
+        id: key
+        env:
+          BZ_MARKET_SIGNING_KEY: ${{ secrets.BZ_MARKET_SIGNING_KEY }}
+        run: |
+          if [ -n "$BZ_MARKET_SIGNING_KEY" ]; then
+            mkdir -p "$HOME/.bz"
+            printf '%s\n' "$BZ_MARKET_SIGNING_KEY" > "$HOME/.bz/market.key"
+            chmod 600 "$HOME/.bz/market.key"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::BZ_MARKET_SIGNING_KEY secret not set; generating unsigned INDEX.TXT only (configure secret to sign INDEX.SIG)."
+          fi
+
+      - name: Generate unified marketplace INDEX.TXT (and INDEX.SIG)
+        run: |
+          BZ="dotnet Buitenzorg/sdk/bz/bin/Release/net10.0/bz.dll"
+          EXTRA=()
+          if [ -d "Buitenzorg-Apps/packages" ]; then
+            EXTRA=(--extra "Buitenzorg-Apps/packages" "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages")
+          fi
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            BZ_SIGNING_KEY="$HOME/.bz/market.key" $BZ repo index Buitenzorg/marketplace --sign "${EXTRA[@]}"
+          else
+            $BZ repo index Buitenzorg/marketplace "${EXTRA[@]}"
+          fi
+          rm -f "$HOME/.bz/market.key"
+
+      - name: Validate INDEX.TXT format and package limits
+        run: |
+          head -n 1 Buitenzorg/marketplace/INDEX.TXT | grep -qx "BZREPO 1"
+          COUNT=$(tail -n +2 Buitenzorg/marketplace/INDEX.TXT | wc -l)
+          echo "Indexed $COUNT entries in Buitenzorg/marketplace/INDEX.TXT"
+          test "$COUNT" -gt 0
+          # Validate every row has 14 tab-separated columns and valid 64-hex SHA-256
+          python3 - <<'PY'
+          with open("Buitenzorg/marketplace/INDEX.TXT", "r", encoding="utf-8") as f:
+              lines = [l.rstrip("\r\n") for l in f]
+          assert lines[0] == "BZREPO 1", f"bad header: {lines[0]}"
+          names = set()
+          for idx, line in enumerate(lines[1:], 2):
+              cols = line.split("\t")
+              assert len(cols) == 14, f"line {idx}: expected 14 cols, got {len(cols)}"
+              name, ver, path, sha = cols[0], cols[1], cols[2], cols[3]
+              assert name and ver and path, f"line {idx}: empty required field"
+              assert len(sha) == 64 and all(c in "0123456789abcdef" for c in sha), f"line {idx}: bad sha256"
+              assert ".." not in path and "\\" not in path, f"line {idx}: unsafe path {path}"
+              assert (name, ver) not in names, f"line {idx}: duplicate {(name, ver)}"
+              names.add((name, ver))
+          print(f"Validated {len(names)} marketplace entries OK.")
+          PY
+
+      - name: Commit and push updated index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Buitenzorg/marketplace/INDEX.TXT
+          if [ -f Buitenzorg/marketplace/INDEX.SIG ]; then
+            git add Buitenzorg/marketplace/INDEX.SIG
+          fi
+          if ! git diff --cached --quiet; then
+            COUNT=$(tail -n +2 Buitenzorg/marketplace/INDEX.TXT | wc -l)
+            git commit -m "chore(marketplace): update INDEX.TXT ($COUNT packages) [skip ci]"
+            git push
+          else
+            echo "INDEX.TXT unchanged; nothing to commit."
+          fi

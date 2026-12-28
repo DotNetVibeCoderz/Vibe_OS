@@ -63,6 +63,15 @@ dicari dengan langkah 20 di bawah.
 | 19 | Ubah ukuran jendela Terminal dengan menyeret tepinya, juga saat sebuah program berjalan; pasang **Etalase Spectre** dari Pasar lalu jalankan; `terminal tema Dracula` | Teks menata diri dan mengisi jendela; tabel, grafik, menu dan emoji tergambar utuh (**foto**) |
 | 20 | `run mtaman --ukur`, tunggu sampai selesai | Di bawah tabel kini ada baris `ukur GPU: ...`: berapa kali GPU menggambar, dan bila ada, panggilan yang ditolak beserta sebabnya (**foto** baris-baris terakhir) |
 
+### Baru 28-12-2026: Printer USB (Canon PIXMA E410) & Upgrade Pasar
+
+| # | Lakukan | Yang diharapkan |
+|---|---|---|
+| 21 | Colokkan **Canon PIXMA E410** (atau printer USB Printer Class lainnya) ke port USB, lalu jalankan `lsusb` dan `printer` | Muncul notifikasi "Printer USB terhubung"; `printer` menampilkan `Canon PIXMA E410 (04A9:181E)`, driver `Canon PIXMA (IVEC/BJRaster3)`, IEEE 1284 Device ID, dan status `Siap mencetak` (**foto**) |
+| 22 | Isi kertas HVS A4, buka **Pengaturan > Printer** (atau jalankan `print test` / `print test --mono`), lalu klik **Cetak halaman uji** | Printer menarik kertas A4 dan mencetak halaman uji 300 DPI Buitenzorg OS lengkap dengan teks, tanda sudut A4, kotak warna CMYK/RGB, dan gradasi abu-abu (**foto** hasil cetakan) |
+| 23 | Jalankan `print /disk/README.TXT` atau cetak `.png`/`.bmp` lewat Pengaturan > Printer > **Cetak berkas** | Hasil cetakan A4 300 DPI rapi; mencabut kabel USB memunculkan notifikasi "Printer USB dilepas" tanpa membuat desktop macet |
+| 24 | Sambungkan Wi-Fi, buka **Pasar**, lalu cek katalog, tombol **Segarkan**, dan tab **Gudang** | Pasar otomatis tersambung ke repo resmi di latar belakang dan memuat 48 paket (resmi + `Buitenzorg-Apps`); tambah/hapus repo tambahan bekerja di tab **Gudang** (**foto**) |
+
 Bila alatnya ada: gamepad USB di salah satu permainan Managed Apps; headset
 USB (langkah 11 dengan keluaran **Audio USB**); disk NTFS, HFS+ atau APFS lewat
 USB lalu `mount` dan `ls /usb0`. Disk APFS dan HFS+ hanya dibaca. NTFS lewat USB

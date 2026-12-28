@@ -453,3 +453,87 @@ public static class Audio
         catch (Exception e) when (Fallback(e)) { return true; }
     }
 }
+
+/// <summary>One attached USB printer reported by the kernel (<c>printer --raw</c>).</summary>
+public sealed class PrinterInfo
+{
+    public int Index;
+    public string Name = "";
+    public string UsbId = "";
+    public string Driver = "";
+    public string StatusCode = "ready";
+    public string StatusText = "Siap mencetak";
+    public string DeviceId = "";
+}
+
+/// <summary>USB printer discovery and printing actions (<c>printer</c> / <c>print</c>).</summary>
+public static class Printers
+{
+    static readonly List<PrinterInfo> SimPrinters = new()
+    {
+        new PrinterInfo
+        {
+            Index = 0,
+            Name = "Canon PIXMA E410 (simulasi)",
+            UsbId = "04A9:181E",
+            Driver = "Canon PIXMA (IVEC/BJRaster3)",
+            StatusCode = "ready",
+            StatusText = "Siap mencetak",
+            DeviceId = "MFG:Canon;CMD:BJL,BJRaster3,BSCCe,IVEC;MDL:E410 series;CLS:PRINTER;",
+        }
+    };
+
+    public static List<PrinterInfo> List()
+    {
+        if (!Shell.IsAvailable) return new List<PrinterInfo>(SimPrinters);
+        var list = new List<PrinterInfo>();
+        foreach (var line in Shell.Run("printer --raw").Lines)
+        {
+            if (!line.StartsWith("@p\t")) continue;
+            var f = line.Split('\t');
+            if (f.Length < 8) continue;
+            int.TryParse(f[1], out int idx);
+            list.Add(new PrinterInfo
+            {
+                Index = idx,
+                Name = f[2],
+                UsbId = f[3],
+                Driver = f[4],
+                StatusCode = f[5],
+                StatusText = f[6],
+                DeviceId = f[7] == "-" ? "" : f[7],
+            });
+        }
+        return list;
+    }
+
+    public static (bool Ok, string Message) PrintTest(int index = 0, bool mono = false)
+    {
+        if (!Shell.IsAvailable)
+            return (true, "Halaman uji terkirim ke " + SimPrinters[0].Name + (mono ? " (hitam-putih)." : " (warna CMYK)."));
+        var r = Shell.Run("print test --printer " + index + (mono ? " --mono" : ""));
+        string msg = r.Output.Trim();
+        return (!msg.StartsWith("Gagal") && !msg.StartsWith("print:"), msg.Length > 0 ? msg : "Halaman uji terkirim.");
+    }
+
+    public static (bool Ok, string Message) PrintFile(string path, int index = 0, bool mono = false)
+    {
+        string clean = (path ?? "").Trim();
+        if (clean.Length == 0 || clean.Contains(' ') || clean.Contains('"') || clean.Contains(';') || clean.Contains('|'))
+            return (false, "Path berkas tidak boleh kosong atau berisi spasi/karakter khusus.");
+        if (!Shell.IsAvailable)
+            return (true, "Berkas " + clean + " terkirim ke " + SimPrinters[0].Name + (mono ? " (mono)." : " (warna)."));
+        var r = Shell.Run("print " + clean + " --printer " + index + (mono ? " --mono" : ""));
+        string msg = r.Output.Trim();
+        return (!msg.StartsWith("Gagal") && !msg.StartsWith("print:"), msg.Length > 0 ? msg : "Berkas terkirim.");
+    }
+
+    public static (bool Ok, string Message) Reset(int index = 0)
+    {
+        if (!Shell.IsAvailable)
+            return (true, "printer #" + index + ": USB SOFT_RESET terkirim (simulasi).");
+        var r = Shell.Run("printer reset " + index);
+        string msg = r.Output.Trim();
+        return (!msg.Contains("gagal") && !msg.Contains("tidak ada"), msg.Length > 0 ? msg : "Reset terkirim.");
+    }
+}

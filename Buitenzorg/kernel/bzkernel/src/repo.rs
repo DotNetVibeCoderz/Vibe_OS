@@ -46,7 +46,13 @@ const ICONS: &str = "/disk/REPOICON";
 pub const OFFICIAL: &str = "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg/marketplace";
 /// ... and the key its index is signed with (scripts/build-marketplace.sh).
 pub const OFFICIAL_KEY: &str = "adca7b548976d6c74192750a8f5ff7a836205bfc72431a2974aafdcef29b6688";
-const MAX_BODY: usize = 16 * 1024 * 1024;
+const MAX_BODY: usize = 64 * 1024 * 1024;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RepoSource {
+    pub url: String,
+    pub key: Option<String>,
+}
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Entry {
@@ -95,7 +101,7 @@ pub fn parse_index(text: &str) -> Result<Vec<Entry>, String> {
     let mut out = Vec::new();
     for l in lines {
         let f: Vec<&str> = l.split('\t').collect();
-        if f.len() < 6 || f[0].is_empty() {
+        if f.len() < 6 || f[0].is_empty() || f[2].contains("..") || f[2].contains('\\') {
             continue;
         }
         let depends = if f[4] == "-" { Vec::new() } else { f[4].split(',').map(|d| d.trim().to_string()).filter(|d| !d.is_empty()).collect() };
@@ -112,7 +118,11 @@ pub fn parse_index(text: &str) -> Result<Vec<Entry>, String> {
             category: more(7).to_uppercase(),
             size: more(8).parse().unwrap_or(0),
             author: more(9),
-            icon: more(10).split_once(':').filter(|(p, h)| h.len() == 64 && !p.contains("..")).map(|(p, h)| (p.to_string(), h.to_ascii_lowercase())),
+            // rsplit_once handles absolute https://.../icon.png:<64-hex-sha256> as well as relative paths
+            icon: more(10)
+                .rsplit_once(':')
+                .filter(|(p, h)| !p.is_empty() && h.len() == 64 && !p.contains("..") && !p.contains('\\'))
+                .map(|(p, h)| (p.to_string(), h.to_ascii_lowercase())),
             permissions: more(11),
             license: more(12),
             description: more(13),
@@ -187,13 +197,26 @@ pub fn check_url(url: &str) -> Result<(), String> {
     }
 }
 
+/// Resolve `path` against `base_url`: supports absolute `https://`/`http://` URLs
+/// as well as nested relative paths (rejecting `..` or `\` traversal).
+pub fn resolve_url(base_url: &str, path: &str) -> Result<String, String> {
+    let p = path.trim();
+    if p.is_empty() || p.contains("..") || p.contains('\\') || p.contains(' ') {
+        return Err(format!("{}: path tidak sah", p));
+    }
+    if p.starts_with("https://") || p.starts_with("http://") {
+        check_url(p)?;
+        return Ok(p.to_string());
+    }
+    Ok(format!("{}/{}", base_url.trim().trim_end_matches('/'), p.trim_start_matches('/')))
+}
+
 /// The temporary file `munduh --fetch` writes into.
 const TLS_TMP: &str = "/disk/REPOTLS.TMP";
 
 /// GET over https through the managed TLS client (CLRHOST + Buitenzorg.Net):
 /// spawn `munduh --fetch URL FILE`, wait, read the file.
-fn https_get(url: &str, path: &str) -> Result<Vec<u8>, String> {
-    let full = format!("{}/{}", url.trim().trim_end_matches('/'), path.trim_start_matches('/'));
+fn https_get_full(full: &str, label: &str) -> Result<Vec<u8>, String> {
     let _ = crate::vfs::remove(TLS_TMP);
     let pid = crate::app::spawn_with_args("munduh", &format!("--fetch {} {}", full, TLS_TMP))
         .map_err(|e| format!("https: pembantu TLS (munduh) tidak bisa dijalankan: {}", e))?;
@@ -203,17 +226,25 @@ fn https_get(url: &str, path: &str) -> Result<Vec<u8>, String> {
     if code != 0 {
         let log = crate::applog::text_of(pid).unwrap_or_default();
         let why = log.lines().rev().find(|l| l.starts_with("munduh:")).unwrap_or("unduhan gagal").trim();
-        return Err(format!("{}: {}", path, why));
+        return Err(format!("{}: {}", label, why));
     }
-    data.map_err(|e| format!("{}: {}", path, e))
+    data.map_err(|e| format!("{}: {}", label, e))
 }
 
-/// HTTP/1.0 GET (or https through `https_get`); the body of a 200 answer.
+/// HTTP/1.0 GET (or https through `https_get_full`); supports both relative paths
+/// and absolute `http://`/`https://` URLs.
 pub fn http_get(url: &str, path: &str) -> Result<Vec<u8>, String> {
-    if url.trim().starts_with("https://") {
-        return https_get(url, path);
+    let full = resolve_url(url, path)?;
+    if full.starts_with("https://") {
+        return https_get_full(&full, path);
     }
-    let (code, status, body) = http_request(url, "GET", path, &[], 10_000)?;
+    // Split full http://IP[:PORT]/path into base + relative path
+    let rest = full.strip_prefix("http://").unwrap_or(&full);
+    let (base, rel) = match rest.find('/') {
+        Some(i) => (format!("http://{}", &rest[..i]), &rest[i + 1..]),
+        None => (full.clone(), ""),
+    };
+    let (code, status, body) = http_request(&base, "GET", rel, &[], 10_000)?;
     if code != 200 {
         return Err(format!("{}: {}", path, status));
     }
@@ -294,10 +325,67 @@ pub fn http_request(url: &str, method: &str, path: &str, body: &[u8], stall_ms: 
     Ok((code, status, data[split + 4..].to_vec()))
 }
 
+fn configured_repos() -> Vec<RepoSource> {
+    let Ok(t) = crate::vfs::read(CONFIG) else { return Vec::new() };
+    let Ok(s) = String::from_utf8(t) else { return Vec::new() };
+    let mut out: Vec<RepoSource> = Vec::new();
+    let mut primary_url: Option<String> = None;
+    let mut primary_key: Option<String> = None;
+    for l in s.lines() {
+        let l = l.trim();
+        if let Some(v) = l.strip_prefix("url ") {
+            let u = v.trim();
+            if !u.is_empty() {
+                primary_url = Some(u.to_string());
+            }
+        } else if let Some(v) = l.strip_prefix("key ") {
+            let k = v.trim();
+            if !k.is_empty() {
+                primary_key = Some(k.to_string());
+            }
+        } else if let Some(v) = l.strip_prefix("repo ") {
+            let mut parts = v.split_whitespace();
+            if let Some(u) = parts.next() {
+                let k = parts.next().map(|x| x.to_string());
+                if !out.iter().any(|r| r.url == u) {
+                    out.push(RepoSource { url: u.to_string(), key: k });
+                }
+            }
+        }
+    }
+    if let Some(u) = primary_url {
+        if !out.iter().any(|r| r.url == u) {
+            out.insert(0, RepoSource { url: u, key: primary_key });
+        }
+    }
+    out
+}
+
+fn save_repos(repos: &[RepoSource]) -> Result<(), &'static str> {
+    if repos.is_empty() {
+        let _ = crate::vfs::remove(CONFIG);
+        return Ok(());
+    }
+    let mut text = format!("url {}\n", repos[0].url);
+    if let Some(k) = &repos[0].key {
+        text.push_str(&format!("key {}\n", k));
+    }
+    for r in &repos[1..] {
+        match &r.key {
+            Some(k) => text.push_str(&format!("repo {} {}\n", r.url, k)),
+            None => text.push_str(&format!("repo {}\n", r.url)),
+        }
+    }
+    crate::vfs::write(CONFIG, text.as_bytes())
+}
+
 fn config(key: &str) -> Option<String> {
-    let t = crate::vfs::read(CONFIG).ok()?;
-    let s = String::from_utf8(t).ok()?;
-    s.lines().find_map(|l| l.strip_prefix(key).and_then(|v| v.strip_prefix(' ')).map(|u| u.trim().to_string()))
+    let repos = configured_repos();
+    match key {
+        "url" => repos.first().map(|r| r.url.clone()),
+        "key" => repos.first().and_then(|r| r.key.clone()),
+        _ => None,
+    }
 }
 
 pub fn repo_url() -> Option<String> {
@@ -305,11 +393,7 @@ pub fn repo_url() -> Option<String> {
 }
 
 fn save_config(url: &str, key: Option<&str>) -> Result<(), &'static str> {
-    let mut text = format!("url {}\n", url);
-    if let Some(k) = key {
-        text.push_str(&format!("key {}\n", k));
-    }
-    crate::vfs::write(CONFIG, text.as_bytes())
+    save_repos(&[RepoSource { url: url.to_string(), key: key.map(String::from) }])
 }
 
 fn unhex<const N: usize>(s: &str) -> Option<[u8; N]> {
@@ -441,19 +525,113 @@ pub fn knows(name: &str) -> bool {
     load_index().is_ok_and(|i| i.iter().any(|e| e.name == name))
 }
 
-/// Fetch the index (and its signature) and keep it.
-fn update(url: &str) -> Result<Vec<Entry>, String> {
-    let bytes = http_get(url, "INDEX.TXT")?;
-    let index = parse_index(&String::from_utf8_lossy(&bytes))?;
-    let known = config("key");
-    let sig = http_get(url, "INDEX.SIG").ok().map(|b| String::from_utf8_lossy(&b).into_owned());
-    let key = check_signature(&bytes, sig.as_deref(), known.as_deref())?;
-    if key.is_some() && known.is_none() {
-        save_config(url, key.as_deref()).map_err(|e| format!("{}: {}", CONFIG, e))?;
+/// Format merged index entries back into `BZREPO 1` text for `/disk/REPOIDX.TXT`.
+fn format_index(entries: &[Entry]) -> String {
+    let clean = |s: &str| if s.is_empty() { String::from("-") } else { s.replace(['\t', '\n', '\r'], " ") };
+    let mut out = String::from("BZREPO 1\n");
+    for e in entries {
+        let deps = if e.depends.is_empty() { String::from("-") } else { e.depends.join(",") };
+        let icon = match &e.icon {
+            Some((p, h)) => format!("{}:{}", p, h),
+            None => String::from("-"),
+        };
+        out.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            e.name,
+            e.version,
+            e.file,
+            e.sha256,
+            deps,
+            clean(&e.title),
+            clean(&e.kind),
+            clean(&e.category),
+            e.size,
+            clean(&e.author),
+            icon,
+            clean(&e.permissions),
+            clean(&e.license),
+            clean(&e.description),
+        ));
     }
-    crate::vfs::write(INDEX, &bytes).map_err(|e| format!("{}: {}", INDEX, e))?;
-    offer_models(&index, url);
-    Ok(index)
+    out
+}
+
+/// Merge entries from a repository at `base_url` into `merged`, converting relative
+/// file & icon paths into absolute URLs when `qualify` is true (multi-repo merge).
+fn merge_entries(merged: &mut Vec<Entry>, incoming: Vec<Entry>, base_url: &str, qualify: bool) {
+    for mut e in incoming {
+        if qualify {
+            if let Ok(full) = resolve_url(base_url, &e.file) {
+                e.file = full;
+            }
+            if let Some((ref p, ref h)) = e.icon {
+                if let Ok(full) = resolve_url(base_url, p) {
+                    e.icon = Some((full, h.clone()));
+                }
+            }
+        }
+        match merged.iter().position(|x| x.name == e.name) {
+            Some(i) if compare_versions(&merged[i].version, &e.version) == Ordering::Less => merged[i] = e,
+            Some(_) => {}
+            None => merged.push(e),
+        }
+    }
+}
+
+/// Fetch the index (and its signature) from all configured repositories and keep the
+/// cached `/disk/REPOIDX.TXT` intact when offline or all fetches fail.
+fn update_all() -> Result<(Vec<Entry>, Vec<String>), String> {
+    let mut repos = configured_repos();
+    if repos.is_empty() {
+        return Err(String::from("belum ada repo ('bz repo resmi' atau 'bz repo http://IP:PORT')"));
+    }
+    let multi = repos.len() > 1;
+    let mut merged: Vec<Entry> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    let mut raw_single: Option<Vec<u8>> = None;
+    let mut ok_count = 0usize;
+    let mut last_err = String::new();
+    let mut config_dirty = false;
+
+    for r in repos.iter_mut() {
+        match (|| -> Result<Vec<Entry>, String> {
+            let bytes = http_get(&r.url, "INDEX.TXT")?;
+            let index = parse_index(&String::from_utf8_lossy(&bytes))?;
+            let sig = http_get(&r.url, "INDEX.SIG").ok().map(|b| String::from_utf8_lossy(&b).into_owned());
+            let key = check_signature(&bytes, sig.as_deref(), r.key.as_deref())?;
+            if key.is_some() && r.key.is_none() {
+                r.key = key;
+                config_dirty = true;
+            }
+            if !multi {
+                raw_single = Some(bytes);
+            }
+            Ok(index)
+        })() {
+            Ok(index) => {
+                ok_count += 1;
+                offer_models(&index, &r.url);
+                merge_entries(&mut merged, index, &r.url, multi);
+            }
+            Err(e) => {
+                notes.push(format!("peringatan ({}): {}", r.url, e));
+                last_err = e;
+            }
+        }
+    }
+    if ok_count == 0 {
+        return Err(last_err);
+    }
+    if config_dirty {
+        let _ = save_repos(&repos);
+    }
+    if let Some(bytes) = raw_single {
+        crate::vfs::write(INDEX, &bytes).map_err(|e| format!("{}: {}", INDEX, e))?;
+    } else {
+        let text = format_index(&merged);
+        crate::vfs::write(INDEX, text.as_bytes()).map_err(|e| format!("{}: {}", INDEX, e))?;
+    }
+    Ok((merged, notes))
 }
 
 /// At boot: the models of the index kept from last time are known again.
@@ -497,7 +675,11 @@ fn fetch_icons() -> Result<usize, String> {
 fn market_raw() -> Vec<String> {
     let mut out = Vec::new();
     let clean = |s: &str| if s.is_empty() { String::from("-") } else { s.replace(['\t', '\n', '\r'], " ") };
+    let repos = configured_repos();
     out.push(format!("@repo\t{}\t{}", clean(&repo_url().unwrap_or_default()), clean(&config("key").unwrap_or_default())));
+    for r in &repos {
+        out.push(format!("@repos\t{}\t{}", clean(&r.url), clean(r.key.as_deref().unwrap_or(""))));
+    }
     let index = load_index().unwrap_or_default();
     for e in &index {
         let have = installed_version(&e.name);
@@ -558,21 +740,68 @@ fn in_use(name: &str) -> bool {
 pub fn command(args: &[&str]) -> Vec<String> {
     let one = |s: String| alloc::vec![s];
     match args {
-        ["repo"] => match repo_url() {
-            Some(u) => one(format!(
-                "repo: {} (indeks: {}; {})",
-                u,
-                if crate::vfs::stat(INDEX).is_ok() { INDEX } else { "belum ada, 'bz update'" },
-                config("key").map_or(String::from("tanpa tanda tangan"), |k| format!("ditandatangani {}...", &k[..16.min(k.len())]))
-            )),
-            None => one(String::from("repo: belum diatur ('bz repo http://IP:PORT'; di QEMU user-net PC = 10.0.2.2)")),
-        },
+        ["repo"] | ["repo", "list"] => {
+            let repos = configured_repos();
+            if repos.is_empty() {
+                return one(String::from("repo: belum diatur ('bz repo resmi' atau 'bz repo http://IP:PORT')"));
+            }
+            let mut out = Vec::new();
+            for (idx, r) in repos.iter().enumerate() {
+                let sig = r.key.as_ref().map_or(String::from("tanpa tanda tangan"), |k| format!("ditandatangani {}...", &k[..16.min(k.len())]));
+                if repos.len() == 1 {
+                    out.push(format!(
+                        "repo: {} (indeks: {}; {})",
+                        r.url,
+                        if crate::vfs::stat(INDEX).is_ok() { INDEX } else { "belum ada, 'bz update'" },
+                        sig
+                    ));
+                } else {
+                    out.push(format!("repo [{}]: {} ({})", idx + 1, r.url, sig));
+                }
+            }
+            out
+        }
         ["repo", "off"] => {
             let _ = crate::vfs::remove(CONFIG);
             let _ = crate::vfs::remove(INDEX);
             one(String::from("repo: dilepas"))
         }
         ["repo", "resmi" | "official"] => command(&["repo", OFFICIAL, OFFICIAL_KEY]),
+        ["repo", "add", "resmi" | "official"] => command(&["repo", "add", OFFICIAL, OFFICIAL_KEY]),
+        ["repo", "add", _, key] if unhex::<32>(key).is_none() => one(String::from("repo: kunci = 64 digit hex")),
+        ["repo", "add", url, rest @ ..] => match check_url(url) {
+            Ok(_) => {
+                let mut repos = configured_repos();
+                if repos.iter().any(|r| r.url == *url) {
+                    return one(format!("repo: {} sudah terdaftar", url));
+                }
+                repos.push(RepoSource { url: (*url).to_string(), key: rest.first().map(|s| (*s).to_string()) });
+                match save_repos(&repos) {
+                    Ok(()) => one(format!("repo: {} ditambahkan ({} gudang aktif) -- jalankan 'bz update'", url, repos.len())),
+                    Err(e) => one(format!("repo: {}: {}", CONFIG, e)),
+                }
+            }
+            Err(e) => one(format!("repo: {}", e)),
+        },
+        ["repo", "remove" | "hapus", target] => {
+            let mut repos = configured_repos();
+            let before = repos.len();
+            if let Ok(n) = target.parse::<usize>() {
+                if n >= 1 && n <= repos.len() {
+                    repos.remove(n - 1);
+                }
+            } else {
+                repos.retain(|r| r.url != *target);
+            }
+            if repos.len() == before {
+                return one(format!("repo: '{}' tidak ditemukan", target));
+            }
+            let _ = save_repos(&repos);
+            if repos.is_empty() {
+                let _ = crate::vfs::remove(INDEX);
+            }
+            one(format!("repo: dihapus ({} gudang tersisa)", repos.len()))
+        }
         ["repo", _, key] if unhex::<32>(key).is_none() => one(String::from("repo: kunci = 64 digit hex")),
         ["repo", url, rest @ ..] => match check_url(url) {
             Ok(_) => match save_config(url, rest.first().copied()) {
@@ -582,15 +811,20 @@ pub fn command(args: &[&str]) -> Vec<String> {
             Err(e) => one(format!("repo: {}", e)),
         },
         ["update"] => {
-            let Some(url) = repo_url() else { return one(String::from("bz update: belum ada repo ('bz repo http://IP:PORT')")) };
-            match update(&url) {
-                Ok(index) => {
+            let repos = configured_repos();
+            let Some(primary) = repos.first() else {
+                return one(String::from("bz update: belum ada repo ('bz repo resmi' atau 'bz repo http://IP:PORT')"));
+            };
+            match update_all() {
+                Ok((index, notes)) => {
                     let newer: Vec<String> = index
                         .iter()
                         .filter_map(|e| installed_version(&e.name).filter(|v| compare_versions(v, &e.version) == Ordering::Less).map(|v| format!("{} {} -> {}", e.name, v, e.version)))
                         .collect();
                     let signed = config("key").map_or(String::new(), |k| format!(", ditandatangani {}...", &k[..16.min(k.len())]));
-                    let mut out = alloc::vec![format!("bz update: {} paket di {}{}", index.len(), url, signed)];
+                    let from = if repos.len() == 1 { primary.url.clone() } else { format!("{} gudang", repos.len()) };
+                    let mut out = alloc::vec![format!("bz update: {} paket di {}{}", index.len(), from, signed)];
+                    out.extend(notes);
                     if newer.is_empty() {
                         out.push(String::from("semua paket terpasang sudah versi terbaru"));
                     } else {
@@ -693,6 +927,24 @@ pub fn self_test() -> bool {
             .is_ok_and(|i| i[0].kind == "theme" && i[0].size == 2048 && i[0].author == "Ani" && i[0].icon.is_some() && i[0].permissions.is_empty() && i[0].description == "Tema hijau" && i[1].kind == "app" && i[1].icon.is_none()),
         signature_test(),
         check_url("https://repo.contoh.id/buitenzorg").is_ok() && check_url("ftp://x").is_err() && check_url("https://").is_err(),
+        resolve_url("https://a.id/repo", "Lifestyle/Adwam/adwam.bzpkg").as_deref() == Ok("https://a.id/repo/Lifestyle/Adwam/adwam.bzpkg"),
+        resolve_url("https://a.id/repo", "https://raw.githubusercontent.com/org/repo/main/app.bzpkg").as_deref()
+            == Ok("https://raw.githubusercontent.com/org/repo/main/app.bzpkg"),
+        resolve_url("https://a.id/repo", "../evil.bzpkg").is_err(),
+        parse_index(&format!(
+            "BZREPO 1\nadwam\t1.44\thttps://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Lifestyle/Adwam/adwam.bzpkg\t{}\t-\tAdwam\tapp\tLIFESTYLE\t7390000\tCommunity\thttps://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Lifestyle/Adwam/adwam.png:{}\t-\tMIT\tPendamping ibadah\n",
+            "b".repeat(64),
+            "c".repeat(64)
+        ))
+        .is_ok_and(|i| i.len() == 1 && i[0].file.starts_with("https://") && i[0].icon.as_ref().is_some_and(|(p, h)| p.starts_with("https://") && h.len() == 64)),
+        {
+            let mut m = Vec::new();
+            let a = parse_index("BZREPO 1\napp1\t1.0\tA.BZP\t00\t-\tA\n").unwrap();
+            let b = parse_index(&format!("BZREPO 1\napp1\t2.0\tSub/A2.BZP\t00\t-\tA2\tapp\tGAME\t10\tB\tSub/a2.png:{}\t-\tMIT\t-\n", "d".repeat(64))).unwrap();
+            merge_entries(&mut m, a, "https://r1.id", true);
+            merge_entries(&mut m, b, "https://r2.id", true);
+            m.len() == 1 && m[0].version == "2.0" && m[0].file == "https://r2.id/Sub/A2.BZP" && m[0].icon.as_ref().is_some_and(|(p, _)| p == "https://r2.id/Sub/a2.png")
+        },
     ];
     let ok = checks.iter().all(|c| *c);
     if ok {

@@ -156,21 +156,23 @@ pub fn add_controller(mmio: u64, dma_limit: u64, name: &'static str) -> Result<(
     let mut c = xhci::Xhci::new(mmio, dma_limit, name)?;
     crate::println!("[usb] {}: xHCI running, {} ports", name, c.ports());
     c.scan();
-    let (k, m, h, n, d) = (c.keyboards, c.mice, c.hubs, c.device_count(), c.disks);
+    let (k, m, h, n, d, p) = (c.keyboards, c.mice, c.hubs, c.device_count(), c.disks, c.printers);
     if n > 0 {
         crate::println!(
-            "[kernel] MILESTONE: USB OK ({}: xHCI, {} device(s): {} hub(s), {} keyboard(s), {} mouse/mice, {} disk(s); HID boot protocol)",
+            "[kernel] MILESTONE: USB OK ({}: xHCI, {} device(s): {} hub(s), {} keyboard(s), {} mouse/mice, {} disk(s), {} printer(s); HID boot protocol)",
             name,
             n,
             h,
             k,
             m,
-            d
+            d,
+            p
         );
     } else {
         crate::println!("[usb] {}: no devices connected", name);
     }
     let disks = c.disks_found();
+    let printers = c.printers_found();
     // provisional: the platform's audio init (which may run later) decides
     if c.speakers > 0 && (crate::audio::wants_usb() || !crate::audio::has_card()) {
         AUDIO_SINK.store(true, Ordering::Relaxed);
@@ -182,6 +184,20 @@ pub fn add_controller(mmio: u64, dma_limit: u64, name: &'static str) -> Result<(
     };
     for (device, sectors, name) in disks {
         crate::driver::register_block_device(Box::new(UsbDisk { controller, device, sectors, name }));
+    }
+    {
+        let mut plist = PRINTERS.lock();
+        for pr in printers {
+            plist.push(UsbPrinter {
+                controller,
+                device: pr.device,
+                vid: pr.vid,
+                pid: pr.pid,
+                protocol: pr.protocol,
+                label: pr.label,
+                device_id: pr.device_id,
+            });
+        }
     }
     Ok((k, m))
 }
@@ -252,6 +268,65 @@ pub fn init_pci() -> usize {
     found
 }
 
+/// An attached USB Printer Class device (0x07/0x01).
+#[derive(Clone)]
+pub struct UsbPrinter {
+    pub controller: usize,
+    pub device: usize,
+    pub vid: u16,
+    pub pid: u16,
+    pub protocol: u8,
+    pub label: String,
+    pub device_id: String,
+}
+
+static PRINTERS: Mutex<Vec<UsbPrinter>> = Mutex::new(Vec::new());
+
+/// Snapshot of all currently attached USB printers.
+pub fn printers() -> Vec<UsbPrinter> {
+    PRINTERS.lock().clone()
+}
+
+/// Write raw job bytes to USB printer `index` (Bulk OUT).
+pub fn printer_write(index: usize, data: &[u8]) -> Result<usize, &'static str> {
+    let (ci, di) = {
+        let list = PRINTERS.lock();
+        let p = list.get(index).ok_or("printer USB tidak ditemukan")?;
+        (p.controller, p.device)
+    };
+    CONTROLLERS.lock()[ci].printer_write(di, data)
+}
+
+/// Read status/response bytes from USB printer `index` (Bulk IN, if bidirectional).
+pub fn printer_read(index: usize, buf: &mut [u8], timeout_ms: u64) -> Result<usize, &'static str> {
+    let (ci, di) = {
+        let list = PRINTERS.lock();
+        let p = list.get(index).ok_or("printer USB tidak ditemukan")?;
+        (p.controller, p.device)
+    };
+    CONTROLLERS.lock()[ci].printer_read(di, buf, timeout_ms)
+}
+
+/// Read USB Printer Class port status byte (bit 5 = paper empty, bit 4 = selected, bit 3 = not error).
+pub fn printer_status(index: usize) -> Result<u8, &'static str> {
+    let (ci, di) = {
+        let list = PRINTERS.lock();
+        let p = list.get(index).ok_or("printer USB tidak ditemukan")?;
+        (p.controller, p.device)
+    };
+    CONTROLLERS.lock()[ci].printer_status(di)
+}
+
+/// Send USB Printer Class SOFT_RESET to printer `index`.
+pub fn printer_reset(index: usize) -> Result<(), &'static str> {
+    let (ci, di) = {
+        let list = PRINTERS.lock();
+        let p = list.get(index).ok_or("printer USB tidak ditemukan")?;
+        (p.controller, p.device)
+    };
+    CONTROLLERS.lock()[ci].printer_reset(di)
+}
+
 /// Hot-plugged disks that are mounted: (controller, device, mount name).
 static HOT_MOUNTS: Mutex<Vec<(usize, usize, String)>> = Mutex::new(Vec::new());
 
@@ -260,6 +335,8 @@ static HOT_MOUNTS: Mutex<Vec<(usize, usize, String)>> = Mutex::new(Vec::new());
 pub fn poll() {
     let mut new_disks = Vec::new();
     let mut gone_disks = Vec::new();
+    let mut new_printers = Vec::new();
+    let mut gone_printers = Vec::new();
     if let Some(mut list) = CONTROLLERS.try_lock() {
         for (ci, c) in list.iter_mut().enumerate() {
             c.poll();
@@ -267,6 +344,9 @@ pub fn poll() {
             let (n, g) = c.take_disk_changes();
             new_disks.extend(n.into_iter().map(|d| (ci, d)));
             gone_disks.extend(g.into_iter().map(|d| (ci, d)));
+            let (np, gp) = c.take_printer_changes();
+            new_printers.extend(np.into_iter().map(|p| (ci, p)));
+            gone_printers.extend(gp.into_iter().map(|d| (ci, d)));
         }
         // endpoint states every 5 s, a dozen times, for hardware bring-up
         let now = crate::arch::cpu::timestamp();
@@ -278,6 +358,30 @@ pub fn poll() {
                 c.report_endpoints();
             }
         }
+    }
+    for (controller, device) in gone_printers {
+        let mut plist = PRINTERS.lock();
+        if let Some(k) = plist.iter().position(|p| p.controller == controller && p.device == device) {
+            let gone = plist.remove(k);
+            drop(plist);
+            let title = crate::printer::friendly_name(gone.vid, gone.pid, &gone.device_id);
+            crate::println!("[usb] printer {} unplugged ({})", gone.label, title);
+            crate::notify::post("Printer", "Printer USB dilepas", &title);
+        }
+    }
+    for (controller, pr) in new_printers {
+        let title = crate::printer::friendly_name(pr.vid, pr.pid, &pr.device_id);
+        PRINTERS.lock().push(UsbPrinter {
+            controller,
+            device: pr.device,
+            vid: pr.vid,
+            pid: pr.pid,
+            protocol: pr.protocol,
+            label: pr.label.clone(),
+            device_id: pr.device_id.clone(),
+        });
+        crate::println!("[usb] hot-plugged printer ready: {} ({:04x}:{:04x})", title, pr.vid, pr.pid);
+        crate::notify::post("Printer", "Printer USB terhubung", &title);
     }
     // mounts happen with the controller list unlocked: every sector the
     // FAT driver reads takes it

@@ -102,6 +102,7 @@ mod vfs;
 mod hwio;
 mod settings;
 mod usb;
+mod printer;
 mod virtio;
 mod vmm;
 mod wallpaper;

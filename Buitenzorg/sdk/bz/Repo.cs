@@ -86,38 +86,106 @@ static class RepoCli
         };
     }
 
-    /// <summary>Write DIR/INDEX.TXT; the packages it lists.</summary>
-    public static List<Pkg> WriteIndex(string dir, bool sign = false, Org.BouncyCastle.Crypto.Parameters.Ed25519PrivateKeyParameters? key = null)
+    const long MaxPackageBytes = 64L << 20;
+
+    static bool IsSkippedSubdir(string root, string file)
+    {
+        var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
+        var parts = rel.Split('/');
+        for (int i = 0; i < parts.Length - 1; i++)
+        {
+            if (parts[i] is "src" or ".git" or "bin" or "obj" or "ICONS" or "node_modules") return true;
+        }
+        return false;
+    }
+
+    static string? FindIcon(string rootDir, string pkgFile, string pkgName)
+    {
+        string[] candidates =
+        {
+            Path.Combine(rootDir, IconFolder, pkgName + ".png"),
+            Path.ChangeExtension(pkgFile, ".png"),
+            Path.Combine(Path.GetDirectoryName(pkgFile) ?? rootDir, pkgName + ".png"),
+            Path.Combine(Path.GetDirectoryName(pkgFile) ?? rootDir, "icon.png"),
+        };
+        foreach (var c in candidates)
+            if (File.Exists(c)) return c;
+        return null;
+    }
+
+    static string Qualify(string rootDir, string file, string? baseUrl)
+    {
+        string rel = Path.GetRelativePath(rootDir, file).Replace('\\', '/');
+        if (string.IsNullOrWhiteSpace(baseUrl)) return rel;
+        return baseUrl.TrimEnd('/') + "/" + rel.TrimStart('/');
+    }
+
+    /// <summary>Write DIR/INDEX.TXT (scanning subfolders recursively, plus optional extra
+    /// directories indexed with absolute URLs); returns the packages it lists.</summary>
+    public static List<Pkg> WriteIndex(
+        string dir,
+        bool sign = false,
+        Org.BouncyCastle.Crypto.Parameters.Ed25519PrivateKeyParameters? key = null,
+        IReadOnlyList<(string Dir, string BaseUrl)>? extras = null)
     {
         static string C(string s) => string.IsNullOrWhiteSpace(s) ? "-" : s.Replace('\t', ' ').ReplaceLineEndings(" ").Trim();
-        // what the App Store shows, after the fields every device reads
-        string More(Pkg p, long size)
+        var rows = new List<(string Name, string Version, string FileRef, string Line, Pkg Pkg)>();
+
+        void Scan(string rootDir, string? baseUrl)
         {
-            var icon = Path.Combine(dir, IconFolder, p.Name + ".png");
-            string i = File.Exists(icon) ? $"{IconFolder}/{Path.GetFileName(icon)}:{Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(icon)))}" : "-";
-            return $"\t{p.Kind}\t{C(p.Category)}\t{size}\t{C(p.Author)}\t{i}\t{C(p.Permissions)}\t{C(p.License)}\t{C(p.Description)}\n";
+            if (!Directory.Exists(rootDir)) return;
+            foreach (var f in Directory.GetFiles(rootDir, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.Ordinal))
+            {
+                if (IsSkippedSubdir(rootDir, f)) continue;
+                string ext = Path.GetExtension(f).ToLowerInvariant();
+                if (ext == ".model")
+                {
+                    var kv = File.ReadAllLines(f).Select(l => l.Split('=', 2)).Where(x => x.Length == 2).ToDictionary(x => x[0].Trim(), x => x[1].Trim());
+                    string K(string k) => kv.GetValueOrDefault(k, "");
+                    var mp = new Pkg(K("name"), K("version"), K("title"), "") { Kind = "model", Category = "MODEL AI", Author = K("author"), License = K("license"), Description = K("description") };
+                    if (mp.Name.Length == 0) continue;
+                    string? iconFile = FindIcon(rootDir, f, mp.Name);
+                    string iconCol = iconFile != null ? $"{Qualify(rootDir, iconFile, baseUrl)}:{Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(iconFile)))}" : "-";
+                    string url = K("url");
+                    if (!url.Contains("://") && !string.IsNullOrWhiteSpace(baseUrl)) url = baseUrl.TrimEnd('/') + "/" + url.TrimStart('/');
+                    long size = long.TryParse(K("size"), out var sz) ? sz : 0;
+                    string line = $"{mp.Name}\t{mp.Version}\t{url}\t{K("sha256")}\t-\t{C(mp.Title)}\t{mp.Kind}\t{C(mp.Category)}\t{size}\t{C(mp.Author)}\t{iconCol}\t-\t{C(mp.License)}\t{C(mp.Description)}\n";
+                    rows.Add((mp.Name, mp.Version, url, line, mp));
+                    continue;
+                }
+                if (ext is not (".bzpkg" or ".bzp")) continue;
+                var info = new FileInfo(f);
+                if (info.Length > MaxPackageBytes)
+                {
+                    Console.Error.WriteLine($"bz repo: {f} exceeds 64 MiB ({info.Length} bytes), skipped");
+                    continue;
+                }
+                var bytes = File.ReadAllBytes(f);
+                var p = ReadManifest(bytes);
+                if (p == null) { Console.Error.WriteLine($"bz repo: {Path.GetFileName(f)} is not a .bzpkg, skipped"); continue; }
+                string deps = string.IsNullOrWhiteSpace(p.Depends) ? "-" : string.Join(',', p.Depends.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                string fileRef = Qualify(rootDir, f, baseUrl);
+                string? iconPath = FindIcon(rootDir, f, p.Name);
+                string iconCol2 = iconPath != null ? $"{Qualify(rootDir, iconPath, baseUrl)}:{Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(iconPath)))}" : "-";
+                string rowLine = $"{p.Name}\t{p.Version}\t{fileRef}\t{Convert.ToHexStringLower(SHA256.HashData(bytes))}\t{deps}\t{C(p.Title)}\t{p.Kind}\t{C(p.Category)}\t{bytes.Length}\t{C(p.Author)}\t{iconCol2}\t{C(p.Permissions)}\t{C(p.License)}\t{C(p.Description)}\n";
+                rows.Add((p.Name, p.Version, fileRef, rowLine, p));
+            }
         }
+
+        Scan(dir, null);
+        if (extras != null)
+            foreach (var (extraDir, baseUrl) in extras)
+                Scan(extraDir, baseUrl);
+
+        // Deterministic sort (by Name, Version, FileRef) and exact (Name, Version) dedup
+        var seen = new HashSet<(string, string)>(EqualityComparer<(string, string)>.Default);
         var sb = new StringBuilder("BZREPO 1\n");
         var pkgs = new List<Pkg>();
-        foreach (var f in Directory.GetFiles(dir).OrderBy(f => f, StringComparer.Ordinal))
+        foreach (var r in rows.OrderBy(r => r.Name, StringComparer.Ordinal).ThenBy(r => r.Version, StringComparer.Ordinal).ThenBy(r => r.FileRef, StringComparer.Ordinal))
         {
-            string ext = Path.GetExtension(f).ToLowerInvariant();
-            if (ext == ".model")
-            {
-                var kv = File.ReadAllLines(f).Select(l => l.Split('=', 2)).Where(x => x.Length == 2).ToDictionary(x => x[0].Trim(), x => x[1].Trim());
-                string K(string k) => kv.GetValueOrDefault(k, "");
-                var mp = new Pkg(K("name"), K("version"), K("title"), "") { Kind = "model", Category = "MODEL AI", Author = K("author"), License = K("license"), Description = K("description") };
-                sb.Append($"{mp.Name}\t{mp.Version}\t{K("url")}\t{K("sha256")}\t-\t{C(mp.Title)}{More(mp, long.Parse(K("size")))}");
-                pkgs.Add(mp);
-                continue;
-            }
-            if (ext is not (".bzpkg" or ".bzp")) continue;
-            var bytes = File.ReadAllBytes(f);
-            var p = ReadManifest(bytes);
-            if (p == null) { Console.Error.WriteLine($"bz repo: {Path.GetFileName(f)} is not a .bzpkg, skipped"); continue; }
-            string deps = string.IsNullOrWhiteSpace(p.Depends) ? "-" : string.Join(',', p.Depends.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-            sb.Append($"{p.Name}\t{p.Version}\t{Path.GetFileName(f)}\t{Convert.ToHexStringLower(SHA256.HashData(bytes))}\t{deps}\t{C(p.Title)}{More(p, bytes.Length)}");
-            pkgs.Add(p);
+            if (!seen.Add((r.Name, r.Version))) continue;
+            sb.Append(r.Line);
+            pkgs.Add(r.Pkg);
         }
         var index = Encoding.UTF8.GetBytes(sb.ToString());
         File.WriteAllBytes(Path.Combine(dir, IndexName), index);
@@ -212,12 +280,13 @@ static class RepoCli
                         s.Flush();
                         return;
                     }
-                    string path = Path.Combine(_dir, name);
+                    string fullPath = Path.GetFullPath(Path.Combine(_dir, name.Replace('/', Path.DirectorySeparatorChar)));
+                    string rootPrefix = _dir.EndsWith(Path.DirectorySeparatorChar) ? _dir : _dir + Path.DirectorySeparatorChar;
                     byte[] body;
                     string status;
-                    // only plain file names inside the folder, and its icons
-                    string bare = name.StartsWith(IconFolder + "/", StringComparison.Ordinal) ? name[(IconFolder.Length + 1)..] : name;
-                    if (line[0] != "GET" || bare.Length == 0 || name == OwnersName || bare.Contains('/') || name.Contains('\\') || name.Contains("..") || !File.Exists(path))
+                    // allow files inside the repository folder (including nested category subfolders), blocking traversal
+                    if (line[0] != "GET" || name.Length == 0 || name == OwnersName || name.Contains('\\') || name.Contains("..")
+                        || !fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
                     {
                         status = "404 Not Found";
                         body = Encoding.ASCII.GetBytes("not found\n");
@@ -225,7 +294,7 @@ static class RepoCli
                     else
                     {
                         status = "200 OK";
-                        body = File.ReadAllBytes(path);
+                        body = File.ReadAllBytes(fullPath);
                     }
                     Log?.Invoke($"{((IPEndPoint)c.Client.RemoteEndPoint!).Address} GET /{name} -> {status} ({body.Length} bytes)");
                     var h = Encoding.ASCII.GetBytes($"HTTP/1.0 {status}\r\nContent-Length: {body.Length}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n");
@@ -245,11 +314,23 @@ static class RepoCli
     {
         switch (args)
         {
-            case ["index", var dir, .. var how] when how is [] or ["--sign"]:
+            case ["index", var dir, .. var how]:
             {
                 if (!Directory.Exists(dir)) return Fail($"not a folder: {dir}");
-                if (how.Length > 0 && !Signing.HasKey) return Fail("no signing key: run 'bz keygen' first");
-                var pkgs = WriteIndex(dir, how.Length > 0);
+                bool sign = false;
+                var extras = new List<(string Dir, string BaseUrl)>();
+                for (int i = 0; i < how.Length; i++)
+                {
+                    if (how[i] == "--sign") sign = true;
+                    else if (how[i] == "--extra" && i + 2 < how.Length)
+                    {
+                        extras.Add((how[i + 1], how[i + 2]));
+                        i += 2;
+                    }
+                    else return Fail("usage: bz repo index DIR [--sign] [--extra EXTRA_DIR BASE_URL]...");
+                }
+                if (sign && !Signing.HasKey) return Fail("no signing key: run 'bz keygen' first");
+                var pkgs = WriteIndex(dir, sign, extras: extras);
                 Console.WriteLine($"{Path.Combine(dir, IndexName)}: {pkgs.Count} package(s)");
                 foreach (var p in pkgs) Console.WriteLine($"  {p.Name} {p.Version}" + (p.Depends.Length > 0 ? $" (depends {p.Depends})" : ""));
                 return 0;
@@ -473,6 +554,33 @@ static class RepoCli
             Expect(ok1 && idx.Count(l => l.StartsWith("repoapp\t")) == 2 && idx.Any(l => l.StartsWith("repoapp\t1.11\trepoapp-1.11.bzpkg")),
                    "bz publish repoapp 1.11: next to 1.10, both in the index");
             Expect(!ok2 && again.Contains("already"), "publishing the same version again is refused");
+
+            // Recursive subfolder & extra absolute-URL indexing
+            string sub = Path.Combine(dir, "Lifestyle", "SubApp");
+            Directory.CreateDirectory(sub);
+            File.WriteAllBytes(Path.Combine(sub, "subapp.bzpkg"), ScriptPackage("subapp", "1.0", "SUB.SH", "echo sub\n"));
+            byte[] subPng = [0x89, (byte)'P', (byte)'N', (byte)'G', 9, 8, 7];
+            File.WriteAllBytes(Path.Combine(sub, "subapp.png"), subPng);
+            string extDir = Path.Combine(Path.GetTempPath(), "bzrepo-ext-" + Environment.ProcessId);
+            Directory.CreateDirectory(Path.Combine(extDir, "Games", "ExtApp"));
+            File.WriteAllBytes(Path.Combine(extDir, "Games", "ExtApp", "extapp.bzpkg"), ScriptPackage("extapp", "2.1", "EXT.SH", "echo ext\n"));
+            File.WriteAllBytes(Path.Combine(extDir, "Games", "ExtApp", "extapp.png"), subPng);
+            try
+            {
+                var rpkgs = WriteIndex(dir, extras: new[] { (extDir, "https://raw.githubusercontent.com/org/apps/main/packages") });
+                var rlines = File.ReadAllLines(Path.Combine(dir, IndexName));
+                var subRow = rlines.Select(l => l.Split('\t')).FirstOrDefault(f => f[0] == "subapp");
+                var extRow = rlines.Select(l => l.Split('\t')).FirstOrDefault(f => f[0] == "extapp");
+                Expect(subRow != null && subRow[2] == "Lifestyle/SubApp/subapp.bzpkg" && subRow[10].StartsWith("Lifestyle/SubApp/subapp.png:"),
+                    "recursive subfolder package + sibling PNG icon indexed");
+                Expect(extRow != null && extRow[2] == "https://raw.githubusercontent.com/org/apps/main/packages/Games/ExtApp/extapp.bzpkg"
+                    && extRow[10].StartsWith("https://raw.githubusercontent.com/org/apps/main/packages/Games/ExtApp/extapp.png:"),
+                    "extra directory indexed with absolute GitHub raw URLs");
+                var fetchedSub = http.GetByteArrayAsync("Lifestyle/SubApp/subapp.bzpkg").GetAwaiter().GetResult();
+                Expect(fetchedSub.Length > 0, "nested subfolder package served over HTTP");
+            }
+            finally { try { Directory.Delete(extDir, true); } catch { } }
+
             MarketTest(dir, Expect);
         }
         catch (Exception e) { failed++; Console.WriteLine("  FAIL " + e.Message); }

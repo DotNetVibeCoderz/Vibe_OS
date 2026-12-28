@@ -106,6 +106,7 @@ mod hwio;
 mod settings;
 mod sntp;
 mod usb;
+mod printer;
 mod virtio;
 mod vmm;
 mod wallpaper;
