@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.sonarsimulator",
+  "name": "SonarSimulator",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SonarSimulator.dll",
+  "category": "PROFESSION",
+  "profession": "Navy",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Naval active/passive sonar simulator with 360-degree PPI scope, LOFAR waterfall spectrogram, thermocline SVP & TMA",
+  "description": "SonarSimulator adalah simulator sonar maritim aktif & pasif untuk profesi Angkatan Laut (Navy) di Buitenzorg OS: layar radar-sonar PPI 360 derajat berfosfor zamrud, spektrogram waterfall LOFAR tanda tangan akustik, profil kecepatan suara (SVP) lapisan termoklin, klasifikasi kontak bawah laut/permukaan & analisis Target Motion Analysis (TMA). SonarSimulator is a naval active/passive sonar simulator for Buitenzorg OS featuring a 360-degree phosphor PPI scope, LOFAR waterfall spectrogram, thermocline SVP acoustics, contact classification, and Target Motion Analysis (TMA).",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

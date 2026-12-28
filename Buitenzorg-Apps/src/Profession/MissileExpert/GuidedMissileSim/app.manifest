@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.guidedmissilesim",
+  "name": "GuidedMissileSim",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "GuidedMissileSim.dll",
+  "category": "PROFESSION",
+  "profession": "MissileExpert",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Guided missile & ballistic trajectory simulator with Proportional Navigation (PN/APN), aerodynamic drag, Skia engagement radar & intercept reports",
+  "description": "GuidedMissileSim adalah simulator lintasan rudal terpandu & balistik untuk Ahli Rudal di Buitenzorg OS: fisika dorong roket & hambat atmosfer eksponensial, algoritma pemanduan Proportional Navigation (PN/APN) dengan batas G-load, 3 skenario taktis (SAM Intercept, Sea-Skimmer, Balistik), visualisasi lintasan & seeker Skia, dan ekspor laporan uji CSV. GuidedMissileSim is a guided missile & ballistic flight simulator for Buitenzorg OS featuring rocket thrust & exponential drag physics, Proportional Navigation (PN/APN) guidance with G-limiter, 3 tactical scenarios, Skia engagement visualization, and CSV flight reports.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

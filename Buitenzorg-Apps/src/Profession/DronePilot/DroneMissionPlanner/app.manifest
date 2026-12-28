@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.dronemissionplanner",
+  "name": "DroneMissionPlanner",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "DroneMissionPlanner.dll",
+  "category": "PROFESSION",
+  "profession": "DronePilot",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "UAV drone mission planner, photogrammetry waypoint route builder, geofence/battery RTH calculator & Skia HUD flight simulator",
+  "description": "DroneMissionPlanner adalah perencana misi UAV & simulator penerbangan drone untuk Pilot Drone di Buitenzorg OS: pembuatan rute waypoint & grid fotogrametri interaktif, batas geofence, kalkulasi baterai & cadangan RTH, ekspor MAVLink .PLAN JSON, serta simulator kokpit HUD Artificial Horizon Skia. DroneMissionPlanner is a UAV mission planner & flight simulator for Drone Pilots on Buitenzorg OS featuring interactive waypoint & photogrammetry routes, geofencing, battery/RTH calculator, MAVLink .PLAN JSON export, and a Skia Artificial Horizon HUD.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

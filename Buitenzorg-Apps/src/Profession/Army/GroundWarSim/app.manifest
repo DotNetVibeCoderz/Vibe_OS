@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.groundwarsim",
+  "name": "GroundWarSim",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "GroundWarSim.dll",
+  "category": "PROFESSION",
+  "profession": "Army",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Tactical ground operations simulator with topographic LOS terrain, combined-arms units, logistics & After-Action Review (AAR)",
+  "description": "GroundWarSim adalah simulator operasi tempur darat taktis untuk profesi TNI AD / Army di Buitenzorg OS: peta kontur topografi 16x10 dengan kalkulasi garis pandang (Line-of-Sight), satuan gabungan (Infanteri, Tank/Kavaleri, Artileri, Pertahanan Udara), logistik amunisi & BBM, resolusi pertempuran berbasis medan, dan laporan evaluasi AAR. GroundWarSim is a tactical combined-arms ground war simulator for Buitenzorg OS featuring a 16x10 topographic LOS map, infantry/armor/artillery/AD units, ammo & fuel logistics, terrain combat resolution, and After-Action Review (AAR) reports.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
