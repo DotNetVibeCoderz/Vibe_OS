@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 69,
+    "osApps": 70,
     "desktopTools": 1,
-    "totalProducts": 70,
+    "totalProducts": 71,
     "categories": 15,
-    "screenshots": 283,
-    "totalPkgBytes": 31050775,
-    "totalPkgHuman": "29.61 MiB",
+    "screenshots": 287,
+    "totalPkgBytes": 31084508,
+    "totalPkgHuman": "29.64 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 30
+      "count": 31
     },
     {
       "key": "Security",
@@ -2387,6 +2387,55 @@
       ],
       "marketingId": "assets/mkt/naskah/banner-id.webp",
       "marketingEn": "assets/mkt/naskah/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.nettopolab",
+      "slug": "nettopolab",
+      "name": "NetTopoLab",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "NetworkAdmin",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "an offline IPv4 and IPv6 subnet planner with virtual VLANs and route simulation",
+      "descId": "Kalkulator CIDR dan laboratorium topologi jaringan luring.",
+      "descEn": "NetTopoLab is an offline IPv4 and IPv6 subnet planner with virtual VLANs and route simulation.",
+      "selftest": "13/13 OK",
+      "pkgFile": "nettopolab.bzpkg",
+      "pkgBytes": 33733,
+      "pkgSize": "33 KiB",
+      "sha256": "c23210364b0aec93bfde1a4b6e64b14c23776341c426e3319806ef7a38314373",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/NetworkAdmin/NetTopoLab/nettopolab.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/NetworkAdmin/NetTopoLab/nettopolab.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/NetworkAdmin/NetTopoLab",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/NetworkAdmin/NetTopoLab/docs",
+      "installCmd": "bz install nettopolab",
+      "runCmd": "run nettopolab",
+      "icon": "assets/icons/nettopolab.webp",
+      "screenshots": [
+        "assets/shots/nettopolab/01-topologi-id.webp",
+        "assets/shots/nettopolab/02-cidr-id.webp",
+        "assets/shots/nettopolab/03-routes-en.webp",
+        "assets/shots/nettopolab/04-ipv6-en.webp"
+      ],
+      "marketingId": "assets/mkt/nettopolab/banner-id.webp",
+      "marketingEn": "assets/mkt/nettopolab/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

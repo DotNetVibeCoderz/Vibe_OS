@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.nettopolab",
+  "name": "NetTopoLab",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "NetTopoLab.dll",
+  "category": "PROFESSION",
+  "profession": "NetworkAdmin",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "an offline IPv4 and IPv6 subnet planner with virtual VLANs and route simulation",
+  "description": "Kalkulator CIDR dan laboratorium topologi jaringan luring. NetTopoLab is an offline IPv4 and IPv6 subnet planner with virtual VLANs and route simulation.",
+  "permissions": [],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
