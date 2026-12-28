@@ -259,7 +259,7 @@ function getCatLabel(app) {
 
 function getAppIcon(app) {
   if (app.icon) return `<img src="${esc(app.icon)}" alt="${esc(app.name)}" loading="lazy" />`;
-  return `<div style="width:100%;height:100%;display:grid;place-items:center;font-family:Syne,sans-serif;font-weight:800;font-size:16px;color:var(--emerald);background:var(--emerald-soft)">${esc(app.name.slice(0, 2).toUpperCase())}</div>`;
+  return `<div style="width:100%;height:100%;display:grid;place-items:center;font-family:'Space Grotesk',sans-serif;font-weight:800;font-size:16px;color:var(--emerald);background:var(--emerald-soft)">${esc(app.name.slice(0, 2).toUpperCase())}</div>`;
 }
 
 function showToast(msg) {
@@ -841,7 +841,7 @@ dotnet run --project tools/app-browser/BuitenzorgAppBrowser.csproj</pre>
 
     <div class="modal-grid">
       <div>
-        <h3 style="font-family:Syne,sans-serif;font-size:17px;margin-bottom:10px">${esc(isDesktop ? dict.modal_pc_title : dict.modal_install_title)}</h3>
+        <h3 style="font-family:'Space Grotesk',sans-serif;font-size:17px;margin-bottom:10px">${esc(isDesktop ? dict.modal_pc_title : dict.modal_install_title)}</h3>
         ${!isDesktop ? `
           <div class="tab-strip">
             <button type="button" class="tab-btn${state.modalTab === 'term' ? ' active' : ''}" data-inst-tab="term">${esc(dict.modal_tab_term)}</button>
@@ -863,7 +863,7 @@ dotnet run --project tools/app-browser/BuitenzorgAppBrowser.csproj</pre>
       </div>
 
       <div>
-        <h3 style="font-family:Syne,sans-serif;font-size:17px;margin-bottom:10px">${esc(dict.modal_specs)}</h3>
+        <h3 style="font-family:'Space Grotesk',sans-serif;font-size:17px;margin-bottom:10px">${esc(dict.modal_specs)}</h3>
         <div class="spec-list">
           <div class="spec-item"><div class="spec-k">${esc(dict.spec_id)}</div><div class="spec-v mono">${esc(app.id)}</div></div>
           <div class="spec-item"><div class="spec-k">${esc(dict.spec_ver)}</div><div class="spec-v mono">v${esc(app.version)}</div></div>
