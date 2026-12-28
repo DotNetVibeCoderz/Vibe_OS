@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 94,
+    "osApps": 96,
     "desktopTools": 1,
-    "totalProducts": 95,
+    "totalProducts": 97,
     "categories": 16,
-    "screenshots": 383,
-    "totalPkgBytes": 31680076,
-    "totalPkgHuman": "30.21 MiB",
+    "screenshots": 391,
+    "totalPkgBytes": 31774426,
+    "totalPkgHuman": "30.30 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -34,7 +34,7 @@
         "id": "Edukasi",
         "en": "Education"
       },
-      "count": 10
+      "count": 12
     },
     {
       "key": "Finance",
@@ -1072,6 +1072,55 @@
       ],
       "marketingId": "assets/mkt/circuitlab/banner-id.webp",
       "marketingEn": "assets/mkt/circuitlab/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.codementorai",
+      "slug": "codementorai",
+      "name": "CodeMentorAI",
+      "version": "1.0.0",
+      "category": "Education",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Edukasi",
+        "en": "Education"
+      },
+      "pillar": "learn",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Review code and practice algorithm complexity in four languages",
+      "descId": "Pelatih algoritma dan peninjau kode empat bahasa. Review code and practice algorithm complexity in four languages.",
+      "descEn": "Review code and practice algorithm complexity in four languages",
+      "selftest": "17/17 OK",
+      "pkgFile": "codementorai.bzpkg",
+      "pkgBytes": 40101,
+      "pkgSize": "39 KiB",
+      "sha256": "234887840392d9c737626cfd9e0af4c5d6786a43375e4856da18e42a4484c424",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Education/CodeMentorAI/codementorai.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Education/CodeMentorAI/codementorai.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Education/CodeMentorAI",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Education/CodeMentorAI/docs",
+      "installCmd": "bz install codementorai",
+      "runCmd": "run codementorai",
+      "icon": "assets/icons/codementorai.webp",
+      "screenshots": [
+        "assets/shots/codementorai/01-main-id.webp",
+        "assets/shots/codementorai/02-action-id.webp",
+        "assets/shots/codementorai/03-main-en.webp",
+        "assets/shots/codementorai/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/codementorai/banner-id.webp",
+      "marketingEn": "assets/mkt/codementorai/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -2983,6 +3032,55 @@
       ],
       "marketingId": "assets/mkt/papanklasik/banner-id.webp",
       "marketingEn": "assets/mkt/papanklasik/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.paperdigest",
+      "slug": "paperdigest",
+      "name": "PaperDigest",
+      "version": "1.0.0",
+      "category": "Education",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Edukasi",
+        "en": "Education"
+      },
+      "pillar": "learn",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Read research with summaries, questions and citations",
+      "descId": "Pembaca riset dengan ringkasan, tanya jawab dan sitasi. Read research with summaries, questions and citations.",
+      "descEn": "Read research with summaries, questions and citations",
+      "selftest": "18/18 OK",
+      "pkgFile": "paperdigest.bzpkg",
+      "pkgBytes": 54249,
+      "pkgSize": "53 KiB",
+      "sha256": "59692cd37bea02d34da0329aa9ad49b91dd29b895aa8efd246099ec8b7a25fdb",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Education/PaperDigest/paperdigest.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Education/PaperDigest/paperdigest.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Education/PaperDigest",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Education/PaperDigest/docs",
+      "installCmd": "bz install paperdigest",
+      "runCmd": "run paperdigest",
+      "icon": "assets/icons/paperdigest.webp",
+      "screenshots": [
+        "assets/shots/paperdigest/01-main-id.webp",
+        "assets/shots/paperdigest/02-action-id.webp",
+        "assets/shots/paperdigest/03-main-en.webp",
+        "assets/shots/paperdigest/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/paperdigest/banner-id.webp",
+      "marketingEn": "assets/mkt/paperdigest/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

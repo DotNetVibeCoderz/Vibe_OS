@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**94 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**96 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -156,3 +156,5 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 ## Aplikasi AI dan Internet
 
 - [SpeakEnglish](../src/Education/SpeakEnglish/docs/testing.md) · [Promosi ID](../src/Education/SpeakEnglish/docs/marketing/id/) · [English](../src/Education/SpeakEnglish/docs/marketing/en/)
+- [CodeMentorAI](../src/Education/CodeMentorAI/docs/testing.md) · [Promosi ID](../src/Education/CodeMentorAI/docs/marketing/id/) · [English](../src/Education/CodeMentorAI/docs/marketing/en/)
+- [PaperDigest](../src/Education/PaperDigest/docs/testing.md) · [Promosi ID](../src/Education/PaperDigest/docs/marketing/id/) · [English](../src/Education/PaperDigest/docs/marketing/en/)

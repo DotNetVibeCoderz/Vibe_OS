@@ -22,10 +22,10 @@
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 9 | 3 | **75%** | 12 paket lulus QEMU. PR-27, PR-31 dan PR-32 masih parsial. |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 22 | 0 | **100,0%** | 22 widget lulus QEMU |
-| **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 1 | **0%** | 1 paket lulus QEMU |
+| **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 2 | 1 | **20%** | 3 paket lulus QEMU |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **90** | **4** | **75,6%** | 94/119 paket lulus QEMU (79,0%), termasuk 4 parsial. |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **92** | **4** | **77,3%** | 96/119 paket lulus QEMU (80,7%), termasuk 4 parsial. |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -37,7 +37,7 @@
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
-| **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | 1 paket teruji, 1 parsial |
+| **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 2 | 18 | 20 | 3 paket teruji, 1 parsial |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
@@ -233,8 +233,8 @@
 | ID | Kategori | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `AI-01` | Education | **SpeakEnglish** | [SpeakEnglish](src/Education/SpeakEnglish/README.md) | C# JIT + `Buitenzorg.AI` + Vault + Audio (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 18/18 QEMU, Percakapan per giliran, CEFR indikatif dan mikrofon belum diuji langsung |
-| `AI-02` | Education | **CodeMentorAI** | `Education/CodeMentorAI` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AI-03` | Education | **PaperDigest** | `Education/PaperDigest` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-02` | Education | **CodeMentorAI** | [CodeMentorAI](src/Education/CodeMentorAI/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 17/17 QEMU |
+| `AI-03` | Education | **PaperDigest** | [PaperDigest](src/Education/PaperDigest/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 18/18 QEMU |
 | `AI-04` | Work | **ScanBusinessCard** | `Work/ScanBusinessCard` | C# JIT + Webcam/CV + `Buitenzorg.AI` + Vault + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `AI-05` | Work | **MeetingScribe** | `Work/MeetingScribe` | C# JIT + Audio + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `AI-06` | Work | **ResumeCraft** | `Work/ResumeCraft` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
@@ -276,6 +276,8 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-29 (Siklus 33, Wave 9)** — CodeMentorAI, PaperDigest lulus 35 pemeriksaan di PC serta QEMU.
 
 - **2026-12-29 (Siklus 32, Wave 9)** — SpeakEnglish lulus 18 pemeriksaan di PC serta QEMU.
 

@@ -1,0 +1,31 @@
+{
+  "id": "org.buitenzorg.codementorai",
+  "name": "CodeMentorAI",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "CodeMentorAI.dll",
+  "category": "EDUCATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Review code and practice algorithm complexity in four languages",
+  "description": "Pelatih algoritma dan peninjau kode empat bahasa. Review code and practice algorithm complexity in four languages.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "filesystem.read"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

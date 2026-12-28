@@ -1,0 +1,32 @@
+{
+  "id": "org.buitenzorg.paperdigest",
+  "name": "PaperDigest",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PaperDigest.dll",
+  "category": "EDUCATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Read research with summaries, questions and citations",
+  "description": "Pembaca riset dengan ringkasan, tanya jawab dan sitasi. Read research with summaries, questions and citations.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}
