@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **75 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 16 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **77 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 16 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 75 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 77 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (75/119 live QEMU · 63.0%)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (77/119 live QEMU · 64.7%)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -251,6 +251,8 @@ Buitenzorg-Apps/
 | 73 | **WorldClock** | `Widget/Work` | `1.0.0` | C# .NET 10 | Original | 24 KiB | 7/7 OK di QEMU | Cari jam kerja yang beririsan di tujuh zona waktu. | [Source](src/Widget/Work/WorldClock/README.md) · [Paket](packages/Widget/Work/WorldClock/README.md) |
 | 74 | **FocusTimer** | `Widget/Work` | `1.0.0` | C# .NET 10 | Original | 22 KiB | 6/6 OK di QEMU | Mulai satu sesi fokus langsung dari desktop. | [Source](src/Widget/Work/FocusTimer/README.md) · [Paket](packages/Widget/Work/FocusTimer/README.md) |
 | 75 | **StickyNotes** | `Widget/Work` | `1.0.0` | C# .NET 10 | Original | 19 KiB | 6/6 OK di QEMU | Catat tugas kecil dan centang langsung di desktop. | [Source](src/Widget/Work/StickyNotes/README.md) · [Paket](packages/Widget/Work/StickyNotes/README.md) |
+| 76 | **CurrencyRate** | `Widget/Work` | `1.0.0` | C# .NET 10 | Original | 23 KiB | 7/7 OK di QEMU | Konversi tujuh satuan ke rupiah dengan kurs pilihan Anda. | [Source](src/Widget/Work/CurrencyRate/README.md) · [Paket](packages/Widget/Work/CurrencyRate/README.md) |
+| 77 | **SystemPulse** | `Widget/Work` | `1.0.0` | C# .NET 10 | Original | 22 KiB | 7/7 OK di QEMU | Lihat beban CPU dan ruang disk dari desktop. | [Source](src/Widget/Work/SystemPulse/README.md) · [Paket](packages/Widget/Work/SystemPulse/README.md) |
 
 ---
 

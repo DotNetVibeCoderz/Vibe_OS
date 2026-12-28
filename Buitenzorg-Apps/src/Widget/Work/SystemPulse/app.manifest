@@ -1,0 +1,29 @@
+{
+  "id": "org.buitenzorg.systempulse",
+  "name": "SystemPulse",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SystemPulse.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a live CPU, heap, disk and network frame monitor",
+  "description": "Ringkasan CPU, heap, ruang disk dan frame jaringan. SystemPulse is a live CPU, heap, disk and network frame monitor.",
+  "permissions": [
+    "system"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

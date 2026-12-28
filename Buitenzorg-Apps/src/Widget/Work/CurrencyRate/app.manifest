@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.currencyrate",
+  "name": "CurrencyRate",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "CurrencyRate.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a two-way IDR converter using manually entered rates",
+  "description": "Konversi IDR dari kurs yang Anda masukkan. CurrencyRate is a two-way IDR converter using manually entered rates.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

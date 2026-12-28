@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 75,
+    "osApps": 77,
     "desktopTools": 1,
-    "totalProducts": 76,
+    "totalProducts": 78,
     "categories": 16,
-    "screenshots": 307,
-    "totalPkgBytes": 31212343,
-    "totalPkgHuman": "29.77 MiB",
+    "screenshots": 315,
+    "totalPkgBytes": 31258536,
+    "totalPkgHuman": "29.81 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -138,7 +138,7 @@
         "id": "Widget Desktop",
         "en": "Desktop Widgets"
       },
-      "count": 4
+      "count": 6
     }
   ],
   "apps": [
@@ -1121,6 +1121,55 @@
       ],
       "marketingId": "assets/mkt/cuaca/banner-id.webp",
       "marketingEn": "assets/mkt/cuaca/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.currencyrate",
+      "slug": "currencyrate",
+      "name": "CurrencyRate",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Work",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a two-way IDR converter using manually entered rates",
+      "descId": "Konversi IDR dari kurs yang Anda masukkan.",
+      "descEn": "CurrencyRate is a two-way IDR converter using manually entered rates.",
+      "selftest": "7/7 OK",
+      "pkgFile": "currencyrate.bzpkg",
+      "pkgBytes": 23680,
+      "pkgSize": "23 KiB",
+      "sha256": "6298a2035ada89eb9586b9a4ed36325d4b1fed807d647a310b2ef4dc0bb5e2b9",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/CurrencyRate/currencyrate.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/CurrencyRate/currencyrate.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/CurrencyRate",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/CurrencyRate/docs",
+      "installCmd": "bz install currencyrate",
+      "runCmd": "run currencyrate",
+      "icon": "assets/icons/currencyrate.webp",
+      "screenshots": [
+        "assets/shots/currencyrate/01-convert-id.webp",
+        "assets/shots/currencyrate/02-reverse-id.webp",
+        "assets/shots/currencyrate/03-convert-en.webp",
+        "assets/shots/currencyrate/04-reverse-en.webp"
+      ],
+      "marketingId": "assets/mkt/currencyrate/banner-id.webp",
+      "marketingEn": "assets/mkt/currencyrate/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3473,6 +3522,55 @@
       ],
       "marketingId": "assets/mkt/surat/banner-id.webp",
       "marketingEn": "assets/mkt/surat/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.systempulse",
+      "slug": "systempulse",
+      "name": "SystemPulse",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Work",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a live CPU, heap, disk and network frame monitor",
+      "descId": "Ringkasan CPU, heap, ruang disk dan frame jaringan.",
+      "descEn": "SystemPulse is a live CPU, heap, disk and network frame monitor.",
+      "selftest": "7/7 OK",
+      "pkgFile": "systempulse.bzpkg",
+      "pkgBytes": 22513,
+      "pkgSize": "22 KiB",
+      "sha256": "4e47a0f27623e55f1a7c2d185ec63ca124026d72f1ac93f6ef240b1837d11e1c",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/SystemPulse/systempulse.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/SystemPulse/systempulse.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/SystemPulse",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/SystemPulse/docs",
+      "installCmd": "bz install systempulse",
+      "runCmd": "run systempulse",
+      "icon": "assets/icons/systempulse.webp",
+      "screenshots": [
+        "assets/shots/systempulse/01-live-id.webp",
+        "assets/shots/systempulse/02-detail-id.webp",
+        "assets/shots/systempulse/03-live-en.webp",
+        "assets/shots/systempulse/04-detail-en.webp"
+      ],
+      "marketingId": "assets/mkt/systempulse/banner-id.webp",
+      "marketingEn": "assets/mkt/systempulse/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
