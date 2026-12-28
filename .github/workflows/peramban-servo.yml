@@ -1,0 +1,52 @@
+name: PerambanServo — Native Buitenzorg OS Cross-Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Buitenzorg-Apps/src/Internet/PerambanServo/**"
+      - ".github/workflows/peramban-servo.yml"
+  workflow_dispatch:
+
+jobs:
+  build-peramban-servo:
+    name: Build PerambanServo (Servo Stylo + Vello CPU + Boa ES2025) for Buitenzorg OS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust stable + musl targets (x86_64 & aarch64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl,aarch64-unknown-linux-musl
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: Buitenzorg-Apps/src/Internet/PerambanServo
+
+      - name: Host selftest (Servo Stylo + Vello CPU + Boa ES2025)
+        working-directory: Buitenzorg-Apps/src/Internet/PerambanServo
+        run: cargo run --release -- --selftest
+
+      - name: Prepare Buitenzorg OS POSIX sysroot (patched musl + libbz.a)
+        working-directory: Buitenzorg
+        run: |
+          bash scripts/fetch-doom.sh
+          bash scripts/prepare-posix.sh x86_64
+          bash scripts/prepare-posix.sh aarch64
+
+      - name: Cross-compile PerambanServo native ELF (x86_64 & aarch64)
+        working-directory: Buitenzorg-Apps/src/Internet/PerambanServo
+        run: |
+          python3 scripts/build-buitenzorg.py --arch x86_64 --out-elf dist/x86_64/PERAMBANSERVO.ELF
+          python3 scripts/build-buitenzorg.py --arch aarch64 --out-elf dist/aarch64/PERAMBANSERVO.ELF
+          ls -lh dist/x86_64/PERAMBANSERVO.ELF dist/aarch64/PERAMBANSERVO.ELF
+
+      - name: Upload native ELF artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: peramban-servo-buitenzorg-elf
+          path: |
+            Buitenzorg-Apps/src/Internet/PerambanServo/dist/x86_64/PERAMBANSERVO.ELF
+            Buitenzorg-Apps/src/Internet/PerambanServo/dist/aarch64/PERAMBANSERVO.ELF
+          retention-days: 14

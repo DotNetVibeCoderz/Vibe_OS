@@ -43,6 +43,7 @@ Buitenzorg-Apps/
 │   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
 │   ├── Graphics/SketsaVektor/             # Studio Diagram & Flowchart Vektor 2D Skia + SVG (Original · ID/EN)
 │   ├── Internet/KabarFeed/                # Pembaca Berita RSS 2.0/Atom 1.0 3-Panel & OPML (Original · ID/EN)
+│   ├── Internet/PerambanServo/            # Peramban Web Modern Native Rust: Servo Stylo + Vello CPU + Boa ES2025 (Port · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
 │   ├── Lifestyle/Cuaca/                   # Dasbor Cuaca Atmosferik, Kurva 24 Jam Skia & 7 Hari (Original · ID/EN)
 │   ├── Lifestyle/JurnalHarian/            # Buku Harian Pribadi Luring, Pelacak Mood & Markdown (Original · ID/EN)
@@ -82,6 +83,7 @@ Buitenzorg-Apps/
 │   ├── Graphics/PikselKarya/pikselkarya.bzpkg
 │   ├── Graphics/SketsaVektor/sketsavektor.bzpkg
 │   ├── Internet/KabarFeed/kabarfeed.bzpkg
+│   ├── Internet/PerambanServo/perambanservo.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
 │   ├── Lifestyle/Cuaca/cuaca.bzpkg
 │   ├── Lifestyle/JurnalHarian/jurnalharian.bzpkg
@@ -144,6 +146,7 @@ Buitenzorg-Apps/
 | 36 | **BalapNusantara** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `159 KiB` (4 berkas) | ✅ **6/6 OK** (`MILESTONE: BALAPNUSANTARA OK` di QEMU) | Balap arkade **pseudo-3D** sirkuit ikonik Indonesia (*Puncak Pass Bogor*, *Sirkuit Mandalika*, *Jembatan Suramadu*) dwibahasa **ID/EN**: proyeksi 54-lapis Skia, Turbo Nitro ganda, 6 mobil rival, model 3D **Blender 5.2** & rekor `.BLP`. | [Source & README](src/Games/BalapNusantara/README.md) · [Docs](src/Games/BalapNusantara/docs/architecture.md) · [Package](packages/Games/BalapNusantara/README.md) · [Marketing ID](src/Games/BalapNusantara/docs/marketing/id/marketing-copy.md) · [EN](src/Games/BalapNusantara/docs/marketing/en/marketing-copy.md) |
 | 37 | **RimbaQuest** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `188 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: RIMBAQUEST OK` di QEMU) | RPG petualangan aksi **2D Rimba & Candi Nusantara** dwibahasa **ID/EN**: peta tile `16×10` Skia, 3 Kristal Pusaka, 5 monster + *Raja Candi*, jurus Pedang, Bola Api & Pulih, Mata Air Suci, Tetua Desa & simpan `.RMQ`. | [Source & README](src/Games/RimbaQuest/README.md) · [Docs](src/Games/RimbaQuest/docs/architecture.md) · [Package](packages/Games/RimbaQuest/README.md) · [Marketing ID](src/Games/RimbaQuest/docs/marketing/id/marketing-copy.md) · [EN](src/Games/RimbaQuest/docs/marketing/en/marketing-copy.md) |
 | 38 | **BoyEmu** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `144 KiB` (4 berkas) | ✅ **11/11 OK** (`MILESTONE: BOYEMU OK` di QEMU) | Emulator **Game Boy DMG-01** berbasis CPU **Sharp SM83 (LR35902)** asli & PPU `160×144` 2bpp dwibahasa **ID/EN**: 3 ROM homebrew rakitan asli (*Demo Nusantara*, *Brick Boy*, *Uji CPU SM83*), 3 palet LCD, Debugger & Disassembler live + state `.GBS`. | [Source & README](src/Games/BoyEmu/README.md) · [Docs](src/Games/BoyEmu/docs/architecture.md) · [Package](packages/Games/BoyEmu/README.md) · [Marketing ID](src/Games/BoyEmu/docs/marketing/id/marketing-copy.md) · [EN](src/Games/BoyEmu/docs/marketing/en/marketing-copy.md) |
+| 39 | **PerambanServo** *(Flagship)* | `Internet` (`INTERNET`) | `1.0.0` | **Rust Native ELF** (`Servo Stylo 0.26` + `html5ever` + `Taffy` + `Vello CPU 0.5` + `Boa ES2025` + `Rustls TLS 1.3` di atas POSIX `musl` + `libbz.a`) | **Port** (Flagship Servo Engine Stack untuk Buitenzorg OS) | `14.11 MiB` (2 berkas, `x86_64` + CI `aarch64`) | ✅ **12/12 OK** (`MILESTONE: PERAMBANSERVO OK` di QEMU) | **Peramban Web Modern ("Peramban 2")** native Rust 100% murni dwibahasa **ID/EN**: CSS Grid, Flexbox, `:has()`, `--var`, inline SVG (`usvg` + `vello_cpu` SIMD), eksekusi live JavaScript ES2025 (`Boa`), HTTP/HTTPS TLS 1.3, multi-tab, 5 portal `servo://`, & **DevTools Inspector** live. | [Source & README](src/Internet/PerambanServo/README.md) · [Docs](src/Internet/PerambanServo/docs/architecture.md) · [Package](packages/Internet/PerambanServo/README.md) · [Marketing ID](src/Internet/PerambanServo/docs/marketing/id/marketing-copy.md) · [EN](src/Internet/PerambanServo/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -545,6 +548,15 @@ Buitenzorg-Apps/
 | Demo Nusantara DMG Olive + Debugger SM83 (Gelap · ID) | Brick Boy Arcade · Amber CRT (Gelap · ID) |
 |---|---|
 | ![BoyEmu Nusantara DMG](src/Games/BoyEmu/docs/screenshot/01-nusantara-dmg.png) | ![BoyEmu Brick Boy Amber](src/Games/BoyEmu/docs/screenshot/02-brickboy-amber.png) |
+
+### 39. PerambanServo (`v1.0.0`) — Kategori: `Internet` *(Flagship Port · Native Rust ELF · ID/EN)*
+- **Source & Package**: [`src/Internet/PerambanServo`](src/Internet/PerambanServo/README.md) · [`perambanservo.bzpkg`](packages/Internet/PerambanServo/perambanservo.bzpkg) (`14.11 MiB`, `12/12 OK` di QEMU) · **CI**: [`.github/workflows/peramban-servo.yml`](../.github/workflows/peramban-servo.yml)
+
+| Beranda Servo Stylo + Vello CPU (Gelap · ID) | Lab JS ES2025 + DevTools Live (Gelap · EN) |
+|---|---|
+| ![PerambanServo Home Dark](src/Internet/PerambanServo/docs/screenshot/01-home-dark.png) | ![PerambanServo JS DevTools EN](src/Internet/PerambanServo/docs/screenshot/03-js-devtools-en.png) |
+| **Uji CSS Grid & Flexbox (Gelap · ID)** | **Galeri SVG Vello CPU (Terang · ID)** |
+| ![PerambanServo CSS Grid](src/Internet/PerambanServo/docs/screenshot/02-css-grid.png) | ![PerambanServo SVG Light](src/Internet/PerambanServo/docs/screenshot/04-home-light.png) |
 
 ---
 
