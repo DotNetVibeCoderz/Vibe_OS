@@ -4,7 +4,7 @@ Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
-Sejumlah gambar konten marketing di folder ini memadukan **karya latar 3D studio dari MCP GPT Image 2.5 Flare (Microsoft Foundry)** dengan **tangkapan layar asli beresolusi tinggi** dari situs GitHub Pages 3D, aplikasi Buitenzorg OS di QEMU (termasuk *PerambanServo* dan render Cycles *Blender 3D BalapNusantara*), serta keterangan instalasi resmi paket universal **`.bzpkg`**.
+Sejumlah gambar konten marketing di folder ini memadukan **karya latar 3D studio dari MCP GPT Image 2.5 Flare (Microsoft Foundry)** dengan **tangkapan layar asli beresolusi tinggi** dari situs GitHub Pages 3D (**119 Aplikasi OS · 20 Kategori · 100% Roadmap Wave 0–11**), aplikasi Buitenzorg OS di QEMU (termasuk *PerambanServo*, *BalapNusantara 3D*, dan *VoiceBoardAAC* Wave 11 Aksesibilitas), serta keterangan instalasi resmi paket universal **`.bzpkg`**.
 
 ---
 
@@ -17,7 +17,7 @@ Buitenzorg-Apps/docs/
 │   ├── 01-storefront-hero-dark.png                 # Hero Dark Mode + Konstelasi 3D WebGL & PerambanServo
 │   ├── 02-storefront-hero-light-en.png             # Hero Light Mode (EN) + Render Blender 3D BalapNusantara
 │   ├── 03-storefront-flagship-bento.png            # Sorotan Flagship Bento Asimetris (5 Aplikasi Utama)
-│   ├── 04-storefront-catalog-search.png            # Pencarian Instan, 14 Kategori, Filter Multi-Aspek & Grid 3D
+│   ├── 04-storefront-catalog-search.png            # Pencarian Instan, 20 Kategori, Filter Multi-Aspek & Grid 3D
 │   ├── 05-storefront-modal-download.png            # Modal Detail Produk, Unduh .bzpkg/.sha256 & Tab Install OS
 │   ├── 06-storefront-install-mkonsol.png           # Panduan 3 Metode Instalasi di Buitenzorg OS
 │   ├── 07-storefront-mobile-responsive.png         # Tampilan Mobile Responsif (390×844 @2x)
@@ -46,22 +46,22 @@ Lihat teks caption siap pakai per platform di **[marketing/id/marketing-copy.md]
 ### 1.1 Post Peluncuran Square (`1080×1080`)
 ![Launch Square ID](marketing/id/01-instagram-launch-square.png)
 - **Berkas:** `docs/marketing/id/01-instagram-launch-square.png`
-- **Keterangan:** Materi utama pengumuman peluncuran katalog web 3D **Buitenzorg Apps** untuk Instagram Feed, LinkedIn, dan Facebook. Menggabungkan latar studio kristal obsidian 3D (*GPT Image Flare*) dengan screenshot langsung Hero 3D Storefront, sisipan aplikasi **PerambanServo (Rust ELF)** yang berjalan di QEMU, render 3D **BalapNusantara (Blender 3D)**, ringkasan metrik (`39 Aplikasi OS · 14 Kategori · 100% Lulus QEMU · ID·EN`), dan tautan live GitHub Pages.
+- **Keterangan:** Materi utama pengumuman pencapaian **100% Roadmap (119 Aplikasi OS + App Browser)** katalog web 3D **Buitenzorg Apps** untuk Instagram Feed, LinkedIn, dan Facebook. Menggabungkan latar konstelasi kristal obsidian-zamrud 3D (*GPT Image Flare*) dengan screenshot terbaru Hero 3D Storefront, sisipan aplikasi **PerambanServo (Rust ELF)** dan **VoiceBoardAAC (Wave 11 Aksesibilitas)** live QEMU, ringkasan metrik (`119 Aplikasi OS · 20 Kategori · 100% Lulus QEMU · ID·EN`), dan tautan live GitHub Pages.
 
 ### 1.2 Banner Keynote Landscape (`1600×900`)
 ![Keynote Banner ID](marketing/id/02-keynote-banner-landscape.png)
 - **Berkas:** `docs/marketing/id/02-keynote-banner-landscape.png`
-- **Keterangan:** Banner layar lebar untuk header X/Twitter, artikel LinkedIn, thumbnail YouTube, dan presentasi rilis. Menampilkan latar prisma kristal zamrud-sian 3D (*GPT Image Flare*), daftar 4 keunggulan inti ekosistem, serta perbandingan langsung tampilan **Dark Mode (ID)** dan **Light Mode (EN)** dari storefront 3D.
+- **Keterangan:** Banner layar lebar untuk header X/Twitter, artikel LinkedIn, thumbnail YouTube, dan presentasi rilis **100% Roadmap (Wave 0–11)**. Menampilkan latar pita kristal zamrud-emas 3D (*GPT Image Flare*), ringkasan 7 pilar ekosistem (**39 Harian + PerambanServo · 32 Profesi · 22 Widget · 20 AI Hibrida · 6 Aksesibilitas**), serta perbandingan langsung tampilan **Dark Mode (ID)** dan **Light Mode (EN)** dari storefront 3D.
 
 ### 1.3 Poster Vertikal Story / Reels (`1080×1920`)
 ![Story Portrait ID](marketing/id/03-story-feature-portrait.png)
 - **Berkas:** `docs/marketing/id/03-story-feature-portrait.png`
-- **Keterangan:** Format vertikal 9:16 untuk Instagram Story, Reels, TikTok, dan WhatsApp Status. Menonjolkan tangkapan layar pencarian instan & 14 kategori, pratinjau responsif ponsel (`390×844`), 3 kartu fitur utama (*Interaktif 3D WebGL*, *Unduh `.bzpkg` 1 Klik*, *Install Instan di OS*), dan cuplikan perintah terminal `$ bz install perambanservo`.
+- **Keterangan:** Format vertikal 9:16 untuk Instagram Story, Reels, TikTok, dan WhatsApp Status. Menonjolkan tangkapan layar pencarian instan & **20 kategori**, pratinjau responsif ponsel (`390×844`), 3 kartu sorotan (*119 Aplikasi · 7 Pilar*, *Unduh `.bzpkg` 1 Klik*, *Install Instan di OS*), dan cuplikan terminal `$ bz install perambanservo` (`119/119 QEMU`).
 
 ### 1.4 Infografis Cara Install di Buitenzorg OS (`1600×900`)
 ![Install Guide Infographic ID](marketing/id/04-carousel-install-guide-landscape.png)
 - **Berkas:** `docs/marketing/id/04-carousel-install-guide-landscape.png`
-- **Keterangan:** Infografis edukatif yang menjelaskan cara mengunduh paket `.bzpkg` + `.sha256` dari modal detail produk hingga memasangnya di Buitenzorg OS melalui 3 metode resmi (*Terminal MKonsol*, *GUI Berkas → Pemasang*, atau *Repo HTTP Lokal `bz repo serve`*), dipadukan dengan latar kubus modul data 3D zamrud (*GPT Image Flare*) dan tangkapan layar Simulator MKonsol.
+- **Keterangan:** Infografis edukatif yang menjelaskan cara mengunduh paket `.bzpkg` + `.sha256` dari 119 aplikasi di modal detail produk hingga memasangnya di Buitenzorg OS melalui 3 metode resmi (*Terminal MKonsol*, *GUI Berkas → Pemasang*, atau *Repo HTTP Lokal `bz repo serve`*), dipadukan dengan latar kubus modul data 3D zamrud (*GPT Image Flare*) dan tangkapan layar Simulator MKonsol.
 
 ---
 
@@ -71,10 +71,10 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 
 | Asset | Resolution | Preview | Description |
 | :--- | :--- | :--- | :--- |
-| `01-instagram-launch-square.png` | `1080×1080` | ![Launch EN](marketing/en/01-instagram-launch-square.png) | Square launch post highlighting 39 OS apps, 14 categories, live QEMU PerambanServo & Blender 3D BalapNusantara previews. |
-| `02-keynote-banner-landscape.png` | `1600×900` | ![Keynote EN](marketing/en/02-keynote-banner-landscape.png) | Wide hero banner for X, LinkedIn, YouTube & press releases contrasting Dark & Light 3D storefront views. |
-| `03-story-feature-portrait.png` | `1080×1920` | ![Story EN](marketing/en/03-story-feature-portrait.png) | Vertical 9:16 poster featuring instant search, 14 categories, mobile responsive UI, and CLI install callout. |
-| `04-carousel-install-guide-landscape.png` | `1600×900` | ![Install EN](marketing/en/04-carousel-install-guide-landscape.png) | 3-step installation visual guide pairing the product detail download modal & live MKonsol SHA-256 verification simulator. |
+| `01-instagram-launch-square.png` | `1080×1080` | ![Launch EN](marketing/en/01-instagram-launch-square.png) | Square 100% milestone post highlighting **119 OS apps**, **20 categories**, live QEMU *PerambanServo* & *VoiceBoardAAC* previews. |
+| `02-keynote-banner-landscape.png` | `1600×900` | ![Keynote EN](marketing/en/02-keynote-banner-landscape.png) | Wide hero banner for X, LinkedIn, YouTube & press releases contrasting Dark & Light 3D storefront views across all 7 pillars (Waves 0–11). |
+| `03-story-feature-portrait.png` | `1080×1920` | ![Story EN](marketing/en/03-story-feature-portrait.png) | Vertical 9:16 poster featuring instant search, **20 categories**, mobile responsive UI, and CLI install callout (`119/119 QEMU`). |
+| `04-carousel-install-guide-landscape.png` | `1600×900` | ![Install EN](marketing/en/04-carousel-install-guide-landscape.png) | 3-step installation visual guide for all 119 `.bzpkg` archives pairing the product detail download modal & live MKonsol SHA-256 verification simulator. |
 
 ---
 
@@ -82,10 +82,10 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 
 | Berkas | Tampilan & Keterangan |
 | :--- | :--- |
-| **[01-storefront-hero-dark.png](screenshot/01-storefront-hero-dark.png)** | Halaman utama **Dark Mode (ID)** dengan konstelasi Three.js WebGL 3D (39 node aplikasi) dan showcase 3D PerambanServo live QEMU. |
-| **[02-storefront-hero-light-en.png](screenshot/02-storefront-hero-light-en.png)** | Halaman utama **Light Mode (EN)** (*Morning Glasshouse*) menampilkan render 3D Cycles Blender BalapNusantara GT-R. |
+| **[01-storefront-hero-dark.png](screenshot/01-storefront-hero-dark.png)** | Halaman utama **Dark Mode (ID)** dengan konstelasi Three.js WebGL 3D, statistik **119 Aplikasi OS · 20 Kategori**, dan showcase 3D *PerambanServo* live QEMU. |
+| **[02-storefront-hero-light-en.png](screenshot/02-storefront-hero-light-en.png)** | Halaman utama **Light Mode (EN)** (*Morning Glasshouse*) menampilkan render 3D Cycles Blender *BalapNusantara GT-R* dan 119 OS Apps. |
 | **[03-storefront-flagship-bento.png](screenshot/03-storefront-flagship-bento.png)** | Tata letak **Flagship Bento Asimetris** menyoroti *PerambanServo*, *Adwam*, *BalapNusantara 3D*, *BoyEmu SM83*, dan *RimbaQuest*. |
-| **[04-storefront-catalog-search.png](screenshot/04-storefront-catalog-search.png)** | Bilah pencarian instan (`/`), dropdown filter (*Pilar*, *Asal*, *Runtime*, *Urutkan*), 14 pill kategori dengan jumlah produk, dan grid kartu 3D. |
+| **[04-storefront-catalog-search.png](screenshot/04-storefront-catalog-search.png)** | Bilah pencarian instan (`/`), dropdown filter (*Pilar*, *Asal*, *Runtime*, *Urutkan*), **20 pill kategori** dengan jumlah produk (120 total), dan grid kartu 3D. |
 | **[05-storefront-modal-download.png](screenshot/05-storefront-modal-download.png)** | Modal detail aplikasi lengkap dengan tombol unduh langsung `.bzpkg` & `.sha256`, galeri screenshot + Lightbox, spesifikasi, dan 3 tab cara install. |
 | **[06-storefront-install-mkonsol.png](screenshot/06-storefront-install-mkonsol.png)** | Bagian panduan instalasi resmi 3 metode di Buitenzorg OS (*MKonsol*, *Berkas GUI*, dan *Repo HTTP Lokal*). |
 | **[07-storefront-mobile-responsive.png](screenshot/07-storefront-mobile-responsive.png)** | Tampilan responsif mobile `390×844` dengan *Floating Island Navbar*, menu drawer hamburger, dan kartu metrik 2×2 tanpa overflow. |
