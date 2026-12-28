@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 65,
+    "osApps": 66,
     "desktopTools": 1,
-    "totalProducts": 66,
+    "totalProducts": 67,
     "categories": 15,
-    "screenshots": 267,
-    "totalPkgBytes": 30869085,
-    "totalPkgHuman": "29.44 MiB",
+    "screenshots": 271,
+    "totalPkgBytes": 30916161,
+    "totalPkgHuman": "29.48 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 26
+      "count": 27
     },
     {
       "key": "Security",
@@ -3122,6 +3122,55 @@
       ],
       "marketingId": "assets/mkt/surat/banner-id.webp",
       "marketingEn": "assets/mkt/surat/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.tanismart",
+      "slug": "tanismart",
+      "name": "TaniSmart",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Agriculture",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Plot calendar, NPK allocation, harvest costs and leaf color analysis",
+      "descId": "Kalender petak, alokasi NPK, biaya panen dan analisis warna daun.",
+      "descEn": "TaniSmart is a field journal with irrigation dates, harvest costs and leaf color analysis.",
+      "selftest": "13/13 OK",
+      "pkgFile": "tanismart.bzpkg",
+      "pkgBytes": 47076,
+      "pkgSize": "46 KiB",
+      "sha256": "71123bb9a0c3673fd7ec5161f7dc412f876ad5ea60846e735e7bbf931ab61add",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Agriculture/TaniSmart/tanismart.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Agriculture/TaniSmart/tanismart.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Agriculture/TaniSmart",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Agriculture/TaniSmart/docs",
+      "installCmd": "bz install tanismart",
+      "runCmd": "run tanismart",
+      "icon": "assets/icons/tanismart.webp",
+      "screenshots": [
+        "assets/shots/tanismart/01-petak-id.webp",
+        "assets/shots/tanismart/02-kalender-id.webp",
+        "assets/shots/tanismart/03-plots-en.webp",
+        "assets/shots/tanismart/04-leaf-en.webp"
+      ],
+      "marketingId": "assets/mkt/tanismart/banner-id.webp",
+      "marketingEn": "assets/mkt/tanismart/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

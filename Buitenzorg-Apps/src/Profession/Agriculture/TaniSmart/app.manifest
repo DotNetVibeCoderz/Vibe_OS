@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.tanismart",
+  "name": "TaniSmart",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "TaniSmart.dll",
+  "category": "PROFESSION",
+  "profession": "Agriculture",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Plot calendar, NPK allocation, harvest costs and leaf color analysis",
+  "description": "Kalender petak, alokasi NPK, biaya panen dan analisis warna daun. TaniSmart is a field journal with irrigation dates, harvest costs and leaf color analysis.",
+  "permissions": ["filesystem.read", "ai.cloud", "network"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

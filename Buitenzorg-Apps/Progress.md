@@ -20,12 +20,12 @@
 | **Subtotal Fase 1 (Aplikasi Harian · Wave 0–4)** | **39** | **39** | **0** | **100%** | 🏆 **FASE 1 SELESAI 100% (39/39 LIVE QEMU!)** |
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
-| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 6 | 0 | **50%** | 🔄 Berjalan (ContainerLoad3D lulus QEMU, berikutnya TaniSmart) |
+| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 7 | 0 | **58.3%** | 🔄 Berjalan (TaniSmart lulus QEMU, berikutnya KitchenCosting) |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **65** | **0** | **54.6%** | **65/119 terverifikasi di QEMU** |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **66** | **0** | **55.5%** | **66/119 terverifikasi di QEMU** |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -35,7 +35,7 @@
 | **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
-| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 26 | 6 | 32 | 81.3% selesai, tersisa 6 aplikasi Wave 7 |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 27 | 5 | 32 | 84.4% selesai, tersisa 5 aplikasi Wave 7 |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 0 | 22 | 22 | ⏳ Wave 8 (Work 6, Education 5, Home 6, Entertainment 5) |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
@@ -180,7 +180,7 @@
 
 ---
 
-## 🔄 Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media · 50% Selesai)
+## 🔄 Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media · 58.3% Selesai)
 
 | ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -190,7 +190,7 @@
 | `PR-24` | ElectricalEngineer | **CircuitLab** | [`Profession/ElectricalEngineer/CircuitLab`](src/Profession/ElectricalEngineer/CircuitLab/README.md) | C# JIT + Skia + SPICE (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-25` | Logistics | **GudangWMS** | [GudangWMS](src/Profession/Logistics/GudangWMS/README.md) | C# JIT + Skia + SQLite (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU, kamera fisik belum diuji |
 | `PR-26` | Logistics | **ContainerLoad3D** | [ContainerLoad3D](src/Profession/Logistics/ContainerLoad3D/README.md) | C# JIT + Skia/3D (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 17/17 QEMU |
-| `PR-27` | Agriculture | **TaniSmart** | `Profession/Agriculture/TaniSmart` | C# JIT + Skia + CV + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-27` | Agriculture | **TaniSmart** | [TaniSmart](src/Profession/Agriculture/TaniSmart/README.md) | C# JIT + Skia + CV + SQLite (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 13/13 QEMU |
 | `PR-28` | Culinary | **KitchenCosting** | `Profession/Culinary/KitchenCosting` | C# JIT + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-29` | Legal | **PerkaraDesk** | `Profession/Legal/PerkaraDesk` | C# JIT + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-30` | Mining | **BoreholeLog** | `Profession/Mining/BoreholeLog` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
@@ -276,6 +276,8 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-28 (Siklus 21, Wave 7)** — PR-27 [TaniSmart](src/Profession/Agriculture/TaniSmart/docs/testing.md) v1.0.0 lulus 13/13 di PC dan QEMU. Jurnal petak, alokasi NPK, kalender, HPP dan indikator warna daun. Layanan awan belum diuji. Empat screenshot serta materi promosi ID/EN.
 
 - **2026-12-28 (Siklus 20, Wave 7)** — PR-26 [ContainerLoad3D](src/Profession/Logistics/ContainerLoad3D/docs/testing.md) v1.0.0 lulus 17/17 di PC dan QEMU. Simulasi susunan 3D dengan tiga profil ruang, reaksi dua tumpuan, dan panduan bertahap. Empat screenshot serta materi promosi ID/EN.
 

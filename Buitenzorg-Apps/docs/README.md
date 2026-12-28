@@ -94,3 +94,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 ## Logistik
 
 - [GudangWMS](../src/Profession/Logistics/GudangWMS/README.md) · [Tangkapan layar](../src/Profession/Logistics/GudangWMS/docs/screenshot/) · [Promosi ID](../src/Profession/Logistics/GudangWMS/docs/marketing/id/) · [English](../src/Profession/Logistics/GudangWMS/docs/marketing/en/)
+
+## Pertanian
+
+- [TaniSmart](../src/Profession/Agriculture/TaniSmart/README.md) · [Tangkapan layar](../src/Profession/Agriculture/TaniSmart/docs/screenshot/) · [Promosi ID](../src/Profession/Agriculture/TaniSmart/docs/marketing/id/) · [English](../src/Profession/Agriculture/TaniSmart/docs/marketing/en/)
