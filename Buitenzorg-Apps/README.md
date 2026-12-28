@@ -32,9 +32,12 @@ Buitenzorg-Apps/
 │   ├── Education/TutorBelajar/            # Pendamping Belajar Sokratik & Kuis Adaptif STEM (Original · ID/EN)
 │   ├── Education/UnsurKimia/              # Tabel Periodik 50 Unsur, Model Bohr Skia & Massa Molar (Original · ID/EN)
 │   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
+│   ├── Games/BalapNusantara/              # Balap Arkade Pseudo-3D Sirkuit Nusantara + Aset 3D Blender (Original · ID/EN)
 │   ├── Games/BentengKebun/                # Tower Defense Kebun Raya Nusantara 3 Menara Skia (Original · ID/EN)
+│   ├── Games/BoyEmu/                      # Emulator Game Boy Sharp SM83, PPU 160×144 & Debugger Live (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
 │   ├── Games/PapanKlasik/                 # Reversi 8×8 & Empat Beruntun 6×7 AI Alpha-Beta Skia (Original · ID/EN)
+│   ├── Games/RimbaQuest/                  # RPG Petualangan Aksi 2D Rimba & Candi Nusantara 16×10 (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
 │   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
 │   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
@@ -68,9 +71,12 @@ Buitenzorg-Apps/
 │   ├── Education/TutorBelajar/tutorbelajar.bzpkg
 │   ├── Education/UnsurKimia/unsurkimia.bzpkg
 │   ├── Finance/KasHarian/kasharian.bzpkg
+│   ├── Games/BalapNusantara/balapnusantara.bzpkg
 │   ├── Games/BentengKebun/bentengkebun.bzpkg
+│   ├── Games/BoyEmu/boyemu.bzpkg
 │   ├── Games/Catur/catur.bzpkg
 │   ├── Games/PapanKlasik/papanklasik.bzpkg
+│   ├── Games/RimbaQuest/rimbaquest.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
 │   ├── Games/TebakKata/tebakkata.bzpkg
 │   ├── Graphics/PikselKarya/pikselkarya.bzpkg
@@ -135,6 +141,9 @@ Buitenzorg-Apps/
 | 33 | **JurnalHarian** | `Lifestyle` (`LIFESTYLE`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `111 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: JURNALHARIAN OK` di QEMU) | Buku harian pribadi 100% privat & luring dwibahasa **ID/EN**: linimasa harian, **5 pelacak mood + Spektrum Mood**, sorotan syukur, simpan `.JRN` & ekspor antologi **Markdown `.MD`**. | [Source & README](src/Lifestyle/JurnalHarian/README.md) · [Docs](src/Lifestyle/JurnalHarian/docs/architecture.md) · [Package](packages/Lifestyle/JurnalHarian/README.md) · [Marketing ID](src/Lifestyle/JurnalHarian/docs/marketing/id/marketing-copy.md) · [EN](src/Lifestyle/JurnalHarian/docs/marketing/en/marketing-copy.md) |
 | 34 | **PotongAudio** | `Multimedia` (`MULTIMEDIA`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `98 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: POTONGAUDIO OK` di QEMU) | Editor pemotong waveform **Peak & RMS Skia** & DSP 32-bit float luring dwibahasa **ID/EN**: batas potong IN/OUT interaktif, **Normalisasi `-1.0 dBFS`**, Fade In/Out kosinus, Reverse, meter Peak/RMS & ekspor **PCM `.WAV`**. | [Source & README](src/Multimedia/PotongAudio/README.md) · [Docs](src/Multimedia/PotongAudio/docs/architecture.md) · [Package](packages/Multimedia/PotongAudio/README.md) · [Marketing ID](src/Multimedia/PotongAudio/docs/marketing/id/marketing-copy.md) · [EN](src/Multimedia/PotongAudio/docs/marketing/en/marketing-copy.md) |
 | 35 | **BentengKebun** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `154 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: BENTENGKEBUN OK` di QEMU) | Game strategi **Tower Defense Kebun Raya Nusantara** dwibahasa **ID/EN**: 3 menara botani (*Panah Bambu*, *Meriam Anggrek*, *Embun Bogor -45%*), simulasi gelombang real-time di medan `10×7` Skia & skor `.BKB`. | [Source & README](src/Games/BentengKebun/README.md) · [Docs](src/Games/BentengKebun/docs/architecture.md) · [Package](packages/Games/BentengKebun/README.md) · [Marketing ID](src/Games/BentengKebun/docs/marketing/id/marketing-copy.md) · [EN](src/Games/BentengKebun/docs/marketing/en/marketing-copy.md) |
+| 36 | **BalapNusantara** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `159 KiB` (4 berkas) | ✅ **6/6 OK** (`MILESTONE: BALAPNUSANTARA OK` di QEMU) | Balap arkade **pseudo-3D** sirkuit ikonik Indonesia (*Puncak Pass Bogor*, *Sirkuit Mandalika*, *Jembatan Suramadu*) dwibahasa **ID/EN**: proyeksi 54-lapis Skia, Turbo Nitro ganda, 6 mobil rival, model 3D **Blender 5.2** & rekor `.BLP`. | [Source & README](src/Games/BalapNusantara/README.md) · [Docs](src/Games/BalapNusantara/docs/architecture.md) · [Package](packages/Games/BalapNusantara/README.md) · [Marketing ID](src/Games/BalapNusantara/docs/marketing/id/marketing-copy.md) · [EN](src/Games/BalapNusantara/docs/marketing/en/marketing-copy.md) |
+| 37 | **RimbaQuest** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `188 KiB` (4 berkas) | ✅ **10/10 OK** (`MILESTONE: RIMBAQUEST OK` di QEMU) | RPG petualangan aksi **2D Rimba & Candi Nusantara** dwibahasa **ID/EN**: peta tile `16×10` Skia, 3 Kristal Pusaka, 5 monster + *Raja Candi*, jurus Pedang, Bola Api & Pulih, Mata Air Suci, Tetua Desa & simpan `.RMQ`. | [Source & README](src/Games/RimbaQuest/README.md) · [Docs](src/Games/RimbaQuest/docs/architecture.md) · [Package](packages/Games/RimbaQuest/README.md) · [Marketing ID](src/Games/RimbaQuest/docs/marketing/id/marketing-copy.md) · [EN](src/Games/RimbaQuest/docs/marketing/en/marketing-copy.md) |
+| 38 | **BoyEmu** | `Games` (`GAME`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `144 KiB` (4 berkas) | ✅ **11/11 OK** (`MILESTONE: BOYEMU OK` di QEMU) | Emulator **Game Boy DMG-01** berbasis CPU **Sharp SM83 (LR35902)** asli & PPU `160×144` 2bpp dwibahasa **ID/EN**: 3 ROM homebrew rakitan asli (*Demo Nusantara*, *Brick Boy*, *Uji CPU SM83*), 3 palet LCD, Debugger & Disassembler live + state `.GBS`. | [Source & README](src/Games/BoyEmu/README.md) · [Docs](src/Games/BoyEmu/docs/architecture.md) · [Package](packages/Games/BoyEmu/README.md) · [Marketing ID](src/Games/BoyEmu/docs/marketing/id/marketing-copy.md) · [EN](src/Games/BoyEmu/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -515,6 +524,27 @@ Buitenzorg-Apps/
 | Pertempuran Menara Botani Real-Time (Gelap · ID) | Mode Terang Kebun Raya (ID) |
 |---|---|
 | ![BentengKebun Battle Dark](src/Games/BentengKebun/docs/screenshot/01-battle-dark.png) | ![BentengKebun Battle Light](src/Games/BentengKebun/docs/screenshot/04-battle-light.png) |
+
+### 36. BalapNusantara (`v1.0.0`) — Kategori: `Games` *(Original · ID/EN)*
+- **Source & Package**: [`src/Games/BalapNusantara`](src/Games/BalapNusantara/README.md) · [`balapnusantara.bzpkg`](packages/Games/BalapNusantara/balapnusantara.bzpkg) (`159 KiB`, `6/6 OK` di QEMU) · **Model 3D Blender 5.2**: [`nusantara-gtr.blend`](src/Games/BalapNusantara/docs/3d-model/nusantara-gtr.blend)
+
+| Puncak Pass Bogor Pseudo-3D (Gelap · ID) | Jembatan Suramadu Malam (Gelap · EN) |
+|---|---|
+| ![BalapNusantara Puncak Dark](src/Games/BalapNusantara/docs/screenshot/01-puncak-dark.png) | ![BalapNusantara Suramadu EN](src/Games/BalapNusantara/docs/screenshot/03-suramadu-en.png) |
+
+### 37. RimbaQuest (`v1.0.0`) — Kategori: `Games` *(Original · ID/EN)*
+- **Source & Package**: [`src/Games/RimbaQuest`](src/Games/RimbaQuest/README.md) · [`rimbaquest.bzpkg`](packages/Games/RimbaQuest/rimbaquest.bzpkg) (`188 KiB`, `10/10 OK` di QEMU)
+
+| Pelataran Candi Kuno & Bola Api (Gelap · ID) | Mode Terang Rimba Nusantara (ID) |
+|---|---|
+| ![RimbaQuest Temple Dark](src/Games/RimbaQuest/docs/screenshot/01-temple-dark.png) | ![RimbaQuest Temple Light](src/Games/RimbaQuest/docs/screenshot/04-temple-light.png) |
+
+### 38. BoyEmu (`v1.0.0`) — Kategori: `Games` *(Original · ID/EN)*
+- **Source & Package**: [`src/Games/BoyEmu`](src/Games/BoyEmu/README.md) · [`boyemu.bzpkg`](packages/Games/BoyEmu/boyemu.bzpkg) (`144 KiB`, `11/11 OK` di QEMU)
+
+| Demo Nusantara DMG Olive + Debugger SM83 (Gelap · ID) | Brick Boy Arcade · Amber CRT (Gelap · ID) |
+|---|---|
+| ![BoyEmu Nusantara DMG](src/Games/BoyEmu/docs/screenshot/01-nusantara-dmg.png) | ![BoyEmu Brick Boy Amber](src/Games/BoyEmu/docs/screenshot/02-brickboy-amber.png) |
 
 ---
 

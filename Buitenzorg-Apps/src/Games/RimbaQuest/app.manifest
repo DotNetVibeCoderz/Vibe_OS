@@ -1,0 +1,16 @@
+{
+  "id": "org.buitenzorg.rimbaquest",
+  "name": "RimbaQuest",
+  "version": "1.0.0",
+  "summary": "2D Nusantara jungle & ancient temple action RPG with quests, spells, and save states",
+  "description": "RimbaQuest adalah RPG petualangan aksi 2D bertema rimba dan candi kuno Nusantara untuk Buitenzorg OS — jelajahi peta tile 16x10, kumpulkan 3 Kristal Pusaka, bertarung dengan pedang & bola api, serta simpan progres .RMQ. RimbaQuest is a 2D Nusantara jungle & ancient temple action RPG for Buitenzorg OS featuring a 16x10 tile world, 3 sacred Pusaka crystals, melee & fireball combat, leveling, and .RMQ quest saves.",
+  "author": "Buitenzorg Apps Team",
+  "license": "MIT",
+  "category": "GAME",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/DotNetVibeCoderz/Vibe_OS",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "languages": ["id", "en"],
+  "entry": "RimbaQuest.dll",
+  "kind": "clr"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "org.buitenzorg.balapnusantara",
+  "name": "BalapNusantara",
+  "version": "1.0.0",
+  "description": "Game balap mobil arkade pseudo-3D di 3 sirkuit Nusantara (Puncak Pass, Mandalika, Suramadu) berbasis Skia / Pseudo-3D arcade racer across 3 Indonesian circuits powered by Skia",
+  "category": "GAME",
+  "entry": "BalapNusantara.dll",
+  "arch": "any",
+  "permissions": ["filesystem.read", "filesystem.write"]
+}

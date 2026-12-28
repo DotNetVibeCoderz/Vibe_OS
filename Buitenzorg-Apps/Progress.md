@@ -16,8 +16,8 @@
 | **Wave 1 — Esensial Harian (`P0`) + Flagship Servo** | 11 | 10 | 0 | **90.9%** | 🟡 Hampir Selesai (`PerambanServo` dijadwalkan terakhir) |
 | **Wave 2 — Produktivitas, Edukasi & Kreasi (`P1`)** | 12 | 12 | 0 | **100%** | ✅ Selesai Penuh (12/12 aplikasi terverifikasi QEMU!) |
 | **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 aplikasi terverifikasi QEMU!) |
-| **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 2 | 0 | **40.0%** | 🟡 Berjalan (`PotongAudio` & `BentengKebun` selesai) |
-| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **35** | **0** | **89.7%** | 🟡 Hampir Rampung (Tersisa 4 aplikasi lagi!) |
+| **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 aplikasi terverifikasi QEMU!) |
+| **Total Aplikasi Buitenzorg OS** *(Wave 0–4)* | **39** | **38** | **0** | **97.4%** | 🟡 Tinggal Grand Finale `W-15 PerambanServo`! |
 | **Total Supporting Tools** | **1** | **1** | **0** | **100%** | ✅ Selesai |
 
 ### Progres Berdasarkan Pilar Kebutuhan Harian
@@ -26,7 +26,7 @@
 |---|---:|---:|---:|---|
 | **Kerja, Web Modern & Produktivitas** | 14 *(LembarKerja, Naskah, Slaid, Kalender, Kontak, Tuntas, KunciBrankas, KasHarian, SketsaVektor, Surat, ApiLab, DevKit, Konversi, KlipLayar)* | 1 | 15 | 100% aplikasi kerja harian selesai; tersisa flagship `PerambanServo` |
 | **Belajar & Edukasi** | 9 *(IngatKartu, KamusNusantara, KetikCepat, GrafikaMath, PetaPikir, TutorBelajar, UnsurKimia, AtlasDunia, NadaLatih)* | 0 | 9 | ✅ **Pilar Belajar & Edukasi 100% Selesai Penuh (9/9)!** |
-| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 12 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed, PapanKlasik, Cuaca, JurnalHarian, PotongAudio, BentengKebun)* | 3 | 15 | Tersisa `BalapNusantara`, `RimbaQuest` & `BoyEmu` |
+| **Bermain, Kreasi & Hiburan / Gaya Hidup** | 15 *(Adwam, Catur, Sudoku, TebakKata, PikselKarya, IramaBeat, KabarFeed, PapanKlasik, Cuaca, JurnalHarian, PotongAudio, BentengKebun, BalapNusantara, RimbaQuest, BoyEmu)* | 0 | 15 | ✅ **Pilar Bermain & Hiburan 100% Selesai Penuh (15/15)!** |
 | **Supporting Tools (Lintas OS)** | 1 *(App Browser)* | 0 | 1 | `tools/app-browser` siap pakai di Windows / macOS / Linux |
 
 ---
@@ -119,20 +119,26 @@
 
 ---
 
-## 🟡 Wave 4 — Hiburan Lanjutan & Showcase Performa Native (`P2` · 5 Aplikasi — 40% Selesai)
+## ✅ Wave 4 — Hiburan Lanjutan & Showcase Performa Native (`P2` · 5 Aplikasi — 100% Selesai!)
 
 | ID | Aplikasi | Kategori / Path | Pilar | Bahasa Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `P-07` | **PotongAudio** | [`Multimedia/PotongAudio`](src/Multimedia/PotongAudio/README.md) | Hiburan/Kreasi | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `P-11` | **BentengKebun** | [`Games/BentengKebun`](src/Games/BentengKebun/README.md) | Bermain | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `P-12` | **BalapNusantara** | `Games/BalapNusantara` | Bermain | Blood / Rust | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `P-13` | **RimbaQuest** | `Games/RimbaQuest` | Bermain | Blood / C# JIT | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
-| `P-14` | **BoyEmu** | `Games/BoyEmu` | Bermain | Rust / Blood | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] Belum |
+| `P-12` | **BalapNusantara** | [`Games/BalapNusantara`](src/Games/BalapNusantara/README.md) | Bermain | C# JIT + Skia + Blender 3D (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `P-13` | **RimbaQuest** | [`Games/RimbaQuest`](src/Games/RimbaQuest/README.md) | Bermain | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `P-14` | **BoyEmu** | [`Games/BoyEmu`](src/Games/BoyEmu/README.md) | Bermain | C# JIT + SM83 + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 
 ---
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-28 (Siklus 10 · Menuntaskan Wave 4 & Pilar Bermain/Hiburan 100% — 38/39 Aplikasi!)**:
+  - Menyelesaikan 100% DoD (kode, 6 aset GPT Image Flare, model & render 3D Cycles **Blender 5.2.2 LTS**, uji PC & live QEMU, 12 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 18 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **3 aplikasi Game Original dwibahasa ID/EN**:
+  1. **`P-12` `Games/BalapNusantara` v1.0.0** — Balap Arkade Pseudo-3D Sirkuit Nusantara (*Puncak Pass Bogor*, *Sirkuit Mandalika*, *Jembatan Suramadu*), proyeksi jalan 54-lapis Skia, Turbo Nitro ganda, 6 mobil rival, model 3D **Nusantara GT-R** dibuat & di-render di **Blender 5.2.2 LTS** (`docs/3d-model/nusantara-gtr.blend`), serta rekor `.BLP`; **6/6 checks lulus di PC & QEMU** (`MILESTONE: BALAPNUSANTARA OK`, `balapnusantara.bzpkg` 162.706 B).
+  2. **`P-13` `Games/RimbaQuest` v1.0.0** — RPG Petualangan Aksi 2D Rimba & Candi Kuno Nusantara (peta tile `16×10` Skia, 3 Kristal Pusaka, 5 monster + Raja Candi, jurus Pedang, Bola Api & Pulih, Mata Air Suci, Tetua Desa & simpan progres `.RMQ`); **10/10 checks lulus di PC & QEMU** (`MILESTONE: RIMBAQUEST OK`, `rimbaquest.bzpkg` 192.346 B).
+  3. **`P-14` `Games/BoyEmu` v1.0.0** — Emulator **Game Boy DMG-01** berbasis prosesor **Sharp SM83 (LR35902)** asli & PPU `160×144` 2bpp (3 ROM homebrew rakitan kode mesin SM83 asli: *Demo Nusantara*, *Brick Boy Arcade*, *Uji CPU SM83*, 3 palet LCD retro, Debugger Register & Disassembler live + state `.GBS`); **11/11 checks lulus di PC & QEMU** (`MILESTONE: BOYEMU OK`, `boyemu.bzpkg` 147.067 B).
+  - **Wave 4 selesai 100% (5/5)** · **Pilar Bermain & Hiburan selesai 100% (15/15)** · Total aplikasi selesai: **38/39 (97.4%)** — hanya tersisa proyek Grand Finale **`W-15` `Internet/PerambanServo`**!
 - **2026-12-28 (Siklus 9 · Menuntaskan Wave 3 100% & Memulai Wave 4!)**:
   - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot ter-QA visual tanpa cacat pada percobaan pertama, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa terpisah `id/` & `en/`) untuk **4 aplikasi Original dwibahasa ID/EN**:
   1. **`P-09` `Lifestyle/Cuaca` v1.0.0** — Dasbor Cuaca Atmosferik (7 kota Nusantara & dunia termasuk Bogor Kota Hujan, kurva suhu 24 jam & hujan Skia, UV/Angin/Tekanan, prakiraan 7 hari, `°C/°F` & `.CSV`); **8/8 checks lulus di PC & QEMU** (`MILESTONE: CUACA OK`, `cuaca.bzpkg` 123.673 B).

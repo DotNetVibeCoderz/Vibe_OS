@@ -1,0 +1,16 @@
+{
+  "id": "org.buitenzorg.boyemu",
+  "name": "BoyEmu",
+  "version": "1.0.0",
+  "summary": "Sharp SM83 Game Boy DMG emulator with 160x144 PPU, 3 built-in homebrew ROMs, and live CPU debugger",
+  "description": "BoyEmu adalah emulator Game Boy klasik berbasis prosesor Sharp SM83 (LR35902) dan layar PPU 160x144 4-warna untuk Buitenzorg OS — hadir dengan 3 ROM homebrew rakitan asli (Nusantara Demo, Brick Boy, CPU Test), 3 palet LCD retro, debugger register SM83 live, dan simpan state .GBS. BoyEmu is a Sharp SM83 (LR35902) Game Boy DMG emulator for Buitenzorg OS with a 160x144 2bpp tile+sprite PPU, 3 assembled homebrew ROMs, 3 retro LCD palettes, live SM83 register & opcode debugger, and .GBS save states.",
+  "author": "Buitenzorg Apps Team",
+  "license": "MIT",
+  "category": "GAME",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/DotNetVibeCoderz/Vibe_OS",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "languages": ["id", "en"],
+  "entry": "BoyEmu.dll",
+  "kind": "clr"
+}
