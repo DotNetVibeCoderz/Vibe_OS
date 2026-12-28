@@ -1,0 +1,1076 @@
+/* ==========================================================================
+   Buitenzorg Apps Storefront — Bilingual ID/EN, 3D Tilt, Search, Filter,
+   Direct .bzpkg Downloads, Lightbox Gallery & MKonsol Install Simulator
+   ========================================================================== */
+
+const I18N = {
+  id: {
+    nav_flagship: 'Unggulan',
+    nav_catalog: 'Katalog',
+    nav_install: 'Cara Install',
+    nav_browser: 'App Browser',
+    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 39/39 TERVERIFIKASI LIVE QEMU',
+    hero_t1: 'Satu Ekosistem',
+    hero_t2: 'Aplikasi Native',
+    hero_t3: 'untuk Buitenzorg OS.',
+    hero_lead: 'Jelajahi 39 aplikasi resmi siap pakai untuk kerja, belajar, dan bermain — mulai dari PerambanServo berbasis Servo Stylo + Vello CPU, suite Office, studio kreatif, hingga emulator SM83. Dikemas sebagai paket universal .bzpkg yang teruji langsung di Buitenzorg OS.',
+    hero_cta_explore: 'Jelajahi 39 Aplikasi',
+    hero_cta_install: 'Cara Install di OS',
+    stat_apps: 'Aplikasi OS',
+    stat_cats: 'Kategori',
+    stat_qemu: 'Lulus QEMU',
+    stat_lang: 'Dwibahasa',
+    flag_eyebrow: 'SOROTAN UTAMA · FLAGSHIP SHOWCASE',
+    flag_title: 'Dibangun Khusus, Diuji Nyata di Kernel Rust.',
+    flag_sub: 'Dari mesin peramban web modern Servo hingga balap pseudo-3D bermodel Blender dan emulator Game Boy Sharp SM83 asli.',
+    cat_eyebrow: 'KATALOG LENGKAP · UNDUH .BZPKG LANGSUNG',
+    cat_title: 'Semua Aplikasi Buitenzorg OS',
+    cat_sub: 'Cari aplikasi, saring berdasarkan kategori, pilar kebutuhan, atau runtime, lalu unduh paket installer .bzpkg terverifikasi SHA-256.',
+    search_ph: "Cari aplikasi, fitur, kategori, atau perintah (tekan '/')...",
+    flt_pillar_all: 'Semua Pilar',
+    flt_pillar_work: 'Kerja & Web',
+    flt_pillar_learn: 'Belajar & Edukasi',
+    flt_pillar_play: 'Bermain & Gaya Hidup',
+    flt_origin_all: 'Semua Asal',
+    flt_origin_orig: 'Original Buitenzorg',
+    flt_origin_port: 'Flagship Port',
+    flt_rt_all: 'Semua Runtime',
+    sort_featured: 'Urut: Unggulan',
+    sort_az: 'Nama A → Z',
+    sort_za: 'Nama Z → A',
+    sort_small: 'Ukuran Terkecil',
+    sort_large: 'Ukuran Terbesar',
+    sort_cat: 'Kategori',
+    btn_reset_filters: 'Atur ulang filter',
+    empty_title: 'Tidak ada aplikasi yang cocok',
+    empty_sub: 'Coba ubah kata kunci pencarian atau pilih kategori lain.',
+    inst_eyebrow: 'PANDUAN INSTALASI · UNIVERSAL .BZPKG',
+    inst_title: 'Pasang Aplikasi di Buitenzorg OS dalam Hitungan Detik.',
+    inst_sub: 'Setiap paket .bzpkg divalidasi otomatis dengan SHA-256 sebelum dipasang ke /disk — tersedia melalui 3 metode resmi.',
+    inst_m1_t: 'Lewat Terminal (MKonsol)',
+    inst_m1_d: 'Cara tercepat dari terminal bawaan Buitenzorg OS. Cocok untuk berkas .bzpkg lokal maupun dari repository aktif.',
+    inst_m2_t: 'Lewat GUI Berkas & Pemasang',
+    inst_m2_d: 'Unduh berkas .bzpkg dari situs ini, salin ke partisi /disk atau flashdisk USB (/usb0), buka Berkas, klik ganda berkasnya, lalu pilih Pasang.',
+    inst_m2_s1: 'Unduh .bzpkg + opsional .sha256 dari katalog di atas',
+    inst_m2_s2: 'Salin ke /disk atau /usb0 dan klik ganda di Berkas',
+    inst_m2_s3: 'Ikon aplikasi langsung muncul di Menu Mulai Buitenzorg',
+    inst_m3_t: 'Repo HTTP Lokal (PC → QEMU / Hardware)',
+    inst_m3_d: 'Sajikan seluruh folder packages/ dari PC Anda menggunakan CLI bz, lalu pasang aplikasi langsung lewat jaringan di Buitenzorg OS.',
+    ab_eyebrow: 'APLIKASI PENDAMPING DESKTOP · WINDOWS · MACOS · LINUX',
+    ab_title: 'Buitenzorg App Browser',
+    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 39 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
+    ab_cta: 'Lihat di GitHub',
+    ab_preview: 'Pratinjau Galeri',
+    footer_note: 'Bagian resmi dari ekosistem Buitenzorg OS (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl) — oleh Gravicode Studios & DotNetVibeCoderz.',
+    all_cat: 'Semua',
+    showing: (n, total, sz) => `Menampilkan ${n} dari ${total} produk · Total ${sz}`,
+    btn_dl_pkg: 'Unduh .bzpkg',
+    btn_open_repo: 'Buka di GitHub',
+    btn_detail: 'Detail & Install',
+    btn_copied: 'Tersalin ke clipboard!',
+    pillar_work: 'Kerja & Web',
+    pillar_learn: 'Belajar',
+    pillar_play: 'Bermain',
+    origin_original: 'Original',
+    origin_port: 'Flagship Port',
+    modal_dl_sha: 'Unduh .sha256',
+    modal_source: 'Kode Sumber',
+    modal_docs: 'Dokumentasi',
+    modal_install_title: 'Cara Install di Buitenzorg OS',
+    modal_tab_term: '1. Terminal (MKonsol)',
+    modal_tab_gui: '2. GUI Berkas',
+    modal_tab_repo: '3. Repo Lokal',
+    modal_specs: 'Spesifikasi Paket',
+    spec_id: 'ID Paket',
+    spec_ver: 'Versi',
+    spec_size: 'Ukuran',
+    spec_rt: 'Runtime',
+    spec_arch: 'Arsitektur',
+    spec_qemu: 'Verifikasi',
+    spec_lang: 'Bahasa',
+    spec_lic: 'Lisensi',
+    modal_gui_steps: (pkg, name) => [
+      `Unduh berkas <strong>${pkg}</strong> lewat tombol hijau di atas.`,
+      `Salin <code>${pkg}</code> ke partisi <code>/disk</code> atau flashdisk USB (<code>/usb0</code>) Buitenzorg OS.`,
+      `Buka aplikasi <strong>Berkas</strong>, klik ganda <code>${pkg}</code>, lalu tekan <strong>Pasang</strong> di Pemasang Paket.`,
+      `Buka <strong>${name}</strong> dari Menu Mulai Buitenzorg OS.`
+    ],
+    modal_pc_title: 'Cara Menjalankan di PC (Windows / macOS / Linux)',
+    modal_zoom_hint: 'Klik gambar untuk memperbesar (Lightbox)'
+  },
+  en: {
+    nav_flagship: 'Flagship',
+    nav_catalog: 'Catalog',
+    nav_install: 'How to Install',
+    nav_browser: 'App Browser',
+    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 39/39 VERIFIED LIVE ON QEMU',
+    hero_t1: 'One Native App',
+    hero_t2: 'Ecosystem Built',
+    hero_t3: 'for Buitenzorg OS.',
+    hero_lead: 'Explore 39 ready-to-run apps for work, learning, and play — from the Servo Stylo + Vello CPU powered PerambanServo browser to Office suites, creative studios, and a real Sharp SM83 emulator. Distributed as verified .bzpkg installers.',
+    hero_cta_explore: 'Explore 39 Apps',
+    hero_cta_install: 'Install on OS',
+    stat_apps: 'OS Apps',
+    stat_cats: 'Categories',
+    stat_qemu: 'QEMU Pass',
+    stat_lang: 'Bilingual',
+    flag_eyebrow: 'FLAGSHIP HIGHLIGHTS · LIVE QEMU VERIFIED',
+    flag_title: 'Purpose-Built, Live-Tested on a Rust Kernel.',
+    flag_sub: 'From a pure-Rust Servo web engine to a Blender-modeled pseudo-3D racer and an authentic Game Boy SM83 interpreter.',
+    cat_eyebrow: 'COMPLETE CATALOG · DIRECT .BZPKG DOWNLOADS',
+    cat_title: 'All Buitenzorg OS Applications',
+    cat_sub: 'Search instantly, filter by category, life pillar, or runtime, and download SHA-256 verified .bzpkg packages directly.',
+    search_ph: "Search apps, features, categories, or commands (press '/')...",
+    flt_pillar_all: 'All Pillars',
+    flt_pillar_work: 'Work & Web',
+    flt_pillar_learn: 'Learn & Education',
+    flt_pillar_play: 'Play & Lifestyle',
+    flt_origin_all: 'All Origins',
+    flt_origin_orig: 'Buitenzorg Original',
+    flt_origin_port: 'Flagship Port',
+    flt_rt_all: 'All Runtimes',
+    sort_featured: 'Sort: Featured',
+    sort_az: 'Name A → Z',
+    sort_za: 'Name Z → A',
+    sort_small: 'Smallest First',
+    sort_large: 'Largest First',
+    sort_cat: 'By Category',
+    btn_reset_filters: 'Reset filters',
+    empty_title: 'No matching applications',
+    empty_sub: 'Try another search keyword or reset your active filters.',
+    inst_eyebrow: 'INSTALLATION GUIDE · UNIVERSAL .BZPKG',
+    inst_title: 'Install Apps on Buitenzorg OS in Seconds.',
+    inst_sub: 'Every .bzpkg archive is SHA-256 verified before extracting to /disk — installable via 3 official workflows.',
+    inst_m1_t: 'Via Terminal (MKonsol)',
+    inst_m1_d: 'Fastest workflow inside the built-in Buitenzorg OS shell. Supports both local .bzpkg files and active HTTP repos.',
+    inst_m2_t: 'Via Berkas & GUI Installer',
+    inst_m2_d: 'Download any .bzpkg from this storefront, copy it to /disk or USB (/usb0), double-click it in Berkas, and click Install.',
+    inst_m2_s1: 'Download .bzpkg + optional .sha256 from the catalog above',
+    inst_m2_s2: 'Copy to /disk or /usb0 and double-click inside Berkas',
+    inst_m2_s3: 'The app icon appears immediately in the Buitenzorg Start Menu',
+    inst_m3_t: 'Local HTTP Repo (PC → QEMU / Hardware)',
+    inst_m3_d: 'Serve the entire packages/ directory from your PC via the bz CLI and install over the network straight inside Buitenzorg OS.',
+    ab_eyebrow: 'DESKTOP COMPANION · WINDOWS · MACOS · LINUX',
+    ab_title: 'Buitenzorg App Browser',
+    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 39 apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
+    ab_cta: 'View on GitHub',
+    ab_preview: 'Preview Gallery',
+    footer_note: 'Official app ecosystem of Buitenzorg OS (Rust Kernel + Managed .NET 10 RustCLR + POSIX musl) — by Gravicode Studios & DotNetVibeCoderz.',
+    all_cat: 'All',
+    showing: (n, total, sz) => `Showing ${n} of ${total} products · Total ${sz}`,
+    btn_dl_pkg: 'Download .bzpkg',
+    btn_open_repo: 'Open GitHub',
+    btn_detail: 'Details & Install',
+    btn_copied: 'Copied to clipboard!',
+    pillar_work: 'Work & Web',
+    pillar_learn: 'Learn',
+    pillar_play: 'Play',
+    origin_original: 'Original',
+    origin_port: 'Flagship Port',
+    modal_dl_sha: 'Download .sha256',
+    modal_source: 'Source Code',
+    modal_docs: 'Documentation',
+    modal_install_title: 'How to Install on Buitenzorg OS',
+    modal_tab_term: '1. Terminal (MKonsol)',
+    modal_tab_gui: '2. Berkas GUI',
+    modal_tab_repo: '3. Local HTTP Repo',
+    modal_specs: 'Package Specifications',
+    spec_id: 'Package ID',
+    spec_ver: 'Version',
+    spec_size: 'Size',
+    spec_rt: 'Runtime',
+    spec_arch: 'Architecture',
+    spec_qemu: 'Verification',
+    spec_lang: 'Languages',
+    spec_lic: 'License',
+    modal_gui_steps: (pkg, name) => [
+      `Download <strong>${pkg}</strong> using the emerald download button above.`,
+      `Copy <code>${pkg}</code> onto Buitenzorg OS <code>/disk</code> or a USB drive (<code>/usb0</code>).`,
+      `Open <strong>Berkas</strong> (File Manager), double-click <code>${pkg}</code>, and click <strong>Install</strong>.`,
+      `Launch <strong>${name}</strong> directly from the Buitenzorg Start Menu.`
+    ],
+    modal_pc_title: 'How to Run on PC (Windows / macOS / Linux)',
+    modal_zoom_hint: 'Click image to inspect fullscreen (Lightbox)'
+  }
+};
+
+const state = {
+  catalog: null,
+  apps: [],
+  lang: localStorage.getItem('bz_lang') || 'id',
+  theme: localStorage.getItem('bz_theme') || 'dark',
+  category: 'all',
+  pillar: 'all',
+  origin: 'all',
+  runtime: 'all',
+  sort: 'featured',
+  search: '',
+  stageIdx: 0,
+  stageTimer: null,
+  stagePaused: false,
+  modalApp: null,
+  modalTab: 'term',
+  termTimers: []
+};
+
+const STAGE_ITEMS = [
+  { slug: 'perambanservo', shot: 'assets/shots/perambanservo/01-home-dark.webp', tag: 'SERVO · RUST ELF', label: 'PerambanServo' },
+  { slug: 'balapnusantara', shot: 'assets/shots/balapnusantara/blender-3d-showcase.webp', tag: 'BLENDER 3D · SKIA', label: 'BalapNusantara 3D' },
+  { slug: 'boyemu', shot: 'assets/shots/boyemu/01-nusantara-dmg.webp', tag: 'SHARP SM83 EMU', label: 'BoyEmu' },
+  { slug: 'rimbaquest', shot: 'assets/shots/rimbaquest/01-temple-dark.webp', tag: 'ACTION RPG 2D', label: 'RimbaQuest' },
+  { slug: 'adwam', shot: 'assets/shots/adwam/01-today-dark.webp', tag: '34/34 OK · PORT', label: 'Adwam' },
+  { slug: 'catur', shot: 'assets/shots/catur/01-play-dark.webp', tag: 'CHESS AI', label: 'Catur' }
+];
+
+const BENTO_SLUGS = [
+  { slug: 'perambanservo', cls: 'bento-hero', extraBadge: 'SERVO ENGINE' },
+  { slug: 'adwam', cls: 'bento-side', extraBadge: 'FLAGSHIP PORT' },
+  { slug: 'balapnusantara', cls: 'bento-side', extraBadge: 'BLENDER 3D' },
+  { slug: 'boyemu', cls: 'bento-wide', extraBadge: 'SM83 EMULATOR' },
+  { slug: 'rimbaquest', cls: 'bento-wide', extraBadge: 'NUSANTARA RPG' }
+];
+
+const TERM_SLUGS = ['perambanservo', 'balapnusantara', 'boyemu', 'adwam', 'lembarkerja', 'catur'];
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function getAppDesc(app) {
+  const raw = state.lang === 'en' ? (app.descEn || app.descId || app.summary) : (app.descId || app.descEn || app.summary);
+  if (!raw) return '';
+  if (app.descId === app.descEn && raw.includes(' / ')) {
+    const parts = raw.split(' / ');
+    return state.lang === 'en' ? parts.slice(1).join(' / ').trim() : parts[0].trim();
+  }
+  return raw;
+}
+
+function getCatLabel(app) {
+  return app.categoryLabel?.[state.lang] || app.category;
+}
+
+function getAppIcon(app) {
+  if (app.icon) return `<img src="${esc(app.icon)}" alt="${esc(app.name)}" loading="lazy" />`;
+  return `<div style="width:100%;height:100%;display:grid;place-items:center;font-family:Syne,sans-serif;font-weight:800;font-size:16px;color:var(--emerald);background:var(--emerald-soft)">${esc(app.name.slice(0, 2).toUpperCase())}</div>`;
+}
+
+function showToast(msg) {
+  const toast = $('#toast');
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  showToast(I18N[state.lang].btn_copied);
+}
+
+/* ==========================================================================
+   Theme, Language & Mobile Drawer Controls
+   ========================================================================== */
+function applyTheme(theme) {
+  state.theme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = state.theme;
+  localStorage.setItem('bz_theme', state.theme);
+  window.dispatchEvent(new CustomEvent('buitenzorg-theme', { detail: { theme: state.theme } }));
+}
+
+function applyI18n() {
+  const dict = I18N[state.lang];
+  document.documentElement.lang = state.lang;
+  const badge = $('#langBadge');
+  if (badge) badge.textContent = state.lang.toUpperCase();
+
+  $$('[data-i18n]').forEach((el) => {
+    const k = el.dataset.i18n;
+    if (typeof dict[k] === 'string') el.textContent = dict[k];
+  });
+
+  const searchInput = $('#searchInput');
+  if (searchInput) searchInput.placeholder = dict.search_ph;
+
+  if (state.catalog) {
+    renderFlagshipBento();
+    renderCategoryPills();
+    renderCatalog();
+    if (state.modalApp) renderModalContent();
+  }
+}
+
+function setupControls() {
+  applyTheme(state.theme);
+
+  $('#themeToggle')?.addEventListener('click', () => {
+    applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+  });
+
+  $('#langToggle')?.addEventListener('click', () => {
+    state.lang = state.lang === 'id' ? 'en' : 'id';
+    localStorage.setItem('bz_lang', state.lang);
+    applyI18n();
+  });
+
+  // Mobile Drawer
+  const menuBtn = $('#menuToggle');
+  const drawer = $('#mobileDrawer');
+  const setDrawer = (open) => {
+    menuBtn?.classList.toggle('open', open);
+    menuBtn?.setAttribute('aria-expanded', String(open));
+    drawer?.classList.toggle('open', open);
+    drawer?.setAttribute('aria-hidden', String(!open));
+    document.body.style.overflow = open ? 'hidden' : '';
+  };
+  menuBtn?.addEventListener('click', () => setDrawer(!drawer?.classList.contains('open')));
+  $$('.drawer-link').forEach((a) => a.addEventListener('click', () => setDrawer(false)));
+
+  // Static copy buttons (Install Guide & App Browser)
+  $$('.copy-code-btn').forEach((btn) => {
+    btn.addEventListener('click', () => copyText(btn.dataset.copy || ''));
+  });
+
+  // Keyboard shortcuts ('/' to search, 'Escape' to close overlays)
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+      e.preventDefault();
+      $('#searchInput')?.focus();
+      $('#catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (e.key === 'Escape') {
+      if ($('#lightbox')?.classList.contains('open')) closeLightbox();
+      else if ($('#detailModal')?.classList.contains('open')) closeModal();
+      else if (drawer?.classList.contains('open')) setDrawer(false);
+    }
+  });
+}
+
+/* ==========================================================================
+   3D Hero Floating Perspective Stage
+   ========================================================================== */
+function setupHeroStage() {
+  const stage = $('#heroStage3d');
+  const switcher = $('#stageSwitcher');
+  if (!stage || !switcher) return;
+
+  switcher.innerHTML = STAGE_ITEMS.map((item, idx) =>
+    `<button type="button" class="stage-pill${idx === 0 ? ' active' : ''}" data-idx="${idx}">${esc(item.label)}</button>`
+  ).join('');
+
+  function showStage(idx) {
+    state.stageIdx = idx % STAGE_ITEMS.length;
+    const item = STAGE_ITEMS[state.stageIdx];
+    const app = state.apps.find((a) => a.slug === item.slug);
+    const img = $('#stageImg');
+    const title = $('#stageTitle');
+    const badge = $('#stageBadge');
+    const cmd = $('#stageCmd');
+    const ms = $('#stageMilestone');
+
+    if (img) {
+      img.style.opacity = '0.25';
+      setTimeout(() => {
+        img.src = item.shot;
+        img.alt = `${app?.name || item.label} — Buitenzorg OS Preview`;
+        img.style.opacity = '1';
+      }, 140);
+    }
+    if (title) title.textContent = `${app?.name || item.label} v${app?.version || '1.0.0'} — QEMU Live`;
+    if (badge) badge.textContent = item.tag;
+    if (cmd) cmd.textContent = app?.installCmd || `bz install ${item.slug}`;
+    if (ms) ms.textContent = `${app?.selftest || 'OK'} · QEMU`;
+
+    switcher.querySelectorAll('.stage-pill').forEach((btn, i) => {
+      btn.classList.toggle('active', i === state.stageIdx);
+    });
+  }
+
+  switcher.addEventListener('click', (e) => {
+    const btn = e.target.closest('.stage-pill');
+    if (!btn) return;
+    showStage(Number(btn.dataset.idx));
+  });
+
+  $('#stageCopyBtn')?.addEventListener('click', () => {
+    copyText($('#stageCmd')?.textContent || 'bz install perambanservo');
+  });
+
+  $('.stage-screen')?.addEventListener('click', () => {
+    const item = STAGE_ITEMS[state.stageIdx];
+    const app = state.apps.find((a) => a.slug === item.slug);
+    if (app) openModal(app);
+  });
+
+  // Smooth desktop 3D tilt & specular light
+  stage.addEventListener('pointermove', (e) => {
+    if (window.innerWidth <= 768) return;
+    const rect = stage.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const rotY = (px - 0.5) * 14;
+    const rotX = (0.5 - py) * 11;
+    stage.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
+    stage.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
+    stage.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
+  });
+
+  stage.addEventListener('pointerenter', () => { state.stagePaused = true; });
+  stage.addEventListener('pointerleave', () => {
+    state.stagePaused = false;
+    stage.style.transform = 'rotateX(0deg) rotateY(0deg)';
+  });
+
+  showStage(0);
+  clearInterval(state.stageTimer);
+  state.stageTimer = setInterval(() => {
+    if (!state.stagePaused && !document.hidden) showStage(state.stageIdx + 1);
+  }, 6500);
+}
+
+/* ==========================================================================
+   Asymmetrical Flagship Bento Showcase
+   ========================================================================== */
+function renderFlagshipBento() {
+  const container = $('#flagshipBento');
+  if (!container || !state.apps.length) return;
+  const dict = I18N[state.lang];
+
+  container.innerHTML = BENTO_SLUGS.map(({ slug, cls, extraBadge }, idx) => {
+    const app = state.apps.find((a) => a.slug === slug);
+    if (!app) return '';
+    const shot = slug === 'balapnusantara' && app.model3d
+      ? app.model3d
+      : (app.screenshots?.[0] || app.marketingId);
+    const badgeCls = extraBadge.includes('3D') ? 'badge-gold' : (app.runtimeKey === 'rust' ? '' : 'badge-cyan');
+    return `
+      <article class="bezel-shell ${cls} reveal in" style="--delay:${idx * 70}ms">
+        <div class="bezel-core bento-card-inner" data-open-slug="${esc(app.slug)}">
+          <div class="bento-head">
+            <div class="app-id-row">
+              <div class="app-icon">${getAppIcon(app)}</div>
+              <div style="min-width:0">
+                <h3 class="app-title">${esc(app.name)}</h3>
+                <div class="app-meta mono">v${esc(app.version)} · ${esc(app.pkgSize)} · ${esc(app.selftest)}</div>
+              </div>
+            </div>
+            <span class="badge-pill ${badgeCls}">${esc(extraBadge)}</span>
+          </div>
+          <div class="bento-shot">
+            <img src="${esc(shot)}" alt="${esc(app.name)}" loading="lazy" />
+          </div>
+          <p class="bento-desc">${esc(getAppDesc(app))}</p>
+          <div class="bento-foot">
+            <span class="mono" style="font-size:11.5px;color:var(--emerald)">$ ${esc(app.installCmd)}</span>
+            <div style="display:flex;gap:8px">
+              <a class="btn-dl" style="padding:0 14px;flex:none" href="${esc(app.downloadUrl)}" download="${esc(app.pkgFile)}" data-stop-modal="1">
+                ${esc(dict.btn_dl_pkg)}
+              </a>
+              <button type="button" class="btn-info" data-open-slug="${esc(app.slug)}">${esc(dict.btn_detail)}</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+/* ==========================================================================
+   Category Pills, Search, Faceted Filters & 3D Tilt Product Grid
+   ========================================================================== */
+function renderCategoryPills() {
+  const wrap = $('#categoryPills');
+  if (!wrap || !state.catalog) return;
+  const dict = I18N[state.lang];
+
+  const pills = [
+    `<button type="button" class="cat-pill${state.category === 'all' ? ' active' : ''}" data-cat="all" role="tab">
+      <span>${esc(dict.all_cat)}</span><span class="cnt">${state.apps.length}</span>
+    </button>`
+  ];
+
+  const sortedCats = [...state.catalog.categories].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
+  for (const cat of sortedCats) {
+    const label = cat.label?.[state.lang] || cat.key;
+    pills.push(`
+      <button type="button" class="cat-pill${state.category === cat.key ? ' active' : ''}" data-cat="${esc(cat.key)}" role="tab">
+        <span>${esc(label)}</span><span class="cnt">${cat.count}</span>
+      </button>
+    `);
+  }
+  wrap.innerHTML = pills.join('');
+}
+
+function getFilteredApps() {
+  const q = state.search.trim().toLowerCase();
+  const filtered = state.apps.filter((app) => {
+    if (state.category !== 'all' && app.category !== state.category) return false;
+    if (state.pillar !== 'all' && app.pillar !== state.pillar) return false;
+    if (state.origin !== 'all' && app.origin !== state.origin) return false;
+    if (state.runtime !== 'all' && app.runtimeKey !== state.runtime) return false;
+    if (q) {
+      const hay = [
+        app.name, app.slug, app.id, app.category,
+        app.categoryLabel?.id, app.categoryLabel?.en,
+        app.descId, app.descEn, app.summary,
+        app.runtime, app.installCmd, app.author
+      ].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  switch (state.sort) {
+    case 'name_asc':
+      filtered.sort((a, b) => a.name.localeCompare(b.name));
+      break;
+    case 'name_desc':
+      filtered.sort((a, b) => b.name.localeCompare(a.name));
+      break;
+    case 'size_asc':
+      filtered.sort((a, b) => (a.pkgBytes || 0) - (b.pkgBytes || 0));
+      break;
+    case 'size_desc':
+      filtered.sort((a, b) => (b.pkgBytes || 0) - (a.pkgBytes || 0));
+      break;
+    case 'category':
+      filtered.sort((a, b) => getCatLabel(a).localeCompare(getCatLabel(b)) || a.name.localeCompare(b.name));
+      break;
+    default:
+      filtered.sort((a, b) => (a.featuredRank - b.featuredRank) || a.name.localeCompare(b.name));
+  }
+  return filtered;
+}
+
+function renderCatalog() {
+  const grid = $('#catalogGrid');
+  const countEl = $('#resultsCount');
+  const resetBtn = $('#resetFiltersBtn');
+  const empty = $('#emptyState');
+  if (!grid || !state.catalog) return;
+
+  const dict = I18N[state.lang];
+  const list = getFilteredApps();
+  const hasFilter = state.category !== 'all' || state.pillar !== 'all' || state.origin !== 'all' || state.runtime !== 'all' || state.search.trim() !== '';
+
+  if (countEl) countEl.textContent = dict.showing(list.length, state.apps.length, state.catalog.stats.totalPkgHuman);
+  if (resetBtn) resetBtn.hidden = !hasFilter;
+  if (empty) empty.hidden = list.length > 0;
+
+  grid.innerHTML = list.map((app) => {
+    const thumb = app.screenshots?.[0] || app.marketingId || 'assets/shots/perambanservo/01-home-dark.webp';
+    const isDesktop = !app.pkgFile;
+    const rtBadge = app.runtimeKey === 'rust'
+      ? 'RUST ELF'
+      : (app.model3d ? '3D BLENDER' : (isDesktop ? 'DESKTOP PC' : app.selftest || 'QEMU OK'));
+    const pillarLabel = dict[`pillar_${app.pillar}`] || app.pillar;
+    const dlBtn = isDesktop
+      ? `<a class="btn-dl" href="${esc(app.sourceUrl)}" target="_blank" rel="noopener">${esc(dict.btn_open_repo)} ↗</a>`
+      : `<a class="btn-dl" href="${esc(app.downloadUrl)}" download="${esc(app.pkgFile)}">
+          <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg>
+          <span>${esc(dict.btn_dl_pkg)}</span>
+        </a>`;
+
+    return `
+      <article class="bezel-shell app-card-shell" data-tilt-card="1">
+        <div class="bezel-core app-card-core">
+          <div class="card-glare"></div>
+          <div class="card-preview" data-open-slug="${esc(app.slug)}">
+            <img src="${esc(thumb)}" alt="${esc(app.name)} preview" loading="lazy" />
+            <div class="card-preview-badges">
+              <span class="preview-chip">${esc(getCatLabel(app))}</span>
+              <span class="preview-chip mono" style="color:${app.model3d ? '#fbbf24' : '#6ee7b7'}">${esc(rtBadge)}</span>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <div class="app-id-row">
+              <div class="app-icon">${getAppIcon(app)}</div>
+              <div style="min-width:0">
+                <h3 class="app-title" style="font-size:17px">${esc(app.name)}</h3>
+                <div class="app-meta mono">v${esc(app.version)} · ${esc(app.pkgSize)}</div>
+              </div>
+            </div>
+
+            <p class="card-desc">${esc(getAppDesc(app))}</p>
+
+            <div class="card-tags">
+              <span class="micro-tag">${esc(pillarLabel)}</span>
+              <span class="micro-tag">${esc(app.origin === 'port' ? dict.origin_port : dict.origin_original)}</span>
+              <span class="micro-tag mono">ID·EN</span>
+            </div>
+
+            <div class="card-cmd mono">
+              <span title="${esc(app.installCmd)}">$ ${esc(app.installCmd)}</span>
+              <button type="button" data-copy-cmd="${esc(app.installCmd)}">Copy</button>
+            </div>
+
+            <div class="card-actions">
+              ${dlBtn}
+              <button type="button" class="btn-info" data-open-slug="${esc(app.slug)}">${esc(dict.btn_detail)}</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  bindCard3DTilt();
+}
+
+function bindCard3DTilt() {
+  if (window.innerWidth <= 768 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  $$('[data-tilt-card="1"]').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      if (window.innerWidth <= 768) return;
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width;
+      const py = (e.clientY - r.top) / r.height;
+      const rx = (0.5 - py) * 9.5;
+      const ry = (px - 0.5) * 11;
+      card.style.transform = `perspective(950px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-4px)`;
+      card.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+      card.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+    });
+    card.addEventListener('pointerleave', () => {
+      card.style.transform = '';
+    });
+  });
+}
+
+function resetFilters() {
+  state.category = 'all';
+  state.pillar = 'all';
+  state.origin = 'all';
+  state.runtime = 'all';
+  state.sort = 'featured';
+  state.search = '';
+  if ($('#searchInput')) $('#searchInput').value = '';
+  if ($('#pillarFilter')) $('#pillarFilter').value = 'all';
+  if ($('#originFilter')) $('#originFilter').value = 'all';
+  if ($('#runtimeFilter')) $('#runtimeFilter').value = 'all';
+  if ($('#sortSelect')) $('#sortSelect').value = 'featured';
+  renderCategoryPills();
+  renderCatalog();
+}
+
+function setupCatalogFilters() {
+  $('#searchInput')?.addEventListener('input', (e) => {
+    state.search = e.target.value;
+    renderCatalog();
+  });
+  $('#pillarFilter')?.addEventListener('change', (e) => {
+    state.pillar = e.target.value;
+    renderCatalog();
+  });
+  $('#originFilter')?.addEventListener('change', (e) => {
+    state.origin = e.target.value;
+    renderCatalog();
+  });
+  $('#runtimeFilter')?.addEventListener('change', (e) => {
+    state.runtime = e.target.value;
+    renderCatalog();
+  });
+  $('#sortSelect')?.addEventListener('change', (e) => {
+    state.sort = e.target.value;
+    renderCatalog();
+  });
+
+  $('#categoryPills')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.cat-pill');
+    if (!btn) return;
+    state.category = btn.dataset.cat;
+    renderCategoryPills();
+    renderCatalog();
+  });
+
+  $('#resetFiltersBtn')?.addEventListener('click', resetFilters);
+  $('#emptyResetBtn')?.addEventListener('click', resetFilters);
+
+  // Delegated click handlers for cards & flagship bento
+  document.addEventListener('click', (e) => {
+    const copyBtn = e.target.closest('[data-copy-cmd]');
+    if (copyBtn) {
+      e.stopPropagation();
+      copyText(copyBtn.dataset.copyCmd);
+      return;
+    }
+    if (e.target.closest('[data-stop-modal]')) return;
+    const openEl = e.target.closest('[data-open-slug]');
+    if (openEl) {
+      const app = state.apps.find((a) => a.slug === openEl.dataset.openSlug);
+      if (app) openModal(app);
+    }
+  });
+
+  $('#openAppBrowserModal')?.addEventListener('click', () => {
+    const ab = state.apps.find((a) => a.slug === 'app-browser');
+    if (ab) openModal(ab);
+  });
+}
+
+/* ==========================================================================
+   Product Detail, Screenshot/Marketing/3D Gallery, Download & Install Modal
+   ========================================================================== */
+function openModal(app) {
+  state.modalApp = app;
+  state.modalTab = 'term';
+  renderModalContent();
+  const modal = $('#detailModal');
+  modal?.classList.add('open');
+  modal?.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  const modal = $('#detailModal');
+  modal?.classList.remove('open');
+  modal?.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+  state.modalApp = null;
+}
+
+function openLightbox(src) {
+  const lb = $('#lightbox');
+  const img = $('#lightboxImg');
+  if (!lb || !img) return;
+  img.src = src;
+  lb.classList.add('open');
+  lb.setAttribute('aria-hidden', 'false');
+}
+
+function closeLightbox() {
+  const lb = $('#lightbox');
+  lb?.classList.remove('open');
+  lb?.setAttribute('aria-hidden', 'true');
+}
+
+function renderModalContent() {
+  const app = state.modalApp;
+  const body = $('#modalBody');
+  if (!app || !body) return;
+  const dict = I18N[state.lang];
+  const isDesktop = !app.pkgFile;
+
+  // Build gallery list: screenshots + preferred marketing banner + alternate marketing banner
+  const media = [...(app.screenshots || [])];
+  const mktPrimary = state.lang === 'en' ? app.marketingEn : app.marketingId;
+  const mktAlt = state.lang === 'en' ? app.marketingId : app.marketingEn;
+  if (mktPrimary && !media.includes(mktPrimary)) media.push(mktPrimary);
+  if (mktAlt && !media.includes(mktAlt)) media.push(mktAlt);
+  const firstImg = media[0] || '';
+
+  const installPanel = isDesktop
+    ? `
+      <div class="code-box">
+        <pre class="mono">git clone https://github.com/DotNetVibeCoderz/Vibe_OS.git
+cd Vibe_OS/Buitenzorg-Apps
+dotnet run --project tools/app-browser/BuitenzorgAppBrowser.csproj</pre>
+        <button class="copy-code-btn" type="button" data-copy-cmd="dotnet run --project tools/app-browser/BuitenzorgAppBrowser.csproj">Copy</button>
+      </div>`
+    : renderInstallTabPanel(app, state.modalTab);
+
+  body.innerHTML = `
+    <div class="modal-top">
+      <div class="app-id-row">
+        <div class="app-icon" style="width:58px;height:58px;border-radius:16px">${getAppIcon(app)}</div>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 class="app-title" style="font-size:26px">${esc(app.name)}</h2>
+            <span class="badge-pill">${esc(getCatLabel(app))}</span>
+            ${app.model3d ? '<span class="badge-pill badge-gold">BLENDER 3D</span>' : ''}
+            ${app.runtimeKey === 'rust' ? '<span class="badge-pill badge-cyan">RUST ELF</span>' : ''}
+          </div>
+          <div class="app-meta mono" style="margin-top:4px">${esc(app.id)} · v${esc(app.version)} · ${esc(app.selftest)}</div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        ${isDesktop
+          ? `<a href="${esc(app.sourceUrl)}" target="_blank" rel="noopener" class="cta-primary">
+              <span>${esc(dict.btn_open_repo)}</span>
+              <span class="cta-icon-circle">↗</span>
+            </a>`
+          : `<a href="${esc(app.downloadUrl)}" download="${esc(app.pkgFile)}" class="cta-primary">
+              <span>${esc(dict.btn_dl_pkg)} (${esc(app.pkgSize)})</span>
+              <span class="cta-icon-circle">↓</span>
+            </a>
+            <a href="${esc(app.shaUrl)}" download="${esc(app.pkgFile)}.sha256" class="cta-secondary">${esc(dict.modal_dl_sha)}</a>`
+        }
+        <a href="${esc(app.sourceUrl)}" target="_blank" rel="noopener" class="cta-secondary">${esc(dict.modal_source)}</a>
+        <a href="${esc(app.docsUrl)}" target="_blank" rel="noopener" class="cta-secondary">${esc(dict.modal_docs)}</a>
+      </div>
+    </div>
+
+    <p style="font-size:14.5px;color:var(--ink-2)">${esc(getAppDesc(app))}</p>
+
+    ${firstImg ? `
+      <div>
+        <div class="modal-gallery-main" id="modalMainImgWrap" title="${esc(dict.modal_zoom_hint)}">
+          <img id="modalMainImg" src="${esc(firstImg)}" alt="${esc(app.name)} screenshot" />
+        </div>
+        ${media.length > 1 ? `
+          <div class="modal-thumbs" style="margin-top:10px">
+            ${media.map((src, i) => `
+              <button type="button" class="modal-thumb${i === 0 ? ' active' : ''}" data-thumb="${esc(src)}">
+                <img src="${esc(src)}" alt="Preview ${i + 1}" loading="lazy" />
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+    ` : ''}
+
+    <div class="modal-grid">
+      <div>
+        <h3 style="font-family:Syne,sans-serif;font-size:17px;margin-bottom:10px">${esc(isDesktop ? dict.modal_pc_title : dict.modal_install_title)}</h3>
+        ${!isDesktop ? `
+          <div class="tab-strip">
+            <button type="button" class="tab-btn${state.modalTab === 'term' ? ' active' : ''}" data-inst-tab="term">${esc(dict.modal_tab_term)}</button>
+            <button type="button" class="tab-btn${state.modalTab === 'gui' ? ' active' : ''}" data-inst-tab="gui">${esc(dict.modal_tab_gui)}</button>
+            <button type="button" class="tab-btn${state.modalTab === 'repo' ? ' active' : ''}" data-inst-tab="repo">${esc(dict.modal_tab_repo)}</button>
+          </div>
+        ` : ''}
+        <div id="modalInstallBox">${installPanel}</div>
+
+        ${app.sha256 ? `
+          <div style="margin-top:12px">
+            <div class="spec-k" style="margin-bottom:5px">SHA-256 CHECKSUM</div>
+            <div class="sha-box mono">
+              <span>${esc(app.sha256)}</span>
+              <button type="button" class="mini-copy" data-copy-cmd="${esc(app.sha256)}">Copy</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      <div>
+        <h3 style="font-family:Syne,sans-serif;font-size:17px;margin-bottom:10px">${esc(dict.modal_specs)}</h3>
+        <div class="spec-list">
+          <div class="spec-item"><div class="spec-k">${esc(dict.spec_id)}</div><div class="spec-v mono">${esc(app.id)}</div></div>
+          <div class="spec-item"><div class="spec-k">${esc(dict.spec_ver)}</div><div class="spec-v mono">v${esc(app.version)}</div></div>
+          <div class="spec-item"><div class="spec-k">${esc(dict.spec_size)}</div><div class="spec-v mono">${esc(app.pkgSize)}</div></div>
+          <div class="spec-item"><div class="spec-k">${esc(dict.spec_qemu)}</div><div class="spec-v mono" style="color:var(--emerald)">${esc(app.selftest)}</div></div>
+          <div class="spec-item"><div class="spec-k">${esc(dict.spec_rt)}</div><div class="spec-v">${esc(app.runtime)}</div></div>
+          <div class="spec-item"><div class="spec-k">${esc(dict.spec_arch)}</div><div class="spec-v">${esc(app.arch)}</div></div>
+          <div class="spec-item"><div class="spec-k">${esc(dict.spec_lang)}</div><div class="spec-v">Bahasa Indonesia · English</div></div>
+          <div class="spec-item"><div class="spec-k">${esc(dict.spec_lic)}</div><div class="spec-v">${esc(app.license)}</div></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Bind gallery thumb switches & lightbox zoom
+  body.querySelectorAll('[data-thumb]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mainImg = $('#modalMainImg');
+      if (mainImg) mainImg.src = btn.dataset.thumb;
+      body.querySelectorAll('[data-thumb]').forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  $('#modalMainImgWrap')?.addEventListener('click', () => {
+    const src = $('#modalMainImg')?.src;
+    if (src) openLightbox(src);
+  });
+
+  // Bind install tab switches
+  body.querySelectorAll('[data-inst-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.modalTab = btn.dataset.instTab;
+      body.querySelectorAll('[data-inst-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+      const box = $('#modalInstallBox');
+      if (box) box.innerHTML = renderInstallTabPanel(app, state.modalTab);
+    });
+  });
+}
+
+function renderInstallTabPanel(app, tab) {
+  const dict = I18N[state.lang];
+  if (tab === 'gui') {
+    const steps = dict.modal_gui_steps(app.pkgFile, app.name);
+    return `<ul class="clean-list" style="background:var(--core-2);padding:14px 16px;border-radius:14px;border:1px solid var(--shell-ring)">
+      ${steps.map((s) => `<li>${s}</li>`).join('')}
+    </ul>`;
+  }
+  if (tab === 'repo') {
+    const cmd = `bz repo http://10.0.2.2:8095\nbz update\n${app.installCmd}\n${app.runCmd}`;
+    return `<div class="code-box">
+      <pre class="mono">${esc(cmd)}</pre>
+      <button class="copy-code-btn" type="button" data-copy-cmd="${esc(cmd)}">Copy</button>
+    </div>`;
+  }
+  const fatName = `${app.slug.slice(0, 8).toUpperCase()}.BZP`;
+  const cmd = `# Dari repo aktif:\n${app.installCmd}\n# Atau dari berkas lokal /disk:\nbz install /disk/${fatName}\n${app.runCmd}`;
+  return `<div class="code-box">
+    <pre class="mono">${esc(cmd)}</pre>
+    <button class="copy-code-btn" type="button" data-copy-cmd="${esc(app.installCmd + '\n' + app.runCmd)}">Copy</button>
+  </div>`;
+}
+
+function setupModalEvents() {
+  $('#modalClose')?.addEventListener('click', closeModal);
+  $('#detailModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'detailModal') closeModal();
+  });
+  $('#lightboxClose')?.addEventListener('click', closeLightbox);
+  $('#lightbox')?.addEventListener('click', (e) => {
+    if (e.target.id === 'lightbox') closeLightbox();
+  });
+}
+
+/* ==========================================================================
+   Interactive Buitenzorg MKonsol Terminal Simulator
+   ========================================================================== */
+function setupTerminalSimulator() {
+  const picks = $('#termPicks');
+  const body = $('#termBody');
+  if (!picks || !body) return;
+
+  const apps = TERM_SLUGS.map((s) => state.apps.find((a) => a.slug === s)).filter(Boolean);
+  picks.innerHTML = apps.map((a, i) =>
+    `<button type="button" class="term-pick${i === 0 ? ' active' : ''}" data-term-slug="${esc(a.slug)}">${esc(a.name)}</button>`
+  ).join('');
+
+  function playInstall(app) {
+    state.termTimers.forEach((t) => clearTimeout(t));
+    state.termTimers = [];
+    body.innerHTML = '';
+
+    const shortSha = (app.sha256 || '').slice(0, 24) + '...';
+    const lines = [
+      `<span class="t-prompt">buitenzorg@os:/disk$</span> ${esc(app.installCmd)}`,
+      `<span class="t-dim">[bzpkg] Fetching ${esc(app.pkgFile)} (${esc(app.pkgSize)})...</span>`,
+      `<span class="t-dim">[bzpkg] Header BZPK v1 · ID=${esc(app.id)} · v${esc(app.version)}</span>`,
+      `<span class="t-gold">[sha256] Verified ${esc(shortSha)} ✓</span>`,
+      `<span class="t-dim">[fs] Extracting to /disk/apps/${esc(app.slug)}/ &amp; registering Start Menu...</span>`,
+      `<span class="t-ok">✓ Installed ${esc(app.name)} (${esc(app.runtime)})</span>`,
+      `<span class="t-prompt">buitenzorg@os:/disk$</span> ${esc(app.runCmd)} --selftest`,
+      `<span class="t-ok">MILESTONE: ${esc(app.slug.toUpperCase())} OK (${esc(app.selftest)})</span>`
+    ];
+
+    lines.forEach((html, idx) => {
+      const id = setTimeout(() => {
+        const div = document.createElement('div');
+        div.innerHTML = html;
+        body.appendChild(div);
+      }, idx * 210);
+      state.termTimers.push(id);
+    });
+  }
+
+  picks.addEventListener('click', (e) => {
+    const btn = e.target.closest('.term-pick');
+    if (!btn) return;
+    const app = apps.find((a) => a.slug === btn.dataset.termSlug);
+    if (!app) return;
+    picks.querySelectorAll('.term-pick').forEach((b) => b.classList.toggle('active', b === btn));
+    playInstall(app);
+  });
+
+  if (apps[0]) playInstall(apps[0]);
+}
+
+/* ==========================================================================
+   Scroll Reveal (IntersectionObserver — GPU Transform + Opacity Only)
+   ========================================================================== */
+function setupReveals() {
+  const els = $$('.reveal');
+  const revealVisible = () => {
+    const vh = window.innerHeight || 900;
+    els.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.top < vh * 1.1 && r.bottom > -80) el.classList.add('in');
+    });
+  };
+
+  if (!('IntersectionObserver' in window)) {
+    els.forEach((el) => el.classList.add('in'));
+    return;
+  }
+
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.02, rootMargin: '80px 0px 80px 0px' });
+
+  els.forEach((el) => io.observe(el));
+  revealVisible();
+  window.addEventListener('hashchange', () => setTimeout(revealVisible, 60));
+  // Guarantee deep-linked or fast-jumped sections never stay hidden
+  setTimeout(revealVisible, 350);
+}
+
+/* ==========================================================================
+   Bootstrap
+   ========================================================================== */
+async function init() {
+  setupControls();
+  setupModalEvents();
+  setupCatalogFilters();
+  setupReveals();
+
+  try {
+    const res = await fetch('./data/catalog.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.catalog = await res.json();
+    state.apps = state.catalog.apps || [];
+
+    if ($('#statApps')) $('#statApps').textContent = String(state.catalog.stats.osApps);
+    if ($('#statCats')) $('#statCats').textContent = String(state.catalog.stats.categories);
+
+    applyI18n();
+    setupHeroStage();
+    setupTerminalSimulator();
+
+    // If opened with a section hash (#catalog, #install-guide, etc.), re-align after dynamic content renders
+    if (window.location.hash && window.location.hash.length > 1) {
+      const anchor = document.querySelector(window.location.hash);
+      if (anchor) {
+        anchor.scrollIntoView({ behavior: 'instant', block: 'start' });
+        $$('.reveal').forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.top < window.innerHeight * 1.15 && r.bottom > -120) el.classList.add('in');
+        });
+      }
+    }
+
+    // Support direct product deep link: ?app=perambanservo
+    const params = new URLSearchParams(window.location.search);
+    const deepSlug = params.get('app');
+    if (deepSlug) {
+      const target = state.apps.find((a) => a.slug === deepSlug.toLowerCase());
+      if (target) openModal(target);
+    }
+  } catch (err) {
+    console.error('Failed to load catalog:', err);
+    const grid = $('#catalogGrid');
+    if (grid) {
+      grid.innerHTML = `<div class="bezel-shell" style="grid-column:1/-1"><div class="bezel-core empty-core"><p class="mono">Failed to load data/catalog.json (${esc(err.message)})</p></div></div>`;
+    }
+  }
+}
+
+init();

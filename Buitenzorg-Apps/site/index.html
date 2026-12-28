@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buitenzorg Apps — 39+ Aplikasi Resmi Buitenzorg OS</title>
+  <meta name="description" content="Katalog resmi 39 aplikasi Buitenzorg OS (termasuk Flagship PerambanServo, Adwam, Office, Edukasi & Game 3D/Emulator) + Buitenzorg App Browser. Unduh .bzpkg & pasang langsung di Buitenzorg OS." />
+  <meta property="og:title" content="Buitenzorg Apps — Official App Storefront for Buitenzorg OS" />
+  <meta property="og:description" content="39 verified native & .NET 10 RustCLR apps for Buitenzorg OS — search, filter, preview live QEMU screenshots, download .bzpkg & install." />
+  <meta property="og:image" content="assets/mkt/perambanservo/banner-en.webp" />
+  <link rel="icon" type="image/webp" href="assets/icons/perambanservo.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Fixed Film-Grain Atmosphere & Ambient Orbs (GPU-safe, pointer-events:none) -->
+  <div class="grain-layer" aria-hidden="true"></div>
+  <div class="ambient-orbs" aria-hidden="true">
+    <div class="orb orb-emerald"></div>
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-gold"></div>
+  </div>
+
+  <!-- Fluid Floating Island Navigation -->
+  <header class="island-nav-wrap">
+    <nav class="island-nav" aria-label="Main Navigation">
+      <a href="#top" class="brand-lockup">
+        <span class="brand-mark">
+          <img src="assets/icons/perambanservo.webp" alt="Buitenzorg" width="26" height="26" />
+        </span>
+        <span class="brand-name">Buitenzorg<strong>Apps</strong></span>
+      </a>
+
+      <div class="nav-links">
+        <a href="#flagship" data-i18n="nav_flagship">Unggulan</a>
+        <a href="#catalog" data-i18n="nav_catalog">Katalog</a>
+        <a href="#install-guide" data-i18n="nav_install">Cara Install</a>
+        <a href="#app-browser" data-i18n="nav_browser">App Browser</a>
+      </div>
+
+      <div class="nav-actions">
+        <button id="langToggle" class="chip-btn" type="button" title="Ganti Bahasa / Switch Language">
+          <span id="langBadge">ID</span>
+        </button>
+        <button id="themeToggle" class="chip-btn" type="button" aria-label="Toggle Theme">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS" target="_blank" rel="noopener" class="chip-btn chip-accent hide-sm">
+          <span>GitHub</span>
+          <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>
+        </a>
+        <button id="menuToggle" class="hamburger-btn" type="button" aria-label="Menu" aria-expanded="false">
+          <span class="ham-line ham-top"></span>
+          <span class="ham-line ham-bot"></span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Full-Screen Mobile Glass Drawer with Staggered Mask Reveal -->
+  <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+    <div class="drawer-inner">
+      <a href="#flagship" class="drawer-link" style="--d:80ms" data-i18n="nav_flagship">Unggulan</a>
+      <a href="#catalog" class="drawer-link" style="--d:140ms" data-i18n="nav_catalog">Katalog</a>
+      <a href="#install-guide" class="drawer-link" style="--d:200ms" data-i18n="nav_install">Cara Install</a>
+      <a href="#app-browser" class="drawer-link" style="--d:260ms" data-i18n="nav_browser">App Browser</a>
+      <a href="https://github.com/DotNetVibeCoderz/Vibe_OS" target="_blank" rel="noopener" class="drawer-link drawer-sub" style="--d:320ms">GitHub Repository ↗</a>
+    </div>
+  </div>
+
+  <!-- HERO: Editorial Split + Live Three.js 3D Constellation & 3D Floating Showcase -->
+  <section id="top" class="hero-section">
+    <canvas id="hero3dCanvas" class="hero-3d-bg" aria-hidden="true"></canvas>
+
+    <div class="container hero-grid">
+      <div class="hero-copy reveal">
+        <div class="eyebrow-pill">
+          <span class="pulse-dot"></span>
+          <span data-i18n="hero_eyebrow">EKOSISTEM BUITENZORG OS · 39/39 TERVERIFIKASI LIVE QEMU</span>
+        </div>
+
+        <h1 class="hero-title">
+          <span data-i18n="hero_t1">Satu Ekosistem</span>
+          <span class="title-gradient" data-i18n="hero_t2">Aplikasi Native</span>
+          <span data-i18n="hero_t3">untuk Buitenzorg OS.</span>
+        </h1>
+
+        <p class="hero-lead" data-i18n="hero_lead">
+          Jelajahi 39 aplikasi resmi siap pakai untuk kerja, belajar, dan bermain — mulai dari PerambanServo berbasis Servo Stylo + Vello CPU, suite Office, studio kreatif, hingga emulator SM83. Dikemas sebagai paket universal .bzpkg yang teruji langsung di Buitenzorg OS.
+        </p>
+
+        <div class="hero-ctas">
+          <a href="#catalog" class="cta-primary group">
+            <span data-i18n="hero_cta_explore">Jelajahi 39 Aplikasi</span>
+            <span class="cta-icon-circle">
+              <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>
+            </span>
+          </a>
+          <a href="#install-guide" class="cta-secondary">
+            <span data-i18n="hero_cta_install">Cara Install di OS</span>
+          </a>
+        </div>
+
+        <!-- Double-Bezel Live Stats Strip -->
+        <div class="hero-metrics">
+          <div class="bezel-shell metric-shell">
+            <div class="bezel-core metric-core">
+              <div class="metric-val" id="statApps">39</div>
+              <div class="metric-lbl" data-i18n="stat_apps">Aplikasi OS</div>
+            </div>
+          </div>
+          <div class="bezel-shell metric-shell">
+            <div class="bezel-core metric-core">
+              <div class="metric-val" id="statCats">14</div>
+              <div class="metric-lbl" data-i18n="stat_cats">Kategori</div>
+            </div>
+          </div>
+          <div class="bezel-shell metric-shell">
+            <div class="bezel-core metric-core">
+              <div class="metric-val">100%</div>
+              <div class="metric-lbl" data-i18n="stat_qemu">Lulus QEMU</div>
+            </div>
+          </div>
+          <div class="bezel-shell metric-shell">
+            <div class="bezel-core metric-core">
+              <div class="metric-val">ID·EN</div>
+              <div class="metric-lbl" data-i18n="stat_lang">Dwibahasa</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive 3D Floating Perspective Showcase Stage -->
+      <div class="hero-stage-wrap reveal" style="--delay:140ms">
+        <div id="heroStage3d" class="stage-3d">
+          <div class="bezel-shell stage-shell">
+            <div class="bezel-core stage-core">
+              <div class="stage-chrome">
+                <span class="stage-dots"><i></i><i></i><i></i></span>
+                <span id="stageTitle" class="stage-caption mono">PerambanServo v1.0.0 — QEMU Live</span>
+                <span id="stageBadge" class="stage-tag">RUST ELF</span>
+              </div>
+              <div class="stage-screen">
+                <img id="stageImg" src="assets/shots/perambanservo/01-home-dark.webp" alt="Live Buitenzorg OS QEMU Preview" loading="eager" />
+                <div class="stage-glare"></div>
+              </div>
+              <div class="stage-switcher" id="stageSwitcher"></div>
+            </div>
+          </div>
+
+          <!-- Floating 3D Parallax Command Card -->
+          <div class="floating-3d-chip floating-cmd">
+            <span class="mono">$ <strong id="stageCmd">bz install perambanservo</strong></span>
+            <button id="stageCopyBtn" type="button" class="mini-copy" title="Salin perintah">Copy</button>
+          </div>
+
+          <!-- Floating 3D Parallax Verified Pill -->
+          <div class="floating-3d-chip floating-verified">
+            <span class="pulse-dot"></span>
+            <span id="stageMilestone" class="mono">12/12 OK · QEMU</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FLAGSHIP ASYMMETRICAL BENTO SHOWCASE -->
+  <section id="flagship" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="flag_eyebrow">SOROTAN UTAMA · FLAGSHIP SHOWCASE</span>
+        <h2 class="section-title" data-i18n="flag_title">Dibangun Khusus, Diuji Nyata di Kernel Rust.</h2>
+        <p class="section-sub" data-i18n="flag_sub">Dari mesin peramban web modern Servo hingga balap pseudo-3D bermodel Blender dan emulator Game Boy Sharp SM83 asli.</p>
+      </div>
+
+      <div id="flagshipBento" class="bento-grid"></div>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE PRODUCT CATALOG (SEARCH + FILTER + CATEGORIES + 3D TILT CARDS) -->
+  <section id="catalog" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="cat_eyebrow">KATALOG LENGKAP · UNDUH .BZPKG LANGSUNG</span>
+        <h2 class="section-title" data-i18n="cat_title">Semua Aplikasi Buitenzorg OS</h2>
+        <p class="section-sub" data-i18n="cat_sub">Cari aplikasi, saring berdasarkan kategori, pilar kebutuhan, atau runtime, lalu unduh paket installer .bzpkg terverifikasi SHA-256.</p>
+      </div>
+
+      <!-- Double-Bezel Search & Filter Control Dock -->
+      <div class="bezel-shell controls-shell reveal">
+        <div class="bezel-core controls-core">
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <svg class="ico search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input id="searchInput" type="search" autocomplete="off" placeholder="Cari aplikasi, fitur, kategori, atau perintah (tekan '/')..." />
+              <kbd class="kbd-hint">/</kbd>
+            </div>
+
+            <div class="select-group">
+              <select id="pillarFilter" class="styled-select" aria-label="Filter Pillar">
+                <option value="all" data-i18n="flt_pillar_all">Semua Pilar</option>
+                <option value="work" data-i18n="flt_pillar_work">Kerja &amp; Web</option>
+                <option value="learn" data-i18n="flt_pillar_learn">Belajar &amp; Edukasi</option>
+                <option value="play" data-i18n="flt_pillar_play">Bermain &amp; Gaya Hidup</option>
+              </select>
+
+              <select id="originFilter" class="styled-select" aria-label="Filter Origin">
+                <option value="all" data-i18n="flt_origin_all">Semua Asal</option>
+                <option value="original" data-i18n="flt_origin_orig">Original Buitenzorg</option>
+                <option value="port" data-i18n="flt_origin_port">Flagship Port</option>
+              </select>
+
+              <select id="runtimeFilter" class="styled-select" aria-label="Filter Runtime">
+                <option value="all" data-i18n="flt_rt_all">Semua Runtime</option>
+                <option value="csharp">C# .NET 10 JIT</option>
+                <option value="rust">Native Rust ELF</option>
+                <option value="desktop">Avalonia Desktop</option>
+              </select>
+
+              <select id="sortSelect" class="styled-select" aria-label="Sort Products">
+                <option value="featured" data-i18n="sort_featured">Urut: Unggulan</option>
+                <option value="name_asc" data-i18n="sort_az">Nama A → Z</option>
+                <option value="name_desc" data-i18n="sort_za">Nama Z → A</option>
+                <option value="size_asc" data-i18n="sort_small">Ukuran Terkecil</option>
+                <option value="size_desc" data-i18n="sort_large">Ukuran Terbesar</option>
+                <option value="category" data-i18n="sort_cat">Kategori</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Category Filter Pills -->
+          <div id="categoryPills" class="category-pills" role="tablist" aria-label="Kategori Aplikasi"></div>
+
+          <div class="results-meta">
+            <span id="resultsCount" class="mono">Memuat katalog...</span>
+            <button id="resetFiltersBtn" type="button" class="link-reset" hidden data-i18n="btn_reset_filters">Atur ulang filter</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Interactive App Cards Grid -->
+      <div id="catalogGrid" class="catalog-grid"></div>
+
+      <div id="emptyState" class="empty-state" hidden>
+        <div class="bezel-shell">
+          <div class="bezel-core empty-core">
+            <h3 data-i18n="empty_title">Tidak ada aplikasi yang cocok</h3>
+            <p data-i18n="empty_sub">Coba ubah kata kunci pencarian atau pilih kategori lain.</p>
+            <button id="emptyResetBtn" type="button" class="cta-secondary" data-i18n="btn_reset_filters">Atur ulang filter</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW TO INSTALL ON BUITENZORG OS + INTERACTIVE TERMINAL SIMULATOR -->
+  <section id="install-guide" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="inst_eyebrow">PANDUAN INSTALASI · UNIVERSAL .BZPKG</span>
+        <h2 class="section-title" data-i18n="inst_title">Pasang Aplikasi di Buitenzorg OS dalam Hitungan Detik.</h2>
+        <p class="section-sub" data-i18n="inst_sub">Setiap paket .bzpkg divalidasi otomatis dengan SHA-256 sebelum dipasang ke /disk — tersedia melalui 3 metode resmi.</p>
+      </div>
+
+      <div class="install-grid">
+        <div class="bezel-shell reveal">
+          <div class="bezel-core install-card">
+            <span class="step-num mono">01</span>
+            <h3 data-i18n="inst_m1_t">Lewat Terminal (MKonsol)</h3>
+            <p data-i18n="inst_m1_d">Cara tercepat dari terminal bawaan Buitenzorg OS. Cocok untuk berkas .bzpkg lokal maupun dari repository aktif.</p>
+            <div class="code-box">
+              <pre class="mono">bz install /disk/CATUR.BZP
+run catur</pre>
+              <button class="copy-code-btn" data-copy="bz install /disk/CATUR.BZP&#10;run catur" type="button">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bezel-shell reveal" style="--delay:100ms">
+          <div class="bezel-core install-card">
+            <span class="step-num mono">02</span>
+            <h3 data-i18n="inst_m2_t">Lewat GUI Berkas &amp; Pemasang</h3>
+            <p data-i18n="inst_m2_d">Unduh berkas .bzpkg dari situs ini, salin ke partisi /disk atau flashdisk USB (/usb0), buka Berkas, klik ganda berkasnya, lalu pilih Pasang.</p>
+            <ul class="clean-list">
+              <li data-i18n="inst_m2_s1">Unduh .bzpkg + opsional .sha256 dari katalog di atas</li>
+              <li data-i18n="inst_m2_s2">Salin ke /disk atau /usb0 dan klik ganda di Berkas</li>
+              <li data-i18n="inst_m2_s3">Ikon aplikasi langsung muncul di Menu Mulai Buitenzorg</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="bezel-shell reveal" style="--delay:200ms">
+          <div class="bezel-core install-card">
+            <span class="step-num mono">03</span>
+            <h3 data-i18n="inst_m3_t">Repo HTTP Lokal (PC → QEMU / Hardware)</h3>
+            <p data-i18n="inst_m3_d">Sajikan seluruh folder packages/ dari PC Anda menggunakan CLI bz, lalu pasang aplikasi langsung lewat jaringan di Buitenzorg OS.</p>
+            <div class="code-box">
+              <pre class="mono"># Di PC:
+bz repo serve packages/ --port 8095
+# Di Buitenzorg OS (QEMU host 10.0.2.2):
+bz repo http://10.0.2.2:8095
+bz update
+bz install perambanservo</pre>
+              <button class="copy-code-btn" data-copy="bz repo http://10.0.2.2:8095&#10;bz update&#10;bz install perambanservo" type="button">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Buitenzorg MKonsol Live Simulator -->
+      <div class="bezel-shell term-shell reveal" style="--delay:120ms">
+        <div class="bezel-core term-core">
+          <div class="term-header">
+            <div class="stage-dots"><i></i><i></i><i></i></div>
+            <span class="mono term-title">MKonsol — Buitenzorg OS Package Installer Simulator</span>
+            <div class="term-picks" id="termPicks"></div>
+          </div>
+          <div id="termBody" class="term-body mono" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BUITENZORG APP BROWSER (CROSS-PLATFORM DESKTOP COMPANION) -->
+  <section id="app-browser" class="section-pad">
+    <div class="container">
+      <div class="bezel-shell browser-feature-shell reveal">
+        <div class="bezel-core browser-feature-core">
+          <div class="bf-copy">
+            <span class="eyebrow-pill" data-i18n="ab_eyebrow">APLIKASI PENDAMPING DESKTOP · WINDOWS · MACOS · LINUX</span>
+            <h2 class="section-title" data-i18n="ab_title">Buitenzorg App Browser</h2>
+            <p class="section-sub" data-i18n="ab_sub">
+              Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 39 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.
+            </p>
+            <div class="code-box">
+              <pre class="mono">dotnet run --project tools/app-browser/BuitenzorgAppBrowser.csproj</pre>
+              <button class="copy-code-btn" data-copy="dotnet run --project tools/app-browser/BuitenzorgAppBrowser.csproj" type="button">Copy</button>
+            </div>
+            <div class="hero-ctas" style="margin-top:20px">
+              <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/tools/app-browser" target="_blank" rel="noopener" class="cta-primary group">
+                <span data-i18n="ab_cta">Lihat di GitHub</span>
+                <span class="cta-icon-circle">
+                  <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>
+                </span>
+              </a>
+              <button id="openAppBrowserModal" type="button" class="cta-secondary" data-i18n="ab_preview">Pratinjau Galeri</button>
+            </div>
+          </div>
+          <div class="bf-visual">
+            <img src="assets/shots/app-browser/app-browser-catalog-dark.webp" alt="Buitenzorg App Browser Desktop UI" loading="lazy" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand-lockup">
+          <span class="brand-mark"><img src="assets/icons/perambanservo.webp" alt="Buitenzorg" width="24" height="24" /></span>
+          <span class="brand-name">Buitenzorg<strong>Apps</strong></span>
+        </div>
+        <p class="footer-note" data-i18n="footer_note">Bagian resmi dari ekosistem Buitenzorg OS (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl) — oleh Gravicode Studios &amp; DotNetVibeCoderz.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS" target="_blank" rel="noopener">Vibe_OS Repo</a>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps" target="_blank" rel="noopener">Buitenzorg-Apps</a>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/blob/main/Buitenzorg-Apps/PLAN.md" target="_blank" rel="noopener">Roadmap</a>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/blob/main/Buitenzorg-Apps/Progress.md" target="_blank" rel="noopener">Progress 100%</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- PRODUCT DETAIL, SCREENSHOTS, DOWNLOAD & INSTALL MODAL -->
+  <div id="detailModal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="bezel-shell modal-shell">
+      <div class="bezel-core modal-core">
+        <button id="modalClose" class="modal-close" type="button" aria-label="Close">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+
+        <div id="modalBody" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN LIGHTBOX -->
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <button id="lightboxClose" class="modal-close lb-close" type="button" aria-label="Close Lightbox">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+    <img id="lightboxImg" src="" alt="Fullscreen Preview" />
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="toast mono" role="status" aria-live="polite"></div>
+
+  <script type="module" src="scene3d.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
