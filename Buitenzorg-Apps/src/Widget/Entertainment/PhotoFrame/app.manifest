@@ -1,0 +1,29 @@
+{
+  "id": "org.buitenzorg.photoframe",
+  "name": "PhotoFrame",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PhotoFrame.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a slideshow for a local photo folder",
+  "description": "Bingkai foto bergilir dari folder di disk. PhotoFrame is a slideshow for a local photo folder.",
+  "permissions": [
+    "filesystem.read"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.dailyquote",
+  "name": "DailyQuote",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "DailyQuote.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a daily collection of quotes, proverbs and facts",
+  "description": "Kutipan, peribahasa dan fakta harian. DailyQuote is a daily collection of quotes, proverbs and facts.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

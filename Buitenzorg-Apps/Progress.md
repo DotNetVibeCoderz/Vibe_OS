@@ -21,11 +21,11 @@
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 9 | 3 | **75%** | 12 paket lulus QEMU. PR-27, PR-31 dan PR-32 masih parsial. |
-| **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 17 | 0 | **77,3%** | 17 widget lulus QEMU |
+| **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 22 | 0 | **100,0%** | 22 widget lulus QEMU |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **85** | **3** | **71,4%** | 88/119 paket lulus QEMU (73,9%), termasuk 3 parsial. |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **90** | **3** | **75,6%** | 93/119 paket lulus QEMU (78,2%), termasuk 3 parsial. |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -36,7 +36,7 @@
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
-| **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 17 | 5 | 22 | 17 widget tersedia |
+| **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
@@ -199,7 +199,7 @@
 
 ---
 
-## 🔄 Wave 8 — Widget Desktop Harian (22 Widget · `src/Widget/<Category>/<NamaWidget>`)
+## ✅ Wave 8 — Widget Desktop Harian (22 Widget · `src/Widget/<Category>/<NamaWidget>`)
 
 | ID | Kategori | Widget | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -220,11 +220,11 @@
 | `WG-15` | Home | **WaterHabit** | [WaterHabit](src/Widget/Home/WaterHabit/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 7/7 QEMU |
 | `WG-16` | Home | **ShoppingMini** | [ShoppingMini](src/Widget/Home/ShoppingMini/README.md) | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 7/7 QEMU |
 | `WG-17` | Home | **BillReminder** | [BillReminder](src/Widget/Home/BillReminder/README.md) | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 8/8 QEMU |
-| `WG-18` | Entertainment | **NowPlaying** | `Widget/Entertainment/NowPlaying` | C# JIT + Skia + Media (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-19` | Entertainment | **PhotoFrame** | `Widget/Entertainment/PhotoFrame` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-20` | Entertainment | **DailyQuote** | `Widget/Entertainment/DailyQuote` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-21` | Entertainment | **SportsScore** | `Widget/Entertainment/SportsScore` | C# JIT + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-22` | Entertainment | **MiniPet** | `Widget/Entertainment/MiniPet` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-18` | Entertainment | **NowPlaying** | [NowPlaying](src/Widget/Entertainment/NowPlaying/README.md) | C# JIT + UI + Media (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 10/10 QEMU |
+| `WG-19` | Entertainment | **PhotoFrame** | [PhotoFrame](src/Widget/Entertainment/PhotoFrame/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 10/10 QEMU |
+| `WG-20` | Entertainment | **DailyQuote** | [DailyQuote](src/Widget/Entertainment/DailyQuote/README.md) | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 8/8 QEMU |
+| `WG-21` | Entertainment | **SportsScore** | [SportsScore](src/Widget/Entertainment/SportsScore/README.md) | C# JIT + Net (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 9/9 QEMU |
+| `WG-22` | Entertainment | **MiniPet** | [MiniPet](src/Widget/Entertainment/MiniPet/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 9/9 QEMU |
 
 ---
 
@@ -276,6 +276,8 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-29 (Siklus 31, Wave 8)** — NowPlaying, PhotoFrame, DailyQuote, SportsScore, MiniPet lulus 46 pemeriksaan di PC serta QEMU.
 
 - **2026-12-29 (Siklus 30, Wave 8)** — PrayerTimes, WeatherMini, SmartHomeTile, WaterHabit, ShoppingMini, BillReminder lulus 46 pemeriksaan di PC serta QEMU.
 

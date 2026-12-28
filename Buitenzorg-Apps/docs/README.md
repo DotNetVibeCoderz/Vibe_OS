@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**88 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**93 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -144,3 +144,11 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [WaterHabit](../src/Widget/Home/WaterHabit/docs/testing.md) · [Promosi ID](../src/Widget/Home/WaterHabit/docs/marketing/id/) · [English](../src/Widget/Home/WaterHabit/docs/marketing/en/)
 - [ShoppingMini](../src/Widget/Home/ShoppingMini/docs/testing.md) · [Promosi ID](../src/Widget/Home/ShoppingMini/docs/marketing/id/) · [English](../src/Widget/Home/ShoppingMini/docs/marketing/en/)
 - [BillReminder](../src/Widget/Home/BillReminder/docs/testing.md) · [Promosi ID](../src/Widget/Home/BillReminder/docs/marketing/id/) · [English](../src/Widget/Home/BillReminder/docs/marketing/en/)
+
+## Widget hiburan
+
+- [NowPlaying](../src/Widget/Entertainment/NowPlaying/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/NowPlaying/docs/marketing/id/) · [English](../src/Widget/Entertainment/NowPlaying/docs/marketing/en/)
+- [PhotoFrame](../src/Widget/Entertainment/PhotoFrame/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/PhotoFrame/docs/marketing/id/) · [English](../src/Widget/Entertainment/PhotoFrame/docs/marketing/en/)
+- [DailyQuote](../src/Widget/Entertainment/DailyQuote/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/DailyQuote/docs/marketing/id/) · [English](../src/Widget/Entertainment/DailyQuote/docs/marketing/en/)
+- [SportsScore](../src/Widget/Entertainment/SportsScore/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/SportsScore/docs/marketing/id/) · [English](../src/Widget/Entertainment/SportsScore/docs/marketing/en/)
+- [MiniPet](../src/Widget/Entertainment/MiniPet/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/MiniPet/docs/marketing/id/) · [English](../src/Widget/Entertainment/MiniPet/docs/marketing/en/)

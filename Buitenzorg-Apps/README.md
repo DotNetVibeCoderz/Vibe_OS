@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **88 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 16 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **93 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 16 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 88 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 93 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (88/119 live QEMU · 73.9%)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (93/119 live QEMU · 78.2%)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -264,6 +264,11 @@ Buitenzorg-Apps/
 | 86 | **WaterHabit** | `Widget/Home` | `1.0.0` | C# .NET 10 | Original | 19 KiB | 7/7 OK di QEMU | Catat setiap gelas air | [Source](src/Widget/Home/WaterHabit/README.md) · [Paket](packages/Widget/Home/WaterHabit/README.md) |
 | 87 | **ShoppingMini** | `Widget/Home` | `1.0.0` | C# .NET 10 | Original | 23 KiB | 7/7 OK di QEMU | Lihat sisa belanja dalam rupiah | [Source](src/Widget/Home/ShoppingMini/README.md) · [Paket](packages/Widget/Home/ShoppingMini/README.md) |
 | 88 | **BillReminder** | `Widget/Home` | `1.0.0` | C# .NET 10 | Original | 22 KiB | 8/8 OK di QEMU | Kenali tagihan yang segera jatuh tempo | [Source](src/Widget/Home/BillReminder/README.md) · [Paket](packages/Widget/Home/BillReminder/README.md) |
+| 89 | **NowPlaying** | `Widget/Entertainment` | `1.0.0` | C# .NET 10 | Original | 26 KiB | 10/10 OK di QEMU | Putar audio dari folder pilihan | [Source](src/Widget/Entertainment/NowPlaying/README.md) · [Paket](packages/Widget/Entertainment/NowPlaying/README.md) |
+| 90 | **PhotoFrame** | `Widget/Entertainment` | `1.0.0` | C# .NET 10 | Original | 22 KiB | 10/10 OK di QEMU | Jadikan desktop bingkai foto | [Source](src/Widget/Entertainment/PhotoFrame/README.md) · [Paket](packages/Widget/Entertainment/PhotoFrame/README.md) |
+| 91 | **DailyQuote** | `Widget/Entertainment` | `1.0.0` | C# .NET 10 | Original | 24 KiB | 8/8 OK di QEMU | Temukan satu bacaan singkat setiap hari | [Source](src/Widget/Entertainment/DailyQuote/README.md) · [Paket](packages/Widget/Entertainment/DailyQuote/README.md) |
+| 92 | **SportsScore** | `Widget/Entertainment` | `1.0.0` | C# .NET 10 | Original | 23 KiB | 9/9 OK di QEMU | Pantau skor dan jadwal tim pilihan | [Source](src/Widget/Entertainment/SportsScore/README.md) · [Paket](packages/Widget/Entertainment/SportsScore/README.md) |
+| 93 | **MiniPet** | `Widget/Entertainment` | `1.0.0` | C# .NET 10 | Original | 20 KiB | 9/9 OK di QEMU | Rawat tanaman kecil di desktop | [Source](src/Widget/Entertainment/MiniPet/README.md) · [Paket](packages/Widget/Entertainment/MiniPet/README.md) |
 
 ---
 

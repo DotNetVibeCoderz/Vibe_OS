@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.minipet",
+  "name": "MiniPet",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "MiniPet.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "an interactive desktop plant that responds to touch and time",
+  "description": "Tanaman virtual yang bereaksi terhadap sentuhan dan waktu. MiniPet is an interactive desktop plant that responds to touch and time.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

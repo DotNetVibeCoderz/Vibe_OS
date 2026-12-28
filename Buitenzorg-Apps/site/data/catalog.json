@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 88,
+    "osApps": 93,
     "desktopTools": 1,
-    "totalProducts": 89,
+    "totalProducts": 94,
     "categories": 16,
-    "screenshots": 359,
-    "totalPkgBytes": 31515888,
-    "totalPkgHuman": "30.06 MiB",
+    "screenshots": 379,
+    "totalPkgBytes": 31634089,
+    "totalPkgHuman": "30.17 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -138,7 +138,7 @@
         "id": "Widget Desktop",
         "en": "Desktop Widgets"
       },
-      "count": 17
+      "count": 22
     }
   ],
   "apps": [
@@ -1219,6 +1219,55 @@
       ],
       "marketingId": "assets/mkt/currencyrate/banner-id.webp",
       "marketingEn": "assets/mkt/currencyrate/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.dailyquote",
+      "slug": "dailyquote",
+      "name": "DailyQuote",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Entertainment",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a daily collection of quotes, proverbs and facts",
+      "descId": "Kutipan, peribahasa dan fakta harian.",
+      "descEn": "DailyQuote is a daily collection of quotes, proverbs and facts.",
+      "selftest": "8/8 OK",
+      "pkgFile": "dailyquote.bzpkg",
+      "pkgBytes": 24169,
+      "pkgSize": "24 KiB",
+      "sha256": "2a4a07f16bd08ceaf68545ce8753e2e47537e04a04a7efca13cb46f7a97e57d6",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/DailyQuote/dailyquote.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/DailyQuote/dailyquote.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/DailyQuote",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/DailyQuote/docs",
+      "installCmd": "bz install dailyquote",
+      "runCmd": "run dailyquote",
+      "icon": "assets/icons/dailyquote.webp",
+      "screenshots": [
+        "assets/shots/dailyquote/01-main-id.webp",
+        "assets/shots/dailyquote/02-action-id.webp",
+        "assets/shots/dailyquote/03-main-en.webp",
+        "assets/shots/dailyquote/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/dailyquote/banner-id.webp",
+      "marketingEn": "assets/mkt/dailyquote/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -2596,6 +2645,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.minipet",
+      "slug": "minipet",
+      "name": "MiniPet",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Entertainment",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "an interactive desktop plant that responds to touch and time",
+      "descId": "Tanaman virtual yang bereaksi terhadap sentuhan dan waktu.",
+      "descEn": "MiniPet is an interactive desktop plant that responds to touch and time.",
+      "selftest": "9/9 OK",
+      "pkgFile": "minipet.bzpkg",
+      "pkgBytes": 20759,
+      "pkgSize": "20 KiB",
+      "sha256": "d4017987564aacec4caab1ff5b139a5efa45b9a0243e5babb872c6f554ceb89e",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/MiniPet/minipet.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/MiniPet/minipet.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/MiniPet",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/MiniPet/docs",
+      "installCmd": "bz install minipet",
+      "runCmd": "run minipet",
+      "icon": "assets/icons/minipet.webp",
+      "screenshots": [
+        "assets/shots/minipet/01-main-id.webp",
+        "assets/shots/minipet/02-action-id.webp",
+        "assets/shots/minipet/03-main-en.webp",
+        "assets/shots/minipet/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/minipet/banner-id.webp",
+      "marketingEn": "assets/mkt/minipet/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.nadalatih",
       "slug": "nadalatih",
       "name": "NadaLatih",
@@ -2738,6 +2836,55 @@
       ],
       "marketingId": "assets/mkt/nettopolab/banner-id.webp",
       "marketingEn": "assets/mkt/nettopolab/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.nowplaying",
+      "slug": "nowplaying",
+      "name": "NowPlaying",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Entertainment",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a local audio player with cover art and a spectrum display",
+      "descId": "Pemutar audio lokal dengan sampul dan spektrum suara.",
+      "descEn": "NowPlaying is a local audio player with cover art and a spectrum display.",
+      "selftest": "10/10 OK",
+      "pkgFile": "nowplaying.bzpkg",
+      "pkgBytes": 26372,
+      "pkgSize": "26 KiB",
+      "sha256": "a43c1e84554c382729df63a0f37f0c48cb618b18ddc6983c035077364a946466",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/NowPlaying/nowplaying.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/NowPlaying/nowplaying.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/NowPlaying",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/NowPlaying/docs",
+      "installCmd": "bz install nowplaying",
+      "runCmd": "run nowplaying",
+      "icon": "assets/icons/nowplaying.webp",
+      "screenshots": [
+        "assets/shots/nowplaying/01-main-id.webp",
+        "assets/shots/nowplaying/02-action-id.webp",
+        "assets/shots/nowplaying/03-main-en.webp",
+        "assets/shots/nowplaying/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/nowplaying/banner-id.webp",
+      "marketingEn": "assets/mkt/nowplaying/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -2983,6 +3130,55 @@
       ],
       "marketingId": "assets/mkt/petapikir/banner-id.webp",
       "marketingEn": "assets/mkt/petapikir/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.photoframe",
+      "slug": "photoframe",
+      "name": "PhotoFrame",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Entertainment",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a slideshow for a local photo folder",
+      "descId": "Bingkai foto bergilir dari folder di disk.",
+      "descEn": "PhotoFrame is a slideshow for a local photo folder.",
+      "selftest": "10/10 OK",
+      "pkgFile": "photoframe.bzpkg",
+      "pkgBytes": 22851,
+      "pkgSize": "22 KiB",
+      "sha256": "b2ea6529825e9b06faded3b3e0c2233e2c7c1ad060c210c20137eeb6d6478b6e",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/PhotoFrame/photoframe.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/PhotoFrame/photoframe.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/PhotoFrame",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/PhotoFrame/docs",
+      "installCmd": "bz install photoframe",
+      "runCmd": "run photoframe",
+      "icon": "assets/icons/photoframe.webp",
+      "screenshots": [
+        "assets/shots/photoframe/01-main-id.webp",
+        "assets/shots/photoframe/02-action-id.webp",
+        "assets/shots/photoframe/03-main-en.webp",
+        "assets/shots/photoframe/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/photoframe/banner-id.webp",
+      "marketingEn": "assets/mkt/photoframe/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3571,6 +3767,55 @@
       ],
       "marketingId": "assets/mkt/sonarsimulator/banner-id.webp",
       "marketingEn": "assets/mkt/sonarsimulator/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.sportsscore",
+      "slug": "sportsscore",
+      "name": "SportsScore",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Entertainment",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a scoreboard with offline fixtures and results",
+      "descId": "Skor dan jadwal pertandingan favorit dengan cache luring.",
+      "descEn": "SportsScore is a scoreboard with offline fixtures and results.",
+      "selftest": "9/9 OK",
+      "pkgFile": "sportsscore.bzpkg",
+      "pkgBytes": 24050,
+      "pkgSize": "23 KiB",
+      "sha256": "53d3bc58897fbc71a7c63df1697fbec78188433ac3c8ad4e77667a9f0fc42439",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/SportsScore/sportsscore.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Entertainment/SportsScore/sportsscore.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/SportsScore",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Entertainment/SportsScore/docs",
+      "installCmd": "bz install sportsscore",
+      "runCmd": "run sportsscore",
+      "icon": "assets/icons/sportsscore.webp",
+      "screenshots": [
+        "assets/shots/sportsscore/01-main-id.webp",
+        "assets/shots/sportsscore/02-action-id.webp",
+        "assets/shots/sportsscore/03-main-en.webp",
+        "assets/shots/sportsscore/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/sportsscore/banner-id.webp",
+      "marketingEn": "assets/mkt/sportsscore/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

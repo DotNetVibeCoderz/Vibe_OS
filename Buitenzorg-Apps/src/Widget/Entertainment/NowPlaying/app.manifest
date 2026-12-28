@@ -1,0 +1,30 @@
+{
+  "id": "org.buitenzorg.nowplaying",
+  "name": "NowPlaying",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "NowPlaying.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a local audio player with cover art and a spectrum display",
+  "description": "Pemutar audio lokal dengan sampul dan spektrum suara. NowPlaying is a local audio player with cover art and a spectrum display.",
+  "permissions": [
+    "filesystem.read",
+    "audio"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

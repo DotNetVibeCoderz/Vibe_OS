@@ -1,0 +1,29 @@
+{
+  "id": "org.buitenzorg.sportsscore",
+  "name": "SportsScore",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SportsScore.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a scoreboard with offline fixtures and results",
+  "description": "Skor dan jadwal pertandingan favorit dengan cache luring. SportsScore is a scoreboard with offline fixtures and results.",
+  "permissions": [
+    "network"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}
