@@ -1,0 +1,32 @@
+{
+  "id": "org.buitenzorg.speakenglish",
+  "name": "SpeakEnglish",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SpeakEnglish.dll",
+  "category": "EDUCATION",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Practice English conversation and pronunciation with local or cloud feedback",
+  "description": "Latihan percakapan dan pelafalan Inggris dengan pelatih lokal dan awan. Practice English conversation and pronunciation with local or cloud feedback.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "microphone",
+    "audio"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

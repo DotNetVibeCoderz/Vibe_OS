@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**93 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**94 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -152,3 +152,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [DailyQuote](../src/Widget/Entertainment/DailyQuote/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/DailyQuote/docs/marketing/id/) · [English](../src/Widget/Entertainment/DailyQuote/docs/marketing/en/)
 - [SportsScore](../src/Widget/Entertainment/SportsScore/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/SportsScore/docs/marketing/id/) · [English](../src/Widget/Entertainment/SportsScore/docs/marketing/en/)
 - [MiniPet](../src/Widget/Entertainment/MiniPet/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/MiniPet/docs/marketing/id/) · [English](../src/Widget/Entertainment/MiniPet/docs/marketing/en/)
+
+## Aplikasi AI dan Internet
+
+- [SpeakEnglish](../src/Education/SpeakEnglish/docs/testing.md) · [Promosi ID](../src/Education/SpeakEnglish/docs/marketing/id/) · [English](../src/Education/SpeakEnglish/docs/marketing/en/)
