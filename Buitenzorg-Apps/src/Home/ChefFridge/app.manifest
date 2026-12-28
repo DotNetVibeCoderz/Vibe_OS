@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.cheffridge",
+  "name": "ChefFridge",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ChefFridge.dll",
+  "category": "HOME",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "AI fridge-to-recipe matcher, nutrition estimator, 7-day meal planner & shopping list exporter",
+  "description": "ChefFridge adalah asisten dapur & perencana menu berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): cocokkan isi kulkas ke resep Nusantara & global sesuai diet (Halal/Vegetarian/Rendah Gula), estimasi kalori & makro, rencana menu 7 hari, serta daftar belanja .TXT. ChefFridge is a hybrid AI fridge-to-recipe & meal planner matching pantry items with dietary filters, macro nutrition estimates, 7-day meal rotation, and shopping list export.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

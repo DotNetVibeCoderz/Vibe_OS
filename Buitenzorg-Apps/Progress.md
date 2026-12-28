@@ -23,9 +23,9 @@
 | **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 9 | 3 | **75%** | 12 paket lulus QEMU. PR-27, PR-31 dan PR-32 masih parsial. |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 22 | 0 | **100,0%** | 22 widget lulus QEMU |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 4 | 6 | **40%** | 10 paket lulus QEMU |
-| **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 5 | 0 | **50%** | 🔄 Berjalan (Batch A: `SmartPlanner`, `ChefFridge`, `HomeFixAI`, `FitCoachAI`, `TripGenius` ✅) |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **94** | **9** | **79,0%** | 103/119 paket lulus QEMU (86,6%), termasuk 9 parsial. |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **99** | **9** | **83,2%** | 🏆 **108/119 paket lulus QEMU (90,8%)**, termasuk 9 parsial! |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -37,7 +37,7 @@
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
-| **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 4 | 16 | 20 | 10 paket teruji, 6 parsial |
+| **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 9 | 11 | 20 | 🔄 15/20 paket teruji QEMU (6 parsial), tersisa 5 di Wave 10 Batch B |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
@@ -245,16 +245,16 @@
 
 ---
 
-## ⏳ Wave 10 — Aplikasi Berbasis AI & Internet Batch 2 (10 Aplikasi · Local LLM + OS Vault/Manual Cloud)
+## 🔄 Wave 10 — Aplikasi Berbasis AI & Internet Batch 2 (10 Aplikasi · Local LLM + OS Vault/Manual Cloud · 50% Selesai)
 
 | ID | Kategori | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `AI-11` | Productivity | **SmartPlanner** | `Productivity/SmartPlanner` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AI-12` | Home | **ChefFridge** | `Home/ChefFridge` | C# JIT + Vision/`Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AI-13` | Home | **HomeFixAI** | `Home/HomeFixAI` | C# JIT + Vision/`Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AI-14` | Lifestyle | **FitCoachAI** | `Lifestyle/FitCoachAI` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AI-15` | Lifestyle | **TripGenius** | `Lifestyle/TripGenius` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AI-16` | Multimedia | **PodcastStudioAI** | `Multimedia/PodcastStudioAI` | C# JIT + Audio + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-11` | Productivity | **SmartPlanner** | [`Productivity/SmartPlanner`](src/Productivity/SmartPlanner/README.md) | C# JIT + `Buitenzorg.AI` + Vault + `.ICS` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 14/14 QEMU |
+| `AI-12` | Home | **ChefFridge** | [`Home/ChefFridge`](src/Home/ChefFridge/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU |
+| `AI-13` | Home | **HomeFixAI** | [`Home/HomeFixAI`](src/Home/HomeFixAI/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `AI-14` | Lifestyle | **FitCoachAI** | [`Lifestyle/FitCoachAI`](src/Lifestyle/FitCoachAI/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `AI-15` | Lifestyle | **TripGenius** | [`Lifestyle/TripGenius`](src/Lifestyle/TripGenius/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 10/10 QEMU |
+| `AI-16` | Multimedia | **PodcastStudioAI** | `Multimedia/PodcastStudioAI` | C# JIT + Audio + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
 | `AI-17` | Multimedia | **VisionCaption** | `Multimedia/VisionCaption` | C# JIT + CV + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `AI-18` | Developer | **SqlPilot** | `Developer/SqlPilot` | C# JIT + SQLite + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `AI-19` | Entertainment | **StoryForge** | `Entertainment/StoryForge` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
@@ -276,6 +276,15 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-29 (Siklus 37 · Wave 10 Batch A — 5 Aplikasi AI Hibrida: `SmartPlanner`, `ChefFridge`, `HomeFixAI`, `FitCoachAI`, `TripGenius` · MELAMPAUI 90% → 108/119 Paket QEMU!)**:
+  - Menyelesaikan 100% DoD (kode `Shared/Assistant` dengan `Local GGUF` + `Brankas OS` + `Manual Cloud`, aset GPT Image Flare, uji PC & live QEMU **58/58 checks lulus**, 20 screenshot ter-QA visual, 5 `.bzpkg` + `.sha256`, docs lengkap, serta 30 grafis & copy marketing dwibahasa `id/` & `en/`):
+  1. **`AI-11` `Productivity/SmartPlanner` v1.0.0** — Time-blocker harian AI, detektor kelebihan waktu (*overload*), & ekspor kalender **RFC 5545 `.ICS`**; **14/14 checks lulus di PC & QEMU** (`MILESTONE: SMARTPLANNER OK`, `smartplanner.bzpkg` 33.884 B).
+  2. **`AI-12` `Home/ChefFridge` v1.0.0** — Pencocok bahan isi kulkas (alias ID/EN) ke 8 resep Nusantara & sehat, filter diet/alergi (*Halal/Vegetarian/Rendah Gula/Bebas Kacang*), makro nutrisi, menu 7 hari & daftar belanja `.TXT`; **12/12 checks lulus di PC & QEMU** (`MILESTONE: CHEFFRIDGE OK`, `cheffridge.bzpkg` 136.914 B).
+  3. **`AI-13` `Home/HomeFixAI` v1.0.0** — Diagnosis perbaikan rumah & peralatan listrik berbasis keselamatan (AC E1, MCB, pipa/keran, mesin cuci OE/UE, kulkas), peringatan keselamatan wajib, daftar perkakas, estimasi biaya DIY vs teknisi & ceklis `.TXT`; **11/11 checks lulus di PC & QEMU** (`MILESTONE: HOMEFIXAI OK`, `homefixai.bzpkg` 154.498 B).
+  4. **`AI-14` `Lifestyle/FitCoachAI` v1.0.0** — Pelatih kebugaran & nutrisi Mifflin-St Jeor (BMI/BMR/TDEE/makro), program latihan 4 hari adaptif (*Tanpa Alat/Dumbbell/Gym*), pelacak sesi mingguan & ekspor `.MD`; **11/11 checks lulus di PC & QEMU** (`MILESTONE: FITCOACHAI OK`, `fitcoachai.bzpkg` 139.189 B).
+  5. **`AI-15` `Lifestyle/TripGenius` v1.0.0** — Perencana itinerary terklaster per wilayah (*Bogor & Puncak*, *Yogyakarta*, *Bali Halal*, *Bandung*), kuliner halal, kalkulator anggaran 3 kelas + 10% cadangan, daftar perlengkapan & ekspor `.MD`; **10/10 checks lulus di PC & QEMU** (`MILESTONE: TRIPGENIUS OK`, `tripgenius.bzpkg` 146.255 B).
+  - 🏆 **Wave 10 mencapai 50% (5/10)** · **Grand Total: 108/119 paket lulus QEMU (90,8%!)** — tinggal 11 aplikasi terakhir (5 Wave 10 Batch B + 6 Wave 11 Aksesibilitas)!
 
 - **2026-12-29 (Siklus 36, Wave 9)** — DocTranslate, SecondBrain lulus 29 pemeriksaan di PC serta QEMU.
 

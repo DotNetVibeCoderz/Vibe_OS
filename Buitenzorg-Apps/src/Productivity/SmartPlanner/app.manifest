@@ -1,0 +1,31 @@
+{
+  "id": "org.buitenzorg.smartplanner",
+  "name": "SmartPlanner",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SmartPlanner.dll",
+  "category": "PRODUCTIVITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Split goals into daily time blocks and export a calendar",
+  "description": "Susun blok waktu harian dan ekspor kalender. Split goals into daily time blocks and export a calendar.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "filesystem.write"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.fitcoachai",
+  "name": "FitCoachAI",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "FitCoachAI.dll",
+  "category": "LIFESTYLE",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "AI workout & nutrition coach with Mifflin-St Jeor TDEE/macros, adaptive 4-day routine, weekly log & .MD export",
+  "description": "FitCoachAI adalah pelatih kebugaran & nutrisi pribadi berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): hitung BMI, BMR & target kalori/makro harian (Protein/Karbo/Lemak), susun program latihan 4 hari sesuai alat (Tanpa Alat/Dumbbell/Gym), log sesi mingguan, & ekspor rencana .MD. FitCoachAI is a hybrid AI personal workout & nutrition coach featuring Mifflin-St Jeor TDEE/macro math, adaptive 4-day routines, weekly workout tracking, and Markdown export.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

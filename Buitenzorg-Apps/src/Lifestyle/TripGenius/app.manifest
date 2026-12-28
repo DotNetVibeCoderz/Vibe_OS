@@ -1,0 +1,31 @@
+{
+  "id": "org.buitenzorg.tripgenius",
+  "name": "TripGenius",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "TripGenius.dll",
+  "category": "LIFESTYLE",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Plan daily routes by area and calculate a travel budget",
+  "description": "Susun agenda perjalanan per wilayah dan hitung bujet. Plan daily routes by area and calculate a travel budget.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "filesystem.write"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

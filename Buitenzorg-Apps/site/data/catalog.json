@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 103,
+    "osApps": 108,
     "desktopTools": 1,
-    "totalProducts": 104,
-    "categories": 17,
-    "screenshots": 419,
-    "totalPkgBytes": 32082181,
-    "totalPkgHuman": "30.60 MiB",
+    "totalProducts": 109,
+    "categories": 18,
+    "screenshots": 439,
+    "totalPkgBytes": 32692921,
+    "totalPkgHuman": "31.18 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -61,6 +61,14 @@
       "count": 2
     },
     {
+      "key": "Home",
+      "label": {
+        "id": "Rumah & Harian",
+        "en": "Home & Living"
+      },
+      "count": 2
+    },
+    {
       "key": "Internet",
       "label": {
         "id": "Internet & Web",
@@ -74,7 +82,7 @@
         "id": "Gaya Hidup",
         "en": "Lifestyle"
       },
-      "count": 3
+      "count": 5
     },
     {
       "key": "Multimedia",
@@ -98,7 +106,7 @@
         "id": "Produktivitas",
         "en": "Productivity"
       },
-      "count": 4
+      "count": 5
     },
     {
       "key": "Profession",
@@ -1036,6 +1044,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.cheffridge",
+      "slug": "cheffridge",
+      "name": "ChefFridge",
+      "version": "1.0.0",
+      "category": "Home",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Rumah & Harian",
+        "en": "Home & Living"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "AI fridge-to-recipe matcher, nutrition estimator, 7-day meal planner & shopping list exporter",
+      "descId": "ChefFridge adalah asisten dapur & perencana menu berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): cocokkan isi kulkas ke resep Nusantara & global sesuai diet (Halal/Vegetarian/Rendah Gula), estimasi kalori & makro, rencana menu 7 hari, serta daftar belanja .TXT.",
+      "descEn": "ChefFridge is a hybrid AI fridge-to-recipe & meal planner matching pantry items with dietary filters, macro nutrition estimates, 7-day meal rotation, and shopping list export.",
+      "selftest": "12/12 OK",
+      "pkgFile": "cheffridge.bzpkg",
+      "pkgBytes": 136914,
+      "pkgSize": "134 KiB",
+      "sha256": "2ee53038a1ddbac4fc533ce69f594bd0c90405a531229b0c8246ebc5153df880",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Home/ChefFridge/cheffridge.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Home/ChefFridge/cheffridge.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Home/ChefFridge",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Home/ChefFridge/docs",
+      "installCmd": "bz install cheffridge",
+      "runCmd": "run cheffridge",
+      "icon": "assets/icons/cheffridge.webp",
+      "screenshots": [
+        "assets/shots/cheffridge/01-main-dark-id.webp",
+        "assets/shots/cheffridge/02-main-light-id.webp",
+        "assets/shots/cheffridge/03-main-dark-en.webp",
+        "assets/shots/cheffridge/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/cheffridge/banner-id.webp",
+      "marketingEn": "assets/mkt/cheffridge/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.circuitlab",
       "slug": "circuitlab",
       "name": "CircuitLab",
@@ -1624,6 +1681,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.fitcoachai",
+      "slug": "fitcoachai",
+      "name": "FitCoachAI",
+      "version": "1.0.0",
+      "category": "Lifestyle",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Gaya Hidup",
+        "en": "Lifestyle"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "AI workout & nutrition coach with Mifflin-St Jeor TDEE/macros, adaptive 4-day routine, weekly log & .MD export",
+      "descId": "FitCoachAI adalah pelatih kebugaran & nutrisi pribadi berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): hitung BMI, BMR & target kalori/makro harian (Protein/Karbo/Lemak), susun program latihan 4 hari sesuai alat (Tanpa Alat/Dumbbell/Gym), log sesi mingguan, & ekspor rencana .MD.",
+      "descEn": "FitCoachAI is a hybrid AI personal workout & nutrition coach featuring Mifflin-St Jeor TDEE/macro math, adaptive 4-day routines, weekly workout tracking, and Markdown export.",
+      "selftest": "11/11 OK",
+      "pkgFile": "fitcoachai.bzpkg",
+      "pkgBytes": 139189,
+      "pkgSize": "136 KiB",
+      "sha256": "f6b8e45957074beee2b4d32b79781d8b5d25213c1765a9e680d39a1af111f2ed",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Lifestyle/FitCoachAI/fitcoachai.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Lifestyle/FitCoachAI/fitcoachai.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Lifestyle/FitCoachAI",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Lifestyle/FitCoachAI/docs",
+      "installCmd": "bz install fitcoachai",
+      "runCmd": "run fitcoachai",
+      "icon": "assets/icons/fitcoachai.webp",
+      "screenshots": [
+        "assets/shots/fitcoachai/01-main-dark-id.webp",
+        "assets/shots/fitcoachai/02-main-light-id.webp",
+        "assets/shots/fitcoachai/03-main-dark-en.webp",
+        "assets/shots/fitcoachai/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/fitcoachai/banner-id.webp",
+      "marketingEn": "assets/mkt/fitcoachai/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.flashpeek",
       "slug": "flashpeek",
       "name": "FlashPeek",
@@ -2060,6 +2166,55 @@
       ],
       "marketingId": "assets/mkt/guidedmissilesim/banner-id.webp",
       "marketingEn": "assets/mkt/guidedmissilesim/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.homefixai",
+      "slug": "homefixai",
+      "name": "HomeFixAI",
+      "version": "1.0.0",
+      "category": "Home",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Rumah & Harian",
+        "en": "Home & Living"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "AI home repair & appliance troubleshooter with safety checks, tool list, cost estimate & DIY checklist export",
+      "descId": "HomeFixAI adalah asisten diagnosis perbaikan rumah & peralatan listrik berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): panduan aman untuk AC, panel MCB listrik, pipa/keran, mesin cuci (kode error OE/UE/E1), & kulkas, daftar perkakas, estimasi biaya DIY vs teknisi, dan ekspor ceklis .TXT.",
+      "descEn": "HomeFixAI is a hybrid AI home repair & appliance troubleshooter offering safety-first diagnostics, tool checklists, cost estimates, and exportable repair guides.",
+      "selftest": "11/11 OK",
+      "pkgFile": "homefixai.bzpkg",
+      "pkgBytes": 154498,
+      "pkgSize": "151 KiB",
+      "sha256": "e3aca012b8e11bfc6e8f2c6baed46d0174428598a7d8de5c4ee85445f2ce3b7c",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Home/HomeFixAI/homefixai.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Home/HomeFixAI/homefixai.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Home/HomeFixAI",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Home/HomeFixAI/docs",
+      "installCmd": "bz install homefixai",
+      "runCmd": "run homefixai",
+      "icon": "assets/icons/homefixai.webp",
+      "screenshots": [
+        "assets/shots/homefixai/01-main-dark-id.webp",
+        "assets/shots/homefixai/02-main-light-id.webp",
+        "assets/shots/homefixai/03-main-dark-en.webp",
+        "assets/shots/homefixai/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/homefixai/banner-id.webp",
+      "marketingEn": "assets/mkt/homefixai/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -4172,6 +4327,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.smartplanner",
+      "slug": "smartplanner",
+      "name": "SmartPlanner",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Produktivitas",
+        "en": "Productivity"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Split goals into daily time blocks and export a calendar",
+      "descId": "Susun blok waktu harian dan ekspor kalender. Split goals into daily time blocks and export a calendar.",
+      "descEn": "Split goals into daily time blocks and export a calendar",
+      "selftest": "14/14 OK",
+      "pkgFile": "smartplanner.bzpkg",
+      "pkgBytes": 33884,
+      "pkgSize": "33 KiB",
+      "sha256": "3f21ef3b7a23b4ca1b6252fa6677f33b0e2ee761bfe0ff5943f4c72c89c40fe4",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Productivity/SmartPlanner/smartplanner.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Productivity/SmartPlanner/smartplanner.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Productivity/SmartPlanner",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Productivity/SmartPlanner/docs",
+      "installCmd": "bz install smartplanner",
+      "runCmd": "run smartplanner",
+      "icon": "assets/icons/smartplanner.webp",
+      "screenshots": [
+        "assets/shots/smartplanner/01-main-dark-id.webp",
+        "assets/shots/smartplanner/02-main-light-id.webp",
+        "assets/shots/smartplanner/03-main-dark-en.webp",
+        "assets/shots/smartplanner/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/smartplanner/banner-id.webp",
+      "marketingEn": "assets/mkt/smartplanner/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.sonarsimulator",
       "slug": "sonarsimulator",
       "name": "SonarSimulator",
@@ -4902,6 +5106,55 @@
       ],
       "marketingId": "assets/mkt/trafficlightsim/banner-id.webp",
       "marketingEn": "assets/mkt/trafficlightsim/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.tripgenius",
+      "slug": "tripgenius",
+      "name": "TripGenius",
+      "version": "1.0.0",
+      "category": "Lifestyle",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Gaya Hidup",
+        "en": "Lifestyle"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Plan daily routes by area and calculate a travel budget",
+      "descId": "Susun agenda perjalanan per wilayah dan hitung bujet. Plan daily routes by area and calculate a travel budget.",
+      "descEn": "Plan daily routes by area and calculate a travel budget",
+      "selftest": "10/10 OK",
+      "pkgFile": "tripgenius.bzpkg",
+      "pkgBytes": 146255,
+      "pkgSize": "143 KiB",
+      "sha256": "27672c08ea314b014f2cc5cd0d0aecde3cca196b020e69e51e5bbdbe246126dc",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Lifestyle/TripGenius/tripgenius.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Lifestyle/TripGenius/tripgenius.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Lifestyle/TripGenius",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Lifestyle/TripGenius/docs",
+      "installCmd": "bz install tripgenius",
+      "runCmd": "run tripgenius",
+      "icon": "assets/icons/tripgenius.webp",
+      "screenshots": [
+        "assets/shots/tripgenius/01-main-dark-id.webp",
+        "assets/shots/tripgenius/02-main-light-id.webp",
+        "assets/shots/tripgenius/03-main-dark-en.webp",
+        "assets/shots/tripgenius/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/tripgenius/banner-id.webp",
+      "marketingEn": "assets/mkt/tripgenius/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

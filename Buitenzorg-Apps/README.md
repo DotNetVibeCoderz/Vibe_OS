@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **103 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 17 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **108 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 18 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, **22 Widget Desktop** Wave 8, dan **15 Aplikasi AI Hibrida** Wave 9–10, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 103 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 108 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (103/119 live QEMU · 86.6%)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (108/119 live QEMU · 90.8%)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -46,11 +46,15 @@ Buitenzorg-Apps/
 │   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
 │   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
 │   ├── Graphics/SketsaVektor/             # Studio Diagram & Flowchart Vektor 2D Skia + SVG (Original · ID/EN)
+│   ├── Home/ChefFridge/                   # Asisten Kulkas-ke-Resep AI, Filter Diet, Nutrisi & Menu 7 Hari (Original · ID/EN)
+│   ├── Home/HomeFixAI/                    # Diagnosis Perbaikan Rumah & Peralatan AI Berbasis Keselamatan (Original · ID/EN)
 │   ├── Internet/KabarFeed/                # Pembaca Berita RSS 2.0/Atom 1.0 3-Panel & OPML (Original · ID/EN)
 │   ├── Internet/PerambanServo/            # Peramban Web Modern Native Rust: Servo Stylo + Vello CPU + Boa ES2025 (Port · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
 │   ├── Lifestyle/Cuaca/                   # Dasbor Cuaca Atmosferik, Kurva 24 Jam Skia & 7 Hari (Original · ID/EN)
+│   ├── Lifestyle/FitCoachAI/              # Pelatih Kebugaran AI, Kalori/Makro Mifflin-St Jeor & Latihan 4 Hari (Original · ID/EN)
 │   ├── Lifestyle/JurnalHarian/            # Buku Harian Pribadi Luring, Pelacak Mood & Markdown (Original · ID/EN)
+│   ├── Lifestyle/TripGenius/              # Perencana Itinerary Wisata Terklaster, Kuliner Halal & Bujet AI (Original · ID/EN)
 │   ├── Multimedia/IramaBeat/              # Mesin Drum 6×16, Synthesizer PCM & Ekspor WAV (Original · ID/EN)
 │   ├── Multimedia/PotongAudio/            # Pemotong Waveform Peak/RMS Skia, DSP -1dB & WAV (Original · ID/EN)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
@@ -58,6 +62,7 @@ Buitenzorg-Apps/
 │   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
 │   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
 │   ├── Productivity/Kontak/               # Buku Alamat 3-Panel, Grup & Ekspor vCard 3.0 (Original · ID/EN)
+│   ├── Productivity/SmartPlanner/         # Perencana Blok Waktu Harian AI, Guard Overload & Ekspor .ICS (Original · ID/EN)
 │   ├── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
 │   ├── Profession/Architect/BuitenzorgCAD/ # Studio CAD Arsitektur 2D/2.5D, Snap 0.25m, BOQ & AutoCAD .DXF/.SVG (Original · ID/EN)
 │   ├── Profession/Architect/SunPathStudio/ # Diagram Matahari Stereografik, Bayangan 2.5D, Overhang & Radiasi GHI (Original · ID/EN)
@@ -118,11 +123,15 @@ Buitenzorg-Apps/
 │   ├── Games/TebakKata/tebakkata.bzpkg
 │   ├── Graphics/PikselKarya/pikselkarya.bzpkg
 │   ├── Graphics/SketsaVektor/sketsavektor.bzpkg
+│   ├── Home/ChefFridge/cheffridge.bzpkg
+│   ├── Home/HomeFixAI/homefixai.bzpkg
 │   ├── Internet/KabarFeed/kabarfeed.bzpkg
 │   ├── Internet/PerambanServo/perambanservo.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
 │   ├── Lifestyle/Cuaca/cuaca.bzpkg
+│   ├── Lifestyle/FitCoachAI/fitcoachai.bzpkg
 │   ├── Lifestyle/JurnalHarian/jurnalharian.bzpkg
+│   ├── Lifestyle/TripGenius/tripgenius.bzpkg
 │   ├── Multimedia/IramaBeat/iramabeat.bzpkg
 │   ├── Multimedia/PotongAudio/potongaudio.bzpkg
 │   ├── Office/LembarKerja/lembarkerja.bzpkg
@@ -130,6 +139,7 @@ Buitenzorg-Apps/
 │   ├── Office/Slaid/slaid.bzpkg
 │   ├── Productivity/Kalender/kalender.bzpkg
 │   ├── Productivity/Kontak/kontak.bzpkg
+│   ├── Productivity/SmartPlanner/smartplanner.bzpkg
 │   ├── Productivity/Tuntas/tuntas.bzpkg
 │   ├── Profession/Architect/BuitenzorgCAD/buitenzorgcad.bzpkg
 │   ├── Profession/Architect/SunPathStudio/sunpathstudio.bzpkg
@@ -279,6 +289,11 @@ Buitenzorg-Apps/
 | 101 | **MailDrafter** | `Work` | `1.0.0` | C# .NET 10 | Original | 31 KiB | 13/13 OK di QEMU | Siapkan draf email, surat dan proposal | [Source](src/Work/MailDrafter/README.md) · [Paket](packages/Work/MailDrafter/README.md) |
 | 102 | **DocTranslate** | `Work` | `1.0.0` | C# .NET 10 | Original | 34 KiB | 14/14 OK di QEMU | Terjemahkan teks sambil memeriksa sumber | [Source](src/Work/DocTranslate/README.md) · [Paket](packages/Work/DocTranslate/README.md) |
 | 103 | **SecondBrain** | `Productivity` | `1.0.0` | C# .NET 10 | Original | 38 KiB | 15/15 OK di QEMU | Telusuri hubungan antarcatatan | [Source](src/Productivity/SecondBrain/README.md) · [Paket](packages/Productivity/SecondBrain/README.md) |
+| 104 | **SmartPlanner** | `Productivity` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 33 KiB | ✅ **14/14 OK** (`MILESTONE: SMARTPLANNER OK` di QEMU) | Perencana blok waktu harian AI, detektor kelebihan beban jadwal & ekspor kalender RFC 5545 `.ICS`. | [Source & README](src/Productivity/SmartPlanner/README.md) · [Paket](packages/Productivity/SmartPlanner/README.md) · [Marketing ID](src/Productivity/SmartPlanner/docs/marketing/id/marketing-copy.md) · [EN](src/Productivity/SmartPlanner/docs/marketing/en/marketing-copy.md) |
+| 105 | **ChefFridge** | `Home` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 134 KiB | ✅ **12/12 OK** (`MILESTONE: CHEFFRIDGE OK` di QEMU) | Pencocok bahan isi kulkas (ID/EN) ke resep Nusantara & sehat, filter diet/alergi, makro nutrisi, menu 7 hari & daftar belanja `.TXT`. | [Source & README](src/Home/ChefFridge/README.md) · [Paket](packages/Home/ChefFridge/README.md) · [Marketing ID](src/Home/ChefFridge/docs/marketing/id/marketing-copy.md) · [EN](src/Home/ChefFridge/docs/marketing/en/marketing-copy.md) |
+| 106 | **HomeFixAI** | `Home` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 151 KiB | ✅ **11/11 OK** (`MILESTONE: HOMEFIXAI OK` di QEMU) | Diagnosis perbaikan rumah & peralatan (AC E1, MCB, pipa, mesin cuci OE/UE, kulkas) berbasis keselamatan, daftar alat, biaya DIY vs teknisi & `.TXT`. | [Source & README](src/Home/HomeFixAI/README.md) · [Paket](packages/Home/HomeFixAI/README.md) · [Marketing ID](src/Home/HomeFixAI/docs/marketing/id/marketing-copy.md) · [EN](src/Home/HomeFixAI/docs/marketing/en/marketing-copy.md) |
+| 107 | **FitCoachAI** | `Lifestyle` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 136 KiB | ✅ **11/11 OK** (`MILESTONE: FITCOACHAI OK` di QEMU) | Pelatih kebugaran & nutrisi AI: kalkulator BMI/BMR/TDEE/makro Mifflin-St Jeor, program 4 hari adaptif (*Bodyweight/Dumbbell/Gym*) & ekspor `.MD`. | [Source & README](src/Lifestyle/FitCoachAI/README.md) · [Paket](packages/Lifestyle/FitCoachAI/README.md) · [Marketing ID](src/Lifestyle/FitCoachAI/docs/marketing/id/marketing-copy.md) · [EN](src/Lifestyle/FitCoachAI/docs/marketing/en/marketing-copy.md) |
+| 108 | **TripGenius** | `Lifestyle` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 143 KiB | ✅ **10/10 OK** (`MILESTONE: TRIPGENIUS OK` di QEMU) | Perencana itinerary wisata terklaster per wilayah Nusantara, rekomendasi kuliner halal, rincian bujet 3 kelas + 10% cadangan & ekspor `.MD`. | [Source & README](src/Lifestyle/TripGenius/README.md) · [Paket](packages/Lifestyle/TripGenius/README.md) · [Marketing ID](src/Lifestyle/TripGenius/docs/marketing/id/marketing-copy.md) · [EN](src/Lifestyle/TripGenius/docs/marketing/en/marketing-copy.md) |
 
 ---
 

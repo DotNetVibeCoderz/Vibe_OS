@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.homefixai",
+  "name": "HomeFixAI",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "HomeFixAI.dll",
+  "category": "HOME",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "AI home repair & appliance troubleshooter with safety checks, tool list, cost estimate & DIY checklist export",
+  "description": "HomeFixAI adalah asisten diagnosis perbaikan rumah & peralatan listrik berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): panduan aman untuk AC, panel MCB listrik, pipa/keran, mesin cuci (kode error OE/UE/E1), & kulkas, daftar perkakas, estimasi biaya DIY vs teknisi, dan ekspor ceklis .TXT. HomeFixAI is a hybrid AI home repair & appliance troubleshooter offering safety-first diagnostics, tool checklists, cost estimates, and exportable repair guides.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
