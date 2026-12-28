@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 66,
+    "osApps": 67,
     "desktopTools": 1,
-    "totalProducts": 67,
+    "totalProducts": 68,
     "categories": 15,
-    "screenshots": 271,
-    "totalPkgBytes": 30916161,
-    "totalPkgHuman": "29.48 MiB",
+    "screenshots": 275,
+    "totalPkgBytes": 30963722,
+    "totalPkgHuman": "29.53 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 27
+      "count": 28
     },
     {
       "key": "Security",
@@ -1946,6 +1946,55 @@
       ],
       "marketingId": "assets/mkt/ketikcepat/banner-id.webp",
       "marketingEn": "assets/mkt/ketikcepat/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.kitchencosting",
+      "slug": "kitchencosting",
+      "name": "KitchenCosting",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Culinary",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a recipe scaler with food cost, stock tracking and a kitchen display",
+      "descId": "Skala resep, biaya bahan, stok dan antrean dapur.",
+      "descEn": "KitchenCosting is a recipe scaler with food cost, stock tracking and a kitchen display.",
+      "selftest": "13/13 OK",
+      "pkgFile": "kitchencosting.bzpkg",
+      "pkgBytes": 47561,
+      "pkgSize": "46 KiB",
+      "sha256": "f3b13f1ee7f71d30bad4eead52e7f90e5ecf5dc7fcf8f9bdd5215ecd6a49366c",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Culinary/KitchenCosting/kitchencosting.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Culinary/KitchenCosting/kitchencosting.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Culinary/KitchenCosting",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Culinary/KitchenCosting/docs",
+      "installCmd": "bz install kitchencosting",
+      "runCmd": "run kitchencosting",
+      "icon": "assets/icons/kitchencosting.webp",
+      "screenshots": [
+        "assets/shots/kitchencosting/01-resep-id.webp",
+        "assets/shots/kitchencosting/02-antrean-id.webp",
+        "assets/shots/kitchencosting/03-stock-en.webp",
+        "assets/shots/kitchencosting/04-kds-en.webp"
+      ],
+      "marketingId": "assets/mkt/kitchencosting/banner-id.webp",
+      "marketingEn": "assets/mkt/kitchencosting/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

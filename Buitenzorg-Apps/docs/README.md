@@ -98,3 +98,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 ## Pertanian
 
 - [TaniSmart](../src/Profession/Agriculture/TaniSmart/README.md) · [Tangkapan layar](../src/Profession/Agriculture/TaniSmart/docs/screenshot/) · [Promosi ID](../src/Profession/Agriculture/TaniSmart/docs/marketing/id/) · [English](../src/Profession/Agriculture/TaniSmart/docs/marketing/en/)
+
+## Kuliner
+
+- [KitchenCosting](../src/Profession/Culinary/KitchenCosting/README.md) · [Tangkapan layar](../src/Profession/Culinary/KitchenCosting/docs/screenshot/) · [Promosi ID](../src/Profession/Culinary/KitchenCosting/docs/marketing/id/) · [English](../src/Profession/Culinary/KitchenCosting/docs/marketing/en/)

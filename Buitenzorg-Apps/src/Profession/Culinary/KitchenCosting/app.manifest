@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.kitchencosting",
+  "name": "KitchenCosting",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KitchenCosting.dll",
+  "category": "PROFESSION",
+  "profession": "Culinary",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "a recipe scaler with food cost, stock tracking and a kitchen display",
+  "description": "Skala resep, biaya bahan, stok dan antrean dapur. KitchenCosting is a recipe scaler with food cost, stock tracking and a kitchen display.",
+  "permissions": [],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
