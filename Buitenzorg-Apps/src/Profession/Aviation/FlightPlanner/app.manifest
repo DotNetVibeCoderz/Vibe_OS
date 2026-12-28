@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.flightplanner",
+  "name": "FlightPlanner",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "FlightPlanner.dll",
+  "category": "PROFESSION",
+  "profession": "Aviation",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Aviation flight dispatch, great-circle airway route planner, Weight & Balance CG envelope, ICAO fuel & METAR/TAF decoder",
+  "description": "FlightPlanner adalah aplikasi perencanaan penerbangan & Flight Dispatch (EFB) untuk profesi Penerbangan di Buitenzorg OS: rute Great-Circle Haversine & segitiga angin, kalkulasi Weight & Balance (% MAC CG envelope B738/A320), kebijakan bahan bakar ICAO (Trip/Contingency/Alternate/Reserve), dekoder cuaca METAR/TAF, dan ekspor Operational Flight Plan (OFP). FlightPlanner is an aviation flight dispatch & route planning EFB for Buitenzorg OS featuring Great-Circle airway legs, Weight & Balance CG envelope plotting, ICAO fuel calculations, METAR/TAF decoding, and OFP export.",
+  "permissions": ["filesystem.read", "filesystem.write", "network"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

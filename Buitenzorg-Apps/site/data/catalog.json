@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 46,
+    "osApps": 49,
     "desktopTools": 1,
-    "totalProducts": 47,
+    "totalProducts": 50,
     "categories": 15,
-    "screenshots": 191,
-    "totalPkgBytes": 28396358,
-    "totalPkgHuman": "27.08 MiB",
+    "screenshots": 203,
+    "totalPkgBytes": 28838216,
+    "totalPkgHuman": "27.50 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 7
+      "count": 10
     },
     {
       "key": "Security",
@@ -628,6 +628,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.atcradarsim",
+      "slug": "atcradarsim",
+      "name": "AtcRadarSim",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Aviation",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Air Traffic Control (ATC) TMA approach radar simulator with vectoring clearances, STCA separation alerts, weather cells & flight strips",
+      "descId": "AtcRadarSim adalah simulator layar radar Air Traffic Control (ATC) Terminal Approach (WIII Soekarno-Hatta) untuk profesi Penerbangan di Buitenzorg OS: ruang udara 40 NM, instruksi heading/ketinggian/kecepatan/ILS, deteksi konflik separasi STCA (<3 NM & <1000 ft), sel badai cuaca, profil glide-slope 3 derajat & papan Flight Strip.",
+      "descEn": "AtcRadarSim is an Air Traffic Control (ATC) terminal approach radar simulator for Buitenzorg OS featuring a 40 NM TMA scope, heading/altitude/speed/ILS clearances, STCA separation conflict alerts, convective storm cells, 3-degree glide-slope profile, and flight strip management.",
+      "selftest": "8/8 OK",
+      "pkgFile": "atcradarsim.bzpkg",
+      "pkgBytes": 124776,
+      "pkgSize": "122 KiB",
+      "sha256": "1eea943aac2dcc56fa87bc406a8bff0a1968a89b7ff70ea26e94beadaa8d8866",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Aviation/AtcRadarSim/atcradarsim.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Aviation/AtcRadarSim/atcradarsim.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Aviation/AtcRadarSim",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Aviation/AtcRadarSim/docs",
+      "installCmd": "bz install atcradarsim",
+      "runCmd": "run atcradarsim",
+      "icon": "assets/icons/atcradarsim.webp",
+      "screenshots": [
+        "assets/shots/atcradarsim/01-radar-tma-dark.webp",
+        "assets/shots/atcradarsim/02-vertical-ils-dark.webp",
+        "assets/shots/atcradarsim/03-radar-tma-en.webp",
+        "assets/shots/atcradarsim/04-radar-tma-light.webp"
+      ],
+      "marketingId": "assets/mkt/atcradarsim/banner-id.webp",
+      "marketingEn": "assets/mkt/atcradarsim/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.atlasdunia",
       "slug": "atlasdunia",
       "name": "AtlasDunia",
@@ -721,6 +770,55 @@
       ],
       "marketingId": "assets/mkt/bentengkebun/banner-id.webp",
       "marketingEn": "assets/mkt/bentengkebun/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.bridgenavsim",
+      "slug": "bridgenavsim",
+      "name": "BridgeNavSim",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Navy",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Maritime ship bridge navigation simulator with ECDIS bathymetry, ARPA radar CPA/TCPA, COLREGs anti-collision & tidal currents",
+      "descId": "BridgeNavSim adalah simulator navigasi anjungan kapal maritim untuk profesi Pelaut & Angkatan Laut (Navy) di Buitenzorg OS: peta ECDIS batimetri Selat Sunda, radar ARPA anti-tubrukan (CPA/TCPA otomatis sesuai aturan COLREG), kemudi & telegraf mesin, kompas giro 360 derajat, serta kalkulasi arus pasang surut.",
+      "descEn": "BridgeNavSim is a maritime ship bridge & ARPA radar simulator for Buitenzorg OS featuring Sunda Strait ECDIS bathymetry, COLREGs CPA/TCPA anti-collision plotting, helm & telegraph controls, 360-degree gyrocompass, and tidal current vectors.",
+      "selftest": "8/8 OK",
+      "pkgFile": "bridgenavsim.bzpkg",
+      "pkgBytes": 159865,
+      "pkgSize": "156 KiB",
+      "sha256": "34a55faff00792f1b2a2bd6c67d7aea8b1ac4606d6ec38a21dacd8793bf2ddc0",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Navy/BridgeNavSim/bridgenavsim.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Navy/BridgeNavSim/bridgenavsim.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Navy/BridgeNavSim",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Navy/BridgeNavSim/docs",
+      "installCmd": "bz install bridgenavsim",
+      "runCmd": "run bridgenavsim",
+      "icon": "assets/icons/bridgenavsim.webp",
+      "screenshots": [
+        "assets/shots/bridgenavsim/01-ecdis-arpa-dark.webp",
+        "assets/shots/bridgenavsim/02-gyro-tide-dark.webp",
+        "assets/shots/bridgenavsim/03-ecdis-arpa-en.webp",
+        "assets/shots/bridgenavsim/04-ecdis-arpa-light.webp"
+      ],
+      "marketingId": "assets/mkt/bridgenavsim/banner-id.webp",
+      "marketingEn": "assets/mkt/bridgenavsim/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -868,6 +966,55 @@
       ],
       "marketingId": "assets/mkt/dronemissionplanner/banner-id.webp",
       "marketingEn": "assets/mkt/dronemissionplanner/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.flightplanner",
+      "slug": "flightplanner",
+      "name": "FlightPlanner",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Aviation",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Aviation flight dispatch, great-circle airway route planner, Weight & Balance CG envelope, ICAO fuel & METAR/TAF decoder",
+      "descId": "FlightPlanner adalah aplikasi perencanaan penerbangan & Flight Dispatch (EFB) untuk profesi Penerbangan di Buitenzorg OS: rute Great-Circle Haversine & segitiga angin, kalkulasi Weight & Balance (% MAC CG envelope B738/A320), kebijakan bahan bakar ICAO (Trip/Contingency/Alternate/Reserve), dekoder cuaca METAR/TAF, dan ekspor Operational Flight Plan (OFP).",
+      "descEn": "FlightPlanner is an aviation flight dispatch & route planning EFB for Buitenzorg OS featuring Great-Circle airway legs, Weight & Balance CG envelope plotting, ICAO fuel calculations, METAR/TAF decoding, and OFP export.",
+      "selftest": "9/9 OK",
+      "pkgFile": "flightplanner.bzpkg",
+      "pkgBytes": 157217,
+      "pkgSize": "154 KiB",
+      "sha256": "8613c2557caa9a2a819256b9e1d89b785d6e02fa60b649d84f8960f93e7b8a20",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Aviation/FlightPlanner/flightplanner.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Aviation/FlightPlanner/flightplanner.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Aviation/FlightPlanner",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Aviation/FlightPlanner/docs",
+      "installCmd": "bz install flightplanner",
+      "runCmd": "run flightplanner",
+      "icon": "assets/icons/flightplanner.webp",
+      "screenshots": [
+        "assets/shots/flightplanner/01-route-map-dark.webp",
+        "assets/shots/flightplanner/02-weight-cg-dark.webp",
+        "assets/shots/flightplanner/03-metar-ofp-en.webp",
+        "assets/shots/flightplanner/04-route-map-light.webp"
+      ],
+      "marketingId": "assets/mkt/flightplanner/banner-id.webp",
+      "marketingEn": "assets/mkt/flightplanner/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.bridgenavsim",
+  "name": "BridgeNavSim",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "BridgeNavSim.dll",
+  "category": "PROFESSION",
+  "profession": "Navy",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Maritime ship bridge navigation simulator with ECDIS bathymetry, ARPA radar CPA/TCPA, COLREGs anti-collision & tidal currents",
+  "description": "BridgeNavSim adalah simulator navigasi anjungan kapal maritim untuk profesi Pelaut & Angkatan Laut (Navy) di Buitenzorg OS: peta ECDIS batimetri Selat Sunda, radar ARPA anti-tubrukan (CPA/TCPA otomatis sesuai aturan COLREG), kemudi & telegraf mesin, kompas giro 360 derajat, serta kalkulasi arus pasang surut. BridgeNavSim is a maritime ship bridge & ARPA radar simulator for Buitenzorg OS featuring Sunda Strait ECDIS bathymetry, COLREGs CPA/TCPA anti-collision plotting, helm & telegraph controls, 360-degree gyrocompass, and tidal current vectors.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

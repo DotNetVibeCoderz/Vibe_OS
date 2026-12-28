@@ -18,13 +18,13 @@
 | **Wave 3 — Utilitas, Sains & Gaya Hidup (`P1/P2`)** | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 aplikasi terverifikasi QEMU!) |
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 aplikasi terverifikasi QEMU!) |
 | **Subtotal Fase 1 (Aplikasi Harian · Wave 0–4)** | **39** | **39** | **0** | **100%** | 🏆 **FASE 1 SELESAI 100% (39/39 LIVE QEMU!)** |
-| **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 7 | 0 | **70%** | 🔄 Berjalan (Batch A + B: `PosKasir`, `ObdReader`, `PlateGate`, `GuidedMissileSim`, `DroneMissionPlanner`, `GroundWarSim`, `SonarSimulator` ✅) |
-| **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
+| **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 0 | 0 | **0%** | 🔜 Berikutnya |
 | **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–10)* | **113** | **46** | **0** | **40.7%** | 🚀 **46/113 Terverifikasi Live QEMU (Wave 5: 70%!)** |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–10)* | **113** | **49** | **0** | **43.4%** | 🚀 **49/113 Terverifikasi Live QEMU (Wave 5 100% Selesai!)** |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -34,7 +34,7 @@
 | **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
-| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 7 *(PosKasir, ObdReader, PlateGate, GuidedMissileSim, DroneMissionPlanner, GroundWarSim, SonarSimulator)* | 25 | 32 | 🔄 Wave 5 sedang berjalan (7/10 · 70%) |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 10 *(Wave 5 10/10 ✅)* | 22 | 32 | 🔄 Wave 5 selesai 100% — lanjut Wave 6 (Arsitektur, Polantas, Feri, Guru, Sipil & BPN) |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 0 | 22 | 22 | ⏳ Wave 8 (Work 6, Education 5, Home 6, Entertainment 5) |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
@@ -141,7 +141,7 @@
 
 ---
 
-## 🔄 Wave 5 — Aplikasi Profesi Khusus Batch 1 (10 Aplikasi · `src/Profession/<ProfessionName>/<AppName>` · 70% Selesai)
+## ✅ Wave 5 — Aplikasi Profesi Khusus Batch 1 (10 Aplikasi · `src/Profession/<ProfessionName>/<AppName>` · 100% Selesai!)
 
 > **Prasyarat Infrastruktur Wave 5:**
 > - [x] Upgrade pemindai katalog di `tools/app-browser` (`RepoScanner.cs` & `AppEntry.cs`) & `site/scripts/build_catalog.py` + `site/app.js` agar mendukung struktur 3-level `src/Profession/<Profession>/<App>` dan `src/Widget/<Category>/<Widget>` sekaligus 2-level standar.
@@ -155,9 +155,9 @@
 | `PR-05` | DronePilot | **DroneMissionPlanner** | [`Profession/DronePilot/DroneMissionPlanner`](src/Profession/DronePilot/DroneMissionPlanner/README.md) | C# JIT + Skia + MAVLink (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-06` | Army | **GroundWarSim** | [`Profession/Army/GroundWarSim`](src/Profession/Army/GroundWarSim/README.md) | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-07` | Navy | **SonarSimulator** | [`Profession/Navy/SonarSimulator`](src/Profession/Navy/SonarSimulator/README.md) | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `PR-08` | Navy | **BridgeNavSim** | `Profession/Navy/BridgeNavSim` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
-| `PR-09` | Aviation | **AtcRadarSim** | `Profession/Aviation/AtcRadarSim` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `PR-10` | Aviation | **FlightPlanner** | `Profession/Aviation/FlightPlanner` | C# JIT + Skia + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-08` | Navy | **BridgeNavSim** | [`Profession/Navy/BridgeNavSim`](src/Profession/Navy/BridgeNavSim/README.md) | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-09` | Aviation | **AtcRadarSim** | [`Profession/Aviation/AtcRadarSim`](src/Profession/Aviation/AtcRadarSim/README.md) | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-10` | Aviation | **FlightPlanner** | [`Profession/Aviation/FlightPlanner`](src/Profession/Aviation/FlightPlanner/README.md) | C# JIT + Skia + Net (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 
 ---
 
@@ -165,7 +165,7 @@
 
 | ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `PR-11` | Architect | **BuitenzorgCAD** | `Profession/Architect/BuitenzorgCAD` | C# JIT + Skia + DXF (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-11` | Architect | **BuitenzorgCAD** | `Profession/Architect/BuitenzorgCAD` | C# JIT + Skia + DXF (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
 | `PR-12` | Architect | **SunPathStudio** | `Profession/Architect/SunPathStudio` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-13` | TrafficPolice | **TrafficLightSim** | `Profession/TrafficPolice/TrafficLightSim` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-14` | FerryFieldOfficer | **FerryLoadBalance** | `Profession/FerryFieldOfficer/FerryLoadBalance` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
@@ -262,6 +262,12 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-28 (Siklus 14 · PENUTUP WAVE 5 100% — 3 Aplikasi Maritim & Penerbangan · 49/113 Produk!)**:
+  - Menyelesaikan 100% DoD (kode, 6 aset GPT Image Flare, uji PC & live QEMU, 12 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 18 visual & copy marketing dwibahasa `id/` & `en/`) untuk **3 aplikasi Profesi Maritim & Penerbangan Original dwibahasa ID/EN**:
+  1. **`PR-08` `Profession/Navy/BridgeNavSim` v1.0.0** — Simulator navigasi anjungan kapal maritim: peta ECDIS batimetri Selat Sunda & jalur TSS, radar ARPA anti-tubrukan 4 kapal AIS dengan kalkulasi CPA/TCPA & aturan COLREG 13/14/15, kemudi & telegraf mesin, kompas giro 360°, kurva pasang surut 24 jam, & ekspor `.CSV`; **8/8 checks lulus di PC & QEMU** (`MILESTONE: BRIDGENAVSIM OK`, `bridgenavsim.bzpkg` 159.865 B).
+  2. **`PR-09` `Profession/Aviation/AtcRadarSim` v1.0.0** — Simulator layar radar Air Traffic Control (ATC) TMA WIII Soekarno-Hatta 36 NM: 6 pesawat aktif, konsol instruksi Heading/Altitude/Speed/ILS 25L, deteksi konflik separasi STCA (<3 NM & <1.000 ft), 2 sel badai cuaca konvektif, grafik Profil Glide-Slope 3° Skia, Flight Strips & ekspor `.CSV`; **8/8 checks lulus di PC & QEMU** (`MILESTONE: ATCRADARSIM OK`, `atcradarsim.bzpkg` 124.776 B).
+  3. **`PR-10` `Profession/Aviation/FlightPlanner` v1.0.0** — Aplikasi Flight Dispatch & perencana rute udara EFB: peta jalur udara Nusantara (*CGK–DPS*, *CGK–SIN*, *CGK–UPG*) dengan jarak Great-Circle Haversine & segitiga angin, grafik amplop Weight & Balance (`% MAC` ZFW/TOW/LDW), kalkulator bahan bakar ICAO, dekoder cuaca METAR/TAF, & ekspor Operational Flight Plan (`.TXT`); **9/9 checks lulus di PC & QEMU** (`MILESTONE: FLIGHTPLANNER OK`, `flightplanner.bzpkg` 157.217 B).
+  - 🏆 **Wave 5 (Profesi Batch 1) resmi SELESAI 100% (10/10)!** · **Grand Total: 49/113 (43.4%)** paket Buitenzorg OS terverifikasi live di QEMU!
 - **2026-12-28 (Siklus 13 · Fase 2 Wave 5 Batch B — 4 Simulator Taktis & Maritim Profesi · 46/113 Produk!)**:
   - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa `id/` & `en/`) untuk **4 aplikasi Simulator Profesi Original dwibahasa ID/EN**:
   1. **`PR-04` `Profession/MissileExpert/GuidedMissileSim` v1.0.0** — Simulator lintasan rudal terpandu & balistik: dorong roket, hambat atmosfer eksponensial $\rho(h)$, pemanduan Proportional Navigation (`PN`/`APN`) + batas G-load, 3 skenario taktis (*SAM APN*, *Sea-Skimmer*, *Balistik*), grafik Mach/G-load Skia, & ekspor `.CSV`; **7/7 checks lulus di PC & QEMU** (`MILESTONE: GUIDEDMISSILESIM OK`, `guidedmissilesim.bzpkg` 138.365 B).

@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.atcradarsim",
+  "name": "AtcRadarSim",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "AtcRadarSim.dll",
+  "category": "PROFESSION",
+  "profession": "Aviation",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Air Traffic Control (ATC) TMA approach radar simulator with vectoring clearances, STCA separation alerts, weather cells & flight strips",
+  "description": "AtcRadarSim adalah simulator layar radar Air Traffic Control (ATC) Terminal Approach (WIII Soekarno-Hatta) untuk profesi Penerbangan di Buitenzorg OS: ruang udara 40 NM, instruksi heading/ketinggian/kecepatan/ILS, deteksi konflik separasi STCA (<3 NM & <1000 ft), sel badai cuaca, profil glide-slope 3 derajat & papan Flight Strip. AtcRadarSim is an Air Traffic Control (ATC) terminal approach radar simulator for Buitenzorg OS featuring a 40 NM TMA scope, heading/altitude/speed/ILS clearances, STCA separation conflict alerts, convective storm cells, 3-degree glide-slope profile, and flight strip management.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
