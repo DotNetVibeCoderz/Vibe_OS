@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.focustimer",
+  "name": "FocusTimer",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "FocusTimer.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a focus timer with daily sessions",
+  "description": "Pewaktu fokus dengan rekap sesi harian. FocusTimer is a focus timer with daily sessions.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

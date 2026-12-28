@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 71,
+    "osApps": 75,
     "desktopTools": 1,
-    "totalProducts": 72,
-    "categories": 15,
-    "screenshots": 291,
-    "totalPkgBytes": 31119181,
-    "totalPkgHuman": "29.68 MiB",
+    "totalProducts": 76,
+    "categories": 16,
+    "screenshots": 307,
+    "totalPkgBytes": 31212343,
+    "totalPkgHuman": "29.77 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -131,6 +131,14 @@
         "en": "Utilities"
       },
       "count": 2
+    },
+    {
+      "key": "Widget",
+      "label": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "count": 4
     }
   ],
   "apps": [
@@ -1358,6 +1366,55 @@
       ],
       "marketingId": "assets/mkt/flightplanner/banner-id.webp",
       "marketingEn": "assets/mkt/flightplanner/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.focustimer",
+      "slug": "focustimer",
+      "name": "FocusTimer",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Work",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a focus timer with daily sessions",
+      "descId": "Pewaktu fokus dengan rekap sesi harian.",
+      "descEn": "FocusTimer is a focus timer with daily sessions.",
+      "selftest": "6/6 OK",
+      "pkgFile": "focustimer.bzpkg",
+      "pkgBytes": 22588,
+      "pkgSize": "22 KiB",
+      "sha256": "a12340c0a9cf8d67c3cf63a70f452a1f674e33eaf920ddf2afa763a50b426fec",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/FocusTimer/focustimer.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/FocusTimer/focustimer.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/FocusTimer",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/FocusTimer/docs",
+      "installCmd": "bz install focustimer",
+      "runCmd": "run focustimer",
+      "icon": "assets/icons/focustimer.webp",
+      "screenshots": [
+        "assets/shots/focustimer/01-ready-id.webp",
+        "assets/shots/focustimer/02-play-id.webp",
+        "assets/shots/focustimer/03-play-en.webp",
+        "assets/shots/focustimer/04-pause-en.webp"
+      ],
+      "marketingId": "assets/mkt/focustimer/banner-id.webp",
+      "marketingEn": "assets/mkt/focustimer/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3127,6 +3184,104 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.stickynotes",
+      "slug": "stickynotes",
+      "name": "StickyNotes",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Work",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a desktop note and checklist",
+      "descId": "Catatan dan daftar cek di papan desktop.",
+      "descEn": "StickyNotes is a desktop note and checklist.",
+      "selftest": "6/6 OK",
+      "pkgFile": "stickynotes.bzpkg",
+      "pkgBytes": 19907,
+      "pkgSize": "19 KiB",
+      "sha256": "12e8d28b5eaf9562b4107ddc9d44404b3e5e989037c721e34e688ad22e5e31a5",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/StickyNotes/stickynotes.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/StickyNotes/stickynotes.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/StickyNotes",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/StickyNotes/docs",
+      "installCmd": "bz install stickynotes",
+      "runCmd": "run stickynotes",
+      "icon": "assets/icons/stickynotes.webp",
+      "screenshots": [
+        "assets/shots/stickynotes/01-notes-id.webp",
+        "assets/shots/stickynotes/02-list-id.webp",
+        "assets/shots/stickynotes/03-list-en.webp",
+        "assets/shots/stickynotes/04-notes-en.webp"
+      ],
+      "marketingId": "assets/mkt/stickynotes/banner-id.webp",
+      "marketingEn": "assets/mkt/stickynotes/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.stocks",
+      "slug": "stocks",
+      "name": "Stocks",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Work",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a watchlist with cached price history and CSV feed updates",
+      "descId": "Daftar pantau dan grafik harga dari umpan CSV.",
+      "descEn": "Stocks is a watchlist with cached price history and CSV feed updates.",
+      "selftest": "8/8 OK",
+      "pkgFile": "stocks.bzpkg",
+      "pkgBytes": 26205,
+      "pkgSize": "26 KiB",
+      "sha256": "5312b02dbcc6813b69c3a98f248e4ee8039cde69b86d7c0d63b8891e047dcc71",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/Stocks/stocks.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/Stocks/stocks.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/Stocks",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/Stocks/docs",
+      "installCmd": "bz install stocks",
+      "runCmd": "run stocks",
+      "icon": "assets/icons/stocks.webp",
+      "screenshots": [
+        "assets/shots/stocks/01-demo-id.webp",
+        "assets/shots/stocks/02-refresh-id.webp",
+        "assets/shots/stocks/03-cache-en.webp",
+        "assets/shots/stocks/04-symbol-en.webp"
+      ],
+      "marketingId": "assets/mkt/stocks/banner-id.webp",
+      "marketingEn": "assets/mkt/stocks/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.structsim",
       "slug": "structsim",
       "name": "StructSim",
@@ -3661,6 +3816,55 @@
       ],
       "marketingId": "assets/mkt/unsurkimia/banner-id.webp",
       "marketingEn": "assets/mkt/unsurkimia/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.worldclock",
+      "slug": "worldclock",
+      "name": "WorldClock",
+      "version": "1.0.0",
+      "category": "Widget",
+      "subCategory": "Work",
+      "categoryLabel": {
+        "id": "Widget Desktop",
+        "en": "Desktop Widgets"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a seven-zone clock with working hours",
+      "descId": "Jam kerja tujuh zona waktu.",
+      "descEn": "WorldClock is a seven-zone clock with working hours.",
+      "selftest": "7/7 OK",
+      "pkgFile": "worldclock.bzpkg",
+      "pkgBytes": 24462,
+      "pkgSize": "24 KiB",
+      "sha256": "5f123d06a2c251ce97c131d5ec715665af04708604d6ae7b9c0c7b4a2ac5ddb4",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/WorldClock/worldclock.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Widget/Work/WorldClock/worldclock.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/WorldClock",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Widget/Work/WorldClock/docs",
+      "installCmd": "bz install worldclock",
+      "runCmd": "run worldclock",
+      "icon": "assets/icons/worldclock.webp",
+      "screenshots": [
+        "assets/shots/worldclock/01-clock-id.webp",
+        "assets/shots/worldclock/02-offset-id.webp",
+        "assets/shots/worldclock/03-clock-en.webp",
+        "assets/shots/worldclock/04-offset-en.webp"
+      ],
+      "marketingId": "assets/mkt/worldclock/banner-id.webp",
+      "marketingEn": "assets/mkt/worldclock/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

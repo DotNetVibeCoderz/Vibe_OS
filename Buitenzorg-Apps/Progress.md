@@ -21,11 +21,11 @@
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 9 | 3 | **75%** | 12 paket lulus QEMU. PR-27, PR-31 dan PR-32 masih parsial. |
-| **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 4 | 0 | **18,2%** | 4 widget kerja lulus QEMU |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **68** | **3** | **57,1%** | 71/119 paket lulus QEMU (59,7%), termasuk 3 parsial. |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **72** | **3** | **60,5%** | 75/119 paket lulus QEMU (63,0%), termasuk 3 parsial. |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -36,7 +36,7 @@
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
-| **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 0 | 22 | 22 | ⏳ Wave 8 (Work 6, Education 5, Home 6, Entertainment 5) |
+| **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 4 | 18 | 22 | 4 widget kerja tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
@@ -199,14 +199,14 @@
 
 ---
 
-## ⏳ Wave 8 — Widget Desktop Harian (22 Widget · `src/Widget/<Category>/<NamaWidget>`)
+## 🔄 Wave 8 — Widget Desktop Harian (22 Widget · `src/Widget/<Category>/<NamaWidget>`)
 
 | ID | Kategori | Widget | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `WG-01` | Work | **Stocks** | `Widget/Work/Stocks` | C# JIT + Skia + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-02` | Work | **WorldClock** | `Widget/Work/WorldClock` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-03` | Work | **FocusTimer** | `Widget/Work/FocusTimer` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `WG-04` | Work | **StickyNotes** | `Widget/Work/StickyNotes` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `WG-01` | Work | **Stocks** | [Stocks](src/Widget/Work/Stocks/README.md) | C# JIT + UI + Net (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 8/8 QEMU |
+| `WG-02` | Work | **WorldClock** | [WorldClock](src/Widget/Work/WorldClock/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 7/7 QEMU |
+| `WG-03` | Work | **FocusTimer** | [FocusTimer](src/Widget/Work/FocusTimer/README.md) | C# JIT + UI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 6/6 QEMU |
+| `WG-04` | Work | **StickyNotes** | [StickyNotes](src/Widget/Work/StickyNotes/README.md) | C# JIT (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 6/6 QEMU |
 | `WG-05` | Work | **CurrencyRate** | `Widget/Work/CurrencyRate` | C# JIT + Net (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `WG-06` | Work | **SystemPulse** | `Widget/Work/SystemPulse` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `WG-07` | Education | **WordOfTheDay** | `Widget/Education/WordOfTheDay` | C# JIT (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
@@ -276,6 +276,8 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-28 (Siklus 27, Wave 8)** — Stocks, WorldClock, FocusTimer dan StickyNotes lulus 27 pemeriksaan di PC serta QEMU. Umpan HTTP Stocks diuji dengan data sintetis.
 
 - **2026-12-28 (Siklus 26, Wave 7)** — PR-32 [TeleprompterPro](src/Profession/Media/TeleprompterPro/docs/testing.md) v1.0.0 lulus 11/11 di PC dan QEMU. Naskah TXT, cermin, fokus dan stopwatch segmen. QEMU mencapai 24–29 fps pada pengujian ini. Empat screenshot serta materi promosi ID/EN.
 

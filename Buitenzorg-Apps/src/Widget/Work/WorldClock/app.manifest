@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.worldclock",
+  "name": "WorldClock",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "WorldClock.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a seven-zone clock with working hours",
+  "description": "Jam kerja tujuh zona waktu. WorldClock is a seven-zone clock with working hours.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

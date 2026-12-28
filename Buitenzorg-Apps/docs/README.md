@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**71 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**75 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -118,3 +118,10 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 ## Media
 
 - [TeleprompterPro](../src/Profession/Media/TeleprompterPro/README.md) · [Tangkapan layar](../src/Profession/Media/TeleprompterPro/docs/screenshot/) · [Promosi ID](../src/Profession/Media/TeleprompterPro/docs/marketing/id/) · [English](../src/Profession/Media/TeleprompterPro/docs/marketing/en/)
+
+## Widget kerja
+
+- [Stocks](../src/Widget/Work/Stocks/docs/testing.md) · [Promosi ID](../src/Widget/Work/Stocks/docs/marketing/id/) · [English](../src/Widget/Work/Stocks/docs/marketing/en/)
+- [WorldClock](../src/Widget/Work/WorldClock/docs/testing.md) · [Promosi ID](../src/Widget/Work/WorldClock/docs/marketing/id/) · [English](../src/Widget/Work/WorldClock/docs/marketing/en/)
+- [FocusTimer](../src/Widget/Work/FocusTimer/docs/testing.md) · [Promosi ID](../src/Widget/Work/FocusTimer/docs/marketing/id/) · [English](../src/Widget/Work/FocusTimer/docs/marketing/en/)
+- [StickyNotes](../src/Widget/Work/StickyNotes/docs/testing.md) · [Promosi ID](../src/Widget/Work/StickyNotes/docs/marketing/id/) · [English](../src/Widget/Work/StickyNotes/docs/marketing/en/)

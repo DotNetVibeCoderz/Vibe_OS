@@ -1,0 +1,29 @@
+{
+  "id": "org.buitenzorg.stocks",
+  "name": "Stocks",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "Stocks.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a watchlist with cached price history and CSV feed updates",
+  "description": "Daftar pantau dan grafik harga dari umpan CSV. Stocks is a watchlist with cached price history and CSV feed updates.",
+  "permissions": [
+    "network"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}

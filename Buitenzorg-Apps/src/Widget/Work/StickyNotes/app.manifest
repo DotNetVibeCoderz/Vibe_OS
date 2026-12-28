@@ -1,0 +1,27 @@
+{
+  "id": "org.buitenzorg.stickynotes",
+  "name": "StickyNotes",
+  "type": "widget",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "StickyNotes.dll",
+  "category": "WIDGET",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "a desktop note and checklist",
+  "description": "Catatan dan daftar cek di papan desktop. StickyNotes is a desktop note and checklist.",
+  "permissions": [],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ],
+  "theme": "system"
+}
