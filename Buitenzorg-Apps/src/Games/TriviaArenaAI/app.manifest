@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.triviaarenaai",
+  "name": "TriviaArenaAI",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "TriviaArenaAI.dll",
+  "category": "GAME",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "AI dynamic party quiz & trivia host for 1-4 local players with adaptive difficulty, instant facts & custom AI topics",
+  "description": "TriviaArenaAI adalah host kuis & arena trivia dinamis berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): dukung 1-4 pemain lokal, 4 paket topik dwibahasa (Sains, Nusantara, Teknologi, Seni), tingkat kesulitan adaptif, penjelasan fakta instan di setiap ronde, rekap skor .TXT, serta generator soal topik kustom dari AI. TriviaArenaAI is a hybrid AI party trivia host for 1-4 local players with adaptive difficulty, instant fact explanations, score export, and custom AI topic generation.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

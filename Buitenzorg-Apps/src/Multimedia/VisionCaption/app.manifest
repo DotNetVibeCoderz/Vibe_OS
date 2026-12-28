@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.visioncaption",
+  "name": "VisionCaption",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "VisionCaption.dll",
+  "category": "MULTIMEDIA",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "AI photo organizer, smart semantic tagger, bilingual alt-text generator & natural-language photo search",
+  "description": "VisionCaption adalah pengelola galeri foto, pemberi tag semantik & pembuat takarir/alt-text berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): analisis palet warna & komposisi foto, cari foto berbahasa alami ID/EN ('matahari terbenam', 'kebun', 'malam'), salin alt-text aksesibilitas, & ekspor indeks .CSV. VisionCaption is a hybrid AI photo organizer, semantic tagger, accessibility alt-text generator, and bilingual natural-language gallery search tool.",
+  "permissions": ["ai.llm", "ai.cloud", "ai.vision", "network", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

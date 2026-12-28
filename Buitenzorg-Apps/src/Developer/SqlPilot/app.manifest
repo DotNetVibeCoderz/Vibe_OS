@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.sqlpilot",
+  "name": "SqlPilot",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SqlPilot.dll",
+  "category": "DEVELOPER",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "AI natural-language to SQLite 3 query studio with strict read-only guard, EXPLAIN PLAN & .CSV export",
+  "description": "SqlPilot adalah studio kueri bahasa alami ke SQLite 3 untuk pengembang di Buitenzorg OS berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): terjemahkan pertanyaan manusia ke kueri SELECT aman (Read-Only Guard memblokir DROP/DELETE/UPDATE), tampilkan hasil tabel & EXPLAIN QUERY PLAN, simpan SQLite 3 asli (SQLPILOT.DB), & ekspor .CSV. SqlPilot is a hybrid AI natural-language to SQLite 3 studio with a strict read-only SQL guard, query plan inspector, genuine SQLite 3 storage, and CSV export.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

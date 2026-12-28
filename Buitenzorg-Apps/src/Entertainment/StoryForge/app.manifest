@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.storyforge",
+  "name": "StoryForge",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "StoryForge.dll",
+  "category": "ENTERTAINMENT",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "AI interactive fiction & dungeon master RPG across 3 worlds with character stats, inventory, choices & .MD chronicle export",
+  "description": "StoryForge adalah permainan fiksi interaktif & Dungeon Master berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): jelajahi 3 dunia (Rimba Pusaka Nusantara, Misteri Kota Hujan 1928, Stasiun Orbit Garuda) dengan status HP/Energi/Koin, inventaris barang, pilihan bercabang ber-dadu D20, ekspor kronik .MD, serta narasi lanjutan AI DM. StoryForge is a hybrid AI interactive fiction & Dungeon Master studio featuring 3 worlds, character stats, inventory, D20 branching choices, and Markdown chronicle export.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

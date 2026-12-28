@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **108 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 18 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, **22 Widget Desktop** Wave 8, dan **15 Aplikasi AI Hibrida** Wave 9–10, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **113 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 19 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, **22 Widget Desktop** Wave 8, dan **20 Aplikasi AI Hibrida** Wave 9–10, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 108 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 113 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (108/119 live QEMU · 90.8%)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (113/119 live QEMU · 95.0%)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -26,6 +26,7 @@ Buitenzorg-Apps/
 │   ├── Communication/Surat/               # Klien Email Eksekutif 3-Panel, .MBX & RFC 5322 .EML (Original · ID/EN)
 │   ├── Developer/ApiLab/                  # Klien REST API, Inspektor JSON Berwarna & cURL (Original · ID/EN)
 │   ├── Developer/DevKit/                  # 6-in-1 Base64, SHA-256/CRC32, JWT, Regex, UUID & Epoch (Original · ID/EN)
+│   ├── Developer/SqlPilot/                # Studio NL-to-SQLite 3 AI, Guard Read-Only & EXPLAIN Plan (Original · ID/EN)
 │   ├── Education/AtlasDunia/              # Atlas Kartografi Skia, Busur Geodesik Haversine & Kuis (Original · ID/EN)
 │   ├── Education/GrafikaMath/             # Kalkulator Grafik 2D & Studio Kalkulus Skia (Original · ID/EN)
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
@@ -35,6 +36,7 @@ Buitenzorg-Apps/
 │   ├── Education/PetaPikir/               # Studio Mind Map Kurva Bezier Skia & Outline MD (Original · ID/EN)
 │   ├── Education/TutorBelajar/            # Pendamping Belajar Sokratik & Kuis Adaptif STEM (Original · ID/EN)
 │   ├── Education/UnsurKimia/              # Tabel Periodik 50 Unsur, Model Bohr Skia & Massa Molar (Original · ID/EN)
+│   ├── Entertainment/StoryForge/          # Fiksi Interaktif & Dungeon Master AI, 3 Dunia & D20 (Original · ID/EN)
 │   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
 │   ├── Games/BalapNusantara/              # Balap Arkade Pseudo-3D Sirkuit Nusantara + Aset 3D Blender (Original · ID/EN)
 │   ├── Games/BentengKebun/                # Tower Defense Kebun Raya Nusantara 3 Menara Skia (Original · ID/EN)
@@ -44,6 +46,7 @@ Buitenzorg-Apps/
 │   ├── Games/RimbaQuest/                  # RPG Petualangan Aksi 2D Rimba & Candi Nusantara 16×10 (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
 │   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
+│   ├── Games/TriviaArenaAI/               # Arena Kuis Trivia AI 1–4 Pemain, Streak & Topik Kustom (Original · ID/EN)
 │   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
 │   ├── Graphics/SketsaVektor/             # Studio Diagram & Flowchart Vektor 2D Skia + SVG (Original · ID/EN)
 │   ├── Home/ChefFridge/                   # Asisten Kulkas-ke-Resep AI, Filter Diet, Nutrisi & Menu 7 Hari (Original · ID/EN)
@@ -56,7 +59,9 @@ Buitenzorg-Apps/
 │   ├── Lifestyle/JurnalHarian/            # Buku Harian Pribadi Luring, Pelacak Mood & Markdown (Original · ID/EN)
 │   ├── Lifestyle/TripGenius/              # Perencana Itinerary Wisata Terklaster, Kuliner Halal & Bujet AI (Original · ID/EN)
 │   ├── Multimedia/IramaBeat/              # Mesin Drum 6×16, Synthesizer PCM & Ekspor WAV (Original · ID/EN)
+│   ├── Multimedia/PodcastStudioAI/        # Studio Naskah Podcast AI, Penanda Bab WPM & Intro Jingle WAV (Original · ID/EN)
 │   ├── Multimedia/PotongAudio/            # Pemotong Waveform Peak/RMS Skia, DSP -1dB & WAV (Original · ID/EN)
+│   ├── Multimedia/VisionCaption/          # Galeri Foto Semantik AI, Palet HEX, Tag & Alt-Text WCAG (Original · ID/EN)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
 │   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
@@ -103,6 +108,7 @@ Buitenzorg-Apps/
 │   ├── Communication/Surat/surat.bzpkg
 │   ├── Developer/ApiLab/apilab.bzpkg
 │   ├── Developer/DevKit/devkit.bzpkg
+│   ├── Developer/SqlPilot/sqlpilot.bzpkg
 │   ├── Education/AtlasDunia/atlasdunia.bzpkg
 │   ├── Education/GrafikaMath/grafikamath.bzpkg
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
@@ -112,6 +118,7 @@ Buitenzorg-Apps/
 │   ├── Education/PetaPikir/petapikir.bzpkg
 │   ├── Education/TutorBelajar/tutorbelajar.bzpkg
 │   ├── Education/UnsurKimia/unsurkimia.bzpkg
+│   ├── Entertainment/StoryForge/storyforge.bzpkg
 │   ├── Finance/KasHarian/kasharian.bzpkg
 │   ├── Games/BalapNusantara/balapnusantara.bzpkg
 │   ├── Games/BentengKebun/bentengkebun.bzpkg
@@ -121,6 +128,7 @@ Buitenzorg-Apps/
 │   ├── Games/RimbaQuest/rimbaquest.bzpkg
 │   ├── Games/Sudoku/sudoku.bzpkg
 │   ├── Games/TebakKata/tebakkata.bzpkg
+│   ├── Games/TriviaArenaAI/triviaarenaai.bzpkg
 │   ├── Graphics/PikselKarya/pikselkarya.bzpkg
 │   ├── Graphics/SketsaVektor/sketsavektor.bzpkg
 │   ├── Home/ChefFridge/cheffridge.bzpkg
@@ -133,7 +141,9 @@ Buitenzorg-Apps/
 │   ├── Lifestyle/JurnalHarian/jurnalharian.bzpkg
 │   ├── Lifestyle/TripGenius/tripgenius.bzpkg
 │   ├── Multimedia/IramaBeat/iramabeat.bzpkg
+│   ├── Multimedia/PodcastStudioAI/podcaststudioai.bzpkg
 │   ├── Multimedia/PotongAudio/potongaudio.bzpkg
+│   ├── Multimedia/VisionCaption/visioncaption.bzpkg
 │   ├── Office/LembarKerja/lembarkerja.bzpkg
 │   ├── Office/Naskah/naskah.bzpkg
 │   ├── Office/Slaid/slaid.bzpkg
@@ -294,6 +304,11 @@ Buitenzorg-Apps/
 | 106 | **HomeFixAI** | `Home` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 151 KiB | ✅ **11/11 OK** (`MILESTONE: HOMEFIXAI OK` di QEMU) | Diagnosis perbaikan rumah & peralatan (AC E1, MCB, pipa, mesin cuci OE/UE, kulkas) berbasis keselamatan, daftar alat, biaya DIY vs teknisi & `.TXT`. | [Source & README](src/Home/HomeFixAI/README.md) · [Paket](packages/Home/HomeFixAI/README.md) · [Marketing ID](src/Home/HomeFixAI/docs/marketing/id/marketing-copy.md) · [EN](src/Home/HomeFixAI/docs/marketing/en/marketing-copy.md) |
 | 107 | **FitCoachAI** | `Lifestyle` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 136 KiB | ✅ **11/11 OK** (`MILESTONE: FITCOACHAI OK` di QEMU) | Pelatih kebugaran & nutrisi AI: kalkulator BMI/BMR/TDEE/makro Mifflin-St Jeor, program 4 hari adaptif (*Bodyweight/Dumbbell/Gym*) & ekspor `.MD`. | [Source & README](src/Lifestyle/FitCoachAI/README.md) · [Paket](packages/Lifestyle/FitCoachAI/README.md) · [Marketing ID](src/Lifestyle/FitCoachAI/docs/marketing/id/marketing-copy.md) · [EN](src/Lifestyle/FitCoachAI/docs/marketing/en/marketing-copy.md) |
 | 108 | **TripGenius** | `Lifestyle` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 143 KiB | ✅ **10/10 OK** (`MILESTONE: TRIPGENIUS OK` di QEMU) | Perencana itinerary wisata terklaster per wilayah Nusantara, rekomendasi kuliner halal, rincian bujet 3 kelas + 10% cadangan & ekspor `.MD`. | [Source & README](src/Lifestyle/TripGenius/README.md) · [Paket](packages/Lifestyle/TripGenius/README.md) · [Marketing ID](src/Lifestyle/TripGenius/docs/marketing/id/marketing-copy.md) · [EN](src/Lifestyle/TripGenius/docs/marketing/en/marketing-copy.md) |
+| 109 | **PodcastStudioAI** | `Multimedia` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + Audio PCM | Original | 145 KiB | ✅ **10/10 OK** (`MILESTONE: PODCASTSTUDIOAI OK` di QEMU) | Studio produksi naskah podcast AI, kalkulator bab & *timestamps* WPM otomatis, sintesis intro jingle 16-bit PCM `.WAV` & ekspor *show-notes* `.MD`. | [Source & README](src/Multimedia/PodcastStudioAI/README.md) · [Paket](packages/Multimedia/PodcastStudioAI/README.md) · [Marketing ID](src/Multimedia/PodcastStudioAI/docs/marketing/id/marketing-copy.md) · [EN](src/Multimedia/PodcastStudioAI/docs/marketing/en/marketing-copy.md) |
+| 110 | **VisionCaption** | `Multimedia` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + CV | Original | 143 KiB | ✅ **11/11 OK** (`MILESTONE: VISIONCAPTION OK` di QEMU) | Galeri foto semantik AI, pratinjau palet warna HEX, tag otomatis dwibahasa, pencarian alami bersinonim ID/EN, takarir aksesibilitas WCAG & ekspor `.CSV`. | [Source & README](src/Multimedia/VisionCaption/README.md) · [Paket](packages/Multimedia/VisionCaption/README.md) · [Marketing ID](src/Multimedia/VisionCaption/docs/marketing/id/marketing-copy.md) · [EN](src/Multimedia/VisionCaption/docs/marketing/en/marketing-copy.md) |
+| 111 | **SqlPilot** | `Developer` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + SQLite 3 | Original | 137 KiB | ✅ **11/11 OK** (`MILESTONE: SQLPILOT OK` di QEMU) | Studio bahasa alami ke kueri `SELECT` SQLite 3 dengan **Guard Read-Only** ketat (blokir `DROP`/`DELETE`/`UPDATE`), `EXPLAIN QUERY PLAN`, DB biner `SQLPILOT.DB` & `.CSV`. | [Source & README](src/Developer/SqlPilot/README.md) · [Paket](packages/Developer/SqlPilot/README.md) · [Marketing ID](src/Developer/SqlPilot/docs/marketing/id/marketing-copy.md) · [EN](src/Developer/SqlPilot/docs/marketing/en/marketing-copy.md) |
+| 112 | **StoryForge** | `Entertainment` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 155 KiB | ✅ **10/10 OK** (`MILESTONE: STORYFORGE OK` di QEMU) | Studio fiksi interaktif & Dungeon Master AI lintas 3 dunia (*Rimba Pusaka*, *Kota Hujan 1928*, *Stasiun Garuda*), statistik HP/Energi/D20 & ekspor kronik `.MD`. | [Source & README](src/Entertainment/StoryForge/README.md) · [Paket](packages/Entertainment/StoryForge/README.md) · [Marketing ID](src/Entertainment/StoryForge/docs/marketing/id/marketing-copy.md) · [EN](src/Entertainment/StoryForge/docs/marketing/en/marketing-copy.md) |
+| 113 | **TriviaArenaAI** | `Games` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 155 KiB | ✅ **10/10 OK** (`MILESTONE: TRIVIAARENAAI OK` di QEMU) | Arena kuis trivia AI 1–4 pemain lokal lintas 4 topik, skor adaptif + bonus *streak*, fakta singkat instan, topik kustom AI & ekspor rekap `.TXT`. | [Source & README](src/Games/TriviaArenaAI/README.md) · [Paket](packages/Games/TriviaArenaAI/README.md) · [Marketing ID](src/Games/TriviaArenaAI/docs/marketing/id/marketing-copy.md) · [EN](src/Games/TriviaArenaAI/docs/marketing/en/marketing-copy.md) |
 
 ---
 

@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**108 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**113 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -165,3 +165,13 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [MailDrafter](../src/Work/MailDrafter/docs/testing.md) · [Promosi ID](../src/Work/MailDrafter/docs/marketing/id/) · [English](../src/Work/MailDrafter/docs/marketing/en/)
 - [DocTranslate](../src/Work/DocTranslate/docs/testing.md) · [Promosi ID](../src/Work/DocTranslate/docs/marketing/id/) · [English](../src/Work/DocTranslate/docs/marketing/en/)
 - [SecondBrain](../src/Productivity/SecondBrain/docs/testing.md) · [Promosi ID](../src/Productivity/SecondBrain/docs/marketing/id/) · [English](../src/Productivity/SecondBrain/docs/marketing/en/)
+- [SmartPlanner](../src/Productivity/SmartPlanner/docs/testing.md) · [Promosi ID](../src/Productivity/SmartPlanner/docs/marketing/id/) · [English](../src/Productivity/SmartPlanner/docs/marketing/en/)
+- [ChefFridge](../src/Home/ChefFridge/docs/testing.md) · [Promosi ID](../src/Home/ChefFridge/docs/marketing/id/) · [English](../src/Home/ChefFridge/docs/marketing/en/)
+- [HomeFixAI](../src/Home/HomeFixAI/docs/testing.md) · [Promosi ID](../src/Home/HomeFixAI/docs/marketing/id/) · [English](../src/Home/HomeFixAI/docs/marketing/en/)
+- [FitCoachAI](../src/Lifestyle/FitCoachAI/docs/testing.md) · [Promosi ID](../src/Lifestyle/FitCoachAI/docs/marketing/id/) · [English](../src/Lifestyle/FitCoachAI/docs/marketing/en/)
+- [TripGenius](../src/Lifestyle/TripGenius/docs/testing.md) · [Promosi ID](../src/Lifestyle/TripGenius/docs/marketing/id/) · [English](../src/Lifestyle/TripGenius/docs/marketing/en/)
+- [PodcastStudioAI](../src/Multimedia/PodcastStudioAI/docs/testing.md) · [Promosi ID](../src/Multimedia/PodcastStudioAI/docs/marketing/id/) · [English](../src/Multimedia/PodcastStudioAI/docs/marketing/en/)
+- [VisionCaption](../src/Multimedia/VisionCaption/docs/testing.md) · [Promosi ID](../src/Multimedia/VisionCaption/docs/marketing/id/) · [English](../src/Multimedia/VisionCaption/docs/marketing/en/)
+- [SqlPilot](../src/Developer/SqlPilot/docs/testing.md) · [Promosi ID](../src/Developer/SqlPilot/docs/marketing/id/) · [English](../src/Developer/SqlPilot/docs/marketing/en/)
+- [StoryForge](../src/Entertainment/StoryForge/docs/testing.md) · [Promosi ID](../src/Entertainment/StoryForge/docs/marketing/id/) · [English](../src/Entertainment/StoryForge/docs/marketing/en/)
+- [TriviaArenaAI](../src/Games/TriviaArenaAI/docs/testing.md) · [Promosi ID](../src/Games/TriviaArenaAI/docs/marketing/id/) · [English](../src/Games/TriviaArenaAI/docs/marketing/en/)

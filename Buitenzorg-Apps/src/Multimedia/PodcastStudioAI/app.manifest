@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.podcaststudioai",
+  "name": "PodcastStudioAI",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PodcastStudioAI.dll",
+  "category": "MULTIMEDIA",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "AI podcast scriptwriter, automatic chapter timestamps, show-notes .MD & 16-bit PCM jingle .WAV generator",
+  "description": "PodcastStudioAI adalah studio naskah podcast, sulih suara & show-notes berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): susun segmen siaran, hitung durasi & penanda bab (chapter timestamps) otomatis berdasarkan kecepatan baca WPM, sintesis intro jingle audio PCM 16-bit .WAV, serta ekspor Show-Notes .MD. PodcastStudioAI is a hybrid AI podcast script, chapter-timestamp, Markdown show-notes, and 16-bit PCM WAV intro jingle studio.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "audio", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

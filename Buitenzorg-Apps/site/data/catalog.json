@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 108,
+    "osApps": 113,
     "desktopTools": 1,
-    "totalProducts": 109,
-    "categories": 18,
-    "screenshots": 439,
-    "totalPkgBytes": 32692921,
-    "totalPkgHuman": "31.18 MiB",
+    "totalProducts": 114,
+    "categories": 19,
+    "screenshots": 459,
+    "totalPkgBytes": 33444416,
+    "totalPkgHuman": "31.90 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -26,7 +26,7 @@
         "id": "Pengembang",
         "en": "Developer"
       },
-      "count": 2
+      "count": 3
     },
     {
       "key": "Education",
@@ -35,6 +35,14 @@
         "en": "Education"
       },
       "count": 12
+    },
+    {
+      "key": "Entertainment",
+      "label": {
+        "id": "Hiburan & AI",
+        "en": "Entertainment"
+      },
+      "count": 1
     },
     {
       "key": "Finance",
@@ -50,7 +58,7 @@
         "id": "Permainan",
         "en": "Games"
       },
-      "count": 8
+      "count": 9
     },
     {
       "key": "Graphics",
@@ -90,7 +98,7 @@
         "id": "Multimedia",
         "en": "Multimedia"
       },
-      "count": 2
+      "count": 4
     },
     {
       "key": "Office",
@@ -3690,6 +3698,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.podcaststudioai",
+      "slug": "podcaststudioai",
+      "name": "PodcastStudioAI",
+      "version": "1.0.0",
+      "category": "Multimedia",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Multimedia",
+        "en": "Multimedia"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "AI podcast scriptwriter, automatic chapter timestamps, show-notes .MD & 16-bit PCM jingle .WAV generator",
+      "descId": "PodcastStudioAI adalah studio naskah podcast, sulih suara & show-notes berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): susun segmen siaran, hitung durasi & penanda bab (chapter timestamps) otomatis berdasarkan kecepatan baca WPM, sintesis intro jingle audio PCM 16-bit .WAV, serta ekspor Show-Notes .MD.",
+      "descEn": "PodcastStudioAI is a hybrid AI podcast script, chapter-timestamp, Markdown show-notes, and 16-bit PCM WAV intro jingle studio.",
+      "selftest": "10/10 OK",
+      "pkgFile": "podcaststudioai.bzpkg",
+      "pkgBytes": 148477,
+      "pkgSize": "145 KiB",
+      "sha256": "0b656dcc13a1b859e45dac1c5dd2de1d0d8db88c6070d149580d935765f9fcbf",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Multimedia/PodcastStudioAI/podcaststudioai.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Multimedia/PodcastStudioAI/podcaststudioai.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Multimedia/PodcastStudioAI",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Multimedia/PodcastStudioAI/docs",
+      "installCmd": "bz install podcaststudioai",
+      "runCmd": "run podcaststudioai",
+      "icon": "assets/icons/podcaststudioai.webp",
+      "screenshots": [
+        "assets/shots/podcaststudioai/01-main-dark-id.webp",
+        "assets/shots/podcaststudioai/02-main-light-id.webp",
+        "assets/shots/podcaststudioai/03-main-dark-en.webp",
+        "assets/shots/podcaststudioai/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/podcaststudioai/banner-id.webp",
+      "marketingEn": "assets/mkt/podcaststudioai/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.poskasir",
       "slug": "poskasir",
       "name": "PosKasir",
@@ -4523,6 +4580,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.sqlpilot",
+      "slug": "sqlpilot",
+      "name": "SqlPilot",
+      "version": "1.0.0",
+      "category": "Developer",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Pengembang",
+        "en": "Developer"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "AI natural-language to SQLite 3 query studio with strict read-only guard, EXPLAIN PLAN & .CSV export",
+      "descId": "SqlPilot adalah studio kueri bahasa alami ke SQLite 3 untuk pengembang di Buitenzorg OS berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): terjemahkan pertanyaan manusia ke kueri SELECT aman (Read-Only Guard memblokir DROP/DELETE/UPDATE), tampilkan hasil tabel & EXPLAIN QUERY PLAN, simpan SQLite 3 asli (SQLPILOT.DB), & ekspor .CSV.",
+      "descEn": "SqlPilot is a hybrid AI natural-language to SQLite 3 studio with a strict read-only SQL guard, query plan inspector, genuine SQLite 3 storage, and CSV export.",
+      "selftest": "11/11 OK",
+      "pkgFile": "sqlpilot.bzpkg",
+      "pkgBytes": 139927,
+      "pkgSize": "137 KiB",
+      "sha256": "2c88fca3d1e0c0f342177ea578bc85231600e7a478bbe168ef0d374e5901e5f4",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Developer/SqlPilot/sqlpilot.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Developer/SqlPilot/sqlpilot.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Developer/SqlPilot",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Developer/SqlPilot/docs",
+      "installCmd": "bz install sqlpilot",
+      "runCmd": "run sqlpilot",
+      "icon": "assets/icons/sqlpilot.webp",
+      "screenshots": [
+        "assets/shots/sqlpilot/01-main-dark-id.webp",
+        "assets/shots/sqlpilot/02-main-light-id.webp",
+        "assets/shots/sqlpilot/03-main-dark-en.webp",
+        "assets/shots/sqlpilot/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/sqlpilot/banner-id.webp",
+      "marketingEn": "assets/mkt/sqlpilot/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.stickynotes",
       "slug": "stickynotes",
       "name": "StickyNotes",
@@ -4616,6 +4722,55 @@
       ],
       "marketingId": "assets/mkt/stocks/banner-id.webp",
       "marketingEn": "assets/mkt/stocks/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.storyforge",
+      "slug": "storyforge",
+      "name": "StoryForge",
+      "version": "1.0.0",
+      "category": "Entertainment",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Hiburan & AI",
+        "en": "Entertainment"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "AI interactive fiction & dungeon master RPG across 3 worlds with character stats, inventory, choices & .MD chronicle export",
+      "descId": "StoryForge adalah permainan fiksi interaktif & Dungeon Master berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): jelajahi 3 dunia (Rimba Pusaka Nusantara, Misteri Kota Hujan 1928, Stasiun Orbit Garuda) dengan status HP/Energi/Koin, inventaris barang, pilihan bercabang ber-dadu D20, ekspor kronik .MD, serta narasi lanjutan AI DM.",
+      "descEn": "StoryForge is a hybrid AI interactive fiction & Dungeon Master studio featuring 3 worlds, character stats, inventory, D20 branching choices, and Markdown chronicle export.",
+      "selftest": "10/10 OK",
+      "pkgFile": "storyforge.bzpkg",
+      "pkgBytes": 158614,
+      "pkgSize": "155 KiB",
+      "sha256": "462dbc5847ffcb6cb4974240eedbec8b0af3f0ba0147c1aaf64daccca5e9864a",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Entertainment/StoryForge/storyforge.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Entertainment/StoryForge/storyforge.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Entertainment/StoryForge",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Entertainment/StoryForge/docs",
+      "installCmd": "bz install storyforge",
+      "runCmd": "run storyforge",
+      "icon": "assets/icons/storyforge.webp",
+      "screenshots": [
+        "assets/shots/storyforge/01-main-dark-id.webp",
+        "assets/shots/storyforge/02-main-light-id.webp",
+        "assets/shots/storyforge/03-main-dark-en.webp",
+        "assets/shots/storyforge/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/storyforge/banner-id.webp",
+      "marketingEn": "assets/mkt/storyforge/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -5160,6 +5315,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.triviaarenaai",
+      "slug": "triviaarenaai",
+      "name": "TriviaArenaAI",
+      "version": "1.0.0",
+      "category": "Games",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Permainan",
+        "en": "Games"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "AI dynamic party quiz & trivia host for 1-4 local players with adaptive difficulty, instant facts & custom AI topics",
+      "descId": "TriviaArenaAI adalah host kuis & arena trivia dinamis berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): dukung 1-4 pemain lokal, 4 paket topik dwibahasa (Sains, Nusantara, Teknologi, Seni), tingkat kesulitan adaptif, penjelasan fakta instan di setiap ronde, rekap skor .TXT, serta generator soal topik kustom dari AI.",
+      "descEn": "TriviaArenaAI is a hybrid AI party trivia host for 1-4 local players with adaptive difficulty, instant fact explanations, score export, and custom AI topic generation.",
+      "selftest": "10/10 OK",
+      "pkgFile": "triviaarenaai.bzpkg",
+      "pkgBytes": 158492,
+      "pkgSize": "155 KiB",
+      "sha256": "df1b9a8b4916720a3e407634c0c09deee8219adced66f1e6bccaaa0c64cb58d4",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Games/TriviaArenaAI/triviaarenaai.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Games/TriviaArenaAI/triviaarenaai.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Games/TriviaArenaAI",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Games/TriviaArenaAI/docs",
+      "installCmd": "bz install triviaarenaai",
+      "runCmd": "run triviaarenaai",
+      "icon": "assets/icons/triviaarenaai.webp",
+      "screenshots": [
+        "assets/shots/triviaarenaai/01-main-dark-id.webp",
+        "assets/shots/triviaarenaai/02-main-light-id.webp",
+        "assets/shots/triviaarenaai/03-main-dark-en.webp",
+        "assets/shots/triviaarenaai/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/triviaarenaai/banner-id.webp",
+      "marketingEn": "assets/mkt/triviaarenaai/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.tuntas",
       "slug": "tuntas",
       "name": "Tuntas",
@@ -5302,6 +5506,55 @@
       ],
       "marketingId": "assets/mkt/unsurkimia/banner-id.webp",
       "marketingEn": "assets/mkt/unsurkimia/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.visioncaption",
+      "slug": "visioncaption",
+      "name": "VisionCaption",
+      "version": "1.0.0",
+      "category": "Multimedia",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Multimedia",
+        "en": "Multimedia"
+      },
+      "pillar": "play",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "AI photo organizer, smart semantic tagger, bilingual alt-text generator & natural-language photo search",
+      "descId": "VisionCaption adalah pengelola galeri foto, pemberi tag semantik & pembuat takarir/alt-text berbasis AI Hibrida (GGUF lokal + Brankas OS/Cloud): analisis palet warna & komposisi foto, cari foto berbahasa alami ID/EN ('matahari terbenam', 'kebun', 'malam'), salin alt-text aksesibilitas, & ekspor indeks .CSV.",
+      "descEn": "VisionCaption is a hybrid AI photo organizer, semantic tagger, accessibility alt-text generator, and bilingual natural-language gallery search tool.",
+      "selftest": "11/11 OK",
+      "pkgFile": "visioncaption.bzpkg",
+      "pkgBytes": 145985,
+      "pkgSize": "143 KiB",
+      "sha256": "6ce6e272cfd526c88b90eb19534ad5004a51830573b455689ad24d456dbd6247",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Multimedia/VisionCaption/visioncaption.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Multimedia/VisionCaption/visioncaption.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Multimedia/VisionCaption",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Multimedia/VisionCaption/docs",
+      "installCmd": "bz install visioncaption",
+      "runCmd": "run visioncaption",
+      "icon": "assets/icons/visioncaption.webp",
+      "screenshots": [
+        "assets/shots/visioncaption/01-main-dark-id.webp",
+        "assets/shots/visioncaption/02-main-light-id.webp",
+        "assets/shots/visioncaption/03-main-dark-en.webp",
+        "assets/shots/visioncaption/04-main-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/visioncaption/banner-id.webp",
+      "marketingEn": "assets/mkt/visioncaption/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
