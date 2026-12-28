@@ -90,3 +90,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 | **[06-storefront-install-mkonsol.png](screenshot/06-storefront-install-mkonsol.png)** | Bagian panduan instalasi resmi 3 metode di Buitenzorg OS (*MKonsol*, *Berkas GUI*, dan *Repo HTTP Lokal*). |
 | **[07-storefront-mobile-responsive.png](screenshot/07-storefront-mobile-responsive.png)** | Tampilan responsif mobile `390×844` dengan *Floating Island Navbar*, menu drawer hamburger, dan kartu metrik 2×2 tanpa overflow. |
 | **[08-storefront-mkonsol-appbrowser.png](screenshot/08-storefront-mkonsol-appbrowser.png)** | Simulator terminal **MKonsol** interaktif (memverifikasi `BZPK v1` + `SHA-256` & `MILESTONE OK`) beserta fitur **Buitenzorg App Browser** untuk PC. |
+
+## Logistik
+
+- [GudangWMS](../src/Profession/Logistics/GudangWMS/README.md) · [Tangkapan layar](../src/Profession/Logistics/GudangWMS/docs/screenshot/) · [Promosi ID](../src/Profession/Logistics/GudangWMS/docs/marketing/id/) · [English](../src/Profession/Logistics/GudangWMS/docs/marketing/en/)

@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.gudangwms",
+  "name": "GudangWMS",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "GudangWMS.dll",
+  "category": "PROFESSION",
+  "profession": "Logistics",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Rack map, barcode stock counts and SQLite movement history",
+  "description": "Peta rak dan mutasi stok gudang / Warehouse inventory and reorder alerts.",
+  "permissions": ["camera"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

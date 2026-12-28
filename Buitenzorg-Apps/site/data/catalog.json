@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 63,
+    "osApps": 64,
     "desktopTools": 1,
-    "totalProducts": 64,
+    "totalProducts": 65,
     "categories": 15,
-    "screenshots": 259,
-    "totalPkgBytes": 30785906,
-    "totalPkgHuman": "29.36 MiB",
+    "screenshots": 263,
+    "totalPkgBytes": 30826676,
+    "totalPkgHuman": "29.40 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 24
+      "count": 25
     },
     {
       "key": "Security",
@@ -1407,6 +1407,55 @@
       ],
       "marketingId": "assets/mkt/groundwarsim/banner-id.webp",
       "marketingEn": "assets/mkt/groundwarsim/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.gudangwms",
+      "slug": "gudangwms",
+      "name": "GudangWMS",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Logistics",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Rack map, barcode stock counts and SQLite movement history",
+      "descId": "Peta rak dan mutasi stok gudang / Warehouse inventory and reorder alerts.",
+      "descEn": "Rack map, barcode stock counts and SQLite movement history",
+      "selftest": "QEMU OK",
+      "pkgFile": "gudangwms.bzpkg",
+      "pkgBytes": 40770,
+      "pkgSize": "40 KiB",
+      "sha256": "a3fe6a48a447ecccdf5a4a4c5960bbcfaf6cf06a57d1280ba53e4d1ae996b611",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Logistics/GudangWMS/gudangwms.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Logistics/GudangWMS/gudangwms.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Logistics/GudangWMS",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Logistics/GudangWMS/docs",
+      "installCmd": "bz install gudangwms",
+      "runCmd": "run gudangwms",
+      "icon": "assets/icons/gudangwms.webp",
+      "screenshots": [
+        "assets/shots/gudangwms/01-rak-id.webp",
+        "assets/shots/gudangwms/02-mutasi-id.webp",
+        "assets/shots/gudangwms/03-racks-en.webp",
+        "assets/shots/gudangwms/04-movements-en.webp"
+      ],
+      "marketingId": "assets/mkt/gudangwms/banner-id.webp",
+      "marketingEn": "assets/mkt/gudangwms/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

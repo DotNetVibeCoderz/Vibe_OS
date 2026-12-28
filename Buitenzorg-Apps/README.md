@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **63 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 15 kategori termasuk **24 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **64 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 15 kategori termasuk **25 aplikasi Profesi Khusus** Wave 5–7, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 63 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 64 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (63/119 live QEMU · 52.9%)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (64/119 live QEMU · 53.8%)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -71,6 +71,7 @@ Buitenzorg-Apps/
 │   ├── Profession/CivilEngineer/StructSim/# Simulator Struktur 2D FEM Pratt Truss, Balok WF, SFD/BMD & SNI (Original · ID/EN)
 │   ├── Profession/DronePilot/DroneMissionPlanner/ # Perencana Misi UAV, Geofence 520m, MAVLink .PLAN & HUD Skia (Original · ID/EN)
 │   ├── Profession/ElectricalEngineer/CircuitLab/  # Simulator Rangkaian RC/Dioda/Logika Digital, Osiloskop 2-Ch, Bode & SPICE .CIR (Original · ID/EN)
+│   ├── Profession/Logistics/GudangWMS/  # Peta rak, opname barcode dan mutasi SQLite (ID/EN)
 │   ├── Profession/FerryFieldOfficer/FerryLoadBalance/ # Simulator Parkir Geladak Feri Ro-Ro, Heel/Trim/GM & SQLite 3 (Original · ID/EN)
 │   ├── Profession/Healthcare/EcgVitalMonitor/     # Simulator Monitor ICU 3-Kanal, 4-Lead EKG, SpO2, EtCO2 & Aritmia ACLS (Original · ID/EN)
 │   ├── Profession/Healthcare/KlinikEMR/           # Rekam Medis Klinik SOAP, ICD-10 Luring, Guard Alergi Obat & SQLite 3 (Original · ID/EN)
@@ -135,6 +136,7 @@ Buitenzorg-Apps/
 │   ├── Profession/CivilEngineer/StructSim/structsim.bzpkg
 │   ├── Profession/DronePilot/DroneMissionPlanner/dronemissionplanner.bzpkg
 │   ├── Profession/ElectricalEngineer/CircuitLab/circuitlab.bzpkg
+│   ├── Profession/Logistics/GudangWMS/gudangwms.bzpkg
 │   ├── Profession/FerryFieldOfficer/FerryLoadBalance/ferryloadbalance.bzpkg
 │   ├── Profession/Healthcare/EcgVitalMonitor/ecgvitalmonitor.bzpkg
 │   ├── Profession/Healthcare/KlinikEMR/klinikemr.bzpkg
@@ -223,6 +225,7 @@ Buitenzorg-Apps/
 | 61 | **EcgVitalMonitor** *(Profesi: Kesehatan)* | `Profession/Healthcare` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `122 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: ECGVITALMONITOR OK` di QEMU) | **Simulator Monitor Pasien ICU & Pelatihan Aritmia** dwibahasa **ID/EN**: osiloskop 3-kanal (**EKG Lead II**, **SpO2 Pleth**, **EtCO2**), 4 ritme (*NSR*, *VTach CRITICAL*, *AFib*, *Brady*), strip **4-Lead**, *Kardioversi 100J* & `.CSV`. | [Source & README](src/Profession/Healthcare/EcgVitalMonitor/README.md) · [Docs](src/Profession/Healthcare/EcgVitalMonitor/docs/architecture.md) · [Package](packages/Profession/Healthcare/EcgVitalMonitor/README.md) · [Marketing ID](src/Profession/Healthcare/EcgVitalMonitor/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Healthcare/EcgVitalMonitor/docs/marketing/en/marketing-copy.md) |
 | 62 | **ApotekDesk** *(Profesi: Apoteker)* | `Profession/Pharmacist` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia` + SQLite 3) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `140 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: APOTEKDESK OK` di QEMU) | **Manajemen Obat Apotek FEFO & Dosis Pediatrik** dwibahasa **ID/EN**: urut batch **FEFO** (`<=60d`), kalkulator dosis `mg/kgBB` + **Spuit Sirup Oral Skia**, pemeriksa interaksi obat, `.CSV`, & **SQLite 3 (`APOTEK.DB`)**. | [Source & README](src/Profession/Pharmacist/ApotekDesk/README.md) · [Docs](src/Profession/Pharmacist/ApotekDesk/docs/architecture.md) · [Package](packages/Profession/Pharmacist/ApotekDesk/README.md) · [Marketing ID](src/Profession/Pharmacist/ApotekDesk/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Pharmacist/ApotekDesk/docs/marketing/en/marketing-copy.md) |
 | 63 | **CircuitLab** *(Profesi: Teknik Elektro)* | `Profession/ElectricalEngineer` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `132 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: CIRCUITLAB OK` di QEMU) | **Simulator Rangkaian Elektronik & Logika Digital** dwibahasa **ID/EN**: Filter RC AC, Penyearah Dioda 1N4007, Lab Logika Half-Adder/NAND, **Osiloskop 2-Kanal**, **Plot Bode logaritmik** Skia & ekspor **SPICE 3f5 `.CIR`**. | [Source & README](src/Profession/ElectricalEngineer/CircuitLab/README.md) · [Docs](src/Profession/ElectricalEngineer/CircuitLab/docs/architecture.md) · [Package](packages/Profession/ElectricalEngineer/CircuitLab/README.md) · [Marketing ID](src/Profession/ElectricalEngineer/CircuitLab/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/ElectricalEngineer/CircuitLab/docs/marketing/en/marketing-copy.md) |
+| 64 | **GudangWMS** (Logistik) | `Profession/Logistics` | `1.0.0` | C# .NET 10 + Buitenzorg.UI + SQLite | Original | 40 KiB (4 berkas) | 11/11 OK di QEMU | Peta 12 rak, opname barcode, peringatan stok dan riwayat mutasi ID/EN. | [Source](src/Profession/Logistics/GudangWMS/README.md) · [Paket lokal](packages/Profession/Logistics/GudangWMS/README.md) |
 
 ---
 
@@ -634,7 +637,7 @@ Buitenzorg-Apps/
 | **Uji CSS Grid & Flexbox (Gelap · ID)** | **Galeri SVG Vello CPU (Terang · ID)** |
 | ![PerambanServo CSS Grid](src/Internet/PerambanServo/docs/screenshot/02-css-grid.png) | ![PerambanServo SVG Light](src/Internet/PerambanServo/docs/screenshot/04-home-light.png) |
 
-### 40–63. Suite Aplikasi Profesi Khusus (Fase 2 · Wave 5–7 · 24 Aplikasi Live QEMU)
+### 40–64. Suite Aplikasi Profesi Khusus (Fase 2 · Wave 5–7 · 25 Aplikasi Live QEMU)
 
 Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession/<Profesi>/<Aplikasi>` — dilengkapi mesin simulasi fisika/teknik/klinis, Computer Vision, grafik Skia, standar pertukaran industri (`.DXF`, `.GEOJSON`, `SPICE .CIR`, `MAVLink .PLAN`, `OFP`, `AAR`), serta basis data **SQLite 3** murni C# (`PosKasir`, `ObdReader`, `PlateGate`, `FerryLoadBalance`, `GradeBook`, `RoadBridgeInspect`, `RabEstimator`, `PetaBidang`, `KlinikEMR`, `ApotekDesk`).
 
