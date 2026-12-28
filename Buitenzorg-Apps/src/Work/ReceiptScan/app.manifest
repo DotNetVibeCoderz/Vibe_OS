@@ -1,0 +1,33 @@
+{
+  "id": "org.buitenzorg.receiptscan",
+  "name": "ReceiptScan",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ReceiptScan.dll",
+  "category": "WORK",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Read receipts and prepare expense records in rupiah",
+  "description": "Baca nota dan siapkan rekap pengeluaran rupiah. Read receipts and prepare expense records in rupiah.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "camera",
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

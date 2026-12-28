@@ -1,0 +1,33 @@
+{
+  "id": "org.buitenzorg.scanbusinesscard",
+  "name": "ScanBusinessCard",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ScanBusinessCard.dll",
+  "category": "WORK",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Scan business cards into a SQLite contact list",
+  "description": "Pindai kartu nama ke daftar prospek SQLite. Scan business cards into a SQLite contact list.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "camera",
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 96,
+    "osApps": 98,
     "desktopTools": 1,
-    "totalProducts": 97,
-    "categories": 16,
-    "screenshots": 391,
-    "totalPkgBytes": 31774426,
-    "totalPkgHuman": "30.30 MiB",
+    "totalProducts": 99,
+    "categories": 17,
+    "screenshots": 399,
+    "totalPkgBytes": 31902710,
+    "totalPkgHuman": "30.42 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -139,6 +139,14 @@
         "en": "Desktop Widgets"
       },
       "count": 22
+    },
+    {
+      "key": "Work",
+      "label": {
+        "id": "Kerja & AI",
+        "en": "Work & AI"
+      },
+      "count": 2
     }
   ],
   "apps": [
@@ -3576,6 +3584,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.receiptscan",
+      "slug": "receiptscan",
+      "name": "ReceiptScan",
+      "version": "1.0.0",
+      "category": "Work",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Kerja & AI",
+        "en": "Work & AI"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Read receipts and prepare expense records in rupiah",
+      "descId": "Baca nota dan siapkan rekap pengeluaran rupiah. Read receipts and prepare expense records in rupiah.",
+      "descEn": "Read receipts and prepare expense records in rupiah",
+      "selftest": "18/18 OK",
+      "pkgFile": "receiptscan.bzpkg",
+      "pkgBytes": 60299,
+      "pkgSize": "59 KiB",
+      "sha256": "018c81f77af5bce99c094c5b2a72ae9be0e24b7ad55e0bc930d2668bdba27570",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/ReceiptScan/receiptscan.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/ReceiptScan/receiptscan.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/ReceiptScan",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/ReceiptScan/docs",
+      "installCmd": "bz install receiptscan",
+      "runCmd": "run receiptscan",
+      "icon": "assets/icons/receiptscan.webp",
+      "screenshots": [
+        "assets/shots/receiptscan/01-main-id.webp",
+        "assets/shots/receiptscan/02-action-id.webp",
+        "assets/shots/receiptscan/03-main-en.webp",
+        "assets/shots/receiptscan/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/receiptscan/banner-id.webp",
+      "marketingEn": "assets/mkt/receiptscan/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.roadbridgeinspect",
       "slug": "roadbridgeinspect",
       "name": "RoadBridgeInspect",
@@ -3620,6 +3677,55 @@
       ],
       "marketingId": "assets/mkt/roadbridgeinspect/banner-id.webp",
       "marketingEn": "assets/mkt/roadbridgeinspect/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.scanbusinesscard",
+      "slug": "scanbusinesscard",
+      "name": "ScanBusinessCard",
+      "version": "1.0.0",
+      "category": "Work",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Kerja & AI",
+        "en": "Work & AI"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Scan business cards into a SQLite contact list",
+      "descId": "Pindai kartu nama ke daftar prospek SQLite. Scan business cards into a SQLite contact list.",
+      "descEn": "Scan business cards into a SQLite contact list",
+      "selftest": "15/15 OK",
+      "pkgFile": "scanbusinesscard.bzpkg",
+      "pkgBytes": 67985,
+      "pkgSize": "66 KiB",
+      "sha256": "ac9004a601a8729e4a0153bf42b3b93064f48f789d42dea8cdcc4b7c67305af1",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/ScanBusinessCard/scanbusinesscard.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/ScanBusinessCard/scanbusinesscard.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/ScanBusinessCard",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/ScanBusinessCard/docs",
+      "installCmd": "bz install scanbusinesscard",
+      "runCmd": "run scanbusinesscard",
+      "icon": "assets/icons/scanbusinesscard.webp",
+      "screenshots": [
+        "assets/shots/scanbusinesscard/01-main-id.webp",
+        "assets/shots/scanbusinesscard/02-action-id.webp",
+        "assets/shots/scanbusinesscard/03-main-en.webp",
+        "assets/shots/scanbusinesscard/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/scanbusinesscard/banner-id.webp",
+      "marketingEn": "assets/mkt/scanbusinesscard/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
