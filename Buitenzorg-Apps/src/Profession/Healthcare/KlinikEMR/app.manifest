@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.klinikemr",
+  "name": "KlinikEMR",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KlinikEMR.dll",
+  "category": "PROFESSION",
+  "profession": "Healthcare",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Clinic Electronic Medical Record (EMR) with SOAP notes, offline ICD-10 lookup, allergy checker, vitals trend Skia chart, Rx .TXT & SQLite 3 DB",
+  "description": "KlinikEMR adalah sistem Rekam Medis Elektronik (EMR) klinik untuk profesi Kesehatan di Buitenzorg OS: registrasi pasien, catatan klinis SOAP, pencarian kode diagnosis ICD-10 luring, grafik tren tekanan darah & suhu Skia, detektor peringatan alergi obat otomatis, cetak resep digital .TXT, serta database SQLite 3 asli (KLINIKEMR.DB). KlinikEMR is a clinical Electronic Medical Record app featuring SOAP charting, offline ICD-10 code lookup, automatic drug allergy warnings, Skia vitals trend plotting, digital prescription export, and pure-C# SQLite 3 persistence.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

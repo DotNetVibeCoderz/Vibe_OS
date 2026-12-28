@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.circuitlab",
+  "name": "CircuitLab",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "CircuitLab.dll",
+  "category": "PROFESSION",
+  "profession": "ElectricalEngineer",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Electronic circuit & digital logic simulator with 2-channel virtual oscilloscope, RC Bode plot, diode rectifier, half-adder & SPICE .CIR export",
+  "description": "CircuitLab adalah simulator rangkaian elektronik analog & logika digital untuk profesi Teknik Elektro di Buitenzorg OS: 3 rangkaian live (Filter RC Low-Pass AC, Penyearah Dioda + Kapasitor, & Lab Gerbang Logika Digital Half-Adder/NAND), osiloskop virtual 2-kanal Skia, grafik respon frekuensi Bode (dB & fase), kalkulasi impedansi/cut-off, serta ekspor netlist SPICE .CIR & CSV. CircuitLab is an analog circuit and digital logic simulator featuring a 2-channel Skia oscilloscope, logarithmic Bode magnitude/phase plot, interactive logic gates, and SPICE .CIR / CSV export.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

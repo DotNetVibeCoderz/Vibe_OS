@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.apotekdesk",
+  "name": "ApotekDesk",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "ApotekDesk.dll",
+  "category": "PROFESSION",
+  "profession": "Pharmacist",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Clinical pharmacy FEFO batch inventory, pediatric mg/kg dosage calculator, drug interaction checker, CSV report & SQLite 3 DB",
+  "description": "ApotekDesk adalah aplikasi manajemen obat apotek untuk profesi Apoteker di Buitenzorg OS: inventaris batch otomatis FEFO (First-Expired-First-Out) dengan peringatan kadaluarsa, kalkulator dosis pediatrik mg/kgBB & pengukur spuit sirup mL Skia, pemeriksa interaksi obat klinis, ekspor laporan CSV, serta database SQLite 3 asli (APOTEK.DB). ApotekDesk is a pharmacist desk suite featuring FEFO batch expiry tracking, pediatric weight-based dosage calculator with Skia oral syringe visualization, drug-drug interaction checker, CSV export, and pure-C# SQLite 3 persistence.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

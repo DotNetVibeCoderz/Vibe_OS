@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.ecgvitalmonitor",
+  "name": "EcgVitalMonitor",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "EcgVitalMonitor.dll",
+  "category": "PROFESSION",
+  "profession": "Healthcare",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "ICU ECG & vital signs simulator with Lead II/multi-lead P-QRS-T waveforms, SpO2 pleth, EtCO2, NIBP, arrhythmia drills & CSV export",
+  "description": "EcgVitalMonitor adalah simulator monitor pasien ICU & pelatihan deteksi aritmia untuk profesi Kesehatan di Buitenzorg OS: gelombang EKG Lead II/multi-lead (Sinus Normal, VTach, AFib, Bradikardia), pletismograf SpO2, kapnografi EtCO2, NIBP/MAP, panel alarm klinis, interval PR/QRS/QTc, serta ekspor log CSV. EcgVitalMonitor is a clinical ICU patient monitor & arrhythmia training simulator featuring multi-channel Skia ECG, SpO2 plethysmograph, EtCO2 capnography, NIBP/MAP, alarm protocols, and CSV telemetry export.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
