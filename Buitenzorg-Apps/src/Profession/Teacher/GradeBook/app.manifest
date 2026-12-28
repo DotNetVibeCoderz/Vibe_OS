@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.gradebook",
+  "name": "GradeBook",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "GradeBook.dll",
+  "category": "PROFESSION",
+  "profession": "Teacher",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Classroom gradebook, daily attendance, weighted KKM mastery analytics, Skia charts, CSV report cards & native SQLite 3 database",
+  "description": "GradeBook adalah buku nilai kelas, presensi harian & analisis ketuntasan KKM untuk profesi Guru di Buitenzorg OS: pembobotan otomatis Tugas 25%/UTS 35%/UAS 40%, ambang KKM interaktif, absensi Hadir/Izin/Sakit/Alfa, grafik histogram distribusi nilai & donat ketuntasan Skia, ekspor rapor CSV, serta basis data SQLite 3 asli (GRADEBOOK.DB). GradeBook is a teacher gradebook, attendance & mastery analytics app featuring weighted grading, KKM pass/remedial tracking, Skia distribution & mastery charts, CSV report export, and pure-C# SQLite 3 persistence.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

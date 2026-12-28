@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.interactivewhiteboard",
+  "name": "InteractiveWhiteboard",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "InteractiveWhiteboard.dll",
+  "category": "PROFESSION",
+  "profession": "Teacher",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Classroom interactive digital whiteboard with anti-aliased pen, highlighter, virtual ruler & protractor, STEM grids & PNG/SVG export",
+  "description": "InteractiveWhiteboard adalah papan tulis digital kelas interaktif untuk profesi Guru di Buitenzorg OS: pena anti-aliased, stabilo, garis & lingkaran, latar koordinat Kartesius/garis/titik, penggaris & busur derajat 180 derajat virtual, 3 slide templat pelajaran STEM, timer kelas, serta ekspor papan ke PNG & SVG. InteractiveWhiteboard is a digital classroom whiteboard for Teachers on Buitenzorg OS featuring anti-aliased freehand ink, highlighter, shapes, Cartesian & ruled backgrounds, virtual protractor & ruler overlays, 3 STEM lesson slides, focus timer, and PNG/SVG export.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

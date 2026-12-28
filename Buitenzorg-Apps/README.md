@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **53 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 15 kategori termasuk **14 aplikasi Profesi Khusus** Wave 5–6, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **56 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 15 kategori termasuk **17 aplikasi Profesi Khusus** Wave 5–6, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 53 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 56 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 113 produk (Fase 1 Harian + Fase 2 Profesi, Widget & AI)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (53/113 live QEMU)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (56/113 live QEMU)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -65,6 +65,7 @@ Buitenzorg-Apps/
 │   ├── Profession/Aviation/AtcRadarSim/   # Simulator Layar Radar ATC TMA 36 NM, STCA, ILS 3° & Flight Strips (Original · ID/EN)
 │   ├── Profession/Aviation/FlightPlanner/ # Perencana Rute Udara Nusantara, Amplop CG % MAC, Fuel ICAO & METAR (Original · ID/EN)
 │   ├── Profession/Cashier/PosKasir/       # Point of Sale (POS) Kasir, Barcode, Struk 58mm & SQLite 3 (Original · ID/EN)
+│   ├── Profession/CivilEngineer/StructSim/# Simulator Struktur 2D FEM Pratt Truss, Balok WF, SFD/BMD & SNI (Original · ID/EN)
 │   ├── Profession/DronePilot/DroneMissionPlanner/ # Perencana Misi UAV, Geofence 520m, MAVLink .PLAN & HUD Skia (Original · ID/EN)
 │   ├── Profession/FerryFieldOfficer/FerryLoadBalance/ # Simulator Parkir Geladak Feri Ro-Ro, Heel/Trim/GM & SQLite 3 (Original · ID/EN)
 │   ├── Profession/Mechanic/ObdReader/     # Penganalisis OBD-II ELM327, Osiloskop Skia, DTC & SQLite 3 (Original · ID/EN)
@@ -72,6 +73,8 @@ Buitenzorg-Apps/
 │   ├── Profession/Navy/BridgeNavSim/      # Simulator Anjungan Kapal, ECDIS Batimetri, Radar ARPA COLREG & Pasang (Original · ID/EN)
 │   ├── Profession/Navy/SonarSimulator/    # Simulator Sonar PPI 360°, LOFAR Waterfall, Termoklin & TMA (Original · ID/EN)
 │   ├── Profession/ParkingGateAttendant/PlateGate/ # Detektor & OCR Pelat Nomor Webcam, Tarif & SQLite 3 (Original · ID/EN)
+│   ├── Profession/Teacher/GradeBook/      # Buku Nilai Kelas, Presensi, Grafik KKM Skia & SQLite 3 (Original · ID/EN)
+│   ├── Profession/Teacher/InteractiveWhiteboard/ # Papan Tulis Interaktif, Busur 180° Virtual, Slide STEM & PNG/SVG (Original · ID/EN)
 │   ├── Profession/TrafficPolice/TrafficLightSim/  # Simulator Lampu Lalu Lintas Polantas, Adaptif AI, Ambulans & LOS (Original · ID/EN)
 │   ├── Security/KunciBrankas/             # Brankas Sandi PBKDF2/HMAC & 2FA TOTP RFC 6238 (Original · ID/EN)
 │   ├── Utilities/KlipLayar/               # Studio Anotasi Vektor Skia, Sensor Privasi & PNG (Original · ID/EN)
@@ -119,6 +122,7 @@ Buitenzorg-Apps/
 │   ├── Profession/Aviation/AtcRadarSim/atcradarsim.bzpkg
 │   ├── Profession/Aviation/FlightPlanner/flightplanner.bzpkg
 │   ├── Profession/Cashier/PosKasir/poskasir.bzpkg
+│   ├── Profession/CivilEngineer/StructSim/structsim.bzpkg
 │   ├── Profession/DronePilot/DroneMissionPlanner/dronemissionplanner.bzpkg
 │   ├── Profession/FerryFieldOfficer/FerryLoadBalance/ferryloadbalance.bzpkg
 │   ├── Profession/Mechanic/ObdReader/obdreader.bzpkg
@@ -126,6 +130,8 @@ Buitenzorg-Apps/
 │   ├── Profession/Navy/BridgeNavSim/bridgenavsim.bzpkg
 │   ├── Profession/Navy/SonarSimulator/sonarsimulator.bzpkg
 │   ├── Profession/ParkingGateAttendant/PlateGate/plategate.bzpkg
+│   ├── Profession/Teacher/GradeBook/gradebook.bzpkg
+│   ├── Profession/Teacher/InteractiveWhiteboard/interactivewhiteboard.bzpkg
 │   ├── Profession/TrafficPolice/TrafficLightSim/trafficlightsim.bzpkg
 │   ├── Security/KunciBrankas/kuncibrankas.bzpkg
 │   ├── Utilities/KlipLayar/kliplayar.bzpkg
@@ -193,6 +199,9 @@ Buitenzorg-Apps/
 | 51 | **SunPathStudio** *(Profesi: Arsitek)* | `Profession/Architect` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `111 KiB` (4 berkas) | ✅ **7/7 OK** (`MILESTONE: SUNPATHSTUDIO OK` di QEMU) | **Analisa Lintasan Matahari & Pencahayaan Tropis** dwibahasa **ID/EN**: diagram polar stereografik 5 kota, **proyeksi bayangan bangunan 2.5D** real-time, efisiensi tritisan/overhang, kurva radiasi GHI, beban panas fasad U/T/S/B & `.CSV`. | [Source & README](src/Profession/Architect/SunPathStudio/README.md) · [Docs](src/Profession/Architect/SunPathStudio/docs/architecture.md) · [Package](packages/Profession/Architect/SunPathStudio/README.md) · [Marketing ID](src/Profession/Architect/SunPathStudio/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Architect/SunPathStudio/docs/marketing/en/marketing-copy.md) |
 | 52 | **TrafficLightSim** *(Profesi: Polantas)* | `Profession/TrafficPolice` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `138 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: TRAFFICLIGHTSIM OK` di QEMU) | **Simulator Lampu Lalu Lintas & Simpang 4 Lengan** dwibahasa **ID/EN**: kendali **Adaptif Sensor AI** vs siklus tetap, **Prioritas Ambulans Darurat**, tunda Webster & **HCM LOS A–F**, diagram koridor **Green Wave** & laporan `.CSV`. | [Source & README](src/Profession/TrafficPolice/TrafficLightSim/README.md) · [Docs](src/Profession/TrafficPolice/TrafficLightSim/docs/architecture.md) · [Package](packages/Profession/TrafficPolice/TrafficLightSim/README.md) · [Marketing ID](src/Profession/TrafficPolice/TrafficLightSim/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/TrafficPolice/TrafficLightSim/docs/marketing/en/marketing-copy.md) |
 | 53 | **FerryLoadBalance** *(Profesi: Petugas Feri)* | `Profession/FerryFieldOfficer` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia` + SQLite 3) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `134 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: FERRYLOADBALANCE OK` di QEMU) | **Simulator Parkir Geladak Feri Ro-Ro & Stabilitas Kapal** dwibahasa **ID/EN**: geladak 4×10 bay (*Motor/MPV/Bus/Tronton*), kalkulasi live **Heel/List (°)**, **Trim (m)**, **CoG** & **GM**, klinometer Skia, **Auto-Balance**, Stowage `.TXT` & **SQLite 3 (`FERRYLOAD.DB`)**. | [Source & README](src/Profession/FerryFieldOfficer/FerryLoadBalance/README.md) · [Docs](src/Profession/FerryFieldOfficer/FerryLoadBalance/docs/architecture.md) · [Package](packages/Profession/FerryFieldOfficer/FerryLoadBalance/README.md) · [Marketing ID](src/Profession/FerryFieldOfficer/FerryLoadBalance/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/FerryFieldOfficer/FerryLoadBalance/docs/marketing/en/marketing-copy.md) |
+| 54 | **InteractiveWhiteboard** *(Profesi: Guru)* | `Profession/Teacher` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `129 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: INTERACTIVEWHITEBOARD OK` di QEMU) | **Papan Tulis Digital Kelas Interaktif** dwibahasa **ID/EN**: 5 alat pena/stabilo/bentuk Skia, **Busur Derajat 180° & Penggaris Metrik virtual**, 4 latar kelas, 3 slide STEM, timer kelas & ekspor **`.PNG` + `.SVG`**. | [Source & README](src/Profession/Teacher/InteractiveWhiteboard/README.md) · [Docs](src/Profession/Teacher/InteractiveWhiteboard/docs/architecture.md) · [Package](packages/Profession/Teacher/InteractiveWhiteboard/README.md) · [Marketing ID](src/Profession/Teacher/InteractiveWhiteboard/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Teacher/InteractiveWhiteboard/docs/marketing/en/marketing-copy.md) |
+| 55 | **GradeBook** *(Profesi: Guru)* | `Profession/Teacher` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia` + SQLite 3) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `125 KiB` (4 berkas) | ✅ **7/7 OK** (`MILESTONE: GRADEBOOK OK` di QEMU) | **Buku Nilai Kelas, Presensi & Analitik KKM** dwibahasa **ID/EN**: bobot *Tugas 25%/UTS 35%/UAS 40%*, ambang KKM interaktif, absensi 1-klik, histogram & donat ketuntasan Skia, rapor `.CSV` & **SQLite 3 (`GRADEBOOK.DB`)**. | [Source & README](src/Profession/Teacher/GradeBook/README.md) · [Docs](src/Profession/Teacher/GradeBook/docs/architecture.md) · [Package](packages/Profession/Teacher/GradeBook/README.md) · [Marketing ID](src/Profession/Teacher/GradeBook/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Teacher/GradeBook/docs/marketing/en/marketing-copy.md) |
+| 56 | **StructSim** *(Profesi: Teknik Sipil)* | `Profession/CivilEngineer` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `121 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: STRUCTSIM OK` di QEMU) | **Simulator Struktur Bangunan 2D FEM** dwibahasa **ID/EN**: rangka jembatan **Pratt 12m**, balok WF 8m & kantilever, kombinasi **SNI 1727**, gaya aksial tarik/tekan, diagram **SFD & BMD Skia**, lendutan `L/360` & `.CSV`. | [Source & README](src/Profession/CivilEngineer/StructSim/README.md) · [Docs](src/Profession/CivilEngineer/StructSim/docs/architecture.md) · [Package](packages/Profession/CivilEngineer/StructSim/README.md) · [Marketing ID](src/Profession/CivilEngineer/StructSim/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/CivilEngineer/StructSim/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -604,9 +613,9 @@ Buitenzorg-Apps/
 | **Uji CSS Grid & Flexbox (Gelap · ID)** | **Galeri SVG Vello CPU (Terang · ID)** |
 | ![PerambanServo CSS Grid](src/Internet/PerambanServo/docs/screenshot/02-css-grid.png) | ![PerambanServo SVG Light](src/Internet/PerambanServo/docs/screenshot/04-home-light.png) |
 
-### 40–53. Suite Aplikasi Profesi Khusus (Fase 2 · Wave 5 & Wave 6 · 14 Aplikasi Live QEMU)
+### 40–56. Suite Aplikasi Profesi Khusus (Fase 2 · Wave 5 & Wave 6 · 17 Aplikasi Live QEMU)
 
-Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession/<Profesi>/<Aplikasi>` — dilengkapi mesin simulasi fisika/teknik, grafik Skia, standar pertukaran industri (`.DXF`, `MAVLink .PLAN`, `OFP`, `AAR`), serta basis data **SQLite 3** murni C# (`PosKasir`, `ObdReader`, `PlateGate`, `FerryLoadBalance`).
+Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession/<Profesi>/<Aplikasi>` — dilengkapi mesin simulasi fisika/teknik, grafik Skia, standar pertukaran industri (`.DXF`, `MAVLink .PLAN`, `OFP`, `AAR`), serta basis data **SQLite 3** murni C# (`PosKasir`, `ObdReader`, `PlateGate`, `FerryLoadBalance`, `GradeBook`).
 
 | PosKasir (Kasir POS + SQLite 3) | ObdReader (Mekanik OBD-II + SQLite 3) |
 |---|---|
@@ -623,6 +632,10 @@ Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession
 | ![BuitenzorgCAD Dark](src/Profession/Architect/BuitenzorgCAD/docs/screenshot/01-floorplan-dark.png) | ![SunPathStudio Dark](src/Profession/Architect/SunPathStudio/docs/screenshot/01-sunpath-dark.png) |
 | **TrafficLightSim (Polantas Sinyal Adaptif)** | **FerryLoadBalance (Feri Ro-Ro + GM + SQLite 3)** |
 | ![TrafficLightSim Dark](src/Profession/TrafficPolice/TrafficLightSim/docs/screenshot/01-intersection-dark.png) | ![FerryLoadBalance Dark](src/Profession/FerryFieldOfficer/FerryLoadBalance/docs/screenshot/01-roro-deck-dark.png) |
+| **InteractiveWhiteboard (Guru Papan Tulis STEM)** | **GradeBook (Guru Buku Nilai & KKM + SQLite 3)** |
+| ![InteractiveWhiteboard Dark](src/Profession/Teacher/InteractiveWhiteboard/docs/screenshot/01-trig-board-dark.png) | ![GradeBook Dark](src/Profession/Teacher/GradeBook/docs/screenshot/02-analytics-dark.png) |
+| **StructSim (Teknik Sipil Pratt Truss FEM)** | **StructSim (Diagram SFD & BMD SNI 1727)** |
+| ![StructSim Truss Dark](src/Profession/CivilEngineer/StructSim/docs/screenshot/01-truss-dark.png) | ![StructSim SFD BMD Dark](src/Profession/CivilEngineer/StructSim/docs/screenshot/02-sfd-bmd-dark.png) |
 
 ---
 

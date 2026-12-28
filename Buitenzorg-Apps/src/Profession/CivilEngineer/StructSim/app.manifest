@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.structsim",
+  "name": "StructSim",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "StructSim.dll",
+  "category": "PROFESSION",
+  "profession": "CivilEngineer",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Civil engineering 2D structural FEM simulator with Pratt truss axial forces, Shear (SFD), Bending Moment (BMD), deflection & SNI safety factor",
+  "description": "StructSim adalah simulator struktur bangunan 2D (Rangka Batang Truss & Balok Portal) untuk profesi Teknik Sipil di Buitenzorg OS: kombinasi beban SNI 1727 (1.2 DL + 1.6 LL + P), peta gaya aksial tarik/tekan rangka jembatan Pratt, diagram Gaya Geser (SFD), Momen Lentur (BMD), lendutan elastis L/360, faktor keamanan baja WF & ekspor laporan CSV. StructSim is a civil engineering 2D truss & beam structural FEM simulator featuring SNI 1727 load combinations, Pratt truss tension/compression axial map, SFD & BMD diagrams, elastic deflection L/360 checks, steel safety factors, and CSV reporting.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

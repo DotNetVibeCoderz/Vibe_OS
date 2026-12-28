@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 53,
+    "osApps": 56,
     "desktopTools": 1,
-    "totalProducts": 54,
+    "totalProducts": 57,
     "categories": 15,
-    "screenshots": 219,
-    "totalPkgBytes": 29389647,
-    "totalPkgHuman": "28.03 MiB",
+    "screenshots": 231,
+    "totalPkgBytes": 29773241,
+    "totalPkgHuman": "28.39 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 14
+      "count": 17
     },
     {
       "key": "Security",
@@ -1118,6 +1118,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.gradebook",
+      "slug": "gradebook",
+      "name": "GradeBook",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Teacher",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Classroom gradebook, daily attendance, weighted KKM mastery analytics, Skia charts, CSV report cards & native SQLite 3 database",
+      "descId": "GradeBook adalah buku nilai kelas, presensi harian & analisis ketuntasan KKM untuk profesi Guru di Buitenzorg OS: pembobotan otomatis Tugas 25%/UTS 35%/UAS 40%, ambang KKM interaktif, absensi Hadir/Izin/Sakit/Alfa, grafik histogram distribusi nilai & donat ketuntasan Skia, ekspor rapor CSV, serta basis data SQLite 3 asli (GRADEBOOK.DB).",
+      "descEn": "GradeBook is a teacher gradebook, attendance & mastery analytics app featuring weighted grading, KKM pass/remedial tracking, Skia distribution & mastery charts, CSV report export, and pure-C# SQLite 3 persistence.",
+      "selftest": "7/7 OK",
+      "pkgFile": "gradebook.bzpkg",
+      "pkgBytes": 127718,
+      "pkgSize": "125 KiB",
+      "sha256": "1a366bf165a74b527701ab70e4962309e6641a9ddac7e8eb3700734204cd9746",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Teacher/GradeBook/gradebook.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Teacher/GradeBook/gradebook.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Teacher/GradeBook",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Teacher/GradeBook/docs",
+      "installCmd": "bz install gradebook",
+      "runCmd": "run gradebook",
+      "icon": "assets/icons/gradebook.webp",
+      "screenshots": [
+        "assets/shots/gradebook/01-roster-dark.webp",
+        "assets/shots/gradebook/02-analytics-dark.webp",
+        "assets/shots/gradebook/03-roster-en.webp",
+        "assets/shots/gradebook/04-roster-light.webp"
+      ],
+      "marketingId": "assets/mkt/gradebook/banner-id.webp",
+      "marketingEn": "assets/mkt/gradebook/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.grafikamath",
       "slug": "grafikamath",
       "name": "GrafikaMath",
@@ -1309,6 +1358,55 @@
       ],
       "marketingId": "assets/mkt/ingatkartu/banner-id.webp",
       "marketingEn": "assets/mkt/ingatkartu/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.interactivewhiteboard",
+      "slug": "interactivewhiteboard",
+      "name": "InteractiveWhiteboard",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Teacher",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Classroom interactive digital whiteboard with anti-aliased pen, highlighter, virtual ruler & protractor, STEM grids & PNG/SVG export",
+      "descId": "InteractiveWhiteboard adalah papan tulis digital kelas interaktif untuk profesi Guru di Buitenzorg OS: pena anti-aliased, stabilo, garis & lingkaran, latar koordinat Kartesius/garis/titik, penggaris & busur derajat 180 derajat virtual, 3 slide templat pelajaran STEM, timer kelas, serta ekspor papan ke PNG & SVG.",
+      "descEn": "InteractiveWhiteboard is a digital classroom whiteboard for Teachers on Buitenzorg OS featuring anti-aliased freehand ink, highlighter, shapes, Cartesian & ruled backgrounds, virtual protractor & ruler overlays, 3 STEM lesson slides, focus timer, and PNG/SVG export.",
+      "selftest": "8/8 OK",
+      "pkgFile": "interactivewhiteboard.bzpkg",
+      "pkgBytes": 132410,
+      "pkgSize": "129 KiB",
+      "sha256": "01a2d0a6193370502b05f894e38c3619fdbc10cc904a311a1c759bda315db556",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Teacher/InteractiveWhiteboard/interactivewhiteboard.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Teacher/InteractiveWhiteboard/interactivewhiteboard.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Teacher/InteractiveWhiteboard",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Teacher/InteractiveWhiteboard/docs",
+      "installCmd": "bz install interactivewhiteboard",
+      "runCmd": "run interactivewhiteboard",
+      "icon": "assets/icons/interactivewhiteboard.webp",
+      "screenshots": [
+        "assets/shots/interactivewhiteboard/01-trig-board-dark.webp",
+        "assets/shots/interactivewhiteboard/02-physics-board-dark.webp",
+        "assets/shots/interactivewhiteboard/03-geometry-en.webp",
+        "assets/shots/interactivewhiteboard/04-trig-board-light.webp"
+      ],
+      "marketingId": "assets/mkt/interactivewhiteboard/banner-id.webp",
+      "marketingEn": "assets/mkt/interactivewhiteboard/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -2387,6 +2485,55 @@
       ],
       "marketingId": "assets/mkt/sonarsimulator/banner-id.webp",
       "marketingEn": "assets/mkt/sonarsimulator/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.structsim",
+      "slug": "structsim",
+      "name": "StructSim",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "CivilEngineer",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Civil engineering 2D structural FEM simulator with Pratt truss axial forces, Shear (SFD), Bending Moment (BMD), deflection & SNI safety factor",
+      "descId": "StructSim adalah simulator struktur bangunan 2D (Rangka Batang Truss & Balok Portal) untuk profesi Teknik Sipil di Buitenzorg OS: kombinasi beban SNI 1727 (1.2 DL + 1.6 LL + P), peta gaya aksial tarik/tekan rangka jembatan Pratt, diagram Gaya Geser (SFD), Momen Lentur (BMD), lendutan elastis L/360, faktor keamanan baja WF & ekspor laporan CSV.",
+      "descEn": "StructSim is a civil engineering 2D truss & beam structural FEM simulator featuring SNI 1727 load combinations, Pratt truss tension/compression axial map, SFD & BMD diagrams, elastic deflection L/360 checks, steel safety factors, and CSV reporting.",
+      "selftest": "8/8 OK",
+      "pkgFile": "structsim.bzpkg",
+      "pkgBytes": 123466,
+      "pkgSize": "121 KiB",
+      "sha256": "948a45192a6c83b647d8ebfe40b9b19913ed7130d52eba33e67f93e827dcc206",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/CivilEngineer/StructSim/structsim.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/CivilEngineer/StructSim/structsim.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/CivilEngineer/StructSim",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/CivilEngineer/StructSim/docs",
+      "installCmd": "bz install structsim",
+      "runCmd": "run structsim",
+      "icon": "assets/icons/structsim.webp",
+      "screenshots": [
+        "assets/shots/structsim/01-truss-dark.webp",
+        "assets/shots/structsim/02-sfd-bmd-dark.webp",
+        "assets/shots/structsim/03-beam-en.webp",
+        "assets/shots/structsim/04-truss-light.webp"
+      ],
+      "marketingId": "assets/mkt/structsim/banner-id.webp",
+      "marketingEn": "assets/mkt/structsim/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

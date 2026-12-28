@@ -19,12 +19,12 @@
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 aplikasi terverifikasi QEMU!) |
 | **Subtotal Fase 1 (Aplikasi Harian · Wave 0–4)** | **39** | **39** | **0** | **100%** | 🏆 **FASE 1 SELESAI 100% (39/39 LIVE QEMU!)** |
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
-| **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 4 | 0 | **40%** | 🔄 Berjalan (Batch A: `BuitenzorgCAD`, `SunPathStudio`, `TrafficLightSim`, `FerryLoadBalance` ✅) |
+| **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 7 | 0 | **70%** | 🔄 Berjalan (Batch A + B: `BuitenzorgCAD`, `SunPathStudio`, `TrafficLightSim`, `FerryLoadBalance`, `InteractiveWhiteboard`, `GradeBook`, `StructSim` ✅) |
 | **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–10)* | **113** | **53** | **0** | **46.9%** | 🚀 **53/113 Terverifikasi Live QEMU (Wave 6: 40%!)** |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–10)* | **113** | **56** | **0** | **49.6%** | 🚀 **56/113 Terverifikasi Live QEMU (Hampir 50% Ekosistem!)** |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -34,7 +34,7 @@
 | **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
-| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 14 *(Wave 5 10/10 + Wave 6 4/10 ✅)* | 18 | 32 | 🔄 Wave 6 sedang berjalan (4/10 · 40%) |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 17 *(Wave 5 10/10 + Wave 6 7/10 ✅)* | 15 | 32 | 🔄 Wave 6 mencapai 70% — tersisa 3 aplikasi Sipil & BPN! |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 0 | 22 | 22 | ⏳ Wave 8 (Work 6, Education 5, Home 6, Entertainment 5) |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
@@ -161,7 +161,7 @@
 
 ---
 
-## 🔄 Wave 6 — Aplikasi Profesi Khusus Batch 2 (10 Aplikasi · Arsitektur, Polantas, Feri, Guru, Sipil & BPN · 40% Selesai)
+## 🔄 Wave 6 — Aplikasi Profesi Khusus Batch 2 (10 Aplikasi · Arsitektur, Polantas, Feri, Guru, Sipil & BPN · 70% Selesai)
 
 | ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -169,10 +169,10 @@
 | `PR-12` | Architect | **SunPathStudio** | [`Profession/Architect/SunPathStudio`](src/Profession/Architect/SunPathStudio/README.md) | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-13` | TrafficPolice | **TrafficLightSim** | [`Profession/TrafficPolice/TrafficLightSim`](src/Profession/TrafficPolice/TrafficLightSim/README.md) | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-14` | FerryFieldOfficer | **FerryLoadBalance** | [`Profession/FerryFieldOfficer/FerryLoadBalance`](src/Profession/FerryFieldOfficer/FerryLoadBalance/README.md) | C# JIT + Skia + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `PR-15` | Teacher | **InteractiveWhiteboard** | `Profession/Teacher/InteractiveWhiteboard` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
-| `PR-16` | Teacher | **GradeBook** | `Profession/Teacher/GradeBook` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `PR-17` | CivilEngineer | **StructSim** | `Profession/CivilEngineer/StructSim` | C# JIT + Skia FEM (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `PR-18` | CivilEngineer | **RoadBridgeInspect** | `Profession/CivilEngineer/RoadBridgeInspect` | C# JIT + Skia + CV/AI + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-15` | Teacher | **InteractiveWhiteboard** | [`Profession/Teacher/InteractiveWhiteboard`](src/Profession/Teacher/InteractiveWhiteboard/README.md) | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-16` | Teacher | **GradeBook** | [`Profession/Teacher/GradeBook`](src/Profession/Teacher/GradeBook/README.md) | C# JIT + Skia + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-17` | CivilEngineer | **StructSim** | [`Profession/CivilEngineer/StructSim`](src/Profession/CivilEngineer/StructSim/README.md) | C# JIT + Skia FEM (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-18` | CivilEngineer | **RoadBridgeInspect** | `Profession/CivilEngineer/RoadBridgeInspect` | C# JIT + Skia + CV/AI + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
 | `PR-19` | CivilEngineer | **RabEstimator** | `Profession/CivilEngineer/RabEstimator` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-20` | BPN | **PetaBidang** | `Profession/BPN/PetaBidang` | C# JIT + Skia + GeoJSON + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 
@@ -262,6 +262,12 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-28 (Siklus 16 · Wave 6 Batch B — 3 Aplikasi Guru & Teknik Sipil · 56/113 Produk!)**:
+  - Menyelesaikan 100% DoD (kode, 6 aset GPT Image Flare, uji PC & live QEMU, 12 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 18 visual & copy marketing dwibahasa `id/` & `en/`) untuk **3 aplikasi Profesi Original dwibahasa ID/EN**:
+  1. **`PR-15` `Profession/Teacher/InteractiveWhiteboard` v1.0.0** — Papan tulis digital kelas interaktif: pena anti-aliased, stabilo, garis/panah/lingkaran, latar Kartesius/garis/titik, **Busur Derajat 180° & Penggaris Metrik virtual**, 3 slide pelajaran STEM, timer fokus kelas, & ekspor `.PNG`/`.SVG`; **8/8 checks lulus di PC & QEMU** (`MILESTONE: INTERACTIVEWHITEBOARD OK`, `interactivewhiteboard.bzpkg` 132.410 B).
+  2. **`PR-16` `Profession/Teacher/GradeBook` v1.0.0** — Buku nilai kelas, presensi harian & analitik ketuntasan KKM: bobot otomatis *Tugas 25% / UTS 35% / UAS 40%*, ambang KKM interaktif, absensi 1-klik, histogram distribusi nilai A–D & donat ketuntasan Skia, ekspor rapor `.CSV`, & database **SQLite 3 asli (`GRADEBOOK.DB`)**; **7/7 checks lulus di PC & QEMU** (`MILESTONE: GRADEBOOK OK`, `gradebook.bzpkg` 127.718 B).
+  3. **`PR-17` `Profession/CivilEngineer/StructSim` v1.0.0** — Simulator struktur bangunan 2D FEM: 3 model (*Rangka Jembatan Pratt 12m 13 batang*, *Balok WF 8m*, *Kantilever 4.5m*), kombinasi beban **SNI 1727** (`1.2 DL + 1.6 LL + P`), peta warna gaya aksial tarik/tekan, diagram **SFD & BMD Skia**, lendutan elastis `L/360`, faktor keamanan baja WF, & ekspor `.CSV`; **8/8 checks lulus di PC & QEMU** (`MILESTONE: STRUCTSIM OK`, `structsim.bzpkg` 123.466 B).
+  - **Wave 6 mencapai 70% (7/10)** · **Grand Total: 56/113 (49.6%)** paket Buitenzorg OS terverifikasi live di QEMU!
 - **2026-12-28 (Siklus 15 · Wave 6 Batch A — 4 Aplikasi Arsitektur, Polantas & Kapal Feri Ro-Ro · 53/113 Produk!)**:
   - Menyelesaikan 100% DoD (kode, 8 aset GPT Image Flare, uji PC & live QEMU, 16 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 24 visual & copy marketing dwibahasa `id/` & `en/`) untuk **4 aplikasi Profesi Original dwibahasa ID/EN**:
   1. **`PR-11` `Profession/Architect/BuitenzorgCAD` v1.0.0** — Studio CAD arsitektur 2D/2.5D: denah metrik 1:50 (dinding ganda, pintu berbusur 90°, jendela, kolom, snap-to-grid 0,25 m), 4 layer CAD, 3 templat (*Rumah T45*, *Studio Kantor*, *Kafe 60m²*), pratinjau aksonometri 2.5D Skia, BOQ otomatis, & ekspor **AutoCAD R12 `.DXF`** + `.SVG`; **7/7 checks lulus di PC & QEMU** (`MILESTONE: BUITENZORGCAD OK`, `buitenzorgcad.bzpkg` 159.279 B).
