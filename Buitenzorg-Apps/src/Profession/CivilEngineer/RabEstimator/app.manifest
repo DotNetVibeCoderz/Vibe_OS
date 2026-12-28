@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.rabestimator",
+  "name": "RabEstimator",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "RabEstimator.dll",
+  "category": "PROFESSION",
+  "profession": "CivilEngineer",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Construction RAB & AHSP cost estimator with Material/Labor/Equipment split, PPN 11%, 12-week S-Curve, CSV BoQ & SQLite 3 DB",
+  "description": "RabEstimator adalah estimator Rencana Anggaran Biaya (RAB) & koefisien AHSP konstruksi untuk profesi Teknik Sipil di Buitenzorg OS: 8 pos pekerjaan standar PUPR (Bahan, Upah, Alat), pengatur volume interaktif, PPN 11% & overhead, grafik Kurva-S jadwal proyek 12 minggu Skia, ekspor BoQ CSV, serta database SQLite 3 asli (RAB_AHSP.DB). RabEstimator is a civil construction cost (RAB/AHSP) estimator featuring Material/Labor/Equipment unit pricing, interactive quantities, 11% VAT, Skia 12-week S-Curve progress chart, CSV BoQ export, and pure-C# SQLite 3 persistence.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

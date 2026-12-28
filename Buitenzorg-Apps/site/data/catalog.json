@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 56,
+    "osApps": 59,
     "desktopTools": 1,
-    "totalProducts": 57,
+    "totalProducts": 60,
     "categories": 15,
-    "screenshots": 231,
-    "totalPkgBytes": 29773241,
-    "totalPkgHuman": "28.39 MiB",
+    "screenshots": 243,
+    "totalPkgBytes": 30243091,
+    "totalPkgHuman": "28.84 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 17
+      "count": 20
     },
     {
       "key": "Security",
@@ -2098,6 +2098,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.petabidang",
+      "slug": "petabidang",
+      "name": "PetaBidang",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "BPN",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "BPN cadastral land & building parcel mapping with Shoelace area, overlap detection, NIB/SHM/HGB/NJOP registry, GeoJSON & SQLite 3 DB",
+      "descId": "PetaBidang adalah aplikasi pendataan & pemetaan tanah dan bangunan kadastral untuk profesi ATR/BPN di Buitenzorg OS: plot poligon bidang tanah TM-3°/WGS-84, kalkulasi luas poligon Shoelace otomatis, deteksi tumpang tindih (overlap) batas bidang, manajemen NIB/pemilik/hak (SHM/HGB/HP/Wakaf)/NJOP/bangunan, gambar situasi Surat Ukur, ekspor GeoJSON, serta database SQLite 3 asli (PETABIDANG.DB).",
+      "descEn": "PetaBidang is a BPN cadastral land & building GIS mapping tool featuring polygon area calculation, boundary overlap detection, land title & NJOP registry, survey deed plots, GeoJSON export, and native SQLite 3 persistence.",
+      "selftest": "8/8 OK",
+      "pkgFile": "petabidang.bzpkg",
+      "pkgBytes": 175331,
+      "pkgSize": "171 KiB",
+      "sha256": "0e227092df860eaf608a24d29a26b4c4f854ff538365593da108303b7ee677ca",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/BPN/PetaBidang/petabidang.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/BPN/PetaBidang/petabidang.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/BPN/PetaBidang",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/BPN/PetaBidang/docs",
+      "installCmd": "bz install petabidang",
+      "runCmd": "run petabidang",
+      "icon": "assets/icons/petabidang.webp",
+      "screenshots": [
+        "assets/shots/petabidang/01-cadastral-dark.webp",
+        "assets/shots/petabidang/02-surat-ukur-dark.webp",
+        "assets/shots/petabidang/03-cadastral-en.webp",
+        "assets/shots/petabidang/04-cadastral-light.webp"
+      ],
+      "marketingId": "assets/mkt/petabidang/banner-id.webp",
+      "marketingEn": "assets/mkt/petabidang/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.petapikir",
       "slug": "petapikir",
       "name": "PetaPikir",
@@ -2338,6 +2387,104 @@
       ],
       "marketingId": "assets/mkt/potongaudio/banner-id.webp",
       "marketingEn": "assets/mkt/potongaudio/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.rabestimator",
+      "slug": "rabestimator",
+      "name": "RabEstimator",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "CivilEngineer",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Construction RAB & AHSP cost estimator with Material/Labor/Equipment split, PPN 11%, 12-week S-Curve, CSV BoQ & SQLite 3 DB",
+      "descId": "RabEstimator adalah estimator Rencana Anggaran Biaya (RAB) & koefisien AHSP konstruksi untuk profesi Teknik Sipil di Buitenzorg OS: 8 pos pekerjaan standar PUPR (Bahan, Upah, Alat), pengatur volume interaktif, PPN 11% & overhead, grafik Kurva-S jadwal proyek 12 minggu Skia, ekspor BoQ CSV, serta database SQLite 3 asli (RAB_AHSP.DB).",
+      "descEn": "RabEstimator is a civil construction cost (RAB/AHSP) estimator featuring Material/Labor/Equipment unit pricing, interactive quantities, 11% VAT, Skia 12-week S-Curve progress chart, CSV BoQ export, and pure-C# SQLite 3 persistence.",
+      "selftest": "8/8 OK",
+      "pkgFile": "rabestimator.bzpkg",
+      "pkgBytes": 143683,
+      "pkgSize": "140 KiB",
+      "sha256": "76a5aa36a3c429ca133d4646ccba7a3c25a72b40e984c2450f6aae45ab881528",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/CivilEngineer/RabEstimator/rabestimator.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/CivilEngineer/RabEstimator/rabestimator.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/CivilEngineer/RabEstimator",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/CivilEngineer/RabEstimator/docs",
+      "installCmd": "bz install rabestimator",
+      "runCmd": "run rabestimator",
+      "icon": "assets/icons/rabestimator.webp",
+      "screenshots": [
+        "assets/shots/rabestimator/01-boq-ahsp-dark.webp",
+        "assets/shots/rabestimator/02-scurve-dark.webp",
+        "assets/shots/rabestimator/03-boq-en.webp",
+        "assets/shots/rabestimator/04-boq-light.webp"
+      ],
+      "marketingId": "assets/mkt/rabestimator/banner-id.webp",
+      "marketingEn": "assets/mkt/rabestimator/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.roadbridgeinspect",
+      "slug": "roadbridgeinspect",
+      "name": "RoadBridgeInspect",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "CivilEngineer",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Computer Vision road & bridge damage inspector detecting cracks, potholes, concrete spalling & corrosion with PCI scoring and SQLite 3 DB",
+      "descId": "RoadBridgeInspect adalah aplikasi inspeksi kerusakan jalan dan jembatan berbasis Computer Vision untuk profesi Teknik Sipil di Buitenzorg OS: deteksi otomatis retak buaya, lubang (pothole), spalling beton, dan korosi tulangan menggunakan analisis Sobel edge & kromatisitas, kalkulasi skor PCI (0-100) & Nilai Kondisi Jembatan Bina Marga, penandaan GPS, ekspor CSV, serta database SQLite 3 asli (INSPECT.DB).",
+      "descEn": "RoadBridgeInspect is a civil engineering computer vision road & bridge defect inspector featuring Sobel edge/blob/corrosion scanning, PCI & Bina Marga condition ratings, GPS tagging, CSV reports, and native SQLite 3 persistence.",
+      "selftest": "7/7 OK",
+      "pkgFile": "roadbridgeinspect.bzpkg",
+      "pkgBytes": 150836,
+      "pkgSize": "147 KiB",
+      "sha256": "adcf4326ef0f499efa513d12341a8dbab626b80f84891a2b5751da970d14fbe4",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/CivilEngineer/RoadBridgeInspect/roadbridgeinspect.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/CivilEngineer/RoadBridgeInspect/roadbridgeinspect.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/CivilEngineer/RoadBridgeInspect",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/CivilEngineer/RoadBridgeInspect/docs",
+      "installCmd": "bz install roadbridgeinspect",
+      "runCmd": "run roadbridgeinspect",
+      "icon": "assets/icons/roadbridgeinspect.webp",
+      "screenshots": [
+        "assets/shots/roadbridgeinspect/01-cv-asphalt-dark.webp",
+        "assets/shots/roadbridgeinspect/02-pci-corridor-dark.webp",
+        "assets/shots/roadbridgeinspect/03-cv-bridge-en.webp",
+        "assets/shots/roadbridgeinspect/04-cv-asphalt-light.webp"
+      ],
+      "marketingId": "assets/mkt/roadbridgeinspect/banner-id.webp",
+      "marketingEn": "assets/mkt/roadbridgeinspect/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

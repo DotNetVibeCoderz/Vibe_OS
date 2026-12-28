@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.roadbridgeinspect",
+  "name": "RoadBridgeInspect",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "RoadBridgeInspect.dll",
+  "category": "PROFESSION",
+  "profession": "CivilEngineer",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Computer Vision road & bridge damage inspector detecting cracks, potholes, concrete spalling & corrosion with PCI scoring and SQLite 3 DB",
+  "description": "RoadBridgeInspect adalah aplikasi inspeksi kerusakan jalan dan jembatan berbasis Computer Vision untuk profesi Teknik Sipil di Buitenzorg OS: deteksi otomatis retak buaya, lubang (pothole), spalling beton, dan korosi tulangan menggunakan analisis Sobel edge & kromatisitas, kalkulasi skor PCI (0-100) & Nilai Kondisi Jembatan Bina Marga, penandaan GPS, ekspor CSV, serta database SQLite 3 asli (INSPECT.DB). RoadBridgeInspect is a civil engineering computer vision road & bridge defect inspector featuring Sobel edge/blob/corrosion scanning, PCI & Bina Marga condition ratings, GPS tagging, CSV reports, and native SQLite 3 persistence.",
+  "permissions": ["filesystem.read", "filesystem.write", "camera"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

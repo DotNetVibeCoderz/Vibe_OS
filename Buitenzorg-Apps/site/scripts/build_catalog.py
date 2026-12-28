@@ -35,6 +35,7 @@ PILLAR_MAP = {
     "Internet": "work",
     "Profession": "work",
     "Widget": "work",
+    "Accessibility": "work",
 }
 
 CAT_LABELS = {
@@ -56,6 +57,7 @@ CAT_LABELS = {
     "Utilities":     {"id": "Utilitas",        "en": "Utilities"},
     "Profession":    {"id": "Profesi Khusus",  "en": "Professions"},
     "Widget":        {"id": "Widget Desktop",  "en": "Desktop Widgets"},
+    "Accessibility": {"id": "Aksesibilitas",   "en": "Accessibility"},
     "Tools":         {"id": "Perangkat PC",    "en": "Desktop Tools"},
 }
 

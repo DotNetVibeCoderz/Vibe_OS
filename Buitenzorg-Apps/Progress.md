@@ -19,12 +19,13 @@
 | **Wave 4 — Hiburan Lanjutan & Showcase Native (`P2`)** | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 aplikasi terverifikasi QEMU!) |
 | **Subtotal Fase 1 (Aplikasi Harian · Wave 0–4)** | **39** | **39** | **0** | **100%** | 🏆 **FASE 1 SELESAI 100% (39/39 LIVE QEMU!)** |
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
-| **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 7 | 0 | **70%** | 🔄 Berjalan (Batch A + B: `BuitenzorgCAD`, `SunPathStudio`, `TrafficLightSim`, `FerryLoadBalance`, `InteractiveWhiteboard`, `GradeBook`, `StructSim` ✅) |
-| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
+| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 0 | 0 | **0%** | 🔜 Berikutnya |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–10)* | **113** | **56** | **0** | **49.6%** | 🚀 **56/113 Terverifikasi Live QEMU (Hampir 50% Ekosistem!)** |
+| **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **59** | **0** | **49.6%** | 🏆 **59/119 Terverifikasi Live QEMU (Wave 5 & 6 Selesai 100%!)** |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -34,9 +35,10 @@
 | **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
-| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 17 *(Wave 5 10/10 + Wave 6 7/10 ✅)* | 15 | 32 | 🔄 Wave 6 mencapai 70% — tersisa 3 aplikasi Sipil & BPN! |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 20 *(Wave 5 10/10 + Wave 6 10/10 ✅)* | 12 | 32 | 🏆 Wave 5 & 6 tuntas 100% (62.5% Pilar D) — lanjut Wave 7! |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 0 | 22 | 22 | ⏳ Wave 8 (Work 6, Education 5, Home 6, Entertainment 5) |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
+| **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
 ---
@@ -161,7 +163,7 @@
 
 ---
 
-## 🔄 Wave 6 — Aplikasi Profesi Khusus Batch 2 (10 Aplikasi · Arsitektur, Polantas, Feri, Guru, Sipil & BPN · 70% Selesai)
+## ✅ Wave 6 — Aplikasi Profesi Khusus Batch 2 (10 Aplikasi · Arsitektur, Polantas, Feri, Guru, Sipil & BPN · 100% Selesai!)
 
 | ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -172,17 +174,17 @@
 | `PR-15` | Teacher | **InteractiveWhiteboard** | [`Profession/Teacher/InteractiveWhiteboard`](src/Profession/Teacher/InteractiveWhiteboard/README.md) | C# JIT + Skia (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-16` | Teacher | **GradeBook** | [`Profession/Teacher/GradeBook`](src/Profession/Teacher/GradeBook/README.md) | C# JIT + Skia + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-17` | CivilEngineer | **StructSim** | [`Profession/CivilEngineer/StructSim`](src/Profession/CivilEngineer/StructSim/README.md) | C# JIT + Skia FEM (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
-| `PR-18` | CivilEngineer | **RoadBridgeInspect** | `Profession/CivilEngineer/RoadBridgeInspect` | C# JIT + Skia + CV/AI + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
-| `PR-19` | CivilEngineer | **RabEstimator** | `Profession/CivilEngineer/RabEstimator` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `PR-20` | BPN | **PetaBidang** | `Profession/BPN/PetaBidang` | C# JIT + Skia + GeoJSON + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-18` | CivilEngineer | **RoadBridgeInspect** | [`Profession/CivilEngineer/RoadBridgeInspect`](src/Profession/CivilEngineer/RoadBridgeInspect/README.md) | C# JIT + Skia + CV Sobel + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-19` | CivilEngineer | **RabEstimator** | [`Profession/CivilEngineer/RabEstimator`](src/Profession/CivilEngineer/RabEstimator/README.md) | C# JIT + Skia + AHSP + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
+| `PR-20` | BPN | **PetaBidang** | [`Profession/BPN/PetaBidang`](src/Profession/BPN/PetaBidang/README.md) | C# JIT + Skia + GeoJSON + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 
 ---
 
-## ⏳ Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media)
+## 🔜 Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media)
 
 | ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `PR-21` | Healthcare | **KlinikEMR** | `Profession/Healthcare/KlinikEMR` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-21` | Healthcare | **KlinikEMR** | `Profession/Healthcare/KlinikEMR` | C# JIT + Skia + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
 | `PR-22` | Healthcare | **EcgVitalMonitor** | `Profession/Healthcare/EcgVitalMonitor` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-23` | Pharmacist | **ApotekDesk** | `Profession/Pharmacist/ApotekDesk` | C# JIT + SQLite (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
 | `PR-24` | ElectricalEngineer | **CircuitLab** | `Profession/ElectricalEngineer/CircuitLab` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
@@ -260,7 +262,28 @@
 
 ---
 
+## ⏳ Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas (6 Aplikasi · `src/Accessibility/<AppName>`)
+
+| ID | Kategori | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `AC-01` | Accessibility | **SignBridge** | `Accessibility/SignBridge` | C# JIT + Skia + CV/AI Vision + Audio (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AC-02` | Accessibility | **SightGuide** | `Accessibility/SightGuide` | C# JIT + Skia + OCR/AI Vision + TTS (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AC-03` | Accessibility | **BrailleStudio** | `Accessibility/BrailleStudio` | C# JIT + Skia + Audio + `.BRF` (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AC-04` | Accessibility | **VoiceBoardAAC** | `Accessibility/VoiceBoardAAC` | C# JIT + Skia + Audio + SQLite 3 (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AC-05` | Accessibility | **DyslexiaReader** | `Accessibility/DyslexiaReader` | C# JIT + Skia + TTS (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AC-06` | Accessibility | **EyeSwitchControl** | `Accessibility/EyeSwitchControl` | C# JIT + Skia + Webcam CV (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+
+---
+
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-28 (Siklus 17 · PENUTUP WAVE 6 100% — 3 Aplikasi Teknik Sipil & BPN + Ekspansi Wave 11 Aksesibilitas Disabilitas · 59/119 Produk!)**:
+  - Menyelesaikan 100% DoD (kode, 6 aset GPT Image Flare, uji PC & live QEMU, 12 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 18 visual & copy marketing dwibahasa `id/` & `en/`) untuk **3 aplikasi Profesi Original dwibahasa ID/EN berbasis SQLite 3 asli**:
+  1. **`PR-18` `Profession/CivilEngineer/RoadBridgeInspect` v1.0.0** — Inspeksi kerusakan jalan & jembatan berbasis **Computer Vision murni C#**: detektor tepi **Sobel 3×3**, pelacak blob gelap *pothole*/retak buaya, detektor kroma karat tulangan & *spalling* girder jembatan beton (3 ruas: *Aspal Puncak*, *Jembatan Ciliwung*, *Tol Jagorawi*), skor **PCI (0–100)** & **Bina Marga NK (0–5)**, peta koridor KM Skia, `.CSV` & **SQLite 3 (`INSPECT.DB`)**; **7/7 checks lulus di PC & QEMU** (`MILESTONE: ROADBRIDGEINSPECT OK`, `roadbridgeinspect.bzpkg` 150.836 B).
+  2. **`PR-19` `Profession/CivilEngineer/RabEstimator` v1.0.0** — Estimator RAB konstruksi berstandar **AHSP PUPR**: 8 item pekerjaan (Material/Upah/Alat), stepper volume real-time, Overhead 10% & PPN 11%, grafik **Kurva-S 12 Minggu (Planned vs Actual)** & komposisi biaya Skia, `.CSV` & **SQLite 3 (`RAB_AHSP.DB`)**; **8/8 checks lulus di PC & QEMU** (`MILESTONE: RABESTIMATOR OK`, `rabestimator.bzpkg` 143.683 B).
+  3. **`PR-20` `Profession/BPN/PetaBidang` v1.0.0** — Pendataan & pemetaan bidang tanah kadastral **BPN/ATR**: 5 bidang proyeksi **TM-3°** (*Kel. Babakan, Bogor Tengah*), luas & keliling eksak **Rumus Shoelace**, **Detektor Tumpang Tindih (Overlap)** otomatis + koreksi batas 1-klik, registrasi NIB/SHM/HGB/HP/Wakaf/NJOP, **Surat Ukur** ber-azimut Skia, ekspor **RFC 7946 `.GEOJSON`** + `SURAT_UKUR_*.TXT`, & **SQLite 3 (`PETABIDANG.DB`)**; **8/8 checks lulus di PC & QEMU** (`MILESTONE: PETABIDANG OK`, `petabidang.bzpkg` 175.331 B).
+  - Memperluas [Instructions.txt](Instructions.txt), [PLAN.md](PLAN.md) & [Progress.md](Progress.md) dengan **Wave 11 — 6 Aplikasi Aksesibilitas & Dukungan Disabilitas (`Pilar G`)** (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) serta dukungan penyedia AI eksternal Azure Cognitive Services, Hugging Face, Google API, dan Decision Models (`TypeSafe JEV` & `Microsoft Decision 1.1`).
+  - 🏆 **Wave 6 (Profesi Batch 2) resmi SELESAI 100% (10/10)!** · **Wave 5 & Wave 6: 20/20 (100%)** · **Grand Total: 59/119 (49.6%)** paket Buitenzorg OS terverifikasi live di QEMU!
 
 - **2026-12-28 (Siklus 16 · Wave 6 Batch B — 3 Aplikasi Guru & Teknik Sipil · 56/113 Produk!)**:
   - Menyelesaikan 100% DoD (kode, 6 aset GPT Image Flare, uji PC & live QEMU, 12 screenshot ter-QA visual, `.bzpkg` + `.sha256`, docs, serta 18 visual & copy marketing dwibahasa `id/` & `en/`) untuk **3 aplikasi Profesi Original dwibahasa ID/EN**:

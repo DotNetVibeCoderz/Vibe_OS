@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.petabidang",
+  "name": "PetaBidang",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "PetaBidang.dll",
+  "category": "PROFESSION",
+  "profession": "BPN",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "BPN cadastral land & building parcel mapping with Shoelace area, overlap detection, NIB/SHM/HGB/NJOP registry, GeoJSON & SQLite 3 DB",
+  "description": "PetaBidang adalah aplikasi pendataan & pemetaan tanah dan bangunan kadastral untuk profesi ATR/BPN di Buitenzorg OS: plot poligon bidang tanah TM-3°/WGS-84, kalkulasi luas poligon Shoelace otomatis, deteksi tumpang tindih (overlap) batas bidang, manajemen NIB/pemilik/hak (SHM/HGB/HP/Wakaf)/NJOP/bangunan, gambar situasi Surat Ukur, ekspor GeoJSON, serta database SQLite 3 asli (PETABIDANG.DB). PetaBidang is a BPN cadastral land & building GIS mapping tool featuring polygon area calculation, boundary overlap detection, land title & NJOP registry, survey deed plots, GeoJSON export, and native SQLite 3 persistence.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

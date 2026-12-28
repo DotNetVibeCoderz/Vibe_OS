@@ -1,10 +1,10 @@
 # PLAN.md — Roadmap Ekosistem Aplikasi Buitenzorg-Apps
 
-> Roadmap pengembangan aplikasi sehari-hari (**Kerja**, **Belajar**, **Bermain/Hiburan**), **Aplikasi Profesi Khusus**, **Widget Desktop Harian**, dan **Aplikasi Berbasis AI & Internet** untuk melengkapi ekosistem **[Buitenzorg OS](https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg)**.
+> Roadmap pengembangan aplikasi sehari-hari (**Kerja**, **Belajar**, **Bermain/Hiburan**), **Aplikasi Profesi Khusus**, **Widget Desktop Harian**, **Aplikasi Berbasis AI & Internet**, serta **Aplikasi Aksesibilitas & Dukungan Disabilitas** untuk melengkapi ekosistem **[Buitenzorg OS](https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg)**.
 >
 > Pedoman standar repo: [Instructions.txt](Instructions.txt) · Tracking progres harian: [Progress.md](Progress.md) · Katalog terpasang: [README.md](README.md) · Katalog Web 3D: [dotnetvibecoderz.github.io/Vibe_OS](https://dotnetvibecoderz.github.io/Vibe_OS/)
 >
-> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet):** 28 Desember 2026
+> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet & Aksesibilitas Disabilitas):** 28 Desember 2026
 
 ---
 
@@ -194,21 +194,22 @@ Mengacu pada evaluasi resmi **`Buitenzorg/docs/browser-engines.id.md`**, **Servo
 | **Wave 2** | **Produktivitas, Edukasi & Kreasi Menengah (`P1`)** | **12** | `Slaid`, `Surat`, `KasHarian`, `ApiLab`, `SketsaVektor`, `GrafikaMath`, `PetaPikir`, `TutorBelajar`, `TebakKata`, `PikselKarya`, `IramaBeat`, `KabarFeed` | ✅ **Selesai (12/12)** |
 | **Wave 3** | **Utilitas Harian, Sains & Gaya Hidup (`P1/P2`)** | **10** | `Kontak`, `DevKit`, `KlipLayar`, `Konversi`, `UnsurKimia`, `AtlasDunia`, `NadaLatih`, `PapanKlasik`, `Cuaca`, `JurnalHarian` | ✅ **Selesai (10/10)** |
 | **Wave 4** | **Hiburan Lanjutan & Showcase Performa Native (`P2`)** | **5** | `PotongAudio`, `BentengKebun`, `BalapNusantara`, `RimbaQuest`, `BoyEmu` | ✅ **Selesai (5/5)** |
-| **Wave 5** | **Fase 2 — Aplikasi Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | **10** | `PosKasir`, `ObdReader`, `PlateGate`, `GuidedMissileSim`, `DroneMissionPlanner`, `GroundWarSim`, `SonarSimulator`, `BridgeNavSim`, `AtcRadarSim`, `FlightPlanner` | 🔜 **Berikutnya** |
-| **Wave 6** | **Fase 2 — Aplikasi Profesi Batch 2** *(Arsitektur, Lalu Lintas, Feri, Pendidikan, Teknik Sipil & BPN)* | **10** | `BuitenzorgCAD`, `SunPathStudio`, `TrafficLightSim`, `FerryLoadBalance`, `InteractiveWhiteboard`, `GradeBook`, `StructSim`, `RoadBridgeInspect`, `RabEstimator`, `PetaBidang` | ⏳ Direncanakan |
-| **Wave 7** | **Fase 2 — Aplikasi Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Pertanian, Kuliner, Hukum, Tambang, Jaringan & Media)* | **12** | `KlinikEMR`, `EcgVitalMonitor`, `ApotekDesk`, `CircuitLab`, `GudangWMS`, `ContainerLoad3D`, `TaniSmart`, `KitchenCosting`, `PerkaraDesk`, `BoreholeLog`, `NetTopoLab`, `TeleprompterPro` | ⏳ Direncanakan |
+| **Wave 5** | **Fase 2 — Aplikasi Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | **10** | `PosKasir`, `ObdReader`, `PlateGate`, `GuidedMissileSim`, `DroneMissionPlanner`, `GroundWarSim`, `SonarSimulator`, `BridgeNavSim`, `AtcRadarSim`, `FlightPlanner` | ✅ **Selesai (10/10)** |
+| **Wave 6** | **Fase 2 — Aplikasi Profesi Batch 2** *(Arsitektur, Lalu Lintas, Feri, Pendidikan, Teknik Sipil & BPN)* | **10** | `BuitenzorgCAD`, `SunPathStudio`, `TrafficLightSim`, `FerryLoadBalance`, `InteractiveWhiteboard`, `GradeBook`, `StructSim`, `RoadBridgeInspect`, `RabEstimator`, `PetaBidang` | ✅ **Selesai (10/10)** |
+| **Wave 7** | **Fase 2 — Aplikasi Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Pertanian, Kuliner, Hukum, Tambang, Jaringan & Media)* | **12** | `KlinikEMR`, `EcgVitalMonitor`, `ApotekDesk`, `CircuitLab`, `GudangWMS`, `ContainerLoad3D`, `TaniSmart`, `KitchenCosting`, `PerkaraDesk`, `BoreholeLog`, `NetTopoLab`, `TeleprompterPro` | 🔜 **Berikutnya** |
 | **Wave 8** | **Fase 2 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | **22** | 6 Work (`Stocks`, `WorldClock`, `FocusTimer`, `StickyNotes`, `CurrencyRate`, `SystemPulse`), 5 Education, 6 Home, 5 Entertainment | ⏳ Direncanakan |
 | **Wave 9** | **Fase 2 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas · Local LLM + Vault/Cloud)* | **10** | `SpeakEnglish`, `CodeMentorAI`, `PaperDigest`, `ScanBusinessCard`, `MeetingScribe`, `ResumeCraft`, `DocTranslate`, `ReceiptScan`, `MailDrafter`, `SecondBrain` | ⏳ Direncanakan |
 | **Wave 10** | **Fase 2 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | **10** | `SmartPlanner`, `ChefFridge`, `HomeFixAI`, `FitCoachAI`, `TripGenius`, `PodcastStudioAI`, `VisionCaption`, `SqlPilot`, `StoryForge`, `TriviaArenaAI` | ⏳ Direncanakan |
+| **Wave 11** | **Fase 2 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | **6** | `SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl` | ⏳ Direncanakan |
 
 > **Ringkasan Total Roadmap Ekosistem:**
 > - **Fase 1 (Wave 0–4 — Selesai 100%):** **39 aplikasi Buitenzorg OS** + **1 Supporting Tool (`Buitenzorg App Browser`)** + **GitHub Pages 3D Storefront**
-> - **Fase 2 (Wave 5–10 — Ekspansi Baru):** **74 produk baru** (**32 Aplikasi Profesi** di 24 profesi · **22 Widget Harian** di 4 kategori · **20 Aplikasi AI/Internet**)
-> - **Grand Total Target Buitenzorg-Apps:** **113 paket `.bzpkg` Buitenzorg OS** + **1 Supporting Tool PC** (0 duplikat fungsi!)
+> - **Fase 2 (Wave 5–11 — Ekspansi Baru):** **80 produk baru** (**32 Aplikasi Profesi** di 24 profesi · **22 Widget Harian** di 4 kategori · **20 Aplikasi AI/Internet** · **6 Aplikasi Aksesibilitas/Disabilitas**)
+> - **Grand Total Target Buitenzorg-Apps:** **119 paket `.bzpkg` Buitenzorg OS** + **1 Supporting Tool PC** (0 duplikat fungsi!)
 
 ---
 
-## 4B. Ekspansi Fase 2 — Aplikasi Profesi Khusus, Widget Harian & Aplikasi AI/Internet (74 Produk Baru)
+## 4B. Ekspansi Fase 2 — Aplikasi Profesi Khusus, Widget Harian, AI/Internet & Aksesibilitas Disabilitas (80 Produk Baru)
 
 > **Prinsip Anti-Duplikasi (Wajib):** Seluruh daftar di bawah telah diaudit terhadap 44+ built-in apps Buitenzorg OS dan 39 aplikasi Fase 1 agar **tidak ada satupun fungsi yang tumpang tindih/duplikat**.
 > - `PosKasir` (kasir ritel/barcode/shift/struk) ≠ `KasHarian` (pembukuan pribadi/UMKM & invoice)
@@ -296,8 +297,8 @@ Widget dirancang ultra-ringan, berformat ubin kompak (*compact glanceable tile* 
 
 Seluruh aplikasi di pilar ini wajib mengimplementasikan **Arsitektur AI Hibrida Buitenzorg OS**:
 1. **Mode Lokal (Offline / Gratis)**: menggunakan `Buitenzorg.AI` (`LocalChatClient` GGUF `/disk/STORIES.GGU`, pemrosesan CV/OCR/DSP & indeks vektor lokal).
-2. **Mode Awan / Eksternal**: mendukung `OpenAIChatClient` (OpenAI, Azure OpenAI, DeepSeek, Ollama/endpoint kompatibel OpenAI), `AnthropicChatClient`, `ReplicateChatClient` / `ReplicateCaptioner`, dan `ElevenLabsAudioGenerator`.
-3. **Konfigurasi Fleksibel & Aman**: otomatis membaca daftar penyedia `/disk/AIPROV.CFG` & kunci terenkripsi dari **Brankas Rahasia OS** (`Buitenzorg.Security.SecretVault` `/disk/VAULT.BIN`, izin manifest `ai.cloud`), **atau** memungkinkan pengguna mengisi Endpoint, Model, & API Key **secara manual** di halaman Pengaturan aplikasi (disimpan tersamar / per sesi).
+2. **Mode Awan / Eksternal**: mendukung `OpenAIChatClient` (OpenAI, Azure OpenAI, DeepSeek, Ollama/endpoint kompatibel OpenAI), **Azure Cognitive Services** (Vision/Speech/Language), **Hugging Face Inference API**, **Google AI / Gemini API**, `AnthropicChatClient`, `ReplicateChatClient` / `ReplicateCaptioner`, `ElevenLabsAudioGenerator`, serta **Decision Models** (**TypeSafe JEV** & **Microsoft Decision 1.1**).
+3. **Konfigurasi Fleksibel & Aman**: otomatis membaca daftar penyedia `/disk/AIPROV.CFG` & kunci terenkripsi dari **Brankas Rahasia OS** (`Buitenzorg.Security.SecretVault` `/disk/VAULT.BIN`, izin manifest `ai.cloud`), **atau** memungkinkan pengguna mengisi Endpoint, Model, & API Key **secara manual** di halaman Pengaturan aplikasi (disimpan tersamar / per sesi). Untuk ujicoba lokal pengembang di PC, referensi lokasi berkas kunci sandbox (`CodeSandbox\*.txt`) dicatat di [Instructions.txt](Instructions.txt) dan **tidak pernah di-commit** ke repository.
 
 | ID | Kategori | Aplikasi & Path (`src/...`) | Wave | Prioritas | Model Lokal & Eksternal | Deskripsi & Fitur Utama |
 |---|---|---|---:|---|---|---|
@@ -321,6 +322,21 @@ Seluruh aplikasi di pilar ini wajib mengimplementasikan **Arsitektur AI Hibrida 
 | `AI-18` | **Developer** | **SqlPilot** (`Developer/SqlPilot`) | Wave 10 | `P0` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Natural-Language to SQLite Studio**: muat berkas `.db`/`.sqlite`, ketik pertanyaan dalam bahasa manusia, hasilkan & jalankan kueri SQL aman (*read-only guard*), jelaskan *query plan*, & tampilkan grafik tabel. |
 | `AI-19` | **Entertainment** | **StoryForge** (`Entertainment/StoryForge`) | Wave 10 | `P1` | Lokal LLM/Img + Cloud LLM/Img/TTS (Vault/Manual) | **AI Interactive Fiction & Dungeon Master**: petualangan cerita interaktif dinamis (fantasi Nusantara, detektif, sci-fi) lengkap dengan status karakter, inventaris, ilustrasi adegan, & opsi narasi suara. |
 | `AI-20` | **Games** | **TriviaArenaAI** (`Games/TriviaArenaAI`) | Wave 10 | `P2` | Lokal LLM + Cloud LLM (Vault/Manual) | **AI Dynamic Quiz & Party Trivia Host**: kuis interaktif dengan topik kustom tak terbatas, mode 1–4 pemain lokal, tingkat kesulitan adaptif, & penjelasan fakta menarik di tiap ronde. |
+
+---
+
+### Pilar G — Aplikasi Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/<AppName>` · 6 Aplikasi · Wave 11)
+
+Dirancang khusus untuk inklusivitas penyandang disabilitas (*tuna rungu/wicara*, *tuna netra / low vision*, *disabilitas motorik*, dan *disleksia / kesulitan belajar*) dengan kontras tinggi WCAG AAA, target sentuh/klik besar, navigasi penuh keyboard & saklar tunggal, serta dukungan AI Hibrida (Lokal offline + Azure Cognitive Services / Google / Hugging Face / LLM via OS Vault atau pengaturan manual).
+
+| ID | Kategori | Aplikasi & Path (`src/...`) | Wave | Prioritas | Stack & Model | Deskripsi & Fitur Utama |
+|---|---|---|---:|---|---|---|
+| `AC-01` | **Accessibility** | **SignBridge** (`Accessibility/SignBridge`) | Wave 11 | `P0` | C# JIT + Skia + CV/AI Vision + Audio (`ID/EN`) | **Penerjemah Bahasa Isyarat BISINDO/ASL & Live Caption (Tuna Rungu/Wicara)**: deteksi gestur jari/isyarat via webcam CV + AI Vision (Lokal/Azure/Google/HF), papan frasa cepat Teks-ke-Suara (TTS), dan *Live Caption* transkripsi percakapan berhuruf besar kontras tinggi. |
+| `AC-02` | **Accessibility** | **SightGuide** (`Accessibility/SightGuide`) | Wave 11 | `P0` | C# JIT + Skia + OCR/AI Vision + TTS (`ID/EN`) | **Asisten Tuna Netra & Low Vision**: deskripsi adegan kamera berbasis AI Vision (Lokal/Azure Cognitive/Google/HF), pembaca dokumen & detektor nominal uang Rupiah/USD (*OCR-to-Speech*), kaca pembesar kontras tinggi 2×–8×, & navigasi audio penuh via keyboard. |
+| `AC-03` | **Accessibility** | **BrailleStudio** (`Accessibility/BrailleStudio`) | Wave 11 | `P1` | C# JIT + Skia + Audio (`ID/EN`) | **Konverter Teks↔Braille 6-Titik, Papan Ketik Perkins & Ekspor `.BRF`**: transliterasi dua arah teks Latin (ID & English UEB Grade 1) ↔ sel Braille Unicode (`⠀–⣿`), mode ketik Perkins 6-tombol (`F/D/S`+`J/K/L`), pelatih interaktif bersuara, & ekspor format embosser **`.BRF`**. |
+| `AC-04` | **Accessibility** | **VoiceBoardAAC** (`Accessibility/VoiceBoardAAC`) | Wave 11 | `P0` | C# JIT + Skia + Audio + SQLite 3 (`ID/EN`) | **Papan Komunikasi AAC (Disabilitas Wicara & Motorik)**: grid simbol bergambar kontras tinggi 3×3 / 4×4 berkode warna, penyusun kalimat 1-ketuk & mode **Switch Scanning 1-Tombol**, sintesis suara TTS (Lokal/Azure Speech), serta profil frasa Rumah/Medis/Sekolah/Darurat (`SQLite 3`). |
+| `AC-05` | **Accessibility** | **DyslexiaReader** (`Accessibility/DyslexiaReader`) | Wave 11 | `P1` | C# JIT + Skia + TTS (`ID/EN`) | **Pembaca Dokumen Ramah Disleksia & ADHD**: mode *Bionic Reading* (tebal awal kata), *Reading Ruler* anti-loncat baris, palet kertas rendah-silau (*Cream*, *Mint*, *Soft Blue*), spasi huruf/baris lebar, pemecah suku kata ID/EN, & *Read-Aloud* sinkron per kalimat. |
+| `AC-06` | **Accessibility** | **EyeSwitchControl** (`Accessibility/EyeSwitchControl`) | Wave 11 | `P1` | C# JIT + Skia + Webcam CV (`ID/EN`) | **Kendali Saklar Tunggal & Pelacak Kepala/Kedipan (Disabilitas Motorik)**: kendali papan ketik on-screen berukuran besar & makro desktop menggunakan *Single-Switch Scanning* (Spasi/Enter/saklar eksternal), kode Morse-ke-Teks, atau pelacak gerakan kepala/kedipan webcam CV dengan prediksi kata ID/EN. |
 
 ---
 
@@ -362,7 +378,7 @@ packages/Widget/<Category>/<NamaWidget>/
 ```
 
 Kategori resmi yang digunakan pada `src/` dan `packages/`:
-- **Aplikasi Umum & AI/Internet:** `Office`, `Work`, `Productivity`, `Communication`, `Finance`, `Security`, `Developer`, `Education`, `Games`, `Entertainment`, `Graphics`, `Multimedia`, `Internet`, `Lifestyle`, `Home`, `Utilities`.
+- **Aplikasi Umum, Aksesibilitas & AI/Internet:** `Office`, `Work`, `Productivity`, `Communication`, `Finance`, `Security`, `Developer`, `Education`, `Games`, `Entertainment`, `Graphics`, `Multimedia`, `Internet`, `Lifestyle`, `Home`, `Utilities`, `Accessibility`.
 - **Aplikasi Profesi (`Profession/<ProfessionName>`):** `Cashier`, `Mechanic`, `ParkingGateAttendant`, `MissileExpert`, `DronePilot`, `Army`, `Navy`, `Aviation`, `Architect`, `TrafficPolice`, `FerryFieldOfficer`, `Teacher`, `CivilEngineer`, `BPN`, `Healthcare`, `Pharmacist`, `ElectricalEngineer`, `Logistics`, `Agriculture`, `Culinary`, `Legal`, `Mining`, `NetworkAdmin`, `Media`.
 - **Widget Harian (`Widget/<Category>`):** `Work`, `Education`, `Home`, `Entertainment`.
 
