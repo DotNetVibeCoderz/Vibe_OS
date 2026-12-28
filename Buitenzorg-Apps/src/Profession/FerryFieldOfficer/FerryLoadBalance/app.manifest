@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.ferryloadbalance",
+  "name": "FerryLoadBalance",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "FerryLoadBalance.dll",
+  "category": "PROFESSION",
+  "profession": "FerryFieldOfficer",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Ro-Ro ferry vehicle deck parking & ship stability simulator with live Heel/List, Trim, CoG, GM, Auto-Balance & SQLite 3 DB",
+  "description": "FerryLoadBalance adalah simulator penataan parkir kendaraan di geladak kapal feri Ro-Ro dan keseimbangan stabilitas kapal untuk Petugas Lapangan Feri di Buitenzorg OS: geladak 4 lajur (Motor, Sedan, Bus, Truk Tronton), kalkulasi real-time Titik Berat (LCG/TCG), Trim, Heel/List, Stabilitas GM, pengoptimal Auto-Balance, cetak rencana muat (Stowage Plan), dan penyimpanan database SQLite 3 asli (FERRYLOAD.DB). FerryLoadBalance is a Ro-Ro ferry vehicle deck parking & naval stability simulator featuring a 4-lane car deck, live CoG/Heel/Trim/GM physics, Auto-Balance stowage optimizer, stowage plan export, and native SQLite 3 database persistence.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

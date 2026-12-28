@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.sunpathstudio",
+  "name": "SunPathStudio",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SunPathStudio.dll",
+  "category": "PROFESSION",
+  "profession": "Architect",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Architectural solar path diagram, 2.5D building shadow projection, tropical overhang shading & facade irradiance analyzer",
+  "description": "SunPathStudio adalah alat analisa lintasan matahari & pencahayaan arsitektur tropis untuk profesi Arsitek di Buitenzorg OS: diagram polar stereografik matahari (solstis Juni/Desember & ekuinoks), simulasi bayangan fasad bangunan real-time, efisiensi tritisan/overhang, kurva radiasi surya per jam, & ekspor tabel ephemeris CSV. SunPathStudio is an architectural solar path & tropical daylighting analyzer for Buitenzorg OS featuring a stereographic sun-path diagram, real-time building shadow projection, roof overhang shading efficiency, hourly solar irradiance curves, and ephemeris CSV export.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

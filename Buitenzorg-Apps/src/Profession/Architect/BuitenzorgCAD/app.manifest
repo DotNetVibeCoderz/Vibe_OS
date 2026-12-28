@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.buitenzorgcad",
+  "name": "BuitenzorgCAD",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "BuitenzorgCAD.dll",
+  "category": "PROFESSION",
+  "profession": "Architect",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "2D/2.5D Architectural CAD floorplan studio with parametric walls, doors, windows, snap grid, room area BOQ, DXF & SVG export",
+  "description": "BuitenzorgCAD adalah studio CAD arsitektur 2D/2.5D untuk profesi Arsitek di Buitenzorg OS: gambar denah berskala metrik dengan dinding, pintu berbusur, jendela, kolom, kisi snap 0,25 m, manajemen layer CAD, kalkulasi luas ruang & BOQ otomatis, pratinjau aksonometri 2.5D, serta ekspor AutoCAD DXF & SVG. BuitenzorgCAD is a 2D/2.5D architectural CAD floorplan studio for Buitenzorg OS featuring scaled walls, swing doors, windows, 0.25m snap grid, CAD layers, automatic room area & BOQ schedules, 2.5D axonometric preview, and DXF/SVG export.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

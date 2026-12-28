@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 49,
+    "osApps": 53,
     "desktopTools": 1,
-    "totalProducts": 50,
+    "totalProducts": 54,
     "categories": 15,
-    "screenshots": 203,
-    "totalPkgBytes": 28838216,
-    "totalPkgHuman": "27.50 MiB",
+    "screenshots": 219,
+    "totalPkgBytes": 29389647,
+    "totalPkgHuman": "28.03 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 10
+      "count": 14
     },
     {
       "key": "Security",
@@ -824,6 +824,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.buitenzorgcad",
+      "slug": "buitenzorgcad",
+      "name": "BuitenzorgCAD",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Architect",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "2D/2.5D Architectural CAD floorplan studio with parametric walls, doors, windows, snap grid, room area BOQ, DXF & SVG export",
+      "descId": "BuitenzorgCAD adalah studio CAD arsitektur 2D/2.5D untuk profesi Arsitek di Buitenzorg OS: gambar denah berskala metrik dengan dinding, pintu berbusur, jendela, kolom, kisi snap 0,25 m, manajemen layer CAD, kalkulasi luas ruang & BOQ otomatis, pratinjau aksonometri 2.5D, serta ekspor AutoCAD DXF & SVG.",
+      "descEn": "BuitenzorgCAD is a 2D/2.5D architectural CAD floorplan studio for Buitenzorg OS featuring scaled walls, swing doors, windows, 0.25m snap grid, CAD layers, automatic room area & BOQ schedules, 2.5D axonometric preview, and DXF/SVG export.",
+      "selftest": "7/7 OK",
+      "pkgFile": "buitenzorgcad.bzpkg",
+      "pkgBytes": 159279,
+      "pkgSize": "156 KiB",
+      "sha256": "dbf69ab7b472070fa661eae9e0ccd35ac7f9741e2c405f350a7b63402e4cfcd8",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Architect/BuitenzorgCAD/buitenzorgcad.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Architect/BuitenzorgCAD/buitenzorgcad.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Architect/BuitenzorgCAD",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Architect/BuitenzorgCAD/docs",
+      "installCmd": "bz install buitenzorgcad",
+      "runCmd": "run buitenzorgcad",
+      "icon": "assets/icons/buitenzorgcad.webp",
+      "screenshots": [
+        "assets/shots/buitenzorgcad/01-floorplan-dark.webp",
+        "assets/shots/buitenzorgcad/02-axonometric-dark.webp",
+        "assets/shots/buitenzorgcad/03-office-en.webp",
+        "assets/shots/buitenzorgcad/04-floorplan-light.webp"
+      ],
+      "marketingId": "assets/mkt/buitenzorgcad/banner-id.webp",
+      "marketingEn": "assets/mkt/buitenzorgcad/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.cuaca",
       "slug": "cuaca",
       "name": "Cuaca",
@@ -966,6 +1015,55 @@
       ],
       "marketingId": "assets/mkt/dronemissionplanner/banner-id.webp",
       "marketingEn": "assets/mkt/dronemissionplanner/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.ferryloadbalance",
+      "slug": "ferryloadbalance",
+      "name": "FerryLoadBalance",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "FerryFieldOfficer",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Ro-Ro ferry vehicle deck parking & ship stability simulator with live Heel/List, Trim, CoG, GM, Auto-Balance & SQLite 3 DB",
+      "descId": "FerryLoadBalance adalah simulator penataan parkir kendaraan di geladak kapal feri Ro-Ro dan keseimbangan stabilitas kapal untuk Petugas Lapangan Feri di Buitenzorg OS: geladak 4 lajur (Motor, Sedan, Bus, Truk Tronton), kalkulasi real-time Titik Berat (LCG/TCG), Trim, Heel/List, Stabilitas GM, pengoptimal Auto-Balance, cetak rencana muat (Stowage Plan), dan penyimpanan database SQLite 3 asli (FERRYLOAD.DB).",
+      "descEn": "FerryLoadBalance is a Ro-Ro ferry vehicle deck parking & naval stability simulator featuring a 4-lane car deck, live CoG/Heel/Trim/GM physics, Auto-Balance stowage optimizer, stowage plan export, and native SQLite 3 database persistence.",
+      "selftest": "8/8 OK",
+      "pkgFile": "ferryloadbalance.bzpkg",
+      "pkgBytes": 136978,
+      "pkgSize": "134 KiB",
+      "sha256": "3fac614fecfb668f2baf289814e037ce696c7473844bade487b2989166f2f8e4",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/FerryFieldOfficer/FerryLoadBalance/ferryloadbalance.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/FerryFieldOfficer/FerryLoadBalance/ferryloadbalance.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/FerryFieldOfficer/FerryLoadBalance",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/FerryFieldOfficer/FerryLoadBalance/docs",
+      "installCmd": "bz install ferryloadbalance",
+      "runCmd": "run ferryloadbalance",
+      "icon": "assets/icons/ferryloadbalance.webp",
+      "screenshots": [
+        "assets/shots/ferryloadbalance/01-roro-deck-dark.webp",
+        "assets/shots/ferryloadbalance/02-stability-dark.webp",
+        "assets/shots/ferryloadbalance/03-roro-deck-en.webp",
+        "assets/shots/ferryloadbalance/04-roro-deck-light.webp"
+      ],
+      "marketingId": "assets/mkt/ferryloadbalance/banner-id.webp",
+      "marketingEn": "assets/mkt/ferryloadbalance/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -2343,6 +2441,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.sunpathstudio",
+      "slug": "sunpathstudio",
+      "name": "SunPathStudio",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Architect",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Architectural solar path diagram, 2.5D building shadow projection, tropical overhang shading & facade irradiance analyzer",
+      "descId": "SunPathStudio adalah alat analisa lintasan matahari & pencahayaan arsitektur tropis untuk profesi Arsitek di Buitenzorg OS: diagram polar stereografik matahari (solstis Juni/Desember & ekuinoks), simulasi bayangan fasad bangunan real-time, efisiensi tritisan/overhang, kurva radiasi surya per jam, & ekspor tabel ephemeris CSV.",
+      "descEn": "SunPathStudio is an architectural solar path & tropical daylighting analyzer for Buitenzorg OS featuring a stereographic sun-path diagram, real-time building shadow projection, roof overhang shading efficiency, hourly solar irradiance curves, and ephemeris CSV export.",
+      "selftest": "7/7 OK",
+      "pkgFile": "sunpathstudio.bzpkg",
+      "pkgBytes": 114173,
+      "pkgSize": "111 KiB",
+      "sha256": "7df11d1998ff6c9df6030dedf6d546646378da313a00ed7f35f5b61871ef0bf4",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Architect/SunPathStudio/sunpathstudio.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Architect/SunPathStudio/sunpathstudio.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Architect/SunPathStudio",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Architect/SunPathStudio/docs",
+      "installCmd": "bz install sunpathstudio",
+      "runCmd": "run sunpathstudio",
+      "icon": "assets/icons/sunpathstudio.webp",
+      "screenshots": [
+        "assets/shots/sunpathstudio/01-sunpath-dark.webp",
+        "assets/shots/sunpathstudio/02-irradiance-dark.webp",
+        "assets/shots/sunpathstudio/03-sunpath-en.webp",
+        "assets/shots/sunpathstudio/04-sunpath-light.webp"
+      ],
+      "marketingId": "assets/mkt/sunpathstudio/banner-id.webp",
+      "marketingEn": "assets/mkt/sunpathstudio/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.surat",
       "slug": "surat",
       "name": "Surat",
@@ -2436,6 +2583,55 @@
       ],
       "marketingId": "assets/mkt/tebakkata/banner-id.webp",
       "marketingEn": "assets/mkt/tebakkata/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.trafficlightsim",
+      "slug": "trafficlightsim",
+      "name": "TrafficLightSim",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "TrafficPolice",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Traffic police 4-way intersection & signal timing simulator with adaptive queue sensors, ambulance preemption, HCM LOS A-F & green wave",
+      "descId": "TrafficLightSim adalah simulator lampu lalu lintas & persimpangan 4 lengan untuk profesi Polisi Lalu Lintas (Polantas / Traffic Police) di Buitenzorg OS: kendali fase tetap vs sensor antrean adaptif, prioritas ambulans darurat, simulasi kendaraan (motor/mobil/bus/ambulans), kalkulasi tunda Webster & Level of Service (LOS A-F), diagram Green Wave koridor, serta ekspor laporan CSV.",
+      "descEn": "TrafficLightSim is a 4-way traffic signal & intersection flow simulator for Traffic Police featuring fixed vs adaptive queue sensing, emergency ambulance preemption, Webster delay & HCM Level of Service (LOS A-F), corridor Green Wave diagram, and CSV reporting.",
+      "selftest": "8/8 OK",
+      "pkgFile": "trafficlightsim.bzpkg",
+      "pkgBytes": 141001,
+      "pkgSize": "138 KiB",
+      "sha256": "c101bb1320553331d277343abe0e8437d97e54bab6cd4685c8f7c2b083bc73c3",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/TrafficPolice/TrafficLightSim/trafficlightsim.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/TrafficPolice/TrafficLightSim/trafficlightsim.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/TrafficPolice/TrafficLightSim",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/TrafficPolice/TrafficLightSim/docs",
+      "installCmd": "bz install trafficlightsim",
+      "runCmd": "run trafficlightsim",
+      "icon": "assets/icons/trafficlightsim.webp",
+      "screenshots": [
+        "assets/shots/trafficlightsim/01-intersection-dark.webp",
+        "assets/shots/trafficlightsim/02-greenwave-dark.webp",
+        "assets/shots/trafficlightsim/03-intersection-en.webp",
+        "assets/shots/trafficlightsim/04-intersection-light.webp"
+      ],
+      "marketingId": "assets/mkt/trafficlightsim/banner-id.webp",
+      "marketingEn": "assets/mkt/trafficlightsim/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

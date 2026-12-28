@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi 49 aplikasi + App Browser secara interaktif (pencarian instan, filter 15 kategori termasuk 10 aplikasi Profesi Khusus Wave 5, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **53 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 15 kategori termasuk **14 aplikasi Profesi Khusus** Wave 5–6, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -12,13 +12,13 @@ Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi
 
 ## Struktur Repository
 
-Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tingkat (`<Kategori>/<NamaAplikasi>`) pada `src/` dan `packages/`:
+Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tingkat (`<Kategori>/<NamaAplikasi>`) untuk aplikasi harian dan 3 tingkat (`Profession/<Profesi>/<Aplikasi>` & `Widget/<Kategori>/<Widget>`) pada `src/` dan `packages/`:
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog aplikasi (berkas ini)
-├── PLAN.md                                # Roadmap 38 aplikasi lintas pilar (Kerja, Belajar, Bermain)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus
+├── README.md                              # Dokumentasi utama & katalog 53 aplikasi OS (berkas ini)
+├── PLAN.md                                # Roadmap 113 produk (Fase 1 Harian + Fase 2 Profesi, Widget & AI)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (53/113 live QEMU)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -59,16 +59,20 @@ Buitenzorg-Apps/
 │   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
 │   ├── Productivity/Kontak/               # Buku Alamat 3-Panel, Grup & Ekspor vCard 3.0 (Original · ID/EN)
 │   ├── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
+│   ├── Profession/Architect/BuitenzorgCAD/ # Studio CAD Arsitektur 2D/2.5D, Snap 0.25m, BOQ & AutoCAD .DXF/.SVG (Original · ID/EN)
+│   ├── Profession/Architect/SunPathStudio/ # Diagram Matahari Stereografik, Bayangan 2.5D, Overhang & Radiasi GHI (Original · ID/EN)
 │   ├── Profession/Army/GroundWarSim/      # Simulator Pertempuran Darat 16×10 LOS, Satuan Gabungan & AAR (Original · ID/EN)
 │   ├── Profession/Aviation/AtcRadarSim/   # Simulator Layar Radar ATC TMA 36 NM, STCA, ILS 3° & Flight Strips (Original · ID/EN)
 │   ├── Profession/Aviation/FlightPlanner/ # Perencana Rute Udara Nusantara, Amplop CG % MAC, Fuel ICAO & METAR (Original · ID/EN)
 │   ├── Profession/Cashier/PosKasir/       # Point of Sale (POS) Kasir, Barcode, Struk 58mm & SQLite 3 (Original · ID/EN)
 │   ├── Profession/DronePilot/DroneMissionPlanner/ # Perencana Misi UAV, Geofence 520m, MAVLink .PLAN & HUD Skia (Original · ID/EN)
+│   ├── Profession/FerryFieldOfficer/FerryLoadBalance/ # Simulator Parkir Geladak Feri Ro-Ro, Heel/Trim/GM & SQLite 3 (Original · ID/EN)
 │   ├── Profession/Mechanic/ObdReader/     # Penganalisis OBD-II ELM327, Osiloskop Skia, DTC & SQLite 3 (Original · ID/EN)
 │   ├── Profession/MissileExpert/GuidedMissileSim/ # Simulator Rudal Terpandu PN/APN, Mach/G-Load Skia & CSV (Original · ID/EN)
 │   ├── Profession/Navy/BridgeNavSim/      # Simulator Anjungan Kapal, ECDIS Batimetri, Radar ARPA COLREG & Pasang (Original · ID/EN)
 │   ├── Profession/Navy/SonarSimulator/    # Simulator Sonar PPI 360°, LOFAR Waterfall, Termoklin & TMA (Original · ID/EN)
 │   ├── Profession/ParkingGateAttendant/PlateGate/ # Detektor & OCR Pelat Nomor Webcam, Tarif & SQLite 3 (Original · ID/EN)
+│   ├── Profession/TrafficPolice/TrafficLightSim/  # Simulator Lampu Lalu Lintas Polantas, Adaptif AI, Ambulans & LOS (Original · ID/EN)
 │   ├── Security/KunciBrankas/             # Brankas Sandi PBKDF2/HMAC & 2FA TOTP RFC 6238 (Original · ID/EN)
 │   ├── Utilities/KlipLayar/               # Studio Anotasi Vektor Skia, Sensor Privasi & PNG (Original · ID/EN)
 │   └── Utilities/Konversi/                # Konverter Satuan Ilmiah SI/IEC, Suhu & Kurs FX (Original · ID/EN)
@@ -109,16 +113,20 @@ Buitenzorg-Apps/
 │   ├── Productivity/Kalender/kalender.bzpkg
 │   ├── Productivity/Kontak/kontak.bzpkg
 │   ├── Productivity/Tuntas/tuntas.bzpkg
+│   ├── Profession/Architect/BuitenzorgCAD/buitenzorgcad.bzpkg
+│   ├── Profession/Architect/SunPathStudio/sunpathstudio.bzpkg
 │   ├── Profession/Army/GroundWarSim/groundwarsim.bzpkg
 │   ├── Profession/Aviation/AtcRadarSim/atcradarsim.bzpkg
 │   ├── Profession/Aviation/FlightPlanner/flightplanner.bzpkg
 │   ├── Profession/Cashier/PosKasir/poskasir.bzpkg
 │   ├── Profession/DronePilot/DroneMissionPlanner/dronemissionplanner.bzpkg
+│   ├── Profession/FerryFieldOfficer/FerryLoadBalance/ferryloadbalance.bzpkg
 │   ├── Profession/Mechanic/ObdReader/obdreader.bzpkg
 │   ├── Profession/MissileExpert/GuidedMissileSim/guidedmissilesim.bzpkg
 │   ├── Profession/Navy/BridgeNavSim/bridgenavsim.bzpkg
 │   ├── Profession/Navy/SonarSimulator/sonarsimulator.bzpkg
 │   ├── Profession/ParkingGateAttendant/PlateGate/plategate.bzpkg
+│   ├── Profession/TrafficPolice/TrafficLightSim/trafficlightsim.bzpkg
 │   ├── Security/KunciBrankas/kuncibrankas.bzpkg
 │   ├── Utilities/KlipLayar/kliplayar.bzpkg
 │   └── Utilities/Konversi/konversi.bzpkg
@@ -181,6 +189,10 @@ Buitenzorg-Apps/
 | 47 | **BridgeNavSim** *(Profesi: TNI AL / Maritim)* | `Profession/Navy` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `156 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: BRIDGENAVSIM OK` di QEMU) | **Simulator Anjungan Kapal & Radar ARPA** dwibahasa **ID/EN**: peta **ECDIS batimetri** Selat Sunda TSS, anti-tubrukan **CPA/TCPA & COLREG 13/14/15**, kemudi & telegraf mesin, kompas giro 360°, kurva pasang surut 24 jam & `.CSV`. | [Source & README](src/Profession/Navy/BridgeNavSim/README.md) · [Docs](src/Profession/Navy/BridgeNavSim/docs/architecture.md) · [Package](packages/Profession/Navy/BridgeNavSim/README.md) · [Marketing ID](src/Profession/Navy/BridgeNavSim/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Navy/BridgeNavSim/docs/marketing/en/marketing-copy.md) |
 | 48 | **AtcRadarSim** *(Profesi: Penerbangan / ATC)* | `Profession/Aviation` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `122 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: ATCRADARSIM OK` di QEMU) | **Simulator Layar Radar ATC TMA WIII** dwibahasa **ID/EN**: ruang udara **36 NM**, 6 pesawat aktif, instruksi *HDG/ALT/SPD/ILS 25L*, deteksi konflik **STCA** (<3 NM & <1.000 ft), sel badai cuaca, profil **ILS 3°** & Flight Strips `.CSV`. | [Source & README](src/Profession/Aviation/AtcRadarSim/README.md) · [Docs](src/Profession/Aviation/AtcRadarSim/docs/architecture.md) · [Package](packages/Profession/Aviation/AtcRadarSim/README.md) · [Marketing ID](src/Profession/Aviation/AtcRadarSim/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Aviation/AtcRadarSim/docs/marketing/en/marketing-copy.md) |
 | 49 | **FlightPlanner** *(Profesi: Penerbangan / Dispatch)* | `Profession/Aviation` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `154 KiB` (4 berkas) | ✅ **9/9 OK** (`MILESTONE: FLIGHTPLANNER OK` di QEMU) | **Perencana Rute Udara & Flight Dispatch EFB** dwibahasa **ID/EN**: peta airway Nusantara (*CGK–DPS/SIN/UPG*) Great-Circle Haversine, amplop **Weight & Balance (% MAC)**, bahan bakar **ICAO**, dekoder **METAR/TAF** & ekspor **OFP `.TXT`**. | [Source & README](src/Profession/Aviation/FlightPlanner/README.md) · [Docs](src/Profession/Aviation/FlightPlanner/docs/architecture.md) · [Package](packages/Profession/Aviation/FlightPlanner/README.md) · [Marketing ID](src/Profession/Aviation/FlightPlanner/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Aviation/FlightPlanner/docs/marketing/en/marketing-copy.md) |
+| 50 | **BuitenzorgCAD** *(Profesi: Arsitek)* | `Profession/Architect` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `156 KiB` (4 berkas) | ✅ **7/7 OK** (`MILESTONE: BUITENZORGCAD OK` di QEMU) | **Studio CAD Arsitektur 2D/2.5D** dwibahasa **ID/EN**: denah metrik 1:50 (dinding ganda, pintu berbusur 90°, jendela, kolom, snap 0,25 m), 4 layer CAD, 3 templat, **aksonometri 2.5D Skia**, BOQ otomatis & ekspor **AutoCAD `.DXF` + `.SVG`**. | [Source & README](src/Profession/Architect/BuitenzorgCAD/README.md) · [Docs](src/Profession/Architect/BuitenzorgCAD/docs/architecture.md) · [Package](packages/Profession/Architect/BuitenzorgCAD/README.md) · [Marketing ID](src/Profession/Architect/BuitenzorgCAD/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Architect/BuitenzorgCAD/docs/marketing/en/marketing-copy.md) |
+| 51 | **SunPathStudio** *(Profesi: Arsitek)* | `Profession/Architect` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `111 KiB` (4 berkas) | ✅ **7/7 OK** (`MILESTONE: SUNPATHSTUDIO OK` di QEMU) | **Analisa Lintasan Matahari & Pencahayaan Tropis** dwibahasa **ID/EN**: diagram polar stereografik 5 kota, **proyeksi bayangan bangunan 2.5D** real-time, efisiensi tritisan/overhang, kurva radiasi GHI, beban panas fasad U/T/S/B & `.CSV`. | [Source & README](src/Profession/Architect/SunPathStudio/README.md) · [Docs](src/Profession/Architect/SunPathStudio/docs/architecture.md) · [Package](packages/Profession/Architect/SunPathStudio/README.md) · [Marketing ID](src/Profession/Architect/SunPathStudio/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/Architect/SunPathStudio/docs/marketing/en/marketing-copy.md) |
+| 52 | **TrafficLightSim** *(Profesi: Polantas)* | `Profession/TrafficPolice` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia`) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `138 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: TRAFFICLIGHTSIM OK` di QEMU) | **Simulator Lampu Lalu Lintas & Simpang 4 Lengan** dwibahasa **ID/EN**: kendali **Adaptif Sensor AI** vs siklus tetap, **Prioritas Ambulans Darurat**, tunda Webster & **HCM LOS A–F**, diagram koridor **Green Wave** & laporan `.CSV`. | [Source & README](src/Profession/TrafficPolice/TrafficLightSim/README.md) · [Docs](src/Profession/TrafficPolice/TrafficLightSim/docs/architecture.md) · [Package](packages/Profession/TrafficPolice/TrafficLightSim/README.md) · [Marketing ID](src/Profession/TrafficPolice/TrafficLightSim/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/TrafficPolice/TrafficLightSim/docs/marketing/en/marketing-copy.md) |
+| 53 | **FerryLoadBalance** *(Profesi: Petugas Feri)* | `Profession/FerryFieldOfficer` (`PROFESSION`) | `1.0.0` | C# .NET 10 Managed JIT (`RustCLR` + `Buitenzorg.UI` + `Skia` + SQLite 3) | **Original** (dibangun dari nol untuk Buitenzorg OS) | `134 KiB` (4 berkas) | ✅ **8/8 OK** (`MILESTONE: FERRYLOADBALANCE OK` di QEMU) | **Simulator Parkir Geladak Feri Ro-Ro & Stabilitas Kapal** dwibahasa **ID/EN**: geladak 4×10 bay (*Motor/MPV/Bus/Tronton*), kalkulasi live **Heel/List (°)**, **Trim (m)**, **CoG** & **GM**, klinometer Skia, **Auto-Balance**, Stowage `.TXT` & **SQLite 3 (`FERRYLOAD.DB`)**. | [Source & README](src/Profession/FerryFieldOfficer/FerryLoadBalance/README.md) · [Docs](src/Profession/FerryFieldOfficer/FerryLoadBalance/docs/architecture.md) · [Package](packages/Profession/FerryFieldOfficer/FerryLoadBalance/README.md) · [Marketing ID](src/Profession/FerryFieldOfficer/FerryLoadBalance/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/FerryFieldOfficer/FerryLoadBalance/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -591,6 +603,26 @@ Buitenzorg-Apps/
 | ![PerambanServo Home Dark](src/Internet/PerambanServo/docs/screenshot/01-home-dark.png) | ![PerambanServo JS DevTools EN](src/Internet/PerambanServo/docs/screenshot/03-js-devtools-en.png) |
 | **Uji CSS Grid & Flexbox (Gelap · ID)** | **Galeri SVG Vello CPU (Terang · ID)** |
 | ![PerambanServo CSS Grid](src/Internet/PerambanServo/docs/screenshot/02-css-grid.png) | ![PerambanServo SVG Light](src/Internet/PerambanServo/docs/screenshot/04-home-light.png) |
+
+### 40–53. Suite Aplikasi Profesi Khusus (Fase 2 · Wave 5 & Wave 6 · 14 Aplikasi Live QEMU)
+
+Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession/<Profesi>/<Aplikasi>` — dilengkapi mesin simulasi fisika/teknik, grafik Skia, standar pertukaran industri (`.DXF`, `MAVLink .PLAN`, `OFP`, `AAR`), serta basis data **SQLite 3** murni C# (`PosKasir`, `ObdReader`, `PlateGate`, `FerryLoadBalance`).
+
+| PosKasir (Kasir POS + SQLite 3) | ObdReader (Mekanik OBD-II + SQLite 3) |
+|---|---|
+| ![PosKasir Dark](src/Profession/Cashier/PosKasir/docs/screenshot/01-register-dark.png) | ![ObdReader Dark](src/Profession/Mechanic/ObdReader/docs/screenshot/01-gauges-dark.png) |
+| **PlateGate (Gerbang Parkir OCR + SQLite 3)** | **GuidedMissileSim (Ahli Rudal PN/APN)** |
+| ![PlateGate Dark](src/Profession/ParkingGateAttendant/PlateGate/docs/screenshot/01-scanner-dark.png) | ![GuidedMissileSim Dark](src/Profession/MissileExpert/GuidedMissileSim/docs/screenshot/01-sam-dark.png) |
+| **DroneMissionPlanner (Pilot UAV + HUD)** | **GroundWarSim (TNI AD Topografi LOS)** |
+| ![DroneMissionPlanner Dark](src/Profession/DronePilot/DroneMissionPlanner/docs/screenshot/01-map-dark.png) | ![GroundWarSim Dark](src/Profession/Army/GroundWarSim/docs/screenshot/01-tactical-dark.png) |
+| **SonarSimulator (TNI AL PPI + LOFAR)** | **BridgeNavSim (Anjungan ECDIS + ARPA)** |
+| ![SonarSimulator Dark](src/Profession/Navy/SonarSimulator/docs/screenshot/01-ppi-lofar-dark.png) | ![BridgeNavSim Dark](src/Profession/Navy/BridgeNavSim/docs/screenshot/01-ecdis-arpa-dark.png) |
+| **AtcRadarSim (Penerbangan Radar TMA)** | **FlightPlanner (Flight Dispatch + CG % MAC)** |
+| ![AtcRadarSim Dark](src/Profession/Aviation/AtcRadarSim/docs/screenshot/01-radar-tma-dark.png) | ![FlightPlanner Dark](src/Profession/Aviation/FlightPlanner/docs/screenshot/02-weight-cg-dark.png) |
+| **BuitenzorgCAD (Arsitek CAD 2D/2.5D + DXF)** | **SunPathStudio (Arsitek Lintasan Matahari)** |
+| ![BuitenzorgCAD Dark](src/Profession/Architect/BuitenzorgCAD/docs/screenshot/01-floorplan-dark.png) | ![SunPathStudio Dark](src/Profession/Architect/SunPathStudio/docs/screenshot/01-sunpath-dark.png) |
+| **TrafficLightSim (Polantas Sinyal Adaptif)** | **FerryLoadBalance (Feri Ro-Ro + GM + SQLite 3)** |
+| ![TrafficLightSim Dark](src/Profession/TrafficPolice/TrafficLightSim/docs/screenshot/01-intersection-dark.png) | ![FerryLoadBalance Dark](src/Profession/FerryFieldOfficer/FerryLoadBalance/docs/screenshot/01-roro-deck-dark.png) |
 
 ---
 

@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.trafficlightsim",
+  "name": "TrafficLightSim",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "TrafficLightSim.dll",
+  "category": "PROFESSION",
+  "profession": "TrafficPolice",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Traffic police 4-way intersection & signal timing simulator with adaptive queue sensors, ambulance preemption, HCM LOS A-F & green wave",
+  "description": "TrafficLightSim adalah simulator lampu lalu lintas & persimpangan 4 lengan untuk profesi Polisi Lalu Lintas (Polantas / Traffic Police) di Buitenzorg OS: kendali fase tetap vs sensor antrean adaptif, prioritas ambulans darurat, simulasi kendaraan (motor/mobil/bus/ambulans), kalkulasi tunda Webster & Level of Service (LOS A-F), diagram Green Wave koridor, serta ekspor laporan CSV. TrafficLightSim is a 4-way traffic signal & intersection flow simulator for Traffic Police featuring fixed vs adaptive queue sensing, emergency ambulance preemption, Webster delay & HCM Level of Service (LOS A-F), corridor Green Wave diagram, and CSV reporting.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
