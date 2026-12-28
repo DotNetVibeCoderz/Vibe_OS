@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**101 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**103 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -163,3 +163,5 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [MeetingScribe](../src/Work/MeetingScribe/docs/testing.md) · [Promosi ID](../src/Work/MeetingScribe/docs/marketing/id/) · [English](../src/Work/MeetingScribe/docs/marketing/en/)
 - [ResumeCraft](../src/Work/ResumeCraft/docs/testing.md) · [Promosi ID](../src/Work/ResumeCraft/docs/marketing/id/) · [English](../src/Work/ResumeCraft/docs/marketing/en/)
 - [MailDrafter](../src/Work/MailDrafter/docs/testing.md) · [Promosi ID](../src/Work/MailDrafter/docs/marketing/id/) · [English](../src/Work/MailDrafter/docs/marketing/en/)
+- [DocTranslate](../src/Work/DocTranslate/docs/testing.md) · [Promosi ID](../src/Work/DocTranslate/docs/marketing/id/) · [English](../src/Work/DocTranslate/docs/marketing/en/)
+- [SecondBrain](../src/Productivity/SecondBrain/docs/testing.md) · [Promosi ID](../src/Productivity/SecondBrain/docs/marketing/id/) · [English](../src/Productivity/SecondBrain/docs/marketing/en/)

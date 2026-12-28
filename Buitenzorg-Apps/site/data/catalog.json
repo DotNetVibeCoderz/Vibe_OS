@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 101,
+    "osApps": 103,
     "desktopTools": 1,
-    "totalProducts": 102,
+    "totalProducts": 104,
     "categories": 17,
-    "screenshots": 411,
-    "totalPkgBytes": 32008436,
-    "totalPkgHuman": "30.53 MiB",
+    "screenshots": 419,
+    "totalPkgBytes": 32082181,
+    "totalPkgHuman": "30.60 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -98,7 +98,7 @@
         "id": "Produktivitas",
         "en": "Productivity"
       },
-      "count": 3
+      "count": 4
     },
     {
       "key": "Profession",
@@ -146,7 +146,7 @@
         "id": "Kerja & AI",
         "en": "Work & AI"
       },
-      "count": 5
+      "count": 6
     }
   ],
   "apps": [
@@ -1374,6 +1374,55 @@
       ],
       "marketingId": "assets/mkt/devkit/banner-id.webp",
       "marketingEn": "assets/mkt/devkit/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.doctranslate",
+      "slug": "doctranslate",
+      "name": "DocTranslate",
+      "version": "1.0.0",
+      "category": "Work",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Kerja & AI",
+        "en": "Work & AI"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Translate text and subtitle segments with a glossary",
+      "descId": "Terjemahkan segmen teks dan takarir dengan glosarium. Translate text and subtitle segments with a glossary.",
+      "descEn": "Translate text and subtitle segments with a glossary",
+      "selftest": "14/14 OK",
+      "pkgFile": "doctranslate.bzpkg",
+      "pkgBytes": 34339,
+      "pkgSize": "34 KiB",
+      "sha256": "0e222eac4501918771af8d580409d4331fc5bfc459d61df89e3ee8054d20bd89",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/DocTranslate/doctranslate.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Work/DocTranslate/doctranslate.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/DocTranslate",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Work/DocTranslate/docs",
+      "installCmd": "bz install doctranslate",
+      "runCmd": "run doctranslate",
+      "icon": "assets/icons/doctranslate.webp",
+      "screenshots": [
+        "assets/shots/doctranslate/01-main-id.webp",
+        "assets/shots/doctranslate/02-action-id.webp",
+        "assets/shots/doctranslate/03-main-en.webp",
+        "assets/shots/doctranslate/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/doctranslate/banner-id.webp",
+      "marketingEn": "assets/mkt/doctranslate/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3873,6 +3922,55 @@
       ],
       "marketingId": "assets/mkt/scanbusinesscard/banner-id.webp",
       "marketingEn": "assets/mkt/scanbusinesscard/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.secondbrain",
+      "slug": "secondbrain",
+      "name": "SecondBrain",
+      "version": "1.0.0",
+      "category": "Productivity",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Produktivitas",
+        "en": "Productivity"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Index and explore relationships between local notes",
+      "descId": "Indeks dan jelajahi keterkaitan catatan lokal. Index and explore relationships between local notes.",
+      "descEn": "Index and explore relationships between local notes",
+      "selftest": "15/15 OK",
+      "pkgFile": "secondbrain.bzpkg",
+      "pkgBytes": 39406,
+      "pkgSize": "38 KiB",
+      "sha256": "681b70c2ed0a6db53dc6b3775c832921835411f80e165244ea26cff5f13f852b",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Productivity/SecondBrain/secondbrain.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Productivity/SecondBrain/secondbrain.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Productivity/SecondBrain",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Productivity/SecondBrain/docs",
+      "installCmd": "bz install secondbrain",
+      "runCmd": "run secondbrain",
+      "icon": "assets/icons/secondbrain.webp",
+      "screenshots": [
+        "assets/shots/secondbrain/01-main-id.webp",
+        "assets/shots/secondbrain/02-action-id.webp",
+        "assets/shots/secondbrain/03-main-en.webp",
+        "assets/shots/secondbrain/04-action-en.webp"
+      ],
+      "marketingId": "assets/mkt/secondbrain/banner-id.webp",
+      "marketingEn": "assets/mkt/secondbrain/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

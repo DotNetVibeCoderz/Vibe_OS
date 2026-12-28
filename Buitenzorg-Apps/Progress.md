@@ -22,10 +22,10 @@
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 9 | 3 | **75%** | 12 paket lulus QEMU. PR-27, PR-31 dan PR-32 masih parsial. |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 22 | 0 | **100,0%** | 22 widget lulus QEMU |
-| **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 4 | 4 | **40%** | 8 paket lulus QEMU |
+| **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 4 | 6 | **40%** | 10 paket lulus QEMU |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **94** | **7** | **79,0%** | 101/119 paket lulus QEMU (84,9%), termasuk 7 parsial. |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **94** | **9** | **79,0%** | 103/119 paket lulus QEMU (86,6%), termasuk 9 parsial. |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -37,7 +37,7 @@
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
-| **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 4 | 16 | 20 | 8 paket teruji, 4 parsial |
+| **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 4 | 16 | 20 | 10 paket teruji, 6 parsial |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
@@ -238,10 +238,10 @@
 | `AI-04` | Work | **ScanBusinessCard** | [ScanBusinessCard](src/Work/ScanBusinessCard/README.md) | C# JIT + Webcam/CV + `Buitenzorg.AI` + Vault + SQLite (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 15/15 QEMU, OCR kapital sintetis, perlu uji kamera dan model visual |
 | `AI-05` | Work | **MeetingScribe** | [MeetingScribe](src/Work/MeetingScribe/README.md) | C# JIT + Audio + `Buitenzorg.AI` + Vault (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 13/13 QEMU, Klip pendek, penyalinan ke Tuntas manual, belum diuji rapat panjang |
 | `AI-06` | Work | **ResumeCraft** | [ResumeCraft](src/Work/ResumeCraft/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 15/15 QEMU |
-| `AI-07` | Work | **DocTranslate** | `Work/DocTranslate` | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-07` | Work | **DocTranslate** | [DocTranslate](src/Work/DocTranslate/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 14/14 QEMU, Terjemahan per segmen, kualitas dokumen panjang belum divalidasi |
 | `AI-08` | Work | **ReceiptScan** | [ReceiptScan](src/Work/ReceiptScan/README.md) | C# JIT + Webcam/CV + `Buitenzorg.AI` + Vault (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 18/18 QEMU, Format struk terbatas, perlu uji kamera dan model visual |
 | `AI-09` | Work | **MailDrafter** | [MailDrafter](src/Work/MailDrafter/README.md) | C# JIT + `Buitenzorg.AI` + Vault (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 13/13 QEMU |
-| `AI-10` | Productivity | **SecondBrain** | `Productivity/SecondBrain` | C# JIT + Local RAG + `Buitenzorg.AI` + Vault (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AI-10` | Productivity | **SecondBrain** | [SecondBrain](src/Productivity/SecondBrain/README.md) | C# JIT + Local RAG + `Buitenzorg.AI` + Vault (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 15/15 QEMU, Indeks folder terbatas dan sinonim terkurasi |
 
 ---
 
@@ -276,6 +276,8 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-29 (Siklus 36, Wave 9)** — DocTranslate, SecondBrain lulus 29 pemeriksaan di PC serta QEMU.
 
 - **2026-12-29 (Siklus 35, Wave 9)** — MeetingScribe, ResumeCraft, MailDrafter lulus 41 pemeriksaan di PC serta QEMU.
 

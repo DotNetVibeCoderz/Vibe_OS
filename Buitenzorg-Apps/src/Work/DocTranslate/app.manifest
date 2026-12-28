@@ -1,0 +1,32 @@
+{
+  "id": "org.buitenzorg.doctranslate",
+  "name": "DocTranslate",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "DocTranslate.dll",
+  "category": "WORK",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Translate text and subtitle segments with a glossary",
+  "description": "Terjemahkan segmen teks dan takarir dengan glosarium. Translate text and subtitle segments with a glossary.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

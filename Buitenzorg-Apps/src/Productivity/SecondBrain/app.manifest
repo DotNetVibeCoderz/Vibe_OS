@@ -1,0 +1,31 @@
+{
+  "id": "org.buitenzorg.secondbrain",
+  "name": "SecondBrain",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SecondBrain.dll",
+  "category": "PRODUCTIVITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "summary": "Index and explore relationships between local notes",
+  "description": "Indeks dan jelajahi keterkaitan catatan lokal. Index and explore relationships between local notes.",
+  "permissions": [
+    "ai.llm",
+    "ai.cloud",
+    "network",
+    "filesystem.read"
+  ],
+  "formFactors": [
+    "desktop",
+    "tablet"
+  ],
+  "input": [
+    "pointer",
+    "keyboard"
+  ]
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>DocTranslate</AssemblyName>
+    <RootNamespace>DocTranslate</RootNamespace>
+    <NoWarn>CA1416</NoWarn>
+    <BuitenzorgRoot Condition="'$(BuitenzorgRoot)' == ''">..\..\..\..\Buitenzorg</BuitenzorgRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(BuitenzorgRoot)\userland\clr-apps\Buitenzorg.UI\Buitenzorg.UI.csproj" />
+    <Compile Include="../../Shared/Assistant/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../../Widget/Shared/Theme.cs" Link="Shared/Theme.cs" />
+  </ItemGroup>
+</Project>
