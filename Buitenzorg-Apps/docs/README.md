@@ -1,6 +1,6 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**113 aplikasi Buitenzorg OS + Buitenzorg App Browser**) serta situs GitHub Pages 3D interaktif:
+Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**119 aplikasi Buitenzorg OS + Buitenzorg App Browser — 100% Roadmap!**) serta situs GitHub Pages 3D interaktif:
 
 > **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
 
@@ -175,3 +175,12 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [SqlPilot](../src/Developer/SqlPilot/docs/testing.md) · [Promosi ID](../src/Developer/SqlPilot/docs/marketing/id/) · [English](../src/Developer/SqlPilot/docs/marketing/en/)
 - [StoryForge](../src/Entertainment/StoryForge/docs/testing.md) · [Promosi ID](../src/Entertainment/StoryForge/docs/marketing/id/) · [English](../src/Entertainment/StoryForge/docs/marketing/en/)
 - [TriviaArenaAI](../src/Games/TriviaArenaAI/docs/testing.md) · [Promosi ID](../src/Games/TriviaArenaAI/docs/marketing/id/) · [English](../src/Games/TriviaArenaAI/docs/marketing/en/)
+
+## Aplikasi Aksesibilitas & Dukungan Disabilitas (Wave 11)
+
+- [SignBridge](../src/Accessibility/SignBridge/docs/testing.md) · [Promosi ID](../src/Accessibility/SignBridge/docs/marketing/id/) · [English](../src/Accessibility/SignBridge/docs/marketing/en/)
+- [SightGuide](../src/Accessibility/SightGuide/docs/testing.md) · [Promosi ID](../src/Accessibility/SightGuide/docs/marketing/id/) · [English](../src/Accessibility/SightGuide/docs/marketing/en/)
+- [BrailleStudio](../src/Accessibility/BrailleStudio/docs/testing.md) · [Promosi ID](../src/Accessibility/BrailleStudio/docs/marketing/id/) · [English](../src/Accessibility/BrailleStudio/docs/marketing/en/)
+- [VoiceBoardAAC](../src/Accessibility/VoiceBoardAAC/docs/testing.md) · [Promosi ID](../src/Accessibility/VoiceBoardAAC/docs/marketing/id/) · [English](../src/Accessibility/VoiceBoardAAC/docs/marketing/en/)
+- [DyslexiaReader](../src/Accessibility/DyslexiaReader/docs/testing.md) · [Promosi ID](../src/Accessibility/DyslexiaReader/docs/marketing/id/) · [English](../src/Accessibility/DyslexiaReader/docs/marketing/en/)
+- [EyeSwitchControl](../src/Accessibility/EyeSwitchControl/docs/testing.md) · [Promosi ID](../src/Accessibility/EyeSwitchControl/docs/marketing/id/) · [English](../src/Accessibility/EyeSwitchControl/docs/marketing/en/)

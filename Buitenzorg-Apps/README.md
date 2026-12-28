@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **113 aplikasi OS + App Browser** secara interaktif (pencarian instan, filter 19 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, **22 Widget Desktop** Wave 8, dan **20 Aplikasi AI Hibrida** Wave 9–10, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **119 aplikasi OS + App Browser (100% Roadmap!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **32 aplikasi Profesi Khusus** Wave 5–7, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,13 +16,19 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 113 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 119 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 119 produk (Fase 1 Harian + Fase 2 Profesi, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (113/119 live QEMU · 95.0%)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (119/119 live QEMU · 100%!)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
 ├── src/                                   # Kode sumber aplikasi (Level 1: Kategori / Level 2: Aplikasi)
+│   ├── Accessibility/BrailleStudio/       # Konverter Latin↔Braille 6-Titik UEB, Perkins & Embosser .BRF (Original · ID/EN)
+│   ├── Accessibility/DyslexiaReader/      # Pembaca Ramah Disleksia: Bionic, Reading Ruler & 4 Palet Tenang (Original · ID/EN)
+│   ├── Accessibility/EyeSwitchControl/    # Kendali Saklar Tunggal 4×6, Kode Morse & Pelacak Kedipan CV (Original · ID/EN)
+│   ├── Accessibility/SightGuide/          # Asisten Tuna Netra AI, Detektor Rupiah/USD & Pembesar OCR 8× (Original · ID/EN)
+│   ├── Accessibility/SignBridge/          # Penerjemah Bahasa Isyarat BISINDO/ASL & Live Caption Besar (Original · ID/EN)
+│   ├── Accessibility/VoiceBoardAAC/       # Papan Komunikasi AAC 3×3 Fitzgerald Key, Switch Scan & SQLite 3 (Original · ID/EN)
 │   ├── Communication/Surat/               # Klien Email Eksekutif 3-Panel, .MBX & RFC 5322 .EML (Original · ID/EN)
 │   ├── Developer/ApiLab/                  # Klien REST API, Inspektor JSON Berwarna & cURL (Original · ID/EN)
 │   ├── Developer/DevKit/                  # 6-in-1 Base64, SHA-256/CRC32, JWT, Regex, UUID & Epoch (Original · ID/EN)
@@ -105,6 +111,12 @@ Buitenzorg-Apps/
 │   ├── Utilities/KlipLayar/               # Studio Anotasi Vektor Skia, Sensor Privasi & PNG (Original · ID/EN)
 │   └── Utilities/Konversi/                # Konverter Satuan Ilmiah SI/IEC, Suhu & Kurs FX (Original · ID/EN)
 ├── packages/                              # Paket installer siap pasang (.bzpkg + SHA-256 + README)
+│   ├── Accessibility/BrailleStudio/braillestudio.bzpkg
+│   ├── Accessibility/DyslexiaReader/dyslexiareader.bzpkg
+│   ├── Accessibility/EyeSwitchControl/eyeswitchcontrol.bzpkg
+│   ├── Accessibility/SightGuide/sightguide.bzpkg
+│   ├── Accessibility/SignBridge/signbridge.bzpkg
+│   ├── Accessibility/VoiceBoardAAC/voiceboardaac.bzpkg
 │   ├── Communication/Surat/surat.bzpkg
 │   ├── Developer/ApiLab/apilab.bzpkg
 │   ├── Developer/DevKit/devkit.bzpkg
@@ -309,6 +321,12 @@ Buitenzorg-Apps/
 | 111 | **SqlPilot** | `Developer` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + SQLite 3 | Original | 137 KiB | ✅ **11/11 OK** (`MILESTONE: SQLPILOT OK` di QEMU) | Studio bahasa alami ke kueri `SELECT` SQLite 3 dengan **Guard Read-Only** ketat (blokir `DROP`/`DELETE`/`UPDATE`), `EXPLAIN QUERY PLAN`, DB biner `SQLPILOT.DB` & `.CSV`. | [Source & README](src/Developer/SqlPilot/README.md) · [Paket](packages/Developer/SqlPilot/README.md) · [Marketing ID](src/Developer/SqlPilot/docs/marketing/id/marketing-copy.md) · [EN](src/Developer/SqlPilot/docs/marketing/en/marketing-copy.md) |
 | 112 | **StoryForge** | `Entertainment` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 155 KiB | ✅ **10/10 OK** (`MILESTONE: STORYFORGE OK` di QEMU) | Studio fiksi interaktif & Dungeon Master AI lintas 3 dunia (*Rimba Pusaka*, *Kota Hujan 1928*, *Stasiun Garuda*), statistik HP/Energi/D20 & ekspor kronik `.MD`. | [Source & README](src/Entertainment/StoryForge/README.md) · [Paket](packages/Entertainment/StoryForge/README.md) · [Marketing ID](src/Entertainment/StoryForge/docs/marketing/id/marketing-copy.md) · [EN](src/Entertainment/StoryForge/docs/marketing/en/marketing-copy.md) |
 | 113 | **TriviaArenaAI** | `Games` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 155 KiB | ✅ **10/10 OK** (`MILESTONE: TRIVIAARENAAI OK` di QEMU) | Arena kuis trivia AI 1–4 pemain lokal lintas 4 topik, skor adaptif + bonus *streak*, fakta singkat instan, topik kustom AI & ekspor rekap `.TXT`. | [Source & README](src/Games/TriviaArenaAI/README.md) · [Paket](packages/Games/TriviaArenaAI/README.md) · [Marketing ID](src/Games/TriviaArenaAI/docs/marketing/id/marketing-copy.md) · [EN](src/Games/TriviaArenaAI/docs/marketing/en/marketing-copy.md) |
+| 114 | **SignBridge** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + CV + Audio | Original | 123 KiB | ✅ **11/11 OK** (`MILESTONE: SIGNBRIDGE OK` di QEMU) | Penerjemah bahasa isyarat **BISINDO & ASL** (gestur 5 jari CV), papan **Live Caption** huruf besar kontras tinggi, frasa cepat 1-ketuk & sinyal TTS `.WAV`. | [Source & README](src/Accessibility/SignBridge/README.md) · [Paket](packages/Accessibility/SignBridge/README.md) · [Marketing ID](src/Accessibility/SignBridge/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/SignBridge/docs/marketing/en/marketing-copy.md) |
+| 115 | **SightGuide** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + Vision + Audio | Original | 127 KiB | ✅ **11/11 OK** (`MILESTONE: SIGHTGUIDE OK` di QEMU) | Asisten **tuna netra & low vision**: narasi adegan arah jam, detektor nominal uang **Rupiah & USD**, kaca pembesar OCR kontras tinggi **`2×–8×`** & panduan audio `.WAV`. | [Source & README](src/Accessibility/SightGuide/README.md) · [Paket](packages/Accessibility/SightGuide/README.md) · [Marketing ID](src/Accessibility/SightGuide/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/SightGuide/docs/marketing/en/marketing-copy.md) |
+| 116 | **BrailleStudio** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + UEB `.BRF` | Original | 120 KiB | ✅ **11/11 OK** (`MILESTONE: BRAILLESTUDIO OK` di QEMU) | Konverter dua arah Latin ↔ **Braille 6-titik UEB Grade 1**, matriks titik taktil `2×3` besar di layar, **papan ketik Perkins (`F/D/S`+`J/K/L`)** & ekspor embosser **`.BRF`**. | [Source & README](src/Accessibility/BrailleStudio/README.md) · [Paket](packages/Accessibility/BrailleStudio/README.md) · [Marketing ID](src/Accessibility/BrailleStudio/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/BrailleStudio/docs/marketing/en/marketing-copy.md) |
+| 117 | **VoiceBoardAAC** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + SQLite 3 | Original | 142 KiB | ✅ **11/11 OK** (`MILESTONE: VOICEBOARDAAC OK` di QEMU) | Papan komunikasi **AAC `3×3` Fitzgerald Key** WCAG AAA (4 profil: Rumah/Medis/Sekolah/Darurat), **Switch Scanning 1-Tombol**, SQLite 3 asli (`VOICEAAC.DB`) & `.WAV`. | [Source & README](src/Accessibility/VoiceBoardAAC/README.md) · [Paket](packages/Accessibility/VoiceBoardAAC/README.md) · [Marketing ID](src/Accessibility/VoiceBoardAAC/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/VoiceBoardAAC/docs/marketing/en/marketing-copy.md) |
+| 118 | **DyslexiaReader** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + Audio | Original | 118 KiB | ✅ **11/11 OK** (`MILESTONE: DYSLEXIAREADER OK` di QEMU) | Pembaca ramah **disleksia & ADHD**: mode *Bionic Reading*, *Reading Ruler* anti-loncat baris, 4 palet kertas rendah-silau, pemecah suku kata ID/EN, tempo `.WAV` & `.MD`. | [Source & README](src/Accessibility/DyslexiaReader/README.md) · [Paket](packages/Accessibility/DyslexiaReader/README.md) · [Marketing ID](src/Accessibility/DyslexiaReader/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/DyslexiaReader/docs/marketing/en/marketing-copy.md) |
+| 119 | **EyeSwitchControl** *(Aksesibilitas)* | `Accessibility` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + CV | Original | 115 KiB | ✅ **11/11 OK** (`MILESTONE: EYESWITCHCONTROL OK` di QEMU) | Kendali **disabilitas motorik**: papan ketik **Row-Column Single-Switch 4×6**, dekoder **Kode Morse (`A–Z`, `0–9`)**, simulator pelacak kepala & kedipan CV & prediksi kata ID/EN. | [Source & README](src/Accessibility/EyeSwitchControl/README.md) · [Paket](packages/Accessibility/EyeSwitchControl/README.md) · [Marketing ID](src/Accessibility/EyeSwitchControl/docs/marketing/id/marketing-copy.md) · [EN](src/Accessibility/EyeSwitchControl/docs/marketing/en/marketing-copy.md) |
 
 ---
 

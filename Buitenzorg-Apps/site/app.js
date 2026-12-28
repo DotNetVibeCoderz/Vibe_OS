@@ -9,12 +9,12 @@ const I18N = {
     nav_catalog: 'Katalog',
     nav_install: 'Cara Install',
     nav_browser: 'App Browser',
-    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 113+ APLIKASI TERVERIFIKASI LIVE QEMU',
+    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 119/119 APLIKASI TERVERIFIKASI LIVE QEMU (100%)',
     hero_t1: 'Satu Ekosistem',
     hero_t2: 'Aplikasi Native',
     hero_t3: 'untuk Buitenzorg OS.',
-    hero_lead: 'Jelajahi 113+ aplikasi resmi siap pakai untuk kerja, profesi khusus, widget desktop, asisten AI hibrida, belajar, dan bermain — mulai dari PerambanServo, suite Office, 32 aplikasi profesi, 22 widget, hingga 20 aplikasi AI (PodcastStudioAI, VisionCaption, SqlPilot, StoryForge & TriviaArenaAI). Dikemas sebagai paket universal .bzpkg.',
-    hero_cta_explore: 'Jelajahi 113+ Aplikasi',
+    hero_lead: 'Jelajahi seluruh 119 aplikasi resmi siap pakai untuk kerja, profesi khusus, widget desktop, asisten AI hibrida, aksesibilitas disabilitas, belajar, dan bermain — termasuk SignBridge, SightGuide, BrailleStudio, VoiceBoardAAC, DyslexiaReader & EyeSwitchControl. Dikemas sebagai paket universal .bzpkg.',
+    hero_cta_explore: 'Jelajahi 119 Aplikasi',
     hero_cta_install: 'Cara Install di OS',
     stat_apps: 'Aplikasi OS',
     stat_cats: 'Kategori',
@@ -58,7 +58,7 @@ const I18N = {
     inst_m3_d: 'Sajikan seluruh folder packages/ dari PC Anda menggunakan CLI bz, lalu pasang aplikasi langsung lewat jaringan di Buitenzorg OS.',
     ab_eyebrow: 'APLIKASI PENDAMPING DESKTOP · WINDOWS · MACOS · LINUX',
     ab_title: 'Buitenzorg App Browser',
-    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 113+ aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
+    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 119 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
     ab_cta: 'Lihat di GitHub',
     ab_preview: 'Pratinjau Galeri',
     footer_note: 'Bagian resmi dari ekosistem Buitenzorg OS (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl) — oleh Gravicode Studios & DotNetVibeCoderz.',
@@ -103,12 +103,12 @@ const I18N = {
     nav_catalog: 'Catalog',
     nav_install: 'How to Install',
     nav_browser: 'App Browser',
-    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 113+ APPS VERIFIED LIVE ON QEMU',
+    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 119/119 APPS VERIFIED LIVE ON QEMU (100%)',
     hero_t1: 'One Native App',
     hero_t2: 'Ecosystem Built',
     hero_t3: 'for Buitenzorg OS.',
-    hero_lead: 'Explore 113+ ready-to-run apps for work, specialized professions, desktop widgets, hybrid AI assistants, learning, and play — from PerambanServo and Office suites to 32 profession tools, 22 widgets, and 20 AI apps (PodcastStudioAI, VisionCaption, SqlPilot, StoryForge & TriviaArenaAI). Distributed as verified .bzpkg installers.',
-    hero_cta_explore: 'Explore 113+ Apps',
+    hero_lead: 'Explore all 119 ready-to-run apps for work, specialized professions, desktop widgets, hybrid AI assistants, disability accessibility, learning, and play — including SignBridge, SightGuide, BrailleStudio, VoiceBoardAAC, DyslexiaReader & EyeSwitchControl. Distributed as verified .bzpkg installers.',
+    hero_cta_explore: 'Explore 119 Apps',
     hero_cta_install: 'Install on OS',
     stat_apps: 'OS Apps',
     stat_cats: 'Categories',
@@ -152,7 +152,7 @@ const I18N = {
     inst_m3_d: 'Serve the entire packages/ directory from your PC via the bz CLI and install over the network straight inside Buitenzorg OS.',
     ab_eyebrow: 'DESKTOP COMPANION · WINDOWS · MACOS · LINUX',
     ab_title: 'Buitenzorg App Browser',
-    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 113+ apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
+    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 119 apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
     ab_cta: 'View on GitHub',
     ab_preview: 'Preview Gallery',
     footer_note: 'Official app ecosystem of Buitenzorg OS (Rust Kernel + Managed .NET 10 RustCLR + POSIX musl) — by Gravicode Studios & DotNetVibeCoderz.',
@@ -219,7 +219,8 @@ const STAGE_ITEMS = [
   { slug: 'boyemu', shot: 'assets/shots/boyemu/01-nusantara-dmg.webp', tag: 'SHARP SM83 EMU', label: 'BoyEmu' },
   { slug: 'rimbaquest', shot: 'assets/shots/rimbaquest/01-temple-dark.webp', tag: 'ACTION RPG 2D', label: 'RimbaQuest' },
   { slug: 'adwam', shot: 'assets/shots/adwam/01-today-dark.webp', tag: '34/34 OK · PORT', label: 'Adwam' },
-  { slug: 'catur', shot: 'assets/shots/catur/01-play-dark.webp', tag: 'CHESS AI', label: 'Catur' }
+  { slug: 'catur', shot: 'assets/shots/catur/01-opening-wood-dark.webp', tag: 'CHESS AI', label: 'Catur' },
+  { slug: 'voiceboardaac', shot: 'assets/shots/voiceboardaac/01-main-dark-id.webp', tag: 'ACCESSIBILITY · AAC', label: 'VoiceBoardAAC' }
 ];
 
 const BENTO_SLUGS = [
@@ -230,7 +231,7 @@ const BENTO_SLUGS = [
   { slug: 'rimbaquest', cls: 'bento-wide', extraBadge: 'NUSANTARA RPG' }
 ];
 
-const TERM_SLUGS = ['perambanservo', 'balapnusantara', 'boyemu', 'adwam', 'lembarkerja', 'catur'];
+const TERM_SLUGS = ['perambanservo', 'balapnusantara', 'boyemu', 'adwam', 'catur', 'voiceboardaac'];
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -388,9 +389,14 @@ function setupHeroStage() {
     const ms = $('#stageMilestone');
 
     if (img) {
+      const targetShot = item.shot || app?.screenshots?.[0] || 'assets/shots/perambanservo/01-home-dark.webp';
       img.style.opacity = '0.25';
       setTimeout(() => {
-        img.src = item.shot;
+        img.onerror = () => {
+          img.onerror = null;
+          if (app?.screenshots?.[0] && img.src !== app.screenshots[0]) img.src = app.screenshots[0];
+        };
+        img.src = targetShot;
         img.alt = `${app?.name || item.label} — Buitenzorg OS Preview`;
         img.style.opacity = '1';
       }, 140);

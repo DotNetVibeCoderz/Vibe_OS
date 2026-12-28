@@ -24,8 +24,8 @@
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 22 | 0 | **100,0%** | 22 widget lulus QEMU |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 4 | 6 | **40%** | 10 paket lulus QEMU |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
-| **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **104** | **9** | **87,4%** | 🏆 **113/119 paket lulus QEMU (95,0%)**, termasuk 9 parsial! |
+| **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **110** | **9** | **92,4%** | 🏆 **119/119 PAKET ROADMAP LULUS LIVE QEMU (100%!)** *(110 penuh + 9 parsial)* |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -38,7 +38,7 @@
 | **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 14 | 6 | 20 | ✅ **20/20 paket teruji QEMU** (14 penuh + 6 parsial · Wave 9 & Wave 10 selesai!) |
-| **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
+| **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 6 | 0 | 6 | ✅ **100% Selesai Penuh (6/6 Live QEMU!)** — Wave 11 Grand Finale |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
 ---
@@ -262,20 +262,30 @@
 
 ---
 
-## ⏳ Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas (6 Aplikasi · `src/Accessibility/<AppName>`)
+## ✅ Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas (6 Aplikasi · `src/Accessibility/<AppName>` — 100% Selesai!)
 
 | ID | Kategori | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `AC-01` | Accessibility | **SignBridge** | `Accessibility/SignBridge` | C# JIT + Skia + CV/AI Vision + Audio (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | 🔜 Berikutnya |
-| `AC-02` | Accessibility | **SightGuide** | `Accessibility/SightGuide` | C# JIT + Skia + OCR/AI Vision + TTS (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AC-03` | Accessibility | **BrailleStudio** | `Accessibility/BrailleStudio` | C# JIT + Skia + Audio + `.BRF` (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AC-04` | Accessibility | **VoiceBoardAAC** | `Accessibility/VoiceBoardAAC` | C# JIT + Skia + Audio + SQLite 3 (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AC-05` | Accessibility | **DyslexiaReader** | `Accessibility/DyslexiaReader` | C# JIT + Skia + TTS (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
-| `AC-06` | Accessibility | **EyeSwitchControl** | `Accessibility/EyeSwitchControl` | C# JIT + Skia + Webcam CV (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `AC-01` | Accessibility | **SignBridge** | [`Accessibility/SignBridge`](src/Accessibility/SignBridge/README.md) | C# JIT + CV/AI Vision + Audio `.WAV` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `AC-02` | Accessibility | **SightGuide** | [`Accessibility/SightGuide`](src/Accessibility/SightGuide/README.md) | C# JIT + AI Vision + OCR Magnifier + `.WAV` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `AC-03` | Accessibility | **BrailleStudio** | [`Accessibility/BrailleStudio`](src/Accessibility/BrailleStudio/README.md) | C# JIT + UEB 6-Dot + Perkins + `.BRF` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `AC-04` | Accessibility | **VoiceBoardAAC** | [`Accessibility/VoiceBoardAAC`](src/Accessibility/VoiceBoardAAC/README.md) | C# JIT + Fitzgerald 3×3 + Switch Scan + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `AC-05` | Accessibility | **DyslexiaReader** | [`Accessibility/DyslexiaReader`](src/Accessibility/DyslexiaReader/README.md) | C# JIT + Bionic + Reading Ruler + `.WAV`/`.MD` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `AC-06` | Accessibility | **EyeSwitchControl** | [`Accessibility/EyeSwitchControl`](src/Accessibility/EyeSwitchControl/README.md) | C# JIT + Single-Switch + Morse + Head/Blink CV (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
 
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-29 (Siklus 39 · WAVE 11 GRAND FINALE — 6 Aplikasi Aksesibilitas & Dukungan Disabilitas: `SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl` · 119/119 PAKET ROADMAP LULUS LIVE QEMU = 100%!)**:
+  - Menyelesaikan 100% DoD (antarmuka inklusif kontras tinggi + AI Hibrida `Local GGUF` + `Brankas OS` + `Manual Cloud`, 12 karya 3D GPT Image 2.5 Flare, uji PC & live QEMU **66/66 checks lulus**, 24 tangkapan layar ter-QA visual Dark/Light × ID/EN, 6 `.bzpkg` + `.sha256`, docs lengkap, serta 36 grafis & copy marketing dwibahasa `id/` & `en/`):
+  1. **`AC-01` `Accessibility/SignBridge` v1.0.0** — Penerjemah bahasa isyarat **BISINDO & ASL** (pencocokan gestur 5 jari CV), papan **Live Caption** huruf besar kontras tinggi, frasa cepat 1-ketuk, sinyal audio TTS `.WAV` & transkrip `.TXT`; **11/11 checks lulus di PC & QEMU** (`MILESTONE: SIGNBRIDGE OK`, `signbridge.bzpkg` 126.068 B).
+  2. **`AC-02` `Accessibility/SightGuide` v1.0.0** — Asisten **tuna netra & low vision**: narasi adegan kamera arah jam, detektor nominal uang **Rupiah (100k/50k/20k/10k) & USD ($20)**, kaca pembesar OCR kontras tinggi **`2×/4×/8×`**, nada panduan audio `.WAV` & laporan `.TXT`; **11/11 checks lulus di PC & QEMU** (`MILESTONE: SIGHTGUIDE OK`, `sightguide.bzpkg` 130.177 B).
+  3. **`AC-03` `Accessibility/BrailleStudio` v1.0.0** — Transliterator dua arah Latin ↔ **Braille 6-titik UEB Grade 1**, visualisasi matriks titik taktil `2×3` besar di layar, **papan ketik Perkins 6-titik (`F/D/S` + `J/K/L`)**, & ekspor embosser standar **`.BRF`**; **11/11 checks lulus di PC & QEMU** (`MILESTONE: BRAILLESTUDIO OK`, `braillestudio.bzpkg` 123.017 B).
+  4. **`AC-04` `Accessibility/VoiceBoardAAC` v1.0.0** — Papan komunikasi **AAC `3×3` berkode warna Fitzgerald Key** WCAG AAA lintas 4 profil (*Rumah/Medis/Sekolah/Darurat*), **Switch Scanning 1-Tombol**, basis data biner **SQLite 3 asli (`VOICEAAC.DB`)** & sinyal ucapan `.WAV`; **11/11 checks lulus di PC & QEMU** (`MILESTONE: VOICEBOARDAAC OK`, `voiceboardaac.bzpkg` 145.729 B).
+  5. **`AC-05` `Accessibility/DyslexiaReader` v1.0.0** — Pembaca dokumen ramah **disleksia & ADHD**: mode *Bionic Reading*, *Reading Ruler* anti-loncat baris, 4 palet kertas rendah-silau (*Krem Hangat*, *Mint Lembut*, *Biru Tenang*, *Gelap Fokus*), pemecah suku kata ID/EN, spasi `+45%`, tempo `.WAV` & ekspor `.MD`; **11/11 checks lulus di PC & QEMU** (`MILESTONE: DYSLEXIAREADER OK`, `dyslexiareader.bzpkg` 120.646 B).
+  6. **`AC-06` `Accessibility/EyeSwitchControl` v1.0.0** — Kendali **disabilitas motorik**: papan ketik **Row-Column Single-Switch Scanning 4×6**, dekoder **Kode Morse-ke-Teks penuh (`A–Z`, `0–9`)**, simulator pelacak kepala & kedipan webcam CV, prediksi kata dwibahasa ID/EN & makro darurat; **11/11 checks lulus di PC & QEMU** (`MILESTONE: EYESWITCHCONTROL OK`, `eyeswitchcontrol.bzpkg` 117.537 B).
+  - 🏆🎉 **SELURUH ROADMAP WAVE 0–11 (119 / 119 PAKET BUITENZORG OS + APP BROWSER + 3D STOREFRONT) SELESAI & TERVERIFIKASI LIVE QEMU 100%!**
 
 - **2026-12-29 (Siklus 38 · Wave 10 Finale — 5 Aplikasi AI Hibrida: `PodcastStudioAI`, `VisionCaption`, `SqlPilot`, `StoryForge`, `TriviaArenaAI` · WAVE 10 SELESAI 100% → 113/119 Paket QEMU · 95,0%!)**:
   - Menyelesaikan 100% DoD (kode `Shared/Assistant` dengan `Local GGUF` + `Brankas OS` + `Manual Cloud`, 10 karya GPT Image 2.5 Flare, uji PC & live QEMU **52/52 checks lulus**, 20 screenshot ter-QA visual Dark/Light × ID/EN, 5 `.bzpkg` + `.sha256`, docs lengkap, serta 30 grafis & copy marketing dwibahasa `id/` & `en/`):

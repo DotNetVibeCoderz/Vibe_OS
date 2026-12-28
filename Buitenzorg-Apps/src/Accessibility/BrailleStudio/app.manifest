@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.braillestudio",
+  "name": "BrailleStudio",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "BrailleStudio.dll",
+  "category": "ACCESSIBILITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Bidirectional Latin-Braille 6-dot UEB Grade 1 converter, Perkins keyboard & embosser .BRF export",
+  "description": "BrailleStudio adalah studio transliterasi dua arah teks Latin (ID & English UEB Grade 1) ke Braille 6-titik di Buitenzorg OS: visualisasi matriks sel Braille 2x3 besar, papan ketik Perkins 6-titik (F/D/S + J/K/L), pelatih Braille interaktif, ekspor berkas embosser standar .BRF, serta tutor AI Hibrida. BrailleStudio is a bidirectional Latin-to-6-dot UEB Braille converter with an interactive Perkins keyboard, tactile dot-cell visualizer, embosser .BRF export, and hybrid AI tutor.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "audio", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

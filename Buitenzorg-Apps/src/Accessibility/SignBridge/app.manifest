@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.signbridge",
+  "name": "SignBridge",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SignBridge.dll",
+  "category": "ACCESSIBILITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "BISINDO/ASL sign language translator, high-contrast Live Caption board & quick TTS audio cues",
+  "description": "SignBridge adalah aplikasi aksesibilitas penerjemah bahasa isyarat BISINDO/ASL dan papan Live Caption berhuruf besar kontras tinggi untuk penyandang tuna rungu dan tuna wicara di Buitenzorg OS: kenali gestur 5 jari CV/AI Vision, susun kalimat isyarat ke teks, putar frasa cepat dengan sinyal audio PCM .WAV, dan gunakan AI Hibrida (GGUF lokal + Brankas OS/Cloud). SignBridge is a hybrid AI BISINDO/ASL sign language translator, high-contrast Live Caption board, and quick TTS phrase cue studio for deaf and hard-of-hearing accessibility.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "audio", "camera", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

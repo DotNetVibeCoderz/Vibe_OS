@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.sightguide",
+  "name": "SightGuide",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SightGuide.dll",
+  "category": "ACCESSIBILITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Blind & low-vision AI scene narrator, Rupiah/USD currency detector, 2x-8x magnifier & audio beacon",
+  "description": "SightGuide adalah asisten aksesibilitas tuna netra dan low vision berbasis AI Hibrida di Buitenzorg OS: deskripsi adegan kamera (AI Vision Lokal/Azure/Google/HF), detektor nominal uang Rupiah & USD berbasis warna, pembaca dokumen OCR-to-Speech, kaca pembesar kontras tinggi 2x–8x, & sinyal panduan audio PCM .WAV. SightGuide is a hybrid AI blind and low-vision assistant with camera scene narration, Rupiah/USD banknote detection, 2x-8x high-contrast magnifier, OCR reader, and PCM audio cues.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "camera", "audio", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

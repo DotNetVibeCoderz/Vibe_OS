@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.eyeswitchcontrol",
+  "name": "EyeSwitchControl",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "EyeSwitchControl.dll",
+  "category": "ACCESSIBILITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Motor-accessibility single-switch scanner, Morse-to-Text decoder, head/blink tracker & word predictor",
+  "description": "EyeSwitchControl adalah aplikasi aksesibilitas disabilitas motorik untuk Buitenzorg OS: pemindaian papan ketik saklar tunggal (Row-Column Single-Switch Scanning), dekoder kode Morse ke teks penuh, simulator pelacak kedipan mata & arah kepala webcam CV, prediksi kata ID/EN 3x lebih cepat, makro desktop cepat, & pelengkap kalimat AI Hibrida. EyeSwitchControl is a motor-accessibility single-switch row-column scanner, Morse-to-Text decoder, head/blink CV tracker simulator, bilingual word predictor, and hybrid AI sentence assistant.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "camera", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

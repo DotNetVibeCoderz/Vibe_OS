@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.dyslexiareader",
+  "name": "DyslexiaReader",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "DyslexiaReader.dll",
+  "category": "ACCESSIBILITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Dyslexia & ADHD reader with Bionic Reading, Reading Ruler, low-glare palettes, syllabifier & Read-Aloud",
+  "description": "DyslexiaReader adalah pembaca dokumen ramah disleksia dan ADHD di Buitenzorg OS: mode Bionic Reading (jangkar awal kata), Reading Ruler anti-loncat baris, 4 palet kertas rendah-silau (Cream, Mint, Soft Blue, Dark Slate), pemecah suku kata ID/EN, tempo baca Read-Aloud .WAV, & penyederhana teks AI Hibrida. DyslexiaReader is a dyslexia and ADHD-friendly reader with Bionic Reading, an anti-skip Reading Ruler, low-glare paper themes, bilingual syllabifier, audio pacing cues, and hybrid AI plain-language summarization.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "audio", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

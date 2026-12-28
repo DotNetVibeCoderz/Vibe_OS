@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.voiceboardaac",
+  "name": "VoiceBoardAAC",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "VoiceBoardAAC.dll",
+  "category": "ACCESSIBILITY",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "High-contrast 3x3 AAC symbol communication board, single-switch scanning, SQLite 3 profiles & TTS cues",
+  "description": "VoiceBoardAAC adalah papan komunikasi Augmentatif dan Alternatif (AAC) berkode warna Fitzgerald Key kontras tinggi untuk penyandang disabilitas wicara dan motorik di Buitenzorg OS: grid simbol 3x3 lintas 4 profil (Rumah, Medis, Sekolah, Darurat), penyusun kalimat 1-ketuk, mode Switch Scanning 1-Tombol, penyimpanan profil SQLite 3 asli (VOICEAAC.DB), sinyal suara PCM .WAV, & pelengkap kalimat AI Hibrida. VoiceBoardAAC is a high-contrast Fitzgerald-Key 3x3 AAC communication board with single-switch scanning, genuine SQLite 3 profile storage, PCM speech cues, and hybrid AI sentence expansion.",
+  "permissions": ["ai.llm", "ai.cloud", "network", "audio", "filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
