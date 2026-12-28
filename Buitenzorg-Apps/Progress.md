@@ -20,12 +20,12 @@
 | **Subtotal Fase 1 (Aplikasi Harian · Wave 0–4)** | **39** | **39** | **0** | **100%** | 🏆 **FASE 1 SELESAI 100% (39/39 LIVE QEMU!)** |
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
-| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 11 | 0 | **91.7%** | 🔄 Berjalan (NetTopoLab lulus QEMU, berikutnya TeleprompterPro) |
+| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 9 | 3 | **75%** | 12 paket lulus QEMU. PR-27, PR-31 dan PR-32 masih parsial. |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 0 | 0 | **0%** | ⏳ Direncanakan |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 0 | 0 | **0%** | ⏳ Direncanakan |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **70** | **0** | **58.8%** | **70/119 terverifikasi di QEMU** |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–11)* | **119** | **68** | **3** | **57,1%** | 71/119 paket lulus QEMU (59,7%), termasuk 3 parsial. |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -35,7 +35,7 @@
 | **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
 | **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
-| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 31 | 1 | 32 | 96.9% selesai, tersisa 1 aplikasi Wave 7 |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 29 | 3 | 32 | 32 paket tersedia, 3 masih parsial. |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 0 | 22 | 22 | ⏳ Wave 8 (Work 6, Education 5, Home 6, Entertainment 5) |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 0 | 20 | 20 | ⏳ Wave 9–10 (`SpeakEnglish`, `ScanBusinessCard`, `MeetingScribe`, `SecondBrain`, `ChefFridge`, `SqlPilot`, dll.) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 0 | 6 | 6 | ⏳ Wave 11 (`SignBridge`, `SightGuide`, `BrailleStudio`, `VoiceBoardAAC`, `DyslexiaReader`, `EyeSwitchControl`) |
@@ -180,7 +180,7 @@
 
 ---
 
-## 🔄 Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media · 91.7% Selesai)
+## 🔄 Wave 7 — Aplikasi Profesi Khusus Batch 3 (12 Aplikasi · Medis, Farmasi, Elektro, Logistik, Tani, Hukum, Tambang, Net & Media · 12 paket teruji, 9 selesai)
 
 | ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -190,12 +190,12 @@
 | `PR-24` | ElectricalEngineer | **CircuitLab** | [`Profession/ElectricalEngineer/CircuitLab`](src/Profession/ElectricalEngineer/CircuitLab/README.md) | C# JIT + Skia + SPICE (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ Selesai |
 | `PR-25` | Logistics | **GudangWMS** | [GudangWMS](src/Profession/Logistics/GudangWMS/README.md) | C# JIT + Skia + SQLite (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU, kamera fisik belum diuji |
 | `PR-26` | Logistics | **ContainerLoad3D** | [ContainerLoad3D](src/Profession/Logistics/ContainerLoad3D/README.md) | C# JIT + Skia/3D (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 17/17 QEMU |
-| `PR-27` | Agriculture | **TaniSmart** | [TaniSmart](src/Profession/Agriculture/TaniSmart/README.md) | C# JIT + Skia + CV + SQLite (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 13/13 QEMU |
+| `PR-27` | Agriculture | **TaniSmart** | [TaniSmart](src/Profession/Agriculture/TaniSmart/README.md) | C# JIT + Skia + CV + SQLite (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 13/13 QEMU, Indikator warna lokal, validasi gejala dan pengujian awan tersisa |
 | `PR-28` | Culinary | **KitchenCosting** | [KitchenCosting](src/Profession/Culinary/KitchenCosting/README.md) | C# JIT + SQLite (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 13/13 QEMU |
 | `PR-29` | Legal | **PerkaraDesk** | [PerkaraDesk](src/Profession/Legal/PerkaraDesk/README.md) | C# JIT + SQLite (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
 | `PR-30` | Mining | **BoreholeLog** | [BoreholeLog](src/Profession/Mining/BoreholeLog/README.md) | C# JIT + Skia + SQLite (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU |
-| `PR-31` | NetworkAdmin | **NetTopoLab** | [NetTopoLab](src/Profession/NetworkAdmin/NetTopoLab/README.md) | C# JIT + UI (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | ✅ 13/13 QEMU |
-| `PR-32` | Media | **TeleprompterPro** | `Profession/Media/TeleprompterPro` | C# JIT + Skia (`ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antre |
+| `PR-31` | NetworkAdmin | **NetTopoLab** | [NetTopoLab](src/Profession/NetworkAdmin/NetTopoLab/README.md) | C# JIT + UI (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 13/13 QEMU, Simulasi luring saja |
+| `PR-32` | Media | **TeleprompterPro** | [TeleprompterPro](src/Profession/Media/TeleprompterPro/README.md) | C# JIT + Skia (`ID/EN`) | [~] | [x] | [x] | [x] | [x] | 🔄 11/11 QEMU, Target 60 fps belum tercapai |
 
 ---
 
@@ -276,6 +276,8 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-28 (Siklus 26, Wave 7)** — PR-32 [TeleprompterPro](src/Profession/Media/TeleprompterPro/docs/testing.md) v1.0.0 lulus 11/11 di PC dan QEMU. Naskah TXT, cermin, fokus dan stopwatch segmen. QEMU mencapai 24–29 fps pada pengujian ini. Empat screenshot serta materi promosi ID/EN.
 
 - **2026-12-28 (Siklus 25, Wave 7)** — PR-31 [NetTopoLab](src/Profession/NetworkAdmin/NetTopoLab/docs/testing.md) v1.0.0 lulus 13/13 di PC dan QEMU. CIDR IPv4/IPv6, VLSM, tiga VLAN virtual dan simulasi rute. Diagnostik jaringan langsung belum tersedia. Empat screenshot serta materi promosi ID/EN.
 

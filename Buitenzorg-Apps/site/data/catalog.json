@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-28",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 70,
+    "osApps": 71,
     "desktopTools": 1,
-    "totalProducts": 71,
+    "totalProducts": 72,
     "categories": 15,
-    "screenshots": 287,
-    "totalPkgBytes": 31084508,
-    "totalPkgHuman": "29.64 MiB",
+    "screenshots": 291,
+    "totalPkgBytes": 31119181,
+    "totalPkgHuman": "29.68 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -106,7 +106,7 @@
         "id": "Profesi Khusus",
         "en": "Professions"
       },
-      "count": 31
+      "count": 32
     },
     {
       "key": "Security",
@@ -3416,6 +3416,55 @@
       ],
       "marketingId": "assets/mkt/tebakkata/banner-id.webp",
       "marketingEn": "assets/mkt/tebakkata/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.teleprompterpro",
+      "slug": "teleprompterpro",
+      "name": "TeleprompterPro",
+      "version": "1.0.0",
+      "category": "Profession",
+      "subCategory": "Media",
+      "categoryLabel": {
+        "id": "Profesi Khusus",
+        "en": "Professions"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "C# .NET 10 JIT + Skia",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Buitenzorg-Apps (Gravicode Studios)",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "a scrolling script reader with mirrored text and a segment stopwatch",
+      "descId": "Naskah berjalan, mode cermin dan pewaktu segmen siaran.",
+      "descEn": "TeleprompterPro is a scrolling script reader with mirrored text and a segment stopwatch.",
+      "selftest": "11/11 OK",
+      "pkgFile": "teleprompterpro.bzpkg",
+      "pkgBytes": 34673,
+      "pkgSize": "34 KiB",
+      "sha256": "68a146959e66a37b9124149a80276db665de1bfe544237bf0d5399d2d171411d",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Media/TeleprompterPro/teleprompterpro.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Profession/Media/TeleprompterPro/teleprompterpro.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Media/TeleprompterPro",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Profession/Media/TeleprompterPro/docs",
+      "installCmd": "bz install teleprompterpro",
+      "runCmd": "run teleprompterpro",
+      "icon": "assets/icons/teleprompterpro.webp",
+      "screenshots": [
+        "assets/shots/teleprompterpro/01-studio-id.webp",
+        "assets/shots/teleprompterpro/02-cermin-id.webp",
+        "assets/shots/teleprompterpro/03-studio-en.webp",
+        "assets/shots/teleprompterpro/04-rundown-en.webp"
+      ],
+      "marketingId": "assets/mkt/teleprompterpro/banner-id.webp",
+      "marketingEn": "assets/mkt/teleprompterpro/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
