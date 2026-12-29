@@ -840,6 +840,33 @@ pub mod gfx3d_op {
     /// Which backend context `target` draws with: 0 the software
     /// rasterizer, 1 the host GPU through virtio-gpu 3D (virgl).
     pub const INFO: u32 = 10;
+    /// Clear context `target` with a procedural atmospheric sky dome:
+    /// `b` = [`super::gfx3d_clear`] bits, `ptr` = 24 `f32`s (zenith rgb,
+    /// horizon rgb, ground rgb, sun dir xyz, sun rgb, sun size, cam right xyz,
+    /// cam up xyz, cam fwd xyz, tanHalfFov, aspect, flags).
+    pub const CLEAR_SKY: u32 = 11;
+    /// Set a world-space user clip plane on context `target`: `a` = 1 enable /
+    /// 0 disable, `ptr` = 4 `f32`s `[nx, ny, nz, d]` keeping `dot(n, p) + d >= 0`.
+    pub const CLIP_PLANE: u32 = 12;
+    /// Directional shadow map control on context `target`:
+    /// `a` = 0 disable, 1 begin shadow pass (`b` = map size 64..512, `c` = PCF
+    /// radius 0..2, `d` = depth bias in 1e-4 units, `ptr` = 16 `f32`s light VP),
+    /// 2 end shadow pass (keeps map bound for `RECEIVE_SHADOW` draws).
+    pub const SHADOW_SETUP: u32 = 13;
+    /// Copy context `target`'s color buffer into a texture resource: `a` =
+    /// existing texture id to overwrite (0 = allocate new), `b` = horizontal
+    /// ripple amplitude in 1/1000 of width (0 = flat), `c` = phase in 1/1000 rad.
+    /// Returns the texture id.
+    pub const COPY_TO_TEX: u32 = 14;
+    /// Run native post-processing on context `target` (SSAO, Bloom, Tone
+    /// Mapping, Exposure, Vignette, Saturation/Contrast, Chromatic Aberration,
+    /// FXAA): `ptr` = 16 `f32`s parameter block.
+    pub const POST_PROCESS: u32 = 15;
+    /// Draw `len2` instances of mesh `a` with texture `b`, flags `c`, color `d`:
+    /// `ptr` = 16 `f32`s view-projection matrix, `ptr2` = `len2` blocks of 16
+    /// `f32` model matrices (optionally followed by per-instance tint when
+    /// `len == 1`). Returns total pixels << 32 | triangles drawn.
+    pub const DRAW_INSTANCED: u32 = 16;
 }
 
 /// [`gfx3d_op::CLEAR`] bits.
@@ -858,6 +885,9 @@ pub mod gfx3d_flags {
     pub const LAMBERT: u32 = 1;
     /// Diffuse + Blinn-Phong specular per vertex.
     pub const PHONG: u32 = 2;
+    /// Metallic-roughness PBR (Cook-Torrance/Schlick + sky/ground IBL).
+    /// Uses `SHININESS_SHIFT` as roughness (0..255) and `SPECULAR_SHIFT` as metallic (0..255).
+    pub const PBR: u32 = 3;
     /// Mask of the shading model.
     pub const SHADING_MASK: u32 = 3;
     /// Draw back faces too (no culling).
@@ -870,10 +900,22 @@ pub mod gfx3d_flags {
     pub const NO_DEPTH_WRITE: u32 = 32;
     /// Blend over the color buffer with the material alpha.
     pub const BLEND: u32 = 64;
-    /// Bits 8-15: specular exponent (PHONG; 0 = 32).
+    /// Additive blending (`dst + src * alpha`, clamped) for glows, sparks and fire.
+    pub const ADDITIVE: u32 = 128;
+    /// Bits 8-15: specular exponent (PHONG; 0 = 32), roughness (PBR), or band count (TOON).
     pub const SHININESS_SHIFT: u32 = 8;
-    /// Bits 16-23: specular strength 0-255 (PHONG; 0 = 128).
+    /// Bits 16-23: specular strength 0-255 (PHONG; 0 = 128) or metallic 0-255 (PBR).
     pub const SPECULAR_SHIFT: u32 = 16;
+    /// Quantized cel-shaded lighting (ThreeNet ShadingModel.Toon).
+    pub const TOON: u32 = 1 << 24;
+    /// Perspective-correct 2x2 bilinear texture sampling.
+    pub const FILTER_LINEAR: u32 = 1 << 25;
+    /// Invert front-face winding to clockwise (for mirrored planar reflections).
+    pub const FRONT_CW: u32 = 1 << 26;
+    /// Sample the context's shadow map (PCF soft shadows) when active.
+    pub const RECEIVE_SHADOW: u32 = 1 << 27;
+    /// Apply a small polygon depth bias toward the camera (for decals).
+    pub const DEPTH_BIAS: u32 = 1 << 28;
 }
 
 /// Layout of the [`gfx3d_op::LIGHTS`] block (indices of `f32`s).
@@ -890,15 +932,61 @@ pub mod gfx3d_light {
     pub const FOG_END: usize = 10;
     /// Number of lights that follow (at most [`MAX_LIGHTS`]).
     pub const COUNT: usize = 11;
-    /// First light; each takes [`STRIDE`] floats: kind (0 directional,
-    /// 1 point), x, y, z (directional: the direction the light travels;
-    /// point: its position), r, g, b (color times intensity), range (point:
-    /// distance where it fades out, 0 = never).
+    /// First light; each takes [`STRIDE`] floats: kind (`0` directional,
+    /// `1` point, `2` spot followed by a `4` spot-cone continuation slot,
+    /// `3` hemisphere sky/ground), x, y, z (directional: light travel dir;
+    /// point/spot: position; hemisphere: sky r,g,b), r, g, b (color * intensity;
+    /// hemisphere: ground r,g,b), range (point/spot fade distance; hemisphere: intensity).
     pub const LIGHTS: usize = 12;
     /// Floats per light.
     pub const STRIDE: usize = 8;
-    /// Lights a context can hold.
-    pub const MAX_LIGHTS: usize = 8;
+    /// Light slots a context can hold (supports up to 16 slots including spot continuations).
+    pub const MAX_LIGHTS: usize = 16;
+}
+
+/// Layout of the [`gfx3d_op::POST_PROCESS`] parameter block (16 `f32`s).
+pub mod gfx3d_post {
+    /// Bitmask: 1=SSAO, 2=Bloom, 4=ToneMap, 8=Vignette, 16=FXAA, 32=ChromaticAberration, 64=ColorGrade.
+    pub const FLAGS: usize = 0;
+    /// Exposure multiplier applied before tone mapping (default 1.0).
+    pub const EXPOSURE: usize = 1;
+    /// Tone mapping curve: 0=None, 1=Reinhard, 2=ACES, 3=Filmic.
+    pub const TONE_MAP: usize = 2;
+    /// Luminance threshold (0..1) above which pixels contribute to bloom.
+    pub const BLOOM_THRESHOLD: usize = 3;
+    /// Bloom glow intensity multiplier (0..2).
+    pub const BLOOM_INTENSITY: usize = 4;
+    /// SSAO sample radius in pixels (2..10).
+    pub const SSAO_RADIUS: usize = 5;
+    /// SSAO darkening strength (0..2).
+    pub const SSAO_INTENSITY: usize = 6;
+    /// Radial corner vignette darkening (0..1).
+    pub const VIGNETTE: usize = 7;
+    /// Vignette falloff softness (0..1).
+    pub const VIGNETTE_SOFTNESS: usize = 8;
+    /// Colour saturation multiplier (0 = greyscale, 1 = normal, >1 = vivid).
+    pub const SATURATION: usize = 9;
+    /// Colour contrast multiplier (1 = normal).
+    pub const CONTRAST: usize = 10;
+    /// Chromatic aberration edge fringe strength (0..1).
+    pub const CHROMATIC: usize = 11;
+    /// Total `f32` count of the post-process parameter block.
+    pub const LEN: usize = 16;
+
+    /// Enable screen-space ambient occlusion (depth creases).
+    pub const FL_SSAO: u32 = 1;
+    /// Enable bright-pass soft bloom glow.
+    pub const FL_BLOOM: u32 = 2;
+    /// Enable exposure and tone mapping.
+    pub const FL_TONE_MAP: u32 = 4;
+    /// Enable radial corner vignette.
+    pub const FL_VIGNETTE: u32 = 8;
+    /// Enable luminance-guided FXAA edge smoothing.
+    pub const FL_FXAA: u32 = 16;
+    /// Enable radial R/B chromatic aberration.
+    pub const FL_CHROMATIC: u32 = 32;
+    /// Enable saturation and contrast grading.
+    pub const FL_COLOR_GRADE: u32 = 64;
 }
 
 /// Operations of the [`sysno::USER_OP`] syscall (request fields in order).

@@ -33,6 +33,12 @@ internal static class G3dNative
     [DllImport("buitenzorg")] internal static extern int G3dReadPixel(int context, int x, int y);
     [DllImport("buitenzorg")] internal static extern int G3dRead(int context, int[] pixels);
     [DllImport("buitenzorg")] internal static extern int G3dInfo(int context);
+    [DllImport("buitenzorg")] internal static extern int G3dClearSky(int context, int bits, float[] skyParams);
+    [DllImport("buitenzorg")] internal static extern int G3dClipPlane(int context, int enabled, float[] plane4);
+    [DllImport("buitenzorg")] internal static extern int G3dShadow(int context, int mode, int size, int softness, int bias, float[] lightVp);
+    [DllImport("buitenzorg")] internal static extern int G3dCopyToTex(int context, int existingTex, int rippleAmp, int ripplePhase);
+    [DllImport("buitenzorg")] internal static extern int G3dPostProcess(int context, float[] postParams);
+    [DllImport("buitenzorg")] internal static extern long G3dDrawInstanced(int context, int mesh, int texture, int flags, int color, float[] viewProj16, float[] instanceMatrices, int[]? instanceColors);
 
     static int _mode; // 0 unknown, 1 kernel, 2 simulated
 
@@ -224,6 +230,20 @@ public struct Matrix4
         return r;
     }
 
+    /// <summary>Householder reflection matrix across plane `dot(normal, p) + d = 0` (unit normal).</summary>
+    public static Matrix4 Reflection(Vector3 normal, float d)
+    {
+        var n = Vector3.Normalize(normal);
+        float a = n.X, b = n.Y, c = n.Z;
+        return new Matrix4
+        {
+            M00 = 1 - 2 * a * a, M01 = -2 * a * b, M02 = -2 * a * c, M03 = -2 * a * d,
+            M10 = -2 * b * a, M11 = 1 - 2 * b * b, M12 = -2 * b * c, M13 = -2 * b * d,
+            M20 = -2 * c * a, M21 = -2 * c * b, M22 = 1 - 2 * c * c, M23 = -2 * c * d,
+            M33 = 1,
+        };
+    }
+
     internal void CopyTo(float[] d, int o)
     {
         d[o] = M00; d[o + 1] = M01; d[o + 2] = M02; d[o + 3] = M03;
@@ -240,36 +260,64 @@ public enum DrawFlags
     Unlit = 0,
     Lambert = 1,
     Phong = 2,
+    /// <summary>Metallic-roughness PBR (roughness in bits 8..15, metallic in bits 16..23).</summary>
+    Pbr = 3,
     DoubleSided = 4,
     Wireframe = 8,
     NoDepthTest = 16,
     NoDepthWrite = 32,
     Blend = 64,
+    /// <summary>Additive glow blending (fire, sparks, particles).</summary>
+    Additive = 128,
+    /// <summary>Cel-shaded quantized diffuse bands + subtle grazing rim.</summary>
+    Toon = 1 << 24,
+    /// <summary>Perspective-correct 2x2 bilinear texture sampling.</summary>
+    FilterLinear = 1 << 25,
+    /// <summary>Clockwise front-face winding (mirrored planar reflection pass).</summary>
+    FrontCw = 1 << 26,
+    /// <summary>Sample the context's directional shadow map (PCF soft shadows).</summary>
+    ReceiveShadow = 1 << 27,
+    /// <summary>Polygon depth bias toward the camera (decals).</summary>
+    DepthBias = 1 << 28,
 }
 
 /// <summary>One light for <see cref="Lighting"/>.</summary>
 public struct LightSource
 {
-    public bool IsPoint;
-    /// <summary>Directional: the direction the light travels. Point: its position.</summary>
+    /// <summary>0 directional, 1 point, 2 spot, 3 hemisphere.</summary>
+    public int Kind;
+    public bool IsPoint { get => Kind == 1; set => Kind = value ? 1 : 0; }
+    /// <summary>Directional: travel direction. Point/Spot: position. Hemisphere: sky RGB (0..1).</summary>
     public Vector3 Vector;
-    /// <summary>0xRRGGBB.</summary>
+    /// <summary>Spot: unit direction the cone points.</summary>
+    public Vector3 SpotDirection;
+    /// <summary>0xRRGGBB (Hemisphere: sky color).</summary>
     public int Color;
+    /// <summary>Hemisphere: ground color 0xRRGGBB.</summary>
+    public int GroundColor;
     public float Intensity;
-    /// <summary>Point lights: the distance where the light fades out (0 = never).</summary>
+    /// <summary>Point/Spot lights: distance where the light fades out (0 = never).</summary>
     public float Range;
+    /// <summary>Spot light inner/outer cone half angles in radians.</summary>
+    public float InnerAngle, OuterAngle;
 
     public static LightSource Directional(Vector3 direction, int color = 0xFFFFFF, float intensity = 1f) =>
-        new LightSource { Vector = direction, Color = color, Intensity = intensity };
+        new LightSource { Kind = 0, Vector = direction, Color = color, Intensity = intensity };
 
     public static LightSource Point(Vector3 position, int color = 0xFFFFFF, float intensity = 1f, float range = 0) =>
-        new LightSource { IsPoint = true, Vector = position, Color = color, Intensity = intensity, Range = range };
+        new LightSource { Kind = 1, Vector = position, Color = color, Intensity = intensity, Range = range };
+
+    public static LightSource Spot(Vector3 position, Vector3 direction, int color = 0xFFFFFF, float intensity = 1f, float range = 0, float innerAngle = 0.35f, float outerAngle = 0.6f) =>
+        new LightSource { Kind = 2, Vector = position, SpotDirection = Vector3.Normalize(direction), Color = color, Intensity = intensity, Range = range, InnerAngle = innerAngle, OuterAngle = outerAngle };
+
+    public static LightSource Hemisphere(int skyColor, int groundColor, float intensity = 0.5f) =>
+        new LightSource { Kind = 3, Color = skyColor, GroundColor = groundColor, Intensity = intensity };
 }
 
-/// <summary>Ambient light, up to 8 lights, fog and the eye position of a context.</summary>
+/// <summary>Ambient light, up to 16 light slots (directional/point/spot/hemisphere), fog and eye.</summary>
 public sealed class Lighting
 {
-    public const int MaxLights = 8;
+    public const int MaxLights = 12;
     public int AmbientColor = 0xFFFFFF;
     public float AmbientIntensity = 0.3f;
     public Vector3 Eye = new Vector3(0, 0, 10);
@@ -282,21 +330,46 @@ public sealed class Lighting
 
     internal float[] ToBlock()
     {
-        int n = Math.Min(Lights.Count, MaxLights);
-        var b = new float[12 + 8 * n];
+        var slots = new List<float>();
+        int slotCount = 0;
+        for (int i = 0; i < Lights.Count && slotCount < 16; i++)
+        {
+            var l = Lights[i];
+            if (l.Kind == 2 && slotCount + 2 > 16) break;
+            if (l.Kind == 3)
+            {
+                // Hemisphere: kind=3, sky rgb, ground rgb, intensity
+                slots.Add(3f);
+                slots.Add(Ch(l.Color, 16)); slots.Add(Ch(l.Color, 8)); slots.Add(Ch(l.Color, 0));
+                slots.Add(Ch(l.GroundColor, 16)); slots.Add(Ch(l.GroundColor, 8)); slots.Add(Ch(l.GroundColor, 0));
+                slots.Add(l.Intensity);
+                slotCount++;
+            }
+            else
+            {
+                slots.Add(l.Kind);
+                slots.Add(l.Vector.X); slots.Add(l.Vector.Y); slots.Add(l.Vector.Z);
+                slots.Add(Ch(l.Color, 16) * l.Intensity); slots.Add(Ch(l.Color, 8) * l.Intensity); slots.Add(Ch(l.Color, 0) * l.Intensity);
+                slots.Add(l.Range);
+                slotCount++;
+                if (l.Kind == 2)
+                {
+                    var d = Vector3.Normalize(l.SpotDirection);
+                    slots.Add(4f);
+                    slots.Add(d.X); slots.Add(d.Y); slots.Add(d.Z);
+                    slots.Add(MathF.Cos(l.InnerAngle));
+                    slots.Add(MathF.Cos(l.OuterAngle));
+                    slots.Add(0f); slots.Add(0f);
+                    slotCount++;
+                }
+            }
+        }
+        var b = new float[12 + slots.Count];
         b[0] = Ch(AmbientColor, 16) * AmbientIntensity; b[1] = Ch(AmbientColor, 8) * AmbientIntensity; b[2] = Ch(AmbientColor, 0) * AmbientIntensity;
         b[3] = Eye.X; b[4] = Eye.Y; b[5] = Eye.Z;
         b[6] = Ch(FogColor, 16); b[7] = Ch(FogColor, 8); b[8] = Ch(FogColor, 0);
-        b[9] = FogStart; b[10] = FogEnd; b[11] = n;
-        for (int i = 0; i < n; i++)
-        {
-            var l = Lights[i];
-            int o = 12 + 8 * i;
-            b[o] = l.IsPoint ? 1 : 0;
-            b[o + 1] = l.Vector.X; b[o + 2] = l.Vector.Y; b[o + 3] = l.Vector.Z;
-            b[o + 4] = Ch(l.Color, 16) * l.Intensity; b[o + 5] = Ch(l.Color, 8) * l.Intensity; b[o + 6] = Ch(l.Color, 0) * l.Intensity;
-            b[o + 7] = l.Range;
-        }
+        b[9] = FogStart; b[10] = FogEnd; b[11] = slotCount;
+        slots.CopyTo(b, 12);
         return b;
     }
 }
@@ -346,6 +419,11 @@ public sealed class Texture3D : IDisposable
     internal int Id;
     public int Width { get; }
     public int Height { get; }
+
+    internal Texture3D(int id, int width, int height)
+    {
+        Id = id; Width = width; Height = height;
+    }
 
     public Texture3D(int width, int height, int[] pixels)
     {
@@ -405,6 +483,150 @@ public sealed class Device3D : IDisposable
         G3dNative.G3dClear(_id, color, 1 | (depth ? 2 : 0));
     }
 
+    /// <summary>Fill the background with a procedural atmospheric sky dome (zenith -> horizon -> ground + sun).</summary>
+    public void ClearSky(int zenithColor, int horizonColor, int groundColor, Vector3 sunDir, int sunColor, float sunSize,
+        Vector3 camRight, Vector3 camUp, Vector3 camForward, float tanHalfFov, float aspect, bool depth = true)
+    {
+        LastFrame = default;
+        if (_sim != null)
+        {
+            _sim.ClearSky(zenithColor, horizonColor, groundColor, depth);
+            return;
+        }
+        static float C(int rgb, int sh) => ((rgb >> sh) & 0xFF) / 255f;
+        var sd = Vector3.Normalize(sunDir);
+        var p = new float[27];
+        p[0] = C(zenithColor, 16); p[1] = C(zenithColor, 8); p[2] = C(zenithColor, 0);
+        p[3] = C(horizonColor, 16); p[4] = C(horizonColor, 8); p[5] = C(horizonColor, 0);
+        p[6] = C(groundColor, 16); p[7] = C(groundColor, 8); p[8] = C(groundColor, 0);
+        p[9] = sd.X; p[10] = sd.Y; p[11] = sd.Z;
+        p[12] = C(sunColor, 16); p[13] = C(sunColor, 8); p[14] = C(sunColor, 0);
+        p[15] = sunSize;
+        p[16] = camRight.X; p[17] = camRight.Y; p[18] = camRight.Z;
+        p[19] = camUp.X; p[20] = camUp.Y; p[21] = camUp.Z;
+        p[22] = camForward.X; p[23] = camForward.Y; p[24] = camForward.Z;
+        p[25] = tanHalfFov; p[26] = aspect;
+        try { G3dNative.G3dClearSky(_id, 1 | (depth ? 2 : 0), p); }
+        catch (EntryPointNotFoundException) { G3dNative.G3dClear(_id, zenithColor, 1 | (depth ? 2 : 0)); }
+    }
+
+    /// <summary>Set or disable a world-space user clip plane: keeps points where dot(normal, p) + d >= 0.</summary>
+    public void SetClipPlane(bool enabled, Vector3 normal = default, float d = 0)
+    {
+        if (_sim != null) return;
+        var n = enabled ? Vector3.Normalize(normal) : Vector3.UnitY;
+        try { G3dNative.G3dClipPlane(_id, enabled ? 1 : 0, new float[] { n.X, n.Y, n.Z, d }); }
+        catch (EntryPointNotFoundException) { }
+    }
+
+    /// <summary>Begin a directional shadow map depth pass on this context.</summary>
+    public bool BeginShadowPass(int mapSize, int softness, int bias1e4, Matrix4 lightViewProj)
+    {
+        if (_sim != null) return false;
+        var vp = new float[16];
+        lightViewProj.CopyTo(vp, 0);
+        try { return G3dNative.G3dShadow(_id, 1, mapSize, softness, bias1e4, vp) == 0; }
+        catch (EntryPointNotFoundException) { return false; }
+    }
+
+    /// <summary>Finish the shadow depth pass and keep the shadow map bound for subsequent ReceiveShadow draws.</summary>
+    public void EndShadowPass()
+    {
+        if (_sim != null) return;
+        try { G3dNative.G3dShadow(_id, 2, 0, 0, 0, Array.Empty<float>()); }
+        catch (EntryPointNotFoundException) { }
+    }
+
+    /// <summary>Disable shadow sampling on this context.</summary>
+    public void DisableShadows()
+    {
+        if (_sim != null) return;
+        try { G3dNative.G3dShadow(_id, 0, 0, 0, 0, Array.Empty<float>()); }
+        catch (EntryPointNotFoundException) { }
+    }
+
+    /// <summary>Copy this context's color buffer directly into a kernel Texture3D (reusing `existing` if non-null),
+    /// with optional water ripple distortion for real-time planar reflections.</summary>
+    public Texture3D? CopyToTexture(Texture3D? existing = null, float rippleAmplitude = 0f, float ripplePhaseRad = 0f)
+    {
+        if (_sim != null) return existing ?? new Texture3D(0, Width, Height);
+        int amp = Math.Clamp((int)(rippleAmplitude * 1000f), 0, 80);
+        int phase = (int)(ripplePhaseRad * 1000f);
+        try
+        {
+            int tid = G3dNative.G3dCopyToTex(_id, existing?.Id ?? 0, amp, phase);
+            if (tid <= 0) return existing;
+            if (existing != null && existing.Id == tid) return existing;
+            return new Texture3D(tid, Width, Height);
+        }
+        catch (EntryPointNotFoundException) { return existing; }
+    }
+
+    /// <summary>Run the native post-processing stack (SSAO, Bloom, ToneMap, ColorGrade, ChromaticAberration, Vignette, FXAA).</summary>
+    public void PostProcess(int flags, float exposure = 1f, int toneMap = 2, float bloomThreshold = 0.78f, float bloomIntensity = 0.35f,
+        float ssaoRadius = 4f, float ssaoIntensity = 0.55f, float vignette = 0.2f, float vignetteSoftness = 0.5f,
+        float saturation = 1f, float contrast = 1f, float chromaticAberration = 0f)
+    {
+        if (flags == 0 || _sim != null) return;
+        var p = new float[16];
+        p[0] = flags;
+        p[1] = exposure;
+        p[2] = toneMap;
+        p[3] = bloomThreshold;
+        p[4] = bloomIntensity;
+        p[5] = ssaoRadius;
+        p[6] = ssaoIntensity;
+        p[7] = vignette;
+        p[8] = vignetteSoftness;
+        p[9] = saturation;
+        p[10] = contrast;
+        p[11] = chromaticAberration;
+        try { G3dNative.G3dPostProcess(_id, p); }
+        catch (EntryPointNotFoundException) { }
+    }
+
+    /// <summary>Draw many instances of `mesh` in a single kernel call (procedural instancing).</summary>
+    public DrawStats DrawInstanced(Mesh3D mesh, Texture3D? texture, Matrix4[] models, Matrix4 viewProjection,
+        DrawFlags flags = DrawFlags.Lambert, int color = 0xFFFFFF, float opacity = 1f, int param1 = 32, float param2 = 0.5f, int[]? instanceColors = null)
+    {
+        if (models.Length == 0) return default;
+        int a = (int)(Math.Clamp(opacity, 0f, 1f) * 255);
+        int argb = (a << 24) | (color & 0xFFFFFF);
+        int f = (int)flags | (Math.Clamp(param1, 0, 255) << 8) | (Math.Clamp((int)(param2 * 255), 0, 255) << 16);
+        if (_sim != null)
+        {
+            DrawStats total = default;
+            for (int i = 0; i < models.Length; i++)
+            {
+                int c = instanceColors != null && i < instanceColors.Length ? instanceColors[i] : argb;
+                var s = _sim.Draw(mesh, models[i], viewProjection, flags, c);
+                total.Triangles += s.Triangles; total.Pixels += s.Pixels;
+            }
+            LastFrame.Triangles += total.Triangles; LastFrame.Pixels += total.Pixels;
+            return total;
+        }
+        var vp = new float[16];
+        viewProjection.CopyTo(vp, 0);
+        var packed = new float[models.Length * 16];
+        for (int i = 0; i < models.Length; i++) models[i].CopyTo(packed, i * 16);
+        long r;
+        try { r = G3dNative.G3dDrawInstanced(_id, mesh.Id, texture?.Id ?? 0, f, argb, vp, packed, instanceColors); }
+        catch (EntryPointNotFoundException)
+        {
+            DrawStats total = default;
+            for (int i = 0; i < models.Length; i++)
+            {
+                var s = Draw(mesh, texture, models[i], viewProjection, flags, instanceColors != null && i < instanceColors.Length ? instanceColors[i] & 0xFFFFFF : color, opacity, param1, param2);
+                total.Triangles += s.Triangles; total.Pixels += s.Pixels;
+            }
+            return total;
+        }
+        var st = r < 0 ? default : new DrawStats { Triangles = (int)(r & 0xFFFFFFFF), Pixels = (int)(r >> 32) };
+        LastFrame.Triangles += st.Triangles;
+        LastFrame.Pixels += st.Pixels;
+        return st;
+    }
+
     public void SetLighting(Lighting l)
     {
         if (_sim == null) G3dNative.G3dLights(_id, l.ToBlock());
@@ -417,7 +639,7 @@ public sealed class Device3D : IDisposable
     {
         int a = (int)(Math.Clamp(opacity, 0f, 1f) * 255);
         int argb = (a << 24) | (color & 0xFFFFFF);
-        int f = (int)flags | (Math.Clamp(shininess, 1, 255) << 8) | (Math.Clamp((int)(specular * 255), 1, 255) << 16);
+        int f = (int)flags | (Math.Clamp(shininess, 0, 255) << 8) | (Math.Clamp((int)(specular * 255), 0, 255) << 16);
         DrawStats s;
         if (_sim != null) s = _sim.Draw(mesh, model, viewProjection, flags, argb);
         else
@@ -473,6 +695,32 @@ internal sealed class SimRaster
     internal void Clear(int color, bool depth)
     {
         for (int i = 0; i < Color.Length; i++) Color[i] = color & 0xFFFFFF;
+        if (depth) for (int i = 0; i < _depth.Length; i++) _depth[i] = float.MaxValue;
+    }
+
+    internal void ClearSky(int zenith, int horizon, int ground, bool depth)
+    {
+        int zr = (zenith >> 16) & 255, zg = (zenith >> 8) & 255, zb = zenith & 255;
+        int hr = (horizon >> 16) & 255, hg = (horizon >> 8) & 255, hb = horizon & 255;
+        int gr = (ground >> 16) & 255, gg = (ground >> 8) & 255, gb = ground & 255;
+        int mid = _h / 2;
+        for (int y = 0; y < _h; y++)
+        {
+            int c;
+            if (y <= mid)
+            {
+                float t = mid > 0 ? (float)y / mid : 0f;
+                t *= t;
+                c = ((int)(zr + (hr - zr) * t) << 16) | ((int)(zg + (hg - zg) * t) << 8) | (int)(zb + (hb - zb) * t);
+            }
+            else
+            {
+                float t = (_h - mid) > 0 ? Math.Min(1f, (float)(y - mid) / (_h - mid) * 2f) : 1f;
+                c = ((int)(hr + (gr - hr) * t) << 16) | ((int)(hg + (gg - hg) * t) << 8) | (int)(hb + (gb - hb) * t);
+            }
+            int row = y * _w;
+            for (int x = 0; x < _w; x++) Color[row + x] = c;
+        }
         if (depth) for (int i = 0; i < _depth.Length; i++) _depth[i] = float.MaxValue;
     }
 

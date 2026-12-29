@@ -834,6 +834,72 @@ fn sys_gfx3d(cmd_ptr: u64) -> u64 {
                 _ => Err("read refused"),
             }
         }
+        op::CLEAR_SKY => {
+            let n = (c.len / 4).clamp(24, 32) as usize;
+            match words(c.ptr, n) {
+                Some(p) => crate::gfx3d::clear_sky(owner, c.target, c.b, &p).map(|_| 0),
+                None => return gfx3d_refused(c.op, "bad range"),
+            }
+        }
+        op::CLIP_PLANE => {
+            if c.a == 0 {
+                crate::gfx3d::set_clip_plane(owner, c.target, false, [0; 4]).map(|_| 0)
+            } else {
+                match words(c.ptr, 4) {
+                    Some(p) => crate::gfx3d::set_clip_plane(
+                        owner,
+                        c.target,
+                        true,
+                        [crate::gfx3d::fx(p[0]), crate::gfx3d::fx(p[1]), crate::gfx3d::fx(p[2]), crate::gfx3d::fx(p[3])],
+                    )
+                    .map(|_| 0),
+                    None => return gfx3d_refused(c.op, "bad range"),
+                }
+            }
+        }
+        op::SHADOW_SETUP => {
+            let mut lvp = [0i64; 16];
+            if c.a == 1 {
+                let Some(m) = words(c.ptr, 16) else { return gfx3d_refused(c.op, "bad range") };
+                for i in 0..16 {
+                    lvp[i] = crate::gfx3d::fx(m[i]);
+                }
+            }
+            crate::gfx3d::shadow_setup(owner, c.target, c.a, c.b, c.c, c.d, lvp).map(|_| 0)
+        }
+        op::COPY_TO_TEX => crate::gfx3d::copy_to_tex(owner, c.target, c.a, c.b, c.c).map(|id| id as u64),
+        op::POST_PROCESS => match words(c.ptr, bz_abi::gfx3d_post::LEN) {
+            Some(p) => crate::gfx3d::post_process(owner, c.target, &p).map(|_| 0),
+            None => return gfx3d_refused(c.op, "bad range"),
+        },
+        op::DRAW_INSTANCED => {
+            let count = (c.len2 as usize).min(2048);
+            if count == 0 {
+                return 0;
+            }
+            let Some(vp_w) = words(c.ptr, 16) else { return gfx3d_refused(c.op, "bad range") };
+            let mut vp = [0i64; 16];
+            for i in 0..16 {
+                vp[i] = crate::gfx3d::fx(vp_w[i]);
+            }
+            let stride = if c.len == 1 { 17 } else { 16 };
+            let Some(inst_w) = words(c.ptr2, count * stride) else { return gfx3d_refused(c.op, "bad range") };
+            let mut models = alloc::vec::Vec::with_capacity(count);
+            let mut colors = if c.len == 1 { Some(alloc::vec::Vec::with_capacity(count)) } else { None };
+            for i in 0..count {
+                let base = i * stride;
+                let mut m = [0i64; 16];
+                for j in 0..16 {
+                    m[j] = crate::gfx3d::fx(inst_w[base + j]);
+                }
+                models.push(m);
+                if let Some(ref mut cs) = colors {
+                    cs.push(inst_w[base + 16]);
+                }
+            }
+            crate::gfx3d::draw_instanced(owner, c.target, c.a, c.b, c.c, c.d, vp, &models, colors.as_deref())
+                .map(|(t, p)| (p as u64) << 32 | t as u64)
+        }
         _ => Err("unknown op"),
     };
     r.unwrap_or_else(|e| gfx3d_refused(c.op, e))

@@ -5,10 +5,10 @@ kernel API:
 
 | Layer | Where | What |
 |---|---|---|
-| `Buitenzorg.Three` | `/disk/BZTHREE.DLL` | Scene graph in the style of [ThreeNet](../../../Vibe_Graphics/ThreeNet) / three.js: `Scene`, `Node`, `Geometry`, `Material`, `Light`, `Camera`, `Renderer`, raycasting |
+| `Buitenzorg.Three` | `/disk/BZTHREE.DLL` | Game-oriented scene graph modeled on [ThreeNet](../../../Vibe_Graphics/ThreeNet) 0.14–0.16 / three.js: `Scene`, `Node`, `Geometry`, `Material` (Basic/Lambert/Phong/PBR/Toon), `Light` (Directional/Point/Spot/Hemisphere/Ambient), `Camera`, `PlanarReflection`, `ProceduralInstancer`, `Decal`, `WaterSurface`, `ParticleSystem`, `TextureTools`, `Renderer` (shadows, reflections, sky, post-processing), raycasting |
 | `Buitenzorg.GPU` | in `/disk/BZAPP.DLL` | WebGPU-style: adapter, device + queue, buffers, textures, pipelines, command encoders with render and compute passes (see [below](#buitenzorggpu-a-webgpu-style-api)) |
-| `Buitenzorg.Graphics3D` | in `/disk/BZAPP.DLL` | Low level: `Device3D` (render context), `Mesh3D`, `Texture3D`, `Matrix4`, `Vector3`, `Lighting` |
-| `GFX3D` syscall (56) | kernel `gfx3d.rs` | Vertex stage (transform, lighting, fog) + one of two backends |
+| `Buitenzorg.Graphics3D` | in `/disk/BZAPP.DLL` | Low level: `Device3D` (render context, clip plane, shadow pass, copy-to-texture, instanced draw, sky dome, post-process), `Mesh3D`, `Texture3D`, `Matrix4` (incl. `Reflection`), `Vector3`, `Lighting` |
+| `GFX3D` syscall (56) | kernel `gfx3d.rs` | Fixed-point 16.16 vertex/shading stage (Gouraud, PBR GGX+Schlick, Toon, user clip plane, fog), shadow map pass & 3x3 PCF, bilinear sampling, instanced batching, procedural sky, fused post-process + one of two backends |
 
 The kernel picks the backend per render context:
 
@@ -47,6 +47,8 @@ In a `Buitenzorg.UI` app, draw from a control's `Render` with
 `userland/clr-apps/MRuang` (Ruang 3D) and `userland/clr-apps/MBuah`
 (Panen Buah 3D, a small game).
 
+![Ruang 3D showcase with PBR, PCF shadows, planar reflections, procedural instancing, decals, sky dome, and post-processing](img/ruang-3d.png)
+
 ## What `Buitenzorg.Three` has
 
 * **Geometry**: `Box`, `Plane` (XY, facing +Z; rotate -90 degrees about X for
@@ -54,21 +56,81 @@ In a `Buitenzorg.UI` app, draw from a control's `Render` with
   OBJ: v / vt / vn / f, fans, negative indices; normals computed when the
   file has none), `ComputeNormals`, `WithColor`, `Update`.
 * **Material**: `Basic` (unlit), `Lambert`, `Phong` (`Shininess`,
-  `Specular`), `Map` (a `Texture`), `Opacity` + `Transparent`, `Wireframe`,
+  `Specular`), `Pbr(color, metallic, roughness)` (Schlick Fresnel + GGX +
+  analytical sky/ground IBL), `Toon(color, bands)` (cel-shaded ramp),
+  `Map` (a `Texture`), `LinearFilter` (2x2 bilinear filtering), `AlphaMode`
+  (`Opaque`, `Mask`, `Blend`, `Additive`), `CullMode`, `Opacity` +
+  `Transparent`, `CastShadow` / `ReceiveShadow`, `DepthBias`, `Wireframe`,
   `DoubleSided`, `DepthTest` / `DepthWrite`.
-* **Texture**: `Checker`, `Grid`, `FromBmp(bytes)`, or any `int[]` of
-  0xAARRGGBB (alpha 0 cuts the texel out).
-* **Light**: `Directional` (along the node's -Z), `Point` (`Range` fade),
-  `Ambient`; up to 8 directional/point lights per frame.
+* **Texture & `TextureTools`**: `Checker`, `Grid`, `FromBmp(bytes)`, any
+  `int[]` of 0xAARRGGBB (alpha 0 cuts the texel out), plus procedural game
+  texture helpers (`TextureTools.MakeSeamless`, `Delight`, `HeightToNormal`,
+  `RadialGlow`, `GardenRingDecal`, `KebunTurf`).
+* **Light**: `Directional` (`CastShadow`, along the node's -Z), `Point`
+  (`Range` fade), `Spot` (`InnerConeAngle`, `OuterConeAngle`, `Range`),
+  `Hemisphere` (`Color` sky + `GroundColor` bounce), `Ambient`; up to 16 light
+  slots per frame.
 * **Camera**: `Perspective(fovY, near, far)`, `Orthographic(height, ...)`.
 * **Scene**: `Background`, `AmbientColor/Intensity`, linear fog
   (`FogColor`, `FogStart`, `FogEnd`), `FindByName`, `Update(dt)`,
-  `Raycast(ray)` / `RaycastFirst`.
+  `Raycast(ray)` / `RaycastFirst`, `AddPlanarReflector`,
+  `AddProceduralInstances`, `AddDecal`.
 * **Node**: `Position`, `EulerAngles` (Y, X, Z order), `Scale`, `Visible`,
   `Pickable`, `LookAt`, `Add` / `Remove`, `Updating` event, `Spin`.
-* **Renderer**: `Render` (opaque objects, then transparent ones far to near),
-  `PresentTo`, `ReadPixel`, `Project(scene, point, camera)`,
-  `CreateCameraRay(scene, camera, x, y)`, `Pick(scene, camera, x, y)`.
+* **Renderer & `RendererOptions`**: `Mobile` / `High` / `Ultra` quality
+  presets controlling 8 render passes -- directional shadow map depth pass
+  (3x3 PCF soft shadows), real-time planar reflections (Householder mirrored
+  camera + world-space mirror clip plane + CW winding inversion + animated
+  water ripples), procedural atmospheric sky dome (`SkyMode.Procedural`),
+  frustum-culled opaque & procedurally instanced chunks, projective-UV planar
+  reflector, back-to-front translucent/decal/additive pass, and native kernel
+  post-processing (`SSAO`, `Bloom`, `ToneMapping` Reinhard/ACES/Filmic +
+  `Exposure`, `Saturation`/`Contrast`, `ChromaticAberration`, `Vignette`,
+  `FXAA`). Also `PresentTo`, `ReadPixel`, `Project`, `CreateCameraRay`, `Pick`.
+
+## Game rendering pipeline (adopted from ThreeNet 0.14–0.16)
+
+All new pipeline stages run in pure 16.16 fixed-point integer arithmetic inside
+`kernel/bzkernel/src/gfx3d.rs` (zero runtime floats in Ring 0) and expose
+high-level C# APIs in `Buitenzorg.Three`:
+
+* **Real-time planar reflections (`PlanarReflection.cs`)**: attach
+  `PlanarReflection.Horizontal(...)` or `PlanarReflection.PlaneZ(...)` via
+  `scene.AddPlanarReflector(...)`. `Renderer` builds the Householder reflection
+  matrix (`Matrix4.Reflection`), sets a world-space mirror clip plane
+  (`GFX3D` `CLIP_PLANE`) so geometry behind the mirror never leaks, inverts
+  triangle winding (`DrawFlags.FrontCw`), copies the mirrored color buffer
+  zero-copy into a kernel texture with optional animated ripple distortion
+  (`COPY_TO_TEX`), and overlays it with projective screen-space UVs.
+* **Procedural GPU/kernel instancing (`ProceduralInstancing.cs`)**:
+  `ProceduralInstancer` scatters meshes with `UniformRandom`,
+  `StratifiedJitter`, Bridson `PoissonDisk` (guaranteed minimum spacing), or
+  FBM `Clustered` distributions, supporting slope/height/density callbacks and
+  spatial frustum-culled chunking. Each chunk submits all instance matrices +
+  optional per-instance tint colors in a single `DRAW_INSTANCED` syscall.
+* **Shadows, sky & post-processing (`RendererOptions`)**: toggle
+  `RendererOptions.Mobile`, `RendererOptions.High`, or `RendererOptions.Ultra`
+  to configure directional shadow maps (`SHADOW_SETUP` + 3x3 PCF), procedural
+  sky dome (`CLEAR_SKY`), and the fused native post-processing pass
+  (`POST_PROCESS`: SSAO, half-res bloom, ACES/Reinhard/Filmic tone mapping,
+  color grading, chromatic aberration, vignette, and FXAA).
+* **Decals, open water & particles (`GameEffects.cs`)**: `scene.AddDecal(...)`
+  renders depth-biased surface decals; `WaterSurface` animates layered
+  `OceanWave` Gerstner/sine swells with crest foam; `ParticleSystem` drives
+  camera-facing billboards with additive glow blending (`DrawFlags.Additive`).
+
+```csharp
+var renderer = new Renderer(688, 426) { Options = RendererOptions.High };
+var pond = scene.AddPlanarReflector(
+    Geometry.Plane(6.8f, 3.0f, 12, 1),
+    Material.Pbr(0x123338, metallic: 0.12f, roughness: 0.06f),
+    PlanarReflection.PlaneZ(intensity: 0.86f, resolutionScale: 0.65f, distortion: 0.006f));
+var opts = ProceduralScatterOptions.Default;
+opts.Distribution = ScatterDistribution.PoissonDisk;
+opts.MinSpacing = 0.74f;
+scene.AddProceduralInstances(stoneGeo, stoneMat, opts, (x, z) => new ScatterSurface(-1f, Vector3.UnitY, 1f));
+renderer.Render(scene, camera);
+```
 
 Conventions: right-handed, +Y up, radians, colors 0xRRGGBB; matrices are
 row-major and multiply column vectors; counter-clockwise triangles face the
@@ -92,8 +154,10 @@ switch new contexts between software and GPU. `smoke-test.ps1` runs the
 
 ## Limits
 
-* Lighting is per vertex (Gouraud), not per pixel; textures are sampled
-  nearest-neighbour with wrap-around.
+* Shading (Lambert, Phong, PBR metallic-roughness, and Toon) is evaluated per
+  vertex (Gouraud interpolation) in 16.16 fixed-point, while PCF shadow map
+  lookup, 2x2 bilinear texture filtering (`FILTER_LINEAR`), additive/alpha
+  blending, and the post-processing stack run per pixel.
 * The kernel copies the picture into the window (`PRESENT`); with virgl the
   picture is read back from the GPU once per present.
 * All 3D resources of all processes together are capped at 16 MiB of kernel

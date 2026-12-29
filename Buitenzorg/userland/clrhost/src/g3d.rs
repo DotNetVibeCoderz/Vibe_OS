@@ -28,6 +28,12 @@ const PRESENT: u32 = 7;
 const READ_PIXEL: u32 = 8;
 const READ: u32 = 9;
 const INFO: u32 = 10;
+const CLEAR_SKY: u32 = 11;
+const CLIP_PLANE: u32 = 12;
+const SHADOW_SETUP: u32 = 13;
+const COPY_TO_TEX: u32 = 14;
+const POST_PROCESS: u32 = 15;
+const DRAW_INSTANCED: u32 = 16;
 
 /// `bz_abi::Gfx3dCmd`.
 #[repr(C)]
@@ -366,9 +372,125 @@ fn info(_i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
     ret(call(&Gfx3dCmd { op: INFO, target: int(a, 0) as u32, ..Default::default() }))
 }
 
+/// `G3dClearSky(int context, int bits, float[] skyParams)` -> 0 / -1.
+fn clear_sky(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let p = floats(i, a, 2);
+    if p.len() < 24 {
+        return ret_i32(-1);
+    }
+    ret(call(&Gfx3dCmd {
+        op: CLEAR_SKY,
+        target: int(a, 0) as u32,
+        b: int(a, 1) as u32,
+        ptr: p.as_ptr() as u64,
+        len: (p.len() * 4) as u64,
+        ..Default::default()
+    }))
+}
+
+/// `G3dClipPlane(int context, int enabled, float[] plane4)` -> 0 / -1.
+fn clip_plane(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let en = int(a, 1) as u32;
+    let p = if en != 0 { floats(i, a, 2) } else { Vec::new() };
+    if en != 0 && p.len() < 4 {
+        return ret_i32(-1);
+    }
+    ret(call(&Gfx3dCmd {
+        op: CLIP_PLANE,
+        target: int(a, 0) as u32,
+        a: en,
+        ptr: if en != 0 { p.as_ptr() as u64 } else { 0 },
+        len: if en != 0 { 16 } else { 0 },
+        ..Default::default()
+    }))
+}
+
+/// `G3dShadow(int context, int mode, int size, int softness, int bias, float[] lightVp)` -> 0 / -1.
+fn shadow(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let mode = int(a, 1) as u32;
+    let vp = if mode == 1 { floats(i, a, 5) } else { Vec::new() };
+    if mode == 1 && vp.len() < 16 {
+        return ret_i32(-1);
+    }
+    ret(call(&Gfx3dCmd {
+        op: SHADOW_SETUP,
+        target: int(a, 0) as u32,
+        a: mode,
+        b: int(a, 2) as u32,
+        c: int(a, 3) as u32,
+        d: int(a, 4) as u32,
+        ptr: if mode == 1 { vp.as_ptr() as u64 } else { 0 },
+        len: if mode == 1 { 64 } else { 0 },
+        ..Default::default()
+    }))
+}
+
+/// `G3dCopyToTex(int context, int existingTex, int rippleAmp, int ripplePhase)` -> texId / -1.
+fn copy_to_tex(_i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    ret(call(&Gfx3dCmd {
+        op: COPY_TO_TEX,
+        target: int(a, 0) as u32,
+        a: int(a, 1) as u32,
+        b: int(a, 2) as u32,
+        c: int(a, 3) as u32,
+        ..Default::default()
+    }))
+}
+
+/// `G3dPostProcess(int context, float[] postParams)` -> 0 / -1.
+fn post_process(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let p = floats(i, a, 1);
+    if p.len() < 16 {
+        return ret_i32(-1);
+    }
+    ret(call(&Gfx3dCmd {
+        op: POST_PROCESS,
+        target: int(a, 0) as u32,
+        ptr: p.as_ptr() as u64,
+        len: (p.len() * 4) as u64,
+        ..Default::default()
+    }))
+}
+
+/// `G3dDrawInstanced(int context, int mesh, int texture, int flags, int color,
+/// float[] viewProj16, float[] instanceMatrices, int[] instanceColors)` -> pixels << 32 | triangles, -1.
+fn draw_instanced(i: &mut Interpreter, a: &[Value]) -> ExecResult<Option<Value>> {
+    let vp = floats(i, a, 5);
+    let mats = floats(i, a, 6);
+    let cols = ints(i, a, 7);
+    let count = mats.len() / 16;
+    if vp.len() < 16 || count == 0 {
+        return Ok(Some(Value::I64(0)));
+    }
+    let has_cols = cols.len() >= count;
+    let stride = if has_cols { 17 } else { 16 };
+    let mut packed = Vec::with_capacity(count * stride);
+    for idx in 0..count {
+        for j in 0..16 {
+            packed.push(mats[idx * 16 + j].to_bits());
+        }
+        if has_cols {
+            packed.push(cols[idx]);
+        }
+    }
+    let r = call(&Gfx3dCmd {
+        op: DRAW_INSTANCED,
+        target: int(a, 0) as u32,
+        a: int(a, 1) as u32,
+        b: int(a, 2) as u32,
+        c: int(a, 3) as u32,
+        d: int(a, 4) as u32,
+        ptr: vp.as_ptr() as u64,
+        len: if has_cols { 1 } else { 0 },
+        ptr2: packed.as_ptr() as u64,
+        len2: count as u64,
+    });
+    Ok(Some(Value::I64(if sys::is_err(r) { -1 } else { r as i64 })))
+}
+
 /// Register the bindings.
 pub fn install(interp: &mut Interpreter) {
-    let natives: [(&str, rustclr_core::interp::NativeFn); 11] = [
+    let natives: [(&str, rustclr_core::interp::NativeFn); 17] = [
         ("G3dInfo", info),
         ("G3dCreate", create),
         ("G3dFree", free),
@@ -380,6 +502,12 @@ pub fn install(interp: &mut Interpreter) {
         ("G3dPresent", present),
         ("G3dReadPixel", read_pixel),
         ("G3dRead", read),
+        ("G3dClearSky", clear_sky),
+        ("G3dClipPlane", clip_plane),
+        ("G3dShadow", shadow),
+        ("G3dCopyToTex", copy_to_tex),
+        ("G3dPostProcess", post_process),
+        ("G3dDrawInstanced", draw_instanced),
     ];
     for (name, f) in natives {
         interp.register_native(alloc::format!("pinvoke:buitenzorg!{}", name), f);

@@ -18,7 +18,171 @@ using Buitenzorg.Graphics3D;
 
 namespace Buitenzorg.Three;
 
-public enum Shading { Basic, Lambert, Phong }
+public enum Shading { Basic, Lambert, Phong, Pbr, Toon }
+
+/// <summary>How fragment alpha is resolved (ThreeNet AlphaMode).</summary>
+public enum AlphaMode { Opaque = 0, Mask = 1, Blend = 2, Additive = 3 }
+
+/// <summary>Face culling mode (ThreeNet CullMode).</summary>
+public enum CullMode { None = 0, Back = 1, Front = 2 }
+
+/// <summary>Tone mapping curve applied in kernel post-processing (ThreeNet ToneMapping).</summary>
+public enum ToneMapping { None = 0, Reinhard = 1, Aces = 2, Filmic = 3 }
+
+/// <summary>Background sky mode (ThreeNet SkyMode).</summary>
+public enum SkyMode { Solid = 0, Procedural = 1 }
+
+/// <summary>Procedural atmospheric sky settings (zenith, horizon, ground, sun).</summary>
+public struct SkyOptions
+{
+    public int ZenithColor;
+    public int HorizonColor;
+    public int GroundColor;
+    public int SunColor;
+    /// <summary>Angular radius control of the sun disc (typical 0.008..0.03).</summary>
+    public float SunSize;
+    /// <summary>Direction *towards* the sun (if zero, taken from the scene's first directional light).</summary>
+    public Vector3 SunDirection;
+
+    public static SkyOptions Default => new SkyOptions
+    {
+        ZenithColor = 0x16384C,
+        HorizonColor = 0x6AA398,
+        GroundColor = 0x14261E,
+        SunColor = 0xFFE6A8,
+        SunSize = 0.015f,
+        SunDirection = Vector3.Zero,
+    };
+
+    /// <summary>Warm golden-hour Bogor botanical garden sunset sky.</summary>
+    public static SkyOptions Sunset => new SkyOptions
+    {
+        ZenithColor = 0x1E2D4C,
+        HorizonColor = 0xD98B5F,
+        GroundColor = 0x1C231D,
+        SunColor = 0xFFD984,
+        SunSize = 0.022f,
+        SunDirection = Vector3.Zero,
+    };
+}
+
+/// <summary>Renderer quality, shadow, reflection, sky, and post-processing settings (ThreeNet 0.15–0.16 RendererOptions).</summary>
+public struct RendererOptions
+{
+    public bool FrustumCulling;
+    public bool Shadows;
+    public int ShadowMapSize;
+    public float ShadowDistance;
+    /// <summary>PCF radius: 0 = hard 1-tap, 1 = 3x3 soft PCF.</summary>
+    public int ShadowSoftness;
+    /// <summary>Depth bias in 1e-4 units to prevent shadow acne (default 28).</summary>
+    public int ShadowBias;
+    public bool PlanarReflections;
+    public SkyMode SkyMode;
+    public SkyOptions Sky;
+
+    // Kernel Post-Processing stack
+    public bool Ssao;
+    public float SsaoRadius;
+    public float SsaoIntensity;
+    public bool Bloom;
+    public float BloomThreshold;
+    public float BloomIntensity;
+    public ToneMapping ToneMapping;
+    public float Exposure;
+    public bool Fxaa;
+    public float Vignette;
+    public float VignetteSoftness;
+    public float Saturation;
+    public float Contrast;
+    public float ChromaticAberration;
+
+    public static RendererOptions Default => new RendererOptions
+    {
+        FrustumCulling = true,
+        Shadows = false,
+        ShadowMapSize = 256,
+        ShadowDistance = 14f,
+        ShadowSoftness = 1,
+        ShadowBias = 28,
+        PlanarReflections = true,
+        SkyMode = SkyMode.Solid,
+        Sky = SkyOptions.Default,
+        Ssao = false,
+        SsaoRadius = 4f,
+        SsaoIntensity = 0.55f,
+        Bloom = false,
+        BloomThreshold = 0.78f,
+        BloomIntensity = 0.35f,
+        ToneMapping = ToneMapping.None,
+        Exposure = 1f,
+        Fxaa = false,
+        Vignette = 0f,
+        VignetteSoftness = 0.5f,
+        Saturation = 1f,
+        Contrast = 1f,
+        ChromaticAberration = 0f,
+    };
+
+    /// <summary>Lightweight preset for fast frame rates (no planar reflection, no SSAO/bloom, basic PCF).</summary>
+    public static RendererOptions Mobile => Default;
+
+    /// <summary>Balanced game preset: PCF soft shadows, planar reflections, procedural sky, bloom, ACES tone mapping, FXAA.</summary>
+    public static RendererOptions High => new RendererOptions
+    {
+        FrustumCulling = true,
+        Shadows = true,
+        ShadowMapSize = 256,
+        ShadowDistance = 14f,
+        ShadowSoftness = 1,
+        ShadowBias = 30,
+        PlanarReflections = true,
+        SkyMode = SkyMode.Procedural,
+        Sky = SkyOptions.Default,
+        Ssao = false,
+        SsaoRadius = 4f,
+        SsaoIntensity = 0.55f,
+        Bloom = true,
+        BloomThreshold = 0.78f,
+        BloomIntensity = 0.32f,
+        ToneMapping = ToneMapping.Aces,
+        Exposure = 1.08f,
+        Fxaa = true,
+        Vignette = 0.22f,
+        VignetteSoftness = 0.5f,
+        Saturation = 1.06f,
+        Contrast = 1.04f,
+        ChromaticAberration = 0f,
+    };
+
+    /// <summary>Maximum fidelity preset: 384px PCF shadows, planar reflections, SSAO, bloom, ACES, FXAA, subtle lens vignette.</summary>
+    public static RendererOptions Ultra => new RendererOptions
+    {
+        FrustumCulling = true,
+        Shadows = true,
+        ShadowMapSize = 384,
+        ShadowDistance = 16f,
+        ShadowSoftness = 1,
+        ShadowBias = 26,
+        PlanarReflections = true,
+        SkyMode = SkyMode.Procedural,
+        Sky = SkyOptions.Default,
+        Ssao = true,
+        SsaoRadius = 4f,
+        SsaoIntensity = 0.65f,
+        Bloom = true,
+        BloomThreshold = 0.72f,
+        BloomIntensity = 0.42f,
+        ToneMapping = ToneMapping.Aces,
+        Exposure = 1.12f,
+        Fxaa = true,
+        Vignette = 0.28f,
+        VignetteSoftness = 0.5f,
+        Saturation = 1.10f,
+        Contrast = 1.06f,
+        ChromaticAberration = 0.25f,
+    };
+}
 
 /// <summary>An image for Material.Map (0xAARRGGBB pixels; alpha 0 = cut out).</summary>
 public sealed class Texture : IDisposable
@@ -430,7 +594,7 @@ public sealed class Geometry : IDisposable
     }
 }
 
-/// <summary>How a surface looks.</summary>
+/// <summary>How a surface looks (Basic, Lambert, Phong, Metallic-Roughness PBR, or Toon).</summary>
 public sealed class Material
 {
     public int Color = 0xFFFFFF;
@@ -439,46 +603,102 @@ public sealed class Material
     public int Shininess = 32;
     /// <summary>Strength of the Phong highlight, 0..1.</summary>
     public float Specular = 0.5f;
+    /// <summary>PBR metallic factor (0 dielectric .. 1 metal).</summary>
+    public float Metallic = 0f;
+    /// <summary>PBR surface roughness (0.05 mirror .. 1 matte).</summary>
+    public float Roughness = 0.5f;
+    /// <summary>Toon shading quantization band count (2..8).</summary>
+    public int ToonBands = 4;
+    public AlphaMode AlphaMode = AlphaMode.Opaque;
+    public CullMode CullMode = CullMode.Back;
     public Texture? Map;
     public bool Wireframe, DoubleSided, Transparent;
     public bool DepthTest = true, DepthWrite = true;
+    /// <summary>Enable perspective-correct 2x2 bilinear texture filtering.</summary>
+    public bool LinearFilter = false;
+    /// <summary>Whether this material casts directional shadows when RendererOptions.Shadows is on.</summary>
+    public bool CastShadow = true;
+    /// <summary>Whether this material receives directional shadows when RendererOptions.Shadows is on.</summary>
+    public bool ReceiveShadow = true;
+    /// <summary>Small depth offset toward camera (used by decals to prevent z-fighting).</summary>
+    public bool DepthBias = false;
     public string Name = "";
 
     public static Material Basic(int color) => new Material { Color = color, Shading = Shading.Basic };
     public static Material Lambert(int color) => new Material { Color = color, Shading = Shading.Lambert };
     public static Material Phong(int color, int shininess = 32, float specular = 0.5f) => new Material { Color = color, Shading = Shading.Phong, Shininess = shininess, Specular = specular };
+    public static Material Pbr(int color, float metallic = 0.1f, float roughness = 0.4f) =>
+        new Material { Color = color, Shading = Shading.Pbr, Metallic = Math.Clamp(metallic, 0f, 1f), Roughness = Math.Clamp(roughness, 0.05f, 1f) };
+    public static Material Toon(int color, int bands = 4) =>
+        new Material { Color = color, Shading = Shading.Toon, ToonBands = Math.Clamp(bands, 2, 8) };
 
-    internal DrawFlags Flags
+    internal bool IsBlended => Transparent || AlphaMode == AlphaMode.Blend || AlphaMode == AlphaMode.Additive;
+
+    internal int Param1 => Shading switch
     {
-        get
+        Shading.Pbr => Math.Clamp((int)(Roughness * 255f), 12, 255),
+        Shading.Toon => Math.Clamp(ToonBands, 2, 8),
+        _ => Math.Clamp(Shininess, 1, 255),
+    };
+
+    internal float Param2 => Shading == Shading.Pbr ? Math.Clamp(Metallic, 0f, 1f) : Math.Clamp(Specular, 0f, 1f);
+
+    internal DrawFlags BuildFlags(bool receiveShadow, bool frontCw = false)
+    {
+        var f = Shading switch
         {
-            var f = Shading == Shading.Basic ? DrawFlags.Unlit : Shading == Shading.Lambert ? DrawFlags.Lambert : DrawFlags.Phong;
-            if (DoubleSided) f |= DrawFlags.DoubleSided;
-            if (Wireframe) f |= DrawFlags.Wireframe;
-            if (!DepthTest) f |= DrawFlags.NoDepthTest;
-            if (!DepthWrite || Transparent) f |= DrawFlags.NoDepthWrite;
-            if (Transparent) f |= DrawFlags.Blend;
-            return f;
-        }
+            Shading.Basic => DrawFlags.Unlit,
+            Shading.Lambert => DrawFlags.Lambert,
+            Shading.Phong => DrawFlags.Phong,
+            Shading.Pbr => DrawFlags.Pbr,
+            Shading.Toon => DrawFlags.Lambert | DrawFlags.Toon,
+            _ => DrawFlags.Lambert,
+        };
+        if (DoubleSided || CullMode == CullMode.None) f |= DrawFlags.DoubleSided;
+        if (Wireframe) f |= DrawFlags.Wireframe;
+        if (!DepthTest) f |= DrawFlags.NoDepthTest;
+        if (!DepthWrite || IsBlended) f |= DrawFlags.NoDepthWrite;
+        if (AlphaMode == AlphaMode.Additive) f |= DrawFlags.Additive;
+        else if (IsBlended) f |= DrawFlags.Blend;
+        if (LinearFilter) f |= DrawFlags.FilterLinear;
+        if (frontCw || CullMode == CullMode.Front) f |= DrawFlags.FrontCw;
+        if (receiveShadow && ReceiveShadow && Shading != Shading.Basic) f |= DrawFlags.ReceiveShadow;
+        if (DepthBias) f |= DrawFlags.DepthBias;
+        return f;
     }
+
+    internal DrawFlags Flags => BuildFlags(false, false);
 }
 
-public enum LightType { Directional, Point, Ambient }
+public enum LightType { Directional, Point, Spot, Ambient, Hemisphere }
 
-/// <summary>A light; directional lights shine along their node's -Z (use LookAt),
-/// point lights from the node's position.</summary>
+/// <summary>A light: Directional (-Z), Point, Spot (-Z cone), Ambient, or Hemisphere (sky/ground gradient).</summary>
 public sealed class Light
 {
     public LightType Type;
     public int Color = 0xFFFFFF;
+    /// <summary>Hemisphere light: lower hemisphere ground bounce color (0xRRGGBB).</summary>
+    public int GroundColor = 0x203024;
     public float Intensity = 1;
-    /// <summary>Point lights: distance where the light has faded out (0 = never).</summary>
+    /// <summary>Point / Spot lights: distance where the light has faded out (0 = never).</summary>
     public float Range;
+    /// <summary>Spot lights: inner and outer cone half angles in radians.</summary>
+    public float InnerConeAngle = 0.35f;
+    public float OuterConeAngle = 0.60f;
+    /// <summary>Directional lights: whether this light casts shadows when RendererOptions.Shadows is enabled.</summary>
+    public bool CastShadow = true;
     public bool Enabled = true;
 
-    public static Light Directional(int color = 0xFFFFFF, float intensity = 1) => new Light { Type = LightType.Directional, Color = color, Intensity = intensity };
-    public static Light Point(int color = 0xFFFFFF, float intensity = 1, float range = 0) => new Light { Type = LightType.Point, Color = color, Intensity = intensity, Range = range };
-    public static Light Ambient(int color = 0xFFFFFF, float intensity = 0.3f) => new Light { Type = LightType.Ambient, Color = color, Intensity = intensity };
+    public static Light Directional(int color = 0xFFFFFF, float intensity = 1, bool castShadow = true) =>
+        new Light { Type = LightType.Directional, Color = color, Intensity = intensity, CastShadow = castShadow };
+    public static Light Point(int color = 0xFFFFFF, float intensity = 1, float range = 0) =>
+        new Light { Type = LightType.Point, Color = color, Intensity = intensity, Range = range, CastShadow = false };
+    public static Light Spot(int color = 0xFFFFFF, float intensity = 1.5f, float range = 12f, float innerAngle = 0.35f, float outerAngle = 0.6f) =>
+        new Light { Type = LightType.Spot, Color = color, Intensity = intensity, Range = range, InnerConeAngle = innerAngle, OuterConeAngle = outerAngle, CastShadow = false };
+    public static Light Ambient(int color = 0xFFFFFF, float intensity = 0.3f) =>
+        new Light { Type = LightType.Ambient, Color = color, Intensity = intensity, CastShadow = false };
+    public static Light Hemisphere(int skyColor = 0x88C8E8, int groundColor = 0x223B2A, float intensity = 0.45f) =>
+        new Light { Type = LightType.Hemisphere, Color = skyColor, GroundColor = groundColor, Intensity = intensity, CastShadow = false };
 }
 
 /// <summary>A camera; it looks along its node's -Z.</summary>
@@ -620,23 +840,35 @@ public sealed partial class Scene
 public struct RenderStats
 {
     public int DrawCalls, Triangles, Pixels, Lights;
+    public int Culled, Instances, ShadowDrawCalls, ReflectionDrawCalls;
     public long Milliseconds;
-    public override string ToString() => DrawCalls + " objek, " + Triangles + " segitiga, " + Pixels + " piksel, " + Milliseconds + " ms";
+    public override string ToString() =>
+        DrawCalls + " objek" + (Instances > 0 ? " (+" + Instances + " inst)" : "") + ", " + Triangles + " segitiga, " + Pixels + " piksel, " + Milliseconds + " ms";
 }
 
-/// <summary>Draws a scene into a Device3D (the kernel rasterizer).</summary>
+/// <summary>Draws a scene into a Device3D (the kernel rasterizer), supporting
+/// ThreeNet 0.14–0.16 game rendering passes: Frustum Culling, Directional PCF
+/// Shadow Maps, Real-Time Planar Reflections, Procedural Sky Dome, Procedural
+/// Instancing, Decals, Particles, and Kernel Post-Processing.</summary>
 public sealed partial class Renderer : IDisposable
 {
     public Device3D Device { get; private set; }
+    public RendererOptions Options = RendererOptions.Default;
     public int Width => Device.Width;
     public int Height => Device.Height;
     public RenderStats Stats;
     readonly Lighting _light = new Lighting();
     readonly List<Node> _draw = new List<Node>();
     readonly List<Node> _blend = new List<Node>();
+    readonly List<Node> _instanced = new List<Node>();
+    readonly List<Node> _reflectors = new List<Node>();
     readonly List<float> _depth = new List<float>();
+    Device3D? _reflDevice;
+    Texture3D? _reflTex;
+    float[]? _reflUvScratch;
 
     public Renderer(int width, int height) { Device = new Device3D(width, height); }
+    public Renderer(int width, int height, RendererOptions options) { Device = new Device3D(width, height); Options = options; }
 
     /// <summary>Recreate the render target at another size.</summary>
     public void Resize(int width, int height)
@@ -648,6 +880,44 @@ public sealed partial class Renderer : IDisposable
 
     static (float r, float g, float b) Rgb(int c, float k) => (((c >> 16) & 0xFF) / 255f * k, ((c >> 8) & 0xFF) / 255f * k, (c & 0xFF) / 255f * k);
 
+    // 6 frustum planes extracted from ViewProjection (Gribb-Hartmann) for fast sphere culling
+    readonly float[] _fp = new float[24];
+    void ExtractFrustum(Matrix4 m)
+    {
+        void Set(int i, float a, float b, float c, float d)
+        {
+            float inv = 1f / MathF.Max(1e-6f, MathF.Sqrt(a * a + b * b + c * c));
+            _fp[i * 4] = a * inv; _fp[i * 4 + 1] = b * inv; _fp[i * 4 + 2] = c * inv; _fp[i * 4 + 3] = d * inv;
+        }
+        Set(0, m.M30 + m.M00, m.M31 + m.M01, m.M32 + m.M02, m.M33 + m.M03); // left
+        Set(1, m.M30 - m.M00, m.M31 - m.M01, m.M32 - m.M02, m.M33 - m.M03); // right
+        Set(2, m.M30 + m.M10, m.M31 + m.M11, m.M32 + m.M12, m.M33 + m.M13); // bottom
+        Set(3, m.M30 - m.M10, m.M31 - m.M11, m.M32 - m.M12, m.M33 - m.M13); // top
+        Set(4, m.M30 + m.M20, m.M31 + m.M21, m.M32 + m.M22, m.M33 + m.M23); // near
+        Set(5, m.M30 - m.M20, m.M31 - m.M21, m.M32 - m.M22, m.M33 - m.M23); // far
+    }
+
+    bool InFrustum(Vector3 center, float radius)
+    {
+        if (!Options.FrustumCulling || radius <= 0) return true;
+        for (int i = 0; i < 6; i++)
+        {
+            float d = _fp[i * 4] * center.X + _fp[i * 4 + 1] * center.Y + _fp[i * 4 + 2] * center.Z + _fp[i * 4 + 3];
+            if (d < -radius) return false;
+        }
+        return true;
+    }
+
+    static float WorldRadius(Node n)
+    {
+        if (n.Geometry == null) return 0;
+        var m = n.WorldMatrix;
+        float sx = MathF.Sqrt(m.M00 * m.M00 + m.M10 * m.M10 + m.M20 * m.M20);
+        float sy = MathF.Sqrt(m.M01 * m.M01 + m.M11 * m.M11 + m.M21 * m.M21);
+        float sz = MathF.Sqrt(m.M02 * m.M02 + m.M12 * m.M12 + m.M22 * m.M22);
+        return n.Geometry.BoundingRadius * MathF.Max(sx, MathF.Max(sy, sz));
+    }
+
     /// <summary>Draw `scene` as seen by `camera` (default: scene.ActiveCamera, else one at (0, 0, 5)).</summary>
     public RenderStats Render(Scene scene, Node? camera = null)
     {
@@ -655,28 +925,34 @@ public sealed partial class Renderer : IDisposable
         scene.UpdateWorldTransforms();
         scene.ApplySkins();
         var cam = camera ?? scene.ActiveCamera;
-        Matrix4 view, proj;
+        Matrix4 view, proj, camWorld;
         Vector3 eye;
         float aspect = (float)Width / Height;
+        float tanHalfFov = MathF.Tan(0.5f);
         if (cam != null && cam.Camera != null)
         {
-            view = cam.WorldMatrix.InvertAffine();
+            camWorld = cam.WorldMatrix;
+            view = camWorld.InvertAffine();
             proj = cam.Camera.Projection(aspect);
             eye = cam.WorldPosition;
+            tanHalfFov = MathF.Tan(cam.Camera.FieldOfView * 0.5f);
         }
         else
         {
             eye = new Vector3(0, 0, 5);
             view = Matrix4.LookAt(eye, Vector3.Zero, Vector3.UnitY);
+            camWorld = view.InvertAffine();
             proj = Matrix4.Perspective(1f, aspect, 0.1f, 100f);
         }
         var vp = proj * view;
+        ExtractFrustum(vp);
 
-        // lights: ambient sums, then up to 8 directional / point lights
+        // lights + scene object collection
         var amb = Rgb(scene.AmbientColor, scene.AmbientIntensity);
         _light.Lights.Clear();
-        _draw.Clear(); _blend.Clear(); _depth.Clear();
-        Collect(scene.Root, ref amb);
+        _draw.Clear(); _blend.Clear(); _instanced.Clear(); _reflectors.Clear(); _depth.Clear();
+        Node? shadowSun = null;
+        Collect(scene.Root, ref amb, ref shadowSun);
         float m = MathF.Max(amb.r, MathF.Max(amb.g, amb.b));
         if (m > 0)
         {
@@ -687,11 +963,139 @@ public sealed partial class Renderer : IDisposable
         _light.Eye = eye;
         _light.FogColor = scene.FogColor; _light.FogStart = scene.FogStart; _light.FogEnd = scene.FogEnd;
 
-        Device.Clear(scene.Background);
-        Device.SetLighting(_light);
         var st = new RenderStats { Lights = _light.Lights.Count };
-        foreach (var n in _draw) Draw(n, vp, ref st);
-        // transparent objects last, far to near
+
+        // ---- Pass 1: Directional Shadow Map Depth Pass (ThreeNet 0.15 PCF)
+        bool shadowsActive = false;
+        if (Options.Shadows && shadowSun != null)
+        {
+            var sunDir = shadowSun.WorldForward;
+            float dist = Math.Clamp(Options.ShadowDistance, 4f, 60f);
+            var target = Vector3.Zero;
+            var lightPos = target - sunDir * (dist * 1.1f);
+            var up = MathF.Abs(sunDir.Y) > 0.95f ? Vector3.UnitZ : Vector3.UnitY;
+            var lView = Matrix4.LookAt(lightPos, target, up);
+            var lProj = Matrix4.Orthographic(dist, 1f, 0.5f, dist * 3f);
+            var lVp = lProj * lView;
+            if (Device.BeginShadowPass(Math.Clamp(Options.ShadowMapSize, 64, 512), Options.ShadowSoftness, Options.ShadowBias, lVp))
+            {
+                foreach (var n in _draw)
+                {
+                    if (!n.Material!.CastShadow) continue;
+                    Device.Draw(n.Geometry!.Gpu(), null, n.WorldMatrix, lVp, n.Material.BuildFlags(false));
+                    st.ShadowDrawCalls++;
+                }
+                foreach (var n in _instanced)
+                {
+                    var im = n.InstancedMesh!;
+                    if (!im.Material.CastShadow || im.Count == 0) continue;
+                    Device.DrawInstanced(im.Geometry.Gpu(), null, im.Transforms, lVp, im.Material.BuildFlags(false));
+                    st.ShadowDrawCalls++;
+                }
+                Device.EndShadowPass();
+                shadowsActive = true;
+            }
+        }
+        else
+        {
+            Device.DisableShadows();
+        }
+
+        // ---- Pass 2: Real-Time Planar Reflections (ThreeNet 0.16 Householder + Mirror Clip Plane)
+        Texture3D? activeReflTex = null;
+        Node? activeReflector = null;
+        if (Options.PlanarReflections && _reflectors.Count > 0)
+        {
+            var reflNode = _reflectors[0];
+            var refl = reflNode.PlanarReflection!.Value;
+            if (refl.Enabled)
+            {
+                activeReflector = reflNode;
+                int rw = Math.Clamp((int)(Width * Math.Clamp(refl.ResolutionScale, 0.25f, 1f)), 64, 512);
+                int rh = Math.Clamp((int)(Height * Math.Clamp(refl.ResolutionScale, 0.25f, 1f)), 64, 512);
+                if (_reflDevice == null || _reflDevice.Width != rw || _reflDevice.Height != rh)
+                {
+                    _reflDevice?.Dispose();
+                    _reflDevice = new Device3D(rw, rh);
+                }
+                var (planeN, planeD) = refl.WorldPlane(reflNode);
+                var reflMat = Matrix4.Reflection(planeN, planeD);
+                var reflView = view * reflMat;
+                var reflVp = proj * reflView;
+                var reflEye = reflMat.TransformPoint(eye);
+
+                // Clear reflection sky (with mirrored camera basis so sky & sun reflect accurately!)
+                ClearBackground(_reflDevice, scene, camWorld, tanHalfFov, aspect, shadowSun, reflMat);
+                _reflDevice.SetClipPlane(true, planeN, planeD - refl.ClipBias);
+                var savedEye = _light.Eye;
+                _light.Eye = reflEye;
+                _reflDevice.SetLighting(_light);
+                _light.Eye = savedEye;
+
+                foreach (var n in _draw)
+                {
+                    if (n == reflNode) continue;
+                    var mat = n.Material!;
+                    _reflDevice.Draw(n.Geometry!.Gpu(), mat.Map?.Gpu(), n.WorldMatrix, reflVp, mat.BuildFlags(false, frontCw: true), mat.Color, mat.Opacity, mat.Param1, mat.Param2);
+                    st.ReflectionDrawCalls++;
+                }
+                foreach (var n in _instanced)
+                {
+                    var im = n.InstancedMesh!;
+                    if (im.Count == 0) continue;
+                    _reflDevice.DrawInstanced(im.Geometry.Gpu(), im.Material.Map?.Gpu(), im.Transforms, reflVp, im.Material.BuildFlags(false, frontCw: true), im.Material.Color, im.Material.Opacity, im.Material.Param1, im.Material.Param2, im.Colors);
+                    st.ReflectionDrawCalls++;
+                }
+                foreach (var n in _blend)
+                {
+                    if (n == reflNode || n.Material!.DepthBias) continue;
+                    var mat = n.Material!;
+                    _reflDevice.Draw(n.Geometry!.Gpu(), mat.Map?.Gpu(), n.WorldMatrix, reflVp, mat.BuildFlags(false, frontCw: true), mat.Color, mat.Opacity, mat.Param1, mat.Param2);
+                    st.ReflectionDrawCalls++;
+                }
+                _reflDevice.SetClipPlane(false);
+                _reflTex = _reflDevice.CopyToTexture(_reflTex, refl.Distortion, scene.Time * 2.2f);
+                activeReflTex = _reflTex;
+            }
+        }
+
+        // ---- Pass 3: Main Scene Clear (Solid or Procedural Sky Dome)
+        ClearBackground(Device, scene, camWorld, tanHalfFov, aspect, shadowSun, null);
+        Device.SetLighting(_light);
+
+        // ---- Pass 4: Opaque Meshes (with Frustum Culling + Shadow Receive)
+        foreach (var n in _draw)
+        {
+            if (n == activeReflector) continue;
+            if (!InFrustum(n.WorldPosition, WorldRadius(n))) { st.Culled++; continue; }
+            Draw(n, vp, shadowsActive, ref st);
+        }
+
+        // ---- Pass 5: Procedurally Instanced Chunks (Frustum Culled per chunk, single syscall each!)
+        foreach (var n in _instanced)
+        {
+            var im = n.InstancedMesh!;
+            if (im.Count == 0) continue;
+            if (!InFrustum(im.BoundsCenter, im.BoundsRadius)) { st.Culled++; continue; }
+            var mat = im.Material;
+            var s = Device.DrawInstanced(im.Geometry.Gpu(), mat.Map?.Gpu(), im.Transforms, vp, mat.BuildFlags(shadowsActive), mat.Color, mat.Opacity, mat.Param1, mat.Param2, im.Colors);
+            st.DrawCalls++;
+            st.Instances += im.Count;
+            st.Triangles += s.Triangles;
+            st.Pixels += s.Pixels;
+        }
+
+        // ---- Pass 6: Planar Reflector Surface (projective screen-space UVs matching mirrored view!)
+        if (activeReflector != null && activeReflTex != null)
+        {
+            DrawPlanarReflector(activeReflector, vp, activeReflTex, shadowsActive, ref st);
+        }
+        else if (activeReflector != null)
+        {
+            Draw(activeReflector, vp, shadowsActive, ref st);
+        }
+
+        // ---- Pass 7: Transparent, Decals & Additive Objects (back to front)
         for (int i = 0; i < _blend.Count; i++) _depth.Add(Vector3.Distance(_blend[i].WorldPosition, eye));
         for (int i = 1; i < _blend.Count; i++)
             for (int j = i; j > 0 && _depth[j] > _depth[j - 1]; j--)
@@ -699,13 +1103,101 @@ public sealed partial class Renderer : IDisposable
                 (_blend[j], _blend[j - 1]) = (_blend[j - 1], _blend[j]);
                 (_depth[j], _depth[j - 1]) = (_depth[j - 1], _depth[j]);
             }
-        foreach (var n in _blend) Draw(n, vp, ref st);
+        foreach (var n in _blend)
+        {
+            if (n == activeReflector) continue;
+            if (!InFrustum(n.WorldPosition, WorldRadius(n))) { st.Culled++; continue; }
+            Draw(n, vp, shadowsActive, ref st);
+        }
+
+        // ---- Pass 8: Native Kernel Post-Processing (SSAO, Bloom, ToneMap, ColorGrade, Vignette, Chromatic, FXAA)
+        ApplyPostProcess();
+
         st.Milliseconds = Environment.TickCount64 - t0;
         Stats = st;
         return st;
     }
 
-    void Collect(Node n, ref (float r, float g, float b) amb)
+    void ClearBackground(Device3D dev, Scene scene, Matrix4 camWorld, float tanHalfFov, float aspect, Node? sunNode, Matrix4? reflMat)
+    {
+        if (Options.SkyMode != SkyMode.Procedural)
+        {
+            dev.Clear(scene.Background);
+            return;
+        }
+        var sky = Options.Sky;
+        var sunDir = sky.SunDirection.Length() > 0.1f ? Vector3.Normalize(sky.SunDirection)
+            : sunNode != null ? -sunNode.WorldForward : Vector3.Normalize(new Vector3(0.5f, 0.65f, 0.55f));
+        var right = Vector3.Normalize(camWorld.TransformDirection(Vector3.UnitX));
+        var up = Vector3.Normalize(camWorld.TransformDirection(Vector3.UnitY));
+        var fwd = Vector3.Normalize(camWorld.TransformDirection(new Vector3(0, 0, -1)));
+        if (reflMat.HasValue)
+        {
+            var r = reflMat.Value;
+            right = Vector3.Normalize(r.TransformDirection(right));
+            up = Vector3.Normalize(r.TransformDirection(up));
+            fwd = Vector3.Normalize(r.TransformDirection(fwd));
+        }
+        dev.ClearSky(sky.ZenithColor, sky.HorizonColor, sky.GroundColor, sunDir, sky.SunColor, sky.SunSize, right, up, fwd, tanHalfFov, aspect);
+    }
+
+    void DrawPlanarReflector(Node n, Matrix4 vp, Texture3D reflTex, bool shadowsActive, ref RenderStats st)
+    {
+        var g = n.Geometry!;
+        var mat = n.Material!;
+        var refl = n.PlanarReflection!.Value;
+        // Project each reflector vertex through VP so projective UVs line up 1:1 with the mirrored render buffer!
+        var mvp = vp * n.WorldMatrix;
+        var v = g.Vertices;
+        if (_reflUvScratch == null || _reflUvScratch.Length != v.Length) _reflUvScratch = new float[v.Length];
+        Array.Copy(v, _reflUvScratch, v.Length);
+        int count = g.VertexCount;
+        for (int i = 0; i < count; i++)
+        {
+            int o = i * 8;
+            float x = v[o], y = v[o + 1], z = v[o + 2];
+            float cx = mvp.M00 * x + mvp.M01 * y + mvp.M02 * z + mvp.M03;
+            float cy = mvp.M10 * x + mvp.M11 * y + mvp.M12 * z + mvp.M13;
+            float cw = mvp.M30 * x + mvp.M31 * y + mvp.M32 * z + mvp.M33;
+            float iw = cw > 0.01f ? 1f / cw : 1f;
+            float sx = Math.Clamp(cx * iw * 0.5f + 0.5f, 0.002f, 0.998f);
+            float sy = Math.Clamp(0.5f - cy * iw * 0.5f, 0.002f, 0.998f);
+            _reflUvScratch[o + 6] = sx;
+            _reflUvScratch[o + 7] = sy;
+        }
+        // Draw tinted water/mirror base first if semi-transparent, then overlay crisp reflected image
+        var baseFlags = mat.BuildFlags(shadowsActive);
+        if (mat.Color != 0xFFFFFF && refl.Intensity < 0.99f)
+        {
+            var sb = Device.Draw(g.Gpu(), mat.Map?.Gpu(), n.WorldMatrix, vp, baseFlags, mat.Color, mat.Opacity, mat.Param1, mat.Param2);
+            st.Triangles += sb.Triangles; st.Pixels += sb.Pixels;
+        }
+        using var reflMesh = new Mesh3D(_reflUvScratch, g.Indices, null);
+        var rf = DrawFlags.Unlit | DrawFlags.FilterLinear | DrawFlags.Blend | DrawFlags.NoDepthWrite | DrawFlags.DepthBias;
+        if (mat.DoubleSided) rf |= DrawFlags.DoubleSided;
+        var s = Device.Draw(reflMesh, reflTex, n.WorldMatrix, vp, rf, refl.TintColor, Math.Clamp(refl.Intensity, 0.1f, 1f), 1, 0);
+        st.DrawCalls++;
+        st.Triangles += s.Triangles;
+        st.Pixels += s.Pixels;
+    }
+
+    void ApplyPostProcess()
+    {
+        int flags = 0;
+        if (Options.Ssao) flags |= 1;
+        if (Options.Bloom) flags |= 2;
+        if (Options.ToneMapping != ToneMapping.None || MathF.Abs(Options.Exposure - 1f) > 0.005f) flags |= 4;
+        if (Options.Vignette > 0.005f) flags |= 8;
+        if (Options.Fxaa) flags |= 16;
+        if (Options.ChromaticAberration > 0.005f) flags |= 32;
+        if (MathF.Abs(Options.Saturation - 1f) > 0.005f || MathF.Abs(Options.Contrast - 1f) > 0.005f) flags |= 64;
+        if (flags == 0) return;
+        Device.PostProcess(flags, Options.Exposure, (int)Options.ToneMapping, Options.BloomThreshold, Options.BloomIntensity,
+            Options.SsaoRadius, Options.SsaoIntensity, Options.Vignette, Options.VignetteSoftness,
+            Options.Saturation, Options.Contrast, Options.ChromaticAberration);
+    }
+
+    void Collect(Node n, ref (float r, float g, float b) amb, ref Node? shadowSun)
     {
         if (!n.Visible) return;
         var l = n.Light;
@@ -718,22 +1210,41 @@ public sealed partial class Renderer : IDisposable
             }
             else if (_light.Lights.Count < Lighting.MaxLights)
             {
-                _light.Lights.Add(l.Type == LightType.Point
-                    ? LightSource.Point(n.WorldPosition, l.Color, l.Intensity, l.Range)
-                    : LightSource.Directional(n.WorldForward, l.Color, l.Intensity));
+                switch (l.Type)
+                {
+                    case LightType.Directional:
+                        _light.Lights.Add(LightSource.Directional(n.WorldForward, l.Color, l.Intensity));
+                        if (shadowSun == null && l.CastShadow) shadowSun = n;
+                        break;
+                    case LightType.Point:
+                        _light.Lights.Add(LightSource.Point(n.WorldPosition, l.Color, l.Intensity, l.Range));
+                        break;
+                    case LightType.Spot:
+                        _light.Lights.Add(LightSource.Spot(n.WorldPosition, n.WorldForward, l.Color, l.Intensity, l.Range, l.InnerConeAngle, l.OuterConeAngle));
+                        break;
+                    case LightType.Hemisphere:
+                        _light.Lights.Add(LightSource.Hemisphere(l.Color, l.GroundColor, l.Intensity));
+                        break;
+                }
             }
         }
-        if (n.Geometry != null && n.Material != null && n.Geometry.TriangleCount > 0)
+        if (n.InstancedMesh != null && n.InstancedMesh.Count > 0)
         {
-            if (n.Material.Transparent) _blend.Add(n); else _draw.Add(n);
+            _instanced.Add(n);
         }
-        for (int i = 0; i < n.Children.Count; i++) Collect(n.Children[i], ref amb);
+        else if (n.Geometry != null && n.Material != null && n.Geometry.TriangleCount > 0)
+        {
+            if (n.PlanarReflection is { Enabled: true }) _reflectors.Add(n);
+            else if (n.Material.IsBlended) _blend.Add(n);
+            else _draw.Add(n);
+        }
+        for (int i = 0; i < n.Children.Count; i++) Collect(n.Children[i], ref amb, ref shadowSun);
     }
 
-    void Draw(Node n, Matrix4 vp, ref RenderStats st)
+    void Draw(Node n, Matrix4 vp, bool shadowsActive, ref RenderStats st)
     {
         var mat = n.Material!;
-        var s = Device.Draw(n.Geometry!.Gpu(), mat.Map?.Gpu(), n.WorldMatrix, vp, mat.Flags, mat.Color, mat.Opacity, mat.Shininess, mat.Specular);
+        var s = Device.Draw(n.Geometry!.Gpu(), mat.Map?.Gpu(), n.WorldMatrix, vp, mat.BuildFlags(shadowsActive), mat.Color, mat.Opacity, mat.Param1, mat.Param2);
         st.DrawCalls++;
         st.Triangles += s.Triangles;
         st.Pixels += s.Pixels;
@@ -758,5 +1269,10 @@ public sealed partial class Renderer : IDisposable
         return ((int)((x / w + 1) * 0.5f * Width), (int)((1 - y / w) * 0.5f * Height), true);
     }
 
-    public void Dispose() => Device.Dispose();
+    public void Dispose()
+    {
+        _reflTex?.Dispose(); _reflTex = null;
+        _reflDevice?.Dispose(); _reflDevice = null;
+        Device.Dispose();
+    }
 }

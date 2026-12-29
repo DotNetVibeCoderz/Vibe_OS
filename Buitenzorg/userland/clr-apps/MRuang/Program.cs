@@ -22,9 +22,15 @@ public sealed class Garden
     public readonly PhysicsWorld Physics = new PhysicsWorld();
     public readonly Audio3D Sound = new Audio3D();
     public readonly List<RigidBody> Fruit = new List<RigidBody>();
+    public readonly List<Node> ShowcaseNodes = new List<Node>();
+    public Node? MirrorPond { get; private set; }
+    public ParticleSystem? Fireflies { get; private set; }
+    public WaterSurface? PondWater { get; private set; }
+    public Node? HemiLight { get; private set; }
+    public bool ShowcaseActive { get; private set; }
     public int Thuds;
     static readonly short[] Thud = Audio3D.Tone(180, 120);
-    public float Azimuth = 0.6f, Elevation = 0.42f, Distance = 7.5f, Time;
+    public float Azimuth = 0.58f, Elevation = 0.36f, Distance = 7.4f, Time;
     public bool Fog = true;
     const int Forest = 0x0E1A14;
 
@@ -40,27 +46,31 @@ public sealed class Garden
         var grid = Texture.Grid(64, 0x1F3A2B, 0x3C6B50, 8);
         var floorMat = Material.Lambert(0xFFFFFF);
         floorMat.Map = grid;
-        Floor = s.AddMesh(Geometry.Plane(18, 18, 6, 9), floorMat, null, "lantai");
+        floorMat.LinearFilter = true;
+        floorMat.CastShadow = false;
+        Floor = s.AddMesh(Geometry.Plane(18, 18, 8, 9), floorMat, null, "lantai");
         Floor.EulerAngles = new Vector3(-MathF.PI / 2, 0, 0);
         Floor.Position = new Vector3(0, -1, 0);
 
         var crate = Material.Lambert(0xFFFFFF);
         crate.Map = Texture.Checker(32, 0xF2E6C9, 0x7CC4A4, 4);
+        crate.LinearFilter = true;
         Cube = s.AddMesh(Geometry.Box(1.3f, 1.3f, 1.3f), crate, null, "kubus");
         Cube.Position = new Vector3(-2.4f, -0.2f, 0);
 
-        Sphere = s.AddMesh(Geometry.Sphere(0.85f, 20, 14), Material.Phong(0xE3615A, 48, 0.8f), null, "bola");
+        Sphere = s.AddMesh(Geometry.Sphere(0.85f, 20, 14), Material.Pbr(0xE35952, metallic: 0.18f, roughness: 0.22f), null, "bola");
         Sphere.Position = new Vector3(0, -0.12f, 0);
 
-        Torus = s.AddMesh(Geometry.Torus(0.62f, 0.22f, 10, 28), Material.Phong(0xE9B44C, 32, 0.7f), null, "torus");
+        Torus = s.AddMesh(Geometry.Torus(0.62f, 0.22f, 10, 28), Material.Pbr(0xF0B848, metallic: 0.85f, roughness: 0.22f), null, "torus");
         Torus.Position = new Vector3(2.4f, 0, 0);
 
-        Cone = s.AddMesh(Geometry.Cone(0.6f, 1.5f, 20), Material.Lambert(0x7FB2D9), null, "kerucut");
+        Cone = s.AddMesh(Geometry.Cone(0.6f, 1.5f, 20), Material.Toon(0x7FB2D9, bands: 4), null, "kerucut");
         Cone.Position = new Vector3(0, -0.25f, -2.6f);
 
         var glass = Material.Phong(0x9FD8F0, 64, 0.9f);
         glass.Transparent = true;
         glass.Opacity = 0.45f;
+        glass.CastShadow = false;
         Glass = s.AddMesh(Geometry.Box(1.1f, 1.6f, 0.25f), glass, null, "kaca");
         Glass.Position = new Vector3(0, -0.2f, 2.3f);
 
@@ -69,9 +79,11 @@ public sealed class Garden
 
         // a lantern: a warm point light with a small glowing ball to show where it is
         Lantern = s.AddLight(Light.Point(0xFFD9A0, 1.3f, 9f), null, "lentera");
-        s.AddMesh(Geometry.Sphere(0.12f, 8, 6), Material.Basic(0xFFE7B8), Lantern, "nyala");
+        var flameMat = Material.Basic(0xFFE7B8);
+        flameMat.CastShadow = false;
+        s.AddMesh(Geometry.Sphere(0.12f, 8, 6), flameMat, Lantern, "nyala");
 
-        var sun = s.AddLight(Light.Directional(0xFFFFFF, 0.65f), null, "matahari");
+        var sun = s.AddLight(Light.Directional(0xFFF6E2, 0.82f, castShadow: true), null, "matahari");
         sun.Position = new Vector3(4, 7, 5);
         sun.LookAt(Vector3.Zero);
 
@@ -85,6 +97,118 @@ public sealed class Garden
         };
         Sound.Listener = Camera;
         Step(0);
+    }
+
+    /// <summary>Populate ThreeNet 0.14–0.16 showcase elements: hemisphere outdoor lighting,
+    /// real-time planar mirror pond, procedurally instanced Kebun foliage & stones
+    /// (Clustered FBM + Bridson Poisson-disk), projected plaza decal, and additive fireflies.</summary>
+    public void EnableShowcase()
+    {
+        if (ShowcaseActive) return;
+        ShowcaseActive = true;
+        var s = Scene;
+
+        // Swap floor to seamless mossy Kebun turf
+        Floor.Material!.Map = TextureTools.KebunTurf(64);
+        Floor.Material.LinearFilter = true;
+
+        // Hemisphere sky/ground outdoor bounce light
+        HemiLight = s.AddLight(Light.Hemisphere(0x88C4DC, 0x1D3525, 0.34f), null, "hemisphere");
+        ShowcaseNodes.Add(HemiLight);
+
+        // Projected botanical mosaic decal under the central sphere (behind pool edge)
+        var decal = Decal.Default;
+        decal.BaseColorMap = TextureTools.GardenRingDecal(64);
+        decal.Size = new Vector3(2.45f, 2.45f, 0.2f);
+        var decalNode = s.AddDecal(decal, new Vector3(0, -1f, -0.15f), null, "decal_plaza");
+        ShowcaseNodes.Add(decalNode);
+
+        // Dark slate stone rim framing the reflecting pool
+        var rimMat = Material.Pbr(0x364843, metallic: 0.08f, roughness: 0.65f);
+        rimMat.CastShadow = false;
+        var rim = s.AddMesh(Geometry.Plane(7.15f, 3.35f, 1, 1), rimMat, null, "bingkai_kolam");
+        rim.Position = new Vector3(0.2f, -0.985f, 2.55f);
+        rim.EulerAngles = new Vector3(-MathF.PI / 2f, 0, 0);
+        rim.Pickable = false;
+        ShowcaseNodes.Add(rim);
+
+        // Calm mirror pond with real-time Householder planar reflection (ThreeNet 0.16.0)
+        // Positioned directly in front of the crate, sphere, and torus so all three reflect in full view!
+        var pondMat = Material.Pbr(0x123338, metallic: 0.12f, roughness: 0.06f);
+        pondMat.CastShadow = false;
+        pondMat.ReceiveShadow = false;
+        pondMat.DoubleSided = true;
+        var pondGeo = Geometry.Plane(6.8f, 3.0f, 12, 1);
+        MirrorPond = s.AddPlanarReflector(pondGeo, pondMat, PlanarReflection.PlaneZ(intensity: 0.86f, resolutionScale: 0.65f, distortion: 0.006f), null, "kolam_refleksi");
+        MirrorPond.Position = new Vector3(0.2f, -0.955f, 2.55f);
+        MirrorPond.EulerAngles = new Vector3(-MathF.PI / 2f, 0, 0);
+        MirrorPond.Pickable = false;
+        ShowcaseNodes.Add(MirrorPond);
+
+        // Place glass slab beside the left bank so it also reflects in the pool
+        Glass.Position = new Vector3(-2.65f, -0.2f, 1.85f);
+
+        // Frame the interactive showcase so hero PBR/Toon meshes + their full water reflections shine together
+        Azimuth = 0.28f;
+        Elevation = 0.34f;
+        Distance = 7.6f;
+        PlaceCamera();
+
+        // Procedural Instancing #1: Clustered FBM grass/shrub tufts around the garden
+        var tuftGeo = Geometry.Cone(0.16f, 0.52f, 6);
+        var tuftMat = Material.Lambert(0xFFFFFF);
+        tuftMat.CastShadow = true;
+        var tuftOpts = ProceduralScatterOptions.Default;
+        tuftOpts.Seed = 1817;
+        tuftOpts.Count = 68;
+        tuftOpts.AreaMinX = -7.4f; tuftOpts.AreaMaxX = 7.4f;
+        tuftOpts.AreaMinZ = -6.5f; tuftOpts.AreaMaxZ = 6.2f;
+        tuftOpts.Distribution = ScatterDistribution.Clustered;
+        tuftOpts.MinSpacing = 0.55f;
+        tuftOpts.ScaleMin = 0.65f; tuftOpts.ScaleMax = 1.45f;
+        tuftOpts.VerticalOffset = 0.24f;
+        tuftOpts.ChunkGridX = 2; tuftOpts.ChunkGridZ = 2;
+        bool ClearZone(float x, float z) =>
+            (x * x + z * z < 10.5f) || (x > -3.8f && x < 4.2f && z > 0.65f && z < 4.65f);
+        var tuftChunks = s.AddProceduralInstances(
+            tuftGeo, tuftMat, tuftOpts,
+            (x, z) => new ScatterSurface(-1f, Vector3.UnitY, ClearZone(x, z) ? 0f : 1f),
+            null, "rumput",
+            new[] { 0x3D8A56, 0x4EA366, 0x2F7346, 0x67B575 });
+        ShowcaseNodes.AddRange(tuftChunks);
+
+        // Procedural Instancing #2: Bridson Poisson-disk shoreline stones around the pond
+        var stoneGeo = Geometry.Sphere(0.22f, 8, 6);
+        var stoneMat = Material.Pbr(0xFFFFFF, metallic: 0.05f, roughness: 0.78f);
+        var stoneOpts = ProceduralScatterOptions.Default;
+        stoneOpts.Seed = 2026;
+        stoneOpts.Count = 30;
+        stoneOpts.AreaMinX = -4.2f; stoneOpts.AreaMaxX = 4.6f;
+        stoneOpts.AreaMinZ = 0.75f; stoneOpts.AreaMaxZ = 4.95f;
+        stoneOpts.Distribution = ScatterDistribution.PoissonDisk;
+        stoneOpts.MinSpacing = 0.74f;
+        stoneOpts.ScaleMin = 0.7f; stoneOpts.ScaleMax = 1.35f;
+        stoneOpts.VerticalScaleVariance = 0.35f;
+        stoneOpts.VerticalOffset = 0.06f;
+        stoneOpts.ChunkGridX = 2; stoneOpts.ChunkGridZ = 1;
+        var stoneChunks = s.AddProceduralInstances(
+            stoneGeo, stoneMat, stoneOpts,
+            (x, z) =>
+            {
+                bool insidePond = x > -3.45f && x < 3.85f && z > 0.85f && z < 4.25f;
+                bool nearShore = !insidePond && x > -4.15f && x < 4.55f && z > 0.75f && z < 4.85f;
+                return new ScatterSurface(-1f, Vector3.UnitY, nearShore ? 1f : 0f);
+            },
+            null, "batu",
+            new[] { 0x7A8B84, 0x8F9C92, 0x62736B, 0x9CA599 });
+        ShowcaseNodes.AddRange(stoneChunks);
+
+        // Additive glowing fireflies drifting over the garden & pond
+        Fireflies = new ParticleSystem(s, 24, new Vector3(0, 0.6f, 1.2f), additive: true, name: "kunang");
+        Fireflies.Spread = new Vector3(4.2f, 1.6f, 3.8f);
+        Fireflies.Gravity = new Vector3(0, 0.04f, 0);
+        ShowcaseNodes.Add(Fireflies.Node);
+        Fireflies.Update(0.016f, Camera);
     }
 
     public void SetFog(bool on)
@@ -130,10 +254,15 @@ public sealed class Garden
         Sphere.Position = new Vector3(0, -0.12f + 0.25f * MathF.Sin(t * 1.6f), 0);
         Lantern.Position = new Vector3(3.2f * MathF.Cos(t * 0.7f), 1.2f, 3.2f * MathF.Sin(t * 0.7f));
         PlaceCamera();
-        if (dt > 0 && Fruit.Count > 0)
+        if (dt > 0)
         {
-            Physics.Step(Math.Min(dt, 0.05f));
-            Sound.Update();
+            Scene.Update(dt);
+            if (Fireflies != null) { Scene.UpdateWorldTransforms(); Fireflies.Update(dt, Camera); }
+            if (Fruit.Count > 0)
+            {
+                Physics.Step(Math.Min(dt, 0.05f));
+                Sound.Update();
+            }
         }
     }
 
@@ -154,6 +283,7 @@ public sealed class Garden
 public sealed class Viewport3D : Control
 {
     public readonly Garden Garden;
+    public RendererOptions Options = RendererOptions.Default;
     Renderer? _r;
     int _lastX, _lastY;
     bool _drag;
@@ -173,8 +303,8 @@ public sealed class Viewport3D : Control
     {
         var b = Bounds;
         int w = Math.Max(16, Math.Min(1024, b.Width)), h = Math.Max(16, Math.Min(1024, b.Height));
-        if (_r == null) _r = new Renderer(w, h);
-        else _r.Resize(w, h);
+        if (_r == null) _r = new Renderer(w, h, Options);
+        else { _r.Resize(w, h); _r.Options = Options; }
         Stats = _r.Render(Garden.Scene, Garden.Camera);
         Frames++;
         return Stats;
@@ -272,31 +402,93 @@ public static class RuangApp
 {
     public static (Window, Viewport3D, TextBlock, ToggleButton) Build(bool headless = false)
     {
-        var w = new Window("Ruang 3D", 720, 540, headless);
+        var w = new Window("Ruang 3D", headless ? 720 : 880, headless ? 540 : 600, headless);
         var garden = new Garden();
         var view = new Viewport3D(garden);
+        if (!headless)
+        {
+            garden.EnableShowcase();
+            garden.SetFog(false);
+            view.Options = RendererOptions.High;
+        }
         var status = new TextBlock("") { Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap }.WithClass("faint");
-        var play = new ToggleButton("Jeda") { IsChecked = true };
-        var wire = new ToggleButton("Rangka");
-        var fog = new ToggleButton("Kabut") { IsChecked = true };
+        var play = new ToggleButton("Jeda") { IsChecked = true, Padding = new Thickness(9, 5) };
+        var wire = new ToggleButton("Rangka") { Padding = new Thickness(9, 5) };
+        var fog = new ToggleButton("Kabut") { IsChecked = garden.Fog, Padding = new Thickness(9, 5) };
+        var shadows = new ToggleButton("Bayangan") { IsChecked = view.Options.Shadows, Padding = new Thickness(9, 5) };
+        var refl = new ToggleButton("Refleksi") { IsChecked = view.Options.PlanarReflections && !headless, Padding = new Thickness(9, 5) };
+        var sky = new ToggleButton("Langit") { IsChecked = view.Options.SkyMode == SkyMode.Procedural, Padding = new Thickness(9, 5) };
+        var post = new ToggleButton("Efek") { IsChecked = view.Options.Bloom, Padding = new Thickness(9, 5) };
+
+        int presetIdx = headless ? 0 : 1; // 0 Cepat, 1 Tinggi, 2 Ultra
+        string[] presetNames = { "Cepat", "Tinggi", "Ultra" };
+        Button presetBtn = null!;
+        presetBtn = new Button("Preset: " + presetNames[presetIdx], _ =>
+        {
+            presetIdx = (presetIdx + 1) % 3;
+            presetBtn.Content = "Preset: " + presetNames[presetIdx];
+            view.Options = presetIdx == 0 ? RendererOptions.Mobile : presetIdx == 1 ? RendererOptions.High : RendererOptions.Ultra;
+            shadows.IsChecked = view.Options.Shadows;
+            refl.IsChecked = view.Options.PlanarReflections;
+            sky.IsChecked = view.Options.SkyMode == SkyMode.Procedural;
+            post.IsChecked = view.Options.Bloom;
+            view.InvalidateVisual();
+        }) { Padding = new Thickness(10, 5) }.WithClass("accent");
+
         play.IsCheckedChanged += b => b.Content = b.IsChecked ? "Jeda" : "Putar";
         wire.IsCheckedChanged += b => { garden.SetWireframe(b.IsChecked); view.InvalidateVisual(); };
         fog.IsCheckedChanged += b => { garden.SetFog(b.IsChecked); view.InvalidateVisual(); };
+        shadows.IsCheckedChanged += b => { var o = view.Options; o.Shadows = b.IsChecked; view.Options = o; view.InvalidateVisual(); };
+        refl.IsCheckedChanged += b => { var o = view.Options; o.PlanarReflections = b.IsChecked; view.Options = o; view.InvalidateVisual(); };
+        sky.IsCheckedChanged += b => { var o = view.Options; o.SkyMode = b.IsChecked ? SkyMode.Procedural : SkyMode.Solid; view.Options = o; view.InvalidateVisual(); };
+        post.IsCheckedChanged += b =>
+        {
+            var o = view.Options;
+            o.Bloom = b.IsChecked; o.Fxaa = b.IsChecked;
+            o.ToneMapping = b.IsChecked ? ToneMapping.Aces : ToneMapping.None;
+            o.Vignette = b.IsChecked ? 0.22f : 0f;
+            view.Options = o; view.InvalidateVisual();
+        };
 
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        bar.Children.Add(play); bar.Children.Add(wire); bar.Children.Add(fog);
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        bar.Children.Add(presetBtn);
+        bar.Children.Add(play);
+        bar.Children.Add(shadows);
+        bar.Children.Add(refl);
+        bar.Children.Add(sky);
+        bar.Children.Add(post);
+        bar.Children.Add(wire);
+        bar.Children.Add(fog);
 
-        var root = new DockPanel { Margin = new Thickness(16) };
-        root.Children.Add(Kit.Header("Multimedia", "Ruang 3D", IconKind.Grid, 0x7CC4A4, bar).DockTo(Dock.Top));
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, VerticalAlignment = VerticalAlignment.Center };
+        titleLeft.Children.Add(new GlyphTile(IconKind.Grid, 0x7CC4A4, 30));
+        titleLeft.Children.Add(new TextBlock("Ruang 3D") { FontSize = 18, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(bar.DockTo(Dock.Right));
+        header.Children.Add(titleLeft);
+
+        var frame = new Border
+        {
+            Background = Theme.SurfaceLo,
+            BorderBrush = Theme.StrokeSoft,
+            BorderThickness = 1,
+            CornerRadius = 10,
+            Padding = new Thickness(3),
+            Child = view,
+        };
+
+        var root = new DockPanel { Margin = new Thickness(12) };
+        root.Children.Add(header.DockTo(Dock.Top));
         root.Children.Add(status.DockTo(Dock.Bottom));
-        root.Children.Add(view);
+        root.Children.Add(frame);
         w.Content = root;
         Application.Current?.Apply(w);
         w.UpdateLayout();
         view.Focus();
 
         void ShowStats() =>
-            status.Text = view.Stats + (view.Picked.Length > 0 ? "  ·  dipilih: " + view.Picked : "") + "  ·  klik: pilih objek, seret / panah: putar kamera, W/S: dekat-jauh, Spasi: jeda, R: rangka, K: kabut";
+            status.Text = view.Stats + (view.Picked.Length > 0 ? "  ·  dipilih: " + view.Picked : "")
+                + "  ·  PBR · PCF Bayangan · Refleksi Planar · Instancing · Seret/Panah: putar, W/S: zoom, J: buah, R: rangka";
         w.KeyDown += (_, e) =>
         {
             char k = char.ToLower(e.Key);
@@ -469,8 +661,82 @@ public static class RuangApp
             pohon.Remove();
         }
         SkeletalChecks(c);
+        ThreeNetChecks(c);
         r.Dispose();
         return c;
+    }
+
+    /// <summary>Verify ThreeNet 0.14–0.16 game rendering features adopted into Buitenzorg.Three.</summary>
+    static void ThreeNetChecks(Checks c)
+    {
+        // 1. PBR & Toon material flags + Spot & Hemisphere lights
+        var pbr = Material.Pbr(0xE9B44C, metallic: 0.9f, roughness: 0.2f);
+        var toon = Material.Toon(0x7FB2D9, bands: 4);
+        c.That(pbr.Shading == Shading.Pbr && pbr.Metallic > 0.85f && pbr.Roughness < 0.25f && toon.Shading == Shading.Toon && toon.ToonBands == 4,
+            "ThreeNet materials: PBR metallic/roughness & Toon cel bands");
+
+        var spot = Light.Spot(0xFFE0A0, 2f, 10f, 0.3f, 0.6f);
+        var hemi = Light.Hemisphere(0x88CCEE, 0x223322, 0.5f);
+        c.That(spot.Type == LightType.Spot && hemi.Type == LightType.Hemisphere, "ThreeNet lights: Spot + Hemisphere");
+
+        // 2. ProceduralInstancer: all 4 distributions + Bridson Poisson spacing invariant + chunked batching
+        var pOpt = ProceduralScatterOptions.Default;
+        pOpt.Seed = 42; pOpt.Count = 24;
+        pOpt.AreaMinX = -4; pOpt.AreaMaxX = 4; pOpt.AreaMinZ = -4; pOpt.AreaMaxZ = 4;
+        pOpt.Distribution = ScatterDistribution.PoissonDisk;
+        pOpt.MinSpacing = 0.8f;
+        var pMats = ProceduralInstancer.GenerateTransforms(pOpt);
+        bool spacingOk = pMats.Length >= 8;
+        for (int i = 0; i < pMats.Length && spacingOk; i++)
+            for (int j = i + 1; j < pMats.Length; j++)
+            {
+                float dx = pMats[i].M03 - pMats[j].M03, dz = pMats[i].M23 - pMats[j].M23;
+                if (dx * dx + dz * dz < pOpt.MinSpacing * pOpt.MinSpacing * 0.98f) { spacingOk = false; break; }
+            }
+        c.That(spacingOk, "ThreeNet ProceduralInstancer: Bridson PoissonDisk (" + pMats.Length + " pts, spacing >= 0.8)");
+
+        pOpt.Distribution = ScatterDistribution.Clustered; pOpt.MinSpacing = 0.2f;
+        var cMats = ProceduralInstancer.GenerateTransforms(pOpt);
+        pOpt.Distribution = ScatterDistribution.StratifiedJitter;
+        var sMats = ProceduralInstancer.GenerateTransforms(pOpt);
+        c.That(cMats.Length >= 8 && sMats.Length >= 16, "ThreeNet ProceduralInstancer: Clustered FBM (" + cMats.Length + ") & StratifiedJitter (" + sMats.Length + ")");
+
+        // 3. PlanarReflection Householder matrix reflects (0, 2, 0) across y = -1 to (0, -4, 0)
+        var rScene = new Scene();
+        var mirror = rScene.AddPlanarReflector(Geometry.Plane(4, 4, 4, 1), Material.Pbr(0x183834, 0.1f, 0.1f), PlanarReflection.PlaneZ(), null, "mirror");
+        mirror.Position = new Vector3(0, -1, 0);
+        mirror.EulerAngles = new Vector3(-MathF.PI / 2f, 0, 0);
+        rScene.UpdateWorldTransforms();
+        var rm = mirror.PlanarReflection!.Value.ReflectionMatrix(mirror);
+        var reflected = rm.TransformPoint(new Vector3(0, 2, 0));
+        c.That(Near(reflected, new Vector3(0, -4, 0)), "ThreeNet PlanarReflection: Householder mirror (0,2,0) -> " + V(reflected));
+
+        // 4. WaterSurface Gerstner wave animation + TextureTools (MakeSeamless, Delight, HeightToNormal)
+        var wNode = rScene.CreateNode(null, "water");
+        var water = new WaterSurface(wNode, 4, 4, 6);
+        float y0 = water.Geometry.Vertices[1];
+        water.Update(1.2f);
+        float y1 = water.Geometry.Vertices[1];
+        var turf = TextureTools.KebunTurf(16);
+        var delit = TextureTools.Delight(turf, 2, 0.8f);
+        var nrmMap = TextureTools.HeightToNormal(turf, 2f);
+        c.That(MathF.Abs(y1 - y0) > 1e-4f && delit.Width == 16 && nrmMap.Width == 16, "ThreeNet WaterSurface waves + TextureTools (MakeSeamless/Delight/HeightToNormal)");
+
+        // 5. Full Showcase scene render with High preset (Sky, Shadows, Planar Reflection, Instancing, Decal, Particles, Frustum Culling, PostProcess)
+        var sg = new Garden();
+        sg.EnableShowcase();
+        // Add an off-screen object behind the camera to verify frustum culling
+        var hidden = sg.Scene.AddMesh(Geometry.Box(1, 1, 1), Material.Lambert(0xFF00FF), null, "offscreen");
+        hidden.Position = new Vector3(0, 0, 40);
+        using var sr = new Renderer(240, 160, RendererOptions.High);
+        var sst = sr.Render(sg.Scene, sg.Camera);
+        c.That(sst.Instances > 20 && sst.ReflectionDrawCalls > 0 && sst.Culled >= 1 && sst.Triangles > 200,
+            "ThreeNet Showcase High pass: " + sst.Instances + " inst, " + sst.ReflectionDrawCalls + " refl draws, " + sst.Culled + " culled, " + sst.Triangles + " tris");
+        // Ultra preset (SSAO + Bloom + ACES + Vignette + Chromatic + FXAA)
+        sr.Options = RendererOptions.Ultra;
+        var ust = sr.Render(sg.Scene, sg.Camera);
+        c.That(ust.Triangles > 200 && (sr.Device.IsSimulated || ust.ShadowDrawCalls > 0),
+            "ThreeNet Ultra pass: shadows=" + ust.ShadowDrawCalls + ", tris=" + ust.Triangles);
     }
 
     /// <summary>Skeletal animation: a two-joint stem bent by hand, a sampled clip, a skinned glTF with an animation.</summary>
