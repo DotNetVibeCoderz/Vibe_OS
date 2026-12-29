@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dokumentasi Resmi Buitenzorg OS — 54 Panduan Teknis (ID/EN)</title>
+  <meta name="description" content="Portal dokumentasi teknis lengkap Buitenzorg OS: Tutorial, Getting Started, Syscall ABI v1, Blood v0.0.24, Roslyn C# Compiler, Packages .bzpkg, Containers wadah, Bootable Installer ISO, Raspberry Pi 4, Form Factors & Local LLM." />
+  <link rel="icon" type="image/webp" href="assets/icons/perambanservo.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="os-pages.css" />
+</head>
+<body>
+  <div class="grain-layer" aria-hidden="true"></div>
+  <div class="ambient-orbs" aria-hidden="true">
+    <div class="orb orb-emerald"></div>
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-gold"></div>
+  </div>
+
+  <!-- Floating Island Navigation -->
+  <header class="island-nav-wrap">
+    <nav class="island-nav" aria-label="Main Navigation">
+      <a href="index.html" class="brand-lockup">
+        <span class="brand-mark">
+          <img src="assets/icons/perambanservo.webp" alt="Buitenzorg OS" width="26" height="26" />
+        </span>
+        <span class="brand-name">Buitenzorg<strong>Docs</strong></span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" data-i18n="nav_apps">← Katalog Apps</a>
+        <a href="buitenzorg-os.html" data-i18n="nav_os">Buitenzorg OS</a>
+        <a href="os-docs.html" class="nav-active" data-i18n="nav_docs">Dokumentasi OS</a>
+      </div>
+
+      <div class="nav-actions">
+        <button id="langToggle" class="chip-btn" type="button" title="Ganti Bahasa / Switch Language">
+          <span id="langBadge">ID</span>
+        </button>
+        <button id="themeToggle" class="chip-btn" type="button" aria-label="Toggle Theme">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg/docs" target="_blank" rel="noopener" class="chip-btn chip-accent hide-sm">
+          <span>GitHub Docs</span>
+          <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>
+        </a>
+        <button id="menuToggle" class="hamburger-btn" type="button" aria-label="Menu" aria-expanded="false">
+          <span class="ham-line ham-top"></span>
+          <span class="ham-line ham-bot"></span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+    <div class="drawer-inner">
+      <a href="index.html" class="drawer-link" style="--d:70ms" data-i18n="nav_apps">← Katalog Apps</a>
+      <a href="buitenzorg-os.html" class="drawer-link" style="--d:130ms" data-i18n="nav_os">Buitenzorg OS</a>
+      <a href="os-docs.html" class="drawer-link" style="--d:190ms" data-i18n="nav_docs">Dokumentasi OS</a>
+      <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg/docs" target="_blank" rel="noopener" class="drawer-link drawer-sub" style="--d:250ms">GitHub Docs ↗</a>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <section class="docs-hero">
+    <div class="container">
+      <span class="eyebrow-pill mono" data-i18n="docs_eyebrow">DOKUMENTASI RESMI BUITENZORG OS · 54 PANDUAN (45 NATIVE ID + EN)</span>
+      <h1 class="section-title" style="margin-top:12px" data-i18n="docs_title">Pusat Dokumentasi Teknis Buitenzorg OS.</h1>
+      <p class="section-sub" data-i18n="docs_sub">Telusuri dan baca langsung seluruh panduan pengguna, tutorial build, Syscall ABI v1, bahasa Blood/C#/Rust/Zig, kontainer wadah, ISO pemasang &amp; AI lokal langsung di sini.</p>
+    </div>
+  </section>
+
+  <!-- 2-COLUMN DOCS WORKSPACE -->
+  <main class="container docs-layout">
+    <aside class="bezel-shell docs-sidebar-shell">
+      <div class="bezel-core docs-sidebar-core">
+        <div class="docs-search-box">
+          <input id="docsSearch" type="search" placeholder="Cari panduan (tekan '/')..." autocomplete="off" />
+          <span class="docs-search-kbd mono">/</span>
+        </div>
+        <div id="docsCount" class="mono" style="font-size:11px;color:var(--ink-3);padding:0 6px">54 dokumen</div>
+        <nav id="docsNav" class="docs-nav-scroll" aria-label="Documentation Index"></nav>
+      </div>
+    </aside>
+
+    <article class="bezel-shell">
+      <div class="bezel-core docs-reader-core">
+        <div class="docs-meta-bar" id="docMetaBar"></div>
+        <div class="docs-toc" id="docToc" style="display:none"></div>
+        <div class="md-body" id="docContent"></div>
+        <div class="docs-pager" id="docPager"></div>
+      </div>
+    </article>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand-lockup">
+          <span class="brand-mark"><img src="assets/icons/perambanservo.webp" alt="Buitenzorg" width="24" height="24" /></span>
+          <span class="brand-name">Buitenzorg<strong>Docs</strong></span>
+        </div>
+        <p class="footer-note" data-i18n="footer_note">Dokumentasi resmi Buitenzorg OS dari folder Buitenzorg/docs/ — karya Gravicode Studios pimpinan Kang Fadhil (MIT).</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html" data-i18n="ft_apps">Katalog 130 Apps</a>
+        <a href="buitenzorg-os.html" data-i18n="ft_os">Tentang Buitenzorg OS</a>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/blob/main/Buitenzorg/requirements.md" target="_blank" rel="noopener">requirements.md</a>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/blob/main/Buitenzorg/PLAN.md" target="_blank" rel="noopener">OS PLAN.md</a>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/blob/main/Buitenzorg/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- LIGHTBOX -->
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <button id="lightboxClose" class="modal-close lb-close" type="button" aria-label="Close Lightbox">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+    <img id="lightboxImg" src="" alt="Fullscreen Preview" />
+  </div>
+
+  <div id="toast" class="toast mono" role="status" aria-live="polite"></div>
+
+  <script type="module" src="os-docs.js"></script>
+</body>
+</html>

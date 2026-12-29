@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buitenzorg OS — Sistem Operasi Hibrida AI-Native (Rust Kernel + C#/.NET 10)</title>
+  <meta name="description" content="Kenali Buitenzorg OS secara lengkap: kernel Rust no_std (Ring 0), dunia managed C#/.NET 10 (Ring 3), 3 arsitektur (x86-64, ARM64, RISC-V), 12 shell perangkat, Blood v0.0.24, AI lokal, galeri screenshot, konten marketing resmi & dokumentasi teknis." />
+  <meta property="og:title" content="Buitenzorg OS — Hybrid AI-Native Operating System" />
+  <meta property="og:description" content="Rust kernel underneath, C#/.NET 10 & 9-language polyglot world on top. Explore architecture, Every Screen shells, screenshots, marketing gallery & full documentation." />
+  <meta property="og:image" content="assets/os/marketing/01-hero.webp" />
+  <link rel="icon" type="image/webp" href="assets/icons/perambanservo.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="os-pages.css" />
+</head>
+<body>
+  <div class="grain-layer" aria-hidden="true"></div>
+  <div class="ambient-orbs" aria-hidden="true">
+    <div class="orb orb-emerald"></div>
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-gold"></div>
+  </div>
+
+  <!-- Floating Island Navigation -->
+  <header class="island-nav-wrap">
+    <nav class="island-nav" aria-label="Main Navigation">
+      <a href="index.html" class="brand-lockup">
+        <span class="brand-mark">
+          <img src="assets/icons/perambanservo.webp" alt="Buitenzorg OS" width="26" height="26" />
+        </span>
+        <span class="brand-name">Buitenzorg<strong>OS</strong></span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" data-i18n="nav_apps">← Katalog Apps</a>
+        <a href="buitenzorg-os.html" class="nav-active" data-i18n="nav_os">Buitenzorg OS</a>
+        <a href="#architecture" data-i18n="nav_arch">Arsitektur</a>
+        <a href="#screenshots" data-i18n="nav_screens">Screenshot</a>
+        <a href="#marketing" data-i18n="nav_mkt">Marketing</a>
+        <a href="os-docs.html" data-i18n="nav_docs">Dokumentasi</a>
+      </div>
+
+      <div class="nav-actions">
+        <button id="langToggle" class="chip-btn" type="button" title="Ganti Bahasa / Switch Language">
+          <span id="langBadge">ID</span>
+        </button>
+        <button id="themeToggle" class="chip-btn" type="button" aria-label="Toggle Theme">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg" target="_blank" rel="noopener" class="chip-btn chip-accent hide-sm">
+          <span>GitHub</span>
+          <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>
+        </a>
+        <button id="menuToggle" class="hamburger-btn" type="button" aria-label="Menu" aria-expanded="false">
+          <span class="ham-line ham-top"></span>
+          <span class="ham-line ham-bot"></span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Full-Screen Mobile Glass Drawer -->
+  <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+    <div class="drawer-inner">
+      <a href="index.html" class="drawer-link" style="--d:70ms" data-i18n="nav_apps">← Katalog Apps</a>
+      <a href="buitenzorg-os.html" class="drawer-link" style="--d:120ms" data-i18n="nav_os">Buitenzorg OS</a>
+      <a href="#architecture" class="drawer-link" style="--d:170ms" data-i18n="nav_arch">Arsitektur</a>
+      <a href="#screenshots" class="drawer-link" style="--d:220ms" data-i18n="nav_screens">Screenshot</a>
+      <a href="#marketing" class="drawer-link" style="--d:270ms" data-i18n="nav_mkt">Marketing</a>
+      <a href="os-docs.html" class="drawer-link" style="--d:320ms" data-i18n="nav_docs">Dokumentasi OS</a>
+      <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg" target="_blank" rel="noopener" class="drawer-link drawer-sub" style="--d:370ms">Buitenzorg GitHub ↗</a>
+    </div>
+  </div>
+
+  <!-- HERO: Three.js 3D Constellation + Interactive OS Stage -->
+  <section id="top" class="hero-section">
+    <canvas id="hero3dCanvas" class="hero-3d-bg" aria-hidden="true"></canvas>
+
+    <div class="container hero-grid">
+      <div class="hero-copy reveal">
+        <div class="eyebrow-pill">
+          <span class="pulse-dot"></span>
+          <span data-i18n="hero_eyebrow">BUITENZORG OS v1.0 + SULUR v2.x · KERNEL RUST RING 0 + C#/.NET 10 RING 3</span>
+        </div>
+
+        <h1 class="hero-title">
+          <span data-i18n="hero_t1">Sistem Operasi Hibrida</span>
+          <span class="title-gradient" data-i18n="hero_t2">AI-Native dari Nol</span>
+          <span data-i18n="hero_t3">untuk Semua Layar.</span>
+        </h1>
+
+        <p class="hero-lead" data-i18n="hero_lead">
+          Buitenzorg — nama historis kota Bogor ("tanpa cemas" / zonder zorg) — memadukan kernel Rust no_std di Ring 0 dengan dunia aplikasi terkelola C#/.NET 10, Blood v0.0.24, Rust, Zig, C, JS/TS &amp; Python di Ring 3. Berjalan nyata di laptop Dell Latitude 7290, Raspberry Pi 4, ARM64 &amp; RISC-V. Karya Gravicode Studios (Kang Fadhil), lisensi MIT.
+        </p>
+
+        <div class="hero-ctas">
+          <a href="os-docs.html" class="cta-primary group">
+            <span data-i18n="hero_cta_docs">Baca Dokumentasi Lengkap</span>
+            <span class="cta-icon-circle">
+              <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>
+            </span>
+          </a>
+          <a href="index.html" class="cta-secondary">
+            <span data-i18n="hero_cta_apps">Jelajahi 130+ Aplikasi OS</span>
+          </a>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="bezel-shell metric-shell">
+            <div class="bezel-core metric-core">
+              <div class="metric-val">3 Arch</div>
+              <div class="metric-lbl" data-i18n="st_arch">x86·ARM64·RV64</div>
+            </div>
+          </div>
+          <div class="bezel-shell metric-shell">
+            <div class="bezel-core metric-core">
+              <div class="metric-val">9 Lang</div>
+              <div class="metric-lbl" data-i18n="st_lang">Poliglot Native</div>
+            </div>
+          </div>
+          <div class="bezel-shell metric-shell">
+            <div class="bezel-core metric-core">
+              <div class="metric-val">12 Shell</div>
+              <div class="metric-lbl" data-i18n="st_shell">Every Screen</div>
+            </div>
+          </div>
+          <div class="bezel-shell metric-shell">
+            <div class="bezel-core metric-core">
+              <div class="metric-val">54 Docs</div>
+              <div class="metric-lbl" data-i18n="st_docs">Panduan Resmi</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive 3D Floating OS Showcase Stage -->
+      <div class="hero-stage-wrap reveal" style="--delay:140ms">
+        <div id="heroStage3d" class="stage-3d">
+          <div class="bezel-shell stage-shell">
+            <div class="bezel-core stage-core">
+              <div class="stage-chrome">
+                <span class="stage-dots"><i></i><i></i><i></i></span>
+                <span id="osStageTitle" class="stage-caption mono">Buitenzorg OS v1.0 — Desktop Live</span>
+                <span id="osStageBadge" class="stage-tag">RUST + .NET</span>
+              </div>
+              <div class="stage-screen">
+                <img id="osStageImg" src="assets/os/img/desktop-start-menu.webp" alt="Buitenzorg OS Live Showcase" loading="eager" style="cursor:zoom-in" />
+                <div class="stage-glare"></div>
+              </div>
+              <div class="stage-switcher" id="osStageSwitcher"></div>
+            </div>
+          </div>
+
+          <div class="floating-3d-chip floating-cmd">
+            <span class="mono">$ <strong id="osStageCmd">.\scripts\quickstart.ps1</strong></span>
+            <button id="osStageCopy" type="button" class="mini-copy">Copy</button>
+          </div>
+
+          <div class="floating-3d-chip floating-verified">
+            <span class="pulse-dot"></span>
+            <span class="mono" data-i18n="float_hw">Dell Latitude 7290 · Pi 4 · MIT</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERACTIVE 10-LAYER ARCHITECTURE -->
+  <section id="architecture" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="arch_eyebrow">ARSITEKTUR 10 LAPISAN · RUST ↔ C# ABI v1</span>
+        <h2 class="section-title" data-i18n="arch_title">Pemisahan Tegas: Kernel Aman di Rust, Dunia Produktif di C#/.NET.</h2>
+        <p class="section-sub" data-i18n="arch_sub">Tidak seperti kernel C#, Buitenzorg menjaga Ring 0 tetap di Rust no_std sambil menghadirkan runtime .NET penuh (RustCLR + NativeAOT) di Ring 3 melalui kontrak ABI syscall stabil yang diuji dari kedua sisi.</p>
+      </div>
+
+      <div class="arch-grid">
+        <div class="arch-stack reveal" id="archStack"></div>
+        <div class="bezel-shell reveal" style="--delay:120ms">
+          <div class="bezel-core arch-detail-core" id="archDetail"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CORE CAPABILITIES ASYMMETRICAL BENTO -->
+  <section id="capabilities" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="cap_eyebrow">KEMAMPUAN INTI · V1.0 HINGGA SULUR V2.X</span>
+        <h2 class="section-title" data-i18n="cap_title">Dibangun untuk Pekerjaan Nyata, Bukan Sekadar Demo Boot.</h2>
+        <p class="section-sub" data-i18n="cap_sub">Kompiler Roslyn + NuGet di dalam OS, Blood v0.0.24 native, wadah kontainer, tulis NTFS, baca disk Mac APFS, GPU 3D, dan LLM GGUF lokal.</p>
+      </div>
+
+      <div class="os-bento" id="osBento"></div>
+    </div>
+  </section>
+
+  <!-- EVOLUTION TIMELINE (v0.1 Benih -> v2.x Sulur) -->
+  <section id="milestones" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="ms_eyebrow">JEJAK EVOLUSI · MILESTONE TERVERIFIKASI QEMU &amp; HARDWARE</span>
+        <h2 class="section-title" data-i18n="ms_title">Dari Benih hingga Sulur: Tumbuh Seperti Kebun Raya.</h2>
+      </div>
+      <div class="milestone-grid" id="milestoneGrid"></div>
+    </div>
+  </section>
+
+  <!-- REAL OS SCREENSHOTS & EVERY SCREEN FORM FACTORS -->
+  <section id="screenshots" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="ss_eyebrow">TANGKAPAN LAYAR ASLI · DESKTOP, EVERY SCREEN &amp; WALLPAPER</span>
+        <h2 class="section-title" data-i18n="ss_title">Satu Kernel, Semua Bentuk Layar.</h2>
+        <p class="section-sub" data-i18n="ss_sub">Seluruh gambar di bawah adalah tangkapan layar asli dari Buitenzorg OS di QEMU (x86-64, ARM64, RISC-V) dan perangkat fisik Raspberry Pi 4. Klik gambar untuk Lightbox.</p>
+      </div>
+
+      <div class="gallery-tabs reveal" id="ssTabs"></div>
+      <div class="media-grid reveal" id="ssGrid"></div>
+    </div>
+  </section>
+
+  <!-- OFFICIAL BUITENZORG OS MARKETING CONTENT GALLERY -->
+  <section id="marketing" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="mkt_eyebrow">GALERI KONTEN MARKETING RESMI · BUITENZORG/DOCS/MARKETING</span>
+        <h2 class="section-title" data-i18n="mkt_title">30 Poster Resmi Buitenzorg OS (Dwibahasa ID &amp; EN).</h2>
+        <p class="section-sub" data-i18n="mkt_sub">Seri poster publikasi resmi dari folder docs/marketing/ Buitenzorg OS — otomatis menampilkan versi Bahasa Indonesia atau English mengikuti tombol bahasa di bilah atas.</p>
+      </div>
+
+      <div class="gallery-tabs reveal" id="mktTabs"></div>
+      <div class="media-grid cols-2 reveal" id="mktGrid"></div>
+    </div>
+  </section>
+
+  <!-- QUICKSTART & DOCS CTA -->
+  <section id="quickstart" class="section-pad">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow-pill" data-i18n="qs_eyebrow">MULAI CEPAT · QEMU, ISO INSTALLER &amp; PERANGKAT FISIK</span>
+        <h2 class="section-title" data-i18n="qs_title">Bangun dan Boot Buitenzorg OS dalam Beberapa Menit.</h2>
+      </div>
+
+      <div class="install-grid">
+        <div class="bezel-shell reveal">
+          <div class="bezel-core install-card">
+            <span class="step-num mono">01</span>
+            <h3 data-i18n="qs_c1_t">Quickstart Satu Perintah</h3>
+            <p data-i18n="qs_c1_d">Skrip otomatis memasang Rust nightly, .NET 10 SDK, QEMU &amp; bflat, membangun citra OS lalu langsung boot.</p>
+            <div class="code-box">
+              <pre class="mono">git clone https://github.com/DotNetVibeCoderz/Vibe_OS.git
+cd Vibe_OS/Buitenzorg
+.\scripts\quickstart.ps1</pre>
+              <button class="copy-code-btn" data-copy="git clone https://github.com/DotNetVibeCoderz/Vibe_OS.git&#10;cd Vibe_OS/Buitenzorg&#10;.\scripts\quickstart.ps1" type="button">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bezel-shell reveal" style="--delay:100ms">
+          <div class="bezel-core install-card">
+            <span class="step-num mono">02</span>
+            <h3 data-i18n="qs_c2_t">Alur Kerja Harian &amp; Uji ABI</h3>
+            <p data-i18n="qs_c2_d">Bangun kernel + runtime, jalankan smoke test 4 media boot (IDE/AHCI/NVMe/USB), dan uji kontrak ABI.</p>
+            <div class="code-box">
+              <pre class="mono">.\scripts\build.ps1
+.\scripts\run-qemu.ps1 -Uefi
+.\scripts\smoke-test.ps1
+dotnet test Buitenzorg.slnx</pre>
+              <button class="copy-code-btn" data-copy=".\scripts\build.ps1&#10;.\scripts\run-qemu.ps1 -Uefi&#10;.\scripts\smoke-test.ps1" type="button">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bezel-shell reveal" style="--delay:200ms">
+          <div class="bezel-core install-card">
+            <span class="step-num mono">03</span>
+            <h3 data-i18n="qs_c3_t">Buat &amp; Kemas Aplikasi Anda</h3>
+            <p data-i18n="qs_c3_d">Gunakan CLI `bz` untuk membuat proyek C#, Blood, Rust, Zig, atau JS/Python lalu kemas ke `.bzpkg`.</p>
+            <div class="code-box">
+              <pre class="mono">dotnet run --project sdk\bz -- new console-csharp my-app
+dotnet run --project sdk\bz -- pack my-app
+dotnet run --project sdk\bz -- deploy my-app</pre>
+              <button class="copy-code-btn" data-copy="dotnet run --project sdk\bz -- new console-csharp my-app&#10;dotnet run --project sdk\bz -- pack my-app" type="button">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Direct CTA to Interactive Docs Portal -->
+      <div class="bezel-shell reveal" style="margin-top:32px">
+        <div class="bezel-core os-promo-core">
+          <div>
+            <span class="eyebrow-pill" data-i18n="doccta_eyebrow">PORTAL DOKUMENTASI INTERAKTIF · 54 PANDUAN RESMI</span>
+            <h2 class="section-title" style="margin-top:12px" data-i18n="doccta_title">Jelajahi Seluruh Dokumentasi Teknis Buitenzorg OS.</h2>
+            <p class="section-sub" data-i18n="doccta_sub">Baca langsung Tutorial, Getting Started, Syscall ABI v1, Blood v0.0.24, Roslyn csc, Containers, ISO Installer, Raspberry Pi 4 &amp; Local LLM dengan pencarian instan dan dukungan ID/EN.</p>
+            <div class="hero-ctas" style="margin-top:22px">
+              <a href="os-docs.html" class="cta-primary group">
+                <span data-i18n="doccta_btn1">Buka Portal Dokumentasi OS</span>
+                <span class="cta-icon-circle">
+                  <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>
+                </span>
+              </a>
+              <a href="index.html" class="cta-secondary" data-i18n="doccta_btn2">Kembali ke Katalog 130 Apps</a>
+            </div>
+          </div>
+          <div class="os-promo-visual">
+            <img src="assets/os/marketing/44-blood-heroui-id.webp" alt="BloodHeroUI Native" loading="lazy" data-lb="1" />
+            <img src="assets/os/marketing/39-bootable-installer-id.webp" alt="Bootable Installer ISO" loading="lazy" data-lb="1" />
+            <img src="assets/os/marketing/32-csharp-speed-id.webp" alt="RustCLR C# 22x Speed" loading="lazy" data-lb="1" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand-lockup">
+          <span class="brand-mark"><img src="assets/icons/perambanservo.webp" alt="Buitenzorg" width="24" height="24" /></span>
+          <span class="brand-name">Buitenzorg<strong>OS</strong></span>
+        </div>
+        <p class="footer-note" data-i18n="footer_note">Buitenzorg OS — sistem operasi hibrida AI-native (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl), dibuat oleh Gravicode Studios pimpinan Kang Fadhil (Lisensi MIT).</p>
+      </div>
+      <div class="footer-links">
+        <a href="index.html" data-i18n="ft_apps">Katalog 130 Apps</a>
+        <a href="buitenzorg-os.html" data-i18n="ft_os">Buitenzorg OS</a>
+        <a href="os-docs.html" data-i18n="ft_docs">Dokumentasi OS</a>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg" target="_blank" rel="noopener">GitHub OS</a>
+        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/blob/main/Buitenzorg/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- FULLSCREEN LIGHTBOX -->
+  <div id="lightbox" class="lightbox" aria-hidden="true">
+    <button id="lightboxClose" class="modal-close lb-close" type="button" aria-label="Close Lightbox">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+    <img id="lightboxImg" src="" alt="Fullscreen Preview" />
+  </div>
+
+  <div id="toast" class="toast mono" role="status" aria-live="polite"></div>
+
+  <script type="module" src="scene3d.js"></script>
+  <script type="module" src="os-page.js"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="os-pages.css" />
 </head>
 <body>
   <!-- Fixed Film-Grain Atmosphere & Ambient Orbs (GPU-safe, pointer-events:none) -->
@@ -37,7 +38,8 @@
         <a href="#flagship" data-i18n="nav_flagship">Unggulan</a>
         <a href="#catalog" data-i18n="nav_catalog">Katalog</a>
         <a href="#install-guide" data-i18n="nav_install">Cara Install</a>
-        <a href="#app-browser" data-i18n="nav_browser">App Browser</a>
+        <a href="buitenzorg-os.html" data-i18n="nav_os">Buitenzorg OS</a>
+        <a href="os-docs.html" data-i18n="nav_docs">Dokumentasi OS</a>
       </div>
 
       <div class="nav-actions">
@@ -66,10 +68,12 @@
   <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
     <div class="drawer-inner">
       <a href="#flagship" class="drawer-link" style="--d:80ms" data-i18n="nav_flagship">Unggulan</a>
-      <a href="#catalog" class="drawer-link" style="--d:140ms" data-i18n="nav_catalog">Katalog</a>
-      <a href="#install-guide" class="drawer-link" style="--d:200ms" data-i18n="nav_install">Cara Install</a>
-      <a href="#app-browser" class="drawer-link" style="--d:260ms" data-i18n="nav_browser">App Browser</a>
-      <a href="https://github.com/DotNetVibeCoderz/Vibe_OS" target="_blank" rel="noopener" class="drawer-link drawer-sub" style="--d:320ms">GitHub Repository ↗</a>
+      <a href="#catalog" class="drawer-link" style="--d:130ms" data-i18n="nav_catalog">Katalog</a>
+      <a href="#install-guide" class="drawer-link" style="--d:180ms" data-i18n="nav_install">Cara Install</a>
+      <a href="#app-browser" class="drawer-link" style="--d:230ms" data-i18n="nav_browser">App Browser</a>
+      <a href="buitenzorg-os.html" class="drawer-link" style="--d:280ms" data-i18n="nav_os">Buitenzorg OS</a>
+      <a href="os-docs.html" class="drawer-link" style="--d:330ms" data-i18n="nav_docs">Dokumentasi OS</a>
+      <a href="https://github.com/DotNetVibeCoderz/Vibe_OS" target="_blank" rel="noopener" class="drawer-link drawer-sub" style="--d:380ms">GitHub Repository ↗</a>
     </div>
   </div>
 
@@ -326,6 +330,37 @@ bz install perambanservo</pre>
     </div>
   </section>
 
+  <!-- ABOUT BUITENZORG OS & OFFICIAL DOCUMENTATION SHOWCASE -->
+  <section id="about-os" class="section-pad">
+    <div class="container">
+      <div class="bezel-shell reveal">
+        <div class="bezel-core os-promo-core">
+          <div>
+            <span class="eyebrow-pill" data-i18n="os_eyebrow">SISTEM OPERASI HIBRIDA AI-NATIVE · RUST KERNEL + C#/.NET 10</span>
+            <h2 class="section-title" style="margin-top:12px" data-i18n="os_title">Kenali Buitenzorg OS &amp; Dokumentasi Teknis Lengkapnya.</h2>
+            <p class="section-sub" data-i18n="os_sub">
+              Pelajari arsitektur 10 lapisan (Kernel Rust no_std Ring 0 + RustCLR/.NET 10 &amp; Blood v0.0.24 Ring 3), 3 arsitektur prosesor (x86-64, ARM64/Pi 4, RISC-V), 12 shell Every Screen, galeri 32 screenshot &amp; 30 poster marketing resmi, serta 54 panduan dokumentasi interaktif.
+            </p>
+            <div class="hero-ctas" style="margin-top:22px">
+              <a href="buitenzorg-os.html" class="cta-primary group">
+                <span data-i18n="os_cta_page">Jelajahi Buitenzorg OS</span>
+                <span class="cta-icon-circle">
+                  <svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg>
+                </span>
+              </a>
+              <a href="os-docs.html" class="cta-secondary" data-i18n="os_cta_docs">Dokumentasi OS (54 Panduan)</a>
+            </div>
+          </div>
+          <div class="os-promo-visual">
+            <img src="assets/os/img/desktop-start-menu.webp" alt="Buitenzorg OS Desktop" loading="lazy" />
+            <img src="assets/os/marketing/11-every-screen.webp" alt="Buitenzorg OS Every Screen" loading="lazy" />
+            <img src="assets/os/marketing/44-blood-heroui-id.webp" alt="Buitenzorg OS BloodHeroUI" loading="lazy" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- BUITENZORG APP BROWSER (CROSS-PLATFORM DESKTOP COMPANION) -->
   <section id="app-browser" class="section-pad">
     <div class="container">
@@ -370,10 +405,11 @@ bz install perambanservo</pre>
         <p class="footer-note" data-i18n="footer_note">Bagian resmi dari ekosistem Buitenzorg OS (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl) — oleh Gravicode Studios &amp; DotNetVibeCoderz.</p>
       </div>
       <div class="footer-links">
+        <a href="buitenzorg-os.html" data-i18n="nav_os">Buitenzorg OS</a>
+        <a href="os-docs.html" data-i18n="nav_docs">Dokumentasi OS</a>
         <a href="https://github.com/DotNetVibeCoderz/Vibe_OS" target="_blank" rel="noopener">Vibe_OS Repo</a>
         <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps" target="_blank" rel="noopener">Buitenzorg-Apps</a>
         <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/blob/main/Buitenzorg-Apps/PLAN.md" target="_blank" rel="noopener">Roadmap</a>
-        <a href="https://github.com/DotNetVibeCoderz/Vibe_OS/blob/main/Buitenzorg-Apps/Progress.md" target="_blank" rel="noopener">Progress 100%</a>
       </div>
     </div>
   </footer>

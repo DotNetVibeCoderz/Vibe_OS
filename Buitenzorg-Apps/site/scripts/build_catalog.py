@@ -122,9 +122,11 @@ def extract_selftest_badge(testing_md_path: str) -> str:
 
 
 def build():
-    if os.path.exists(ASSETS_DIR):
-        shutil.rmtree(ASSETS_DIR)
     os.makedirs(ASSETS_DIR, exist_ok=True)
+    for sub in ("icons", "shots", "mkt"):
+        sub_p = os.path.join(ASSETS_DIR, sub)
+        if os.path.exists(sub_p):
+            shutil.rmtree(sub_p)
     os.makedirs(DATA_DIR, exist_ok=True)
 
     apps = []
