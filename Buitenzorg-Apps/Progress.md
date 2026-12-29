@@ -291,6 +291,14 @@
 
 ## Log Pengembangan (Changelog Tracker)
 
+- **2026-12-29 (Siklus 45 · Upgrade Aset Visual 3 Game Nusantara via GPT Image Flare & Kompositor Alpha Transparan `MapBackdrop.DrawSprite`)**:
+  - Menambahkan metode `MapBackdrop.DrawSprite` (`src/Shared/Media/MapBackdrop.cs`) dengan ekstraksi alpha dua-lintasan (*black/white matte*) untuk merender sprite PNG transparan halus secara *native* di RustCLR maupun host `.NET 10`.
+  - Menghasilkan **8 karya seni game beresolusi tinggi via MCP GPT Image 2.5 Flare** (latar lukisan tangan & sprite transparan) lalu menyematkannya ke 3 game:
+    1. **`P-11` `Games/BentengKebun`** — Latar Kebun Raya Bogor lukisan tangan (rumah kaca, kolam teratai, tugu) + sprite menara meriam bambu-anggrek transparan ber-halo elemen (`10/10` PC & QEMU, `bentengkebun.bzpkg`).
+    2. **`P-13` `Games/RimbaQuest`** — Latar pelataran Candi Kuno Nusantara & air terjun rimba lukisan tangan + sprite Pendekar Rimba bersyal batik & keris emas transparan (`10/10` PC & QEMU, `rimbaquest.bzpkg`).
+    3. **`P-12` `Games/BalapNusantara`** — 3 *skybox* cakrawala lukisan epik (*Sunset Gunung Salak Puncak*, *Pantai Mandalika Lombok*, *Jembatan Suramadu Malam*) + sprite supercar **Nusantara GT-R** metalik transparan dengan semburan api Turbo Nitro kembar (`6/6` PC & QEMU, `balapnusantara.bzpkg` 479.743 B).
+  - Memperbarui **12 tangkapan layar asli QEMU**, indeks Pasar `Buitenzorg/marketplace/INDEX.TXT`, dan GitHub Pages `site/`.
+
 - **2026-12-29 (Siklus 43 & 44 · Redesign Besar `KitchenCosting`, `PerkaraDesk`, `TaniSmart` v2.0 + Ekspansi `MlStudio` v2.0 12 Algoritma `GraviLearn` + Aplikasi Baru `PR-38` `RlStudio` v1.0 `RLNet` · 125 Aplikasi OS · 135 Paket Pasar!)**:
   - **Siklus 43 — Redesign Penuh UI/UX & Fungsionalitas 3 Aplikasi Profesi v2.0 (Skia + SQLite 3)**:
     1. **`PR-28` `Profession/Culinary/KitchenCosting` v2.0.0** — 5 resep Nusantara/kafe dengan BOM *yield-adjusted*, gauge *Food Cost %* Skia, **Matriks Rekayasa Menu 2×2 (Kasavana & Smith: Star/Plowhorse/Puzzle/Dog)**, skala batch, stok par-level, **Kitchen Display System (KDS) 3-lajur**, & SQLite 3 (`KITCHEN.DB`); **9/9 PC & QEMU** (`MILESTONE: KITCHENCOSTING OK`, `kitchencosting.bzpkg` 75.375 B).

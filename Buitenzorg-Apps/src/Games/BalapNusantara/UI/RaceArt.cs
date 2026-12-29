@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using BalapNusantara.Core;
+using Buitenzorg.Maps;
 
 namespace BalapNusantara.UI;
 
@@ -18,40 +19,36 @@ public static class RaceArt
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
-        int horY = (int)(h * 0.44f - eng.HillAt(eng.PlayerZ) * 0.6f);
+        int horY = (int)(h * 0.45f - eng.HillAt(eng.PlayerZ) * 0.55f);
 
-        // 1. Atmospheric Circuit Sky Gradient
-        int skyTop = eng.TrackIndex switch { 0 => 0x16113A, 1 => 0x0C2D57, _ => 0x070B1E };
-        int skyBot = eng.TrackIndex switch { 0 => 0xE15B64, 1 => 0xF59E0B, _ => 0x312E81 };
-        using (var skyBrush = new LinearGradientBrush(new Point(0, 0), new Point(0, Math.Max(20, horY + 4)), Rgb(skyTop), Rgb(skyBot)))
+        // 1. Hand-Painted GPT Image Flare Circuit Horizon Skybox (Puncak / Mandalika / Suramadu!)
+        string skyAsset = eng.TrackIndex switch
+        {
+            0 => "sky_puncak.jpg",
+            1 => "sky_mandalika.jpg",
+            _ => "sky_suramadu.jpg",
+        };
+        bool hasSky = MapBackdrop.DrawInto(bmp, g, typeof(RaceArt).Assembly, skyAsset, 0, 0, w, Math.Max(40, horY + 6));
+        if (!hasSky)
+        {
+            int skyTop = eng.TrackIndex switch { 0 => 0x16113A, 1 => 0x0C2D57, _ => 0x070B1E };
+            int skyBot = eng.TrackIndex switch { 0 => 0xE15B64, 1 => 0xF59E0B, _ => 0x312E81 };
+            using var skyBrush = new LinearGradientBrush(new Point(0, 0), new Point(0, Math.Max(20, horY + 4)), Rgb(skyTop), Rgb(skyBot));
             g.FillRectangle(skyBrush, 0, 0, w, horY + 4);
+        }
 
-        // Glowing Sunset Sun / Moon Disc
-        float sunX = w * (eng.TrackIndex == 1 ? 0.74f : 0.50f) - eng.CurveAt(eng.PlayerZ) * 35f;
-        float sunY = horY - 38f;
-        int sunCol = eng.TrackIndex == 2 ? 0xE2E8F0 : 0xFDE047;
-        using (var sGlow = new SolidBrush(Rgb(sunCol, 65)))
-            g.FillEllipse(sGlow, sunX - 58, sunY - 58, 116, 116);
-        using (var sCore = new SolidBrush(Rgb(sunCol)))
-            g.FillEllipse(sCore, sunX - 32, sunY - 32, 64, 64);
-
-        // Mountain / Coastal / Suramadu Bridge Skyline Silhouette
-        DrawSkyline(g, eng.TrackIndex, w, horY);
-
-        // 2. Pseudo-3D Perspective Road Segments (back to front!)
+        // 2. Pseudo-3D Perspective Road Segments (54 slices back to front!)
         int roadH = h - horY;
         int slices = 54;
         float curve = eng.CurveAt(eng.PlayerZ);
 
-        // Precompute projected slice metrics
         var sliceX = new float[slices + 1];
         var sliceW = new float[slices + 1];
         var sliceY = new float[slices + 1];
 
         for (int i = 0; i <= slices; i++)
         {
-            float p = i / (float)slices; // 0 = bottom (near), 1 = horizon (far)
-            float zNorm = 1f / (0.14f + (1f - p) * 0.86f); // perspective depth
+            float p = i / (float)slices;
             float y = h - p * roadH;
             float roadHalfW = w * 0.44f * (1f - p * 0.90f);
             float curveOffset = curve * (p * p) * w * 0.34f;
@@ -61,24 +58,21 @@ public static class RaceArt
             sliceX[i] = w * 0.5f + curveOffset + playerShift;
         }
 
-        // Draw bands from horizon (slices-1) down to camera (0)
         for (int i = slices - 1; i >= 0; i--)
         {
             float yTop = sliceY[i + 1], yBot = sliceY[i];
             float depthZ = eng.PlayerZ + (i / (float)slices) * 260f;
             bool alt = ((int)(depthZ / 16f) % 2) == 0;
 
-            // Terrain strip (Puncak emerald tea hills, Mandalika ocean/sand, Suramadu dark sea)
             int grassCol = eng.TrackIndex switch
             {
-                0 => alt ? 0x12452B : 0x165334,
-                1 => alt ? 0x0E4C5C : 0x115E6B,
-                _ => alt ? 0x0A1B33 : 0x0E2442,
+                0 => alt ? 0x134A2E : 0x195D3A,
+                1 => alt ? 0x0E4C5C : 0x136373,
+                _ => alt ? 0x0A1B33 : 0x0F2647,
             };
             using (var gb = new SolidBrush(Rgb(grassCol)))
                 g.FillRectangle(gb, 0, yTop, w, Math.Max(1.5f, yBot - yTop + 1f));
 
-            // Rumble Curbs
             float cTop = sliceW[i + 1] * 1.14f, cBot = sliceW[i] * 1.14f;
             using (var cb = new SolidBrush(Rgb(alt ? 0xEF4444 : 0xF8FAFC)))
             {
@@ -91,8 +85,7 @@ public static class RaceArt
                 });
             }
 
-            // Asphalt road surface
-            int aspCol = alt ? 0x1E2533 : 0x252D3D;
+            int aspCol = alt ? 0x1D2432 : 0x252E40;
             using (var ab = new SolidBrush(Rgb(aspCol)))
             {
                 g.FillPolygon(ab, new[]
@@ -104,12 +97,11 @@ public static class RaceArt
                 });
             }
 
-            // Dashed golden/white lane divider
             if (alt)
             {
                 float dwTop = Math.Max(1.5f, sliceW[i + 1] * 0.035f);
                 float dwBot = Math.Max(2.5f, sliceW[i] * 0.035f);
-                using var lb = new SolidBrush(Rgb(0xFBBF24, 210));
+                using var lb = new SolidBrush(Rgb(0xFBBF24, 215));
                 g.FillPolygon(lb, new[]
                 {
                     new PointF(sliceX[i + 1] - dwTop, yTop),
@@ -119,7 +111,6 @@ public static class RaceArt
                 });
             }
 
-            // Roadside Tropical Palm Trees / Lamp Posts every 6th segment!
             if (i % 7 == 2)
             {
                 float sc = Math.Clamp(sliceW[i] / (w * 0.44f), 0.12f, 1.0f);
@@ -128,7 +119,7 @@ public static class RaceArt
             }
         }
 
-        // 3. Draw Rival Cars (sorted far -> near)
+        // 3. Rival Cars (sorted far -> near)
         var visibleRivals = new List<(RivalCar Car, float RelZ)>();
         foreach (var rv in eng.Rivals)
         {
@@ -144,64 +135,51 @@ public static class RaceArt
             float cx = sliceX[si] + rv.Lane * sliceW[si] * 0.78f;
             float cy = sliceY[si];
             float sc = Math.Clamp(sliceW[si] / (w * 0.44f), 0.16f, 0.95f);
-            DrawCarSprite(g, cx, cy, sc * 0.92f, rv.Color, 0f, false);
+            DrawRivalCar(g, cx, cy, sc * 0.92f, rv.Color);
         }
 
-        // 4. Sculpted Player Nusantara GT-R Car (Bottom Center)
-        DrawCarSprite(g, w * 0.5f, h - 18f, 1.15f, 0xF43F5E, eng.SteerInput, eng.TurboActive);
+        // 4. Glossy GPT Image Flare Transparent Nusantara GT-R Supercar Sprite (Bottom Center!)
+        float carCx = w * 0.5f + eng.SteerInput * 14f;
+        int sprW = Math.Clamp((int)(w * 0.29f), 140, 224);
+        int sprH = (int)(sprW * 140f / 220f);
+        int carX = (int)(carCx - sprW / 2f);
+        int carY = h - sprH - 8;
+
+        // Ground contact shadow beneath tires
+        using (var sh = new SolidBrush(Color.FromArgb(165, 0, 0, 0)))
+            g.FillEllipse(sh, carX - 10, h - 22, sprW + 20, 20);
+
+        bool drewGtr = MapBackdrop.DrawSprite(bmp, g, typeof(RaceArt).Assembly, "car_gtr.png", carX, carY, sprW, sprH);
+        if (!drewGtr)
+            DrawRivalCar(g, carCx, h - 18f, 1.15f, 0xF43F5E);
+
+        // Twin Neon Turbo Nitro Exhaust Flames roaring from GT-R twin pipes!
+        if (eng.TurboActive)
+        {
+            using var outerF = new SolidBrush(Rgb(0x38BDF8, 220));
+            using var innerF = new SolidBrush(Rgb(0xFDE047, 245));
+            float fy = carY + sprH * 0.72f;
+            float lPipe = carCx - sprW * 0.16f, rPipe = carCx + sprW * 0.16f;
+            g.FillPolygon(outerF, new[] { new PointF(lPipe - 9, fy), new PointF(lPipe + 9, fy), new PointF(lPipe, fy + 28) });
+            g.FillPolygon(outerF, new[] { new PointF(rPipe - 9, fy), new PointF(rPipe + 9, fy), new PointF(rPipe, fy + 28) });
+            g.FillPolygon(innerF, new[] { new PointF(lPipe - 4, fy), new PointF(lPipe + 4, fy), new PointF(lPipe, fy + 16) });
+            g.FillPolygon(innerF, new[] { new PointF(rPipe - 4, fy), new PointF(rPipe + 4, fy), new PointF(rPipe, fy + 16) });
+        }
 
         return bmp;
-    }
-
-    static void DrawSkyline(Graphics g, int track, int w, int horY)
-    {
-        if (track == 0)
-        {
-            // Twin volcanic peaks (Mount Salak & Pangrango)
-            using var m1 = new SolidBrush(Rgb(0x1E1B3A));
-            g.FillPolygon(m1, new[] { new PointF(0, horY + 2), new PointF(w * 0.18f, horY - 78), new PointF(w * 0.40f, horY + 2) });
-            g.FillPolygon(m1, new[] { new PointF(w * 0.56f, horY + 2), new PointF(w * 0.78f, horY - 92), new PointF(w, horY + 2) });
-            using var m2 = new SolidBrush(Rgb(0x2D2654));
-            g.FillPolygon(m2, new[] { new PointF(w * 0.24f, horY + 2), new PointF(w * 0.50f, horY - 52), new PointF(w * 0.76f, horY + 2) });
-        }
-        else if (track == 1)
-        {
-            // Mandalika coastal headland hills
-            using var h1 = new SolidBrush(Rgb(0x164E63));
-            g.FillPolygon(h1, new[] { new PointF(0, horY + 2), new PointF(w * 0.25f, horY - 46), new PointF(w * 0.55f, horY + 2) });
-            g.FillPolygon(h1, new[] { new PointF(w * 0.68f, horY + 2), new PointF(w * 0.88f, horY - 38), new PointF(w, horY + 2) });
-        }
-        else
-        {
-            // Suramadu twin cable-stayed pylons!
-            using var pylon = new Pen(Rgb(0x38BDF8, 175), 3.5f);
-            using var cable = new Pen(Rgb(0xFBBF24, 120), 1.2f);
-            float p1 = w * 0.28f, p2 = w * 0.72f;
-            g.DrawLine(pylon, p1, horY, p1, horY - 92);
-            g.DrawLine(pylon, p2, horY, p2, horY - 92);
-            for (int k = 1; k <= 4; k++)
-            {
-                g.DrawLine(cable, p1, horY - 88, p1 - k * 24, horY);
-                g.DrawLine(cable, p1, horY - 88, p1 + k * 24, horY);
-                g.DrawLine(cable, p2, horY - 88, p2 - k * 24, horY);
-                g.DrawLine(cable, p2, horY - 88, p2 + k * 24, horY);
-            }
-        }
     }
 
     static void DrawRoadsideProp(Graphics g, float x, float y, float sc, int track)
     {
         if (track == 2)
         {
-            // Glowing Suramadu highway lamp post
             float ph = 78f * sc;
             using var pole = new Pen(Rgb(0x64748B), Math.Max(1.5f, 3.5f * sc));
             g.DrawLine(pole, x, y, x, y - ph);
-            using var glow = new SolidBrush(Rgb(0xFBBF24, 140));
+            using var glow = new SolidBrush(Rgb(0xFBBF24, 150));
             g.FillEllipse(glow, x - 7 * sc, y - ph - 7 * sc, 14 * sc, 14 * sc);
             return;
         }
-        // Tropical Nusantara Palm Tree
         float th = 86f * sc;
         using var trunk = new Pen(Rgb(0x5C3D24), Math.Max(2f, 6f * sc));
         g.DrawLine(trunk, x, y, x, y - th);
@@ -211,71 +189,27 @@ public static class RaceArt
         g.FillEllipse(leaf, x - r * 0.9f, y - th - r * 0.9f, r * 1.8f, r * 0.9f);
     }
 
-    static void DrawCarSprite(Graphics g, float cx, float bottomY, float sc, int bodyCol, float steer, bool turbo)
+    static void DrawRivalCar(Graphics g, float cx, float bottomY, float sc, int bodyCol)
     {
         float cw = 96f * sc, ch = 46f * sc;
-        float tilt = steer * 10f * sc;
-        float left = cx - cw * 0.5f + tilt;
-        float top = bottomY - ch;
-
-        // Ground shadow
+        float left = cx - cw * 0.5f, top = bottomY - ch;
         using (var sh = new SolidBrush(Color.FromArgb(145, 0, 0, 0)))
             g.FillEllipse(sh, left - 6 * sc, bottomY - 9 * sc, cw + 12 * sc, 15 * sc);
-
-        // Wide rear tires
         using (var tire = new SolidBrush(Rgb(0x0F172A)))
         {
             g.FillRectangle(tire, left + 4 * sc, bottomY - 18 * sc, 18 * sc, 18 * sc);
             g.FillRectangle(tire, left + cw - 22 * sc, bottomY - 18 * sc, 18 * sc, 18 * sc);
         }
-
-        // Main aerodynamic lower chassis
         using (var body = new SolidBrush(Rgb(bodyCol)))
-        {
-            g.FillPolygon(body, new[]
-            {
-                new PointF(left + 6 * sc, top + ch * 0.42f),
-                new PointF(left + cw - 6 * sc, top + ch * 0.42f),
-                new PointF(left + cw, bottomY - 6 * sc),
-                new PointF(left, bottomY - 6 * sc),
-            });
-        }
-
-        // Cockpit greenhouse & glass rear window
+            g.FillPolygon(body, new[] { new PointF(left + 6 * sc, top + ch * 0.42f), new PointF(left + cw - 6 * sc, top + ch * 0.42f), new PointF(left + cw, bottomY - 6 * sc), new PointF(left, bottomY - 6 * sc) });
         using (var glass = new SolidBrush(Rgb(0x0F172A)))
-        {
-            g.FillPolygon(glass, new[]
-            {
-                new PointF(left + cw * 0.22f, top + ch * 0.08f),
-                new PointF(left + cw * 0.78f, top + ch * 0.08f),
-                new PointF(left + cw * 0.86f, top + ch * 0.44f),
-                new PointF(left + cw * 0.14f, top + ch * 0.44f),
-            });
-        }
-        using (var glHi = new SolidBrush(Rgb(0x38BDF8, 90)))
-            g.FillRectangle(glHi, left + cw * 0.28f, top + ch * 0.14f, cw * 0.44f, ch * 0.14f);
-
-        // Rear GT wing spoiler
+            g.FillPolygon(glass, new[] { new PointF(left + cw * 0.22f, top + ch * 0.08f), new PointF(left + cw * 0.78f, top + ch * 0.08f), new PointF(left + cw * 0.86f, top + ch * 0.44f), new PointF(left + cw * 0.14f, top + ch * 0.44f) });
         using (var wing = new SolidBrush(Rgb(0x1E293B)))
             g.FillRectangle(wing, left + 2 * sc, top + ch * 0.34f, cw - 4 * sc, 6 * sc);
-
-        // Glowing LED Taillights
         using (var tail = new SolidBrush(Rgb(0xFDE047)))
         {
             g.FillRectangle(tail, left + 8 * sc, top + ch * 0.56f, 18 * sc, 7 * sc);
             g.FillRectangle(tail, left + cw - 26 * sc, top + ch * 0.56f, 18 * sc, 7 * sc);
-        }
-
-        // Turbo Nitro Twin Exhaust Flames!
-        if (turbo)
-        {
-            using var outerF = new SolidBrush(Rgb(0x38BDF8, 210));
-            using var innerF = new SolidBrush(Rgb(0xFDE047, 235));
-            float fy = bottomY - 8 * sc;
-            g.FillPolygon(outerF, new[] { new PointF(cx - 18 * sc, fy), new PointF(cx - 8 * sc, fy), new PointF(cx - 13 * sc, fy + 22 * sc) });
-            g.FillPolygon(outerF, new[] { new PointF(cx + 8 * sc, fy), new PointF(cx + 18 * sc, fy), new PointF(cx + 13 * sc, fy + 22 * sc) });
-            g.FillPolygon(innerF, new[] { new PointF(cx - 15 * sc, fy), new PointF(cx - 11 * sc, fy), new PointF(cx - 13 * sc, fy + 13 * sc) });
-            g.FillPolygon(innerF, new[] { new PointF(cx + 11 * sc, fy), new PointF(cx + 15 * sc, fy), new PointF(cx + 13 * sc, fy + 13 * sc) });
         }
     }
 }

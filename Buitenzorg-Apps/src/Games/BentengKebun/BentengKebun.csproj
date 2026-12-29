@@ -16,6 +16,9 @@
   <ItemGroup>
     <ProjectReference Include="$(BuitenzorgRoot)\userland\clr-apps\Buitenzorg.UI\Buitenzorg.UI.csproj" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
+    <Compile Include="..\..\Shared\Media\MapBackdrop.cs" Link="UI\MapBackdrop.cs" />
+    <EmbeddedResource Include="Assets\*.jpg" />
+    <EmbeddedResource Include="Assets\*.png" />
   </ItemGroup>
   <Target Name="ExcludeWinGdiOnPublish" AfterTargets="ComputeFilesToPublish">
     <ItemGroup>

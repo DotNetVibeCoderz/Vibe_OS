@@ -17,6 +17,7 @@ public static class MapBackdrop
 {
     static readonly Dictionary<string, byte[]> ResourceBytes = new(StringComparer.OrdinalIgnoreCase);
     static readonly Dictionary<string, int[]> ScaledRgbCache = new(StringComparer.OrdinalIgnoreCase);
+    static readonly Dictionary<string, (int[] Rgb, byte[] Alpha)> ScaledSpriteCache = new(StringComparer.OrdinalIgnoreCase);
     static readonly Dictionary<string, Bitmap> HostBmpCache = new(StringComparer.OrdinalIgnoreCase);
 
     static byte[]? ReadEmbedded(Assembly asm, string suffix)
@@ -82,6 +83,97 @@ public static class MapBackdrop
         }
 
         // Path 2: Host PC (.NET 10 GDI+) -> decode once via MemoryStream and draw via Graphics.DrawImage
+        try
+        {
+            string hkey = asm.GetName().Name + "|" + resourceSuffix;
+            if (!HostBmpCache.TryGetValue(hkey, out var srcBmp))
+            {
+                using var ms = new MemoryStream(data);
+                using var tmp = Image.FromStream(ms);
+                srcBmp = new Bitmap(tmp);
+                HostBmpCache[hkey] = srcBmp;
+            }
+            g.DrawImage(srcBmp, dstX, dstY, dstW, dstH);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Alpha-blends a transparent PNG sprite into a System.Drawing.Bitmap at (dstX, dstY, dstW, dstH).
+    /// On Buitenzorg OS RustCLR, extracts exact per-pixel alpha via two-pass black/white matte rendering
+    /// of Buitenzorg.Media.Picture and composites directly into target.Pixels.
+    /// </summary>
+    public static bool DrawSprite(Bitmap target, Graphics g, Assembly asm, string resourceSuffix, int dstX, int dstY, int dstW, int dstH)
+    {
+        if (dstW <= 0 || dstH <= 0) return false;
+        byte[]? data = ReadEmbedded(asm, resourceSuffix);
+        if (data == null || data.Length < 16) return false;
+
+        if (Pictures2D.TryRaw(target, out int[] raw, out int tw, out int th))
+        {
+            string ckey = $"SPR|{asm.GetName().Name}|{resourceSuffix}|{dstW}x{dstH}";
+            if (!ScaledSpriteCache.TryGetValue(ckey, out var sprite))
+            {
+                var pic = Picture.FromBytes(data);
+                if (pic == null) return false;
+                var overBlack = new int[dstW * dstH];
+                var overWhite = new int[dstW * dstH];
+                if (pic.Render(0, overBlack, dstW, dstH, 0, 0, pic.Width, pic.Height, 0x000000, 0x000000) < 0) return false;
+                if (pic.Render(0, overWhite, dstW, dstH, 0, 0, pic.Width, pic.Height, 0xFFFFFF, 0xFFFFFF) < 0) return false;
+                var alpha = new byte[dstW * dstH];
+                for (int i = 0; i < alpha.Length; i++)
+                {
+                    int b = overBlack[i], w = overWhite[i];
+                    int dr = ((w >> 16) & 255) - ((b >> 16) & 255);
+                    int dg = ((w >> 8) & 255) - ((b >> 8) & 255);
+                    int db = (w & 255) - (b & 255);
+                    int diff = (dr + dg + db) / 3;
+                    alpha[i] = (byte)Math.Clamp(255 - diff, 0, 255);
+                }
+                if (ScaledSpriteCache.Count > 24) ScaledSpriteCache.Clear();
+                sprite = (overBlack, alpha);
+                ScaledSpriteCache[ckey] = sprite;
+            }
+
+            int x0 = Math.Max(0, dstX), y0 = Math.Max(0, dstY);
+            int x1 = Math.Min(tw, dstX + dstW), y1 = Math.Min(th, dstY + dstH);
+            var rgb = sprite.Rgb;
+            var alp = sprite.Alpha;
+            for (int y = y0; y < y1; y++)
+            {
+                int srcRow = (y - dstY) * dstW;
+                int dstRow = y * tw;
+                for (int x = x0; x < x1; x++)
+                {
+                    int si = srcRow + (x - dstX);
+                    int a = alp[si];
+                    if (a < 8) continue;
+                    int sc = rgb[si];
+                    int sr = (sc >> 16) & 255, sg = (sc >> 8) & 255, sb = sc & 255;
+                    if (a >= 248)
+                    {
+                        raw[dstRow + x] = unchecked((int)0xFF000000) | (sb << 16) | (sg << 8) | sr;
+                    }
+                    else
+                    {
+                        int dc = raw[dstRow + x];
+                        int dr = dc & 255, dg = (dc >> 8) & 255, db = (dc >> 16) & 255;
+                        int inv = 255 - a;
+                        // overBlack already holds premultiplied src * a / 255!
+                        int or = Math.Min(255, sr + (dr * inv) / 255);
+                        int og = Math.Min(255, sg + (dg * inv) / 255);
+                        int ob = Math.Min(255, sb + (db * inv) / 255);
+                        raw[dstRow + x] = unchecked((int)0xFF000000) | (ob << 16) | (og << 8) | or;
+                    }
+                }
+            }
+            return true;
+        }
+
         try
         {
             string hkey = asm.GetName().Name + "|" + resourceSuffix;
