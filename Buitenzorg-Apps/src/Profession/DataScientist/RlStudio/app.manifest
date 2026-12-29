@@ -1,0 +1,18 @@
+{
+  "id": "org.buitenzorg.rlstudio",
+  "name": "RlStudio",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "RlStudio.dll",
+  "category": "PROFESSION",
+  "profession": "DataScientist",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Reinforcement Learning simulation & training studio inspired by RLNet (PPO, DQN, A2C, SAC, Q-Table across 5 physics & trading envs)",
+  "description": "RL Studio adalah laboratorium simulasi & pelatihan Reinforcement Learning visual berbasis arsitektur RLNet untuk Buitenzorg OS: 5 lingkungan interaktif (CartPole, GridWorld 6x6, MountainCar, LunarLander, AlgoTrading), 5 agen RL (PPO, DQN, A2C, SAC, Q-Table), kurva reward real-time, benchmark Skia, dan checkpoint SQLite 3. RL Studio is a visual Reinforcement Learning simulation & agent benchmarking studio for Buitenzorg OS.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
