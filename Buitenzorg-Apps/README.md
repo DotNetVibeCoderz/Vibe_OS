@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **124 aplikasi OS + App Browser (100% Roadmap · 134 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **37 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **130 aplikasi OS + App Browser (100% Roadmap · 140 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** termasuk 5 game baru Wave 13 `CyberMaze3D`, `KartuNusantara`, `UlarTangga3D`, `KopiDash`, `SamudraQuest`, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 124 aplikasi OS (berkas ini)
-├── PLAN.md                                # Roadmap 124 produk (Fase 1 Harian + Fase 2 Profesi/DataSci, Widget, AI & Aksesibilitas)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (124/124 live QEMU · 100%!)
+├── README.md                              # Dokumentasi utama & katalog 130 aplikasi OS (berkas ini)
+├── PLAN.md                                # Roadmap 130 produk (Fase 1 Harian + Fase 2 Profesi/DataSci/RL, Widget, AI, Aksesibilitas & Wave 13 Games)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (130/130 live QEMU · 100%!)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -44,15 +44,20 @@ Buitenzorg-Apps/
 │   ├── Education/UnsurKimia/              # Tabel Periodik 50 Unsur, Model Bohr Skia & Massa Molar (Original · ID/EN)
 │   ├── Entertainment/StoryForge/          # Fiksi Interaktif & Dungeon Master AI, 3 Dunia & D20 (Original · ID/EN)
 │   ├── Finance/KasHarian/                 # Buku Kas Multi-Dompet, Donat Skia & Invoice PPN 11% (Original · ID/EN)
-│   ├── Games/BalapNusantara/              # Balap Arkade Pseudo-3D Sirkuit Nusantara + Aset 3D Blender (Original · ID/EN)
-│   ├── Games/BentengKebun/                # Tower Defense Kebun Raya Nusantara 3 Menara Skia (Original · ID/EN)
+│   ├── Games/BalapNusantara/              # Balap Arkade Pseudo-3D Sirkuit Nusantara + Aset 3D Blender & GPT Image Flare (Original · ID/EN)
+│   ├── Games/BentengKebun/                # Tower Defense Kebun Raya Nusantara 3 Menara + Aset GPT Image Flare (Original · ID/EN)
 │   ├── Games/BoyEmu/                      # Emulator Game Boy Sharp SM83, PPU 160×144 & Debugger Live (Original · ID/EN)
 │   ├── Games/Catur/                       # Catur Nusantara FIDE, AI Alpha-Beta & 12 Puzzle (Original · ID/EN)
+│   ├── Games/CyberMaze3D/                 # Labirin 3D First-Person DDA Raycasting Tekstur Kawung Neon & Radar 2D (Original · ID/EN)
+│   ├── Games/KartuNusantara/              # Duel Kartu Taktis Mitologi Nusantara 10 Pahlawan & 3 Bos AI (Original · ID/EN)
+│   ├── Games/KopiDash/                    # Game Kasual Barista Kedai Kopi Nusantara, 5 Bahan & Kombo Tip (Original · ID/EN)
 │   ├── Games/PapanKlasik/                 # Reversi 8×8 & Empat Beruntun 6×7 AI Alpha-Beta Skia (Original · ID/EN)
-│   ├── Games/RimbaQuest/                  # RPG Petualangan Aksi 2D Rimba & Candi Nusantara 16×10 (Original · ID/EN)
+│   ├── Games/RimbaQuest/                  # RPG Petualangan Aksi 2D Rimba & Candi + Aset GPT Image Flare (Original · ID/EN)
+│   ├── Games/SamudraQuest/                # Petualangan Maritim Kapal Pinisi, 4 Pelabuhan Rempah & Meriam (Original · ID/EN)
 │   ├── Games/Sudoku/                      # Studio Sudoku 9×9 Solusi Tunggal & Harian (Original · ID/EN)
 │   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
 │   ├── Games/TriviaArenaAI/               # Arena Kuis Trivia AI 1–4 Pemain, Streak & Topik Kustom (Original · ID/EN)
+│   ├── Games/UlarTangga3D/                # Game Papan 2.5D Ular Tangga 10×10 Kepulauan Nusantara & Dadu 3D (Original · ID/EN)
 │   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
 │   ├── Graphics/SketsaVektor/             # Studio Diagram & Flowchart Vektor 2D Skia + SVG (Original · ID/EN)
 │   ├── Home/ChefFridge/                   # Asisten Kulkas-ke-Resep AI, Filter Diet, Nutrisi & Menu 7 Hari (Original · ID/EN)
@@ -87,9 +92,10 @@ Buitenzorg-Apps/
 │   ├── Profession/CivilEngineer/StructSim/# Simulator Struktur 2D FEM Pratt Truss, Balok WF, SFD/BMD & SNI (Original · ID/EN)
 │   ├── Profession/DataScientist/DataWrangler/ # Studio EDA, Profil Statistik, Outlier IQR, Heatmap Pearson r & CSV (Original · ID/EN)
 │   ├── Profession/DataScientist/FeatureVault/ # Feature Store MLOps SQLite 3 & Monitor Data Drift PSI/KS (Original · ID/EN)
-│   ├── Profession/DataScientist/MlStudio/     # Visual ML Pipeline Designer ala Azure ML Studio, Linear/Logistic/K-Means & SQLite 3 (Original · ID/EN)
+│   ├── Profession/DataScientist/MlStudio/     # Visual ML Pipeline Designer v2: 12 Algo GraviLearn, 4-Fold CV, SHAP & SQLite 3 (Original · ID/EN)
 │   ├── Profession/DataScientist/ModelEvalLab/ # Evaluasi Model ML, Kurva ROC-AUC Nyata, Threshold & Fairness Audit (Original · ID/EN)
 │   ├── Profession/DataScientist/NotebookLab/  # Notebook Data Science Multi-Sel & Ekspor Asli Jupyter .IPYNB v4 (Original · ID/EN)
+│   ├── Profession/DataScientist/RlStudio/     # Studio Reinforcement Learning RLNet: 5 Envs × 5 Agen (PPO/DQN/A2C/SAC/Q-Table) & SQLite 3 (Original · ID/EN)
 │   ├── Profession/DronePilot/DroneMissionPlanner/ # Perencana Misi UAV, Geofence 520m, MAVLink .PLAN & HUD Skia (Original · ID/EN)
 │   ├── Profession/ElectricalEngineer/CircuitLab/  # Simulator Rangkaian RC/Dioda/Logika Digital, Osiloskop 2-Ch, Bode & SPICE .CIR (Original · ID/EN)
 │   ├── Profession/Logistics/GudangWMS/  # Peta rak, opname barcode dan mutasi SQLite (ID/EN)
@@ -782,6 +788,18 @@ Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession
 | ![KlinikEMR Dark](src/Profession/Healthcare/KlinikEMR/docs/screenshot/01-soap-emr-dark.png) | ![EcgVitalMonitor VTach Dark](src/Profession/Healthcare/EcgVitalMonitor/docs/screenshot/02-vtach-alarm-dark.png) |
 | **ApotekDesk (Apotek FEFO & Spuit Dosis Anak Skia)** | **CircuitLab (Filter RC, Osiloskop 2-Ch & SPICE .CIR)** |
 | ![ApotekDesk Dose Dark](src/Profession/Pharmacist/ApotekDesk/docs/screenshot/02-pediatric-dose-dark.png) | ![CircuitLab Scope Dark](src/Profession/ElectricalEngineer/CircuitLab/docs/screenshot/01-rc-scope-dark.png) |
+
+### 120–130. Suite Data Scientist (MlStudio v2 & RlStudio) + Wave 13: 5 Game 2D & 3D Baru (GPT Image Flare)
+
+| MlStudio v2 (12 Algoritma GraviLearn + SHAP) | RlStudio (RLNet: 5 Lingkungan × 5 Agen RL) |
+|---|---|
+| ![MlStudio v2 Dark](src/Profession/DataScientist/MlStudio/docs/screenshot/01-main-dark-id.png) | ![RlStudio CartPole Dark](src/Profession/DataScientist/RlStudio/docs/screenshot/01-cartpole-dark.png) |
+| **CyberMaze3D (3D First-Person Raycasting Kawung Neon)** | **SamudraQuest (Pinisi Nusantara + Duel Meriam)** |
+| ![CyberMaze3D Dark](src/Games/CyberMaze3D/docs/screenshot/01-3dmaze-dark-id.png) | ![SamudraQuest Dark](src/Games/SamudraQuest/docs/screenshot/01-voyage-dark-id.png) |
+| **KartuNusantara (Tactical Mythic Card Battler)** | **UlarTangga3D (Papan Kepulauan 10×10 + Dadu 3D)** |
+| ![KartuNusantara Dark](src/Games/KartuNusantara/docs/screenshot/01-duel-dark-id.png) | ![UlarTangga3D Dark](src/Games/UlarTangga3D/docs/screenshot/01-board-dark-id.png) |
+| **KopiDash (Barista Kedai Kopi Bogor + Kombo)** | **BalapNusantara (Skybox + Sprite GT-R GPT Image Flare)** |
+| ![KopiDash Dark](src/Games/KopiDash/docs/screenshot/01-cafe-dark-id.png) | ![BalapNusantara Dark](src/Games/BalapNusantara/docs/screenshot/01-puncak-race-dark.png) |
 
 ---
 

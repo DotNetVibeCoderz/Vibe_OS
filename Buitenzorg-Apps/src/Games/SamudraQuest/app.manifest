@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.samudraquest",
+  "name": "SamudraQuest",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "SamudraQuest.dll",
+  "category": "GAMES",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "2D Nusantara maritime Pinisi schooner sea exploration, spice port trading, sunken treasure hunting & naval cannon duel",
+  "description": "SamudraQuest adalah game petualangan maritim 2D mengarungi Kepulauan Rempah Nusantara dengan kapal Pinisi Makassar: jelajahi pelabuhan Makassar/Ternate/Banda/Sunda Kelapa, kumpulkan peti harta karun samudra, hadapi kapal perompak dengan meriam kapal, dan nikmati peta laut & sprite Pinisi lukisan GPT Image Flare. SamudraQuest is a 2D maritime Pinisi sea exploration and treasure-hunting adventure across the Indonesian Spice Islands.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

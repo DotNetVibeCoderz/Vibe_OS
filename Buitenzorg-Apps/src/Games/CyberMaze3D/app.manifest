@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.cybermaze3d",
+  "name": "CyberMaze3D",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "CyberMaze3D.dll",
+  "category": "GAMES",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Real-time first-person 3D textured DDA raycasting cyber-labyrinth explorer with Kawung neon walls, glowing crystals & live 2D radar",
+  "description": "CyberMaze3D adalah game penjelajah labirin 3D sudut pandang orang pertama (First-Person 3D DDA Raycaster) di Buitenzorg OS dengan tekstur dinding batik Kawung neon GPT Image Flare, pencahayaan kabut jarak, kristal energi 3D berpendar, radar minimap 2D real-time, dan kendali WASD/Panah. CyberMaze3D is a genuine real-time first-person 3D textured raycasting maze explorer with Kawung neon stone walls, distance fog, 3D glowing crystals, and tactical 2D radar.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

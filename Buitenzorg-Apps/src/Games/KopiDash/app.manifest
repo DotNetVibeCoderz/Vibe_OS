@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.kopidash",
+  "name": "KopiDash",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KopiDash.dll",
+  "category": "GAMES",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Fast-paced Indonesian specialty coffee barista time-management mini-game with recipes, streaks & painted Bogor cafe",
+  "description": "KopiDash adalah game kasual manajemen waktu barista kopi Nusantara di Buitenzorg OS: racik pesanan Kopi Susu Gula Aren, Espresso Tubruk, Matcha Latte & Es Kopi Gayo dengan cepat, jaga kesabaran pelanggan, raih kombo streak tips Rupiah, dan nikmati kedai kopi Bogor lukisan GPT Image Flare. KopiDash is an addictive casual Indonesian coffee barista mini-game with multi-ingredient crafting, customer patience meters, streaks, and hand-painted cafe art.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.kartunusantara",
+  "name": "KartuNusantara",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "KartuNusantara.dll",
+  "category": "GAMES",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Tactical turn-based Nusantara mythic card battler with 8 hero/spell cards, mana crystal economy, boss intents & painted arena",
+  "description": "KartuNusantara adalah permainan kartu strategi turn-based mitologi Nusantara di Buitenzorg OS: kelola kristal Mana, mainkan 8 kartu jurus & perisai (Garuda Strike, Keris Emas, Tameng Majapahit, Badai Krakatau, Embun Rinjani, Naga Jawa), antisipasi serangan Boss, dan taklukkan 3 tahap arena berlatar lukisan GPT Image Flare. KartuNusantara is a tactical Nusantara mythic deck-battler card game with mana crystals, shields, telegraphed boss intents, and hand-painted arena artwork.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}

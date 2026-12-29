@@ -20,13 +20,14 @@
 | **Subtotal Fase 1 (Aplikasi Harian · Wave 0–4)** | **39** | **39** | **0** | **100%** | 🏆 **FASE 1 SELESAI 100% (39/39 LIVE QEMU!)** |
 | **Wave 5 — Profesi Batch 1** *(Ritel, Otomotif, Parkir, Pertahanan, Maritim & Penerbangan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 6 — Profesi Batch 2** *(Arsitektur, Polantas, Feri, Guru, Teknik Sipil & BPN)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
-| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 9 | 3 | **75%** | 12 paket lulus QEMU. PR-27, PR-31 dan PR-32 masih parsial. |
+| **Wave 7 — Profesi Batch 3** *(Kesehatan, Farmasi, Elektro, Logistik, Tani, Kuliner, Hukum, Tambang, NetAdmin & Media)* | 12 | 12 | 0 | **100%** | ✅ Selesai Penuh (`KitchenCosting/PerkaraDesk/TaniSmart` v2.0 Skia + SQLite 3!) |
 | **Wave 8 — Widget Desktop Harian** *(Work, Education, Home & Entertainment)* | 22 | 22 | 0 | **100,0%** | 22 widget lulus QEMU |
 | **Wave 9 — Aplikasi AI & Internet Batch 1** *(Edukasi, Kerja & Produktivitas)* | 10 | 4 | 6 | **40%** | 10 paket lulus QEMU |
 | **Wave 10 — Aplikasi AI & Internet Batch 2** *(Produktivitas, Rumahan, Gaya Hidup, Multimedia, Dev & Hiburan)* | 10 | 10 | 0 | **100%** | ✅ Selesai Penuh (10/10 terverifikasi live QEMU!) |
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
-| **Wave 12 — Profesi Khusus: Data Scientist & ML Suite** *(Visual ML Studio, EDA/Cleaning, ROC-AUC Eval, Notebook `.IPYNB` & Feature/Drift Vault)* | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 terverifikasi live QEMU!) |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–12)* | **124** | **115** | **9** | **92,7%** | 🏆 **124/124 PAKET ROADMAP LULUS LIVE QEMU (100%!)** *(115 penuh + 9 parsial · 134 paket Pasar)* |
+| **Wave 12 — Profesi Khusus: Data Scientist & RL Suite** *(Visual ML Studio v2 12 Algo, EDA/Cleaning, ROC-AUC Eval, Notebook `.IPYNB`, Feature Vault & RL Studio)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
+| **Wave 13 — 5 Game 2D & 3D Baru (GPT Image Flare)** *(KartuNusantara, UlarTangga3D, KopiDash, SamudraQuest & CyberMaze3D 3D Raycasting)* | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 terverifikasi live QEMU!) |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1 + Fase 2 · Wave 0–13)* | **130** | **124** | **6** | **95,4%** | 🏆 **130/130 PAKET ROADMAP LULUS LIVE QEMU (100%!)** *(140 paket Pasar · 131 produk Storefront 3D)* |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -35,8 +36,8 @@
 |---|---:|---:|---:|---|
 | **Pilar A — Kerja, Web Modern & Produktivitas (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
 | **Pilar B — Belajar & Edukasi (Fase 1)** | 9 | 0 | 9 | ✅ **100% Selesai Penuh (9/9)** |
-| **Pilar C — Bermain, Kreasi & Hiburan (Fase 1)** | 15 | 0 | 15 | ✅ **100% Selesai Penuh (15/15)** |
-| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 34 | 3 | 37 | ✅ **37/37 paket tersedia di 25 profesi** (termasuk 5 Data Scientist Wave 12 · 3 parsial) |
+| **Pilar C — Bermain, Kreasi & Hiburan (Fase 1 + Wave 13)** | 20 | 0 | 20 | ✅ **100% Selesai Penuh (20/20 · termasuk 14 Game 2D/3D!)** |
+| **Pilar D — Aplikasi Profesi Khusus (`src/Profession/...`)** | 38 | 0 | 38 | ✅ **38/38 paket selesai penuh di 25 profesi** (termasuk 6 Data Scientist `MlStudio v2` & `RlStudio` + `KitchenCosting/PerkaraDesk/TaniSmart v2.0`) |
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 14 | 6 | 20 | ✅ **20/20 paket teruji QEMU** (14 penuh + 6 parsial · Wave 9 & Wave 10 selesai!) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 6 | 0 | 6 | ✅ **100% Selesai Penuh (6/6 Live QEMU!)** — Wave 11 Grand Finale |
@@ -276,20 +277,41 @@
 
 ---
 
-## ✅ Wave 12 — Profesi Khusus: Data Scientist & ML Suite (5 Aplikasi · `src/Profession/DataScientist/<AppName>` — 100% Selesai!)
+## ✅ Wave 12 — Profesi Khusus: Data Scientist, ML v2 & RL Suite (6 Aplikasi · `src/Profession/DataScientist/<AppName>` — 100% Selesai!)
 
 | ID | Profesi | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `PR-33` | DataScientist | **MlStudio** | [`Profession/DataScientist/MlStudio`](src/Profession/DataScientist/MlStudio/README.md) | C# JIT + Visual ML Pipeline + SQLite 3 + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
+| `PR-33` | DataScientist | **MlStudio v2** | [`Profession/DataScientist/MlStudio`](src/Profession/DataScientist/MlStudio/README.md) | C# JIT + 12 Algo `GraviLearn` + 4-Fold CV + SHAP + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 26/26 QEMU |
 | `PR-34` | DataScientist | **DataWrangler** | [`Profession/DataScientist/DataWrangler`](src/Profession/DataScientist/DataWrangler/README.md) | C# JIT + EDA + Pearson Heatmap + CSV + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU |
 | `PR-35` | DataScientist | **ModelEvalLab** | [`Profession/DataScientist/ModelEvalLab`](src/Profession/DataScientist/ModelEvalLab/README.md) | C# JIT + ROC-AUC + Threshold + Fairness + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 10/10 QEMU |
 | `PR-36` | DataScientist | **NotebookLab** | [`Profession/DataScientist/NotebookLab`](src/Profession/DataScientist/NotebookLab/README.md) | C# JIT + Live Vector Runner + Jupyter `.IPYNB` + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 11/11 QEMU |
 | `PR-37` | DataScientist | **FeatureVault** | [`Profession/DataScientist/FeatureVault`](src/Profession/DataScientist/FeatureVault/README.md) | C# JIT + Feature Store SQLite 3 + PSI/KS Drift + `Buitenzorg.AI` (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 10/10 QEMU |
-| `PR-38` | DataScientist | **RlStudio** | [`Profession/DataScientist/RlStudio`](src/Profession/DataScientist/RlStudio/README.md) | C# JIT + RLNet (PPO/DQN/A2C/SAC/Q-Table × 5 Envs) + Skia + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 9/9 QEMU |
+| `PR-38` | DataScientist | **RlStudio** | [`Profession/DataScientist/RlStudio`](src/Profession/DataScientist/RlStudio/README.md) | C# JIT + `RLNet` (PPO/DQN/A2C/SAC/Q-Table × 5 Envs) + Skia + SQLite 3 (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 9/9 QEMU |
+
+---
+
+## ✅ Wave 13 — 5 Game 2D & 3D Baru dengan Aset GPT Image Flare (`src/Games/<AppName>` — 100% Selesai!)
+
+| ID | Kategori | Aplikasi | Path (`src/...`) | Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `G-15` | Games | **KartuNusantara** | [`Games/KartuNusantara`](src/Games/KartuNusantara/README.md) | C# JIT + Skia + GPT Image Flare Arena + Tactical Card AI (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 4/4 QEMU |
+| `G-16` | Games | **UlarTangga3D** | [`Games/UlarTangga3D`](src/Games/UlarTangga3D/README.md) | C# JIT + Skia + 10×10 Archipelago Board + 3D Dice (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 4/4 QEMU |
+| `G-17` | Games | **KopiDash** | [`Games/KopiDash`](src/Games/KopiDash/README.md) | C# JIT + Skia + Barista Time-Management + Combo Tips (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 4/4 QEMU |
+| `G-18` | Games | **SamudraQuest** | [`Games/SamudraQuest`](src/Games/SamudraQuest/README.md) | C# JIT + Skia + Transparent Pinisi Sprite + Cannon Duel (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 4/4 QEMU |
+| `G-19` | Games | **CyberMaze3D** | [`Games/CyberMaze3D`](src/Games/CyberMaze3D/README.md) | C# JIT + Pure-C# Real-Time 3D DDA Raycaster + Kawung Neon Tex (`ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 4/4 QEMU |
 
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-29 (Siklus 46 · WAVE 13 — 5 Game 2D & 3D Baru dengan Aset GPT Image Flare + Refresh Global Storefront 3D, Docs & Pasar · 130/130 APLIKASI OS · 140 PAKET PASAR!)**:
+  - Menghasilkan **11 karya visual khusus via MCP GPT Image 2.5 Flare** (5 ikon 3D + 5 latar/tekstur resolusi tinggi + 1 sprite transparan kapal Pinisi kayu) dan menyelesaikan 100% DoD (kode, uji PC & live QEMU, 20 tangkapan layar Dark/Light × ID/EN ter-QA visual, 5 `.bzpkg` + `.sha256`, docs, serta 15 grafis & copy marketing dwibahasa `id/` & `en/`) untuk **5 Game Baru non-duplikat lintas genre**:
+    1. **`G-15` `Games/KartuNusantara` v1.0.0** — Duel kartu taktis mitologi Nusantara (*Garuda*, *Gatotkaca*, *Naga Jawa*, *Keris Emas*, *Tameng Majapahit*, *Embun Rinjani*) vs 3 Bos (*Raksasa Merapi* dst.) di arena candi malam lukisan GPT Image Flare; **4/4 PC & QEMU** (`MILESTONE: KARTUNUSANTARA OK`, `kartunusantara.bzpkg` 309.085 B).
+    2. **`G-16` `Games/UlarTangga3D` v1.0.0** — Permainan papan 2.5D Ular Tangga 10×10 kepulauan tropis Nusantara (7 tangga bambu, 8 ular kurva, dadu 3D besar, 3 pion: Pemain vs AI Nusantara & AI Garuda); **4/4 PC & QEMU** (`MILESTONE: ULARTANGGA3D OK`, `ulartangga3d.bzpkg` 385.682 B).
+    3. **`G-17` `Games/KopiDash` v1.0.0** — Game kasual manajemen waktu barista kedai kopi Bogor (5 stasiun bahan: *Espresso, Susu Segar, Gula Aren, Matcha Uji, Es Kristal*, 3 antrean pelanggan simultan, kombo streak & omzet Rupiah); **4/4 PC & QEMU** (`MILESTONE: KOPIDASH OK`, `kopidash.bzpkg` 290.110 B).
+    4. **`G-18` `Games/SamudraQuest` v1.0.0** — Petualangan maritim 2D mengemudikan **Kapal Pinisi Makassar** (sprite transparan bebas halo `MapBackdrop.DrawSprite`), 4 pelabuhan rempah (*Sunda Kelapa, Makassar, Ternate, Banda Neira*), 4 peti harta karun & duel meriam melawan perompak; **4/4 PC & QEMU** (`MILESTONE: SAMUDRAQUEST OK`, `samudraquest.bzpkg` 351.788 B).
+    5. **`G-19` `Games/CyberMaze3D` v1.0.0** — Penjelajah labirin **3D First-Person DDA Raycasting** real-time murni C# dengan tekstur dinding **Batik Kawung Cyber Neon 128×128**, kabut jarak, kristal energi 3D ber-Z-buffer, Pulse Laser, dan radar taktis 2D `12×12` live; **4/4 PC & QEMU** (`MILESTONE: CYBERMAZE3D OK`, `cybermaze3d.bzpkg` 165.384 B).
+  - Memperbarui secara menyeluruh **Index Pasar `Buitenzorg/marketplace/INDEX.TXT` (140 paket)**, **GitHub Pages 3D Storefront `site/` (131 produk: 130 OS apps + 1 App Browser)**, galeri & kit marketing root **`docs/`**, **`README.md`**, **`PLAN.md`**, **`Progress.md`**, serta lulus **`BuitenzorgAppBrowser --selftest`** memindai seluruh 130 aplikasi!
 
 - **2026-12-29 (Siklus 45 · Upgrade Aset Visual 3 Game Nusantara via GPT Image Flare & Kompositor Alpha Transparan `MapBackdrop.DrawSprite`)**:
   - Menambahkan metode `MapBackdrop.DrawSprite` (`src/Shared/Media/MapBackdrop.cs`) dengan ekstraksi alpha dua-lintasan (*black/white matte*) untuk merender sprite PNG transparan halus secara *native* di RustCLR maupun host `.NET 10`.

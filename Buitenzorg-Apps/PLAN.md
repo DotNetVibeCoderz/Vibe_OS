@@ -346,6 +346,21 @@ Dirancang khusus untuk inklusivitas penyandang disabilitas (*tuna rungu/wicara*,
 
 ---
 
+### Ekspansi Lanjutan — Data Scientist RL Studio (`PR-38`) & Wave 13: 5 Game 2D & 3D Baru (GPT Image Flare)
+
+Melengkapi suite **Data Scientist** dengan studio **Reinforcement Learning (`RlStudio`, terinspirasi `RLNet`)** serta memperluas ekspansi **MlStudio v2** ke 12 algoritma murni C# (`GraviLearn`), dan menghadirkan **5 game baru 2D & 3D lintas genre** (kartu taktis, papan 2.5D, kasual manajemen waktu, petualangan maritim, dan raycasting 3D orang pertama) dengan aset visual karya **MCP GPT Image 2.5 Flare**:
+
+| ID | Kategori | Aplikasi & Path (`src/...`) | Wave | Prioritas | Stack & Visual | Deskripsi & Fitur Utama |
+|---|---|---|---:|---|---|---|
+| `PR-38` | **Profession / DataScientist** | **RlStudio** (`Profession/DataScientist/RlStudio`) | Wave 12 | `P0` | C# JIT + Skia + SQLite 3 + `RLNet` (`ID/EN`) | **Studio Simulasi Reinforcement Learning**: 5 lingkungan (*CartPole-v1*, *GridWorld 6×6*, *MountainCar-v0*, *LunarLander-v2*, *AlgoTrading-ID*) × 5 agen (*PPO, DQN, A2C, SAC, Q-Table*), kurva reward MA-8, benchmark 5 agen, SQLite 3 & ekspor kebijakan `.JSON`. |
+| `G-15` | **Games** | **KartuNusantara** (`Games/KartuNusantara`) | Wave 13 | `P1` | C# JIT + Skia + GPT Image Flare (`ID/EN`) | **Tactical Mythic Card Battler**: 10 kartu pahlawan & jurus Nusantara (*Garuda, Gatotkaca, Naga Jawa, Keris Emas, Embun Rinjani*), sistem mana bertumbuh, perisai armor & 3 bos AI di arena lukisan epik. |
+| `G-16` | **Games** | **UlarTangga3D** (`Games/UlarTangga3D`) | Wave 13 | `P1` | C# JIT + Skia + GPT Image Flare (`ID/EN`) | **Board Game 2.5D Kepulauan Nusantara**: papan 10×10 bernomor boustrophedon, 7 tangga bambu, 8 ular tropis, dadu 3D besar, dan mode vs AI atau 2 Pemain lokal. |
+| `G-17` | **Games** | **KopiDash** (`Games/KopiDash`) | Wave 13 | `P1` | C# JIT + Skia + GPT Image Flare (`ID/EN`) | **Game Kasual Barista Manajemen Waktu**: racik 4 menu kopi & kedai khas dari 5 stasiun bahan untuk 3 antrean pelanggan simultan dengan bar kesabaran & kombo tip Rupiah. |
+| `G-18` | **Games** | **SamudraQuest** (`Games/SamudraQuest`) | Wave 13 | `P1` | C# JIT + Skia + GPT Image Flare (`ID/EN`) | **Petualangan Maritim Kapal Pinisi 2D**: berlayar di Kepulauan Rempah (*Sunda Kelapa, Makassar, Ternate, Banda Neira*) memakai sprite transparan Pinisi, berburu 4 peti harta karun & duel meriam perompak. |
+| `G-19` | **Games** | **CyberMaze3D** (`Games/CyberMaze3D`) | Wave 13 | `P0` | C# JIT + Real-Time 3D DDA Raycaster (`ID/EN`) | **Penjelajah Labirin 3D First-Person Nyata**: engine DDA Raycasting tekstur dinding **Kawung Cyber Neon 128×128**, kabut jarak, kristal energi 3D ber-Z-buffer, Pulse Laser & radar taktis 2D `12×12` live. |
+
+---
+
 ### Pembaruan Infrastruktur Pendukung untuk Fase 2
 - **Upgrade `tools/app-browser` & `site/scripts/build_catalog.py`**: memperluas pemindai katalog agar mengenali sekaligus struktur **2 tingkat** (`src/<Category>/<App>`) dan **3 tingkat** (`src/Profession/<ProfessionName>/<AppName>` serta `src/Widget/<Category>/<NamaWidget>`), lengkap dengan filter **Profesi**, **Widget**, dan **AI/Internet** di App Browser maupun GitHub Pages 3D Storefront.
 

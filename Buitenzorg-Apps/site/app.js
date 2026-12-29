@@ -9,12 +9,12 @@ const I18N = {
     nav_catalog: 'Katalog',
     nav_install: 'Cara Install',
     nav_browser: 'App Browser',
-    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 124/124 APLIKASI TERVERIFIKASI LIVE QEMU (100%)',
+    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 130/130 APLIKASI TERVERIFIKASI LIVE QEMU (100%)',
     hero_t1: 'Satu Ekosistem',
     hero_t2: 'Aplikasi Native',
     hero_t3: 'untuk Buitenzorg OS.',
-    hero_lead: 'Jelajahi seluruh 124 aplikasi resmi siap pakai untuk kerja, 37 profesi khusus (termasuk Data Scientist MlStudio, DataWrangler, ModelEvalLab, NotebookLab & FeatureVault), 22 widget, 20 AI hibrida & 6 aksesibilitas disabilitas. Dikemas sebagai paket universal .bzpkg.',
-    hero_cta_explore: 'Jelajahi 124 Aplikasi',
+    hero_lead: 'Jelajahi seluruh 130 aplikasi resmi siap pakai untuk kerja, 38 profesi khusus (termasuk Data Scientist MlStudio v2 & RlStudio), 14 game 2D/3D (CyberMaze3D, KartuNusantara, SamudraQuest), 22 widget, 20 AI hibrida & 6 aksesibilitas disabilitas. Dikemas sebagai paket universal .bzpkg.',
+    hero_cta_explore: 'Jelajahi 130 Aplikasi',
     hero_cta_install: 'Cara Install di OS',
     stat_apps: 'Aplikasi OS',
     stat_cats: 'Kategori',
@@ -58,7 +58,7 @@ const I18N = {
     inst_m3_d: 'Sajikan seluruh folder packages/ dari PC Anda menggunakan CLI bz, lalu pasang aplikasi langsung lewat jaringan di Buitenzorg OS.',
     ab_eyebrow: 'APLIKASI PENDAMPING DESKTOP · WINDOWS · MACOS · LINUX',
     ab_title: 'Buitenzorg App Browser',
-    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 124 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
+    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 130 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
     ab_cta: 'Lihat di GitHub',
     ab_preview: 'Pratinjau Galeri',
     footer_note: 'Bagian resmi dari ekosistem Buitenzorg OS (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl) — oleh Gravicode Studios & DotNetVibeCoderz.',
@@ -103,12 +103,12 @@ const I18N = {
     nav_catalog: 'Catalog',
     nav_install: 'How to Install',
     nav_browser: 'App Browser',
-    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 124/124 APPS VERIFIED LIVE ON QEMU (100%)',
+    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 130/130 APPS VERIFIED LIVE ON QEMU (100%)',
     hero_t1: 'One Native App',
     hero_t2: 'Ecosystem Built',
     hero_t3: 'for Buitenzorg OS.',
-    hero_lead: 'Explore all 124 ready-to-run apps for work, 37 specialized professions (including Data Scientist MlStudio, DataWrangler, ModelEvalLab, NotebookLab & FeatureVault), 22 widgets, 20 hybrid AI & 6 accessibility apps. Distributed as verified .bzpkg installers.',
-    hero_cta_explore: 'Explore 124 Apps',
+    hero_lead: 'Explore all 130 ready-to-run apps for work, 38 specialized professions (including Data Scientist MlStudio v2 & RlStudio), 14 2D/3D games (CyberMaze3D, KartuNusantara, SamudraQuest), 22 widgets, 20 hybrid AI & 6 accessibility apps. Distributed as verified .bzpkg installers.',
+    hero_cta_explore: 'Explore 130 Apps',
     hero_cta_install: 'Install on OS',
     stat_apps: 'OS Apps',
     stat_cats: 'Categories',
@@ -152,7 +152,7 @@ const I18N = {
     inst_m3_d: 'Serve the entire packages/ directory from your PC via the bz CLI and install over the network straight inside Buitenzorg OS.',
     ab_eyebrow: 'DESKTOP COMPANION · WINDOWS · MACOS · LINUX',
     ab_title: 'Buitenzorg App Browser',
-    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 124 apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
+    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 130 apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
     ab_cta: 'View on GitHub',
     ab_preview: 'Preview Gallery',
     footer_note: 'Official app ecosystem of Buitenzorg OS (Rust Kernel + Managed .NET 10 RustCLR + POSIX musl) — by Gravicode Studios & DotNetVibeCoderz.',
@@ -216,22 +216,22 @@ const state = {
 const STAGE_ITEMS = [
   { slug: 'perambanservo', shot: 'assets/shots/perambanservo/01-home-dark.webp', tag: 'SERVO · RUST ELF', label: 'PerambanServo' },
   { slug: 'balapnusantara', shot: 'assets/shots/balapnusantara/blender-3d-showcase.webp', tag: 'BLENDER 3D · SKIA', label: 'BalapNusantara 3D' },
-  { slug: 'mlstudio', shot: 'assets/shots/mlstudio/01-main-dark-id.webp', tag: 'DATA SCIENTIST · ML', label: 'MlStudio' },
-  { slug: 'boyemu', shot: 'assets/shots/boyemu/01-nusantara-dmg.webp', tag: 'SHARP SM83 EMU', label: 'BoyEmu' },
-  { slug: 'adwam', shot: 'assets/shots/adwam/01-today-dark.webp', tag: '34/34 OK · PORT', label: 'Adwam' },
+  { slug: 'mlstudio', shot: 'assets/shots/mlstudio/01-main-dark-id.webp', tag: 'DATA SCIENTIST · 12 ML', label: 'MlStudio v2' },
+  { slug: 'rlstudio', shot: 'assets/shots/rlstudio/01-cartpole-dark.webp', tag: 'RL STUDIO · 5 ENVS', label: 'RlStudio' },
+  { slug: 'cybermaze3d', shot: 'assets/shots/cybermaze3d/01-3dmaze-dark-id.webp', tag: '3D RAYCASTER · WAVE 13', label: 'CyberMaze3D' },
   { slug: 'catur', shot: 'assets/shots/catur/01-opening-wood-dark.webp', tag: 'CHESS AI', label: 'Catur' },
   { slug: 'voiceboardaac', shot: 'assets/shots/voiceboardaac/01-main-dark-id.webp', tag: 'ACCESSIBILITY · AAC', label: 'VoiceBoardAAC' }
 ];
 
 const BENTO_SLUGS = [
   { slug: 'perambanservo', cls: 'bento-hero', extraBadge: 'SERVO ENGINE' },
-  { slug: 'adwam', cls: 'bento-side', extraBadge: 'FLAGSHIP PORT' },
-  { slug: 'balapnusantara', cls: 'bento-side', extraBadge: 'BLENDER 3D' },
-  { slug: 'boyemu', cls: 'bento-wide', extraBadge: 'SM83 EMULATOR' },
-  { slug: 'rimbaquest', cls: 'bento-wide', extraBadge: 'NUSANTARA RPG' }
+  { slug: 'mlstudio', cls: 'bento-side', extraBadge: '12 ML ALGOS' },
+  { slug: 'rlstudio', cls: 'bento-side', extraBadge: 'RL STUDIO' },
+  { slug: 'cybermaze3d', cls: 'bento-wide', extraBadge: '3D RAYCASTER' },
+  { slug: 'balapnusantara', cls: 'bento-wide', extraBadge: 'BLENDER 3D' }
 ];
 
-const TERM_SLUGS = ['perambanservo', 'mlstudio', 'balapnusantara', 'adwam', 'catur', 'voiceboardaac'];
+const TERM_SLUGS = ['perambanservo', 'mlstudio', 'rlstudio', 'cybermaze3d', 'balapnusantara', 'voiceboardaac'];
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));

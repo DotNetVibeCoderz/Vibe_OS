@@ -1,0 +1,17 @@
+{
+  "id": "org.buitenzorg.ulartangga3d",
+  "name": "UlarTangga3D",
+  "type": "desktop",
+  "language": "csharp",
+  "version": "1.0.0",
+  "entry": "UlarTangga3D.dll",
+  "category": "GAMES",
+  "author": "Buitenzorg-Apps (Gravicode Studios)",
+  "license": "MIT",
+  "languages": ["id", "en"],
+  "summary": "Nusantara Archipelago 10x10 Snakes & Ladders 2.5D board game for 1-4 players/AI with shaded 3D dice, ladders, snakes & bonus tiles",
+  "description": "UlarTangga3D adalah permainan papan klasik Ular Tangga Nusantara 10x10 (petak 1-100) untuk 1-4 pemain atau lawan AI di Buitenzorg OS: dadu 3D berbayang, tangga bambu emas naik cepat, ular zamrud melengkung, petak misteri Angin Muson, dan papan berlatar kepulauan tropis lukisan GPT Image Flare. UlarTangga3D is a vibrant Nusantara Snakes & Ladders 2.5D tabletop board game with AI opponents, 3D dice, ladders, snakes, and painted tropical artwork.",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "formFactors": ["desktop", "tablet"],
+  "input": ["pointer", "keyboard"]
+}
