@@ -11,10 +11,18 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(BuitenzorgRoot)\userland\clr-apps\Buitenzorg.UI\Buitenzorg.UI.csproj" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.*" />
     <Compile Include="../../Shared/Assistant/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../../Shared/Media/MapBackdrop.cs" Link="Shared/MapBackdrop.cs" />
     <Compile Include="../../Widget/Shared/Theme.cs" Link="Shared/Theme.cs" />
     <Compile Include="../../Shared/Scan/*.cs" Link="Scan/%(Filename)%(Extension)" />
     <Compile Include="../../Profession/ParkingGateAttendant/PlateGate/Core/PlateOcr.cs" Link="Scan/PlateOcr.cs" />
     <Compile Include="$(BuitenzorgRoot)\userland\clr-apps\MImage\ImageEncoder.cs" Link="Scan/ImageEncoder.cs" />
+    <EmbeddedResource Include="Assets\*.jpg" />
   </ItemGroup>
+  <Target Name="ExcludeWinGdiOnPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('System.Private.Windows.'))" />
+    </ItemGroup>
+  </Target>
 </Project>

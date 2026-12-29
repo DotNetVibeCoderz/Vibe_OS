@@ -1,12 +1,14 @@
 ﻿using Assist;
 using Buitenzorg.UI;
 using Buitenzorg.App;
+using Buitenzorg.Maps;
 
 namespace Scan;
 
 internal abstract class Scanner : Desk
 {
     protected abstract string[] Example { get; }
+    protected virtual string? SamplePhoto => null;
     protected abstract void Parse(string[] lines);
     protected abstract void Form();
     protected abstract void Tests();
@@ -14,13 +16,25 @@ internal abstract class Scanner : Desk
     protected virtual void Footer() { }
     protected string Raw = "";
     Bitmap image = null!, preview = null!;
-    bool demo;
+    int[]? photoRgb;
+    int photoW, photoH;
+    bool demo, showOcrMask;
+
     protected override void Init()
     {
         LoadStore();
+        LoadSamplePhoto();
         SetImage(ScanImage.Example(Example),true);
         Transcribe(ScanImage.Read(image));
     }
+
+    void LoadSamplePhoto()
+    {
+        if (string.IsNullOrEmpty(SamplePhoto)) return;
+        photoW = 356; photoH = 216;
+        photoRgb = MapBackdrop.LoadRgb(GetType().Assembly, SamplePhoto, photoW, photoH);
+    }
+
     void SetImage(Bitmap bitmap,bool sample)
     {
         double ratio = Math.Min(365.0/bitmap.Width,217.0/bitmap.Height);
@@ -28,6 +42,7 @@ internal abstract class Scanner : Desk
         image = bitmap;
         Raw = "";
         demo = sample;
+        if (!sample) showOcrMask = true;
         Parse(Array.Empty<string>());
     }
     void Transcribe(string text)
@@ -69,21 +84,44 @@ internal abstract class Scanner : Desk
         Button(161,96,113,T("Kamera","Camera"),() => SetImage(ScanImage.Capture(),false));
         Button(282,96,120,T("Teks","Text"),() => Edit("OCR",Raw,Transcribe,false,4000));
         Block(38,144,369,225,P.Surface);
-        D.Blit(222-preview.Width/2,256-preview.Height/2,preview.Width,preview.Height,preview.Pixels);
-        Button(40,387,134,"OCR",() => Transcribe(ScanImage.Read(image)),true);
-        Button(183,387,219,AI.Local ? T("Lihat teks","View text") : T("Kirim gambar ke AI","Send image to AI"),() =>
+        bool showingRealPhoto = demo && photoRgb != null && !showOcrMask;
+        if (showingRealPhoto)
+        {
+            int px = 222 - photoW / 2, py = 256 - photoH / 2;
+            D.Blit(px, py, photoW, photoH, photoRgb!);
+            // Subtle emerald CV corner scan reticle over realistic sample
+            int c = 18, pad = 8, rx = px + pad, ry = py + pad, rw = photoW - pad * 2, rh = photoH - pad * 2;
+            int ret = 0x10B981;
+            D.FillRect(new Rect(rx, ry, c, 3), ret); D.FillRect(new Rect(rx, ry, 3, c), ret);
+            D.FillRect(new Rect(rx + rw - c, ry, c, 3), ret); D.FillRect(new Rect(rx + rw - 3, ry, 3, c), ret);
+            D.FillRect(new Rect(rx, ry + rh - 3, c, 3), ret); D.FillRect(new Rect(rx, ry + rh - c, 3, c), ret);
+            D.FillRect(new Rect(rx + rw - c, ry + rh - 3, c, 3), ret); D.FillRect(new Rect(rx + rw - 3, ry + rh - c, 3, c), ret);
+            D.BlendRoundRect(new Rect(px + 10, py + photoH - 26, 152, 20), 6, 0x051412, 205);
+            Text(px + 17, py + photoH - 23, T("SAMPEL FOTO HD · CV", "HD PHOTO SAMPLE · CV"), 0x34D399, 11, true);
+        }
+        else
+        {
+            D.Blit(222-preview.Width/2,256-preview.Height/2,preview.Width,preview.Height,preview.Pixels);
+        }
+        Button(40,387,108,"OCR",() => Transcribe(ScanImage.Read(image)),true);
+        if (demo && photoRgb != null)
+            Button(154,387,104,showOcrMask ? T("Foto HD","HD Photo") : T("Lapisan OCR","OCR Layer"),() => showOcrMask = !showOcrMask);
+        int aiX = (demo && photoRgb != null) ? 264 : 183;
+        int aiW = (demo && photoRgb != null) ? 142 : 219;
+        Button(aiX,387,aiW,AI.Local ? T("Lihat teks","View text") : T("Kirim ke AI","Send to AI"),() =>
         {
             if (AI.Local) ReadAll("OCR",Raw);
             else Transcribe(ScanImage.Remote(AI,image));
         });
-        Text(40,440,demo ? T("GAMBAR CONTOH","SAMPLE IMAGE") : $"{image.Width} x {image.Height}",P.Accent,12,true);
-        Lines(40,466,T("OCR lokal untuk teks kapital kontras tinggi. Periksa hasil sebelum ekspor.",
-            "Local OCR expects high-contrast capitals. Check the result before exporting."),47,2,P.Ink2,13);
+        Text(40,440,demo ? T("GAMBAR CONTOH REALISTIS","REALISTIC SAMPLE PHOTO") : $"{image.Width} x {image.Height}",P.Accent,12,true);
+        Lines(40,466,T("OCR lokal mengekstrak teks & menyinkronkan kolom otomatis. Periksa sebelum ekspor.",
+            "Local OCR extracts text and syncs fields automatically. Review before exporting."),47,2,P.Ink2,13);
         Form();
         Footer();
     }
     protected override void Verify()
     {
+        if (!string.IsNullOrEmpty(SamplePhoto)) Check(photoRgb != null && photoRgb.Length == photoW * photoH,"sample photo");
         var text = ScanImage.Read(image);
         Check(text == string.Join("\n",Example),"read sample");
         Transcribe(text);

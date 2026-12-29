@@ -5,7 +5,8 @@ internal sealed class Receipt : Scanner
 {
     static int Main(string[] args) => new Receipt().Start(args);
     protected override string Title => "ReceiptScan";
-    protected override string[] Example => new[]{"TOKO DEMO","2026-12-29","BUKU 20000","PENA 5000","PPN 2500","TOTAL 27500"};
+    protected override string? SamplePhoto => "receipt_sample.jpg";
+    protected override string[] Example => new[]{"TOKO DEMO BOGOR","2026-12-29","BUKU 20000","PENA 5000","PPN 2500","TOTAL 27500"};
     string seller = "", date = "", items = "", tax = "", total = "";
     static bool IsDate(string text) => DateTime.TryParseExact(text,"yyyy-MM-dd",CultureInfo.InvariantCulture,
         DateTimeStyles.None,out _);

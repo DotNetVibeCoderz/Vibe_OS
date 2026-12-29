@@ -5,6 +5,7 @@ internal sealed class Cards : Scanner
 {
     static int Main(string[] args) => new Cards { testing = args.Contains("--selftest") }.Start(args);
     protected override string Title => "ScanBusinessCard";
+    protected override string? SamplePhoto => "card_sample.jpg";
     protected override string[] Example => new[]{"RANI PUTRI","DESIGNER","TOKO DEMO","0800123456","RANI@EXAMPLE.ORG","WWW.EXAMPLE.ORG"};
     readonly List<string[]> leads = new();
     bool testing;

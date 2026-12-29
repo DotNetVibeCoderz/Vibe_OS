@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using Buitenzorg.Maps;
 using PlateGate.Core;
 
 namespace PlateGate.UI;
@@ -16,86 +17,78 @@ public static class PlateArt
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
-        // 1. Night/Dusk Smart Parking Gate Camera Scene
-        using (var sky = new LinearGradientBrush(new Rectangle(0, 0, w, h),
-            dark ? Color.FromArgb(10, 18, 32) : Color.FromArgb(24, 38, 60),
-            Color.FromArgb(20, 26, 36), LinearGradientMode.Vertical))
-            g.FillRectangle(sky, 0, 0, w, h);
-
-        // Asphalt lane trapezoid
-        int horizonY = (int)(h * 0.30f);
-        PointF[] road = { new(w * 0.16f, horizonY), new(w * 0.84f, horizonY), new(w, h), new(0, h) };
-        using (var roadBr = new SolidBrush(Color.FromArgb(30, 36, 46)))
-            g.FillPolygon(roadBr, road);
-
-        // Yellow safety lane edges
-        using (var lanePen = new Pen(Color.FromArgb(190, 245, 158, 11), 3f))
-        {
-            g.DrawLine(lanePen, w * 0.16f, horizonY, 12, h);
-            g.DrawLine(lanePen, w * 0.84f, horizonY, w - 12, h);
-        }
-
-        // 2. Approaching Vehicle Front Silhouette
         var cam = PlateEngine.CameraQueue[eng.CameraPresetIdx];
-        int carRgb = cam.BodyColorHex;
-        Color carCol = Color.FromArgb((carRgb >> 16) & 0xFF, (carRgb >> 8) & 0xFF, carRgb & 0xFF);
-        int carW = cam.Type == "Motorcycle" ? (int)(w * 0.34f) : (int)(w * 0.56f);
-        int carH = cam.Type == "Truck" ? (int)(h * 0.54f) : (int)(h * 0.44f);
-        int carX = (w - carW) / 2;
-        int carY = (int)(h * 0.25f);
-
-        // Shadow under car
-        using (var shBr = new SolidBrush(Color.FromArgb(150, 4, 8, 14)))
-            g.FillEllipse(shBr, carX - 18, carY + carH - 12, carW + 36, 28);
-
-        // Windshield
-        using (var winBr = new SolidBrush(Color.FromArgb(18, 28, 44)))
-            g.FillRectangle(winBr, carX + (int)(carW * 0.12f), carY, (int)(carW * 0.76f), (int)(carH * 0.38f));
-
-        // Main hood & bumper body
-        using (var bodyBr = new SolidBrush(carCol))
-            g.FillRectangle(bodyBr, carX, carY + (int)(carH * 0.34f), carW, (int)(carH * 0.62f));
-
-        // Dark front grille
-        int grW = (int)(carW * 0.52f);
-        using (var grBr = new SolidBrush(Color.FromArgb(16, 20, 28)))
-            g.FillRectangle(grBr, (w - grW) / 2, carY + (int)(carH * 0.48f), grW, (int)(carH * 0.40f));
-
-        // Glowing LED Headlights
-        using (var hlGlow = new SolidBrush(Color.FromArgb(110, 224, 242, 254)))
-        using (var hlCore = new SolidBrush(Color.FromArgb(245, 250, 255)))
+        string photoRes = cam.Type switch
         {
-            int hlY = carY + (int)(carH * 0.48f);
-            g.FillEllipse(hlGlow, carX + 4, hlY - 6, 46, 28);
-            g.FillEllipse(hlGlow, carX + carW - 50, hlY - 6, 46, 28);
-            g.FillEllipse(hlCore, carX + 12, hlY, 28, 14);
-            g.FillEllipse(hlCore, carX + carW - 40, hlY, 28, 14);
+            "Motorcycle" => "gate_moto.jpg",
+            "Truck"      => "gate_truck.jpg",
+            _            => "gate_car.jpg",
+        };
+
+        bool hasPhoto = MapBackdrop.DrawInto(bmp, g, typeof(PlateArt).Assembly, photoRes, 0, 0, w, h);
+
+        int plX, plY, plW, plH;
+        if (hasPhoto)
+        {
+            // Calibrated real license plate bounding region matching each GPT Image Flare CCTV photo
+            (float rx, float ry, float rw, float rh) = cam.Type switch
+            {
+                "Motorcycle" => (0.365f, 0.382f, 0.112f, 0.068f),
+                "Truck"      => (0.388f, 0.578f, 0.132f, 0.078f),
+                _            => (0.468f, 0.502f, 0.128f, 0.080f),
+            };
+            plX = (int)(w * rx);
+            plY = (int)(h * ry);
+            plW = Math.Max(68, (int)(w * rw));
+            plH = Math.Max(26, (int)(h * rh));
+
+            // If cycling to an alternate plate of the same vehicle class (e.g., D 7720 AB), render clean plate text overlay
+            bool isNativePlate = cam.Plate is "B 1842 KZR" or "F 4091 BG" or "B 9021 TRK";
+            if (!isNativePlate)
+            {
+                using var plBg = new SolidBrush(cam.Type == "Truck" ? Color.FromArgb(245, 200, 32) : Color.FromArgb(246, 248, 252));
+                g.FillRectangle(plBg, plX, plY, plW, plH);
+                using var plBd = new Pen(Color.FromArgb(24, 30, 40), 1.5f);
+                g.DrawRectangle(plBd, plX + 1, plY + 1, plW - 2, plH - 2);
+                using var fPlSmall = new Font("DejaVu Sans Mono", Math.Max(8f, plH * 0.42f), FontStyle.Bold);
+                using var blk = new SolidBrush(Color.FromArgb(14, 18, 26));
+                var psz = g.MeasureString(eng.LastDetection.PlateText, fPlSmall);
+                g.DrawString(eng.LastDetection.PlateText, fPlSmall, blk, plX + (plW - psz.Width) / 2f, plY + (plH - psz.Height) / 2f);
+            }
+        }
+        else
+        {
+            // Fallback vector scene if embedded resource is unavailable
+            using (var sky = new LinearGradientBrush(new Rectangle(0, 0, w, h),
+                dark ? Color.FromArgb(10, 18, 32) : Color.FromArgb(24, 38, 60),
+                Color.FromArgb(20, 26, 36), LinearGradientMode.Vertical))
+                g.FillRectangle(sky, 0, 0, w, h);
+            plW = Math.Min(210, (int)(w * 0.40f)); plH = 48;
+            plX = (w - plW) / 2; plY = (int)(h * 0.54f);
+            using var plBg = new SolidBrush(Color.FromArgb(246, 248, 252));
+            g.FillRectangle(plBg, plX, plY, plW, plH);
+            using var fPlate = new Font("DejaVu Sans Mono", 15f, FontStyle.Bold);
+            using var blk = new SolidBrush(Color.FromArgb(14, 18, 26));
+            var psz = g.MeasureString(eng.LastDetection.PlateText, fPlate);
+            g.DrawString(eng.LastDetection.PlateText, fPlate, blk, plX + (plW - psz.Width) / 2f, plY + (plH - psz.Height) / 2f);
         }
 
-        // 3. Crisp Embossed License Plate & Glowing AI Computer-Vision Detection Box
-        int plW = Math.Min(230, (int)(w * 0.44f));
-        int plH = 54;
-        int plX = (w - plW) / 2;
-        int plY = carY + (int)(carH * 0.64f);
+        // Subtle scan grid overlay over camera lens
+        using (var gridPen = new Pen(Color.FromArgb(22, 56, 189, 248), 1f))
+        {
+            g.DrawLine(gridPen, w / 2, 28, w / 2, h);
+            g.DrawLine(gridPen, 0, h / 2, w, h / 2);
+        }
 
-        using (var plBg = new SolidBrush(Color.FromArgb(246, 248, 252)))
-            g.FillRectangle(plBg, plX, plY, plW, plH);
-        using (var plBd = new Pen(Color.FromArgb(24, 30, 40), 2f))
-            g.DrawRectangle(plBd, plX + 2, plY + 2, plW - 4, plH - 4);
-
-        using var fPlate = new Font("DejaVu Sans Mono", 16f, FontStyle.Bold);
-        using var blk = new SolidBrush(Color.FromArgb(14, 18, 26));
-        string plateTxt = eng.LastDetection.PlateText;
-        var psz = g.MeasureString(plateTxt, fPlate);
-        g.DrawString(plateTxt, fPlate, blk, plX + (plW - psz.Width) / 2f, plY + (plH - psz.Height) / 2f);
-
-        // AI Bounding Box + Corner Brackets around detected plate
-        int bx = plX - 10, by = plY - 8, bw = plW + 20, bh = plH + 16;
+        // AI ANPR Bounding Box + Glowing Corner Brackets right around the real license plate
+        int bx = plX - 7, by = plY - 6, bw = plW + 14, bh = plH + 12;
+        using (var aiFill = new SolidBrush(Color.FromArgb(28, 16, 185, 129)))
+            g.FillRectangle(aiFill, bx, by, bw, bh);
         using (var aiBox = new Pen(Color.FromArgb(16, 185, 129), 2f) { DashStyle = DashStyle.Dash })
             g.DrawRectangle(aiBox, bx, by, bw, bh);
-        using (var brk = new Pen(Color.FromArgb(52, 211, 153), 3.5f))
+        using (var brk = new Pen(Color.FromArgb(52, 211, 153), 3.2f))
         {
-            int c = 14;
+            int c = 11;
             g.DrawLine(brk, bx, by, bx + c, by); g.DrawLine(brk, bx, by, bx, by + c);
             g.DrawLine(brk, bx + bw, by, bx + bw - c, by); g.DrawLine(brk, bx + bw, by, bx + bw, by + c);
             g.DrawLine(brk, bx, by + bh, bx + c, by + bh); g.DrawLine(brk, bx, by + bh, bx, by + bh - c);
@@ -104,32 +97,57 @@ public static class PlateArt
 
         // Confidence Tag right above AI box
         using var fTag = new Font("DejaVu Sans Mono", 8.5f, FontStyle.Bold);
-        string tag = $"AI OCR {eng.LastDetection.Confidence:F1}% · {eng.LastDetection.SegmentedChars}ch · {eng.LastDetection.LatencyMs:F1}ms";
+        string tag = $"ANPR {eng.LastDetection.Confidence:F1}% · {eng.LastDetection.SegmentedChars}ch · {eng.LastDetection.LatencyMs:F1}ms";
         var tsz = g.MeasureString(tag, fTag);
-        using (var tbg = new SolidBrush(Color.FromArgb(225, 10, 32, 24)))
-            g.FillRectangle(tbg, bx, by - 22, tsz.Width + 12, 20);
+        float tagX = Math.Clamp(bx - 18, 8, Math.Max(8, w - tsz.Width - 18));
+        float tagY = Math.Max(32, by - 23);
+        using (var tbg = new SolidBrush(Color.FromArgb(228, 8, 28, 22)))
+            g.FillRectangle(tbg, tagX, tagY, tsz.Width + 12, 20);
         using (var tbr = new SolidBrush(Color.FromArgb(52, 211, 153)))
-            g.DrawString(tag, fTag, tbr, bx + 6, by - 19);
+            g.DrawString(tag, fTag, tbr, tagX + 6, tagY + 3);
 
-        // 4. Parking Gate Barrier Post & Animated Arm (Left Side)
+        // Magnified ANPR Plate Crop HUD Inset (bottom-left) for crystal-clear operator reading
+        int inW = 196, inH = 62, inX = 10, inY = h - inH - 10;
+        using (var inBg = new SolidBrush(Color.FromArgb(228, 8, 15, 26)))
+            g.FillRectangle(inBg, inX, inY, inW, inH);
+        using (var inBd = new Pen(Color.FromArgb(52, 211, 153), 1.6f))
+            g.DrawRectangle(inBd, inX, inY, inW, inH);
+        using var fMini = new Font("DejaVu Sans Mono", 7.5f, FontStyle.Bold);
+        using var mBr = new SolidBrush(Color.FromArgb(52, 211, 153));
+        g.DrawString("OCR CROP · ZOOM 3.5x", fMini, mBr, inX + 8, inY + 5);
+
+        int cpX = inX + 10, cpY = inY + 21, cpW = inW - 20, cpH = 33;
+        bool isYellow = cam.Type == "Truck";
+        using (var cpBg = new SolidBrush(isYellow ? Color.FromArgb(245, 200, 32) : Color.FromArgb(246, 248, 252)))
+            g.FillRectangle(cpBg, cpX, cpY, cpW, cpH);
+        using (var cpBd = new Pen(Color.FromArgb(20, 26, 36), 1.5f))
+            g.DrawRectangle(cpBd, cpX + 2, cpY + 2, cpW - 4, cpH - 4);
+        using var fZoom = new Font("DejaVu Sans Mono", 13.5f, FontStyle.Bold);
+        using var zBlk = new SolidBrush(Color.FromArgb(14, 18, 26));
+        string plateTxt = eng.LastDetection.PlateText;
+        var zsz = g.MeasureString(plateTxt, fZoom);
+        g.DrawString(plateTxt, fZoom, zBlk, cpX + (cpW - zsz.Width) / 2f, cpY + (cpH - zsz.Height) / 2f);
+
+        // Gate Barrier Status Pill (bottom-right)
         bool open = eng.EntryBarrierOpen || eng.ExitBarrierOpen;
-        int postX = 22, postY = h - 98;
-        using (var pBr = new SolidBrush(Color.FromArgb(245, 158, 11)))
-            g.FillRectangle(pBr, postX, postY, 26, 78);
-        using (var armPen = new Pen(open ? Color.FromArgb(16, 185, 129) : Color.FromArgb(239, 68, 68), 8f) { EndCap = LineCap.Round })
-        {
-            if (open) g.DrawLine(armPen, postX + 14, postY + 12, postX + 42, 34);
-            else g.DrawLine(armPen, postX + 14, postY + 12, w - 34, postY + 12);
-        }
+        string gatePill = open ? "GATE OPEN · PASS" : "BARRIER CLOSED";
+        var gsz = g.MeasureString(gatePill, fTag);
+        int gpW = (int)gsz.Width + 20, gpH = 26, gpX = w - gpW - 10, gpY = h - gpH - 10;
+        using (var gpBg = new SolidBrush(open ? Color.FromArgb(230, 6, 95, 70) : Color.FromArgb(225, 127, 29, 29)))
+            g.FillRectangle(gpBg, gpX, gpY, gpW, gpH);
+        using (var gpBd = new Pen(open ? Color.FromArgb(52, 211, 153) : Color.FromArgb(248, 113, 113), 1.5f))
+            g.DrawRectangle(gpBd, gpX, gpY, gpW, gpH);
+        using var gpTxt = new SolidBrush(Color.White);
+        g.DrawString(gatePill, fTag, gpTxt, gpX + 10, gpY + 5);
 
-        // 5. Camera HUD OSD Overlay (top bar)
-        using (var osdBg = new SolidBrush(Color.FromArgb(185, 6, 12, 22)))
+        // Camera HUD OSD Overlay (top bar)
+        using (var osdBg = new SolidBrush(Color.FromArgb(196, 6, 12, 22)))
             g.FillRectangle(osdBg, 0, 0, w, 28);
         using (var recDot = new SolidBrush(Color.FromArgb(239, 68, 68)))
             g.FillEllipse(recDot, 10, 9, 10, 10);
         using var wBr = new SolidBrush(Color.FromArgb(232, 242, 255));
         using var cBr = new SolidBrush(Color.FromArgb(56, 189, 248));
-        g.DrawString($"WEBCAM-01 LIVE · {cam.Type.ToUpperInvariant()} · 1080p", fTag, wBr, 26, 7);
+        g.DrawString($"WEBCAM-01 LIVE · {cam.Type.ToUpperInvariant()} · 1080p ANPR", fTag, wBr, 26, 7);
         string bState = open ? "BARRIER: OPEN" : "BARRIER: CLOSED";
         var bsz = g.MeasureString(bState, fTag);
         g.DrawString(bState, fTag, open ? new SolidBrush(Color.FromArgb(52, 211, 153)) : cBr, w - bsz.Width - 12, 7);

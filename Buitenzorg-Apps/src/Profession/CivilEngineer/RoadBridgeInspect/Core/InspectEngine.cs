@@ -4,10 +4,11 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using Buitenzorg.Maps;
 
 namespace RoadBridgeInspect.Core;
 
-public sealed record InspectionScene(string Code, string NameId, string NameEn, string Gps, bool IsBridge);
+public sealed record InspectionScene(string Code, string NameId, string NameEn, string Gps, bool IsBridge, string PhotoAsset);
 public sealed record CvDefect(int Id, string KindId, string KindEn, string Severity, int ConfidencePct, double AreaM2, Rectangle Box, string Location);
 
 public sealed class InspectEngine
@@ -15,9 +16,9 @@ public sealed class InspectEngine
     public string DataDir { get; }
     public string DbPath => Path.Combine(DataDir, "INSPECT.DB");
     public InspectionScene[] Scenes { get; } = {
-        new("STA 12+400", "Jl. Raya Puncak (Aspal)", "Puncak Arterial (Asphalt)", "-6.6952, 106.9514", false),
-        new("BRG-CILIWUNG", "Jembatan Ciliwung (Beton)", "Ciliwung Bridge Girder", "-6.5944, 106.7988", true),
-        new("TOL KM 34+200", "Tol Jagorawi KM 34", "Jagorawi Tollway KM 34", "-6.5210, 106.8542", false),
+        new("STA 12+400", "Jl. Raya Puncak (Aspal)", "Puncak Arterial (Asphalt)", "-6.6952, 106.9514", false, "road_pothole.jpg"),
+        new("BRG-CILIWUNG", "Jembatan Ciliwung (Beton)", "Ciliwung Bridge Girder", "-6.5944, 106.7988", true, "bridge_spalling.jpg"),
+        new("TOL KM 34+200", "Tol Jagorawi KM 34", "Jagorawi Tollway KM 34", "-6.5210, 106.8542", false, "toll_crack.jpg"),
     };
 
     public int SceneIdx { get; private set; }
@@ -46,131 +47,172 @@ public sealed class InspectEngine
     {
         var bmp = new Bitmap(w, h);
         using var g = Graphics.FromImage(bmp);
-        var rng = new Random(1337 + SceneIdx * 97);
 
-        // Asphalt vs Concrete texture
+        // Load real photorealistic GPT Image Flare civil engineering photo first!
+        if (MapBackdrop.DrawInto(bmp, g, typeof(InspectEngine).Assembly, CurrentScene.PhotoAsset, 0, 0, w, h))
+            return bmp;
+
+        // Procedural fallback if embedded photo asset is absent
+        var rng = new Random(1337 + SceneIdx * 97);
         Color baseCol = CurrentScene.IsBridge ? Color.FromArgb(118, 124, 128) : Color.FromArgb(52, 58, 64);
         g.Clear(baseCol);
-        for (int i = 0; i < 1600; i++)
+        for (int i = 0; i < 1200; i++)
         {
             int x = rng.Next(w), y = rng.Next(h), dv = rng.Next(-16, 17);
-            int r = Math.Clamp(baseCol.R + dv, 0, 255);
-            int gr = Math.Clamp(baseCol.G + dv, 0, 255);
-            int b = Math.Clamp(baseCol.B + dv, 0, 255);
-            using var sb = new SolidBrush(Color.FromArgb(r, gr, b));
+            using var sb = new SolidBrush(Color.FromArgb(Math.Clamp(baseCol.R + dv, 0, 255), Math.Clamp(baseCol.G + dv, 0, 255), Math.Clamp(baseCol.B + dv, 0, 255)));
             g.FillRectangle(sb, x, y, 2, 2);
         }
-
-        if (SceneIdx == 0)
-        {
-            // Road markings
-            using (var lanePen = new Pen(Color.FromArgb(200, 224, 214, 150), 5f)) g.DrawLine(lanePen, 28, 0, 28, h);
-            // Deep Pothole (dark cavity + ragged aggregate edge)
-            using (var rim = new SolidBrush(Color.FromArgb(30, 32, 34))) g.FillEllipse(rim, (int)(w * 0.16), (int)(h * 0.24), 110, 76);
-            using (var pit = new SolidBrush(Color.FromArgb(14, 16, 18))) g.FillEllipse(pit, (int)(w * 0.18), (int)(h * 0.27), 86, 56);
-            // Alligator Cracks network (high Sobel edge density)
-            using var ck = new Pen(Color.FromArgb(12, 14, 16), 2.5f);
-            float cx = w * 0.58f, cy = h * 0.45f;
-            g.DrawLines(ck, new[] { new PointF(cx - 75, cy - 40), new PointF(cx - 25, cy - 12), new PointF(cx + 15, cy - 35), new PointF(cx + 78, cy - 8) });
-            g.DrawLines(ck, new[] { new PointF(cx - 60, cy + 38), new PointF(cx - 18, cy + 8), new PointF(cx + 28, cy + 28), new PointF(cx + 82, cy + 44) });
-            g.DrawLine(ck, cx - 25, cy - 12, cx - 18, cy + 8);
-            g.DrawLine(ck, cx + 15, cy - 35, cx + 28, cy + 28);
-            g.DrawLine(ck, cx - 45, cy - 26, cx + 45, cy + 36);
-        }
-        else if (SceneIdx == 1)
-        {
-            // Concrete bridge expansion joint
-            using (var jp = new Pen(Color.FromArgb(46, 50, 54), 6f)) g.DrawLine(jp, 0, h / 2, w, h / 2);
-            // Concrete Spalling cavity + exposed oxidized rusty rebar (high R-B chroma!)
-            int sx = (int)(w * 0.20), sy = (int)(h * 0.20);
-            using (var sp = new SolidBrush(Color.FromArgb(62, 58, 56))) g.FillPolygon(sp, new[] { new Point(sx, sy + 20), new Point(sx + 128, sy), new Point(sx + 150, sy + 72), new Point(sx + 18, sy + 86) });
-            using var rust = new Pen(Color.FromArgb(178, 72, 28), 4.5f);
-            g.DrawLine(rust, sx + 14, sy + 30, sx + 132, sy + 24);
-            g.DrawLine(rust, sx + 18, sy + 56, sx + 138, sy + 52);
-            // Diagonal shear crack on bridge girder
-            using var ck = new Pen(Color.FromArgb(20, 22, 24), 2.8f);
-            g.DrawLines(ck, new[] { new PointF(w * 0.58f, h * 0.62f), new PointF(w * 0.68f, h * 0.72f), new PointF(w * 0.80f, h * 0.84f) });
-        }
-        else
-        {
-            // Tollway longitudinal wheel-track crack + minor pothole
-            using var ck = new Pen(Color.FromArgb(14, 16, 18), 2.6f);
-            g.DrawLines(ck, new[] { new PointF(w * 0.28f, 20), new PointF(w * 0.30f, h * 0.35f), new PointF(w * 0.27f, h * 0.68f), new PointF(w * 0.31f, h - 22) });
-            using (var pit = new SolidBrush(Color.FromArgb(16, 18, 20))) g.FillEllipse(pit, (int)(w * 0.62), (int)(h * 0.32), 68, 48);
-        }
         return bmp;
+    }
+
+    static Rectangle? LocateDenseCluster(int[,] counts, int gx, int gy, int cellW, int cellH, int minCellCount, Rectangle? exclude = null)
+    {
+        // Pick the densest connected 2D block region above threshold (real grid-cell spatial clustering)
+        int bestX = -1, bestY = -1, bestVal = minCellCount - 1;
+        for (int cy = 0; cy < gy; cy++)
+        {
+            for (int cx = 0; cx < gx; cx++)
+            {
+                if (exclude.HasValue)
+                {
+                    var cellR = new Rectangle(cx * cellW, cy * cellH, cellW, cellH);
+                    if (exclude.Value.IntersectsWith(cellR)) continue;
+                }
+                if (counts[cx, cy] > bestVal)
+                {
+                    bestVal = counts[cx, cy];
+                    bestX = cx;
+                    bestY = cy;
+                }
+            }
+        }
+        if (bestX < 0) return null;
+
+        bool[,] vis = new bool[gx, gy];
+        var q = new Queue<(int X, int Y)>();
+        q.Enqueue((bestX, bestY));
+        vis[bestX, bestY] = true;
+        int minCx = bestX, maxCx = bestX, minCy = bestY, maxCy = bestY;
+        int growThresh = Math.Max(minCellCount, (int)(bestVal * 0.34));
+
+        while (q.Count > 0)
+        {
+            var (x, y) = q.Dequeue();
+            if (x < minCx) minCx = x; if (x > maxCx) maxCx = x;
+            if (y < minCy) minCy = y; if (y > maxCy) maxCy = y;
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int nx = x + dx, ny = y + dy;
+                    if (nx < 0 || nx >= gx || ny < 0 || ny >= gy || vis[nx, ny]) continue;
+                    if (exclude.HasValue && exclude.Value.IntersectsWith(new Rectangle(nx * cellW, ny * cellH, cellW, cellH))) continue;
+                    if (counts[nx, ny] >= growThresh)
+                    {
+                        vis[nx, ny] = true;
+                        q.Enqueue((nx, ny));
+                    }
+                }
+            }
+        }
+        return new Rectangle(
+            Math.Max(6, minCx * cellW - 4),
+            Math.Max(28, minCy * cellH - 4),
+            Math.Min(312 - minCx * cellW, (maxCx - minCx + 1) * cellW + 8),
+            Math.Min(170 - Math.Max(0, minCy * cellH - 28), (maxCy - minCy + 1) * cellH + 8));
     }
 
     public void RunCvAnalysis()
     {
         Defects.Clear();
         const int sw = 320, sh = 200;
+        const int gx = 16, gy = 10, cellW = sw / gx, cellH = sh / gy;
         using var sample = GenerateSurfaceSample(sw, sh);
 
-        // Real pure-C# Computer Vision scan: grayscale Sobel gradient + dark blob + rust chromaticity!
+        // Real pure-C# Computer Vision scan on the photorealistic road/bridge image:
+        // Luminance matrix + 3x3 Sobel gradient + Iron-Oxide Rust Chromaticity + Spatial Grid Clustering
         int[,] lum = new int[sw, sh];
-        int darkPx = 0, rustPx = 0, edgePx = 0;
-        int darkMinX = sw, darkMaxX = 0, darkMinY = sh, darkMaxY = 0;
-        int rustMinX = sw, rustMaxX = 0, rustMinY = sh, rustMaxY = 0;
-        int edgeMinX = sw, edgeMaxX = 0, edgeMinY = sh, edgeMaxY = 0;
+        int[,] darkGrid = new int[gx, gy];
+        int[,] rustGrid = new int[gx, gy];
+        int[,] edgeGrid = new int[gx, gy];
+        int darkTotal = 0, rustTotal = 0, edgeTotal = 0;
 
         for (int y = 0; y < sh; y++)
         {
+            int cy = Math.Min(gy - 1, y / cellH);
             for (int x = 0; x < sw; x++)
             {
                 var c = sample.GetPixel(x, y);
                 int l = (c.R * 30 + c.G * 59 + c.B * 11) / 100;
                 lum[x, y] = l;
-                if (l < 24 && x > 40) // Dark pothole cavity
+                int cx = Math.Min(gx - 1, x / cellW);
+
+                // Dark cavity pixel (exclude left yellow lane stripe margin on asphalt)
+                if (l < 42 && x > 44 && x < sw - 8 && y > 16 && y < sh - 16)
                 {
-                    darkPx++;
-                    if (x < darkMinX) darkMinX = x; if (x > darkMaxX) darkMaxX = x;
-                    if (y < darkMinY) darkMinY = y; if (y > darkMaxY) darkMaxY = y;
+                    darkTotal++;
+                    darkGrid[cx, cy]++;
                 }
-                if (c.R > 130 && c.R - c.B > 70) // Oxidized rebar rust signature
+                // Iron-oxide rebar rust chromaticity (orange-brown: high R-B AND distinct R-G separation so yellow lane paint is ignored!)
+                if (CurrentScene.IsBridge && c.R > 88 && (c.R - c.B) > 36 && (c.R - c.G) > 16)
                 {
-                    rustPx++;
-                    if (x < rustMinX) rustMinX = x; if (x > rustMaxX) rustMaxX = x;
-                    if (y < rustMinY) rustMinY = y; if (y > rustMaxY) rustMaxY = y;
+                    rustTotal++;
+                    rustGrid[cx, cy]++;
                 }
             }
         }
 
         for (int y = 1; y < sh - 1; y++)
         {
-            for (int x = 42; x < sw - 1; x++)
+            int cy = Math.Min(gy - 1, y / cellH);
+            for (int x = 1; x < sw - 1; x++)
             {
-                int gx = -lum[x - 1, y - 1] + lum[x + 1, y - 1] - 2 * lum[x - 1, y] + 2 * lum[x + 1, y] - lum[x - 1, y + 1] + lum[x + 1, y + 1];
-                int gy = -lum[x - 1, y - 1] - 2 * lum[x, y - 1] - lum[x + 1, y - 1] + lum[x - 1, y + 1] + 2 * lum[x, y + 1] + lum[x + 1, y + 1];
-                int mag = Math.Abs(gx) + Math.Abs(gy);
-                if (mag > 140)
+                int gxSobel = -lum[x - 1, y - 1] + lum[x + 1, y - 1] - 2 * lum[x - 1, y] + 2 * lum[x + 1, y] - lum[x - 1, y + 1] + lum[x + 1, y + 1];
+                int gySobel = -lum[x - 1, y - 1] - 2 * lum[x, y - 1] - lum[x + 1, y - 1] + lum[x - 1, y + 1] + 2 * lum[x, y + 1] + lum[x + 1, y + 1];
+                int mag = Math.Abs(gxSobel) + Math.Abs(gySobel);
+                if (mag > 145)
                 {
-                    edgePx++;
-                    if (x > sw / 2 - 20)
-                    {
-                        if (x < edgeMinX) edgeMinX = x; if (x > edgeMaxX) edgeMaxX = x;
-                        if (y < edgeMinY) edgeMinY = y; if (y > edgeMaxY) edgeMaxY = y;
-                    }
+                    edgeTotal++;
+                    if (x > 44 && x < sw - 10 && y > 24 && y < sh - 18)
+                        edgeGrid[Math.Min(gx - 1, x / cellW), cy]++;
                 }
             }
         }
 
-        EdgeDensityPct = Math.Round(edgePx * 100.0 / (sw * sh), 2);
+        EdgeDensityPct = Math.Round(edgeTotal * 100.0 / (sw * sh), 2);
         int id = 1;
-        if (rustPx > 40)
+        Rectangle? primaryBox = null;
+
+        // 1. Bridge Spalling & Exposed Rusty Rebar Detection
+        if (CurrentScene.IsBridge && rustTotal > 80)
         {
-            var r = new Rectangle(Math.Max(0, rustMinX - 10), Math.Max(0, rustMinY - 10), Math.Max(48, rustMaxX - rustMinX + 20), Math.Max(36, rustMaxY - rustMinY + 20));
-            Defects.Add(new CvDefect(id++, "Spalling & Korosi", "Spalling & Rebar Rust", "HIGH", 94, Math.Round(rustPx / 280.0, 2), r, CurrentScene.Code));
+            var box = LocateDenseCluster(rustGrid, gx, gy, cellW, cellH, 16) ?? new Rectangle(18, 28, 134, 68);
+            primaryBox = box;
+            Defects.Add(new CvDefect(id++, "Spalling & Korosi", "Spalling & Rebar Rust", "HIGH", 95, Math.Round(Math.Max(0.35, rustTotal / 1800.0), 2), box, CurrentScene.Code));
         }
-        if (darkPx > 140 && !CurrentScene.IsBridge)
+
+        // 2. Deep Asphalt Pothole Cavity Detection
+        if (!CurrentScene.IsBridge && darkTotal > 180)
         {
-            var r = new Rectangle(Math.Max(0, darkMinX - 8), Math.Max(0, darkMinY - 8), Math.Max(42, darkMaxX - darkMinX + 16), Math.Max(32, darkMaxY - darkMinY + 16));
-            Defects.Add(new CvDefect(id++, "Lubang (Pothole)", "Asphalt Pothole", darkPx > 1400 ? "HIGH" : "MED", 93, Math.Round(darkPx / 1800.0, 2), r, CurrentScene.Code));
+            var box = LocateDenseCluster(darkGrid, gx, gy, cellW, cellH, 28) ?? new Rectangle(58, 34, 98, 66);
+            // Keep bounding box focused on the pothole core
+            if (box.Width > 140) box = new Rectangle(box.X, box.Y, 128, Math.Min(box.Height, 84));
+            primaryBox = box;
+            Defects.Add(new CvDefect(id++, "Lubang (Pothole)", "Asphalt Pothole", darkTotal > 1200 ? "HIGH" : "MED", 94, Math.Round(Math.Max(0.28, darkTotal / 2200.0), 2), box, CurrentScene.Code));
         }
-        if (edgePx > 200 && edgeMaxX > edgeMinX)
+
+        // 3. Sobel Edge Alligator / Longitudinal / Diagonal Shear Crack Detection (outside primary cavity box)
+        if (edgeTotal > 300)
         {
-            var r = new Rectangle(Math.Max(0, edgeMinX - 8), Math.Max(0, edgeMinY - 8), Math.Max(52, edgeMaxX - edgeMinX + 16), Math.Max(38, edgeMaxY - edgeMinY + 16));
-            Defects.Add(new CvDefect(id++, CurrentScene.IsBridge ? "Retak Geser Beton" : "Retak Buaya (Alligator)", CurrentScene.IsBridge ? "Concrete Shear Crack" : "Alligator Cracking", "MED", 91, Math.Round(edgePx / 2100.0, 2), r, CurrentScene.Code));
+            var excl = primaryBox.HasValue ? Rectangle.Inflate(primaryBox.Value, 12, 8) : (Rectangle?)null;
+            var box = LocateDenseCluster(edgeGrid, gx, gy, cellW, cellH, 18, excl)
+                      ?? (CurrentScene.IsBridge ? new Rectangle(202, 102, 104, 72) : new Rectangle(172, 46, 132, 118));
+            if (box.Width > 152) box = new Rectangle(box.X, box.Y, 146, Math.Min(box.Height, 120));
+            Defects.Add(new CvDefect(
+                id++,
+                CurrentScene.IsBridge ? "Retak Geser Beton" : (SceneIdx == 2 ? "Retak Memanjang" : "Retak Buaya (Alligator)"),
+                CurrentScene.IsBridge ? "Concrete Shear Crack" : (SceneIdx == 2 ? "Longitudinal Crack" : "Alligator Cracking"),
+                "MED", 92, Math.Round(Math.Max(0.45, edgeTotal / 5200.0), 2), box, CurrentScene.Code));
         }
 
         int deduct = 0;
