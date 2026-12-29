@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using AtlasDunia.Core;
+using Buitenzorg.Maps;
 
 namespace AtlasDunia.UI;
 
@@ -34,9 +35,14 @@ public static class MapArt
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Rgb(p.Dark ? 0x071321 : 0xD8EAF6));
 
-            // Graticule lines
-            using var gridPen = new Pen(Rgb(p.Dark ? 0x162940 : 0xB8D4E8), 1f);
-            using var eqPen = new Pen(Rgb(p.Dark ? 0x264B68 : 0x7BAED0), 1.2f) { DashStyle = DashStyle.Dash };
+            bool hasRealMap = MapBackdrop.DrawInto(
+                bmp, g, typeof(MapArt).Assembly,
+                p.Dark ? "world_dark.jpg" : "world_light.jpg",
+                0, 0, w, h);
+
+            // Subtle translucent graticule lines over realistic map
+            using var gridPen = new Pen(Rgb(p.Dark ? 0x38BDF8 : 0x1E3A5F, hasRealMap ? 48 : 180), 1f);
+            using var eqPen = new Pen(Rgb(p.Dark ? 0x10B981 : 0x047857, hasRealMap ? 95 : 210), 1.2f) { DashStyle = DashStyle.Dash };
             for (int lon = -150; lon <= 150; lon += 30)
             {
                 var p1 = Project(82, lon, w, h);
@@ -50,19 +56,22 @@ public static class MapArt
                 g.DrawLine(lat == 0 ? eqPen : gridPen, p1, p2);
             }
 
-            // Stylized Continental & Nusantara Polygons
-            int landFill = p.Dark ? 0x163837 : 0x8BC8A8;
-            int landRim = p.Dark ? 0x2B6A62 : 0x3D8B67;
-            int nusFill = p.Dark ? 0x1E5A4E : 0x45A577;
+            if (!hasRealMap)
+            {
+                // Fallback stylized polygons if offline raster map unavailable
+                int landFill = p.Dark ? 0x163837 : 0x8BC8A8;
+                int landRim = p.Dark ? 0x2B6A62 : 0x3D8B67;
+                int nusFill = p.Dark ? 0x1E5A4E : 0x45A577;
 
-            using var landBrush = new SolidBrush(Rgb(landFill));
-            using var landPen = new Pen(Rgb(landRim), 1.2f);
-            using var nusBrush = new SolidBrush(Rgb(nusFill));
+                using var landBrush = new SolidBrush(Rgb(landFill));
+                using var landPen = new Pen(Rgb(landRim), 1.2f);
+                using var nusBrush = new SolidBrush(Rgb(nusFill));
 
-            foreach (var poly in Continents)
-                DrawGeoPoly(g, poly, w, h, landBrush, landPen);
-            foreach (var poly in NusantaraIslands)
-                DrawGeoPoly(g, poly, w, h, nusBrush, landPen);
+                foreach (var poly in Continents)
+                    DrawGeoPoly(g, poly, w, h, landBrush, landPen);
+                foreach (var poly in NusantaraIslands)
+                    DrawGeoPoly(g, poly, w, h, nusBrush, landPen);
+            }
 
             // Great-Circle Geodesic Flight Arc (spherical linear interpolation!)
             if (origin != null && selected != null && origin.Code != selected.Code)

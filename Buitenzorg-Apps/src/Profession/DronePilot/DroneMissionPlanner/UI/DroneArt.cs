@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Linq;
+using Buitenzorg.Maps;
 using DroneMissionPlanner.Core;
 
 namespace DroneMissionPlanner.UI;
@@ -17,13 +18,18 @@ public static class DroneArt
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(dark ? Color.FromArgb(9, 17, 24) : Color.FromArgb(234, 244, 240));
 
+        bool hasRealMap = MapBackdrop.DrawInto(
+            bmp, g, typeof(DroneArt).Assembly,
+            dark ? "bogor_sat_dark.jpg" : "bogor_osm_light.jpg",
+            0, 0, w, h);
+
         int cx = w / 2, cy = h / 2;
         float scale = Math.Min(w, h) / 1160f; // +-580m spans viewport
         float Mx(double xm) => cx + (float)(xm * scale);
         float My(double ym) => cy - (float)(ym * scale);
 
         // Tactical terrain grid & subtle contour rings
-        using (var gPen = new Pen(dark ? Color.FromArgb(22, 38, 52) : Color.FromArgb(202, 222, 214), 1f))
+        using (var gPen = new Pen(dark ? Color.FromArgb(hasRealMap ? 60 : 255, 56, 189, 248) : Color.FromArgb(hasRealMap ? 85 : 255, 30, 88, 72), 1f))
         {
             for (int m = -500; m <= 500; m += 100)
             {
@@ -79,10 +85,12 @@ public static class DroneArt
             g.FillEllipse(rBr, dx + 7, dy + 7, 8, 8);
         }
 
-        // Top HUD Coordinates & Geofence Tag
+        // Top HUD Coordinates & Geofence Tag (high-contrast pill over satellite/OSM map)
+        using (var hudStrip = new SolidBrush(dark ? Color.FromArgb(190, 6, 14, 22) : Color.FromArgb(215, 244, 250, 248)))
+            g.FillRectangle(hudStrip, 0, 0, w, 28);
         using var fHud = new Font("DejaVu Sans Mono", 8.5f, FontStyle.Bold);
-        g.DrawString($"HOME: {DroneEngine.HomeLat:F4}, {DroneEngine.HomeLon:F4}  ·  GEOFENCE R={DroneEngine.GeofenceRadiusM:F0}m", fHud,
-            new SolidBrush(dark ? Color.FromArgb(160, 224, 200) : Color.FromArgb(16, 68, 52)), 12, 10);
+        g.DrawString($"KEBUN RAYA BOGOR ({(dark ? "SAT" : "OSM")}) · {DroneEngine.HomeLat:F4}, {DroneEngine.HomeLon:F4} · GEOFENCE {DroneEngine.GeofenceRadiusM:F0}m", fHud,
+            new SolidBrush(dark ? Color.FromArgb(160, 240, 210) : Color.FromArgb(12, 68, 52)), 10, 7);
         return bmp;
     }
 

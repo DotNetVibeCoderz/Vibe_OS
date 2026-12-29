@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using Buitenzorg.Maps;
 using PetaBidang.Core;
 
 namespace PetaBidang.UI;
@@ -22,6 +23,16 @@ public static class BpnArt
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(dark ? Color.FromArgb(7, 18, 16) : Color.FromArgb(241, 248, 245));
 
+        bool hasRealMap = MapBackdrop.DrawInto(
+            bmp, g, typeof(BpnArt).Assembly,
+            dark ? "bogor_cadastral_dark.jpg" : "bogor_cadastral_light.jpg",
+            0, 0, w, h);
+        if (hasRealMap)
+        {
+            using var veil = new SolidBrush(dark ? Color.FromArgb(95, 6, 18, 16) : Color.FromArgb(65, 244, 250, 248));
+            g.FillRectangle(veil, 0, 0, w, h);
+        }
+
         var (sc, ox, oy) = MapTransform(w, h);
         PointF P(double x, double y) => new(ox + (float)(x * sc), oy + (float)(y * sc));
 
@@ -30,18 +41,18 @@ public static class BpnArt
         using var em = new SolidBrush(Color.FromArgb(16, 185, 129));
         using var gold = new SolidBrush(Color.FromArgb(245, 158, 11));
         using var red = new SolidBrush(Color.FromArgb(239, 68, 68));
-        using var ink = new SolidBrush(dark ? Color.FromArgb(222, 244, 238) : Color.FromArgb(12, 36, 30));
+        using var ink = new SolidBrush(dark ? Color.FromArgb(240, 252, 248) : Color.FromArgb(10, 28, 24));
 
         // TM-3° 10m Survey Grid
-        using var gp = new Pen(dark ? Color.FromArgb(18, 44, 38) : Color.FromArgb(204, 224, 218), 1);
+        using var gp = new Pen(dark ? Color.FromArgb(hasRealMap ? 72 : 255, 45, 110, 96) : Color.FromArgb(hasRealMap ? 88 : 255, 80, 120, 110), 1);
         for (int gx = 0; gx <= 80; gx += 10) g.DrawLine(gp, P(gx, 0), P(gx, 58));
         for (int gy = 0; gy <= 58; gy += 10) g.DrawLine(gp, P(0, gy), P(82, gy));
 
         // Road Corridor between North & South blocks (y = 26..32)
         var r1 = P(0, 26.5); var r2 = P(82, 31.5);
-        using (var rdBr = new SolidBrush(dark ? Color.FromArgb(26, 34, 40) : Color.FromArgb(206, 214, 218)))
+        using (var rdBr = new SolidBrush(dark ? Color.FromArgb(180, 16, 26, 32) : Color.FromArgb(170, 214, 224, 228)))
             g.FillRectangle(rdBr, r1.X, r1.Y, r2.X - r1.X, r2.Y - r1.Y);
-        g.DrawString("JL. PAJAJARAN (ROW 6.0m)", fS, gold, P(28, 27.6));
+        g.DrawString("JL. PAJAJARAN / TAMAN MALABAR BOGOR (OSM)", fS, gold, P(18, 27.6));
 
         // Draw Land Parcels & Building Footprints
         for (int i = 0; i < eng.Parcels.Count; i++)
@@ -89,13 +100,18 @@ public static class BpnArt
             g.DrawString("OVERLAP!", fS, red, ov.X - 10, ov.Y - 14);
         }
 
-        // North arrow (top right)
-        g.DrawString("N ^", fH, gold, w - 38, 12);
-        g.DrawString($"PETA BIDANG KADASTRAL · {eng.DistrictName}", fH, em, 12, 10);
+        // Top & bottom readable HUD strips over realistic OSM map
+        using (var bar = new SolidBrush(dark ? Color.FromArgb(195, 6, 18, 16) : Color.FromArgb(215, 244, 250, 248)))
+        {
+            g.FillRectangle(bar, 0, 0, w, 28);
+            g.FillRectangle(bar, 0, h - 26, w, 26);
+        }
+        g.DrawString("N ^", fH, gold, w - 38, 7);
+        g.DrawString($"PETA BIDANG KADASTRAL (OSM) · {eng.DistrictName}", fH, em, 12, 7);
         string ovTxt = eng.Overlaps.Count > 0
             ? $"PERINGATAN: {eng.Overlaps.Count} TUMPANG TINDIH ({eng.Overlaps[0].OverlapM2:F1} m²)!"
             : "TOPOLOGI BERSIH: 0 TUMPANG TINDIH · SIAP SERTIPIKAT";
-        g.DrawString(ovTxt, fS, eng.Overlaps.Count > 0 ? red : em, 12, h - 20);
+        g.DrawString(ovTxt, fS, eng.Overlaps.Count > 0 ? red : em, 12, h - 19);
         return bmp;
     }
 

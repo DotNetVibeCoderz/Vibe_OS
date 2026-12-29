@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using Buitenzorg.Maps;
 using FlightPlanner.Core;
 
 namespace FlightPlanner.UI;
@@ -15,15 +16,21 @@ public static class FlightArt
         g.Clear(dark ? Color.FromArgb(8, 15, 29) : Color.FromArgb(228, 240, 252));
 
         // Lat: +3.5 .. -10.5, Lon: 100.5 .. 122.0 (Western & Central Indonesia + Singapore)
+        int mapX = 18, mapY = 34, mapW = Math.Max(100, w - 36), mapH = Math.Max(100, h - 56);
+        bool hasRealMap = MapBackdrop.DrawInto(
+            bmp, g, typeof(FlightArt).Assembly,
+            dark ? "nusantara_dark.jpg" : "nusantara_light.jpg",
+            mapX, mapY, mapW, mapH);
+
         PointF Proj(double lat, double lon) => new(
-            (float)((lon - 100.5) / 21.5 * (w - 36) + 18),
-            (float)((3.5 - lat) / 14.0 * (h - 56) + 34));
+            (float)((lon - 100.5) / 21.5 * mapW + mapX),
+            (float)((3.5 - lat) / 14.0 * mapH + mapY));
 
         using var fH = new Font("Consolas", 9.5f, FontStyle.Bold);
         using var fS = new Font("Consolas", 8, FontStyle.Bold);
-        using var gridPen = new Pen(dark ? Color.FromArgb(22, 42, 72) : Color.FromArgb(190, 212, 236), 1);
-        using var dim = new SolidBrush(dark ? Color.FromArgb(88, 122, 166) : Color.FromArgb(72, 102, 138));
-        using var blue = new SolidBrush(dark ? Color.FromArgb(96, 165, 250) : Color.FromArgb(37, 99, 235));
+        using var gridPen = new Pen(dark ? Color.FromArgb(hasRealMap ? 65 : 255, 56, 189, 248) : Color.FromArgb(hasRealMap ? 75 : 255, 30, 64, 110), 1);
+        using var dim = new SolidBrush(dark ? Color.FromArgb(140, 184, 224) : Color.FromArgb(42, 72, 108));
+        using var blue = new SolidBrush(dark ? Color.FromArgb(96, 165, 250) : Color.FromArgb(29, 78, 216));
         using var gold = new SolidBrush(Color.FromArgb(245, 158, 11));
         using var em = new SolidBrush(Color.FromArgb(16, 185, 129));
 
@@ -38,32 +45,29 @@ public static class FlightArt
         {
             var p1 = Proj(lat, 100.5); var p2 = Proj(lat, 122.0);
             g.DrawLine(gridPen, p1, p2);
-            g.DrawString(lat >= 0 ? $"{lat}°N" : $"{-lat}°S", fS, dim, 6, p1.Y - 6);
+            g.DrawString(lat >= 0 ? $"{lat}°N" : $"{-lat}°S", fS, dim, 4, p1.Y - 6);
         }
 
-        // Stylized Nusantara archipelago landmasses
-        using var landBrush = new SolidBrush(dark ? Color.FromArgb(22, 38, 56) : Color.FromArgb(204, 224, 212));
-        using var coastPen = new Pen(dark ? Color.FromArgb(42, 74, 108) : Color.FromArgb(132, 168, 158), 1.3f);
-        void Poly((double lat, double lon)[] pts)
+        if (!hasRealMap)
         {
-            var arr = new PointF[pts.Length];
-            for (int i = 0; i < pts.Length; i++) arr[i] = Proj(pts[i].lat, pts[i].lon);
-            g.FillPolygon(landBrush, arr);
-            g.DrawPolygon(coastPen, arr);
+            // Fallback stylized Nusantara archipelago landmasses
+            using var landBrush = new SolidBrush(dark ? Color.FromArgb(22, 38, 56) : Color.FromArgb(204, 224, 212));
+            using var coastPen = new Pen(dark ? Color.FromArgb(42, 74, 108) : Color.FromArgb(132, 168, 158), 1.3f);
+            void Poly((double lat, double lon)[] pts)
+            {
+                var arr = new PointF[pts.Length];
+                for (int i = 0; i < pts.Length; i++) arr[i] = Proj(pts[i].lat, pts[i].lon);
+                g.FillPolygon(landBrush, arr);
+                g.DrawPolygon(coastPen, arr);
+            }
+            Poly(new[] { (2.0, 100.6), (0.8, 103.2), (-2.0, 105.6), (-5.8, 105.8), (-5.5, 104.2), (-1.5, 100.8) });
+            Poly(new[] { (3.5, 101.2), (3.5, 103.5), (1.3, 104.2), (1.3, 103.5), (2.4, 102.0) });
+            Poly(new[] { (-6.0, 105.8), (-6.1, 108.5), (-6.8, 111.5), (-7.2, 114.4), (-8.5, 114.4), (-8.2, 110.5), (-7.4, 106.4) });
+            Poly(new[] { (-8.1, 114.5), (-8.3, 115.7), (-8.8, 115.5), (-8.6, 114.6) });
+            Poly(new[] { (-8.3, 116.0), (-8.4, 116.7), (-8.9, 116.5), (-8.8, 116.0) });
+            Poly(new[] { (3.2, 109.2), (3.4, 117.5), (-1.2, 116.8), (-3.8, 115.6), (-3.2, 111.5), (-1.0, 109.2) });
+            Poly(new[] { (1.4, 120.5), (1.4, 121.8), (-1.8, 121.4), (-5.4, 120.4), (-5.2, 119.3), (-2.5, 119.0) });
         }
-        // Sumatra
-        Poly(new[] { (2.0, 100.6), (0.8, 103.2), (-2.0, 105.6), (-5.8, 105.8), (-5.5, 104.2), (-1.5, 100.8) });
-        // Malay Peninsula & Singapore
-        Poly(new[] { (3.5, 101.2), (3.5, 103.5), (1.3, 104.2), (1.3, 103.5), (2.4, 102.0) });
-        // Java
-        Poly(new[] { (-6.0, 105.8), (-6.1, 108.5), (-6.8, 111.5), (-7.2, 114.4), (-8.5, 114.4), (-8.2, 110.5), (-7.4, 106.4) });
-        // Bali & Lombok
-        Poly(new[] { (-8.1, 114.5), (-8.3, 115.7), (-8.8, 115.5), (-8.6, 114.6) });
-        Poly(new[] { (-8.3, 116.0), (-8.4, 116.7), (-8.9, 116.5), (-8.8, 116.0) });
-        // Kalimantan
-        Poly(new[] { (3.2, 109.2), (3.4, 117.5), (-1.2, 116.8), (-3.8, 115.6), (-3.2, 111.5), (-1.0, 109.2) });
-        // Sulawesi
-        Poly(new[] { (1.4, 120.5), (1.4, 121.8), (-1.8, 121.4), (-5.4, 120.4), (-5.2, 119.3), (-2.5, 119.0) });
 
         // Draw route great-circle legs with glow
         var r = eng.CurrentRoute;
