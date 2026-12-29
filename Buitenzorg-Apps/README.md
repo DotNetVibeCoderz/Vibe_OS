@@ -799,7 +799,7 @@ Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession
 | **KartuNusantara (Tactical Mythic Card Battler)** | **UlarTangga3D (Papan Kepulauan 10×10 + Dadu 3D)** |
 | ![KartuNusantara Dark](src/Games/KartuNusantara/docs/screenshot/01-duel-dark-id.png) | ![UlarTangga3D Dark](src/Games/UlarTangga3D/docs/screenshot/01-board-dark-id.png) |
 | **KopiDash (Barista Kedai Kopi Bogor + Kombo)** | **BalapNusantara (Skybox + Sprite GT-R GPT Image Flare)** |
-| ![KopiDash Dark](src/Games/KopiDash/docs/screenshot/01-cafe-dark-id.png) | ![BalapNusantara Dark](src/Games/BalapNusantara/docs/screenshot/01-puncak-race-dark.png) |
+| ![KopiDash Dark](src/Games/KopiDash/docs/screenshot/01-cafe-dark-id.png) | ![BalapNusantara Dark](src/Games/BalapNusantara/docs/screenshot/01-puncak-dark.png) |
 
 ---
 
