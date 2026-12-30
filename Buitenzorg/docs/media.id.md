@@ -153,7 +153,10 @@ untuk laju lain), menyimpan sampai dua detik per program, dan menjumlahkan
 stream sesuai volumenya dengan saturasi. Pump driver mengisi ring: di AC'97 32
 buffer DMA (680 ms) yang indeks valid terakhirnya bergerak di depan buffer yang
 sedang diputar; di Intel HD Audio 16 halaman siklik (340 ms) di belakang posisi
-link. Satu ring penuh hening menghentikan kartu; tulisan berikutnya
+link. Buffer AC'97 yang belum bisa diisi penuh oleh mixer menunggu selama masih
+ada dua buffer lain untuk diputar, jadi program yang terlambat mengirim suara
+punya waktu selama isi ring sebelum terdengar jeda. Satu ring penuh hening
+menghentikan kartu; tulisan berikutnya
 menyalakannya lagi. Cek boot: `MILESTONE: MIXER OK` (semua arsitektur) dan
 `MILESTONE: AUDIO STREAM OK` (kartu PC).
 

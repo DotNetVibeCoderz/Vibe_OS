@@ -894,3 +894,12 @@ di v0.15 inc 6 (lihat PLAN.md §Eksperimen pasca-v1.0):
 - [x] **TCP:** jendela 192 KiB dengan skala, segmen yang datang tidak urut disimpan.
 - [x] **Bentuk penunjuk** (12) untuk semua program; `Control.Cursor` di Buitenzorg.UI.
 - [ ] **Belum:** video dan suara di halaman, WebGL, WebAssembly, service worker; `range`/`color`/`date`; YouTube.
+
+## 2026-12-30 — Paket sampai 64 MiB, suara AC'97 tanpa jeda
+- [x] **Paket besar benar-benar bisa dipasang.** Batasnya sudah tertulis 64 MiB, tetapi paket ditampung utuh di heap kernel 72 MiB: memasang paket 38 MiB berakhir dengan *kernel panic*. Paket kini diunduh, diperiksa, dipasang, dan disimpan untuk `bz rollback` per potongan 1 MiB (`pieces.rs`); hash dan tanda tangan tetap diperiksa sebelum ada yang ditulis.
+- [x] **Program besar** dimuat dari disk per potongan juga; kepala ELF yang rusak ditolak, tidak lagi membuat panic.
+- [x] **Ruang `/disk`** pada image PC (UEFI dan BIOS) minimal 128 MiB kosong, sebelumnya sekitar 41 MiB; ukuran image naik dari sekitar 215 MB menjadi 307 MB.
+- [x] **Suara AC'97:** hening tidak lagi disisipkan selama kartu masih punya suara untuk diputar, dan bunyi pertama tidak lagi diikuti hening lebih dari setengah detik.
+- [x] **Uji (QEMU x86-64):** boot self-test image BIOS dan UEFI dengan tanda baru `LARGE PROGRAMS OK`, tanpa tanda yang hilang. VectorCraft (36 MiB) dipasang, lulus 13/13, dan dipakai dengan mouse. Film 24 detik diputar dengan 0 jeda di AC'97 (sebelumnya 19) dan HD Audio.
+  - Image ARM64 dan RISC-V di-boot dengan self-test sampai siap, tanpa kegagalan (paket dan repositori di keduanya, program besar di ARM64).
+- [ ] **Belum:** dicoba di laptop atau Raspberry Pi; `bz deploy` tetap 8 MiB; tes Musik di boot self-test bisa gagal sesaat di komputer yang sangat sibuk (lagu ujinya hanya 1 detik).

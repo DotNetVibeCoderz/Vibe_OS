@@ -118,6 +118,15 @@ The **Editor and File Manager are interactive when shell-launched** (`run editor
 - **Arguments with spaces** stay whole for managed programs only (`clr::quote`, clrhost `words_of`, managed `Programs.Quote`); native programs get the raw text.
 - **`Shell.IsAvailable` asks `IsInteractive`**, not `SHELL_RUN`: a package without the permission `system` may ask it.
 
+**Large packages and programs (2026-12-30, all three architectures in QEMU):** nothing that comes from a package, a download or a program file is held whole in the 72 MiB kernel heap.
+
+- **`pieces.rs`** (generic): `Source` = bytes in memory or a file; `Window` / `each` read it 1 MiB at a time (`PIECE`; files up to `WHOLE` = 4 MiB are read at once), `Writer`, `sha256`, `copy`. `bzpkg.rs` checks every hash and the Ed25519 signature (`verify_stream`) before it writes, hashes each file again while writing, and moves the archive to `PKGHIST` by rename. `repo.rs` `download` streams to a file. A new reader of packages or programs takes a `Source`, never `fs::read` of the whole file.
+- **`elf.rs` `plan` + `app.rs` `load_program(&Source)`** map a program segment by segment; headers out of range are an error, not a panic. Boot test `MILESTONE: LARGE PROGRAMS OK`.
+- **Disk room:** `bzimage/build.rs` `make_room` copies the FAT volume of the UEFI and BIOS images into a larger one (`MIN_ROOM` 128 MiB free; MBR and both GPTs corrected). An install needs about twice the package's size, because the archive stays for `bz rollback`. ARM64, RISC-V and Limine images keep their size.
+- Still in memory whole: `bz deploy` (8 MiB, `deploy.rs` `MAX_FILE`).
+
+**AC'97 ring (2026-12-30):** `platform/pc/audio.rs` `stream_pump` puts silence into the ring only when fewer than `LOW` (2) buffers are left; before, an empty mixer queue became a gap at once although 680 ms were still queued. A stream starts with what there is, not with a full ring.
+
 **Terminals (2026-12-26):** one engine in the kernel, shown by the Terminal window, Konsol and any `TerminalView`. Guide `docs/terminal.md`.
 
 - **Files:** `vt.rs` (escape sequences -> grid of cells, reflow on resize, Sixel), `termdraw.rs` (cells -> pixels, selection), `termglyph.rs` (box drawing, blocks, Braille), `termscheme.rs` (schemes, Windows Terminal JSON) have **no `crate::` references**: `tools/vttest` includes them by path (`cargo run` there after touching one (overflow checks on)). `tty.rs` = a terminal (keys, line editing, who is in front, pipes), `session.rs` = its shell as a kernel task with its own `Ctx` (folder, variables, `$?`, jobs), `terminal.rs` = the window with tabs, `termstyle.rs` = scheme / size / cursor (`/disk/TERMINAL.CFG`, `/disk/THEMES/*.SKM|*.JSON`, shell `terminal`).

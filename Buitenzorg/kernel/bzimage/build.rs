@@ -237,35 +237,88 @@ fn add_file(builder: &mut bootloader::DiskImageBuilder, files: &mut Vec<(String,
     files.push((name, bytes));
 }
 
-/// The bootloader crate makes a FAT volume just large enough for its files, so
-/// /disk was full from the first boot. Its images are made with one file more,
-/// `ROOM`, and this takes it out again: free space, 25 % of the contents.
-const ROOM: &str = "room.pad";
+/// Free space on /disk of the PC images: 25 % of the contents, and at least
+/// this. It is enough to install a package of the largest size (64 MiB,
+/// `bzpkg.rs`), which takes its size twice: the archive, kept for
+/// `bz rollback`, and its files.
+const MIN_ROOM: usize = 128 << 20;
 
-fn free_the_room(image: &std::path::Path) -> std::io::Result<()> {
-    use std::io::{Cursor, Read, Seek, SeekFrom, Write};
-    let mut disk = std::fs::OpenOptions::new().read(true).write(true).open(image)?;
-    let mut head = [0u8; 3 * 512];
-    disk.read_exact(&mut head)?;
-    let at = |o: usize| u32::from_le_bytes(head[o..o + 4].try_into().unwrap()) as u64;
-    let entries = [446usize, 462, 478, 494];
-    // GPT (the UEFI image: one partition, the first entry), else the MBR's FAT partition
-    let (first, sectors) = if entries.iter().any(|e| head[e + 4] == 0xEE) {
-        (at(1024 + 32), at(1024 + 40) + 1 - at(1024 + 32))
+/// The bootloader crate makes a FAT volume just large enough for its files, so
+/// /disk was full from the first boot. This moves them into a volume `room`
+/// bytes larger, which takes the old one's place: the last partition of
+/// `image`, in the GPT of the UEFI image and the MBR of the BIOS one.
+fn make_room(image: &std::path::Path, room: usize) -> std::io::Result<()> {
+    use std::io::Cursor;
+    const ENTRIES: usize = 2 * 512; // the GPT's table: 32 sectors, the same number as in the backup
+    let mut disk = std::fs::read(image)?;
+    let u32_at = |d: &[u8], o: usize| u32::from_le_bytes(d[o..o + 4].try_into().unwrap());
+    let u64_at = |d: &[u8], o: usize| u64::from_le_bytes(d[o..o + 8].try_into().unwrap());
+    let gpt = &disk[512..520] == b"EFI PART";
+    let (first, sectors, mbr) = if gpt {
+        let first = u64_at(&disk, ENTRIES + 32);
+        (first, u64_at(&disk, ENTRIES + 40) + 1 - first, 446)
     } else {
-        let e = entries.into_iter().find(|e| matches!(head[e + 4], 0x0C | 0x0E)).ok_or(std::io::ErrorKind::NotFound)?;
-        (at(e + 8), at(e + 12))
+        let e = [446, 462, 478, 494].into_iter().find(|&e| matches!(disk[e + 4], 0x0C | 0x0E)).ok_or(std::io::ErrorKind::NotFound)?;
+        (u32_at(&disk, e + 8) as u64, u32_at(&disk, e + 12) as u64, e)
     };
-    let mut volume = vec![0u8; sectors as usize * 512];
-    disk.seek(SeekFrom::Start(first * 512))?;
-    disk.read_exact(&mut volume)?;
+    let mut old = disk[first as usize * 512..][..sectors as usize * 512].to_vec();
+    let mut new = vec![0u8; (old.len() + room).next_multiple_of(1 << 20)];
+    let label: [u8; 11] = old[43..54].try_into().unwrap(); // (FAT12 / 16)
+    fatfs::format_volume(Cursor::new(&mut new[..]), fatfs::FormatVolumeOptions::new().volume_label(label))?;
     {
-        let fs = fatfs::FileSystem::new(Cursor::new(&mut volume[..]), fatfs::FsOptions::new())?;
-        fs.root_dir().remove(ROOM)?;
-        fs.unmount()?;
+        let from = fatfs::FileSystem::new(Cursor::new(&mut old[..]), fatfs::FsOptions::new())?;
+        let to = fatfs::FileSystem::new(Cursor::new(&mut new[..]), fatfs::FsOptions::new())?;
+        copy_folder(&from.root_dir(), &to.root_dir())?;
+        to.unmount()?;
     }
-    disk.seek(SeekFrom::Start(first * 512))?;
-    disk.write_all(&volume)
+    let sectors = new.len() as u64 / 512;
+    disk.truncate(first as usize * 512);
+    disk.extend_from_slice(&new);
+    if gpt {
+        // behind the partition: the backup of the table, then of the header
+        let end = first + sectors + 33;
+        disk[mbr + 12..mbr + 16].copy_from_slice(&((end - 1) as u32).to_le_bytes());
+        disk[ENTRIES + 40..ENTRIES + 48].copy_from_slice(&(first + sectors - 1).to_le_bytes());
+        let entries = disk[ENTRIES..ENTRIES + 32 * 512].to_vec();
+        let mut header = disk[512..1024].to_vec();
+        header[48..56].copy_from_slice(&(end - 34).to_le_bytes());
+        header[88..92].copy_from_slice(&crc32(&entries).to_le_bytes());
+        let mut written = |me: u64, other: u64, table: u64| {
+            header[24..32].copy_from_slice(&me.to_le_bytes());
+            header[32..40].copy_from_slice(&other.to_le_bytes());
+            header[72..80].copy_from_slice(&table.to_le_bytes());
+            header[16..20].fill(0);
+            let crc = crc32(&header[..92]);
+            header[16..20].copy_from_slice(&crc.to_le_bytes());
+            header.clone()
+        };
+        let (primary, backup) = (written(1, end - 1, 2), written(end - 1, 1, end - 33));
+        disk[512..1024].copy_from_slice(&primary);
+        disk.extend_from_slice(&entries);
+        disk.extend_from_slice(&backup);
+    } else {
+        disk[mbr + 12..mbr + 16].copy_from_slice(&(sectors as u32).to_le_bytes());
+    }
+    std::fs::write(image, disk)
+}
+
+fn copy_folder<T: fatfs::ReadWriteSeek, U: fatfs::ReadWriteSeek>(from: &fatfs::Dir<T>, to: &fatfs::Dir<U>) -> std::io::Result<()> {
+    use std::io::{Read, Write};
+    for e in from.iter() {
+        let e = e?;
+        let name = e.file_name();
+        if name == "." || name == ".." {
+            continue;
+        }
+        if e.is_dir() {
+            copy_folder(&e.to_dir(), &to.create_dir(&name)?)?;
+        } else {
+            let mut bytes = Vec::new();
+            e.to_file().read_to_end(&mut bytes)?;
+            to.create_file(&name)?.write_all(&bytes)?;
+        }
+    }
+    Ok(())
 }
 
 /// A disk image Limine boots under UEFI: an MBR with one FAT partition (type
@@ -1049,11 +1102,10 @@ fn main() {
     }
 
     let contents: usize = files.iter().map(|(_, b)| b.len()).sum();
-    builder.set_file_contents(ROOM.into(), vec![0u8; (contents / 4).max(16 << 20)]);
     builder.create_uefi_image(&uefi_path).unwrap();
     builder.create_bios_image(&bios_path).unwrap();
     for image in [&uefi_path, &bios_path] {
-        if let Err(e) = free_the_room(image) {
+        if let Err(e) = make_room(image, (contents / 4).max(MIN_ROOM)) {
             println!("cargo:warning=no free space made on {}: {e}", image.display());
         }
     }

@@ -452,7 +452,11 @@ fn begin(st: &mut State, op: u8, seq: u32, b: &[u8]) -> Vec<u8> {
         return reply(op, seq, BAD_REQUEST, b"file too large or path not absolute");
     }
     crate::println!("[deploy] receiving {} ({} bytes)", path, size);
-    st.upload = Some(Upload { path: String::from(path), size: size as usize, data: Vec::with_capacity(size as usize) });
+    let mut data = Vec::new();
+    if data.try_reserve_exact(size as usize).is_err() {
+        return reply(op, seq, IO_ERROR, b"not enough memory for this file now");
+    }
+    st.upload = Some(Upload { path: String::from(path), size: size as usize, data });
     reply(op, seq, OK, &[])
 }
 

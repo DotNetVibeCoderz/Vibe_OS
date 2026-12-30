@@ -26,6 +26,8 @@ use alloc::vec::Vec;
 use core::fmt::Write;
 use spin::Mutex;
 
+use crate::pieces::Source;
+
 struct Syms {
     /// (address, size, name), sorted by address.
     funcs: Vec<(u64, u64, String)>,
@@ -49,36 +51,50 @@ fn u64_at(b: &[u8], i: usize) -> Option<u64> {
     Some(u64::from_le_bytes(b.get(i..i + 8)?.try_into().ok()?))
 }
 
-fn parse(image: &[u8]) -> Option<Syms> {
-    if image.get(0..4)? != b"\x7fELF" || *image.get(4)? != 2 {
+/// Symbols and names of a program larger than this are not kept: they would
+/// have to be in the heap.
+const MAX_TABLE: usize = 16 << 20;
+
+fn parse(image: &Source) -> Option<Syms> {
+    let part = |at: u64, len: usize| image.read(at, len).ok();
+    let head = part(0, 64)?;
+    if head.get(0..4)? != b"\x7fELF" || *head.get(4)? != 2 {
         return None; // ELF64 only
     }
-    let (phoff, phentsize, phnum) = (u64_at(image, 0x20)? as usize, u16_at(image, 0x36)? as usize, u16_at(image, 0x38)? as usize);
+    let (phoff, phentsize, phnum) = (u64_at(&head, 0x20)?, u16_at(&head, 0x36)? as usize, u16_at(&head, 0x38)? as usize);
+    let phnum = phnum.min(64);
+    let table = part(phoff, phnum * phentsize)?;
     let mut exec = Vec::new();
-    for i in 0..phnum.min(64) {
-        let p = phoff + i * phentsize;
-        if u32_at(image, p)? == 1 && u32_at(image, p + 4)? & 1 != 0 {
-            let (va, memsz) = (u64_at(image, p + 0x10)?, u64_at(image, p + 0x28)?);
-            exec.push((va, va + memsz));
+    for i in 0..phnum {
+        let p = i * phentsize;
+        if u32_at(&table, p)? == 1 && u32_at(&table, p + 4)? & 1 != 0 {
+            let (va, memsz) = (u64_at(&table, p + 0x10)?, u64_at(&table, p + 0x28)?);
+            exec.push((va, va.checked_add(memsz)?));
         }
     }
-    let (shoff, shentsize, shnum) = (u64_at(image, 0x28)? as usize, u16_at(image, 0x3A)? as usize, u16_at(image, 0x3C)? as usize);
+    let (shoff, shentsize, shnum) = (u64_at(&head, 0x28)?, u16_at(&head, 0x3A)? as usize, u16_at(&head, 0x3C)? as usize);
+    let table = if shnum == 0 { Default::default() } else { part(shoff, shnum * shentsize)? };
     let mut funcs = Vec::new();
     for i in 0..shnum.min(256) {
-        let s = shoff + i * shentsize;
-        if u32_at(image, s + 4)? != 2 {
+        let s = i * shentsize;
+        if u32_at(&table, s + 4)? != 2 {
             continue; // SHT_SYMTAB
         }
         let (off, size, link, entsize) =
-            (u64_at(image, s + 0x18)? as usize, u64_at(image, s + 0x20)? as usize, u32_at(image, s + 0x28)? as usize, u64_at(image, s + 0x38)? as usize);
-        let st = shoff + link * shentsize;
-        let (stroff, strsize) = (u64_at(image, st + 0x18)? as usize, u64_at(image, st + 0x20)? as usize);
-        let strtab = image.get(stroff..stroff + strsize)?;
+            (u64_at(&table, s + 0x18)?, u64_at(&table, s + 0x20)? as usize, u32_at(&table, s + 0x28)? as usize, u64_at(&table, s + 0x38)? as usize);
+        let st = link.checked_mul(shentsize)?;
+        let (stroff, strsize) = (u64_at(&table, st + 0x18)?, u64_at(&table, st + 0x20)? as usize);
         let entsize = if entsize == 0 { 24 } else { entsize };
-        for k in 0..(size / entsize).min(200_000) {
-            let e = off + k * entsize;
+        let count = (size / entsize).min(200_000);
+        if matches!(image, Source::File { .. }) && (strsize > MAX_TABLE || count.checked_mul(entsize)? > MAX_TABLE) {
+            continue;
+        }
+        let strtab = part(stroff, strsize)?;
+        let symbols = part(off, count.checked_mul(entsize)?)?;
+        for k in 0..count {
+            let e = k * entsize;
             let (name, info, shndx, value, sz) =
-                (u32_at(image, e)? as usize, *image.get(e + 4)?, u16_at(image, e + 6)?, u64_at(image, e + 8)?, u64_at(image, e + 16)?);
+                (u32_at(&symbols, e)? as usize, *symbols.get(e + 4)?, u16_at(&symbols, e + 6)?, u64_at(&symbols, e + 8)?, u64_at(&symbols, e + 16)?);
             let kind = info & 0xF;
             if shndx == 0 || (kind != 2 && kind != 0) || value == 0 || !exec.iter().any(|&(a, b)| value >= a && value < b) {
                 continue;
@@ -183,7 +199,7 @@ fn demangle(s: &str) -> String {
 }
 
 /// Keep the function symbols of the program `pid` was just loaded from.
-pub fn on_load(pid: u64, image: &[u8]) {
+pub fn on_load(pid: u64, image: &Source) {
     if let Some(s) = parse(image) {
         SYMS.lock().insert(pid, Arc::new(s));
     }

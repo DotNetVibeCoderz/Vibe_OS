@@ -351,6 +351,17 @@ per berkas: u8 panjang nama, nama UTF-8 atau path DIR/.../NAMA (<= 8 bagian, set
 penutup:  SHA-256 32 byte dari semua byte sebelumnya
 ```
 
+Paket boleh sampai **64 MiB**. Paket diunduh, diperiksa, dan dipasang sepotong
+demi sepotong (1 MiB), dan program di atas 4 MiB dijalankan dengan cara yang
+sama, jadi keduanya tidak harus muat di heap kernel yang 72 MiB. Di `/disk`
+perlu kira-kira dua kali ukurannya: arsipnya, yang disimpan untuk `bz rollback`,
+dan isinya. **Sistem dari
+sebelum 2026-12-30** menampung seluruh paket di heap itu, dua kali saat
+mengunduh: paket di atas kira-kira 16 MiB bisa menghentikannya dengan kernel
+panic. Perbarui dulu sistem seperti itu sebelum memasang paket yang lebih besar.
+`bz deploy` mengirim berkas sampai 8 MiB; taruh paket yang lebih besar di sebuah
+gudang.
+
 `entry` dan `icon` menyebut berkas tanpa `@prosesor/`. Sistem yang lebih lama
 mengabaikan kunci yang tidak dikenalnya; paket dengan folder `@prosesor/` ditolaknya.
 

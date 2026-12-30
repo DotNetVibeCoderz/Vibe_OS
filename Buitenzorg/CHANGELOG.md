@@ -13,6 +13,18 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Packages of up to 64 MiB really install (2026-12-30)
+
+- **Large packages no longer stop the system.** The limit was 64 MiB on paper, but a package was held in the kernel's 72 MiB heap, twice while downloading: one of 38 MiB ended in a kernel panic. Packages are now downloaded, checked, installed and kept for `bz rollback` a piece of 1 MiB at a time ([guide](docs/packages.md#format-version-1)).
+- **Large programs start the same way**: one above 4 MiB is loaded from the disk piece by piece instead of being read into the heap first.
+- **More room on the PC images:** `/disk` of the UEFI and BIOS images has at least 128 MiB free (about 41 MiB before), enough for a package of the largest size: its archive, kept for `bz rollback`, and its files.
+- **As safe as before:** every hash and the Ed25519 signature are still checked before anything is written, and each file is checked again as it is written. A damaged program file with impossible headers is refused instead of ending in a kernel panic.
+
+### No more gaps in the sound on AC'97 (2026-12-30)
+
+- **A program that is a moment late with its sound no longer causes a gap.** On AC'97 cards (QEMU, VirtualBox, old PCs) the ring was topped up with silence as soon as a program's queue was empty, although up to 680 ms of sound were still waiting to be played; a film played in an emulator had 19 gaps in 24 seconds, now none.
+- **Sound starts without a hiccup:** the first piece a program wrote was followed by more than half a second of silence.
+
 ### Peramban: a native web browser (2026-12-26)
 
 - **Peramban is a real browser now**: one native program of 7-8 MB for x86-64, ARM64 and RISC-V, with HTML 5, CSS (flexbox, grid, variables, animations, web fonts), JavaScript (ES2023), canvas, SVG, forms, cookies, site storage and custom elements ([guide](docs/browser.md)). Wikipedia, GitHub, MDN, Reddit, detik, Kompas, BMKG, Tokopedia and many others work; sites built on video or WebAssembly, such as YouTube, do not.

@@ -178,7 +178,10 @@ and sums the streams at their volumes with saturation. The driver's pump
 (`audio::stream_pump`, called by `AUDIO_WRITE` and the desktop loop) fills
 the ring: on AC'97 32 DMA buffers (680 ms) whose last-valid index moves ahead
 of the playing one, on Intel HD Audio the 16 cyclic pages (340 ms) behind the
-link position. A whole ring of silence stops the card; the next write starts
+link position. An AC'97 buffer the mixer cannot fill yet waits as long as two
+others are left to play, so a program that is late with its sound has the
+length of the ring to catch up before a gap is heard. A whole ring of silence
+stops the card; the next write starts
 it again. One-shot sounds (`Audio.Beep`, the AUDIO_PLAY syscall) join the mix
 as the system's stream while music plays. Boot checks: `MILESTONE: MIXER OK`
 (conversion, volume, saturation -- every architecture) and `MILESTONE: AUDIO

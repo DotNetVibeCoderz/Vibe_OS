@@ -215,20 +215,59 @@ pub fn resolve_url(base_url: &str, path: &str) -> Result<String, String> {
 const TLS_TMP: &str = "/disk/REPOTLS.TMP";
 
 /// GET over https through the managed TLS client (CLRHOST + Buitenzorg.Net):
-/// spawn `munduh --fetch URL FILE`, wait, read the file.
-fn https_get_full(full: &str, label: &str) -> Result<Vec<u8>, String> {
-    let _ = crate::vfs::remove(TLS_TMP);
-    let pid = crate::app::spawn_with_args("munduh", &format!("--fetch {} {}", full, TLS_TMP))
+/// spawn `munduh --fetch URL FILE` and wait. The answer is in the file `to`.
+fn https_fetch(full: &str, label: &str, to: &str) -> Result<(), String> {
+    let _ = crate::vfs::remove(to);
+    let pid = crate::app::spawn_with_args("munduh", &format!("--fetch {} {}", full, to))
         .map_err(|e| format!("https: pembantu TLS (munduh) tidak bisa dijalankan: {}", e))?;
     let code = crate::app::wait(pid);
-    let data = crate::vfs::read(TLS_TMP);
-    let _ = crate::vfs::remove(TLS_TMP);
     if code != 0 {
+        let _ = crate::vfs::remove(to);
         let log = crate::applog::text_of(pid).unwrap_or_default();
         let why = log.lines().rev().find(|l| l.starts_with("munduh:")).unwrap_or("unduhan gagal").trim();
         return Err(format!("{}: {}", label, why));
     }
-    data.map_err(|e| format!("{}: {}", label, e))
+    Ok(())
+}
+
+/// The base and the path under it of a full `http://IP[:PORT]/path`.
+fn split_http(full: &str) -> (String, &str) {
+    let rest = full.strip_prefix("http://").unwrap_or(full);
+    match rest.find('/') {
+        Some(i) => (format!("http://{}", &rest[..i]), &rest[i + 1..]),
+        None => (String::from(full), ""),
+    }
+}
+
+/// Download into the file `to` and return the SHA-256 of what came: a piece of
+/// it is in memory at a time, so a package may be larger than the heap.
+fn download(url: &str, path: &str, to: &str) -> Result<[u8; 32], String> {
+    let full = resolve_url(url, path)?;
+    if full.starts_with("https://") {
+        https_fetch(&full, path, to)?;
+        if crate::vfs::stat(to).is_ok_and(|e| e.size > MAX_BODY as u64) {
+            let _ = crate::vfs::remove(to);
+            return Err(format!("{}: terlalu besar", path));
+        }
+        return crate::pieces::sha256(to).map_err(|e| format!("{}: {}", path, e));
+    }
+    let (base, rel) = split_http(&full);
+    let mut hash = Sha256::new();
+    let mut out = crate::pieces::Writer::new(to);
+    let saving = |e: &str| format!("menyimpan unduhan: {}", e);
+    let got = http_exchange(&base, "GET", rel, &[], 10_000, &mut |code, part| {
+        if code != 200 {
+            return Ok(());
+        }
+        hash.update(part);
+        out.write(part).map_err(saving)
+    })
+    .and_then(|(code, status)| if code == 200 { out.finish().map_err(saving) } else { Err(format!("{}: {}", path, status)) });
+    if let Err(e) = got {
+        let _ = crate::vfs::remove(to);
+        return Err(e);
+    }
+    Ok(hash.finalize().into())
 }
 
 /// HTTP/1.0 GET (or https through `https_get_full`); supports both relative paths
@@ -236,14 +275,12 @@ fn https_get_full(full: &str, label: &str) -> Result<Vec<u8>, String> {
 pub fn http_get(url: &str, path: &str) -> Result<Vec<u8>, String> {
     let full = resolve_url(url, path)?;
     if full.starts_with("https://") {
-        return https_get_full(&full, path);
+        https_fetch(&full, path, TLS_TMP)?;
+        let data = crate::vfs::read(TLS_TMP);
+        let _ = crate::vfs::remove(TLS_TMP);
+        return data.map_err(|e| format!("{}: {}", path, e));
     }
-    // Split full http://IP[:PORT]/path into base + relative path
-    let rest = full.strip_prefix("http://").unwrap_or(&full);
-    let (base, rel) = match rest.find('/') {
-        Some(i) => (format!("http://{}", &rest[..i]), &rest[i + 1..]),
-        None => (full.clone(), ""),
-    };
+    let (base, rel) = split_http(&full);
     let (code, status, body) = http_request(&base, "GET", rel, &[], 10_000)?;
     if code != 200 {
         return Err(format!("{}: {}", path, status));
@@ -254,6 +291,28 @@ pub fn http_get(url: &str, path: &str) -> Result<Vec<u8>, String> {
 /// One HTTP/1.0 request: (status code, status line, body). `stall_ms` = how
 /// long the server may stay silent (a build server compiles before it answers).
 pub fn http_request(url: &str, method: &str, path: &str, body: &[u8], stall_ms: u64) -> Result<(u16, String, Vec<u8>), String> {
+    let mut data = Vec::new();
+    let (code, status) = http_exchange(url, method, path, body, stall_ms, &mut |_, part| {
+        data.try_reserve(part.len()).map_err(|_| String::from("jawaban tidak muat di memori"))?;
+        data.extend_from_slice(part);
+        Ok(())
+    })?;
+    Ok((code, status, data))
+}
+
+/// The most a server may send before the blank line that ends its headers.
+const MAX_HEAD: usize = 64 * 1024;
+
+/// [`http_request`] whose answer goes to `take` (status code, part of the
+/// body) as it comes in. Returns the status code and line.
+fn http_exchange(
+    url: &str,
+    method: &str,
+    path: &str,
+    body: &[u8],
+    stall_ms: u64,
+    take: &mut dyn FnMut(u16, &[u8]) -> Result<(), String>,
+) -> Result<(u16, String), String> {
     use crate::tcp::{self, State};
     let (ip, port, prefix) = parse_url(url)?;
     let full = format!("{}/{}", prefix, path.trim_start_matches('/'));
@@ -294,18 +353,37 @@ pub fn http_request(url: &str, method: &str, path: &str, body: &[u8], stall_ms: 
         }
         crate::task::yield_now();
     }
-    let mut data = Vec::new();
+    let mut head = Vec::new();
+    let mut answer: Option<(u16, String)> = None;
+    let mut got = 0;
     let mut stalled = now_ms();
     loop {
         crate::net::poll();
         let chunk = tcp::recv(id, 64 * 1024);
         if !chunk.is_empty() {
-            data.extend_from_slice(&chunk);
-            stalled = now_ms();
-            if data.len() > MAX_BODY + 4096 {
+            got += chunk.len();
+            let r = match &answer {
+                _ if got > MAX_BODY + 4096 => Err(String::from("jawaban terlalu besar")),
+                Some((code, _)) => take(*code, &chunk),
+                None => {
+                    // the blank line may lie across two chunks
+                    let from = head.len().saturating_sub(3);
+                    head.extend_from_slice(&chunk);
+                    match head[from..].windows(4).position(|w| w == b"\r\n\r\n") {
+                        Some(i) => parse_head(&head[..from + i]).and_then(|(code, status)| {
+                            answer = Some((code, status));
+                            take(code, &head[from + i + 4..])
+                        }),
+                        None if head.len() > MAX_HEAD => Err(String::from("jawaban HTTP tanpa header")),
+                        None => Ok(()),
+                    }
+                }
+            };
+            if let Err(e) = r {
                 tcp::close(id);
-                return Err(String::from("jawaban terlalu besar"));
+                return Err(e);
             }
+            stalled = now_ms();
             continue;
         }
         if tcp::at_eof(id) {
@@ -318,11 +396,15 @@ pub fn http_request(url: &str, method: &str, path: &str, body: &[u8], stall_ms: 
         crate::task::yield_now();
     }
     tcp::close(id);
-    let split = data.windows(4).position(|w| w == b"\r\n\r\n").ok_or("jawaban HTTP tanpa header")?;
-    let head = core::str::from_utf8(&data[..split]).map_err(|_| "header HTTP bukan teks")?;
+    answer.ok_or_else(|| String::from("jawaban HTTP tanpa header"))
+}
+
+/// The status code and line of an answer's headers.
+fn parse_head(head: &[u8]) -> Result<(u16, String), String> {
+    let head = core::str::from_utf8(head).map_err(|_| "header HTTP bukan teks")?;
     let status = String::from(head.lines().next().unwrap_or(""));
     let code = status.split_whitespace().nth(1).and_then(|c| c.parse::<u16>().ok()).unwrap_or(0);
-    Ok((code, status, data[split + 4..].to_vec()))
+    Ok((code, status))
 }
 
 fn configured_repos() -> Vec<RepoSource> {
@@ -470,13 +552,12 @@ fn fetch_install(url: &str, e: &Entry) -> Result<String, String> {
         let (m, _) = crate::model::pull(&e.name)?;
         return Ok(format!("mengunduh: {} ({} MB) ke {}; jalankan dengan 'llm {}'", e.name, m.size_mb, m.file, e.name));
     }
-    let body = http_get(url, &e.file)?;
-    let got = hex(&Sha256::digest(&body));
+    let got = hex(&download(url, &e.file, DOWNLOAD)?);
     if got != e.sha256 {
+        let _ = crate::vfs::remove(DOWNLOAD);
         return Err(format!("{}: SHA-256 tidak cocok dengan indeks (berkas rusak atau diganti)", e.file));
     }
-    crate::vfs::write(DOWNLOAD, &body).map_err(|err| format!("menyimpan unduhan: {}", err))?;
-    let r = crate::bzpkg::install_file(DOWNLOAD);
+    let r = crate::bzpkg::install_download(DOWNLOAD);
     let _ = crate::vfs::remove(DOWNLOAD);
     match r? {
         (n, v, Some(old)) => Ok(format!("diperbarui: {} {} -> {}", n, old, v)),
@@ -926,6 +1007,8 @@ pub fn self_test() -> bool {
         parse_index(&format!("BZREPO 1\nx\t1\tX.BZP\t00\t-\tX\ttheme\tTEMA\t2048\tAni\tICONS/X.PNG:{}\t-\tMIT\tTema hijau\ny\t1\tY\t00\t-\tY\n", "a".repeat(64)))
             .is_ok_and(|i| i[0].kind == "theme" && i[0].size == 2048 && i[0].author == "Ani" && i[0].icon.is_some() && i[0].permissions.is_empty() && i[0].description == "Tema hijau" && i[1].kind == "app" && i[1].icon.is_none()),
         signature_test(),
+        parse_head(b"HTTP/1.0 404 Not Found\r\nX: y") == Ok((404, String::from("HTTP/1.0 404 Not Found"))) && parse_head(b"\xff").is_err(),
+        split_http("http://10.0.2.2:80/a/b.bzp") == (String::from("http://10.0.2.2:80"), "a/b.bzp") && split_http("http://10.0.2.2").1.is_empty(),
         check_url("https://repo.contoh.id/buitenzorg").is_ok() && check_url("ftp://x").is_err() && check_url("https://").is_err(),
         resolve_url("https://a.id/repo", "Lifestyle/Adwam/adwam.bzpkg").as_deref() == Ok("https://a.id/repo/Lifestyle/Adwam/adwam.bzpkg"),
         resolve_url("https://a.id/repo", "https://raw.githubusercontent.com/org/repo/main/app.bzpkg").as_deref()

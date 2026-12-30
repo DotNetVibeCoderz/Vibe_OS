@@ -113,6 +113,7 @@ mod applog;
 mod clipboard;
 mod wifi;
 mod perm;
+mod pieces;
 mod firewall;
 mod screenshot;
 mod appprof;

@@ -61,6 +61,10 @@ const NUM_BUFFERS: usize = 32;
 const FRAME_BYTES: usize = 4096;
 /// 16-bit samples (words) per DMA buffer.
 const WORDS_PER_BUF: usize = FRAME_BYTES / 2;
+/// With this many buffers left after the one playing, a buffer the mixer
+/// cannot fill yet waits for the rest of its sound. With fewer it plays as it
+/// is, the end filled with silence.
+const LOW: usize = 2;
 pub const SAMPLE_RATE: u32 = 48_000;
 
 struct Ac97 {
@@ -515,7 +519,7 @@ pub fn poll() {
 
 /// Streams refilled (tests).
 pub static STREAM_FILLS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
-/// Times the HD Audio pump found the DMA past its write position.
+/// Times the DMA had played everything while the mixer had more sound.
 pub static STREAM_UNDERRUNS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 /// Whether the mixer stream is playing.
@@ -547,9 +551,18 @@ fn fill_from_mixer(buf_virt: u64) -> bool {
     any
 }
 
+/// Whether some program has a whole buffer of sound waiting.
+fn whole_buffer() -> bool {
+    crate::mixer::queued_frames() >= WORDS_PER_BUF / 2
+}
+
 /// Feed the ring from the mixer: start it when a stream has data, refill
 /// the buffers the DMA engine has played (between LVI and the current
 /// index), stop after a whole ring of silence.
+///
+/// Silence goes into the ring only when it is about to run out (`LOW`): a
+/// program that is late with its next sound has the whole ring (up to 680 ms)
+/// to catch up before anybody hears a gap.
 pub fn stream_pump() {
     if usb_out() {
         return crate::usb::audio_pump();
@@ -560,6 +573,15 @@ pub fn stream_pump() {
     let Some(mut g) = DEVICE.try_lock() else { return };
     let Some(d) = g.as_mut() else { return };
     use core::sync::atomic::Ordering::Relaxed;
+    if d.streaming && inw(d.nabm + PO_SR) & SR_DCH != 0 {
+        // played past the last valid buffer: over, or start again
+        outb(d.nabm + PO_CR, 0);
+        d.streaming = false;
+        STREAMING.store(false, AOrd::SeqCst);
+        if crate::mixer::has_data() {
+            STREAM_UNDERRUNS.fetch_add(1, Relaxed);
+        }
+    }
     if !d.streaming {
         if !crate::mixer::has_data() {
             return;
@@ -571,8 +593,17 @@ pub fn stream_pump() {
                 break;
             }
         }
-        for i in 0..NUM_BUFFERS {
-            fill_from_mixer(d.bufs[i].1);
+        // A program writes its sound in pieces, and the stream starts with
+        // the first: play what there is, after a moment (21 ms) of silence
+        // if that is little, and let the next pieces follow it directly.
+        let mut n = 0;
+        if crate::mixer::queued_frames() < 4 * WORDS_PER_BUF / 2 {
+            unsafe { core::ptr::write_bytes(d.bufs[0].1 as *mut u8, 0, FRAME_BYTES) };
+            n = 1;
+        }
+        while n < NUM_BUFFERS && (n < LOW || whole_buffer()) {
+            fill_from_mixer(d.bufs[n].1);
+            n += 1;
         }
         let bdl = d.bdl_virt as *mut u32;
         for i in 0..NUM_BUFFERS {
@@ -582,27 +613,21 @@ pub fn stream_pump() {
             }
         }
         outl(d.nabm + PO_BDBAR, d.bdl_phys as u32);
-        d.lvi = NUM_BUFFERS - 1;
+        d.lvi = n - 1;
         outb(d.nabm + PO_LVI, d.lvi as u8);
         outw(d.nabm + PO_SR, inw(d.nabm + PO_SR));
         outb(d.nabm + PO_CR, CR_RPBM | if irq_routed() { CR_IOCE } else { 0 });
         d.streaming = true;
         STREAMING.store(true, AOrd::SeqCst);
         d.idle = 0;
-        STREAM_FILLS.fetch_add(NUM_BUFFERS as u64, Relaxed);
-        return;
-    }
-    if inw(d.nabm + PO_SR) & SR_DCH != 0 {
-        // ran past the last valid buffer (nobody pumped in time): start over
-        outb(d.nabm + PO_CR, 0);
-        d.streaming = false;
-        STREAMING.store(false, AOrd::SeqCst);
+        STREAM_FILLS.fetch_add(n as u64, Relaxed);
         return;
     }
     let civ = inb(d.nabm + PO_CIV) as usize % NUM_BUFFERS;
     loop {
         let next = (d.lvi + 1) % NUM_BUFFERS;
-        if next == civ {
+        let left = (d.lvi + NUM_BUFFERS - civ) % NUM_BUFFERS;
+        if next == civ || (left >= LOW && !whole_buffer()) {
             break;
         }
         if fill_from_mixer(d.bufs[next].1) {

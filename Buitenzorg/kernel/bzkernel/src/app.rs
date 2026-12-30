@@ -15,6 +15,7 @@
 
 use alloc::vec::Vec;
 
+use crate::pieces::Source;
 use crate::{aspace, elf, memory, process, task, vfs};
 
 const USER_STACK_BASE: u64 = 0x7000_0000;
@@ -28,7 +29,13 @@ pub const KILLED_EXIT_CODE: u64 = 0xDEAD_0001;
 /// loading — it is not made the caller's space, so the loading time is not
 /// charged to the new program — and the caller's space is reinstalled after.
 /// Safe because kernel code is never preempted and loading never yields.
-fn load_program(pid: u64, image: &[u8]) -> Result<(aspace::Space, u64, u64), &'static str> {
+/// A large program (`Source::File`) is read a piece at a time, each outside of
+/// the new space, instead of taking its size out of the kernel heap.
+fn load_program(pid: u64, image: &Source) -> Result<(aspace::Space, u64, u64), &'static str> {
+    let image = match image {
+        Source::Bytes(b) => b,
+        Source::File { .. } => return load_from_disk(pid, image),
+    };
     let space = aspace::create(pid)?;
     let prev = task::current_space();
     aspace::install(space);
@@ -50,6 +57,44 @@ fn load_program(pid: u64, image: &[u8]) -> Result<(aspace::Space, u64, u64), &'s
             Err(e)
         }
     }
+}
+
+/// [`load_program`] for a program that stays on the disk.
+fn load_from_disk(pid: u64, file: &Source) -> Result<(aspace::Space, u64, u64), &'static str> {
+    let (entry, runs) = elf::plan(&file.read(0, file.len().min(elf::HEAD as u64) as usize)?, crate::pieces::PIECE)?;
+    let space = aspace::create(pid)?;
+    let within = |f: &mut dyn FnMut(&mut memory::MemCtx) -> Result<(), &'static str>| {
+        let prev = task::current_space();
+        aspace::install(space);
+        let r = memory::with_ctx(f);
+        aspace::install(prev);
+        r
+    };
+    let mut pages = Vec::new();
+    let mut stack_top = 0;
+    let loaded = runs
+        .iter()
+        .try_for_each(|run| {
+            let data = file.read(run.offset, run.len)?;
+            within(&mut |ctx| elf::map_run(run, &data, ctx, &mut pages))
+        })
+        .and_then(|_| {
+            within(&mut |ctx| {
+                stack_top = memory::map_user_region(USER_STACK_BASE, USER_STACK_PAGES, ctx)?.0;
+                Ok(())
+            })
+        });
+    if let Err(e) = loaded {
+        aspace::destroy(space);
+        return Err(e);
+    }
+    // `dbg run`: a breakpoint on the entry (in the new space, as above)
+    let prev = task::current_space();
+    aspace::install(space);
+    crate::debug::at_load(pid, entry);
+    aspace::install(prev);
+    crate::process::set_image_pages(pid, pages.len() as u64 + USER_STACK_PAGES);
+    Ok((space, entry, stack_top))
 }
 
 /// Block the calling task until process `pid` exits; return its exit code
@@ -77,11 +122,16 @@ pub fn spawn_image(name: &str, image: &[u8]) -> Result<u64, &'static str> {
 /// PROC_ARGS. The arguments are recorded *before* its task can be scheduled:
 /// on SMP another CPU may start running the child the moment it is spawned.
 pub fn spawn_image_args(name: &str, image: &[u8], args: &str) -> Result<u64, &'static str> {
-    spawn_image_full(name, image, None, args, crate::perm::for_launch(None))
+    spawn_image_full(name, &image.into(), None, args, crate::perm::for_launch(None))
 }
 
 /// [`spawn_image_args`] with an explicit grant (a package's program).
 pub fn spawn_image_granted(name: &str, image: &[u8], args: &str, grant: crate::perm::Grant) -> Result<u64, &'static str> {
+    spawn_image_full(name, &image.into(), None, args, grant)
+}
+
+/// The same for a program that may still be on the disk.
+pub fn spawn_from(name: &str, image: &Source, args: &str, grant: crate::perm::Grant) -> Result<u64, &'static str> {
     spawn_image_full(name, image, None, args, grant)
 }
 
@@ -93,12 +143,12 @@ pub fn spawn_image_at(
     image: &[u8],
     entry_override: Option<u64>,
 ) -> Result<u64, &'static str> {
-    spawn_image_full(name, image, entry_override, "", crate::perm::for_launch(None))
+    spawn_image_full(name, &image.into(), entry_override, "", crate::perm::for_launch(None))
 }
 
 fn spawn_image_full(
     name: &str,
-    image: &[u8],
+    image: &Source,
     entry_override: Option<u64>,
     args: &str,
     grant: crate::perm::Grant,
@@ -229,11 +279,11 @@ fn app_file(name: &str) -> Option<alloc::string::String> {
     None
 }
 
-/// Read a named app's ELF from `/disk`.
-fn read_app(name: &str) -> Result<Vec<u8>, &'static str> {
+/// A named app's ELF on `/disk`.
+fn read_app(name: &str) -> Result<Source<'static>, &'static str> {
     let file = app_file(name).ok_or("unknown app")?;
     let path = alloc::format!("/disk/{}", file);
-    vfs::read(&path).map_err(|_| "app not found on /disk")
+    Source::open(&path).map_err(|_| "app not found on /disk")
 }
 
 /// Run a named app as a process and wait for it; returns its exit code. Known
@@ -272,6 +322,24 @@ pub fn doom_self_test() {
         crate::println!("[kernel] MILESTONE: DOOM OK (doomgeneric + Freedoom on the C runtime and SDL2 subset: demo1, 40 frames, {} ms)", ms);
     } else {
         crate::println!("[doom] test failed: exit code {:#x} after {} ms", code, ms);
+    }
+}
+
+/// A program too large for the heap is loaded from the disk a piece at a time
+/// ([`load_from_disk`]): HELLO.ELF started that way ends as it does when it is
+/// read whole -> `MILESTONE: LARGE PROGRAMS OK`.
+pub fn large_program_self_test() {
+    const FILE: &str = "/disk/HELLO.ELF";
+    let (Ok(whole), Ok(left)) = (Source::open(FILE), Source::on_disk(FILE)) else {
+        crate::println!("[app] {} not on this image: loading in pieces not tested", FILE);
+        return;
+    };
+    let run = |image: &Source| spawn_from("hello", image, "", crate::perm::for_launch(None)).map(wait);
+    match (run(&whole), run(&left)) {
+        (Ok(a), Ok(b)) if a == b && a < KILLED_EXIT_CODE => {
+            crate::println!("[kernel] MILESTONE: LARGE PROGRAMS OK ({} bytes loaded from the disk in pieces, exit code {} both ways)", left.len(), b);
+        }
+        r => crate::println!("[app] loading in pieces FAILED: {:?}", r),
     }
 }
 
@@ -544,7 +612,7 @@ pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Resu
             let name = called.unwrap_or_else(|| target.to_lowercase());
             // no tabs, no address bar; what the pages keep is the package's
             let data = crate::clr::quote(&crate::perm::data_dir(pkg.as_ref().map(|(n, _)| n.as_str()).unwrap_or("")));
-            return spawn_image_granted(&name, &read_app("peramban")?, &alloc::format!("--app --data {} {}", data, page), grant);
+            return spawn_from(&name, &read_app("peramban")?, &alloc::format!("--app --data {} {}", data, page), grant);
         }
         if let Some(dll) = crate::clr::dll_for(target) {
             return crate::clr::spawn_as(called.as_deref(), &dll, args, grant);
@@ -559,14 +627,14 @@ pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Resu
             // 16 MB: the copy every managed program starts from will do.
             return spawn_image_granted(&name.to_lowercase(), &crate::clr::host_image()?, args, grant);
         }
-        (called.unwrap_or_else(|| name.to_lowercase()), vfs::read(&file).map_err(|_| "file not found")?)
+        (called.unwrap_or_else(|| name.to_lowercase()), Source::open(&file).map_err(|_| "file not found")?)
     } else {
         (alloc::string::String::from(target), read_app(target)?)
     };
     // The args are recorded before the child's task exists: on SMP another
     // CPU can start running it immediately (it used to be set afterwards,
     // which was only safe on one core).
-    spawn_image_granted(&name, &bytes, args, grant)
+    spawn_from(&name, &bytes, args, grant)
 }
 
 /// Map a short app name to its 8.3 ELF filename.

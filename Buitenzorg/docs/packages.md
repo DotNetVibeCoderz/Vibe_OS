@@ -364,6 +364,15 @@ per file: u8 name length, UTF-8 name or DIR/.../NAME path (<= 8 parts, after an
 trailer:  32-byte SHA-256 of all bytes before it
 ```
 
+A package may be up to **64 MiB**. It is downloaded, checked and installed a
+piece of 1 MiB at a time, and a program larger than 4 MiB is started the same
+way, so neither has to fit into the kernel's 72 MiB heap. On `/disk` it needs
+about twice its size: the archive, kept for `bz rollback`, and its files. **Systems from before
+2026-12-30** held the whole package in that heap, twice while downloading: one
+above about 16 MiB could stop them with a kernel panic. Update such a system
+before installing a larger package. `bz deploy` sends files of up to 8 MiB; put
+a larger package in a repository.
+
 `entry` and `icon` name members without the `@processor/`. An older system ignores
 keys it does not know; it refuses packages with `@processor/` folders.
 

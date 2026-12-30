@@ -46,16 +46,26 @@
 //! <TAB>FILE,FILE<TAB>category` for packages from files (then granted and
 //! requested permissions, form factors, inputs, kind, icon and author),
 //! `reg<TAB>name` for registry packages installed with `bz install NAME`.
+//!
+//! **Large packages** (2026-12-30): an archive may be up to [`MAX_TOTAL`], which
+//! is most of the kernel heap, so it is read from the disk a piece at a time
+//! (`pieces.rs`): once to check every hash and the signature, once more to
+//! write the members, whose hashes are then checked again -- the file could
+//! have been changed in between.
 
 use alloc::{collections::BTreeSet, format, string::String, vec, vec::Vec};
+use ed25519_dalek::{Signature, StreamVerifier, VerifyingKey};
 use sha2::{Digest, Sha256};
 use spin::Mutex;
+
+use crate::pieces::{self, Source, Window};
 
 pub const STATE_FILE: &str = "/disk/PKGS.CFG";
 const MAGIC: &[u8; 4] = b"BZPK";
 const MAX_TOTAL: usize = 64 * 1024 * 1024;
 const MAX_FILES: usize = 1024;
-const MAX_ICON: usize = 1024 * 1024;
+const MAX_ICON: u64 = 1024 * 1024;
+const MAX_MANIFEST: usize = 1024 * 1024;
 
 /// The processors a package can bring programs for: the name of its folder
 /// (`@x86_64/`) and the machine number in an ELF header.
@@ -91,8 +101,19 @@ pub struct Installed {
     pub author: String,
 }
 
-/// A checked archive; the files are parts of its bytes.
-pub struct Archive<'a> {
+/// A file in an archive.
+pub struct Member {
+    pub name: String,
+    pub size: u64,
+    /// Where its data begins in the archive, and what they hash to.
+    at: u64,
+    hash: [u8; 32],
+    /// The first bytes, which tell an ELF and its processor.
+    head: Vec<u8>,
+}
+
+/// A checked archive.
+pub struct Archive {
     pub name: String,
     pub version: String,
     pub title: String,
@@ -105,7 +126,7 @@ pub struct Archive<'a> {
     /// The member that is its picture, or empty.
     pub icon: String,
     /// What is installed on this device (`@arch/` prefixes gone).
-    pub files: Vec<(String, &'a [u8])>,
+    pub files: Vec<Member>,
     /// The processors its programs are for (empty = any).
     pub arches: Vec<&'static str>,
     /// Why it cannot run on this one, if so.
@@ -191,30 +212,44 @@ fn save_trust(keys: &[([u8; 32], String)], require: bool) -> Result<(), &'static
 
 /// Parse and verify an archive, signed or not: every hash, and the signature
 /// when there is one.
-pub fn verify(bytes: &[u8]) -> Result<(Archive<'_>, Signer), &'static str> {
-    let n = bytes.len();
-    if n > SIG_LEN + 44 && &bytes[n - SIG_LEN..n - SIG_LEN + 4] == SIG_MAGIC {
-        let body = &bytes[..n - SIG_LEN];
-        let key: [u8; 32] = bytes[n - 96..n - 64].try_into().unwrap();
-        let sig: [u8; 64] = bytes[n - 64..].try_into().unwrap();
-        let ok = ed25519_dalek::VerifyingKey::from_bytes(&key)
-            .is_ok_and(|vk| vk.verify_strict(body, &ed25519_dalek::Signature::from_bytes(&sig)).is_ok());
-        if ok {
-            let a = parse(body)?;
-            let (keys, _) = trust();
-            let signer = match keys.iter().find(|(k, _)| *k == key) {
-                Some((_, name)) => Signer::Trusted(name.clone()),
-                None => Signer::Untrusted(key),
-            };
-            return Ok((a, signer));
-        }
-        // the marker can only be there by chance in an unsigned archive
-        return match parse(bytes) {
-            Ok(a) => Ok((a, Signer::Unsigned)),
-            Err(_) => Err("tanda tangan paket tidak sah (berkas diubah setelah ditandatangani?)"),
-        };
+pub fn verify(from: &Source) -> Result<(Archive, Signer), &'static str> {
+    let n = from.len();
+    if n > (MAX_TOTAL + SIG_LEN) as u64 {
+        return Err("arsip terlalu besar");
     }
-    Ok((parse(bytes)?, Signer::Unsigned))
+    if n > SIG_LEN as u64 + 44 {
+        let mark = from.read(n - SIG_LEN as u64, SIG_LEN)?;
+        if &mark[..4] == SIG_MAGIC {
+            let key: [u8; 32] = mark[4..36].try_into().unwrap();
+            let sig: [u8; 64] = mark[36..].try_into().unwrap();
+            if let Some(mut check) = signature_check(&key, &sig) {
+                let a = scan(from, n - SIG_LEN as u64, Some(&mut check))?;
+                if check.finalize_and_verify().is_ok() {
+                    let (keys, _) = trust();
+                    let signer = match keys.iter().find(|(k, _)| *k == key) {
+                        Some((_, name)) => Signer::Trusted(name.clone()),
+                        None => Signer::Untrusted(key),
+                    };
+                    return Ok((a?, signer));
+                }
+            }
+            // the marker can only be there by chance in an unsigned archive
+            return match scan(from, n, None)? {
+                Ok(a) => Ok((a, Signer::Unsigned)),
+                Err(_) => Err("tanda tangan paket tidak sah (berkas diubah setelah ditandatangani?)"),
+            };
+        }
+    }
+    Ok((scan(from, n, None)??, Signer::Unsigned))
+}
+
+/// Checks a signature while the signed bytes go by, as strictly as dalek's
+/// `verify_strict` does for bytes in memory: neither the key nor the
+/// signature's point R may be of small order.
+fn signature_check(key: &[u8; 32], sig: &[u8; 64]) -> Option<StreamVerifier> {
+    let point = |b: &[u8; 32]| VerifyingKey::from_bytes(b).ok().filter(|p| !p.is_weak());
+    point(sig[..32].try_into().unwrap())?;
+    point(key)?.verify_stream(&Signature::from_bytes(sig)).ok()
 }
 
 /// Sign an archive (the self-test; `bz pack --sign` does the same on the host).
@@ -347,47 +382,89 @@ fn protected(file: &str) -> bool {
     matches!(file.to_uppercase().as_str(), "PKGS.CFG" | "USERS.CFG" | "BZDISK.ID" | "SSHHOST.KEY" | "SSHD.CFG" | "REGION.CFG" | "RANDOM.SEE" | "PROFILE.SH" | "HISTORY.TXT" | "CLRHOST.ELF" | "BZAPP.DLL" | "BZUI.DLL")
 }
 
+/// Reads an archive from front to back; all that it passes goes into the
+/// checksum, and into the check of the signature if there is one.
 struct Reader<'a> {
-    b: &'a [u8],
-    p: usize,
+    window: Window<'a>,
+    at: u64,
+    end: u64,
+    all: Sha256,
+    signed: Option<&'a mut StreamVerifier>,
+    /// The disk could not be read: not the archive's fault.
+    failed: Option<&'static str>,
 }
 
-impl<'a> Reader<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], &'static str> {
-        if self.p + n > self.b.len() {
+impl Reader<'_> {
+    fn pass(&mut self, n: u64, mut f: impl FnMut(&[u8])) -> Result<(), &'static str> {
+        if n > self.end - self.at {
             return Err("arsip terpotong");
         }
-        let s = &self.b[self.p..self.p + n];
-        self.p += n;
-        Ok(s)
+        let (all, signed) = (&mut self.all, &mut self.signed);
+        let r = self.window.each(self.at, n, |b| {
+            all.update(b);
+            if let Some(s) = signed {
+                s.update(b);
+            }
+            f(b);
+            Ok(())
+        });
+        self.at += n;
+        self.failed = self.failed.or(r.err());
+        r
+    }
+    fn take(&mut self, n: usize) -> Result<Vec<u8>, &'static str> {
+        let mut v = Vec::new();
+        self.pass(n as u64, |b| v.extend_from_slice(b))?;
+        Ok(v)
+    }
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], &'static str> {
+        self.take(N)?.try_into().map_err(|_| "arsip terpotong")
     }
     fn u8(&mut self) -> Result<u8, &'static str> {
-        Ok(self.take(1)?[0])
+        Ok(self.array::<1>()?[0])
     }
     fn u16(&mut self) -> Result<u16, &'static str> {
-        let s = self.take(2)?;
-        Ok(u16::from_le_bytes([s[0], s[1]]))
+        Ok(u16::from_le_bytes(self.array()?))
     }
     fn u32(&mut self) -> Result<u32, &'static str> {
-        let s = self.take(4)?;
-        Ok(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+        Ok(u32::from_le_bytes(self.array()?))
     }
 }
 
-/// Parse and verify an archive (every hash), without writing anything.
-pub fn parse(bytes: &[u8]) -> Result<Archive<'_>, &'static str> {
-    if bytes.len() < 12 + 32 || &bytes[..4] != MAGIC {
-        return Err("bukan berkas .bzpkg (magic BZPK tidak ada)");
+/// Parse and verify an archive in memory (every hash).
+pub fn parse(bytes: &[u8]) -> Result<Archive, &'static str> {
+    scan(&bytes.into(), bytes.len() as u64, None)?
+}
+
+/// Parse and verify the archive in the first `end` bytes of `from` without
+/// writing anything. The outer error is the disk's, the inner one the
+/// archive's; `signed` has seen every byte of it either way.
+fn scan(from: &Source, end: u64, signed: Option<&mut StreamVerifier>) -> Result<Result<Archive, &'static str>, &'static str> {
+    if end < 12 + 32 || from.read(0, 4)?[..] != MAGIC[..] {
+        return Ok(Err("bukan berkas .bzpkg (magic BZPK tidak ada)"));
     }
-    if bytes.len() > MAX_TOTAL {
-        return Err("arsip terlalu besar");
+    if end > MAX_TOTAL as u64 {
+        return Ok(Err("arsip terlalu besar"));
     }
-    let body = &bytes[..bytes.len() - 32];
-    let digest: [u8; 32] = Sha256::digest(body).into();
-    if digest != bytes[bytes.len() - 32..] {
-        return Err("checksum arsip salah (berkas rusak atau diubah)");
+    let mut r = Reader { window: Window::new(from), at: 0, end: end - 32, all: Sha256::new(), signed, failed: None };
+    let a = read_archive(&mut r);
+    // whatever is wrong with it, a wrong checksum is the better answer
+    if r.failed.is_none() {
+        let _ = r.pass(r.end - r.at, |_| {});
     }
-    let mut r = Reader { b: body, p: 4 };
+    if let Some(e) = r.failed {
+        return Err(e);
+    }
+    let digest: [u8; 32] = core::mem::take(&mut r.all).finalize().into();
+    r.end = end;
+    if r.array::<32>().map_err(|_| "arsip terpotong")? != digest {
+        return Ok(Err("checksum arsip salah (berkas rusak atau diubah)"));
+    }
+    Ok(a)
+}
+
+fn read_archive(r: &mut Reader) -> Result<Archive, &'static str> {
+    r.take(4)?; // the magic
     if r.u16()? != 1 {
         return Err("versi format tidak didukung");
     }
@@ -396,7 +473,11 @@ pub fn parse(bytes: &[u8]) -> Result<Archive<'_>, &'static str> {
         return Err("jumlah berkas tidak sah");
     }
     let mlen = r.u32()? as usize;
-    let manifest = core::str::from_utf8(r.take(mlen)?).map_err(|_| "manifest bukan UTF-8")?;
+    if mlen > MAX_MANIFEST {
+        return Err("manifest terlalu besar");
+    }
+    let manifest = r.take(mlen)?;
+    let manifest = core::str::from_utf8(&manifest).map_err(|_| "manifest bukan UTF-8")?;
     let mut a = Archive {
         name: String::new(),
         version: String::new(),
@@ -449,10 +530,11 @@ pub fn parse(bytes: &[u8]) -> Result<Archive<'_>, &'static str> {
     }
     let mut seen = BTreeSet::new();
     // names of members for other processors: where the entry may be instead
-    let mut elsewhere: Vec<&str> = Vec::new();
+    let mut elsewhere: Vec<String> = Vec::new();
     for _ in 0..count {
         let n = r.u8()? as usize;
-        let member = core::str::from_utf8(r.take(n)?).map_err(|_| "nama berkas bukan UTF-8")?;
+        let member = r.take(n)?;
+        let member = core::str::from_utf8(&member).map_err(|_| "nama berkas bukan UTF-8")?;
         let (arch, name) = match member.strip_prefix('@').and_then(|m| m.split_once('/')) {
             Some((arch, name)) => match ARCHES.iter().find(|(n, _)| n.eq_ignore_ascii_case(arch)) {
                 Some((n, _)) => (Some(*n), name),
@@ -463,11 +545,15 @@ pub fn parse(bytes: &[u8]) -> Result<Archive<'_>, &'static str> {
         if !valid_file_path(name) {
             return Err("nama berkas tidak sah (nama FAT tanpa koma; folder: maks 8 tingkat dipisah /)");
         }
-        let size = r.u32()? as usize;
-        let hash: [u8; 32] = r.take(32)?.try_into().unwrap();
-        let data = r.take(size)?;
-        let got: [u8; 32] = Sha256::digest(data).into();
-        if got != hash {
+        let size = r.u32()? as u64;
+        let hash: [u8; 32] = r.array()?;
+        let at = r.at;
+        let (mut h, mut head) = (Sha256::new(), Vec::new());
+        r.pass(size, |b| {
+            h.update(b);
+            head.extend(b.iter().take(ELF_HEAD - head.len()));
+        })?;
+        if hash[..] != h.finalize()[..] {
             return Err("SHA-256 sebuah berkas tidak cocok");
         }
         if let Some(arch) = arch {
@@ -475,40 +561,43 @@ pub fn parse(bytes: &[u8]) -> Result<Archive<'_>, &'static str> {
                 a.arches.push(arch);
             }
             if arch != ARCH {
-                elsewhere.push(name);
+                elsewhere.push(String::from(name));
                 continue;
             }
         }
         if !seen.insert(name.to_lowercase()) {
             return Err("berkas ganda di dalam arsip");
         }
-        a.files.push((String::from(name), data));
+        a.files.push(Member { name: String::from(name), size, at, hash, head });
     }
-    if r.p != body.len() {
+    if r.at != r.end {
         return Err("data berlebih setelah berkas terakhir");
     }
     if !a.entry.is_empty() {
-        match a.files.iter().find(|(f, _)| same_file(f, &a.entry)) {
-            Some((f, data)) => {
+        match a.files.iter().find(|m| same_file(&m.name, &a.entry)) {
+            Some(m) => {
                 // an ELF outside the @arch folders says itself what it is for
-                if let Some(arch) = elf_arch(data).filter(|_| a.arches.is_empty()) {
+                if let Some(arch) = elf_arch(&m.head).filter(|_| a.arches.is_empty()) {
                     a.arches.push(arch);
                     if arch != ARCH {
                         a.unfit = Some(other_processor(&a.arches));
                     }
                 }
-                a.entry = f.clone();
+                a.entry = m.name.clone();
             }
             None if elsewhere.iter().any(|f| same_file(f, &a.entry)) => a.unfit = Some(other_processor(&a.arches)),
             None => return Err("entry tidak ada di dalam arsip"),
         }
     }
-    match a.files.iter().find(|(f, d)| same_file(f, &a.icon) && d.len() <= MAX_ICON) {
-        Some((f, _)) => a.icon = f.clone(),
+    match a.files.iter().find(|m| same_file(&m.name, &a.icon) && m.size <= MAX_ICON) {
+        Some(m) => a.icon = m.name.clone(),
         None => a.icon.clear(),
     }
     Ok(a)
 }
+
+/// Bytes of a program [`elf_arch`] wants to see.
+const ELF_HEAD: usize = 20;
 
 /// The processor an ELF program is for.
 fn elf_arch(data: &[u8]) -> Option<&'static str> {
@@ -746,10 +835,21 @@ pub fn entry_for(name: &str) -> Option<String> {
 
 /// Install a package file. Returns (name, version, upgraded-from).
 pub fn install_file(path: &str) -> Result<(String, String, Option<String>), String> {
-    let bytes = crate::vfs::read(path).map_err(|e| format!("{}: {}", path, e))?;
-    let r = install_bytes(&bytes);
+    install_and_keep(path, false)
+}
+
+/// The same for an archive only downloaded to be installed: it is not copied
+/// to where `bz rollback` finds it but moved there.
+pub fn install_download(path: &str) -> Result<(String, String, Option<String>), String> {
+    install_and_keep(path, true)
+}
+
+fn install_and_keep(path: &str, take: bool) -> Result<(String, String, Option<String>), String> {
+    let from = Source::open(path).map_err(|e| format!("{}: {}", path, e))?;
+    let r = install_from(&from);
+    drop(from);
     if let Ok((name, _, _)) = &r {
-        keep_history(name, &bytes);
+        keep_history(name, path, take);
         files_changed(&find(name).map(|p| p.files).unwrap_or_default());
         refresh_shown();
     }
@@ -766,31 +866,42 @@ fn history_stem(name: &str) -> String {
 
 /// Keep the archive just installed (`NAME.BZP`); the one before it becomes
 /// `NAME.OLD` -- what `bz rollback` installs (best effort: /disk may be full).
-fn keep_history(name: &str, bytes: &[u8]) {
+/// `take`: `archive` may be moved there.
+fn keep_history(name: &str, archive: &str, take: bool) {
     if crate::vfs::stat(HISTORY_DIR).is_err() {
         let _ = crate::vfs::mkdir(HISTORY_DIR);
     }
     let stem = history_stem(name);
     let cur = format!("{}/{}.BZP", HISTORY_DIR, stem);
-    let old = format!("{}/{}.OLD", HISTORY_DIR, stem);
-    if let Ok(prev) = crate::vfs::read(&cur) {
-        if prev != bytes {
-            let _ = crate::vfs::write(&old, &prev);
-        }
+    if pieces::same(&cur, archive) {
+        return;
     }
-    let _ = crate::vfs::write(&cur, bytes);
+    if crate::vfs::stat(&cur).is_ok() {
+        let old = format!("{}/{}.OLD", HISTORY_DIR, stem);
+        let _ = crate::vfs::remove(&old);
+        let _ = crate::vfs::rename(&cur, &old);
+    }
+    if !take || crate::vfs::rename(archive, &cur).is_err() {
+        let _ = pieces::copy(archive, &cur);
+    }
 }
 
 /// `bz rollback NAME`: install the version before the current one again
 /// (a second rollback goes forward again).
 pub fn rollback(name: &str) -> Result<(String, String), String> {
-    let cur = find(name).ok_or_else(|| format!("'{}' tidak terpasang dari berkas/repo", name))?;
-    let old = format!("{}/{}.OLD", HISTORY_DIR, history_stem(name));
-    let bytes = crate::vfs::read(&old).map_err(|_| format!("tidak ada versi sebelumnya dari '{}' ({})", name, old))?;
-    let (n, v, _) = install_bytes(&bytes)?;
-    keep_history(&n, &bytes);
+    let was = find(name).ok_or_else(|| format!("'{}' tidak terpasang dari berkas/repo", name))?;
+    let stem = history_stem(name);
+    let [cur, old, aside] = ["BZP", "OLD", "TMP"].map(|e| format!("{}/{}.{}", HISTORY_DIR, stem, e));
+    let from = Source::open(&old).map_err(|_| format!("tidak ada versi sebelumnya dari '{}' ({})", name, old))?;
+    let (_, v, _) = install_from(&from)?;
+    drop(from);
+    // the two change places
+    let _ = crate::vfs::remove(&aside);
+    let _ = crate::vfs::rename(&cur, &aside);
+    let _ = crate::vfs::rename(&old, &cur);
+    let _ = crate::vfs::rename(&aside, &old);
     refresh_shown();
-    Ok((cur.version, v))
+    Ok((was.version, v))
 }
 
 /// Why `a` cannot be installed here, if so: asked before anything is written,
@@ -811,7 +922,7 @@ fn refusal(a: &Archive, signer: &Signer, state: &[Installed]) -> Option<String> 
     }
     let mine: BTreeSet<String> = before.map(|p| p.files.iter().map(|f| f.to_lowercase()).collect()).unwrap_or_default();
     // owned by another package, protected, or a system file already there
-    for (f, _) in &a.files {
+    for f in a.files.iter().map(|m| &m.name) {
         if protected(f) {
             return Some(format!("{} adalah berkas sistem", f));
         }
@@ -822,15 +933,33 @@ fn refusal(a: &Archive, signer: &Signer, state: &[Installed]) -> Option<String> 
             return Some(format!("{} sudah ada di /disk (bukan dari paket ini)", f));
         }
     }
-    let need: u64 = a.files.iter().map(|(_, d)| d.len() as u64).sum();
+    let need: u64 = a.files.iter().map(|m| m.size).sum();
     match crate::vfs::free_space("/disk") {
         Ok((free, _)) if free < need => Some(format!("/disk tidak cukup: perlu {} KB, sisa {} KB", need / 1024 + 1, free / 1024)),
         _ => None,
     }
 }
 
-fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), String> {
-    let (a, signer) = verify(bytes).map_err(String::from)?;
+/// Write a member to `path`. It is read from the disk again, where it may have
+/// changed since the archive was checked: what does not have the hash that was
+/// checked does not stay.
+fn write_member(window: &mut Window, m: &Member, path: &str) -> Result<(), String> {
+    let mut out = pieces::Writer::new(path);
+    let mut h = Sha256::new();
+    window.each(m.at, m.size, |b| {
+        h.update(b);
+        out.write(b)
+    })?;
+    out.finish()?;
+    if h.finalize()[..] != m.hash[..] {
+        let _ = crate::vfs::remove(path);
+        return Err(String::from("arsip berubah saat dipasang"));
+    }
+    Ok(())
+}
+
+fn install_from(from: &Source) -> Result<(String, String, Option<String>), String> {
+    let (a, signer) = verify(from).map_err(String::from)?;
     with_state(|state| {
         if let Some(why) = refusal(&a, &signer, state) {
             return Err(why);
@@ -838,13 +967,15 @@ fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), Strin
         *LAST_SIGNER.lock() = signer.describe();
         let previous = state.iter().position(|p| p.name == a.name);
         let old_files: Vec<String> = previous.map(|i| state[i].files.clone()).unwrap_or_default();
-        for (i, (f, data)) in a.files.iter().enumerate() {
+        let mut window = Window::new(from);
+        for (i, m) in a.files.iter().enumerate() {
+            let f = &m.name;
             let written = make_parents(f)
-                .and_then(|_| crate::vfs::write(&format!("/disk/{}", f), data).map_err(|e| format!("menulis {}: {}", f, e)));
+                .and_then(|_| write_member(&mut window, m, &format!("/disk/{}", f)).map_err(|e| format!("menulis {}: {}", f, e)));
             if let Err(e) = written {
                 // a first install that stops half-way leaves nothing behind
                 if previous.is_none() {
-                    let names: Vec<String> = a.files[..=i].iter().map(|(n, _)| n.clone()).collect();
+                    let names: Vec<String> = a.files[..=i].iter().map(|m| m.name.clone()).collect();
                     for n in &names {
                         let _ = crate::vfs::remove(&format!("/disk/{}", n));
                     }
@@ -856,7 +987,7 @@ fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), Strin
         // files of the old version that the new one no longer has
         let mut gone = Vec::new();
         for f in &old_files {
-            if !a.files.iter().any(|(n, _)| same_file(n, f)) {
+            if !a.files.iter().any(|m| same_file(&m.name, f)) {
                 let _ = crate::vfs::remove(&format!("/disk/{}", f));
                 gone.push(f.clone());
             }
@@ -867,7 +998,7 @@ fn install_bytes(bytes: &[u8]) -> Result<(String, String, Option<String>), Strin
             version: a.version.clone(),
             title: a.title.clone(),
             entry: a.entry.clone(),
-            files: a.files.iter().map(|(n, _)| n.clone()).collect(),
+            files: a.files.iter().map(|m| m.name.clone()).collect(),
             category: a.category.clone(),
             // installing grants what the manifest asks for (shown by bz install /
             // bz info; `bz perm` takes it back)
@@ -962,8 +1093,8 @@ fn remove_files(name: &str) -> Result<usize, String> {
 
 /// Describe a package file without installing it (`bz info FILE`).
 pub fn info_file(path: &str) -> Result<Vec<String>, String> {
-    let bytes = crate::vfs::read(path).map_err(|e| format!("{}: {}", path, e))?;
-    let (a, signer) = verify(&bytes).map_err(String::from)?;
+    let from = Source::open(path).map_err(|e| format!("{}: {}", path, e))?;
+    let (a, signer) = verify(&from).map_err(String::from)?;
     let mut out = alloc::vec![
         format!("{} {} - {}", a.name, a.version, a.title),
         format!("  jenis {}, kategori {}, entry {}", a.kind, a.category, if a.entry.is_empty() { "-" } else { &a.entry }),
@@ -983,8 +1114,8 @@ pub fn info_file(path: &str) -> Result<Vec<String>, String> {
     out.push(format!("  prosesor: {}", if a.arches.is_empty() { String::from("semua") } else { a.arches.join(", ") }));
     out.push(format!("  izin yang diminta: {}", crate::perm::names(a.permissions)));
     const SHOW: usize = 40;
-    for (f, d) in a.files.iter().take(SHOW) {
-        out.push(format!("  {:<12} {:>8} B", f, d.len()));
+    for m in a.files.iter().take(SHOW) {
+        out.push(format!("  {:<12} {:>8} B", m.name, m.size));
     }
     if a.files.len() > SHOW {
         out.push(format!("  ... dan {} berkas lagi", a.files.len() - SHOW));
@@ -1002,8 +1133,8 @@ pub fn info_file(path: &str) -> Result<Vec<String>, String> {
 /// archive spells it; `has` = the version installed now; `why` = it cannot be
 /// installed, because.
 pub fn info_raw(path: &str) -> Result<Vec<String>, String> {
-    let bytes = crate::vfs::read(path).map_err(|e| format!("{}: {}", path, e))?;
-    let (a, signer) = verify(&bytes).map_err(String::from)?;
+    let from = Source::open(path).map_err(|e| format!("{}: {}", path, e))?;
+    let (a, signer) = verify(&from).map_err(String::from)?;
     let mut out = Vec::new();
     let mut say = |key: &str, value: &str| {
         if !value.is_empty() {
@@ -1014,7 +1145,7 @@ pub fn info_raw(path: &str) -> Result<Vec<String>, String> {
     say("version", &a.version);
     say("title", &a.title);
     say("kind", &a.kind);
-    say("what", kind_of(&a.files.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>()));
+    say("what", kind_of(&a.files.iter().map(|m| m.name.clone()).collect::<Vec<_>>()));
     say("category", &a.category);
     say("author", &a.author);
     say("license", &a.license);
@@ -1026,7 +1157,7 @@ pub fn info_raw(path: &str) -> Result<Vec<String>, String> {
     say("icon", &a.icon);
     say("entry", &a.entry);
     say("files", &format!("{}", a.files.len()));
-    say("size", &format!("{}", a.files.iter().map(|(_, d)| d.len()).sum::<usize>()));
+    say("size", &format!("{}", a.files.iter().map(|m| m.size).sum::<u64>()));
     if !crate::pkg::fits(a.forms, a.inputs) {
         say("fits", &format!("{}; {}", crate::pkg::label(a.forms, &crate::pkg::form::NAMES), crate::pkg::label(a.inputs, &crate::pkg::form::INPUTS)));
     }
@@ -1070,7 +1201,6 @@ pub fn build(manifest: &str, files: &[(&str, &[u8])]) -> Vec<u8> {
 /// Boot self-test on `dir` (a writable mount): build an archive, install it,
 /// upgrade it, refuse a corrupted copy and a file clash, remove it.
 pub fn self_test(dir: &str) -> Result<String, String> {
-    let _ = dir;
     let v1 = build("name=bztest\nversion=1.0\ntitle=Uji Paket\nentry=BZTEST.SH\n", &[("BZTEST.SH", b"echo paket v1\n"), ("BZTEST.TXT", b"data")]);
     let v2 = build("name=bztest\nversion=2.0\ntitle=Uji Paket\nentry=BZTEST.SH\n", &[("BZTEST.SH", b"echo paket v2\n")]);
     let file = "/disk/BZTEST.BZP";
@@ -1183,6 +1313,8 @@ formFactors=kulkas
         return Err(format!("sub-folders: install {} upgrade {} remove {} bad paths {}", dir_ok, upgrade_pruned, removed, bad_path));
     }
     native_self_test(file)?;
+    pieces::self_test(dir).map_err(|e| format!("pieces: {}", e))?;
+    large_self_test(file)?;
     // signatures: a signed archive installs as untrusted, a changed byte or a
     // changed signature is refused, `require=on` refuses an untrusted signer
     // until its key is trusted (the user's TRUST.CFG is restored afterwards)
@@ -1190,13 +1322,13 @@ formFactors=kulkas
     let key = ed25519_dalek::SigningKey::from_bytes(&[7u8; 32]);
     let signed = sign(&v1, &key);
     let _ = crate::vfs::remove(TRUST_FILE);
-    let untrusted_ok = matches!(verify(&signed), Ok((_, Signer::Untrusted(_))));
+    let untrusted_ok = matches!(verify(&signed[..].into()), Ok((_, Signer::Untrusted(_))));
     let mut tampered = signed.clone();
     tampered[20] ^= 1;
     let mut bad_sig = signed.clone();
     let last = bad_sig.len() - 1;
     bad_sig[last] ^= 1;
-    let refused = verify(&tampered).is_err() && verify(&bad_sig).is_err();
+    let refused = verify(&tampered[..].into()).is_err() && verify(&bad_sig[..].into()).is_err();
     let _ = trust_command(&["require", "on"]);
     crate::vfs::write(file, &signed).map_err(|e| format!("write: {}", e))?;
     let blocked = install_file(file).is_err();
@@ -1220,6 +1352,35 @@ formFactors=kulkas
         ));
     }
     Ok(String::from("build, verify, install, upgrade 1.0 -> 2.0, corrupted archive refused, file clash refused, remove, Ed25519 signature verified / tampering refused / require=on enforced"))
+}
+
+/// An archive left on the disk: installed from there with a member larger than
+/// what is in memory at a time, signed; refused when a byte far behind is
+/// another, and when it is changed between its check and the writing.
+fn large_self_test(file: &str) -> Result<(), String> {
+    let big: Vec<u8> = (0..pieces::PIECE + pieces::PIECE / 2).map(|i| (i ^ (i >> 7)) as u8).collect();
+    let archive = build("name=bzbesar\nversion=1\n", &[("BZBESAR/A.TXT", b"a"), ("BZBESAR/BESAR.BIN", &big), ("BZBESAR/Z.TXT", b"z")]);
+    let signed = sign(&archive, &ed25519_dalek::SigningKey::from_bytes(&[9u8; 32]));
+    let far = signed.len() - SIG_LEN - 200; // in the large member
+    let steps = || {
+        crate::vfs::write(file, &signed)?;
+        let from = Source::on_disk(file)?;
+        let (a, signer) = verify(&from)?;
+        let signed_ok = matches!(signer, Signer::Untrusted(_));
+        install_from(&from)?;
+        let whole = crate::vfs::read("/disk/BZBESAR/BESAR.BIN")? == big && crate::vfs::read("/disk/BZBESAR/Z.TXT")? == b"z";
+        remove_files("bzbesar")?;
+        crate::vfs::write_at(file, far as u64, &[!signed[far]])?;
+        let refused = verify(&from).is_err() && install_from(&from).is_err();
+        // `a` was checked before the change: writing it finds out
+        let target = "/disk/BZBESAR.TMP";
+        let caught = write_member(&mut Window::new(&from), &a.files[1], target).is_err() && crate::vfs::stat(target).is_err();
+        match signed_ok && whole && refused && caught {
+            true => Ok(()),
+            false => Err(format!("large: signed {} whole {} refused {} change caught {}", signed_ok, whole, refused, caught)),
+        }
+    };
+    steps()
 }
 
 /// Programs for a processor each, the icon, the menus: one archive with a
