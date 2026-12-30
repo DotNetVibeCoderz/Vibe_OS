@@ -1,0 +1,7 @@
+# Stands in for the stacker crate, whose stack switching needs an assembler: on Buitenzorg OS a deep call stays on
+# the stack that it has.
+[package]
+name = "stacker"
+version = "0.1.99"
+edition = "2021"
+license = "MIT OR Apache-2.0"

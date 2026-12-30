@@ -35,4 +35,5 @@ python src/Multimedia/FilmCraft/scripts/build-buitenzorg.py
 ## Lisensi & Atribusi
 - Mesin upstream: `storytold/filmcraft` dan `storytold/craft-libs` (`MIT OR Apache-2.0`).
 - Adegan dan suara film contoh dibuat oleh generator bawaan `filmcraft-media`; tidak ada rekaman dari pihak lain.
+- Suara dibaca oleh crate `symphonia` 0.5.5 dan 0.6.1 (MPL-2.0), tanpa perubahan. Kode sumbernya: https://crates.io/crates/symphonia dan https://github.com/pdeljanov/Symphonia.
 - Font: `Inter` dan `JetBrains Mono` (`SIL OFL 1.1`).

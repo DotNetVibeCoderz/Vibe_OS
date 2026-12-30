@@ -1,0 +1,22 @@
+{
+  "id": "org.buitenzorg.anicraft",
+  "name": "AniCraft",
+  "version": "0.4.0",
+  "summary": "2D animation studio with a timeline, keyframes, classic, shape and motion tweens, symbols, onion skin, sound and GIF/Lottie/HTML export for Buitenzorg OS powered by storytold/anicraft",
+  "description": "AniCraft adalah studio animasi 2D dengan linimasa (port storytold/anicraft v0.4.0) untuk Buitenzorg OS: alat gambar vektor, linimasa berlayer, kunci dan tiga jenis gerak antar-kunci, 28 laju gerak, simbol, masker, kamera, bayangan frame, suara, serta ekspor GIF, WebP, Lottie, HTML, SVG, PNG, dan lembar sprite. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. AniCraft is a timeline-based 2D animation studio (port of storytold/anicraft v0.4.0) for Buitenzorg OS: vector drawing tools, a layered timeline, keyframes and three kinds of tweens, 28 easings, symbols, masks, a camera, onion skin, sound, and export to GIF, WebP, Lottie, HTML, SVG, PNG and sprite sheets. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream AniCraft) · Buitenzorg Apps Port",
+  "license": "MIT OR Apache-2.0",
+  "category": "MULTIMEDIA",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/anicraft",
+  "permissions": [
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "ANICRAFT.ELF",
+  "kind": "app"
+}

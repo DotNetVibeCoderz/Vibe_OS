@@ -1,0 +1,10 @@
+# Stands in for effectcraft-sam2 (storytold/effectcraft 79446981): object selection with the SAM 2 network needs
+# downloaded weights, candle and a GPU stack. The engine keeps its classical selection.
+[package]
+name = "effectcraft-sam2"
+version = "0.27.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+effectcraft-segment = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }

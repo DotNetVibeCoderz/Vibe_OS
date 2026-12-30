@@ -1,0 +1,59 @@
+[package]
+name = "materialcraft-buitenzorg"
+version = "0.5.1"
+edition = "2024"
+description = "MaterialCraft for Buitenzorg OS — Node-Based Procedural Material Designer powered by storytold/materialcraft"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+craft-bz-app = { path = "../../Common/craft-bz-app" }
+materialcraft-core = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-geom = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-nodes = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-eval = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-render = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-formats = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-engine = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+craft-texture = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[patch."https://github.com/storytold/materialcraft"]
+materialcraft-render = { path = "patches/materialcraft-render" }
+materialcraft-formats = { path = "patches/materialcraft-formats" }
+
+[patch.crates-io]
+stacker = { path = "patches/stacker" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+vello_common = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+kurbo = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_extras = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_kittest = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "60d49bec0ab21a0f085dd0f89587771d42fdeda4" }
+egui-phosphor = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }

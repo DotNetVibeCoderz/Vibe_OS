@@ -1,0 +1,19 @@
+# materialcraft-render 0.5.1 (storytold/materialcraft 02bde1cc, MIT OR Apache-2.0) without its GPU half:
+# compute, gpu_viewport, gpu_wait, image_display and windows_gpu are left out, and the cfg attributes take the
+# path of upstream's web build. Buitenzorg OS renders on the CPU. Made by hand from the upstream crate.
+[package]
+name = "materialcraft-render"
+version = "0.5.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[features]
+test-support = []
+
+[dependencies]
+materialcraft-core = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-geom = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-nodes = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+craft-texture = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598", features = ["parallel"] }
+bytemuck = { version = "1", features = ["extern_crate_alloc"] }
+rayon = "1"

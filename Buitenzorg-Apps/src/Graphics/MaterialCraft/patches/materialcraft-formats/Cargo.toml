@@ -1,0 +1,37 @@
+# materialcraft-formats 0.5.1 (storytold/materialcraft 02bde1cc, MIT OR Apache-2.0), unchanged except for this file:
+# it reads the material library in ../../assets/sbs, where two CC0 textures by Nick Rose are 1024 instead of 2048
+# pixels wide. That keeps the package of the app below 16 MiB.
+[package]
+name = "materialcraft-formats"
+version = "0.5.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+bytemuck = { version = "1" }
+dds = { version = "0.2", default-features = false }
+craft-xml = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+craft-sbs = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+craft-zip = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+craft-mcmat = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+materialcraft-core = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+craft-texture = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598", features = ["parallel", "dds"] }
+materialcraft-geom = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+materialcraft-nodes = { git = "https://github.com/storytold/materialcraft", rev = "02bde1ccd064f3dd856048b128cc9a522f0b89f0" }
+craft-mesh = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598", default-features = false, features = ["obj", "gltf"] }
+craft-image-codecs = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+craft-psd = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+serde = { version = "1", features = ["derive"] }
+thiserror = { version = "2" }
+roxmltree = { version = "0.21" }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+craft-svg = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598", features = ["tree-render"] }
+
+[build-dependencies]
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+craft-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+sha2 = { version = "0.10" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+craft-atomic = { git = "https://github.com/storytold/craft-libs", rev = "3042ad57885215dfc11953de97a355b6fe771598" }
+tempfile = { version = "3" }

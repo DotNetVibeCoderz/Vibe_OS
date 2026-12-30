@@ -1,0 +1,11 @@
+[package]
+name = "craft-bz-app"
+version = "0.1.0"
+edition = "2024"
+description = "The frame of a Craft Suite app on Buitenzorg OS: window, Ribbon, panels, sliders, undo, command line and self-test"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+craft-bz-ui = { path = "../craft-bz-ui" }
+craft-bz-fonts = { path = "../craft-bz-fonts" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

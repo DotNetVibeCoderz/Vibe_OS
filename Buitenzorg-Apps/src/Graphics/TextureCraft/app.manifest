@@ -1,0 +1,22 @@
+{
+  "id": "org.buitenzorg.texturecraft",
+  "name": "TextureCraft",
+  "version": "0.7.4",
+  "summary": "3D texture painting studio with PBR layers, 93 materials, smart masks from measured mesh maps, a UV view and PNG map export for Buitenzorg OS powered by storytold/texturecraft",
+  "description": "TextureCraft adalah studio lukis tekstur 3D (port storytold/texturecraft v0.7.4) untuk Buitenzorg OS: Kuas yang melukis warna, kekasaran, logam, dan relief sekaligus di atas model 3D atau tekstur datar (UV), 93 material siap pakai (21 di antaranya material pintar), 15 masker pintar, 8 pembangkit masker, teks tempel, cermin, serta ekspor peta PNG, GLB, dan proyek `.tcraft`. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. TextureCraft is a 3D texture painting studio (port of storytold/texturecraft v0.7.4) for Buitenzorg OS: A brush that paints color, roughness, metal and relief at once on a 3D model or on the flat texture (UV), 93 ready materials (21 of them smart), 15 smart masks, 8 mask generators, text stickers, mirroring, and export to PNG maps, GLB and `.tcraft` projects. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream TextureCraft) · Buitenzorg Apps Port",
+  "license": "MIT OR Apache-2.0",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/texturecraft",
+  "permissions": [
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "TEXTURECRAFT.ELF",
+  "kind": "app"
+}

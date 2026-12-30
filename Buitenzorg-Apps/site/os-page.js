@@ -241,7 +241,7 @@ const MILESTONES = [
   { ver: 'v1.0 (2026-11)', code: 'Buitenzorg', id: 'Freeze ABI v1, hardening keamanan, GDB + profiler TSC, NVMe/AHCI/USB + e1000, boot fisik di Dell Latitude 7290 & Pi 4.', en: 'ABI freeze, security hardening, GDB + TSC profiler, native AHCI/NVMe/USB + e1000, real boots on Dell Latitude 7290 & Pi 4.' },
   { ver: 'v1.x (Des 2026)', code: 'Panen Raya', id: 'ARM64 + RISC-V, RustCLR JIT 22×, Roslyn `csc` + NuGet, Blood v0.0.24 & BloodHeroUI, kontainer `wadah`, ISO Installer & APFS/NTFS.', en: 'ARM64 + RISC-V, 22× RustCLR JIT, Roslyn `csc` + NuGet, Blood v0.0.24 & BloodHeroUI, `wadah` containers, Installer ISO & APFS/NTFS.' },
   { ver: 'v2.x (Aktif)', code: 'Sulur — Every Screen', id: '12 shell adaptif (Phone, Tablet, TV, Watch, Kiosk), multi-touch, keyboard layar, fokus XY & profil MCU Cortex-M Mikro.', en: '12 adaptive shells (Phone, Tablet, TV, Watch, Kiosk), multi-touch, on-screen keyboard, XY focus & Cortex-M Mikro profile.' },
-  { ver: 'Ekosistem', code: '130+ Apps · 140 Pasar', id: 'PerambanServo Rust, MlStudio v2 & RlStudio, 38 Profesi, 22 Widget, 20 AI Hibrida, 6 Aksesibilitas & 14 Game 2D/3D.', en: 'Rust PerambanServo, MlStudio v2 & RlStudio, 38 Professions, 22 Widgets, 20 Hybrid AI, 6 Accessibility & 14 2D/3D Games.' }
+  { ver: 'Ekosistem', code: '147 Apps · 157 Pasar', id: 'PerambanServo Rust, MlStudio v2 & RlStudio, 38 Profesi, 22 Widget, 20 AI Hibrida, 6 Aksesibilitas & 14 Game 2D/3D.', en: 'Rust PerambanServo, MlStudio v2 & RlStudio, 38 Professions, 22 Widgets, 20 Hybrid AI, 6 Accessibility & 14 2D/3D Games.' }
 ];
 
 const STAGE_ITEMS = [

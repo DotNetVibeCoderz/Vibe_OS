@@ -70,7 +70,7 @@ public static class RepoScanner
                     foreach (var appDir in Directory.GetDirectories(subDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
                     {
                         string folderName = Path.GetFileName(appDir);
-                        if (folderName.StartsWith('.')) continue;
+                        if (!IsApp(appDir)) continue;
 
                         string matchingPkgDir = Path.Combine(pkgRoot, category, subCategory, folderName);
                         results.Add(ScanApp(category, subCategory, folderName, appDir, Directory.Exists(matchingPkgDir) ? matchingPkgDir : ""));
@@ -82,13 +82,19 @@ public static class RepoScanner
             foreach (var appDir in Directory.GetDirectories(catDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
             {
                 string folderName = Path.GetFileName(appDir);
-                if (folderName.StartsWith('.')) continue;
+                if (!IsApp(appDir)) continue;
 
                 string matchingPkgDir = Path.Combine(pkgRoot, category, folderName);
                 results.Add(ScanApp(category, "", folderName, appDir, Directory.Exists(matchingPkgDir) ? matchingPkgDir : ""));
             }
         }
         return results;
+    }
+
+    // Folders of shared code (src/Common, src/Shared, Widget/Shared) have no manifest.
+    static bool IsApp(string dir)
+    {
+        return !Path.GetFileName(dir).StartsWith('.') && File.Exists(Path.Combine(dir, "app.manifest"));
     }
 
     static AppEntry ScanApp(string category, string subCategory, string folderName, string appDir, string pkgDir)
@@ -137,7 +143,8 @@ public static class RepoScanner
         // Detect origin (Ported vs Built from scratch)
         string combined = (readmeContent + "\n" + author + "\n" + description).ToLowerInvariant();
         bool isPorted = combined.Contains("ported from") || combined.Contains("port dari") || combined.Contains("hasil clone")
-                        || combined.Contains("port resmi") || combined.Contains(".apk");
+                        || combined.Contains("port resmi") || combined.Contains(".apk")
+                        || combined.Contains("(upstream ") || combined.Contains("**port**") || combined.Contains("flagship port");
         string origin = isPorted ? "Ported" : "Original";
         string originDetail = isPorted ? "Ported & re-engineered for Buitenzorg OS" : "Built from scratch for Buitenzorg OS";
 

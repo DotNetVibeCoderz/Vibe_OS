@@ -580,7 +580,7 @@ pub fn render_ribbon_chrome<A: Clone, P: TextPainter>(
         let bw = if device == DeviceClass::Tv {
             ((act.width as f32) * 1.18) as i32
         } else if device == DeviceClass::Phone {
-            act.width.min(54)
+            act.width.min(if act.label.chars().count() > 5 { 60 } else { 54 })
         } else {
             act.width
         };

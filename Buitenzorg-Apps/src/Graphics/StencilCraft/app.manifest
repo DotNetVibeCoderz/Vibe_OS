@@ -1,0 +1,22 @@
+{
+  "id": "org.buitenzorg.stencilcraft",
+  "name": "StencilCraft",
+  "version": "0.1.1",
+  "summary": "Stencil and cutting studio in millimetres with ten kinds of passes, 24 generators such as puzzles, lattices and rhinestones, kerf, sheet tiling and laser G-code for Buitenzorg OS powered by storytold/stencilcraft",
+  "description": "StencilCraft adalah studio stensil dan pola potong (port storytold/stencilcraft v0.1.1) untuk Buitenzorg OS: Papan kerja berskala milimeter, bentuk dan teks siap potong, sepuluh jenis proses (potong, ukir, lipat, perforasi, dan lain-lain), 24 pembangkit pola seperti puzzle, kisi, dan manik, pelacakan gambar menjadi garis, koreksi lebar potong (kerf), pembagian ke lembar kertas, serta G-code laser dengan pratinjau jalur alat. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. StencilCraft is a stencil and cutting studio (port of storytold/stencilcraft v0.1.1) for Buitenzorg OS: A bench in millimetres, shapes and letters ready to cut, ten kinds of passes (cut, engrave, score, perforate and more), 24 pattern makers such as puzzles, lattices and rhinestones, tracing of pictures into lines, correction for the width of the cut (kerf), division over paper sheets, and laser G-code with a preview of the tool path. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream StencilCraft) · Buitenzorg Apps Port",
+  "license": "MIT OR Apache-2.0",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/stencilcraft",
+  "permissions": [
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "STENCILCRAFT.ELF",
+  "kind": "app"
+}

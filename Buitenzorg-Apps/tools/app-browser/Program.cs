@@ -111,6 +111,12 @@ internal static class Program
             Check(adwam.SourceFiles.Count >= 10, $"Source files indexed: {adwam.SourceFiles.Count}");
         }
 
+        // Every app has a package; folders of shared code are not apps; apps by storytold are ports
+        var bare = vm.FilteredApps.Where(a => !a.HasPackage || !a.PackageInfo!.IsValid).Select(a => a.Name).ToList();
+        Check(bare.Count == 0, $"Valid package for every app (without: {string.Join(", ", bare)})");
+        var crafts = vm.FilteredApps.Where(a => a.Author.StartsWith("storytold", StringComparison.OrdinalIgnoreCase)).ToList();
+        Check(crafts.Count >= 1 && crafts.All(a => a.IsPorted), $"Ports of storytold apps: {crafts.Count}");
+
         // Search & Filter tests
         vm.SearchQuery = "Hisnul Muslim";
         Check(vm.FilteredApps.Count >= 1, $"Search 'Hisnul Muslim' matched {vm.FilteredApps.Count} app(s)");

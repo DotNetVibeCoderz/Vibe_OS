@@ -1,0 +1,22 @@
+{
+  "id": "org.buitenzorg.materialcraft",
+  "name": "MaterialCraft",
+  "version": "0.5.1",
+  "summary": "Node-based designer of procedural PBR materials with 30 ready materials, over 500 nodes, a live 3D preview and PNG map export for Buitenzorg OS powered by storytold/materialcraft",
+  "description": "MaterialCraft adalah studio material prosedural berbasis node (port storytold/materialcraft v0.5.1) untuk Buitenzorg OS: 30 material PBR siap pakai, lebih dari 500 node, graf yang disambung dengan mouse, pratinjau 3D dengan relief dan enam pencahayaan, peta sampai 1024 piksel, serta ekspor PNG dan proyek `.mcraft`. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. MaterialCraft is a node-based procedural material studio (port of storytold/materialcraft v0.5.1) for Buitenzorg OS: 30 ready PBR materials, over 500 nodes, a graph wired with the mouse, a 3D preview with relief and six lights, maps up to 1024 pixels, and export to PNG and `.mcraft` projects. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream MaterialCraft) · Buitenzorg Apps Port",
+  "license": "MIT OR Apache-2.0",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/materialcraft",
+  "permissions": [
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "MATERIALCRAFT.ELF",
+  "kind": "app"
+}

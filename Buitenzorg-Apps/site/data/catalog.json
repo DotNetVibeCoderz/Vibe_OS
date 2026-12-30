@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-30",
+  "generatedAt": "2026-12-31",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 140,
+    "osApps": 147,
     "desktopTools": 1,
-    "totalProducts": 141,
+    "totalProducts": 148,
     "categories": 20,
-    "screenshots": 577,
-    "totalPkgBytes": 171053112,
-    "totalPkgHuman": "163.13 MiB",
+    "screenshots": 612,
+    "totalPkgBytes": 340975470,
+    "totalPkgHuman": "325.18 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -74,7 +74,7 @@
         "id": "Grafis & Desain",
         "en": "Graphics"
       },
-      "count": 6
+      "count": 11
     },
     {
       "key": "Home",
@@ -106,7 +106,7 @@
         "id": "Multimedia",
         "en": "Multimedia"
       },
-      "count": 6
+      "count": 8
     },
     {
       "key": "Office",
@@ -619,6 +619,56 @@
       "featuredRank": 8
     },
     {
+      "id": "org.buitenzorg.anicraft",
+      "slug": "anicraft",
+      "name": "AniCraft",
+      "version": "0.4.0",
+      "category": "Multimedia",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Multimedia",
+        "en": "Multimedia"
+      },
+      "pillar": "play",
+      "origin": "port",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream AniCraft) · Buitenzorg Apps Port",
+      "license": "MIT OR Apache-2.0",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "2D animation studio with a timeline, keyframes, classic, shape and motion tweens, symbols, onion skin, sound and GIF/Lottie/HTML export for Buitenzorg OS powered by storytold/anicraft",
+      "descId": "AniCraft adalah studio animasi 2D dengan linimasa (port storytold/anicraft v0.4.0) untuk Buitenzorg OS: alat gambar vektor, linimasa berlayer, kunci dan tiga jenis gerak antar-kunci, 28 laju gerak, simbol, masker, kamera, bayangan frame, suara, serta ekspor GIF, WebP, Lottie, HTML, SVG, PNG, dan lembar sprite. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "AniCraft is a timeline-based 2D animation studio (port of storytold/anicraft v0.4.0) for Buitenzorg OS: vector drawing tools, a layered timeline, keyframes and three kinds of tweens, 28 easings, symbols, masks, a camera, onion skin, sound, and export to GIF, WebP, Lottie, HTML, SVG, PNG and sprite sheets. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "18/18 OK",
+      "pkgFile": "anicraft.bzpkg",
+      "pkgBytes": 16042154,
+      "pkgSize": "15.30 MiB",
+      "sha256": "c33ea0b3fde8a6a10f81b2ea6b5c49e25e72c7f030d4c78c91c94263f36b0028",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Multimedia/AniCraft/anicraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Multimedia/AniCraft/anicraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Multimedia/AniCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Multimedia/AniCraft/docs",
+      "installCmd": "bz install anicraft",
+      "runCmd": "run anicraft",
+      "icon": "assets/icons/anicraft.webp",
+      "screenshots": [
+        "assets/shots/anicraft/01-timeline-dark-id.webp",
+        "assets/shots/anicraft/02-layers-light-id.webp",
+        "assets/shots/anicraft/03-rig-dark-en.webp",
+        "assets/shots/anicraft/04-tween-light-en.webp",
+        "assets/shots/anicraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/anicraft/banner-id.webp",
+      "marketingEn": "assets/mkt/anicraft/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.apilab",
       "slug": "apilab",
       "name": "ApiLab",
@@ -1104,6 +1154,56 @@
       ],
       "marketingId": "assets/mkt/buitenzorgcad/banner-id.webp",
       "marketingEn": "assets/mkt/buitenzorgcad/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.cadcraft",
+      "slug": "cadcraft",
+      "name": "CadCraft",
+      "version": "0.22.1",
+      "category": "Graphics",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Grafis & Desain",
+        "en": "Graphics"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream CadCraft) · Buitenzorg Apps Port",
+      "license": "MIT OR Apache-2.0",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "2D CAD drafting with a command line, object snaps, layers, dimensions, hatching, sheets and DXF, DWG, PDF and SVG files for Buitenzorg OS powered by storytold/cadcraft",
+      "descId": "CadCraft adalah program gambar teknik 2D (CAD) (port storytold/cadcraft v0.22.1) untuk Buitenzorg OS: perintah menggambar dan mengubah lewat klik atau ketikan, titik tangkap, ortho dan sudut polar, layer, arsiran, ukuran yang menghitung sendiri, larik, lembar cetak, serta berkas DXF, DWG, PDF, SVG, dan PNG. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "CadCraft is a 2D drafting (CAD) program (port of storytold/cadcraft v0.22.1) for Buitenzorg OS: draw and modify commands by click or by typing, object snaps, ortho and polar angles, layers, hatching, dimensions that measure themselves, arrays, sheets for plotting, and DXF, DWG, PDF, SVG and PNG files. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "20/20 OK",
+      "pkgFile": "cadcraft.bzpkg",
+      "pkgBytes": 25493177,
+      "pkgSize": "24.31 MiB",
+      "sha256": "db73262ce4d72f3ccdf0e3b6831ed20d78858529f904a3bb9160d12d3a5a5839",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/CadCraft/cadcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/CadCraft/cadcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/CadCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/CadCraft/docs",
+      "installCmd": "bz install cadcraft",
+      "runCmd": "run cadcraft",
+      "icon": "assets/icons/cadcraft.webp",
+      "screenshots": [
+        "assets/shots/cadcraft/01-house-dark-id.webp",
+        "assets/shots/cadcraft/02-select-light-id.webp",
+        "assets/shots/cadcraft/03-sheet-dark-en.webp",
+        "assets/shots/cadcraft/04-gear-light-en.webp",
+        "assets/shots/cadcraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/cadcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/cadcraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -1890,6 +1990,56 @@
       ],
       "marketingId": "assets/mkt/ecgvitalmonitor/banner-id.webp",
       "marketingEn": "assets/mkt/ecgvitalmonitor/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.effectcraft",
+      "slug": "effectcraft",
+      "name": "EffectCraft",
+      "version": "0.27.1",
+      "category": "Multimedia",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Multimedia",
+        "en": "Multimedia"
+      },
+      "pillar": "play",
+      "origin": "port",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream EffectCraft) · Buitenzorg Apps Port",
+      "license": "MIT OR Apache-2.0",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Motion graphics and compositing studio with layers, keyframes, more than 300 effects, text animations, 3D cameras and MP4/WebM/GIF export for Buitenzorg OS powered by storytold/effectcraft",
+      "descId": "EffectCraft adalah studio motion graphics dan komposisi (port storytold/effectcraft v0.27.1) untuk Buitenzorg OS: komposisi berlayer, kunci dengan pelunakan, 308 efek, animasi huruf, gerak dan transisi siap pakai, mode campuran, masker dan matte, layer 3D dengan kamera dan lampu, suara, serta ekspor MP4, WebM, MOV, GIF, WAV, PNG, dan Lottie. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "EffectCraft is a motion graphics and compositing studio (port of storytold/effectcraft v0.27.1) for Buitenzorg OS: layered compositions, keyframes with easing, 308 effects, text animations, ready motion and transitions, blend modes, masks and mattes, 3D layers with cameras and lights, sound, and export to MP4, WebM, MOV, GIF, WAV, PNG and Lottie. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "23/23 OK",
+      "pkgFile": "effectcraft.bzpkg",
+      "pkgBytes": 37151633,
+      "pkgSize": "35.43 MiB",
+      "sha256": "87d1d064680bc91a87bdcde51edf580491a359e2b033b5612827ab9310ccad23",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Multimedia/EffectCraft/effectcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Multimedia/EffectCraft/effectcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Multimedia/EffectCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Multimedia/EffectCraft/docs",
+      "installCmd": "bz install effectcraft",
+      "runCmd": "run effectcraft",
+      "icon": "assets/icons/effectcraft.webp",
+      "screenshots": [
+        "assets/shots/effectcraft/01-kota-hujan-dark-id.webp",
+        "assets/shots/effectcraft/02-effects-light-en.webp",
+        "assets/shots/effectcraft/03-3d-library-dark-en.webp",
+        "assets/shots/effectcraft/04-comp-light-id.webp",
+        "assets/shots/effectcraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/effectcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/effectcraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3564,6 +3714,56 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.lightcraft",
+      "slug": "lightcraft",
+      "name": "LightCraft",
+      "version": "0.24.0",
+      "category": "Graphics",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Grafis & Desain",
+        "en": "Graphics"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream LightCraft) · Buitenzorg Apps Port",
+      "license": "MIT OR Apache-2.0",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Non-destructive photo developer with RAW support, tone curves, HSL, color grading, masks and 41 presets for Buitenzorg OS powered by storytold/lightcraft",
+      "descId": "LightCraft adalah studio pengembang foto non-destruktif (port storytold/lightcraft v0.24.0) untuk Buitenzorg OS: pajanan, kurva nada, HSL, grading, tekstur, hapus kabut, penajaman, reduksi derau, masker gradien/radial/kuas/warna/luminans, hapus noda, potong dan luruskan, 41 preset, berkas RAW/DNG, serta ekspor JPEG, PNG, dan TIFF 16 bit. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "LightCraft is a non-destructive photo developer (port of storytold/lightcraft v0.24.0) for Buitenzorg OS: exposure, tone curves, HSL, color grading, texture, dehaze, sharpening, noise reduction, linear/radial/brush/color/luminance masks, spot removal, crop and straighten, 41 presets, RAW/DNG files, and JPEG, PNG and 16-bit TIFF export. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "17/17 OK",
+      "pkgFile": "lightcraft.bzpkg",
+      "pkgBytes": 12852082,
+      "pkgSize": "12.26 MiB",
+      "sha256": "ec1f2c9a95787a833254d7e320296db1e83b4509f4ccf9119dd68413c7b376cf",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/LightCraft/lightcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/LightCraft/lightcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/LightCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/LightCraft/docs",
+      "installCmd": "bz install lightcraft",
+      "runCmd": "run lightcraft",
+      "icon": "assets/icons/lightcraft.webp",
+      "screenshots": [
+        "assets/shots/lightcraft/01-develop-dark-id.webp",
+        "assets/shots/lightcraft/02-crop-light-id.webp",
+        "assets/shots/lightcraft/03-grading-dark-en.webp",
+        "assets/shots/lightcraft/04-curve-light-en.webp",
+        "assets/shots/lightcraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/lightcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/lightcraft/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.maildrafter",
       "slug": "maildrafter",
       "name": "MailDrafter",
@@ -3608,6 +3808,56 @@
       ],
       "marketingId": "assets/mkt/maildrafter/banner-id.webp",
       "marketingEn": "assets/mkt/maildrafter/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.materialcraft",
+      "slug": "materialcraft",
+      "name": "MaterialCraft",
+      "version": "0.5.1",
+      "category": "Graphics",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Grafis & Desain",
+        "en": "Graphics"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream MaterialCraft) · Buitenzorg Apps Port",
+      "license": "MIT OR Apache-2.0",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Node-based designer of procedural PBR materials with 30 ready materials, over 500 nodes, a live 3D preview and PNG map export for Buitenzorg OS powered by storytold/materialcraft",
+      "descId": "MaterialCraft adalah studio material prosedural berbasis node (port storytold/materialcraft v0.5.1) untuk Buitenzorg OS: 30 material PBR siap pakai, lebih dari 500 node, graf yang disambung dengan mouse, pratinjau 3D dengan relief dan enam pencahayaan, peta sampai 1024 piksel, serta ekspor PNG dan proyek `.mcraft`. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "MaterialCraft is a node-based procedural material studio (port of storytold/materialcraft v0.5.1) for Buitenzorg OS: 30 ready PBR materials, over 500 nodes, a graph wired with the mouse, a 3D preview with relief and six lights, maps up to 1024 pixels, and export to PNG and `.mcraft` projects. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "17/17 OK",
+      "pkgFile": "materialcraft.bzpkg",
+      "pkgBytes": 25981375,
+      "pkgSize": "24.78 MiB",
+      "sha256": "7a5246ed8eb03cadbbd4e19fae47f05f735999d813329ba4fef45a0a160ddc45",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/MaterialCraft/materialcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/MaterialCraft/materialcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/MaterialCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/MaterialCraft/docs",
+      "installCmd": "bz install materialcraft",
+      "runCmd": "run materialcraft",
+      "icon": "assets/icons/materialcraft.webp",
+      "screenshots": [
+        "assets/shots/materialcraft/01-bricks-dark-id.webp",
+        "assets/shots/materialcraft/02-maps-light-id.webp",
+        "assets/shots/materialcraft/03-graph-dark-en.webp",
+        "assets/shots/materialcraft/04-model-light-en.webp",
+        "assets/shots/materialcraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/materialcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/materialcraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -5772,6 +6022,56 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.stencilcraft",
+      "slug": "stencilcraft",
+      "name": "StencilCraft",
+      "version": "0.1.1",
+      "category": "Graphics",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Grafis & Desain",
+        "en": "Graphics"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream StencilCraft) · Buitenzorg Apps Port",
+      "license": "MIT OR Apache-2.0",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Stencil and cutting studio in millimetres with ten kinds of passes, 24 generators such as puzzles, lattices and rhinestones, kerf, sheet tiling and laser G-code for Buitenzorg OS powered by storytold/stencilcraft",
+      "descId": "StencilCraft adalah studio stensil dan pola potong (port storytold/stencilcraft v0.1.1) untuk Buitenzorg OS: Papan kerja berskala milimeter, bentuk dan teks siap potong, sepuluh jenis proses (potong, ukir, lipat, perforasi, dan lain-lain), 24 pembangkit pola seperti puzzle, kisi, dan manik, pelacakan gambar menjadi garis, koreksi lebar potong (kerf), pembagian ke lembar kertas, serta G-code laser dengan pratinjau jalur alat. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "StencilCraft is a stencil and cutting studio (port of storytold/stencilcraft v0.1.1) for Buitenzorg OS: A bench in millimetres, shapes and letters ready to cut, ten kinds of passes (cut, engrave, score, perforate and more), 24 pattern makers such as puzzles, lattices and rhinestones, tracing of pictures into lines, correction for the width of the cut (kerf), division over paper sheets, and laser G-code with a preview of the tool path. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "24/24 OK",
+      "pkgFile": "stencilcraft.bzpkg",
+      "pkgBytes": 34054721,
+      "pkgSize": "32.48 MiB",
+      "sha256": "7bcd07263cb7745f1fcbb726e0aeb67dac90f77217931408ecd5b96f01759ea3",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/StencilCraft/stencilcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/StencilCraft/stencilcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/StencilCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/StencilCraft/docs",
+      "installCmd": "bz install stencilcraft",
+      "runCmd": "run stencilcraft",
+      "icon": "assets/icons/stencilcraft.webp",
+      "screenshots": [
+        "assets/shots/stencilcraft/01-kawung-dark-id.webp",
+        "assets/shots/stencilcraft/02-result-light-en.webp",
+        "assets/shots/stencilcraft/03-toolpath-dark-en.webp",
+        "assets/shots/stencilcraft/04-puzzle-light-id.webp",
+        "assets/shots/stencilcraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/stencilcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/stencilcraft/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.stickynotes",
       "slug": "stickynotes",
       "name": "StickyNotes",
@@ -6355,6 +6655,56 @@
       ],
       "marketingId": "assets/mkt/teleprompterpro/banner-id.webp",
       "marketingEn": "assets/mkt/teleprompterpro/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.texturecraft",
+      "slug": "texturecraft",
+      "name": "TextureCraft",
+      "version": "0.7.4",
+      "category": "Graphics",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Grafis & Desain",
+        "en": "Graphics"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream TextureCraft) · Buitenzorg Apps Port",
+      "license": "MIT OR Apache-2.0",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "3D texture painting studio with PBR layers, 93 materials, smart masks from measured mesh maps, a UV view and PNG map export for Buitenzorg OS powered by storytold/texturecraft",
+      "descId": "TextureCraft adalah studio lukis tekstur 3D (port storytold/texturecraft v0.7.4) untuk Buitenzorg OS: Kuas yang melukis warna, kekasaran, logam, dan relief sekaligus di atas model 3D atau tekstur datar (UV), 93 material siap pakai (21 di antaranya material pintar), 15 masker pintar, 8 pembangkit masker, teks tempel, cermin, serta ekspor peta PNG, GLB, dan proyek `.tcraft`. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "TextureCraft is a 3D texture painting studio (port of storytold/texturecraft v0.7.4) for Buitenzorg OS: A brush that paints color, roughness, metal and relief at once on a 3D model or on the flat texture (UV), 93 ready materials (21 of them smart), 15 smart masks, 8 mask generators, text stickers, mirroring, and export to PNG maps, GLB and `.tcraft` projects. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "21/21 OK",
+      "pkgFile": "texturecraft.bzpkg",
+      "pkgBytes": 18347216,
+      "pkgSize": "17.50 MiB",
+      "sha256": "57bcb060c2a00b4335cf6de03f749b78fd2d6376d93847a1e7de9a3a118419ed",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/TextureCraft/texturecraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/TextureCraft/texturecraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/TextureCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/TextureCraft/docs",
+      "installCmd": "bz install texturecraft",
+      "runCmd": "run texturecraft",
+      "icon": "assets/icons/texturecraft.webp",
+      "screenshots": [
+        "assets/shots/texturecraft/01-kendi-dark-id.webp",
+        "assets/shots/texturecraft/02-split-uv-light-en.webp",
+        "assets/shots/texturecraft/03-materials-dark-en.webp",
+        "assets/shots/texturecraft/04-mask-light-id.webp",
+        "assets/shots/texturecraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/texturecraft/banner-id.webp",
+      "marketingEn": "assets/mkt/texturecraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

@@ -10,6 +10,11 @@ const FONT_REG: &[u8] = include_bytes!("../../../Office/GridCraft/fonts/Inter-Re
 const FONT_BOLD: &[u8] = include_bytes!("../../../Office/GridCraft/fonts/Inter-SemiBold.ttf");
 const FONT_MONO: &[u8] = include_bytes!("../../../Office/GridCraft/fonts/JetBrainsMono-Regular.ttf");
 
+/// The font files themselves, for engines that lay out text on their own: regular, semibold, monospace.
+pub fn faces() -> [&'static [u8]; 3] {
+    [FONT_REG, FONT_BOLD, FONT_MONO]
+}
+
 impl Default for FontPair {
     fn default() -> Self {
         Self::new()

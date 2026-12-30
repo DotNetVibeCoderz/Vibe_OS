@@ -36,4 +36,5 @@ python src/Multimedia/SoundCraft/scripts/build-buitenzorg.py
 ## Lisensi & Atribusi
 - Mesin upstream: `storytold/soundcraft` dan `storytold/craft-libs` (`MIT OR Apache-2.0`).
 - Lagu contoh dan suara hujannya dibuat oleh kode aplikasi ini; tidak ada berkas sampel dari pihak lain.
+- Suara dibaca oleh crate `symphonia` 0.6.1 (MPL-2.0), tanpa perubahan. Kode sumbernya: https://crates.io/crates/symphonia dan https://github.com/pdeljanov/Symphonia.
 - Font: `Inter` dan `JetBrains Mono` (`SIL OFL 1.1`).

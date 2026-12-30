@@ -1,0 +1,22 @@
+{
+  "id": "org.buitenzorg.effectcraft",
+  "name": "EffectCraft",
+  "version": "0.27.1",
+  "summary": "Motion graphics and compositing studio with layers, keyframes, more than 300 effects, text animations, 3D cameras and MP4/WebM/GIF export for Buitenzorg OS powered by storytold/effectcraft",
+  "description": "EffectCraft adalah studio motion graphics dan komposisi (port storytold/effectcraft v0.27.1) untuk Buitenzorg OS: komposisi berlayer, kunci dengan pelunakan, 308 efek, animasi huruf, gerak dan transisi siap pakai, mode campuran, masker dan matte, layer 3D dengan kamera dan lampu, suara, serta ekspor MP4, WebM, MOV, GIF, WAV, PNG, dan Lottie. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. EffectCraft is a motion graphics and compositing studio (port of storytold/effectcraft v0.27.1) for Buitenzorg OS: layered compositions, keyframes with easing, 308 effects, text animations, ready motion and transitions, blend modes, masks and mattes, 3D layers with cameras and lights, sound, and export to MP4, WebM, MOV, GIF, WAV, PNG and Lottie. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream EffectCraft) · Buitenzorg Apps Port",
+  "license": "MIT OR Apache-2.0",
+  "category": "MULTIMEDIA",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/effectcraft",
+  "permissions": [
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "EFFECTCRAFT.ELF",
+  "kind": "app"
+}

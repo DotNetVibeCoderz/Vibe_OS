@@ -8,6 +8,8 @@
 pub mod abi {
     pub const WIN_PRESENT: u64 = 8;
     pub const SETTING: u64 = 53;
+    pub const PROC_SPAWN: u64 = 40;
+    pub const PROC_WAIT: u64 = 41;
     pub const AUDIO_WRITE: u64 = 62;
     pub const WIN_CTL: u64 = 74;
 
@@ -105,6 +107,8 @@ mod native {
         pub h: u32,
         xrgb: Vec<u32>,
         drag: bool,
+        /// Where the pointer went last without a button held.
+        hover: std::cell::Cell<Option<(i32, i32)>>,
     }
 
     impl NativeWindow {
@@ -113,7 +117,7 @@ mod native {
             if id == 0 {
                 return None;
             }
-            let win = Self { id, w, h, xrgb: vec![0u32; (w as usize) * (h as usize)], drag: false };
+            let win = Self { id, w, h, xrgb: vec![0u32; (w as usize) * (h as usize)], drag: false, hover: std::cell::Cell::new(None) };
             for op in [abi::CTL_RESIZABLE, abi::CTL_CLOSE_EVENTS, abi::CTL_BUTTONS] {
                 if win.ctl(op, 1) >= ERRORS {
                     eprintln!("[craft-bz-ui] WIN_CTL {op} was refused");
@@ -157,6 +161,12 @@ mod native {
             }
         }
 
+        /// Where the pointer moved to since the last call without a button held (only after
+        /// [`NativeWindow::track_drag`]); the places in between are left out.
+        pub fn take_hover(&self) -> Option<(i32, i32)> {
+            self.hover.take()
+        }
+
         /// The next event, or `None` when nothing waits. Events the app has no use for are skipped.
         pub fn poll_event(&self) -> Option<WinEvent> {
             loop {
@@ -165,6 +175,9 @@ mod native {
                     // the window no longer exists: without this the program would run on unseen
                     v if v >= ERRORS => return Some(WinEvent::Close),
                     v => {
+                        if v >> 56 == abi::EV_MOVE && (v >> 32) & 7 == 0 {
+                            self.hover.set(Some((v as u16 as i16 as i32, (v >> 16) as u16 as i16 as i32)));
+                        }
                         if let Some(ev) = decode_event(v, self.drag) {
                             return Some(ev);
                         }
@@ -202,6 +215,17 @@ mod native {
         (took < ERRORS).then_some(took as usize / 2)
     }
 
+    /// Runs an installed program (its package's name) with `args` and waits for it to end. Returns its exit
+    /// code, or `None` when it could not start. For work that must not take this program down with it.
+    pub fn run_program(name: &str, args: &str) -> Option<i32> {
+        let (name, args) = (std::ffi::CString::new(name).ok()?, std::ffi::CString::new(args).ok()?);
+        let pid = unsafe { bz_abi_syscall(abi::PROC_SPAWN, name.as_ptr() as u64, args.as_ptr() as u64, 0) };
+        if pid == 0 || pid >= ERRORS {
+            return None;
+        }
+        Some(unsafe { bz_abi_syscall(abi::PROC_WAIT, pid, 0, 0) } as i32)
+    }
+
     /// Milliseconds of sound queued and not yet played, or `None` without a sound card.
     pub fn audio_queued_ms() -> Option<u64> {
         let ms = unsafe { bz_abi_syscall(abi::AUDIO_WRITE, 0, 0, 0) };
@@ -230,6 +254,10 @@ mod native {
             self.h = h;
         }
         pub fn present_rgba(&mut self, _rgba: &[u8]) {}
+        pub fn take_hover(&self) -> Option<(i32, i32)> {
+            None
+        }
+
         pub fn poll_event(&self) -> Option<WinEvent> {
             None
         }
@@ -255,9 +283,13 @@ mod native {
     pub fn audio_queued_ms() -> Option<u64> {
         None
     }
+
+    pub fn run_program(_name: &str, _args: &str) -> Option<i32> {
+        None
+    }
 }
 
-pub use native::{NativeWindow, audio_queued_ms, audio_write, now_ms, sleep_ms, system_lang_is_en};
+pub use native::{NativeWindow, audio_queued_ms, audio_write, now_ms, run_program, sleep_ms, system_lang_is_en};
 
 #[cfg(test)]
 mod tests {
@@ -278,6 +310,8 @@ mod tests {
         let src = std::fs::read_to_string(path).expect("the OS sources, next to this repository").replace("\r\n", "\n");
         for (module, name, ours) in [
             ("sysno", "WIN_PRESENT", abi::WIN_PRESENT),
+            ("sysno", "PROC_SPAWN", abi::PROC_SPAWN),
+            ("sysno", "PROC_WAIT", abi::PROC_WAIT),
             ("sysno", "SETTING", abi::SETTING),
             ("sysno", "AUDIO_WRITE", abi::AUDIO_WRITE),
             ("sysno", "WIN_CTL", abi::WIN_CTL),

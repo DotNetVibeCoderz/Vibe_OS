@@ -1,0 +1,22 @@
+{
+  "id": "org.buitenzorg.lightcraft",
+  "name": "LightCraft",
+  "version": "0.24.0",
+  "summary": "Non-destructive photo developer with RAW support, tone curves, HSL, color grading, masks and 41 presets for Buitenzorg OS powered by storytold/lightcraft",
+  "description": "LightCraft adalah studio pengembang foto non-destruktif (port storytold/lightcraft v0.24.0) untuk Buitenzorg OS: pajanan, kurva nada, HSL, grading, tekstur, hapus kabut, penajaman, reduksi derau, masker gradien/radial/kuas/warna/luminans, hapus noda, potong dan luruskan, 41 preset, berkas RAW/DNG, serta ekspor JPEG, PNG, dan TIFF 16 bit. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. LightCraft is a non-destructive photo developer (port of storytold/lightcraft v0.24.0) for Buitenzorg OS: exposure, tone curves, HSL, color grading, texture, dehaze, sharpening, noise reduction, linear/radial/brush/color/luminance masks, spot removal, crop and straighten, 41 presets, RAW/DNG files, and JPEG, PNG and 16-bit TIFF export. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream LightCraft) · Buitenzorg Apps Port",
+  "license": "MIT OR Apache-2.0",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/lightcraft",
+  "permissions": [
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "LIGHTCRAFT.ELF",
+  "kind": "app"
+}

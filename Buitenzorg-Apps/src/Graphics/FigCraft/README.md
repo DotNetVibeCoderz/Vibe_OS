@@ -35,4 +35,5 @@ python src/Graphics/FigCraft/scripts/build-buitenzorg.py
 
 ## Lisensi & Atribusi
 - Mesin upstream: `storytold/figcraft` dan `storytold/craft-libs` (`Apache-2.0 OR MIT`).
+- Struktur data dokumen memakai crate `imbl` 7.1.0 dan `imbl-sized-chunks` 0.2.0 (MPL-2.0 atau lebih baru), tanpa perubahan. Kode sumbernya: https://crates.io/crates/imbl dan https://crates.io/crates/imbl-sized-chunks.
 - Font: `Inter` dan `JetBrains Mono` (`SIL OFL 1.1`).

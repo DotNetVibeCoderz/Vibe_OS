@@ -1,0 +1,52 @@
+[package]
+name = "effectcraft-buitenzorg"
+version = "0.27.1"
+edition = "2024"
+description = "EffectCraft for Buitenzorg OS — Motion Graphics & Compositing Studio powered by storytold/effectcraft"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+craft-bz-app = { path = "../../Common/craft-bz-app" }
+effectcraft-geom = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-model = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-engine = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-color = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-keyframe = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-project = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-raster = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-path = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-text = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-effects = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-render = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-expr = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-export = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-media = { git = "https://github.com/storytold/effectcraft", rev = "79446981c6bf38da8fb0c72d77704d0ea68b823e" }
+effectcraft-time = { package = "craft-time", version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[patch."https://github.com/storytold/effectcraft"]
+effectcraft-sam2 = { path = "patches/effectcraft-sam2" }
+
+[patch.crates-io]
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f", version = "=0.7.2" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f", version = "=0.3.0" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f", version = "=0.5.0" }
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_extras = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+egui_kittest = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "3825167ffcd80f99c1c72993f084d7cd86c50ba9" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "60d49bec0ab21a0f085dd0f89587771d42fdeda4" }

@@ -28,7 +28,8 @@
 | **Wave 12 — Profesi Khusus: Data Scientist & RL Suite** *(Visual ML Studio v2 12 Algo, EDA/Cleaning, ROC-AUC Eval, Notebook `.IPYNB`, Feature Vault & RL Studio)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
 | **Wave 13 — 5 Game 2D & 3D Baru (GPT Image Flare)** *(KartuNusantara, UlarTangga3D, KopiDash, SamudraQuest & CyberMaze3D 3D Raycasting)* | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 terverifikasi live QEMU!) |
 | **Wave 14 — Storytold ArtCraft Suite (10 Port Flagship Pure-Rust ELF)** *(WordCraft, GridCraft, DeckCraft, PdfCraft, DesignCraft, PhotoCraft, FigCraft, VectorCraft, FilmCraft & SoundCraft)* | 10 | 10 | 0 | **100%** | ✅ **Selesai Penuh (10/10)!** `WordCraft`, `GridCraft`, `DeckCraft`, `PdfCraft`, `DesignCraft`, `PhotoCraft`, `FigCraft`, `VectorCraft`, `FilmCraft` (`8.41 MiB`) & `SoundCraft` (`5.27 MiB`) ✅ Live QEMU |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1–3 · Wave 0–14)* | **140** | **140** | **0** | **100%** | 🏆 **140 Paket Lulus Live QEMU** *(150 paket Pasar · 141 produk Storefront 3D)* |
+| **Wave 15 — Storytold ArtCraft Suite Lanjutan (7 Port Pure-Rust ELF)** *(LightCraft, EffectCraft, AniCraft, CadCraft, TextureCraft, MaterialCraft, StencilCraft)* | 7 | 7 | 0 | **100%** | ✅ **Selesai Penuh (7/7)!** `LightCraft` (`12.26 MiB`), `EffectCraft` (`35.43 MiB`), `AniCraft` (`15.30 MiB`), `CadCraft` (`24.31 MiB`), `TextureCraft` (`17.50 MiB`), `MaterialCraft` (`24.78 MiB`), `StencilCraft` (`32.48 MiB`) ✅ Live QEMU |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1–3 · Wave 0–15)* | **147** | **147** | **0** | **100%** | 🏆 **147 Paket Lulus Live QEMU** *(157 paket Pasar · 148 produk Storefront 3D)* |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -42,7 +43,7 @@
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 14 | 6 | 20 | ✅ **20/20 paket teruji QEMU** (14 penuh + 6 parsial · Wave 9 & Wave 10 selesai!) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 6 | 0 | 6 | ✅ **100% Selesai Penuh (6/6 Live QEMU!)** — Wave 11 Grand Finale |
-| **Pilar H — Storytold ArtCraft Suite (`Wave 14` · Pure-Rust Native ELF)** | 10 | 0 | 10 | ✅ **Wave 14 Selesai Penuh (10/10)**: seluruh keluarga Craft ✅ Live QEMU + `craft-bz-ui` Ribbon Multi-Tab & Responsif |
+| **Pilar H — Storytold ArtCraft Suite (`Wave 14–15` · Pure-Rust Native ELF)** | 17 | 0 | 17 | ✅ **Wave 14 (10/10) & Wave 15 (7/7) selesai penuh** ✅ Live QEMU + `craft-bz-ui` Ribbon Multi-Tab & Responsif |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
 ---
@@ -321,9 +322,36 @@
 | `CR-09` | Multimedia | **FilmCraft** | [`Multimedia/FilmCraft`](src/Multimedia/FilmCraft/README.md) | [`storytold/filmcraft`](https://github.com/storytold/filmcraft) · Pure Rust ELF (`filmcraft-project/edit/render/color/scopes/export` + `craft-bz-ui` Ribbon + audio OS · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 15/15 QEMU (`8.41 MiB`) |
 | `CR-10` | Multimedia | **SoundCraft** | [`Multimedia/SoundCraft`](src/Multimedia/SoundCraft/README.md) | [`storytold/soundcraft`](https://github.com/storytold/soundcraft) · Pure Rust ELF (`soundcraft-model/mix/dsp/midi` + `craft-bz-ui` Ribbon + audio OS · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 14/14 QEMU (`5.27 MiB`) |
 
+### Wave 15 — 7 Port Lanjutan (di atas kerangka `craft-bz-app`)
+
+| ID | Kategori | Aplikasi | Path (`src/...`) | Upstream & Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `CR-11` | Graphics | **LightCraft** | [`Graphics/LightCraft`](src/Graphics/LightCraft/README.md) | [`storytold/lightcraft`](https://github.com/storytold/lightcraft) · Pure Rust ELF (`lightcraft-raw/develop/pipeline/codecs` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 17/17 QEMU (`12.26 MiB`) |
+| `CR-12` | Multimedia | **EffectCraft** | [`Multimedia/EffectCraft`](src/Multimedia/EffectCraft/README.md) | [`storytold/effectcraft`](https://github.com/storytold/effectcraft) · Pure Rust ELF (`effectcraft-engine/render/effects/export` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 23/23 QEMU (`35.43 MiB`) |
+| `CR-13` | Multimedia | **AniCraft** | [`Multimedia/AniCraft`](src/Multimedia/AniCraft/README.md) | [`storytold/anicraft`](https://github.com/storytold/anicraft) · Pure Rust ELF (`anicraft-doc/render/engine/audio` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 18/18 QEMU (`15.30 MiB`) |
+| `CR-14` | Graphics | **CadCraft** | [`Graphics/CadCraft`](src/Graphics/CadCraft/README.md) | [`storytold/cadcraft`](https://github.com/storytold/cadcraft) · Pure Rust ELF (`cadcraft-doc/engine/render/io` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 20/20 QEMU (`24.31 MiB`) |
+| `CR-15` | Graphics | **TextureCraft** | [`Graphics/TextureCraft`](src/Graphics/TextureCraft/README.md) | [`storytold/texturecraft`](https://github.com/storytold/texturecraft) · Pure Rust ELF (`texturecraft-engine/paint/bake/compose` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 21/21 QEMU (`17.50 MiB`) |
+| `CR-16` | Graphics | **MaterialCraft** | [`Graphics/MaterialCraft`](src/Graphics/MaterialCraft/README.md) | [`storytold/materialcraft`](https://github.com/storytold/materialcraft) · Pure Rust ELF (`materialcraft-nodes/eval/render/engine` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 17/17 QEMU (`24.78 MiB`) |
+| `CR-17` | Graphics | **StencilCraft** | [`Graphics/StencilCraft`](src/Graphics/StencilCraft/README.md) | [`storytold/stencilcraft`](https://github.com/storytold/stencilcraft) · Pure Rust ELF (`stencilcraft-engine/kerf/tiling/gcode` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 24/24 QEMU (`32.48 MiB`) |
+
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-31 (Siklus 54 · WAVE 15 — 7 Port Storytold Lanjutan: LightCraft, EffectCraft, AniCraft, CadCraft, TextureCraft, MaterialCraft, StencilCraft · 147 Aplikasi Live QEMU · 157 Paket Pasar!)**:
+  - DoD lengkap untuk ketujuhnya: kode, ikon, uji Host PC & live QEMU (**140/140 checks lulus**), uji mouse sungguhan di QEMU, 35 tangkapan layar live QEMU, `.bzpkg` + `.sha256`, docs, 42 visual & copy marketing dwibahasa, indeks Pasar **157 paket**, & Storefront **148 produk**:
+    1. **`CR-11` `Graphics/LightCraft` v0.24.0** ([`storytold/lightcraft`](https://github.com/storytold/lightcraft)) — **Studio Cuci Foto Non-Destruktif**: membuka RAW kamera dan JPG/PNG, pajanan, kurva nada, HSL, gradasi warna, masker, dan 41 preset; ekspor JPG/PNG/TIFF. `lightcraft.bzpkg` **`12.26 MiB`**; **17/17 Host & live QEMU** (`MILESTONE: LIGHTCRAFT OK`).
+    2. **`CR-12` `Multimedia/EffectCraft` v0.27.1** ([`storytold/effectcraft`](https://github.com/storytold/effectcraft)) — **Studio Motion Graphics & Komposisi**: layer, kunci, 308 efek, animasi huruf, masker dan matte, layer 3D dengan kamera, suara; pratinjau dan ekspor MP4/WebM/MOV/GIF di latar. `effectcraft.bzpkg` **`35.43 MiB`**; **23/23 Host & live QEMU** (`MILESTONE: EFFECTCRAFT OK`).
+    3. **`CR-13` `Multimedia/AniCraft` v0.4.0** ([`storytold/anicraft`](https://github.com/storytold/anicraft)) — **Studio Animasi 2D Berlinimasa**: alat vektor, kunci, gerak klasik/bentuk/gerak dengan 28 laju, simbol, bayangan frame, suara; ekspor GIF/WebP/Lottie/HTML/SVG. `anicraft.bzpkg` **`15.30 MiB`**; **18/18 Host & live QEMU** (`MILESTONE: ANICRAFT OK`).
+    4. **`CR-14` `Graphics/CadCraft` v0.22.1** ([`storytold/cadcraft`](https://github.com/storytold/cadcraft)) — **Studio Gambar Teknik CAD 2D**: baris perintah, snap objek, layer, ukuran, arsir, lembar cetak; membuka dan menyimpan DXF/DWG, ekspor PDF/SVG. `cadcraft.bzpkg` **`24.31 MiB`**; **20/20 Host & live QEMU** (`MILESTONE: CADCRAFT OK`).
+    5. **`CR-15` `Graphics/TextureCraft` v0.7.4** ([`storytold/texturecraft`](https://github.com/storytold/texturecraft)) — **Studio Lukis Tekstur 3D**: melukis warna, kekasaran, logam, dan relief langsung di model, 93 material, masker pintar dari ukuran model, tampilan UV; ekspor peta PNG dan GLB. `texturecraft.bzpkg` **`17.50 MiB`**; **21/21 Host & live QEMU** (`MILESTONE: TEXTURECRAFT OK`).
+    6. **`CR-16` `Graphics/MaterialCraft` v0.5.1** ([`storytold/materialcraft`](https://github.com/storytold/materialcraft)) — **Perancang Material Prosedural**: graf dengan lebih dari 500 jenis simpul, 30 material siap pakai, pratinjau 3D langsung; ekspor peta PNG. `materialcraft.bzpkg` **`24.78 MiB`**; **17/17 Host & live QEMU** (`MILESTONE: MATERIALCRAFT OK`).
+    7. **`CR-17` `Graphics/StencilCraft` v0.1.1** ([`storytold/stencilcraft`](https://github.com/storytold/stencilcraft)) — **Studio Stensil & Pola Potong**: papan berskala milimeter, sepuluh jenis proses, 24 pembangkit pola, koreksi lebar potong, pembagian lembar; ekspor SVG/DXF/PDF/PNG dan G-code laser. `stencilcraft.bzpkg` **`32.48 MiB`**; **24/24 Host & live QEMU** (`MILESTONE: STENCILCRAFT OK`).
+  - **Kerangka bersama `src/Common/craft-bz-app`**: jendela, panel, berkas, dan uji mandiri yang dipakai ketujuh aplikasi; tiap aplikasi hanya berisi mesin upstream dan antarmukanya sendiri.
+  - **Perlu OS dari 2026-12-30 ke atas** (paket di atas 16 MiB): EffectCraft, CadCraft, TextureCraft, MaterialCraft, StencilCraft. README aplikasinya mencantumkan ini.
+  - **StencilCraft**: sumbu Y pada G-code dibalik agar hasil di laser GRBL tidak tercermin.
+  - **Lisensi**: README CadCraft, AniCraft, EffectCraft, SoundCraft, FilmCraft, FigCraft, & PhotoCraft kini menyebut pustaka MPL-2.0 yang dipakai beserta tautan kode sumbernya.
+  - **App Browser**: port Storytold ditandai `Ported` (19 port), folder pustaka bersama tidak lagi dihitung sebagai aplikasi (tepat 147), uji mandiri **16/16**.
 
 - **2026-12-30 (Siklus 53 · WAVE 14 BATCH 5 — Studio Film & Musik Pure-Rust: `CR-09 FilmCraft v0.21.1` & `CR-10 SoundCraft v0.21.0` · 🏆 WAVE 14 TUNTAS 100% · 140 Aplikasi Live QEMU · 150 Paket Pasar!)**:
   - Menyelesaikan 100% DoD (kode, ikon & latar GPT Image Flare, uji Host PC & live QEMU **29/29 checks lulus**, uji mouse sungguhan di QEMU, 10 tangkapan layar live QEMU ter-QA visual termasuk mode Ponsel `430×660`, `.bzpkg` + `.sha256`, docs, 12 visual & copy marketing dwibahasa `id/` & `en/`, indeks Pasar `INDEX.TXT` **150 paket**, & Storefront `site/` **141 produk**) untuk **2 port multimedia pure-Rust**:

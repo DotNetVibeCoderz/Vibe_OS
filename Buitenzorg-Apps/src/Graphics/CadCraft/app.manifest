@@ -1,0 +1,22 @@
+{
+  "id": "org.buitenzorg.cadcraft",
+  "name": "CadCraft",
+  "version": "0.22.1",
+  "summary": "2D CAD drafting with a command line, object snaps, layers, dimensions, hatching, sheets and DXF, DWG, PDF and SVG files for Buitenzorg OS powered by storytold/cadcraft",
+  "description": "CadCraft adalah program gambar teknik 2D (CAD) (port storytold/cadcraft v0.22.1) untuk Buitenzorg OS: perintah menggambar dan mengubah lewat klik atau ketikan, titik tangkap, ortho dan sudut polar, layer, arsiran, ukuran yang menghitung sendiri, larik, lembar cetak, serta berkas DXF, DWG, PDF, SVG, dan PNG. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. CadCraft is a 2D drafting (CAD) program (port of storytold/cadcraft v0.22.1) for Buitenzorg OS: draw and modify commands by click or by typing, object snaps, ortho and polar angles, layers, hatching, dimensions that measure themselves, arrays, sheets for plotting, and DXF, DWG, PDF, SVG and PNG files. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream CadCraft) · Buitenzorg Apps Port",
+  "license": "MIT OR Apache-2.0",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/cadcraft",
+  "permissions": [
+    "filesystem.read",
+    "filesystem.write"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "CADCRAFT.ELF",
+  "kind": "app"
+}

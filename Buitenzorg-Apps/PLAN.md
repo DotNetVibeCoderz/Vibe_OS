@@ -4,7 +4,7 @@
 >
 > Pedoman standar repo: [Instructions.txt](Instructions.txt) · Tracking progres harian: [Progress.md](Progress.md) · Katalog terpasang: [README.md](README.md) · Katalog Web 3D: [dotnetvibecoderz.github.io/Vibe_OS](https://dotnetvibecoderz.github.io/Vibe_OS/)
 >
-> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet & Aksesibilitas Disabilitas):** 28 Desember 2026 · **Ekspansi Fase 3 (Wave 14 — Storytold Craft Suite · 10 Flagship Pure-Rust Ports):** 30 Desember 2026
+> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet & Aksesibilitas Disabilitas):** 28 Desember 2026 · **Ekspansi Fase 3 (Wave 14 — Storytold Craft Suite · 10 Flagship Pure-Rust Ports):** 30 Desember 2026 · **Wave 15 (7 port Storytold lanjutan):** 31 Desember 2026
 
 ---
 
@@ -361,7 +361,7 @@ Melengkapi suite **Data Scientist** dengan studio **Reinforcement Learning (`RlS
 
 ---
 
-### Pilar H — Storytold ArtCraft Creative & Office Suite (`Wave 14` · 10 Port Flagship Pure-Rust Native ELF)
+### Pilar H — Storytold ArtCraft Creative & Office Suite (`Wave 14` & `Wave 15` · 17 Port Flagship Pure-Rust Native ELF)
 
 Ekspansi **Fase 3** menghadirkan seluruh keluarga proyek sumber terbuka **[storytold (ArtCraft Suite)](https://github.com/storytold)** (`Apache-2.0 OR MIT`, 100% Pure Rust, bebas C/C++/X11/Wayland) sebagai aplikasi **flagship native ELF statis** di Buitenzorg OS — melengkapi suite perkantoran, desain grafis, penerbitan desktop, UI/UX, penyuntingan foto, ilustrasi vektor, penyuntingan video non-linear, dan audio DAW kelas profesional di atas mesin bersama `storytold/craft-libs` & **Vello CPU**.
 
@@ -382,6 +382,13 @@ Ekspansi **Fase 3** menghadirkan seluruh keluarga proyek sumber terbuka **[story
 | `CR-08` | **Graphics** | **VectorCraft** (`Graphics/VectorCraft`) | [`storytold/vectorcraft`](https://github.com/storytold/vectorcraft) | Wave 14 | `P1` | **Ilustrasi Vektor & Desain Presisi Pure-Rust**: kurva Bézier kubik/pena, operasi boolean (*Union/Subtract/Intersect/Exclude*), gradien linear/radial, stroke & lapisan vektor, serta impor/ekspor `.SVG` & `.PDF` via Vello CPU. |
 | `CR-09` | **Multimedia** | **FilmCraft** (`Multimedia/FilmCraft`) | [`storytold/filmcraft`](https://github.com/storytold/filmcraft) | Wave 14 | `P1` | **Non-Linear Video Editor (NLE) Pure-Rust**: timeline multi-trek video & audio, pemotongan/transisi klip, koreksi warna (*color grading* LUT/lift-gamma-gain), pratinjau frame real-time, mixer audio, & ekspor berkas video. |
 | `CR-10` | **Multimedia** | **SoundCraft** (`Multimedia/SoundCraft`) | [`storytold/soundcraft`](https://github.com/storytold/soundcraft) | Wave 14 | `P1` | **Digital Audio Workstation (DAW) & Editor Gelombang Pure-Rust**: tampilan waveform & spektrogram multi-trek, potong/fade/normalisasi non-destruktif, efek DSP murni Rust (EQ parametrik, kompresor, reverb), perekaman & ekspor `.WAV`/`.FLAC`. |
+| `CR-11` | **Graphics** | **LightCraft** (`Graphics/LightCraft`) | [`storytold/lightcraft`](https://github.com/storytold/lightcraft) | Wave 15 | `P1` | **Studio Cuci Foto Non-Destruktif**: membuka RAW kamera dan JPG/PNG, pajanan, kurva nada, HSL, gradasi warna, masker, dan 41 preset; ekspor JPG/PNG/TIFF. |
+| `CR-12` | **Multimedia** | **EffectCraft** (`Multimedia/EffectCraft`) | [`storytold/effectcraft`](https://github.com/storytold/effectcraft) | Wave 15 | `P1` | **Studio Motion Graphics & Komposisi**: layer, kunci, 308 efek, animasi huruf, masker dan matte, layer 3D dengan kamera, suara; pratinjau dan ekspor MP4/WebM/MOV/GIF di latar. |
+| `CR-13` | **Multimedia** | **AniCraft** (`Multimedia/AniCraft`) | [`storytold/anicraft`](https://github.com/storytold/anicraft) | Wave 15 | `P1` | **Studio Animasi 2D Berlinimasa**: alat vektor, kunci, gerak klasik/bentuk/gerak dengan 28 laju, simbol, bayangan frame, suara; ekspor GIF/WebP/Lottie/HTML/SVG. |
+| `CR-14` | **Graphics** | **CadCraft** (`Graphics/CadCraft`) | [`storytold/cadcraft`](https://github.com/storytold/cadcraft) | Wave 15 | `P1` | **Studio Gambar Teknik CAD 2D**: baris perintah, snap objek, layer, ukuran, arsir, lembar cetak; membuka dan menyimpan DXF/DWG, ekspor PDF/SVG. |
+| `CR-15` | **Graphics** | **TextureCraft** (`Graphics/TextureCraft`) | [`storytold/texturecraft`](https://github.com/storytold/texturecraft) | Wave 15 | `P1` | **Studio Lukis Tekstur 3D**: melukis warna, kekasaran, logam, dan relief langsung di model, 93 material, masker pintar dari ukuran model, tampilan UV; ekspor peta PNG dan GLB. |
+| `CR-16` | **Graphics** | **MaterialCraft** (`Graphics/MaterialCraft`) | [`storytold/materialcraft`](https://github.com/storytold/materialcraft) | Wave 15 | `P1` | **Perancang Material Prosedural**: graf dengan lebih dari 500 jenis simpul, 30 material siap pakai, pratinjau 3D langsung; ekspor peta PNG. |
+| `CR-17` | **Graphics** | **StencilCraft** (`Graphics/StencilCraft`) | [`storytold/stencilcraft`](https://github.com/storytold/stencilcraft) | Wave 15 | `P1` | **Studio Stensil & Pola Potong**: papan berskala milimeter, sepuluh jenis proses, 24 pembangkit pola, koreksi lebar potong, pembagian lembar; ekspor SVG/DXF/PDF/PNG dan G-code laser. |
 
 ---
 

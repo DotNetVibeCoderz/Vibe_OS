@@ -29,4 +29,5 @@ python src/Graphics/PhotoCraft/scripts/build-buitenzorg.py
 
 ## Lisensi & Atribusi
 - Mesin upstream: `storytold/photocraft` & `storytold/craft-libs` (`Apache-2.0 OR MIT`).
+- Crate `option-ext` 0.2.0 (MPL-2.0) dipakai tanpa perubahan. Kode sumbernya: https://crates.io/crates/option-ext.
 - Font UI: `Inter` & `JetBrains Mono` (`SIL OFL 1.1`).
