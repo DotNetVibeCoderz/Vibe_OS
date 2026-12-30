@@ -4,7 +4,7 @@
 >
 > Pedoman standar repo: [Instructions.txt](Instructions.txt) · Tracking progres harian: [Progress.md](Progress.md) · Katalog terpasang: [README.md](README.md) · Katalog Web 3D: [dotnetvibecoderz.github.io/Vibe_OS](https://dotnetvibecoderz.github.io/Vibe_OS/)
 >
-> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet & Aksesibilitas Disabilitas):** 28 Desember 2026
+> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet & Aksesibilitas Disabilitas):** 28 Desember 2026 · **Ekspansi Fase 3 (Wave 14 — Storytold Craft Suite · 10 Flagship Pure-Rust Ports):** 30 Desember 2026
 
 ---
 
@@ -358,6 +358,30 @@ Melengkapi suite **Data Scientist** dengan studio **Reinforcement Learning (`RlS
 | `G-17` | **Games** | **KopiDash** (`Games/KopiDash`) | Wave 13 | `P1` | C# JIT + Skia + GPT Image Flare (`ID/EN`) | **Game Kasual Barista Manajemen Waktu**: racik 4 menu kopi & kedai khas dari 5 stasiun bahan untuk 3 antrean pelanggan simultan dengan bar kesabaran & kombo tip Rupiah. |
 | `G-18` | **Games** | **SamudraQuest** (`Games/SamudraQuest`) | Wave 13 | `P1` | C# JIT + Skia + GPT Image Flare (`ID/EN`) | **Petualangan Maritim Kapal Pinisi 2D**: berlayar di Kepulauan Rempah (*Sunda Kelapa, Makassar, Ternate, Banda Neira*) memakai sprite transparan Pinisi, berburu 4 peti harta karun & duel meriam perompak. |
 | `G-19` | **Games** | **CyberMaze3D** (`Games/CyberMaze3D`) | Wave 13 | `P0` | C# JIT + Real-Time 3D DDA Raycaster (`ID/EN`) | **Penjelajah Labirin 3D First-Person Nyata**: engine DDA Raycasting tekstur dinding **Kawung Cyber Neon 128×128**, kabut jarak, kristal energi 3D ber-Z-buffer, Pulse Laser & radar taktis 2D `12×12` live. |
+
+---
+
+### Pilar H — Storytold ArtCraft Creative & Office Suite (`Wave 14` · 10 Port Flagship Pure-Rust Native ELF)
+
+Ekspansi **Fase 3** menghadirkan seluruh keluarga proyek sumber terbuka **[storytold (ArtCraft Suite)](https://github.com/storytold)** (`Apache-2.0 OR MIT`, 100% Pure Rust, bebas C/C++/X11/Wayland) sebagai aplikasi **flagship native ELF statis** di Buitenzorg OS — melengkapi suite perkantoran, desain grafis, penerbitan desktop, UI/UX, penyuntingan foto, ilustrasi vektor, penyuntingan video non-linear, dan audio DAW kelas profesional di atas mesin bersama `storytold/craft-libs` & **Vello CPU**.
+
+**Standar Arsitektur Porting Craft Suite untuk Buitenzorg OS:**
+- **Target Biner**: Static non-PIE `ET_EXEC` ELF (`x86_64-unknown-linux-musl` linked dengan `../Buitenzorg/kernel/target/posix/x86_64/libbz.a` via `zig cc`), zero `eframe`/`wgpu`/`aws-lc-sys`/CMake.
+- **Anggaran Memori Kernel (`bz install`)**: Wajib menggunakan `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `-C force-unwind-tables=no`, `-Wl,--gc-sections`, serta linking langsung ke crate inti upstream agar ukuran `.bzpkg` tetap di bawah batas aman **16 MiB** pada heap kernel 72 MiB Buitenzorg OS.
+- **Antarmuka & Kepatuhan DoD**: GUI native Buitenzorg ABI v1 (`bz_win.rs`) dengan Vello CPU / rasterizer software murni Rust, dwibahasa **ID/EN**, tema **Gelap/Terang**, mode CLI headless (`--selftest` / `--convert`), verifikasi live QEMU, tangkapan layar, kit marketing dwibahasa, serta atribusi penuh ke `storytold` (`Apache-2.0 OR MIT`).
+
+| ID | Kategori | Aplikasi & Path (`src/...`) | Upstream Repository | Wave | Prioritas | Deskripsi & Kemampuan Utama |
+|---|---|---|---|---:|---|---|
+| `CR-01` | **Office** | **WordCraft** (`Office/WordCraft`) | [`storytold/wordcraft`](https://github.com/storytold/wordcraft) | Wave 14 | `P0` | **Pengolah Kata Profesional Pure-Rust**: baca/tulis `.DOCX`, `.ODT`, `.RTF`, `.MD`, `.HTML`, `.TXT`, ekspor `.PDF` native via `krilla`, tata letak halaman & rasterizer WYSIWYG **Vello CPU** (`wordcraft-doc`, `wordcraft-layout`, `wordcraft-render`, `wordcraft-docx`, `wordcraft-pdf`, `wordcraft-formats`), mode Kertas Gelap, & konverter CLI. |
+| `CR-02` | **Office** | **GridCraft** (`Office/GridCraft`) | [`storytold/gridcraft`](https://github.com/storytold/gridcraft) | Wave 14 | `P0` | **Spreadsheet & Analitik Data Pure-Rust**: baca/tulis `.XLSX`, `.XLS`, `.ODS`, `.CSV`, mesin formula modern (fungsi finansial/statistik/lookup, grafik ketergantungan sel), pemformatan kondisional, grafik Vello CPU, & ekspor `.PDF`/`.CSV`. |
+| `CR-03` | **Office** | **DeckCraft** (`Office/DeckCraft`) | [`storytold/deckcraft`](https://github.com/storytold/deckcraft) | Wave 14 | `P0` | **Studio Presentasi & Slide Deck Pure-Rust**: baca/tulis `.PPTX`, `.ODP`, ekspor `.PDF`/PNG via `krilla`/Vello CPU, tata letak master slide, tipografi `harfrust`/`skrifa`, bentuk vektor, tabel, & mode presentasi layar penuh. |
+| `CR-04` | **Office** | **PdfCraft** (`Office/PdfCraft`) | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) | Wave 14 | `P0` | **PDF Workbench & Studio Dokumen Pure-Rust**: baca/render PDF akurat (`hayro` + Vello CPU), gabung (*merge*), pisah (*split*), putar & susun ulang halaman, anotasi, redaksi teks, kompresi, & proteksi enkripsi `.PDF`. |
+| `CR-05` | **Graphics** | **DesignCraft** (`Graphics/DesignCraft`) | [`storytold/designcraft`](https://github.com/storytold/designcraft) | Wave 14 | `P1` | **Desktop Publishing & Tata Letak Halaman Pure-Rust**: editor tata letak multi-halaman (majalah, buku, brosur), *master pages*, alur teks bertautan (*threaded text frames*), grid/bleed/margin presisi, & ekspor `.PDF` siap cetak. |
+| `CR-06` | **Graphics** | **PhotoCraft** (`Graphics/PhotoCraft`) | [`storytold/photocraft`](https://github.com/storytold/photocraft) | Wave 14 | `P0` | **Editor Foto & Raster Berlapis Pure-Rust**: baca/tulis `.PSD` nyata, `.PNG`/`.JPG`/`.WebP`/`.BMP`, tumpukan layer & *blend modes*, masker non-destruktif, penyesuaian warna (Exposure/Curves/HSL), kuas & lapisan tipografi. |
+| `CR-07` | **Graphics** | **FigCraft** (`Graphics/FigCraft`) | [`storytold/figcraft`](https://github.com/storytold/figcraft) | Wave 14 | `P1` | **Studio Desain Antarmuka UI/UX & Prototyping Pure-Rust**: kanvas tak terbatas, *frames* & *auto-layout*, komponen berulang, *design tokens*/variabel warna, pratinjau alur prototipe, & ekspor `.SVG`/`.PNG`/CSS. |
+| `CR-08` | **Graphics** | **VectorCraft** (`Graphics/VectorCraft`) | [`storytold/vectorcraft`](https://github.com/storytold/vectorcraft) | Wave 14 | `P1` | **Ilustrasi Vektor & Desain Presisi Pure-Rust**: kurva Bézier kubik/pena, operasi boolean (*Union/Subtract/Intersect/Exclude*), gradien linear/radial, stroke & lapisan vektor, serta impor/ekspor `.SVG` & `.PDF` via Vello CPU. |
+| `CR-09` | **Multimedia** | **FilmCraft** (`Multimedia/FilmCraft`) | [`storytold/filmcraft`](https://github.com/storytold/filmcraft) | Wave 14 | `P1` | **Non-Linear Video Editor (NLE) Pure-Rust**: timeline multi-trek video & audio, pemotongan/transisi klip, koreksi warna (*color grading* LUT/lift-gamma-gain), pratinjau frame real-time, mixer audio, & ekspor berkas video. |
+| `CR-10` | **Multimedia** | **SoundCraft** (`Multimedia/SoundCraft`) | [`storytold/soundcraft`](https://github.com/storytold/soundcraft) | Wave 14 | `P1` | **Digital Audio Workstation (DAW) & Editor Gelombang Pure-Rust**: tampilan waveform & spektrogram multi-trek, potong/fade/normalisasi non-destruktif, efek DSP murni Rust (EQ parametrik, kompresor, reverb), perekaman & ekspor `.WAV`/`.FLAC`. |
 
 ---
 

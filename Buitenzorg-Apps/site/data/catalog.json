@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 130,
+    "osApps": 131,
     "desktopTools": 1,
-    "totalProducts": 131,
+    "totalProducts": 132,
     "categories": 20,
-    "screenshots": 527,
-    "totalPkgBytes": 39692825,
-    "totalPkgHuman": "37.85 MiB",
+    "screenshots": 531,
+    "totalPkgBytes": 55311892,
+    "totalPkgHuman": "52.75 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -114,7 +114,7 @@
         "id": "Perkantoran",
         "en": "Office"
       },
-      "count": 3
+      "count": 4
     },
     {
       "key": "Productivity",
@@ -6494,6 +6494,55 @@
       ],
       "marketingId": "assets/mkt/weathermini/banner-id.webp",
       "marketingEn": "assets/mkt/weathermini/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.wordcraft",
+      "slug": "wordcraft",
+      "name": "WordCraft",
+      "version": "0.22.0",
+      "category": "Office",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Perkantoran",
+        "en": "Office"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream WordCraft) · Buitenzorg Apps Port",
+      "license": "Apache-2.0 OR MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Flagship pure-Rust word processor for Buitenzorg OS (.docx, .doc, .odt, .rtf, .pdf, .md, .html) powered by storytold/wordcraft & Vello CPU",
+      "descId": "WordCraft adalah pengolah kata kelas profesional berbasis Rust murni (port resmi storytold/wordcraft v0.22.0) untuk Buitenzorg OS dengan dukungan penuh .DOCX, .DOC, .ODT, .RTF, .PDF, .MD, .HTML, .TXT, tata letak halaman WYSIWYG Vello CPU, tabel, daftar, catatan, undo/redo, mode Gelap/Terang, dan antarmuka dwibahasa ID/EN.",
+      "descEn": "WordCraft is a flagship pure-Rust word processor (official port of storytold/wordcraft v0.22.0) for Buitenzorg OS with native .DOCX, .DOC, .ODT, .RTF, .PDF, .MD, .HTML, and .TXT support, Vello CPU WYSIWYG page rendering, tables, lists, undo/redo, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "12/12 OK",
+      "pkgFile": "wordcraft.bzpkg",
+      "pkgBytes": 15619067,
+      "pkgSize": "14.90 MiB",
+      "sha256": "32a3c891f208f951ca0f377647ce93340ff07d98f7ce5ca88f4fdfd56b2c750b",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Office/WordCraft/wordcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Office/WordCraft/wordcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Office/WordCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Office/WordCraft/docs",
+      "installCmd": "bz install wordcraft",
+      "runCmd": "run wordcraft",
+      "icon": "assets/icons/wordcraft.webp",
+      "screenshots": [
+        "assets/shots/wordcraft/01-report-dark-id.webp",
+        "assets/shots/wordcraft/02-report-light-id.webp",
+        "assets/shots/wordcraft/03-handbook-dark-en.webp",
+        "assets/shots/wordcraft/04-letter-darkpaper-id.webp"
+      ],
+      "marketingId": "assets/mkt/wordcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/wordcraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

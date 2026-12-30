@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **130 aplikasi OS + App Browser (100% Roadmap · 140 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** termasuk 5 game baru Wave 13 `CyberMaze3D`, `KartuNusantara`, `UlarTangga3D`, `KopiDash`, `SamudraQuest`, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, dan panduan install di Buitenzorg OS). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **131 aplikasi OS + App Browser (141 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Flagship Pure-Rust `WordCraft v0.22.0` (`storytold/wordcraft`) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 130 aplikasi OS (berkas ini)
-├── PLAN.md                                # Roadmap 130 produk (Fase 1 Harian + Fase 2 Profesi/DataSci/RL, Widget, AI, Aksesibilitas & Wave 13 Games)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (130/130 live QEMU · 100%!)
+├── README.md                              # Dokumentasi utama & katalog 131 aplikasi OS (berkas ini)
+├── PLAN.md                                # Roadmap 140 produk (Fase 1 Harian + Fase 2 Profesi/Widget/AI/Aksesibilitas + Fase 3 Wave 14 Storytold Craft Suite)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (131 aplikasi terverifikasi live QEMU!)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -76,6 +76,7 @@ Buitenzorg-Apps/
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
 │   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
+│   ├── Office/WordCraft/                  # Flagship Pure-Rust Word Processor: storytold/wordcraft v0.22 + Vello CPU + Krilla PDF (Port · ID/EN)
 │   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
 │   ├── Productivity/Kontak/               # Buku Alamat 3-Panel, Grup & Ekspor vCard 3.0 (Original · ID/EN)
 │   ├── Productivity/SmartPlanner/         # Perencana Blok Waktu Harian AI, Guard Overload & Ekspor .ICS (Original · ID/EN)
@@ -170,6 +171,7 @@ Buitenzorg-Apps/
 │   ├── Office/LembarKerja/lembarkerja.bzpkg
 │   ├── Office/Naskah/naskah.bzpkg
 │   ├── Office/Slaid/slaid.bzpkg
+│   ├── Office/WordCraft/wordcraft.bzpkg
 │   ├── Productivity/Kalender/kalender.bzpkg
 │   ├── Productivity/Kontak/kontak.bzpkg
 │   ├── Productivity/SmartPlanner/smartplanner.bzpkg
@@ -348,6 +350,7 @@ Buitenzorg-Apps/
 | 122 | **ModelEvalLab** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` | Original | 118 KiB | ✅ **10/10 OK** (`MILESTONE: MODELEVALLAB OK` di QEMU) | Laboratorium **Evaluasi Model ML**: bandingkan 3 model kandidat, slider threshold (`0.25–0.80`), **Confusion Matrix `2×2`** live, plot **Kurva ROC & AUC Trapezoidal nyata**, & audit *Fairness*. | [Source & README](src/Profession/DataScientist/ModelEvalLab/README.md) · [Paket](packages/Profession/DataScientist/ModelEvalLab/README.md) · [Marketing ID](src/Profession/DataScientist/ModelEvalLab/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/ModelEvalLab/docs/marketing/en/marketing-copy.md) |
 | 123 | **NotebookLab** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + `.IPYNB` | Original | 120 KiB | ✅ **11/11 OK** (`MILESTONE: NOTEBOOKLAB OK` di QEMU) | **Notebook Data Science Multi-Sel** dengan evaluator vektor statistik live (`mean`, `std`, `corr`, `linreg`, `zscore`), grafik batang mini, & ekspor asli **Jupyter Notebook v4 (`.IPYNB`)**. | [Source & README](src/Profession/DataScientist/NotebookLab/README.md) · [Paket](packages/Profession/DataScientist/NotebookLab/README.md) · [Marketing ID](src/Profession/DataScientist/NotebookLab/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/NotebookLab/docs/marketing/en/marketing-copy.md) |
 | 124 | **FeatureVault** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + SQLite 3 | Original | 134 KiB | ✅ **10/10 OK** (`MILESTONE: FEATUREVAULT OK` di QEMU) | **MLOps Feature Store SQLite 3 (`FEATVAULT.DB`)** & monitor **Data Drift statistik nyata (`PSI` & `KS-Statistic`)** dengan histogram distribusi ganda 6-bin & laporan audit `.MD`. | [Source & README](src/Profession/DataScientist/FeatureVault/README.md) · [Paket](packages/Profession/DataScientist/FeatureVault/README.md) · [Marketing ID](src/Profession/DataScientist/FeatureVault/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/FeatureVault/docs/marketing/en/marketing-copy.md) |
+| 131 | **WordCraft** *(Flagship Port · Wave 14)* | `Office` (`OFFICE`) | `0.22.0` | Pure Rust Static ELF (`storytold/wordcraft` + `Vello CPU` + `Krilla`) | **Port** ([`storytold/wordcraft`](https://github.com/storytold/wordcraft), Apache-2.0/MIT) | `14.90 MiB` (`14.81 MiB` ELF) | ✅ **12/12 OK** (`MILESTONE: WORDCRAFT OK` di QEMU) | **Pengolah Kata Flagship Pure-Rust** dwibahasa **ID/EN**: baca/tulis `.DOCX` OOXML, `.ODT`, `.RTF`, `.MD`, `.HTML`, `.TXT`, ekspor `.PDF` native `krilla`, rasterizer halaman WYSIWYG **Vello CPU**, Kertas Gelap, Ribbon Format, Outline & CLI `--convert`. | [Source & README](src/Office/WordCraft/README.md) · [Docs](src/Office/WordCraft/docs/testing.md) · [Paket](packages/Office/WordCraft/README.md) · [Marketing ID](src/Office/WordCraft/docs/marketing/id/marketing-copy.md) · [EN](src/Office/WordCraft/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -800,6 +803,15 @@ Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession
 | ![KartuNusantara Dark](src/Games/KartuNusantara/docs/screenshot/01-duel-dark-id.png) | ![UlarTangga3D Dark](src/Games/UlarTangga3D/docs/screenshot/01-board-dark-id.png) |
 | **KopiDash (Barista Kedai Kopi Bogor + Kombo)** | **BalapNusantara (Skybox + Sprite GT-R GPT Image Flare)** |
 | ![KopiDash Dark](src/Games/KopiDash/docs/screenshot/01-cafe-dark-id.png) | ![BalapNusantara Dark](src/Games/BalapNusantara/docs/screenshot/01-puncak-dark.png) |
+
+### 131. WordCraft (`v0.22.0`) — Flagship Pure-Rust Word Processor (Port Resmi `storytold/wordcraft` · Wave 14)
+
+- **Source Code**: [`src/Office/WordCraft`](src/Office/WordCraft/README.md) · **Installer**: [`wordcraft.bzpkg`](packages/Office/WordCraft/wordcraft.bzpkg) (`14.90 MiB`, `14.81 MiB` static non-PIE `ET_EXEC` ELF `x86_64`) · **QEMU**: ✅ **12/12 OK** (`MILESTONE: WORDCRAFT OK`).
+- **Atribusi Upstream**: Port resmi berbasis crate inti murni Rust [`storytold/wordcraft`](https://github.com/storytold/wordcraft) (`v0.22.0`, `Apache-2.0 OR MIT`) — `wordcraft-doc`, `wordcraft-fonts` (6-face OFL), `wordcraft-layout`, `wordcraft-render` (Vello CPU), `wordcraft-docx`, `wordcraft-pdf` (Krilla), dan `wordcraft-formats` (`.ODT`, `.RTF`, `.MD`, `.HTML`, `.TXT`).
+
+| WordCraft Dark Mode (Laporan Ekosistem ID · Vello CPU) | WordCraft Light Mode & Dark Paper (Surat Resmi) |
+|---|---|
+| ![WordCraft Dark ID](src/Office/WordCraft/docs/screenshot/01-report-dark-id.png) | ![WordCraft Dark Paper](src/Office/WordCraft/docs/screenshot/04-letter-darkpaper-id.png) |
 
 ---
 

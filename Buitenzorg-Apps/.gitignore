@@ -29,6 +29,7 @@ TestResults/
 **/__pycache__/
 *.py[cod]
 *.elf
+*.ELF
 *.o
 *.a
 *.so

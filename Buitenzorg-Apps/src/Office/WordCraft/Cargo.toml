@@ -1,0 +1,33 @@
+[package]
+name = "wordcraft-buitenzorg"
+version = "0.22.0"
+edition = "2024"
+description = "WordCraft for Buitenzorg OS — Native Rust Flagship Word Processor powered by storytold/wordcraft crates & Vello CPU"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+wordcraft-doc = { git = "https://github.com/storytold/wordcraft", rev = "71d8cf949cfafdc7ddef513a8cefbf4899c43514" }
+wordcraft-fonts = { git = "https://github.com/storytold/wordcraft", rev = "71d8cf949cfafdc7ddef513a8cefbf4899c43514" }
+wordcraft-layout = { git = "https://github.com/storytold/wordcraft", rev = "71d8cf949cfafdc7ddef513a8cefbf4899c43514" }
+wordcraft-render = { git = "https://github.com/storytold/wordcraft", rev = "71d8cf949cfafdc7ddef513a8cefbf4899c43514" }
+wordcraft-docx = { git = "https://github.com/storytold/wordcraft", rev = "71d8cf949cfafdc7ddef513a8cefbf4899c43514" }
+wordcraft-pdf = { git = "https://github.com/storytold/wordcraft", rev = "71d8cf949cfafdc7ddef513a8cefbf4899c43514" }
+wordcraft-formats = { git = "https://github.com/storytold/wordcraft", rev = "71d8cf949cfafdc7ddef513a8cefbf4899c43514" }
+wordcraft-geom = { git = "https://github.com/storytold/wordcraft", rev = "71d8cf949cfafdc7ddef513a8cefbf4899c43514" }
+serde_json = "1"
+
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4" }
+
+[patch."https://github.com/storytold/craft-libs"]
+craft-image-codecs = { path = "patches/craft-image-codecs" }
+
+[patch."https://github.com/storytold/wordcraft"]
+wordcraft-fonts = { path = "patches/wordcraft-fonts" }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
