@@ -1,10 +1,12 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Katalog visual resmi, kumpulan tangkapan layar (*screenshot*) langsung, dan aset konten marketing siap publikasi untuk ekosistem **Buitenzorg Apps** (**130 aplikasi Buitenzorg OS + Buitenzorg App Browser · 140 Paket Pasar — 100% Roadmap Wave 0–13!**) serta situs GitHub Pages 3D interaktif:
+Tangkapan layar dan materi marketing siap pakai untuk **Buitenzorg Apps**: **147 aplikasi Buitenzorg OS + Buitenzorg App Browser · 157 paket di Pasar · Wave 0–15**, termasuk **17 studio ArtCraft**.
 
-> **Situs Publikasi Live (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**
+> **Situs (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** · [bagian ArtCraft](https://dotnetvibecoderz.github.io/Vibe_OS/#artcraft)
 
-Sejumlah gambar konten marketing di folder ini memadukan **karya latar 3D studio dari MCP GPT Image 2.5 Flare (Microsoft Foundry)** dengan **tangkapan layar asli beresolusi tinggi** dari situs GitHub Pages 3D (**130 Aplikasi OS · 20 Kategori · 100% Roadmap Wave 0–13**), aplikasi Buitenzorg OS di QEMU (termasuk *PerambanServo*, *MlStudio v2* 12 algoritma `GraviLearn`, *RlStudio* `RLNet`, *CyberMaze3D* 3D Raycasting, dan *BalapNusantara 3D*), serta keterangan instalasi resmi paket universal **`.bzpkg`**.
+Gambar marketing memadukan **latar 3D dari GPT Image 2.5 Flare** dengan **tangkapan layar asli** situs dan aplikasi yang berjalan di Buitenzorg OS (QEMU).
+
+Diperbarui 31 Desember 2026.
 
 ---
 
@@ -12,114 +14,132 @@ Sejumlah gambar konten marketing di folder ini memadukan **karya latar 3D studio
 
 ```text
 Buitenzorg-Apps/docs/
-├── README.md                                       # Indeks galeri & keterangan lengkap (berkas ini)
-├── screenshot/                                     # 8 tangkapan layar asli situs GitHub Pages 3D (Desktop & Mobile)
-│   ├── 01-storefront-hero-dark.png                 # Hero Dark Mode + Konstelasi 3D WebGL & PerambanServo
-│   ├── 02-storefront-hero-light-en.png             # Hero Light Mode (EN) + Render Blender 3D BalapNusantara
-│   ├── 03-storefront-flagship-bento.png            # Sorotan Flagship Bento Asimetris (5 Aplikasi Utama)
-│   ├── 04-storefront-catalog-search.png            # Pencarian Instan, 20 Kategori, Filter Multi-Aspek & Grid 3D
-│   ├── 05-storefront-modal-download.png            # Modal Detail Produk, Unduh .bzpkg/.sha256 & Tab Install OS
-│   ├── 06-storefront-install-mkonsol.png           # Panduan 3 Metode Instalasi di Buitenzorg OS
-│   ├── 07-storefront-mobile-responsive.png         # Tampilan Mobile Responsif (390×844 @2x)
-│   └── 08-storefront-mkonsol-appbrowser.png        # Simulator Terminal MKonsol + Banner App Browser Desktop
+├── README.md            # Indeks ini
+├── screenshot/          # 12 tangkapan layar situs, desktop dan ponsel
 └── marketing/
-    ├── id/                                         # Konten Marketing Bahasa Indonesia (4 Gambar + Copy Siap Post)
-    │   ├── 01-instagram-launch-square.png          # 1080×1080 — Post Peluncuran (Instagram/LinkedIn/Facebook)
-    │   ├── 02-keynote-banner-landscape.png         # 1600×900  — Banner Utama (X/LinkedIn/YouTube/GitHub)
-    │   ├── 03-story-feature-portrait.png           # 1080×1920 — Poster Vertikal (IG Story/Reels/TikTok/WA)
-    │   ├── 04-carousel-install-guide-landscape.png # 1600×900  — Infografis 3 Langkah Install di Buitenzorg OS
-    │   └── marketing-copy.md                       # Kumpulan caption & skrip publikasi Bahasa Indonesia
-    └── en/                                         # Konten Marketing English (4 Images + Ready-to-Post Copy)
-        ├── 01-instagram-launch-square.png          # 1080×1080 — Launch Square Post
-        ├── 02-keynote-banner-landscape.png         # 1600×900  — Keynote Hero Banner
-        ├── 03-story-feature-portrait.png           # 1080×1920 — Vertical Story / Reels Poster
-        ├── 04-carousel-install-guide-landscape.png # 1600×900  — 3-Step OS Installation Infographic
-        └── marketing-copy.md                       # Ready-to-publish English social media captions
+    ├── id/              # 7 gambar + marketing-copy.md (Bahasa Indonesia)
+    └── en/              # 7 gambar + marketing-copy.md (English)
 ```
 
 ---
 
 ## 1. Konten Marketing Bahasa Indonesia (`docs/marketing/id/`)
 
-Lihat teks caption siap pakai per platform di **[marketing/id/marketing-copy.md](marketing/id/marketing-copy.md)**.
+Teks caption per platform: **[marketing/id/marketing-copy.md](marketing/id/marketing-copy.md)**.
 
-### 1.1 Post Peluncuran Square (`1080×1080`)
-![Launch Square ID](marketing/id/01-instagram-launch-square.png)
-- **Berkas:** `docs/marketing/id/01-instagram-launch-square.png`
-- **Keterangan:** Materi utama pengumuman pencapaian **100% Roadmap (130 Aplikasi OS + App Browser · 140 Paket Pasar)** katalog web 3D **Buitenzorg Apps** untuk Instagram Feed, LinkedIn, dan Facebook. Menggabungkan latar konstelasi kristal obsidian-zamrud 3D (*GPT Image Flare*) dengan screenshot terbaru Hero 3D Storefront, sisipan aplikasi **CyberMaze3D (3D Raycaster)** dan **RlStudio (RL + ML v2)** live QEMU, ringkasan metrik (`130 Aplikasi OS · 20 Kategori · 100% Lulus QEMU · ID·EN`), dan tautan live GitHub Pages.
-
-### 1.2 Banner Keynote Landscape (`1600×900`)
-![Keynote Banner ID](marketing/id/02-keynote-banner-landscape.png)
-- **Berkas:** `docs/marketing/id/02-keynote-banner-landscape.png`
-- **Keterangan:** Banner layar lebar untuk header X/Twitter, artikel LinkedIn, thumbnail YouTube, dan presentasi rilis **Wave 0–13 (130 Aplikasi OS)**. Menampilkan latar pita kristal zamrud-emas 3D (*GPT Image Flare*), ringkasan 7 pilar ekosistem (**39 Harian + PerambanServo · 14 Game 2D/3D · 38 Profesi termasuk MlStudio v2 & RlStudio · 22 Widget · 20 AI Hibrida · 6 Aksesibilitas**), serta perbandingan langsung tampilan **Dark Mode (ID)** dan **Light Mode (EN)** dari storefront 3D.
-
-### 1.3 Poster Vertikal Story / Reels (`1080×1920`)
-![Story Portrait ID](marketing/id/03-story-feature-portrait.png)
-- **Berkas:** `docs/marketing/id/03-story-feature-portrait.png`
-- **Keterangan:** Format vertikal 9:16 untuk Instagram Story, Reels, TikTok, dan WhatsApp Status. Menonjolkan tangkapan layar pencarian instan & **20 kategori**, pratinjau responsif ponsel (`390×844`), 3 kartu sorotan (*130 Aplikasi · 7 Pilar*, *Unduh `.bzpkg` 1 Klik*, *Install Instan di OS*), dan cuplikan terminal `$ bz install cybermaze3d` (`130/130 QEMU`).
-
-### 1.4 Infografis Cara Install di Buitenzorg OS (`1600×900`)
-![Install Guide Infographic ID](marketing/id/04-carousel-install-guide-landscape.png)
-- **Berkas:** `docs/marketing/id/04-carousel-install-guide-landscape.png`
-- **Keterangan:** Infografis edukatif yang menjelaskan cara mengunduh paket `.bzpkg` + `.sha256` dari 130 aplikasi di modal detail produk hingga memasangnya di Buitenzorg OS melalui 3 metode resmi (*Terminal MKonsol*, *GUI Berkas → Pemasang*, atau *Repo HTTP Lokal `bz repo serve`*), dipadukan dengan latar kubus modul data 3D zamrud (*GPT Image Flare*) dan tangkapan layar Simulator MKonsol.
+| Gambar | Ukuran | Kegunaan |
+| :--- | :--- | :--- |
+| [![01-instagram-launch-square](marketing/id/01-instagram-launch-square.png)](marketing/id/01-instagram-launch-square.png) | `1080×1080` | **`01-instagram-launch-square.png`**<br>Pengumuman 147 aplikasi untuk Instagram, LinkedIn, dan Facebook |
+| [![02-keynote-banner-landscape](marketing/id/02-keynote-banner-landscape.png)](marketing/id/02-keynote-banner-landscape.png) | `1600×900` | **`02-keynote-banner-landscape.png`**<br>Banner ekosistem untuk X, LinkedIn, YouTube, dan artikel |
+| [![03-story-feature-portrait](marketing/id/03-story-feature-portrait.png)](marketing/id/03-story-feature-portrait.png) | `1080×1920` | **`03-story-feature-portrait.png`**<br>Poster tegak untuk Story, Reels, TikTok, dan WhatsApp |
+| [![04-carousel-install-guide-landscape](marketing/id/04-carousel-install-guide-landscape.png)](marketing/id/04-carousel-install-guide-landscape.png) | `1600×900` | **`04-carousel-install-guide-landscape.png`**<br>Panduan pasang dalam tiga langkah |
+| [![05-artcraft-suite-landscape](marketing/id/05-artcraft-suite-landscape.png)](marketing/id/05-artcraft-suite-landscape.png) | `1600×900` | **`05-artcraft-suite-landscape.png`**<br>Ke-17 studio ArtCraft dengan tangkapan layarnya |
+| [![06-artcraft-suite-square](marketing/id/06-artcraft-suite-square.png)](marketing/id/06-artcraft-suite-square.png) | `1080×1080` | **`06-artcraft-suite-square.png`**<br>ArtCraft untuk feed: tiga jendela dan 17 ikon |
+| [![07-artcraft-story-portrait](marketing/id/07-artcraft-story-portrait.png)](marketing/id/07-artcraft-story-portrait.png) | `1080×1920` | **`07-artcraft-story-portrait.png`**<br>ArtCraft untuk Story dan Reels |
 
 ---
 
 ## 2. English Marketing Suite (`docs/marketing/en/`)
 
-See ready-to-publish English social media copy in **[marketing/en/marketing-copy.md](marketing/en/marketing-copy.md)**.
+Captions per platform: **[marketing/en/marketing-copy.md](marketing/en/marketing-copy.md)**.
 
-| Asset | Resolution | Preview | Description |
-| :--- | :--- | :--- | :--- |
-| `01-instagram-launch-square.png` | `1080×1080` | ![Launch EN](marketing/en/01-instagram-launch-square.png) | Square milestone post highlighting **130 OS apps**, **20 categories**, live QEMU *CyberMaze3D* & *RlStudio* previews. |
-| `02-keynote-banner-landscape.png` | `1600×900` | ![Keynote EN](marketing/en/02-keynote-banner-landscape.png) | Wide hero banner for X, LinkedIn, YouTube & press releases contrasting Dark & Light 3D storefront views across all 7 pillars (Waves 0–13). |
-| `03-story-feature-portrait.png` | `1080×1920` | ![Story EN](marketing/en/03-story-feature-portrait.png) | Vertical 9:16 poster featuring instant search, **20 categories**, mobile responsive UI, and CLI install callout (`130/130 QEMU`). |
-| `04-carousel-install-guide-landscape.png` | `1600×900` | ![Install EN](marketing/en/04-carousel-install-guide-landscape.png) | 3-step installation visual guide for all 130 `.bzpkg` archives pairing the product detail download modal & live MKonsol SHA-256 verification simulator. |
+| Image | Size | Use |
+| :--- | :--- | :--- |
+| [![01-instagram-launch-square](marketing/en/01-instagram-launch-square.png)](marketing/en/01-instagram-launch-square.png) | `1080×1080` | **`01-instagram-launch-square.png`**<br>Announcement of 147 apps for Instagram, LinkedIn and Facebook |
+| [![02-keynote-banner-landscape](marketing/en/02-keynote-banner-landscape.png)](marketing/en/02-keynote-banner-landscape.png) | `1600×900` | **`02-keynote-banner-landscape.png`**<br>Ecosystem banner for X, LinkedIn, YouTube and articles |
+| [![03-story-feature-portrait](marketing/en/03-story-feature-portrait.png)](marketing/en/03-story-feature-portrait.png) | `1080×1920` | **`03-story-feature-portrait.png`**<br>Portrait poster for Story, Reels, TikTok and WhatsApp |
+| [![04-carousel-install-guide-landscape](marketing/en/04-carousel-install-guide-landscape.png)](marketing/en/04-carousel-install-guide-landscape.png) | `1600×900` | **`04-carousel-install-guide-landscape.png`**<br>Install guide in three steps |
+| [![05-artcraft-suite-landscape](marketing/en/05-artcraft-suite-landscape.png)](marketing/en/05-artcraft-suite-landscape.png) | `1600×900` | **`05-artcraft-suite-landscape.png`**<br>All 17 ArtCraft studios with their screenshots |
+| [![06-artcraft-suite-square](marketing/en/06-artcraft-suite-square.png)](marketing/en/06-artcraft-suite-square.png) | `1080×1080` | **`06-artcraft-suite-square.png`**<br>ArtCraft for the feed: three windows and 17 icons |
+| [![07-artcraft-story-portrait](marketing/en/07-artcraft-story-portrait.png)](marketing/en/07-artcraft-story-portrait.png) | `1080×1920` | **`07-artcraft-story-portrait.png`**<br>ArtCraft for Story and Reels |
 
 ---
 
-## 3. Galeri Tangkapan Layar Langsung (`docs/screenshot/`)
+## 3. Tangkapan Layar Situs (`docs/screenshot/`)
 
-| Berkas | Tampilan & Keterangan |
+| Berkas | Isi |
 | :--- | :--- |
-| **[01-storefront-hero-dark.png](screenshot/01-storefront-hero-dark.png)** | Halaman utama **Dark Mode (ID)** dengan konstelasi Three.js WebGL 3D, statistik **130 Aplikasi OS · 20 Kategori**, dan showcase 3D *PerambanServo* live QEMU. |
-| **[02-storefront-hero-light-en.png](screenshot/02-storefront-hero-light-en.png)** | Halaman utama **Light Mode (EN)** (*Morning Glasshouse*) menampilkan render 3D Cycles Blender *BalapNusantara GT-R* dan 130 OS Apps. |
-| **[03-storefront-flagship-bento.png](screenshot/03-storefront-flagship-bento.png)** | Tata letak **Flagship Bento Asimetris** menyoroti *PerambanServo*, *MlStudio v2*, *RlStudio*, *CyberMaze3D*, dan *BalapNusantara 3D*. |
-| **[04-storefront-catalog-search.png](screenshot/04-storefront-catalog-search.png)** | Bilah pencarian instan (`/`), dropdown filter (*Pilar*, *Asal*, *Runtime*, *Urutkan*), **20 pill kategori** dengan jumlah produk (131 total), dan grid kartu 3D. |
-| **[05-storefront-modal-download.png](screenshot/05-storefront-modal-download.png)** | Modal detail aplikasi lengkap dengan tombol unduh langsung `.bzpkg` & `.sha256`, galeri screenshot + Lightbox, spesifikasi, dan 3 tab cara install. |
-| **[06-storefront-install-mkonsol.png](screenshot/06-storefront-install-mkonsol.png)** | Bagian panduan instalasi resmi 3 metode di Buitenzorg OS (*MKonsol*, *Berkas GUI*, dan *Repo HTTP Lokal*). |
-| **[07-storefront-mobile-responsive.png](screenshot/07-storefront-mobile-responsive.png)** | Tampilan responsif mobile `390×844` dengan *Floating Island Navbar*, menu drawer hamburger, dan kartu metrik 2×2 tanpa overflow. |
-| **[08-storefront-mkonsol-appbrowser.png](screenshot/08-storefront-mkonsol-appbrowser.png)** | Simulator terminal **MKonsol** interaktif (memverifikasi `BZPK v1` + `SHA-256` & `MILESTONE OK`) beserta fitur **Buitenzorg App Browser** untuk PC. |
+| **[01-storefront-hero-dark.png](screenshot/01-storefront-hero-dark.png)** | Halaman utama gelap (ID): 147 aplikasi, 20 kategori, dan TextureCraft di panggung |
+| **[02-storefront-hero-light-en.png](screenshot/02-storefront-hero-light-en.png)** | Halaman utama terang (EN) dengan LightCraft di panggung |
+| **[03-storefront-flagship-bento.png](screenshot/03-storefront-flagship-bento.png)** | Bagian unggulan: PerambanServo dan MlStudio |
+| **[04-storefront-catalog-search.png](screenshot/04-storefront-catalog-search.png)** | Katalog 148 produk dengan pencarian, saringan, dan 20 kategori |
+| **[05-storefront-modal-download.png](screenshot/05-storefront-modal-download.png)** | Detail TextureCraft: unduh `.bzpkg` dan `.sha256`, galeri, kode sumber |
+| **[06-storefront-install-mkonsol.png](screenshot/06-storefront-install-mkonsol.png)** | Tiga cara memasang aplikasi di Buitenzorg OS |
+| **[07-storefront-mobile-responsive.png](screenshot/07-storefront-mobile-responsive.png)** | Halaman utama di ponsel (390×844, @2x) |
+| **[08-storefront-mkonsol-appbrowser.png](screenshot/08-storefront-mkonsol-appbrowser.png)** | Simulator MKonsol memasang LightCraft |
+| **[09-storefront-artcraft-flagship.png](screenshot/09-storefront-artcraft-flagship.png)** | Bagian ArtCraft di unggulan: TextureCraft dan EffectCraft |
+| **[10-storefront-artcraft-studios-light-en.png](screenshot/10-storefront-artcraft-studios-light-en.png)** | Kartu studio ArtCraft, terang (EN) |
+| **[11-storefront-artcraft-catalog.png](screenshot/11-storefront-artcraft-catalog.png)** | Pencarian `storytold` menampilkan ke-17 aplikasi ArtCraft |
+| **[12-storefront-artcraft-mobile.png](screenshot/12-storefront-artcraft-mobile.png)** | Bagian ArtCraft di ponsel |
 
-## Logistik
+---
+
+## 4. Studio ArtCraft (Wave 14–15)
+
+Port aplikasi sumber terbuka storytold. Setiap aplikasi punya empat tangkapan layar desktop, satu tampilan ponsel, serta kit marketing ID dan EN.
+
+### Dokumen
+
+- [WordCraft](../src/Office/WordCraft/docs/testing.md) · [Tangkapan layar](../src/Office/WordCraft/docs/screenshot/) · [Promosi ID](../src/Office/WordCraft/docs/marketing/id/) · [English](../src/Office/WordCraft/docs/marketing/en/)
+- [GridCraft](../src/Office/GridCraft/docs/testing.md) · [Tangkapan layar](../src/Office/GridCraft/docs/screenshot/) · [Promosi ID](../src/Office/GridCraft/docs/marketing/id/) · [English](../src/Office/GridCraft/docs/marketing/en/)
+- [DeckCraft](../src/Office/DeckCraft/docs/testing.md) · [Tangkapan layar](../src/Office/DeckCraft/docs/screenshot/) · [Promosi ID](../src/Office/DeckCraft/docs/marketing/id/) · [English](../src/Office/DeckCraft/docs/marketing/en/)
+- [PdfCraft](../src/Office/PdfCraft/docs/testing.md) · [Tangkapan layar](../src/Office/PdfCraft/docs/screenshot/) · [Promosi ID](../src/Office/PdfCraft/docs/marketing/id/) · [English](../src/Office/PdfCraft/docs/marketing/en/)
+
+### Gambar dan desain
+
+- [PhotoCraft](../src/Graphics/PhotoCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/PhotoCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/PhotoCraft/docs/marketing/id/) · [English](../src/Graphics/PhotoCraft/docs/marketing/en/)
+- [LightCraft](../src/Graphics/LightCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/LightCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/LightCraft/docs/marketing/id/) · [English](../src/Graphics/LightCraft/docs/marketing/en/)
+- [DesignCraft](../src/Graphics/DesignCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/DesignCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/DesignCraft/docs/marketing/id/) · [English](../src/Graphics/DesignCraft/docs/marketing/en/)
+- [FigCraft](../src/Graphics/FigCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/FigCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/FigCraft/docs/marketing/id/) · [English](../src/Graphics/FigCraft/docs/marketing/en/)
+- [VectorCraft](../src/Graphics/VectorCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/VectorCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/VectorCraft/docs/marketing/id/) · [English](../src/Graphics/VectorCraft/docs/marketing/en/)
+
+### Teknik dan 3D
+
+- [CadCraft](../src/Graphics/CadCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/CadCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/CadCraft/docs/marketing/id/) · [English](../src/Graphics/CadCraft/docs/marketing/en/)
+- [StencilCraft](../src/Graphics/StencilCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/StencilCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/StencilCraft/docs/marketing/id/) · [English](../src/Graphics/StencilCraft/docs/marketing/en/)
+- [MaterialCraft](../src/Graphics/MaterialCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/MaterialCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/MaterialCraft/docs/marketing/id/) · [English](../src/Graphics/MaterialCraft/docs/marketing/en/)
+- [TextureCraft](../src/Graphics/TextureCraft/docs/testing.md) · [Tangkapan layar](../src/Graphics/TextureCraft/docs/screenshot/) · [Promosi ID](../src/Graphics/TextureCraft/docs/marketing/id/) · [English](../src/Graphics/TextureCraft/docs/marketing/en/)
+
+### Film dan suara
+
+- [FilmCraft](../src/Multimedia/FilmCraft/docs/testing.md) · [Tangkapan layar](../src/Multimedia/FilmCraft/docs/screenshot/) · [Promosi ID](../src/Multimedia/FilmCraft/docs/marketing/id/) · [English](../src/Multimedia/FilmCraft/docs/marketing/en/)
+- [EffectCraft](../src/Multimedia/EffectCraft/docs/testing.md) · [Tangkapan layar](../src/Multimedia/EffectCraft/docs/screenshot/) · [Promosi ID](../src/Multimedia/EffectCraft/docs/marketing/id/) · [English](../src/Multimedia/EffectCraft/docs/marketing/en/)
+- [AniCraft](../src/Multimedia/AniCraft/docs/testing.md) · [Tangkapan layar](../src/Multimedia/AniCraft/docs/screenshot/) · [Promosi ID](../src/Multimedia/AniCraft/docs/marketing/id/) · [English](../src/Multimedia/AniCraft/docs/marketing/en/)
+- [SoundCraft](../src/Multimedia/SoundCraft/docs/testing.md) · [Tangkapan layar](../src/Multimedia/SoundCraft/docs/screenshot/) · [Promosi ID](../src/Multimedia/SoundCraft/docs/marketing/id/) · [English](../src/Multimedia/SoundCraft/docs/marketing/en/)
+
+---
+
+## 5. Aplikasi lain per kategori
+
+### Logistik
 
 - [GudangWMS](../src/Profession/Logistics/GudangWMS/README.md) · [Tangkapan layar](../src/Profession/Logistics/GudangWMS/docs/screenshot/) · [Promosi ID](../src/Profession/Logistics/GudangWMS/docs/marketing/id/) · [English](../src/Profession/Logistics/GudangWMS/docs/marketing/en/)
 
-## Pertanian
+### Pertanian
 
 - [TaniSmart](../src/Profession/Agriculture/TaniSmart/README.md) · [Tangkapan layar](../src/Profession/Agriculture/TaniSmart/docs/screenshot/) · [Promosi ID](../src/Profession/Agriculture/TaniSmart/docs/marketing/id/) · [English](../src/Profession/Agriculture/TaniSmart/docs/marketing/en/)
 
-## Kuliner
+### Kuliner
 
 - [KitchenCosting](../src/Profession/Culinary/KitchenCosting/README.md) · [Tangkapan layar](../src/Profession/Culinary/KitchenCosting/docs/screenshot/) · [Promosi ID](../src/Profession/Culinary/KitchenCosting/docs/marketing/id/) · [English](../src/Profession/Culinary/KitchenCosting/docs/marketing/en/)
 
-## Hukum
+### Hukum
 
 - [PerkaraDesk](../src/Profession/Legal/PerkaraDesk/README.md) · [Tangkapan layar](../src/Profession/Legal/PerkaraDesk/docs/screenshot/) · [Promosi ID](../src/Profession/Legal/PerkaraDesk/docs/marketing/id/) · [English](../src/Profession/Legal/PerkaraDesk/docs/marketing/en/)
 
-## Pertambangan
+### Pertambangan
 
 - [BoreholeLog](../src/Profession/Mining/BoreholeLog/README.md) · [Tangkapan layar](../src/Profession/Mining/BoreholeLog/docs/screenshot/) · [Promosi ID](../src/Profession/Mining/BoreholeLog/docs/marketing/id/) · [English](../src/Profession/Mining/BoreholeLog/docs/marketing/en/)
 
-## Jaringan
+### Jaringan
 
 - [NetTopoLab](../src/Profession/NetworkAdmin/NetTopoLab/README.md) · [Tangkapan layar](../src/Profession/NetworkAdmin/NetTopoLab/docs/screenshot/) · [Promosi ID](../src/Profession/NetworkAdmin/NetTopoLab/docs/marketing/id/) · [English](../src/Profession/NetworkAdmin/NetTopoLab/docs/marketing/en/)
 
-## Media
+### Media
 
 - [TeleprompterPro](../src/Profession/Media/TeleprompterPro/README.md) · [Tangkapan layar](../src/Profession/Media/TeleprompterPro/docs/screenshot/) · [Promosi ID](../src/Profession/Media/TeleprompterPro/docs/marketing/id/) · [English](../src/Profession/Media/TeleprompterPro/docs/marketing/en/)
 
-## Widget kerja
+### Widget kerja
 
 - [Stocks](../src/Widget/Work/Stocks/docs/testing.md) · [Promosi ID](../src/Widget/Work/Stocks/docs/marketing/id/) · [English](../src/Widget/Work/Stocks/docs/marketing/en/)
 - [WorldClock](../src/Widget/Work/WorldClock/docs/testing.md) · [Promosi ID](../src/Widget/Work/WorldClock/docs/marketing/id/) · [English](../src/Widget/Work/WorldClock/docs/marketing/en/)
@@ -128,7 +148,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [CurrencyRate](../src/Widget/Work/CurrencyRate/docs/testing.md) · [Promosi ID](../src/Widget/Work/CurrencyRate/docs/marketing/id/) · [English](../src/Widget/Work/CurrencyRate/docs/marketing/en/)
 - [SystemPulse](../src/Widget/Work/SystemPulse/docs/testing.md) · [Promosi ID](../src/Widget/Work/SystemPulse/docs/marketing/id/) · [English](../src/Widget/Work/SystemPulse/docs/marketing/en/)
 
-## Widget pendidikan
+### Widget pendidikan
 
 - [WordOfTheDay](../src/Widget/Education/WordOfTheDay/docs/testing.md) · [Promosi ID](../src/Widget/Education/WordOfTheDay/docs/marketing/id/) · [English](../src/Widget/Education/WordOfTheDay/docs/marketing/en/)
 - [ExamCountdown](../src/Widget/Education/ExamCountdown/docs/testing.md) · [Promosi ID](../src/Widget/Education/ExamCountdown/docs/marketing/id/) · [English](../src/Widget/Education/ExamCountdown/docs/marketing/en/)
@@ -136,7 +156,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [StudyStreak](../src/Widget/Education/StudyStreak/docs/testing.md) · [Promosi ID](../src/Widget/Education/StudyStreak/docs/marketing/id/) · [English](../src/Widget/Education/StudyStreak/docs/marketing/en/)
 - [FlashPeek](../src/Widget/Education/FlashPeek/docs/testing.md) · [Promosi ID](../src/Widget/Education/FlashPeek/docs/marketing/id/) · [English](../src/Widget/Education/FlashPeek/docs/marketing/en/)
 
-## Widget rumah
+### Widget rumah
 
 - [PrayerTimes](../src/Widget/Home/PrayerTimes/docs/testing.md) · [Promosi ID](../src/Widget/Home/PrayerTimes/docs/marketing/id/) · [English](../src/Widget/Home/PrayerTimes/docs/marketing/en/)
 - [WeatherMini](../src/Widget/Home/WeatherMini/docs/testing.md) · [Promosi ID](../src/Widget/Home/WeatherMini/docs/marketing/id/) · [English](../src/Widget/Home/WeatherMini/docs/marketing/en/)
@@ -145,7 +165,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [ShoppingMini](../src/Widget/Home/ShoppingMini/docs/testing.md) · [Promosi ID](../src/Widget/Home/ShoppingMini/docs/marketing/id/) · [English](../src/Widget/Home/ShoppingMini/docs/marketing/en/)
 - [BillReminder](../src/Widget/Home/BillReminder/docs/testing.md) · [Promosi ID](../src/Widget/Home/BillReminder/docs/marketing/id/) · [English](../src/Widget/Home/BillReminder/docs/marketing/en/)
 
-## Widget hiburan
+### Widget hiburan
 
 - [NowPlaying](../src/Widget/Entertainment/NowPlaying/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/NowPlaying/docs/marketing/id/) · [English](../src/Widget/Entertainment/NowPlaying/docs/marketing/en/)
 - [PhotoFrame](../src/Widget/Entertainment/PhotoFrame/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/PhotoFrame/docs/marketing/id/) · [English](../src/Widget/Entertainment/PhotoFrame/docs/marketing/en/)
@@ -153,7 +173,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [SportsScore](../src/Widget/Entertainment/SportsScore/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/SportsScore/docs/marketing/id/) · [English](../src/Widget/Entertainment/SportsScore/docs/marketing/en/)
 - [MiniPet](../src/Widget/Entertainment/MiniPet/docs/testing.md) · [Promosi ID](../src/Widget/Entertainment/MiniPet/docs/marketing/id/) · [English](../src/Widget/Entertainment/MiniPet/docs/marketing/en/)
 
-## Aplikasi AI dan Internet
+### Aplikasi AI dan Internet
 
 - [SpeakEnglish](../src/Education/SpeakEnglish/docs/testing.md) · [Promosi ID](../src/Education/SpeakEnglish/docs/marketing/id/) · [English](../src/Education/SpeakEnglish/docs/marketing/en/)
 - [CodeMentorAI](../src/Education/CodeMentorAI/docs/testing.md) · [Promosi ID](../src/Education/CodeMentorAI/docs/marketing/id/) · [English](../src/Education/CodeMentorAI/docs/marketing/en/)
@@ -176,7 +196,7 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [StoryForge](../src/Entertainment/StoryForge/docs/testing.md) · [Promosi ID](../src/Entertainment/StoryForge/docs/marketing/id/) · [English](../src/Entertainment/StoryForge/docs/marketing/en/)
 - [TriviaArenaAI](../src/Games/TriviaArenaAI/docs/testing.md) · [Promosi ID](../src/Games/TriviaArenaAI/docs/marketing/id/) · [English](../src/Games/TriviaArenaAI/docs/marketing/en/)
 
-## Aplikasi Aksesibilitas & Dukungan Disabilitas (Wave 11)
+### Aplikasi Aksesibilitas & Dukungan Disabilitas (Wave 11)
 
 - [SignBridge](../src/Accessibility/SignBridge/docs/testing.md) · [Promosi ID](../src/Accessibility/SignBridge/docs/marketing/id/) · [English](../src/Accessibility/SignBridge/docs/marketing/en/)
 - [SightGuide](../src/Accessibility/SightGuide/docs/testing.md) · [Promosi ID](../src/Accessibility/SightGuide/docs/marketing/id/) · [English](../src/Accessibility/SightGuide/docs/marketing/en/)
@@ -185,10 +205,19 @@ See ready-to-publish English social media copy in **[marketing/en/marketing-copy
 - [DyslexiaReader](../src/Accessibility/DyslexiaReader/docs/testing.md) · [Promosi ID](../src/Accessibility/DyslexiaReader/docs/marketing/id/) · [English](../src/Accessibility/DyslexiaReader/docs/marketing/en/)
 - [EyeSwitchControl](../src/Accessibility/EyeSwitchControl/docs/testing.md) · [Promosi ID](../src/Accessibility/EyeSwitchControl/docs/marketing/id/) · [English](../src/Accessibility/EyeSwitchControl/docs/marketing/en/)
 
-## Profesi Khusus: Data Scientist & ML Suite (Wave 12)
+### Profesi Khusus: Data Scientist & ML Suite (Wave 12)
 
 - [MlStudio](../src/Profession/DataScientist/MlStudio/docs/testing.md) · [Promosi ID](../src/Profession/DataScientist/MlStudio/docs/marketing/id/) · [English](../src/Profession/DataScientist/MlStudio/docs/marketing/en/)
 - [DataWrangler](../src/Profession/DataScientist/DataWrangler/docs/testing.md) · [Promosi ID](../src/Profession/DataScientist/DataWrangler/docs/marketing/id/) · [English](../src/Profession/DataScientist/DataWrangler/docs/marketing/en/)
 - [ModelEvalLab](../src/Profession/DataScientist/ModelEvalLab/docs/testing.md) · [Promosi ID](../src/Profession/DataScientist/ModelEvalLab/docs/marketing/id/) · [English](../src/Profession/DataScientist/ModelEvalLab/docs/marketing/en/)
 - [NotebookLab](../src/Profession/DataScientist/NotebookLab/docs/testing.md) · [Promosi ID](../src/Profession/DataScientist/NotebookLab/docs/marketing/id/) · [English](../src/Profession/DataScientist/NotebookLab/docs/marketing/en/)
 - [FeatureVault](../src/Profession/DataScientist/FeatureVault/docs/testing.md) · [Promosi ID](../src/Profession/DataScientist/FeatureVault/docs/marketing/id/) · [English](../src/Profession/DataScientist/FeatureVault/docs/marketing/en/)
+- [RlStudio](../src/Profession/DataScientist/RlStudio/docs/testing.md) · [Tangkapan layar](../src/Profession/DataScientist/RlStudio/docs/screenshot/) · [Promosi ID](../src/Profession/DataScientist/RlStudio/docs/marketing/id/) · [English](../src/Profession/DataScientist/RlStudio/docs/marketing/en/)
+
+### Game 2D/3D (Wave 13)
+
+- [CyberMaze3D](../src/Games/CyberMaze3D/docs/testing.md) · [Tangkapan layar](../src/Games/CyberMaze3D/docs/screenshot/) · [Promosi ID](../src/Games/CyberMaze3D/docs/marketing/id/) · [English](../src/Games/CyberMaze3D/docs/marketing/en/)
+- [SamudraQuest](../src/Games/SamudraQuest/docs/testing.md) · [Tangkapan layar](../src/Games/SamudraQuest/docs/screenshot/) · [Promosi ID](../src/Games/SamudraQuest/docs/marketing/id/) · [English](../src/Games/SamudraQuest/docs/marketing/en/)
+- [KartuNusantara](../src/Games/KartuNusantara/docs/testing.md) · [Tangkapan layar](../src/Games/KartuNusantara/docs/screenshot/) · [Promosi ID](../src/Games/KartuNusantara/docs/marketing/id/) · [English](../src/Games/KartuNusantara/docs/marketing/en/)
+- [UlarTangga3D](../src/Games/UlarTangga3D/docs/testing.md) · [Tangkapan layar](../src/Games/UlarTangga3D/docs/screenshot/) · [Promosi ID](../src/Games/UlarTangga3D/docs/marketing/id/) · [English](../src/Games/UlarTangga3D/docs/marketing/en/)
+- [KopiDash](../src/Games/KopiDash/docs/testing.md) · [Tangkapan layar](../src/Games/KopiDash/docs/screenshot/) · [Promosi ID](../src/Games/KopiDash/docs/marketing/id/) · [English](../src/Games/KopiDash/docs/marketing/en/)

@@ -1,56 +1,94 @@
-# Marketing Copy & Publishing Kit (English) — Buitenzorg Apps 3D Storefront (130/130 · Waves 0–13)
+# Marketing Copy (English) — Buitenzorg Apps (147 Apps · Waves 0–15)
 
-Ready-to-publish social media captions and announcement copy for the official **Buitenzorg Apps 3D Web Storefront** (**130 verified Buitenzorg OS apps + Buitenzorg App Browser · 20 Categories · 140 Marketplace Packages · Waves 0–13**) live at **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**.
+Ready-to-post text for the **Buitenzorg Apps** web catalog: **147 Buitenzorg OS apps + the Buitenzorg App Browser · 20 categories · 157 market packages**, including **17 ArtCraft studios**. It lives at **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)**.
+
+Images `01`–`04` introduce the whole ecosystem. Images `05`–`07` are about ArtCraft only.
 
 ---
 
-## 1. Instagram Feed / LinkedIn / Facebook (Pair with: `01-instagram-launch-square.png`)
+## 1. Instagram Feed / LinkedIn / Facebook (`01-instagram-launch-square.png`)
 
 **Headline:**
-> 🏆 **130 Native Buitenzorg OS Apps (Waves 0–13)** Live on the 3D Web Storefront & Marketplace — Featuring **ML Studio v2 (12 Algos), RL Studio & 14 2D/3D Games**!
+> **147 native Buitenzorg OS apps** in one web catalog, including **17 ArtCraft creative studios**.
 
-**Ready-to-Post Caption:**
-The **Buitenzorg OS** app ecosystem now features **130 official apps + App Browser (140 Marketplace Packages · 100% Live QEMU Verified)** — all browseable inside our interactive 3D web storefront!
+**Caption:**
+**Buitenzorg OS** now has **147 apps**, and every one of them has been tested live in the OS under QEMU.
 
-Explore the live catalog:
+The newest are **ArtCraft**, 17 studios written in Rust: documents, spreadsheets, slides, PDF, photos, vectors, interface design, technical drawing, 3D materials, film, motion graphics, animation and music.
+
+There is more to try:
+- **38 profession apps**, including 6 data science tools such as *MlStudio* and *RlStudio*
+- **14 2D/3D games**, from *CyberMaze3D* to *BalapNusantara*
+- **22 widgets**, **20 hybrid AI apps** and **6 accessibility apps**
+- *PerambanServo*, a web browser built on the Servo engine
+
+Pick an app, download its `.bzpkg` and install it:
 https://dotnetvibecoderz.github.io/Vibe_OS/
 
-What's inside across **20 categories**?
-- **39 Daily & Flagship Apps (Waves 0–4)**: *PerambanServo* (pure-Rust Servo Stylo + Vello CPU + Boa ES2025), *Adwam* (34/34 OK), *Office* suite, *AtlasDunia* (Esri/OSM maps), and *BoyEmu* SM83.
-- **14 2D & 3D Games (incl. Wave 13 GPT Image Flare)**: *CyberMaze3D* (First-Person 3D DDA Raycasting Neon Kawung), *SamudraQuest* (transparent Pinisi schooner & cannon duels), *KartuNusantara* (mythic card battler), *UlarTangga3D* (10×10 tropical board), *KopiDash* (barista rush), plus newly illustrated *BalapNusantara*, *RimbaQuest* & *BentengKebun*!
-- **38 Specialized Profession Tools (Waves 5–7 & Wave 12 Data Scientist + RL)**: *MlStudio v2* (12 pure-C# `GraviLearn` algorithms + 4-Fold CV + SHAP), *RlStudio* (`RLNet`: 5 physics/domain envs × 5 RL agents PPO/DQN/A2C/SAC/Q-Table), *DataWrangler*, *ModelEvalLab*, *NotebookLab*, *FeatureVault*, plus upgraded *KitchenCosting v2*, *PerkaraDesk v2*, *TaniSmart v2*, *PlateGate*, *RoadBridgeInspect*, *PetaBidang*, *DroneMissionPlanner*, & *FlightPlanner*.
-- **22 Desktop Widgets (Wave 8) + 20 Hybrid AI Apps (Waves 9–10, incl. Rich-Text `MailDrafter` & format-preserving `DocTranslate`) + 6 Disability Accessibility Apps (Wave 11)**.
-- **100% Live QEMU Verified** — bilingual **EN & ID**, Dark/Light themes, and 1-click `.bzpkg` + `.sha256` downloads!
-
-#BuitenzorgOS #BuitenzorgApps #RustLang #DotNet10 #MachineLearning #ReinforcementLearning #3DRaycasting #OSDev #OpenSource #GitHubPages
+#BuitenzorgOS #BuitenzorgApps #ArtCraft #RustLang #DotNet #OSDev #OpenSource
 
 ---
 
-## 2. X / Twitter Launch Thread (Pair with: `02-keynote-banner-landscape.png`)
+## 2. X / Twitter (`02-keynote-banner-landscape.png`)
 
-**Tweet 1 (Attach `02-keynote-banner-landscape.png`):**
-> 🏆 **130 Native Buitenzorg OS Apps (Waves 0–13 · 140 Marketplace Packages)** are live on the 3D Web Storefront:
+**Post 1 (attach `02-keynote-banner-landscape.png`):**
+> 147 native apps for Buitenzorg OS, in one web catalog:
 >
-> - **Data Scientist**: `MlStudio v2` (12 `GraviLearn` algos + SHAP) & `RlStudio` (`RLNet` 5 envs × 5 RL agents)
-> - **14 2D/3D Games**: 5 new Wave 13 titles (`CyberMaze3D` 3D Raycaster, `SamudraQuest`, `KartuNusantara`, `UlarTangga3D`, `KopiDash`) + newly painted `BalapNusantara`, `RimbaQuest`, `BentengKebun`
-> - **Real Satellite/OSM Maps**, photorealistic CV samples, Rich-Text `MailDrafter` & format-preserving `DocTranslate`
->
-> Explore live: https://dotnetvibecoderz.github.io/Vibe_OS/
-
-**Tweet 2 (Attach `04-carousel-install-guide-landscape.png`):**
-> Installing any of our 130 packages on Buitenzorg OS takes seconds:
-> 1. Search & download `.bzpkg` (+ `.sha256`) from the 3D storefront or directly via **Pasar** (`INDEX.TXT`, 140 packages)
-> 2. Run `bz install rlstudio` or `bz install cybermaze3d` in MKonsol, or double-click inside Berkas
-> 3. Or serve `packages/` locally via `bz repo serve`!
->
-> All 130/130 verified live on QEMU: https://github.com/DotNetVibeCoderz/Vibe_OS
-
----
-
-## 3. Instagram Story / Reels / TikTok (Pair with: `03-story-feature-portrait.png`)
-
-**Short Vertical Caption:**
-> 🏆 130 Buitenzorg OS apps (Waves 0–13!) in one responsive 3D web portal!
-> 38 Professions (`MlStudio v2` & `RlStudio`) · 14 2D/3D Games (`CyberMaze3D`) · 22 Widgets · 20 Hybrid AI · 6 Accessibility · `$ bz install cybermaze3d`.
+> - 17 ArtCraft studios: documents, art, 3D, film, music
+> - 38 profession apps
+> - 14 2D/3D games, 22 widgets, 6 accessibility apps
 >
 > https://dotnetvibecoderz.github.io/Vibe_OS/
+
+**Post 2 (reply, attach `05-artcraft-suite-landscape.png`):**
+> The full ArtCraft set: WordCraft, GridCraft, DeckCraft, PdfCraft, DesignCraft, FigCraft, PhotoCraft, LightCraft, VectorCraft, CadCraft, StencilCraft, MaterialCraft, TextureCraft, FilmCraft, EffectCraft, AniCraft, SoundCraft.
+
+**Post 3 (reply, attach `04-carousel-install-guide-landscape.png`):**
+> How to install one:
+> 1. `bz update`
+> 2. `bz install texturecraft`
+> 3. `run texturecraft`
+>
+> Source: https://github.com/DotNetVibeCoderz/Vibe_OS
+
+---
+
+## 3. Story / Reels / TikTok / WhatsApp Status (`03-story-feature-portrait.png`)
+
+> 147 Buitenzorg OS apps in one portal.
+> 17 ArtCraft studios · 38 profession apps · 14 games · 22 widgets
+> `$ bz install lightcraft`
+> https://dotnetvibecoderz.github.io/Vibe_OS/
+
+---
+
+## 4. ArtCraft
+
+### 4.1 Feed (`06-artcraft-suite-square.png`)
+
+**Headline:**
+> **Write, draw, design, record.** 17 creative studios, native in Buitenzorg OS.
+
+**Caption:**
+One OS, 17 creative studios. All of them are written in Rust and come from the open-source storytold projects.
+
+- **Documents:** WordCraft (DOCX), GridCraft (XLSX), DeckCraft (PPTX), PdfCraft (PDF)
+- **Pictures and design:** PhotoCraft, LightCraft (RAW), DesignCraft, FigCraft, VectorCraft
+- **Drafting and 3D:** CadCraft (DXF/DWG), StencilCraft (G-code), MaterialCraft, TextureCraft
+- **Film and sound:** FilmCraft, EffectCraft, AniCraft, SoundCraft
+
+They share one look: a ribbon, dark and light themes, Indonesian and English, and a layout that follows the screen on phones, tablets, PCs and TVs.
+
+https://dotnetvibecoderz.github.io/Vibe_OS/#artcraft
+
+#ArtCraft #BuitenzorgOS #RustLang #GraphicDesign #VideoEditing #MusicProduction #OpenSource
+
+### 4.2 Article banner (`05-artcraft-suite-landscape.png`)
+
+> **17 studios. One OS.** From letters and spreadsheets to film and music, right inside Buitenzorg OS.
+
+### 4.3 Story (`07-artcraft-story-portrait.png`)
+
+> 17 creative studios, native in Buitenzorg OS.
+> Start with the one you like: `$ bz install effectcraft`
+> https://dotnetvibecoderz.github.io/Vibe_OS/#artcraft
