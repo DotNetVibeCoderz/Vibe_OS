@@ -3,7 +3,7 @@
 Everything below was tested in QEMU only. This is the short list that needs a
 real laptop and a real Raspberry Pi 4: run it, photograph each step marked
 **photo**, and send the photos (plus `BOOTLOG.TXT` if something is wrong).
-Move the mouse before a photo: the screensaver starts after 12 idle seconds.
+Move the mouse before a photo if idle for 10 minutes: the screensaver starts after 10 idle minutes by default.
 
 ## Laptop
 

@@ -55,8 +55,9 @@ QEMU screenshot:
   title bar, normal/minimized/maximized states (restore/focus from the taskbar),
   and **rounded corners** (per-theme; beveled themes stay square).
 - **Screensaver** (`screensaver.rs`): 6 Win 3.1/98-style savers (Starfield,
-  Mystify, 3D Pipes, Marquee, Bouncing, Blank), activated after ~12 s of idle
-  (`desktop_loop`), dismissed on input. Choose with `saver <name|list|off>`.
+  Mystify, 3D Pipes, Marquee, Bouncing, Blank), activated after 10 minutes
+  (600 s) of idle by default (`desktop_loop`, configurable in Pengaturan),
+  dismissed on input. Choose with `saver <name|list|off>`.
 
   ![The Mystify screensaver](img/screensaver-mystify.png)
 

@@ -1229,16 +1229,24 @@ public static class SettingsApp
         var paper = Page("Wallpaper", "Delapan wallpaper resmi Buitenzorg OS, atau buat sendiri dari kata-kata.", parts.Wallpapers, aiTitle, aiRow, aiRow2);
 
         // Screensaver
+        static string FormatDelay(int sec)
+        {
+            if (sec < 60) return "Mulai setelah " + sec + " detik tanpa input";
+            int m = sec / 60, r = sec % 60;
+            return r == 0
+                ? "Mulai setelah " + m + " menit (" + sec + " detik) tanpa input"
+                : "Mulai setelah " + m + " menit " + r + " detik tanpa input";
+        }
         var saverIds = AppSettings.Choices(AppSettings.ScreensaverKey);
         parts.Savers = Choice(saverIds.ConvertAll(SaverLabel), AppSettings.Screensaver, AppSettings.ScreensaverKey);
         parts.Savers.Height = 200;
         int delay = Math.Max(5, AppSettings.ScreensaverDelaySeconds);
-        parts.DelayText = new TextBlock("Mulai setelah " + delay + " detik tanpa input");
-        parts.Delay = new Slider { Minimum = 5, Maximum = 600, Value = Math.Min(600, delay), TickFrequency = 5, IsSnapToTickEnabled = true, Width = 320 };
+        parts.DelayText = new TextBlock(FormatDelay(delay));
+        parts.Delay = new Slider { Minimum = 5, Maximum = 1800, Value = Math.Min(1800, delay), TickFrequency = 5, IsSnapToTickEnabled = true, Width = 320 };
         parts.Delay.ValueChanged += s =>
         {
             int v = (int)s.Value;
-            parts.DelayText.Text = "Mulai setelah " + v + " detik tanpa input";
+            parts.DelayText.Text = FormatDelay(v);
             AppSettings.ScreensaverDelaySeconds = v;
         };
         parts.SaverPreview = new Button("Pratinjau", _ => Buitenzorg.App.Shell.Run("saver preview")).WithClass("subtle");

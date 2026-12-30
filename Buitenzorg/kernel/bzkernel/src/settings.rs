@@ -145,7 +145,7 @@ pub fn restore() -> usize {
             "wallpaper" => crate::wallpaper::set_by_label(&v),
             "saver" => crate::screensaver::set(&v),
             "delay" => num.is_some_and(|d| (5..=3600).contains(&d)) && {
-                crate::screensaver::set_timeout_seconds(num.unwrap_or(12));
+                crate::screensaver::set_timeout_seconds(num.unwrap_or(crate::screensaver::IDLE_TIMEOUT_SECONDS));
                 true
             },
             "anim" => {

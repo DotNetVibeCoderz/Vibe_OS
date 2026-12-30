@@ -2,8 +2,8 @@
 
 Semua di bawah ini baru diuji di QEMU. Ini daftar pendek yang butuh laptop dan
 Raspberry Pi 4 sungguhan: jalankan, foto tiap langkah bertanda **foto**, lalu
-kirim fotonya (plus `BOOTLOG.TXT` bila ada yang salah). Gerakkan mouse sebelum
-memotret: screensaver mulai setelah 12 detik tanpa input.
+kirim fotonya (plus `BOOTLOG.TXT` bila ada yang salah). Gerakkan mouse bila
+idle cukup lama: screensaver mulai secara bawaan setelah 10 menit tanpa input.
 
 ## Laptop
 

@@ -159,7 +159,7 @@ public static class Settings
         OverscanKey = 23, WatchFaceKey = 24, TouchModeKey = 25, OskHandKey = 26, AudioOutputKey = 27, AudioInputKey = 28;
 
     static bool _sim;
-    static readonly int[] SimValues = { 10, 0, 0, 12, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0 };
+    static readonly int[] SimValues = { 10, 0, 0, 600, 1, 0, 0, 0, 1, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0 };
     static long _simAdjust;
     static readonly string[][] SimNames =
     {

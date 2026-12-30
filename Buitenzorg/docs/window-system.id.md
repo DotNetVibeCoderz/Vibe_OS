@@ -54,8 +54,9 @@ QEMU:
   bar, state normal/minimized/maximized (restore/focus dari taskbar), dan **sudut
   membulat** (per-tema; tema beveled tetap kotak).
 - **Screensaver** (`screensaver.rs`): 6 saver gaya Win 3.1/98 (Starfield, Mystify,
-  3D Pipes, Marquee, Bouncing, Blank), aktif setelah idle ~12 detik
-  (`desktop_loop`), dismiss saat ada input. Pilih dengan `saver <nama|list|off>`.
+  3D Pipes, Marquee, Bouncing, Blank), aktif secara bawaan setelah idle 10 menit
+  (600 detik, dapat diubah di Pengaturan, `desktop_loop`), dismiss saat ada input.
+  Pilih dengan `saver <nama|list|off>`.
 
   ![Screensaver Mystify](img/screensaver-mystify.png)
 

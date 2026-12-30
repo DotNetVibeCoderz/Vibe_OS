@@ -7,8 +7,10 @@ use spin::Mutex;
 
 use crate::gfx::{rgb, Canvas};
 
-/// Idle timeout in timer ticks before the saver kicks in (PIT ~18.2 Hz).
-pub const IDLE_TIMEOUT_TICKS: u64 = 18 * 12; // ~12 s
+/// Default idle timeout before the saver kicks in: 10 minutes (600 s).
+pub const IDLE_TIMEOUT_SECONDS: u64 = 600;
+/// Idle timeout in timer ticks before the saver kicks in (PIT ~18.206 Hz).
+pub const IDLE_TIMEOUT_TICKS: u64 = IDLE_TIMEOUT_SECONDS * 18_206 / 1000; // 10 min (~10,923 ticks)
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Saver {
