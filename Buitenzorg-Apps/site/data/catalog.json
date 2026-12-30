@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 131,
+    "osApps": 132,
     "desktopTools": 1,
-    "totalProducts": 132,
+    "totalProducts": 133,
     "categories": 20,
-    "screenshots": 531,
-    "totalPkgBytes": 55311892,
-    "totalPkgHuman": "52.75 MiB",
+    "screenshots": 535,
+    "totalPkgBytes": 62499276,
+    "totalPkgHuman": "59.60 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -114,7 +114,7 @@
         "id": "Perkantoran",
         "en": "Office"
       },
-      "count": 4
+      "count": 5
     },
     {
       "key": "Productivity",
@@ -2329,6 +2329,55 @@
       ],
       "marketingId": "assets/mkt/grafikamath/banner-id.webp",
       "marketingEn": "assets/mkt/grafikamath/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.gridcraft",
+      "slug": "gridcraft",
+      "name": "GridCraft",
+      "version": "0.20.0",
+      "category": "Office",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Perkantoran",
+        "en": "Office"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream GridCraft) · Buitenzorg Apps Port",
+      "license": "Apache-2.0 OR MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Flagship pure-Rust spreadsheet & data analytics engine for Buitenzorg OS (.xlsx, .xls, .ods, .csv, .pdf) powered by storytold/gridcraft",
+      "descId": "GridCraft adalah aplikasi spreadsheet & analitik data kelas profesional berbasis Rust murni (port resmi storytold/gridcraft v0.20.0) untuk Buitenzorg OS: mesin formula 400+ fungsi Excel nyata (SUM, AVERAGE, IF, VLOOKUP, PMT, STDEV, dynamic arrays), baca/tulis .XLSX & .CSV/.TSV, impor .XLS/.ODS/.XLSB, ekspor vektor .PDF, grafik live, mode Gelap/Terang, dan antarmuka dwibahasa ID/EN.",
+      "descEn": "GridCraft is a flagship pure-Rust spreadsheet & analytics studio (official port of storytold/gridcraft v0.20.0) for Buitenzorg OS featuring a 400+ Excel formula engine, native .XLSX/.CSV/.TSV read/write, .XLS/.ODS/.XLSB import, vector .PDF export, live charts, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "12/12 OK",
+      "pkgFile": "gridcraft.bzpkg",
+      "pkgBytes": 7187384,
+      "pkgSize": "6.85 MiB",
+      "sha256": "08f11aa6d803bf5abb5cf67b9fcd1dd81096ec2e6d8eb7c682e48c845aa44259",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Office/GridCraft/gridcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Office/GridCraft/gridcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Office/GridCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Office/GridCraft/docs",
+      "installCmd": "bz install gridcraft",
+      "runCmd": "run gridcraft",
+      "icon": "assets/icons/gridcraft.webp",
+      "screenshots": [
+        "assets/shots/gridcraft/01-finance-dark-id.webp",
+        "assets/shots/gridcraft/02-finance-light-id.webp",
+        "assets/shots/gridcraft/03-finance-dark-en.webp",
+        "assets/shots/gridcraft/04-formulalab-dark-id.webp"
+      ],
+      "marketingId": "assets/mkt/gridcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/gridcraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

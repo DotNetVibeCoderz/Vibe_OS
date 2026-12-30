@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **131 aplikasi OS + App Browser (141 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Flagship Pure-Rust `WordCraft v0.22.0` (`storytold/wordcraft`) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **132 aplikasi OS + App Browser (142 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Flagship Pure-Rust `WordCraft v0.22.0`, `GridCraft v0.20.0` (`storytold`) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 131 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 132 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 140 produk (Fase 1 Harian + Fase 2 Profesi/Widget/AI/Aksesibilitas + Fase 3 Wave 14 Storytold Craft Suite)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (131 aplikasi terverifikasi live QEMU!)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (132 aplikasi terverifikasi live QEMU!)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -73,6 +73,7 @@ Buitenzorg-Apps/
 │   ├── Multimedia/PodcastStudioAI/        # Studio Naskah Podcast AI, Penanda Bab WPM & Intro Jingle WAV (Original · ID/EN)
 │   ├── Multimedia/PotongAudio/            # Pemotong Waveform Peak/RMS Skia, DSP -1dB & WAV (Original · ID/EN)
 │   ├── Multimedia/VisionCaption/          # Galeri Foto Semantik AI, Palet HEX, Tag & Alt-Text WCAG (Original · ID/EN)
+│   ├── Office/GridCraft/                  # Flagship Pure-Rust Spreadsheet: storytold/gridcraft v0.20 · 400+ Rumus Excel & PDF 1.7 (Port · ID/EN)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
 │   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
@@ -172,6 +173,7 @@ Buitenzorg-Apps/
 │   ├── Office/Naskah/naskah.bzpkg
 │   ├── Office/Slaid/slaid.bzpkg
 │   ├── Office/WordCraft/wordcraft.bzpkg
+│   ├── Office/GridCraft/gridcraft.bzpkg
 │   ├── Productivity/Kalender/kalender.bzpkg
 │   ├── Productivity/Kontak/kontak.bzpkg
 │   ├── Productivity/SmartPlanner/smartplanner.bzpkg
@@ -351,6 +353,7 @@ Buitenzorg-Apps/
 | 123 | **NotebookLab** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + `.IPYNB` | Original | 120 KiB | ✅ **11/11 OK** (`MILESTONE: NOTEBOOKLAB OK` di QEMU) | **Notebook Data Science Multi-Sel** dengan evaluator vektor statistik live (`mean`, `std`, `corr`, `linreg`, `zscore`), grafik batang mini, & ekspor asli **Jupyter Notebook v4 (`.IPYNB`)**. | [Source & README](src/Profession/DataScientist/NotebookLab/README.md) · [Paket](packages/Profession/DataScientist/NotebookLab/README.md) · [Marketing ID](src/Profession/DataScientist/NotebookLab/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/NotebookLab/docs/marketing/en/marketing-copy.md) |
 | 124 | **FeatureVault** *(Profesi: Data Scientist)* | `Profession/DataScientist` | `1.0.0` | C# .NET 10 + `Buitenzorg.AI` + SQLite 3 | Original | 134 KiB | ✅ **10/10 OK** (`MILESTONE: FEATUREVAULT OK` di QEMU) | **MLOps Feature Store SQLite 3 (`FEATVAULT.DB`)** & monitor **Data Drift statistik nyata (`PSI` & `KS-Statistic`)** dengan histogram distribusi ganda 6-bin & laporan audit `.MD`. | [Source & README](src/Profession/DataScientist/FeatureVault/README.md) · [Paket](packages/Profession/DataScientist/FeatureVault/README.md) · [Marketing ID](src/Profession/DataScientist/FeatureVault/docs/marketing/id/marketing-copy.md) · [EN](src/Profession/DataScientist/FeatureVault/docs/marketing/en/marketing-copy.md) |
 | 131 | **WordCraft** *(Flagship Port · Wave 14)* | `Office` (`OFFICE`) | `0.22.0` | Pure Rust Static ELF (`storytold/wordcraft` + `Vello CPU` + `Krilla`) | **Port** ([`storytold/wordcraft`](https://github.com/storytold/wordcraft), Apache-2.0/MIT) | `14.90 MiB` (`14.81 MiB` ELF) | ✅ **12/12 OK** (`MILESTONE: WORDCRAFT OK` di QEMU) | **Pengolah Kata Flagship Pure-Rust** dwibahasa **ID/EN**: baca/tulis `.DOCX` OOXML, `.ODT`, `.RTF`, `.MD`, `.HTML`, `.TXT`, ekspor `.PDF` native `krilla`, rasterizer halaman WYSIWYG **Vello CPU**, Kertas Gelap, Ribbon Format, Outline & CLI `--convert`. | [Source & README](src/Office/WordCraft/README.md) · [Docs](src/Office/WordCraft/docs/testing.md) · [Paket](packages/Office/WordCraft/README.md) · [Marketing ID](src/Office/WordCraft/docs/marketing/id/marketing-copy.md) · [EN](src/Office/WordCraft/docs/marketing/en/marketing-copy.md) |
+| 132 | **GridCraft** *(Flagship Port · Wave 14)* | `Office` (`OFFICE`) | `0.20.0` | Pure Rust Static ELF (`storytold/gridcraft` + `fontdue` + `PDF 1.7`) | **Port** ([`storytold/gridcraft`](https://github.com/storytold/gridcraft), Apache-2.0/MIT) | `6.85 MiB` (`6.78 MiB` ELF) | ✅ **12/12 OK** (`MILESTONE: GRIDCRAFT OK` di QEMU) | **Spreadsheet & Studio Analitik Pure-Rust** dwibahasa **ID/EN**: mesin kalkulasi graf ketergantungan **400+ fungsi Excel nyata** (`SUM`, `IF`, `PMT`, `FV`, `STDEV`, `PERCENTILE`, `LET`, `INDEX`), baca/tulis `.XLSX`/`.CSV`/`.TSV`, impor `.XLS`/`.XLSB`/`.ODS`, ekspor vektor `.PDF` 1.7, grafik analitik live & What-If +10%. | [Source & README](src/Office/GridCraft/README.md) · [Docs](src/Office/GridCraft/docs/testing.md) · [Paket](packages/Office/GridCraft/README.md) · [Marketing ID](src/Office/GridCraft/docs/marketing/id/marketing-copy.md) · [EN](src/Office/GridCraft/docs/marketing/en/marketing-copy.md) |
 
 ---
 
@@ -812,6 +815,15 @@ Koleksi aplikasi khusus lintas profesi di bawah struktur 3-level `src/Profession
 | WordCraft Dark Mode (Laporan Ekosistem ID · Vello CPU) | WordCraft Light Mode & Dark Paper (Surat Resmi) |
 |---|---|
 | ![WordCraft Dark ID](src/Office/WordCraft/docs/screenshot/01-report-dark-id.png) | ![WordCraft Dark Paper](src/Office/WordCraft/docs/screenshot/04-letter-darkpaper-id.png) |
+
+### 132. GridCraft (`v0.20.0`) — Flagship Pure-Rust Spreadsheet & Data Analytics Studio (Port Resmi `storytold/gridcraft` · Wave 14)
+
+- **Source Code**: [`src/Office/GridCraft`](src/Office/GridCraft/README.md) · **Installer**: [`gridcraft.bzpkg`](packages/Office/GridCraft/gridcraft.bzpkg) (`6.85 MiB`, `6.78 MiB` static non-PIE `ET_EXEC` ELF `x86_64`) · **QEMU**: ✅ **12/12 OK** (`MILESTONE: GRIDCRAFT OK`).
+- **Atribusi Upstream**: Port resmi berbasis crate inti murni Rust [`storytold/gridcraft`](https://github.com/storytold/gridcraft) (`v0.20.0`, `Apache-2.0 OR MIT`) — `gridcraft-core`, `gridcraft-formula`, `gridcraft-model`, `gridcraft-calc` (400+ fungsi Excel nyata), `gridcraft-numfmt`, `gridcraft-xlsx` (`.XLSX/.XLS/.XLSB/.ODS/.CSV/.TSV`), dan `gridcraft-pdf` (PDF 1.7).
+
+| GridCraft Keuangan 2026 & Grafik Live (Dark ID) | GridCraft Formula Lab (`PMT`, `STDEV`, `PERCENTILE`, `LET`) |
+|---|---|
+| ![GridCraft Finance Dark ID](src/Office/GridCraft/docs/screenshot/01-finance-dark-id.png) | ![GridCraft Formula Lab](src/Office/GridCraft/docs/screenshot/04-formulalab-dark-id.png) |
 
 ---
 

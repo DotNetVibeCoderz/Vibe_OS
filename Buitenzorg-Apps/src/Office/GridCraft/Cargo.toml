@@ -1,0 +1,23 @@
+[package]
+name = "gridcraft-buitenzorg"
+version = "0.20.0"
+edition = "2024"
+description = "GridCraft for Buitenzorg OS — Flagship Pure-Rust Spreadsheet & Analytics Studio powered by storytold/gridcraft"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+gridcraft-core = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
+gridcraft-formula = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
+gridcraft-model = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
+gridcraft-calc = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
+gridcraft-numfmt = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
+gridcraft-xlsx = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
+gridcraft-pdf = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
+fontdue = "0.9"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -27,8 +27,8 @@
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
 | **Wave 12 — Profesi Khusus: Data Scientist & RL Suite** *(Visual ML Studio v2 12 Algo, EDA/Cleaning, ROC-AUC Eval, Notebook `.IPYNB`, Feature Vault & RL Studio)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
 | **Wave 13 — 5 Game 2D & 3D Baru (GPT Image Flare)** *(KartuNusantara, UlarTangga3D, KopiDash, SamudraQuest & CyberMaze3D 3D Raycasting)* | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 terverifikasi live QEMU!) |
-| **Wave 14 — Storytold ArtCraft Suite (10 Port Flagship Pure-Rust ELF)** *(WordCraft, GridCraft, DeckCraft, PdfCraft, DesignCraft, PhotoCraft, FigCraft, VectorCraft, FilmCraft & SoundCraft)* | 10 | 1 | 0 | **10%** | 🔄 `CR-01 WordCraft` v0.22.0 ✅ 12/12 Live QEMU (`14.90 MiB`) · 9 tersisa |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1–3 · Wave 0–14)* | **140** | **125** | **6** | **89,3%** | 🏆 **131 Paket Lulus Live QEMU** *(141 paket Pasar · 132 produk Storefront 3D)* |
+| **Wave 14 — Storytold ArtCraft Suite (10 Port Flagship Pure-Rust ELF)** *(WordCraft, GridCraft, DeckCraft, PdfCraft, DesignCraft, PhotoCraft, FigCraft, VectorCraft, FilmCraft & SoundCraft)* | 10 | 2 | 0 | **20%** | 🔄 `WordCraft` (`14.90 MiB`) & `GridCraft` (`6.85 MiB`) ✅ 12/12 Live QEMU · 8 tersisa |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1–3 · Wave 0–14)* | **140** | **126** | **6** | **90,0%** | 🏆 **132 Paket Lulus Live QEMU** *(142 paket Pasar · 133 produk Storefront 3D)* |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -42,7 +42,7 @@
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 14 | 6 | 20 | ✅ **20/20 paket teruji QEMU** (14 penuh + 6 parsial · Wave 9 & Wave 10 selesai!) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 6 | 0 | 6 | ✅ **100% Selesai Penuh (6/6 Live QEMU!)** — Wave 11 Grand Finale |
-| **Pilar H — Storytold ArtCraft Suite (`Wave 14` · Pure-Rust Native ELF)** | 1 | 9 | 10 | 🔄 **Wave 14 Aktif (1/10)**: `WordCraft` ✅ 12/12 Live QEMU (`14.90 MiB`); lanjut `GridCraft`, `DeckCraft`, `PdfCraft`, `DesignCraft`, `PhotoCraft`, `FigCraft`, `VectorCraft`, `FilmCraft`, `SoundCraft` |
+| **Pilar H — Storytold ArtCraft Suite (`Wave 14` · Pure-Rust Native ELF)** | 2 | 8 | 10 | 🔄 **Wave 14 Aktif (2/10)**: `WordCraft` ✅ & `GridCraft` ✅ 12/12 Live QEMU; lanjut `DeckCraft`, `PdfCraft`, `DesignCraft`, `PhotoCraft`, `FigCraft`, `VectorCraft`, `FilmCraft`, `SoundCraft` |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
 ---
@@ -311,7 +311,7 @@
 | ID | Kategori | Aplikasi | Path (`src/...`) | Upstream & Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `CR-01` | Office | **WordCraft** | [`Office/WordCraft`](src/Office/WordCraft/README.md) | [`storytold/wordcraft`](https://github.com/storytold/wordcraft) · Pure Rust ELF (`wordcraft-doc/layout/render/docx/pdf/formats` + Vello CPU + Krilla · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU (`14.90 MiB`) |
-| `CR-02` | Office | **GridCraft** | `Office/GridCraft` | [`storytold/gridcraft`](https://github.com/storytold/gridcraft) · Pure Rust ELF (Spreadsheet `.XLSX/.ODS/.CSV` + Formula Engine + Vello CPU · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #2 |
+| `CR-02` | Office | **GridCraft** | [`Office/GridCraft`](src/Office/GridCraft/README.md) | [`storytold/gridcraft`](https://github.com/storytold/gridcraft) · Pure Rust ELF (`gridcraft-model/calc/numfmt/xlsx/pdf` + 400+ fns · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU (`6.85 MiB`) |
 | `CR-03` | Office | **DeckCraft** | `Office/DeckCraft` | [`storytold/deckcraft`](https://github.com/storytold/deckcraft) · Pure Rust ELF (Slide Deck `.PPTX/.ODP/.PDF` + Vello CPU · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #3 |
 | `CR-04` | Office | **PdfCraft** | `Office/PdfCraft` | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) · Pure Rust ELF (PDF Workbench: Render/Merge/Split/Protect `.PDF` · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #4 |
 | `CR-05` | Graphics | **DesignCraft** | `Graphics/DesignCraft` | [`storytold/designcraft`](https://github.com/storytold/designcraft) · Pure Rust ELF (Desktop Publishing & Page Layout + Vello CPU · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #5 |
@@ -324,6 +324,10 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-30 (Siklus 48 · WAVE 14 #2 — Flagship Pure-Rust Spreadsheet `CR-02 GridCraft v0.20.0` dari `storytold/gridcraft` · 132 Aplikasi Live QEMU · 142 Paket Pasar!)**:
+  - Menyelesaikan 100% DoD port flagship **`CR-02` `Office/GridCraft` v0.20.0** berbasis 100% crate inti murni Rust dari **[`storytold/gridcraft`](https://github.com/storytold/gridcraft)** (`Apache-2.0 OR MIT`) — `gridcraft-core`, `gridcraft-formula`, `gridcraft-model`, `gridcraft-calc` (mesin graf ketergantungan **400+ fungsi Excel nyata**: `SUM`, `AVERAGE`, `IF`, `COUNTIF`, `PMT`, `FV`, `STDEV`, `PERCENTILE`, `LET`, `INDEX`, `UPPER`), `gridcraft-numfmt`, `gridcraft-xlsx` (baca/tulis `.XLSX`/`.CSV`/`.TSV` + impor `.XLS`/`.XLSB`/`.ODS`), dan `gridcraft-pdf` (ekspor PDF 1.7 vektor).
+  - Biner native static non-PIE `ET_EXEC` ELF ultra-ramping **`6,78 MiB`** (`gridcraft.bzpkg` **`6,85 MiB`**), terpasang mulus via `bz install gridcraft`, **lulus 12/12 checks di Host PC & live QEMU Buitenzorg OS** (`MILESTONE: GRIDCRAFT OK`), 4 tangkapan layar live QEMU ter-QA visual (Keuangan Dark/Light ID & EN + Formula Lab), 6 grafis & copy marketing dwibahasa `id/` & `en/`, pembaruan **`Buitenzorg/marketplace/INDEX.TXT` (142 paket)**, dan **GitHub Pages 3D Storefront `site/` (133 produk)**.
 
 - **2026-12-30 (Siklus 47 · WAVE 14 PEMBUKA — Flagship Pure-Rust Port `CR-01 WordCraft v0.22.0` dari `storytold/wordcraft` + Roadmap 10 Aplikasi ArtCraft Suite · 131 Aplikasi Live QEMU · 141 Paket Pasar!)**:
   - Menyelesaikan 100% DoD port flagship **`CR-01` `Office/WordCraft` v0.22.0** berbasis 100% crate inti murni Rust dari **[`storytold/wordcraft`](https://github.com/storytold/wordcraft)** (`Apache-2.0 OR MIT`) — `wordcraft-doc`, `wordcraft-fonts` (6-face OFL), `wordcraft-layout`, `wordcraft-render` (Vello CPU), `wordcraft-docx` (OOXML `.DOCX`), `wordcraft-pdf` (Krilla `.PDF`), dan `wordcraft-formats` (`.ODT`, `.RTF`, `.MD`, `.HTML`, `.TXT`).
