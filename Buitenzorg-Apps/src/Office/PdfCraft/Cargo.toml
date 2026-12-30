@@ -1,0 +1,34 @@
+[package]
+name = "pdfcraft-buitenzorg"
+version = "0.24.0"
+edition = "2024"
+description = "PdfCraft for Buitenzorg OS — Flagship Pure-Rust PDF Workbench (Render, Annotate, Stamp, Organize, Merge, Split, Extract) powered by storytold/pdfcraft"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+pdfcraft-cos = { git = "https://github.com/storytold/pdfcraft", rev = "58b865115e42fe941dddc5390461ee21bd1e87f5" }
+pdfcraft-geom = { git = "https://github.com/storytold/pdfcraft", rev = "58b865115e42fe941dddc5390461ee21bd1e87f5" }
+pdfcraft-organize = { git = "https://github.com/storytold/pdfcraft", rev = "58b865115e42fe941dddc5390461ee21bd1e87f5" }
+pdfcraft-annot = { git = "https://github.com/storytold/pdfcraft", rev = "58b865115e42fe941dddc5390461ee21bd1e87f5" }
+pdfcraft-render = { git = "https://github.com/storytold/pdfcraft", rev = "58b865115e42fe941dddc5390461ee21bd1e87f5" }
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
+fontdue = "0.9"
+png = "0.18"
+
+[patch.crates-io]
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "6dc4623c5cd93888bba2a22743e715eee46ae3df" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "6dc4623c5cd93888bba2a22743e715eee46ae3df" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "6dc4623c5cd93888bba2a22743e715eee46ae3df" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "6dc4623c5cd93888bba2a22743e715eee46ae3df" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "6dc4623c5cd93888bba2a22743e715eee46ae3df" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "6dc4623c5cd93888bba2a22743e715eee46ae3df" }
+vello_cpu = { git = "https://github.com/storytold/pdfcraft", rev = "58b865115e42fe941dddc5390461ee21bd1e87f5" }
+vello_common = { git = "https://github.com/storytold/pdfcraft", rev = "58b865115e42fe941dddc5390461ee21bd1e87f5" }
+lopdf = { git = "https://github.com/storytold/pdfcraft", rev = "58b865115e42fe941dddc5390461ee21bd1e87f5" }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

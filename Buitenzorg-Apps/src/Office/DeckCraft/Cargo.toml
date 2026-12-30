@@ -1,0 +1,28 @@
+[package]
+name = "deckcraft-buitenzorg"
+version = "0.20.0"
+edition = "2024"
+description = "DeckCraft for Buitenzorg OS — Flagship Pure-Rust Presentation & Slide Deck Studio (.PPTX, .PDF, .PNG) powered by storytold/deckcraft & Vello CPU"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+deckcraft-geom = { git = "https://github.com/storytold/deckcraft", rev = "3ca720e0d327538516214b261213ca0fa32734df" }
+deckcraft-color = { git = "https://github.com/storytold/deckcraft", rev = "3ca720e0d327538516214b261213ca0fa32734df" }
+deckcraft-model = { git = "https://github.com/storytold/deckcraft", rev = "3ca720e0d327538516214b261213ca0fa32734df" }
+deckcraft-fonts = { git = "https://github.com/storytold/deckcraft", rev = "3ca720e0d327538516214b261213ca0fa32734df" }
+deckcraft-text = { git = "https://github.com/storytold/deckcraft", rev = "3ca720e0d327538516214b261213ca0fa32734df" }
+deckcraft-render = { git = "https://github.com/storytold/deckcraft", rev = "3ca720e0d327538516214b261213ca0fa32734df" }
+deckcraft-pptx = { git = "https://github.com/storytold/deckcraft", rev = "3ca720e0d327538516214b261213ca0fa32734df" }
+deckcraft-pdf = { git = "https://github.com/storytold/deckcraft", rev = "3ca720e0d327538516214b261213ca0fa32734df" }
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
+fontdue = "0.9"
+
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "c7f3ca30aba60683533097983e3a3a18eace6348" }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 132,
+    "osApps": 134,
     "desktopTools": 1,
-    "totalProducts": 133,
+    "totalProducts": 135,
     "categories": 20,
-    "screenshots": 537,
-    "totalPkgBytes": 62564812,
-    "totalPkgHuman": "59.67 MiB",
+    "screenshots": 547,
+    "totalPkgBytes": 80786989,
+    "totalPkgHuman": "77.04 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -114,7 +114,7 @@
         "id": "Perkantoran",
         "en": "Office"
       },
-      "count": 5
+      "count": 7
     },
     {
       "key": "Productivity",
@@ -1545,6 +1545,56 @@
       ],
       "marketingId": "assets/mkt/datawrangler/banner-id.webp",
       "marketingEn": "assets/mkt/datawrangler/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.deckcraft",
+      "slug": "deckcraft",
+      "name": "DeckCraft",
+      "version": "0.20.0",
+      "category": "Office",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Perkantoran",
+        "en": "Office"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream DeckCraft) · Buitenzorg Apps Port",
+      "license": "Apache-2.0 OR MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Flagship pure-Rust presentation & slide deck studio (.pptx, .pdf, .png) with Multi-Tab Office Ribbon, Vello CPU rendering & Phone/Tablet/PC/TV responsive UI powered by storytold/deckcraft",
+      "descId": "DeckCraft adalah studio presentasi & dek slide kelas profesional berbasis Rust murni (port resmi storytold/deckcraft v0.20.0) untuk Buitenzorg OS: baca & simpan penuh Microsoft PowerPoint .PPTX (PresentationML/DrawingML), ekspor .PDF ber-teks searchable & .PNG retina, rendering Vello CPU lengkap dengan grafik batang/lingkaran asli, tabel bergaya, tema dek, transisi, mode Tayang Penuh, Ribbon Multi-Tab ala PowerPoint, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "DeckCraft is a flagship pure-Rust presentation studio (official port of storytold/deckcraft v0.20.0) for Buitenzorg OS with native .PPTX read/write, searchable .PDF & retina .PNG export, Vello CPU slide rendering with live charts & styled tables, Multi-Tab Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "QEMU OK",
+      "pkgFile": "deckcraft.bzpkg",
+      "pkgBytes": 9356179,
+      "pkgSize": "8.92 MiB",
+      "sha256": "bbb4c487f44f391239cf00b4b7258eeb4623138be1b99af37a98d73570348c3b",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Office/DeckCraft/deckcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Office/DeckCraft/deckcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Office/DeckCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Office/DeckCraft/docs",
+      "installCmd": "bz install deckcraft",
+      "runCmd": "run deckcraft",
+      "icon": "assets/icons/deckcraft.webp",
+      "screenshots": [
+        "assets/shots/deckcraft/01-cover-dark-id.webp",
+        "assets/shots/deckcraft/02-chart-light-id.webp",
+        "assets/shots/deckcraft/03-table-dark-en.webp",
+        "assets/shots/deckcraft/04-present-fullscreen.webp",
+        "assets/shots/deckcraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/deckcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/deckcraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3996,6 +4046,56 @@
       ],
       "marketingId": "assets/mkt/paperdigest/banner-id.webp",
       "marketingEn": "assets/mkt/paperdigest/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.pdfcraft",
+      "slug": "pdfcraft",
+      "name": "PdfCraft",
+      "version": "0.24.0",
+      "category": "Office",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Perkantoran",
+        "en": "Office"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream PdfCraft) · Buitenzorg Apps Port",
+      "license": "Apache-2.0 OR MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Flagship pure-Rust PDF workbench (render, stamp, annotate, rotate, merge, split, text extract) with Multi-Tab Office Ribbon & Phone/Tablet/PC/TV responsive UI powered by storytold/pdfcraft",
+      "descId": "PdfCraft adalah studio & workbench PDF kelas profesional berbasis Rust murni (port resmi storytold/pdfcraft v0.24.0) untuk Buitenzorg OS: rendering PDF presisi tinggi via hayro + Vello CPU, anotasi & stempel ISO 32000-2 (Approved, Confidential, Draft, Highlight, Catatan), rotasi/duplikasi/hapus/gabung/pisah halaman PDF, ekstraksi teks, warna baca Mode Gelap/Kontras Tinggi, Ribbon Multi-Tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "PdfCraft is a flagship pure-Rust PDF workbench (official port of storytold/pdfcraft v0.24.0) for Buitenzorg OS featuring hayro + Vello CPU rendering, ISO 32000-2 annotations & business stamps, page rotate/duplicate/delete/merge/split, text extraction, dark & high-contrast reading colors, Multi-Tab Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "QEMU OK",
+      "pkgFile": "pdfcraft.bzpkg",
+      "pkgBytes": 8865998,
+      "pkgSize": "8.46 MiB",
+      "sha256": "48e54a95c45aa36994a7cd584b2b7c6e27bc34ce0c102f52807ecbf3d2bf89bd",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Office/PdfCraft/pdfcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Office/PdfCraft/pdfcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Office/PdfCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Office/PdfCraft/docs",
+      "installCmd": "bz install pdfcraft",
+      "runCmd": "run pdfcraft",
+      "icon": "assets/icons/pdfcraft.webp",
+      "screenshots": [
+        "assets/shots/pdfcraft/01-dossier-dark-id.webp",
+        "assets/shots/pdfcraft/02-annotate-light-id.webp",
+        "assets/shots/pdfcraft/03-benchmark-dark-en.webp",
+        "assets/shots/pdfcraft/04-darkpaper-reading-id.webp",
+        "assets/shots/pdfcraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/pdfcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/pdfcraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

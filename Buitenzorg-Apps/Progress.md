@@ -27,8 +27,8 @@
 | **Wave 11 — Aplikasi Aksesibilitas & Dukungan Disabilitas** *(Tuna Rungu/Wicara, Tuna Netra, Braille, AAC, Disleksia & Motorik)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
 | **Wave 12 — Profesi Khusus: Data Scientist & RL Suite** *(Visual ML Studio v2 12 Algo, EDA/Cleaning, ROC-AUC Eval, Notebook `.IPYNB`, Feature Vault & RL Studio)* | 6 | 6 | 0 | **100%** | ✅ Selesai Penuh (6/6 terverifikasi live QEMU!) |
 | **Wave 13 — 5 Game 2D & 3D Baru (GPT Image Flare)** *(KartuNusantara, UlarTangga3D, KopiDash, SamudraQuest & CyberMaze3D 3D Raycasting)* | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 terverifikasi live QEMU!) |
-| **Wave 14 — Storytold ArtCraft Suite (10 Port Flagship Pure-Rust ELF)** *(WordCraft, GridCraft, DeckCraft, PdfCraft, DesignCraft, PhotoCraft, FigCraft, VectorCraft, FilmCraft & SoundCraft)* | 10 | 2 | 0 | **20%** | 🔄 `WordCraft` (`14.90 MiB`) & `GridCraft` (`6.85 MiB`) ✅ 12/12 Live QEMU · 8 tersisa |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1–3 · Wave 0–14)* | **140** | **126** | **6** | **90,0%** | 🏆 **132 Paket Lulus Live QEMU** *(142 paket Pasar · 133 produk Storefront 3D)* |
+| **Wave 14 — Storytold ArtCraft Suite (10 Port Flagship Pure-Rust ELF)** *(WordCraft, GridCraft, DeckCraft, PdfCraft, DesignCraft, PhotoCraft, FigCraft, VectorCraft, FilmCraft & SoundCraft)* | 10 | 4 | 0 | **40%** | 🔄 **Kuartet Office Selesai 100%!** `WordCraft` (`14.93 MiB`), `GridCraft` (`6.88 MiB`), `DeckCraft` (`8.92 MiB`) & `PdfCraft` (`8.46 MiB`) ✅ Live QEMU · 6 kreatif tersisa |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1–3 · Wave 0–14)* | **140** | **128** | **6** | **91,4%** | 🏆 **134 Paket Lulus Live QEMU** *(144 paket Pasar · 135 produk Storefront 3D)* |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -42,7 +42,7 @@
 | **Pilar E — Widget Desktop Harian (`src/Widget/...`)** | 22 | 0 | 22 | 22 widget tersedia |
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 14 | 6 | 20 | ✅ **20/20 paket teruji QEMU** (14 penuh + 6 parsial · Wave 9 & Wave 10 selesai!) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 6 | 0 | 6 | ✅ **100% Selesai Penuh (6/6 Live QEMU!)** — Wave 11 Grand Finale |
-| **Pilar H — Storytold ArtCraft Suite (`Wave 14` · Pure-Rust Native ELF)** | 2 | 8 | 10 | 🔄 **Wave 14 Aktif (2/10)**: `WordCraft` ✅ & `GridCraft` ✅ 12/12 Live QEMU; lanjut `DeckCraft`, `PdfCraft`, `DesignCraft`, `PhotoCraft`, `FigCraft`, `VectorCraft`, `FilmCraft`, `SoundCraft` |
+| **Pilar H — Storytold ArtCraft Suite (`Wave 14` · Pure-Rust Native ELF)** | 4 | 6 | 10 | 🔄 **Wave 14 Aktif (4/10 — Kuartet Office 100%!)**: `WordCraft`, `GridCraft`, `DeckCraft` & `PdfCraft` ✅ Live QEMU + `craft-bz-ui` Ribbon Multi-Tab & Responsif; lanjut `DesignCraft`, `PhotoCraft`, `FigCraft`, `VectorCraft`, `FilmCraft`, `SoundCraft` |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
 ---
@@ -312,8 +312,8 @@
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `CR-01` | Office | **WordCraft** | [`Office/WordCraft`](src/Office/WordCraft/README.md) | [`storytold/wordcraft`](https://github.com/storytold/wordcraft) · Pure Rust ELF (`wordcraft-doc/layout/render/docx/pdf/formats` + `craft-bz-ui` Ribbon + Vello CPU + Krilla · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 14/14 QEMU (`14.93 MiB`) |
 | `CR-02` | Office | **GridCraft** | [`Office/GridCraft`](src/Office/GridCraft/README.md) | [`storytold/gridcraft`](https://github.com/storytold/gridcraft) · Pure Rust ELF (`gridcraft-model/calc/numfmt/xlsx/pdf` + `craft-bz-ui` Ribbon + 400+ fns · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 14/14 QEMU (`6.88 MiB`) |
-| `CR-03` | Office | **DeckCraft** | `Office/DeckCraft` | [`storytold/deckcraft`](https://github.com/storytold/deckcraft) · Pure Rust ELF (Slide Deck `.PPTX/.ODP/.PDF` + Vello CPU · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #3 |
-| `CR-04` | Office | **PdfCraft** | `Office/PdfCraft` | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) · Pure Rust ELF (PDF Workbench: Render/Merge/Split/Protect `.PDF` · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #4 |
+| `CR-03` | Office | **DeckCraft** | [`Office/DeckCraft`](src/Office/DeckCraft/README.md) | [`storytold/deckcraft`](https://github.com/storytold/deckcraft) · Pure Rust ELF (`deckcraft-model/render/pptx/pdf` + `craft-bz-ui` Ribbon + Vello CPU · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU (`8.92 MiB`) |
+| `CR-04` | Office | **PdfCraft** | [`Office/PdfCraft`](src/Office/PdfCraft/README.md) | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) · Pure Rust ELF (`pdfcraft-cos/organize/annot/render` `hayro` + `craft-bz-ui` Ribbon · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU (`8.46 MiB`) |
 | `CR-05` | Graphics | **DesignCraft** | `Graphics/DesignCraft` | [`storytold/designcraft`](https://github.com/storytold/designcraft) · Pure Rust ELF (Desktop Publishing & Page Layout + Vello CPU · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #5 |
 | `CR-06` | Graphics | **PhotoCraft** | `Graphics/PhotoCraft` | [`storytold/photocraft`](https://github.com/storytold/photocraft) · Pure Rust ELF (Pro Layered Raster Editor `.PSD/.PNG/.JPG` · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #6 |
 | `CR-07` | Graphics | **FigCraft** | `Graphics/FigCraft` | [`storytold/figcraft`](https://github.com/storytold/figcraft) · Pure Rust ELF (UI/UX Interface Design & Prototyping + Vello CPU · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #7 |
@@ -324,6 +324,12 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-30 (Siklus 50 · WAVE 14 BATCH 2 — Menuntaskan 100% Kuartet Office Pure-Rust: `CR-03 DeckCraft v0.20.0` & `CR-04 PdfCraft v0.24.0` · 134 Aplikasi Live QEMU · 144 Paket Pasar!)**:
+  - Menyelesaikan 100% DoD (kode, ikon & latar GPT Image Flare, uji Host PC & live QEMU **24/24 checks lulus**, 10 tangkapan layar ter-QA visual termasuk mode responsif Ponsel `430×660`, `.bzpkg` + `.sha256`, docs, 12 visual & copy marketing `id/` & `en/`, indeks Pasar `INDEX.TXT` **144 paket**, & GitHub Pages 3D Storefront `site/` **135 produk**) untuk **2 port flagship pure-Rust** berbasis `craft-bz-ui` Multi-Tab Ribbon + Multi-Screen Responsive Chrome:
+    1. **`CR-03` `Office/DeckCraft` v0.20.0** ([`storytold/deckcraft`](https://github.com/storytold/deckcraft), `Apache-2.0 OR MIT`) — Studio Presentasi Pure-Rust (`deckcraft-model`, `deckcraft-render` Vello CPU, `deckcraft-pptx`, `deckcraft-pdf` `krilla`): baca/tulis `.PPTX` lossless, ekspor `.PDF` searchable & `.PNG` retina, 4 slide keynote (Sampul, Grafik Batang DrawingML asli, Tabel bergaya, Arsitektur), thumbnail Vello CPU, Catatan Pembicara, mode Tayang Penuh `F5`, 5 tab Ribbon (`File | Beranda | Sisipkan | Desain | Tampilan`), biner ultra-ramping **`8,85 MiB` ELF (`8,92 MiB` `deckcraft.bzpkg`)**; **12/12 Host & live QEMU** (`MILESTONE: DECKCRAFT OK`).
+    2. **`CR-04` `Office/PdfCraft` v0.24.0** ([`storytold/pdfcraft`](https://github.com/storytold/pdfcraft), `Apache-2.0 OR MIT`) — Workbench PDF ISO 32000-2 Pure-Rust (`pdfcraft-cos`, `pdfcraft-organize`, `pdfcraft-annot`, `pdfcraft-render` `hayro` + Vello CPU): rendering PDF sub-piksel, stempel bisnis vektor (`APPROVED`, `CONFIDENTIAL`, `DRAFT`, `FINAL`), sorotan & catatan tempel, rotasi `±90°`, duplikat/sisip/balik/hapus/gabung/pisah PDF, ekstraksi teks Unicode `.TXT`, Warna Baca Gelap & Kontras Tinggi, 5 tab Ribbon (`File | Beranda | Anotasi | Atur | Tampilan`), biner **`8,38 MiB` ELF (`8,46 MiB` `pdfcraft.bzpkg`)**; **12/12 Host & live QEMU** (`MILESTONE: PDFCRAFT OK`).
+  - 🏆 **Wave 14 mencapai 40% (4/10) — seluruh 4 aplikasi Kuartet Office Pure-Rust (`WordCraft`, `GridCraft`, `DeckCraft`, `PdfCraft`) selesai 100%!**
 
 - **2026-12-30 (Siklus 49 · Shared UI Chrome `craft-bz-ui` — Ribbon Multi-Tab ala Microsoft Office + UI Responsif Multi-Layar HP/Tablet/PC/TV untuk Seluruh Wave 14 Craft Suite!)**:
   - Membangun pustaka UI murni Rust tanpa dependensi eksternal **[`src/Common/craft-bz-ui`](src/Common/craft-bz-ui/Cargo.toml)** (`+40 KB` saja ke biner ELF!) dengan:

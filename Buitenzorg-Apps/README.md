@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **132 aplikasi OS + App Browser (142 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Flagship Pure-Rust `WordCraft v0.22.0`, `GridCraft v0.20.0` (`storytold`) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **134 aplikasi OS + App Browser (144 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Kuartet Office Pure-Rust `WordCraft v0.22.1`, `GridCraft v0.20.1`, `DeckCraft v0.20.0`, `PdfCraft v0.24.0` (`storytold` + `craft-bz-ui` Ribbon Multi-Tab & Responsif HP/PC/TV) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 132 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 134 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 140 produk (Fase 1 Harian + Fase 2 Profesi/Widget/AI/Aksesibilitas + Fase 3 Wave 14 Storytold Craft Suite)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (132 aplikasi terverifikasi live QEMU!)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (134 aplikasi terverifikasi live QEMU!)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -29,6 +29,7 @@ Buitenzorg-Apps/
 │   ├── Accessibility/SightGuide/          # Asisten Tuna Netra AI, Detektor Rupiah/USD & Pembesar OCR 8× (Original · ID/EN)
 │   ├── Accessibility/SignBridge/          # Penerjemah Bahasa Isyarat BISINDO/ASL & Live Caption Besar (Original · ID/EN)
 │   ├── Accessibility/VoiceBoardAAC/       # Papan Komunikasi AAC 3×3 Fitzgerald Key, Switch Scan & SQLite 3 (Original · ID/EN)
+│   ├── Common/craft-bz-ui/                # Shared Pure-Rust MS-Office Multi-Tab Ribbon & Phone/Tablet/PC/TV Responsive Chrome
 │   ├── Communication/Surat/               # Klien Email Eksekutif 3-Panel, .MBX & RFC 5322 .EML (Original · ID/EN)
 │   ├── Developer/ApiLab/                  # Klien REST API, Inspektor JSON Berwarna & cURL (Original · ID/EN)
 │   ├── Developer/DevKit/                  # 6-in-1 Base64, SHA-256/CRC32, JWT, Regex, UUID & Epoch (Original · ID/EN)
@@ -73,11 +74,13 @@ Buitenzorg-Apps/
 │   ├── Multimedia/PodcastStudioAI/        # Studio Naskah Podcast AI, Penanda Bab WPM & Intro Jingle WAV (Original · ID/EN)
 │   ├── Multimedia/PotongAudio/            # Pemotong Waveform Peak/RMS Skia, DSP -1dB & WAV (Original · ID/EN)
 │   ├── Multimedia/VisionCaption/          # Galeri Foto Semantik AI, Palet HEX, Tag & Alt-Text WCAG (Original · ID/EN)
-│   ├── Office/GridCraft/                  # Flagship Pure-Rust Spreadsheet: storytold/gridcraft v0.20 · 400+ Rumus Excel & PDF 1.7 (Port · ID/EN)
+│   ├── Office/DeckCraft/                  # Flagship Pure-Rust Presentation Studio: storytold/deckcraft v0.20 · .PPTX, Vello CPU & Searchable .PDF (Port · ID/EN)
+│   ├── Office/GridCraft/                  # Flagship Pure-Rust Spreadsheet: storytold/gridcraft v0.20.1 · 400+ Rumus Excel, Multi-Tab Ribbon & PDF 1.7 (Port · ID/EN)
 │   ├── Office/LembarKerja/                # Spreadsheet 28+ formula & Live Chart Studio (Original · ID/EN)
 │   ├── Office/Naskah/                     # Pengolah Dokumen & Pratinjau Halaman A4 Skia (Original · ID/EN)
+│   ├── Office/PdfCraft/                   # Flagship Pure-Rust PDF Workbench: storytold/pdfcraft v0.24 · Hayro/Vello, Stempel, Gabung/Pisah & Ekstrak Teks (Port · ID/EN)
 │   ├── Office/Slaid/                      # Studio Presentasi 16:9 Skia, Mode F5 & Ekspor HTML (Original · ID/EN)
-│   ├── Office/WordCraft/                  # Flagship Pure-Rust Word Processor: storytold/wordcraft v0.22 + Vello CPU + Krilla PDF (Port · ID/EN)
+│   ├── Office/WordCraft/                  # Flagship Pure-Rust Word Processor: storytold/wordcraft v0.22.1 + Multi-Tab Ribbon + Vello CPU + Krilla PDF (Port · ID/EN)
 │   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
 │   ├── Productivity/Kontak/               # Buku Alamat 3-Panel, Grup & Ekspor vCard 3.0 (Original · ID/EN)
 │   ├── Productivity/SmartPlanner/         # Perencana Blok Waktu Harian AI, Guard Overload & Ekspor .ICS (Original · ID/EN)
