@@ -367,8 +367,8 @@ Ekspansi **Fase 3** menghadirkan seluruh keluarga proyek sumber terbuka **[story
 
 **Standar Arsitektur Porting Craft Suite untuk Buitenzorg OS:**
 - **Target Biner**: Static non-PIE `ET_EXEC` ELF (`x86_64-unknown-linux-musl` linked dengan `../Buitenzorg/kernel/target/posix/x86_64/libbz.a` via `zig cc`), zero `eframe`/`wgpu`/`aws-lc-sys`/CMake.
-- **Anggaran Memori Kernel (`bz install`)**: Wajib menggunakan `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `-C force-unwind-tables=no`, `-Wl,--gc-sections`, serta linking langsung ke crate inti upstream agar ukuran `.bzpkg` tetap di bawah batas aman **16 MiB** pada heap kernel 72 MiB Buitenzorg OS.
-- **Antarmuka & Kepatuhan DoD**: GUI native Buitenzorg ABI v1 (`bz_win.rs`) dengan Vello CPU / rasterizer software murni Rust, dwibahasa **ID/EN**, tema **Gelap/Terang**, mode CLI headless (`--selftest` / `--convert`), verifikasi live QEMU, tangkapan layar, kit marketing dwibahasa, serta atribusi penuh ke `storytold` (`Apache-2.0 OR MIT`).
+- **Anggaran Memori Kernel (`bz install`)**: Wajib menggunakan `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `-C force-unwind-tables=no`, `-Wl,--gc-sections`, serta linking langsung ke crate inti upstream agar `.bzpkg` sekecil mungkin. Sasaran: **di bawah 16 MiB**, yang masih bisa dipasang di Buitenzorg OS dari sebelum 2026-12-30 (paket ditampung di heap kernel 72 MiB). Batas OS-nya **64 MiB** (`bzpkg.rs` `MAX_TOTAL`): sejak 2026-12-30 paket dan program besar dibaca per potongan 1 MiB, jadi port yang lebih besar (VectorCraft) dipasang utuh tanpa memangkas fitur; tulis kebutuhan versi OS itu di README aplikasinya.
+- **Antarmuka & Kepatuhan DoD**: GUI native Buitenzorg ABI v1 (modul bersama `craft-bz-ui::win`) dengan Vello CPU / rasterizer software murni Rust, dwibahasa **ID/EN**, tema **Gelap/Terang**, mode CLI headless (`--selftest` / `--convert`), verifikasi live QEMU, tangkapan layar, kit marketing dwibahasa, serta atribusi penuh ke `storytold` (`Apache-2.0 OR MIT`).
 
 | ID | Kategori | Aplikasi & Path (`src/...`) | Upstream Repository | Wave | Prioritas | Deskripsi & Kemampuan Utama |
 |---|---|---|---|---:|---|---|

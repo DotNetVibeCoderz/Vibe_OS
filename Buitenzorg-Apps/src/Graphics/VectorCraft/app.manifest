@@ -1,0 +1,16 @@
+{
+  "id": "org.buitenzorg.vectorcraft",
+  "name": "VectorCraft",
+  "version": "0.25.3",
+  "summary": "Flagship pure-Rust Bezier illustration studio with pen tool, Pathfinder booleans, gradients, type on a path and SVG/PDF for Buitenzorg OS powered by storytold/vectorcraft",
+  "description": "VectorCraft adalah studio ilustrasi vektor berbasis Rust murni (port storytold/vectorcraft v0.25.3) untuk Buitenzorg OS: alat Pena Bézier, Pathfinder (Unite, Minus Front, Intersect, Exclude, Divide), Offset Path, Urai Garis, Sederhanakan, gradasi Linear/Radial/Conic, profil lebar garis, garis putus, bayangan, teks pada lintasan, dua artboard, panel lapisan, Undo/Redo, buka SVG/PDF, dan ekspor SVG/PDF/PNG. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. VectorCraft is a pure-Rust vector illustration studio (port of storytold/vectorcraft v0.25.3) for Buitenzorg OS: a Bézier Pen tool, Pathfinder (Unite, Minus Front, Intersect, Exclude, Divide), Offset Path, Outline Stroke, Simplify, Linear/Radial/Conic gradients, stroke width profiles, dashes, drop shadow, type on a path, two artboards, a layers panel, Undo/Redo, SVG/PDF opening, and SVG/PDF/PNG export. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream VectorCraft) · Buitenzorg Apps Port",
+  "license": "Apache-2.0 OR MIT",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/vectorcraft",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "languages": ["id", "en"],
+  "entry": "VECTORCRAFT.ELF",
+  "kind": "app"
+}

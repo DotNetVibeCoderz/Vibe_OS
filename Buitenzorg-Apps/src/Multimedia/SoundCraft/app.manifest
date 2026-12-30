@@ -1,0 +1,16 @@
+{
+  "id": "org.buitenzorg.soundcraft",
+  "name": "SoundCraft",
+  "version": "0.21.0",
+  "summary": "Flagship pure-Rust multitrack audio workstation, mixer and MIDI studio with live playback and WAV/MIDI export for Buitenzorg OS powered by storytold/soundcraft",
+  "description": "SoundCraft adalah studio musik berbasis Rust murni (port storytold/soundcraft v0.21.0) untuk Buitenzorg OS: lagu contoh 16 birama dengan 8 trek, pemutaran langsung lewat mixer audio OS, aransemen klip, mixer dengan fader, pan, mute, solo dan meter, piano roll, quantize dan transpos, synth dan drum bawaan, efek (EQ, kompresor, delay, chorus, reverb, drive), pengukur LUFS dan spektrum, serta ekspor WAV, MIDI, dan bundel sesi. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. SoundCraft is a pure-Rust music studio (port of storytold/soundcraft v0.21.0) for Buitenzorg OS: a 16-bar demo song on 8 tracks, live playback through the OS audio mixer, clip arrangement, a mixer with faders, pan, mute, solo and meters, a piano roll, quantize and transpose, built-in synth and drums, effects (EQ, compressor, delay, chorus, reverb, drive), LUFS and spectrum meters, and WAV, MIDI and session bundle export. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream SoundCraft) · Buitenzorg Apps Port",
+  "license": "Apache-2.0 OR MIT",
+  "category": "MULTIMEDIA",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/soundcraft",
+  "permissions": ["filesystem.read", "filesystem.write", "audio"],
+  "languages": ["id", "en"],
+  "entry": "SOUNDCRAFT.ELF",
+  "kind": "app"
+}

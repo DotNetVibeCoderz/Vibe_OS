@@ -1,0 +1,16 @@
+{
+  "id": "org.buitenzorg.filmcraft",
+  "name": "FilmCraft",
+  "version": "0.21.1",
+  "summary": "Flagship pure-Rust non-linear video editor with timeline, transitions, color grading, scopes and MOV/GIF export for Buitenzorg OS powered by storytold/filmcraft",
+  "description": "FilmCraft adalah studio film berbasis Rust murni (port storytold/filmcraft v0.21.1) untuk Buitenzorg OS: linimasa multi-trek dengan belah, geser, trim, hapus dan rapatkan, kecepatan klip, transisi, judul, subtitel, koreksi warna dengan look siap pakai, scope (waveform, vectorscope, histogram), pemutaran dengan suara lewat mixer audio OS, serta ekspor MOV Motion-JPEG, GIF, PNG, WAV, dan proyek. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. FilmCraft is a pure-Rust film studio (port of storytold/filmcraft v0.21.1) for Buitenzorg OS: a multitrack timeline with razor, move, trim, delete and ripple delete, clip speed, transitions, titles, subtitles, color correction with ready-made looks, scopes (waveform, vectorscope, histogram), playback with sound through the OS audio mixer, and Motion-JPEG MOV, GIF, PNG, WAV and project export. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream FilmCraft) · Buitenzorg Apps Port",
+  "license": "Apache-2.0 OR MIT",
+  "category": "MULTIMEDIA",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/filmcraft",
+  "permissions": ["filesystem.read", "filesystem.write", "audio"],
+  "languages": ["id", "en"],
+  "entry": "FILMCRAFT.ELF",
+  "kind": "app"
+}

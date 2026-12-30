@@ -1,7 +1,7 @@
 {
   "id": "org.buitenzorg.wordcraft",
   "name": "WordCraft",
-  "version": "0.22.1",
+  "version": "0.22.2",
   "summary": "Flagship pure-Rust word processor with Multi-Tab Office Ribbon & Phone/Tablet/PC/TV responsive UI (.docx, .odt, .rtf, .pdf, .md, .html) powered by storytold/wordcraft & Vello CPU",
   "description": "WordCraft adalah pengolah kata kelas profesional berbasis Rust murni (port resmi storytold/wordcraft v0.22.0) untuk Buitenzorg OS dengan dukungan penuh .DOCX, .DOC, .ODT, .RTF, .PDF, .MD, .HTML, .TXT, tata letak halaman WYSIWYG Vello CPU, tabel, daftar, catatan, undo/redo, mode Gelap/Terang, dan antarmuka dwibahasa ID/EN. WordCraft is a flagship pure-Rust word processor (official port of storytold/wordcraft v0.22.0) for Buitenzorg OS with native .DOCX, .DOC, .ODT, .RTF, .PDF, .MD, .HTML, and .TXT support, Vello CPU WYSIWYG page rendering, tables, lists, undo/redo, Dark/Light themes, and bilingual ID/EN UI.",
   "author": "storytold (Upstream WordCraft) · Buitenzorg Apps Port",

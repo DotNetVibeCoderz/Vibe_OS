@@ -2,7 +2,7 @@
 //! Powered by `storytold/wordcraft` v0.22.0 (`wordcraft-doc` + `wordcraft-layout` + `wordcraft-render` Vello CPU)
 //! and `craft-bz-ui` Microsoft-Office Multi-Tab Ribbon + Multi-Screen Responsive Chrome (Phone/Tablet/PC/TV).
 
-mod bz_win;
+use craft_bz_ui::win as bz_win;
 mod i18n;
 mod session;
 mod templates;
@@ -120,15 +120,12 @@ fn main() {
                         app.resize(w as u32, h as u32);
                     }
                 }
-                WinEvent::Down { x, y, button } => {
-                    if button == 0 {
-                        app.handle_click(x, y);
-                    }
-                }
+                WinEvent::Down { x, y, button: bz_win::BUTTON_LEFT, .. } => app.handle_click(x, y),
                 WinEvent::Wheel { dy } => {
                     app.scroll_by(-dy * 48);
                 }
                 WinEvent::Key(k) => app.handle_key(k),
+                _ => {}
             }
         }
         if app.dirty {

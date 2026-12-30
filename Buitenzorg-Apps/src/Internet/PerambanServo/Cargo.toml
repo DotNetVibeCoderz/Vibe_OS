@@ -6,6 +6,7 @@ description = "PerambanServo — Modern Web Browser for Buitenzorg OS powered by
 license = "MIT"
 
 [dependencies]
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
 blitz-html = "0.3.0-beta.8"
 blitz-dom = { version = "0.3.0-beta.8", default-features = false, features = ["svg"] }
 blitz-paint = { version = "0.3.0-beta.8", features = ["svg"] }

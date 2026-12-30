@@ -13,7 +13,7 @@
 | **Brush Engine** | `photocraft-paint` | Soft-dab pressure-aware brush strokes (`render_stroke`) onto raster retouch layers |
 | **File Formats** | `craft-psd`, `image` | Authentic multi-layer Adobe Photoshop `.PSD` (`8BPS`, RLE channels) plus `.PNG` & `.JPG` export |
 | **Shared Office Chrome** | `src/Common/craft-bz-ui` (`v0.1.0`) | 5-Tab Ribbon (`File / Home / Adjust / Filter / View`) + Phone/Tablet/Desktop/TV responsive layout |
-| **Buitenzorg UI Host** | `src/ui.rs` + `src/bz_win.rs` + `src/project.rs` | Viewport with Before/After Split Compare, live 256-bin RGB histogram, inspector & Photoshop-order layers panel |
+| **Buitenzorg UI Host** | `src/ui.rs` + `craft-bz-ui/src/win.rs` + `src/project.rs` | Viewport with Before/After Split Compare, live 256-bin RGB histogram, inspector & Photoshop-order layers panel |
 
 ## Build & Linking Pipeline
 

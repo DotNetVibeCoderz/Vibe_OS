@@ -1,0 +1,9 @@
+[package]
+name = "soundcraft-au-host"
+version = "0.21.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Stand-in for soundcraft-au-host on Buitenzorg OS, which has no Audio Unit plugins"
+
+[dependencies]
+soundcraft-dsp = { git = "https://github.com/storytold/soundcraft", rev = "13f5ba8c1d3f000052803f18359a554800221aa5" }

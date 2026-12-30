@@ -8,10 +8,13 @@
 //! across Phone, Tablet, Desktop PC, and 10-foot TV screens.
 
 pub mod canvas;
+pub mod files;
 pub mod icons;
 pub mod ribbon;
+pub mod win;
 
 pub use canvas::{FrameBuf, Rect, TextPainter};
+pub use files::save_document;
 pub use icons::Icon;
 pub use ribbon::{
     ChromeMetrics, CraftPalette, DeviceClass, DeviceOverride, HeaderAction, RibbonBtn,

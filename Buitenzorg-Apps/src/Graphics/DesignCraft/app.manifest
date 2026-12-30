@@ -1,7 +1,7 @@
 {
   "id": "org.buitenzorg.designcraft",
   "name": "DesignCraft",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "summary": "Flagship pure-Rust desktop publishing, magazine & print layout studio (.PDF with bleed & crop marks, .PNG) powered by storytold/designcraft & Vello CPU",
   "description": "DesignCraft adalah studio penerbitan desktop (DTP), tata letak majalah, brosur & poster cetak kelas profesional berbasis Rust murni (port resmi storytold/designcraft v0.23.0) untuk Buitenzorg OS: komposisi tipografi OpenType HarfRust & Skrifa multi-kolom dengan column rule, rasterisasi Vello CPU presisi tinggi, palet swatch warna CMYK/RGB, garis panduan margin/kolom & kotak bleed pra-cetak 3mm, ekspor .PDF cetak (Krilla) dengan teks searchable, subset font tertanam & tanda potong (crop marks), Ribbon Multi-Tab 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. DesignCraft is a flagship pure-Rust desktop publishing & print layout studio (official port of storytold/designcraft v0.23.0) for Buitenzorg OS with HarfRust multi-column OpenType composition, Vello CPU page rendering, CMYK/RGB swatches, 3mm print bleed & margin guides, Krilla print-ready .PDF export with embedded font subsets & crop marks, Multi-Tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
   "author": "storytold (Upstream DesignCraft) · Buitenzorg Apps Port",

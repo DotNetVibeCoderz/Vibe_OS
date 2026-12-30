@@ -22,7 +22,7 @@ Per Buitenzorg OS's official browser evaluation (`Buitenzorg/docs/browser-engine
 | **Inline SVG** | `usvg 0.51` + `anyrender_svg 0.17` | Native inline `<svg>` gradients, paths & transforms |
 | **JavaScript VM** | `boa_engine 0.20` | Pure-Rust ES2025 JS execution + `console.log` & DOM mutation bridge |
 | **HTTPS / TLS 1.3** | `ureq 3.6` + `rustls 0.23` + `rustls-rustcrypto` + `webpki-roots` | Pure-Rust TLS 1.3 over Buitenzorg OS POSIX TCP sockets (`net.c`) |
-| **OS Window Embedder** | `src/bz_win.rs` -> `libbz.a` (`bz_bridge.c`) | Direct `bz_abi_win_open`, `bz_abi_win_blit`, `BZ_WIN_PRESENT`, mouse/wheel/key events |
+| **OS Window Embedder** | `craft-bz-ui/src/win.rs` -> `libbz.a` (`bz_bridge.c`) | Direct `bz_abi_win_open`, `bz_abi_win_blit`, `BZ_WIN_PRESENT`, mouse/wheel/key events |
 
 ## Module Layout
 
@@ -34,7 +34,6 @@ src/Internet/PerambanServo/
 │   └── build-buitenzorg.py     # Cross-compiler & patched-musl linker wrapper (x86_64 & aarch64)
 └── src/
     ├── main.rs                 # CLI flags, 12-check --selftest & live Buitenzorg event loop
-    ├── bz_win.rs               # Native Buitenzorg OS ABI v1 windowing & RGBA->XRGB blitter
     ├── engine.rs               # ServoBrowser multi-tab controller, Chrome + WebView + DevTools
     ├── js_runtime.rs           # Boa ES2025 JS evaluator, console log capture & DOM mutator
     ├── net.rs                  # Pure-Rust HTTP/HTTPS (TLS 1.3) & file:// fetcher

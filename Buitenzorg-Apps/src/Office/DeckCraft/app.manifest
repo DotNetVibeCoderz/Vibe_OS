@@ -1,7 +1,7 @@
 {
   "id": "org.buitenzorg.deckcraft",
   "name": "DeckCraft",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "summary": "Flagship pure-Rust presentation & slide deck studio (.pptx, .pdf, .png) with Multi-Tab Office Ribbon, Vello CPU rendering & Phone/Tablet/PC/TV responsive UI powered by storytold/deckcraft",
   "description": "DeckCraft adalah studio presentasi & dek slide kelas profesional berbasis Rust murni (port resmi storytold/deckcraft v0.20.0) untuk Buitenzorg OS: baca & simpan penuh Microsoft PowerPoint .PPTX (PresentationML/DrawingML), ekspor .PDF ber-teks searchable & .PNG retina, rendering Vello CPU lengkap dengan grafik batang/lingkaran asli, tabel bergaya, tema dek, transisi, mode Tayang Penuh, Ribbon Multi-Tab ala PowerPoint, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. DeckCraft is a flagship pure-Rust presentation studio (official port of storytold/deckcraft v0.20.0) for Buitenzorg OS with native .PPTX read/write, searchable .PDF & retina .PNG export, Vello CPU slide rendering with live charts & styled tables, Multi-Tab Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
   "author": "storytold (Upstream DeckCraft) · Buitenzorg Apps Port",

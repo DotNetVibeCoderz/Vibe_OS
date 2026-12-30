@@ -3,7 +3,7 @@
 //! `photocraft-algo`, `photocraft-paint`, `craft-psd`) and `craft-bz-ui` 5-Tab Office Ribbon
 //! + Multi-Screen Responsive Chrome (Phone / Tablet / Desktop / TV).
 
-mod bz_win;
+use craft_bz_ui::win as bz_win;
 mod i18n;
 mod project;
 mod ui;
@@ -153,7 +153,7 @@ fn main() {
                         app.resize(w as u32, h as u32);
                     }
                 }
-                WinEvent::Down { x, y, .. } => app.handle_click(x, y),
+                WinEvent::Down { x, y, button: bz_win::BUTTON_LEFT, .. } => app.handle_click(x, y),
                 WinEvent::Wheel { dy } => app.handle_wheel(dy),
                 WinEvent::Key(k) => {
                     if k == 27 || k == b'q' as u32 {
@@ -161,6 +161,7 @@ fn main() {
                     }
                     app.handle_key(k);
                 }
+                _ => {}
             }
         }
         if got {

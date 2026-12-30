@@ -11,7 +11,7 @@
 | **Page Rasterizer** | `designcraft-render` (`vello_cpu`) | High-DPI WYSIWYG page rendering, page shadows, printing-only preview, overprint preview |
 | **Print PDF Exporter** | `designcraft-pdf` (`krilla`) | Print-ready `.PDF` with 3mm bleed, crop marks, font subsetting, and embedded JPEG photography |
 | **Shared Office Chrome** | `src/Common/craft-bz-ui` (`v0.1.0`) | 5-Tab Ribbon (`File / Home / Insert / Layout / View`) + Phone/Tablet/Desktop/TV responsive layout |
-| **Buitenzorg UI Host** | `src/ui.rs` + `src/bz_win.rs` + `src/docs.rs` | 3 templates (Magazine, Brochure, Poster), interactive bleed/margin/selection overlays, swatches & layers |
+| **Buitenzorg UI Host** | `src/ui.rs` + `craft-bz-ui/src/win.rs` + `src/docs.rs` | 3 templates (Magazine, Brochure, Poster), interactive bleed/margin/selection overlays, swatches & layers |
 
 ## Build & Linking Pipeline
 

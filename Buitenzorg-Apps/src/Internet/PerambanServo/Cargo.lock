@@ -556,6 +556,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-bz-ui"
+version = "0.1.0"
+
+[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2119,6 +2123,7 @@ dependencies = [
  "blitz-paint",
  "blitz-traits",
  "boa_engine",
+ "craft-bz-ui",
  "fontique",
  "linebender_resource_handle",
  "parley",

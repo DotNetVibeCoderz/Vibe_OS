@@ -2,7 +2,7 @@
 """Builds the complete static catalog data (site/data/catalog.json) and WebP web assets
 for all 39 Buitenzorg OS apps + Buitenzorg App Browser from the real repository files."""
 
-import json, os, re, shutil
+import datetime, json, os, re, shutil
 from PIL import Image
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -173,7 +173,7 @@ def build():
             is_rust = entry.upper().endswith(".ELF") or os.path.exists(os.path.join(app_path, "Cargo.toml"))
             readme_path = os.path.join(app_path, "README.md")
             readme_txt = open(readme_path, "r", encoding="utf-8", errors="replace").read() if os.path.exists(readme_path) else ""
-            is_port = ("**Port**" in readme_txt) or ("Flagship Port" in readme_txt) or (slug in ("adwam", "perambanservo"))
+            is_port = ("**Port**" in readme_txt) or ("Flagship Port" in readme_txt) or ("(Upstream " in author) or (slug in ("adwam", "perambanservo"))
             uses_skia = False
             csproj = [f for f in os.listdir(app_path) if f.endswith(".csproj")]
             if csproj:
@@ -204,6 +204,10 @@ def build():
                         if os.path.exists(sha_path):
                             sha256 = open(sha_path, "r", encoding="utf-8").read().strip().split()[0]
                         break
+
+            if not bzpkg_file:
+                print(f"Skipped {rel_path}: no package yet")
+                continue
 
             # Optimize icon -> assets/icons/<slug>.webp
             icon_rel = ""
@@ -372,7 +376,7 @@ def build():
     ]
 
     catalog = {
-        "generatedAt": "2026-12-29",
+        "generatedAt": datetime.date.today().isoformat(),
         "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
         "stats": {
             "osApps": len(apps) - 1,

@@ -1,0 +1,36 @@
+[package]
+name = "figcraft-buitenzorg"
+version = "0.21.0"
+edition = "2024"
+description = "FigCraft for Buitenzorg OS — Flagship Pure-Rust UI/UX Design Tool, Auto-Layout & Prototype Studio powered by storytold/figcraft"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+figcraft-geom = { git = "https://github.com/storytold/figcraft", rev = "cb77b1198308da290dd83db9853ea0cb1321856a" }
+figcraft-color = { git = "https://github.com/storytold/figcraft", rev = "cb77b1198308da290dd83db9853ea0cb1321856a" }
+figcraft-doc = { git = "https://github.com/storytold/figcraft", rev = "cb77b1198308da290dd83db9853ea0cb1321856a" }
+figcraft-layout = { git = "https://github.com/storytold/figcraft", rev = "cb77b1198308da290dd83db9853ea0cb1321856a" }
+figcraft-text = { git = "https://github.com/storytold/figcraft", rev = "cb77b1198308da290dd83db9853ea0cb1321856a" }
+figcraft-render = { git = "https://github.com/storytold/figcraft", rev = "cb77b1198308da290dd83db9853ea0cb1321856a" }
+figcraft-svg = { git = "https://github.com/storytold/figcraft", rev = "cb77b1198308da290dd83db9853ea0cb1321856a" }
+figcraft-pdf = { git = "https://github.com/storytold/figcraft", rev = "cb77b1198308da290dd83db9853ea0cb1321856a" }
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
+fontdue = "0.9"
+rayon = "1"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "d4d1ef7687474a45a8201b3b75aaedfb707306f5" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "d4d1ef7687474a45a8201b3b75aaedfb707306f5" }
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "d4d1ef7687474a45a8201b3b75aaedfb707306f5" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "d4d1ef7687474a45a8201b3b75aaedfb707306f5" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "d4d1ef7687474a45a8201b3b75aaedfb707306f5" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "d4d1ef7687474a45a8201b3b75aaedfb707306f5" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "d4d1ef7687474a45a8201b3b75aaedfb707306f5" }
+vello_common = { git = "https://github.com/storytold/craft-libs", rev = "d4d1ef7687474a45a8201b3b75aaedfb707306f5" }

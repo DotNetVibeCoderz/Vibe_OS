@@ -1,0 +1,29 @@
+[package]
+name = "soundcraft-buitenzorg"
+version = "0.21.0"
+edition = "2024"
+description = "SoundCraft for Buitenzorg OS — Multitrack Audio Workstation, Mixer & MIDI Studio powered by storytold/soundcraft"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+soundcraft-model = { git = "https://github.com/storytold/soundcraft", rev = "13f5ba8c1d3f000052803f18359a554800221aa5" }
+soundcraft-mix = { git = "https://github.com/storytold/soundcraft", rev = "13f5ba8c1d3f000052803f18359a554800221aa5" }
+soundcraft-dsp = { git = "https://github.com/storytold/soundcraft", rev = "13f5ba8c1d3f000052803f18359a554800221aa5" }
+soundcraft-midi = { git = "https://github.com/storytold/soundcraft", rev = "13f5ba8c1d3f000052803f18359a554800221aa5" }
+soundcraft-time = { git = "https://github.com/storytold/soundcraft", rev = "13f5ba8c1d3f000052803f18359a554800221aa5" }
+craft-audio = { git = "https://github.com/storytold/craft-libs", rev = "2583574b78016f3be7f54336f52cf62546833370", features = ["decode"] }
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
+craft-bz-fonts = { path = "../../Common/craft-bz-fonts" }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Buitenzorg OS has no third-party audio plugins, X11 or Wayland: small stand-ins replace the plugin hosts.
+[patch."https://github.com/storytold/soundcraft"]
+soundcraft-vst3-host = { path = "patches/soundcraft-vst3-host" }
+soundcraft-clap-host = { path = "patches/soundcraft-clap-host" }
+soundcraft-au-host = { path = "patches/soundcraft-au-host" }

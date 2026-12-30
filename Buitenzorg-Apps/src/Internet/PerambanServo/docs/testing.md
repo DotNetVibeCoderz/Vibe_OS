@@ -22,3 +22,13 @@
 
 - **PC Rust Host**: `cargo run -- --selftest` -> `PerambanServo: 11 checks, 0 failed` (`MILESTONE: PERAMBANSERVO OK`)
 - **Buitenzorg OS QEMU Live (Native `x86_64` ELF)**: Installed via `bz repo` / `bz install perambanservo`, verified `run perambanservo --selftest` -> `MILESTONE: PERAMBANSERVO OK`, and captured 4 live QEMU desktop screenshots (`01-home-dark.png`, `02-css-grid.png`, `03-js-devtools-en.png`, `04-home-light.png`).
+
+## Uji Jendela & Mouse di Buitenzorg OS (v1.0.1, 2026-12-30)
+Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sistem untuk pengaturan jendela salah, dan tombol kiri dibaca dengan nomor yang keliru. v1.0.1 memakai modul jendela bersama `craft-bz-ui::win`, yang nomornya diuji terhadap sumber ABI OS. Hasil dengan mouse sungguhan (`virtio-tablet`) di QEMU:
+
+| Aksi | Hasil |
+|---|---|
+| Klik tombol tema | lulus: isi jendela berganti tema |
+| Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
+| Tutup jendela | lulus: proses berakhir |
+| `run perambanservo --selftest` | lulus: `MILESTONE: PERAMBANSERVO OK` |

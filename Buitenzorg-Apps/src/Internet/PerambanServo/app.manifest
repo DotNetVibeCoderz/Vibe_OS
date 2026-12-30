@@ -1,7 +1,7 @@
 {
   "id": "org.buitenzorg.perambanservo",
   "name": "PerambanServo",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "summary": "Modern web browser for Buitenzorg OS powered by Servo Stylo CSS, html5ever, Taffy, Vello CPU & Boa ES2025",
   "description": "PerambanServo adalah peramban web modern native Rust untuk Buitenzorg OS yang ditenagai mesin CSS Servo Stylo, parser HTML5 html5ever, layout Flexbox/CSS Grid Taffy, rasterizer CPU SIMD Vello CPU, mesin JavaScript ES2025 Boa, dan jaringan HTTPS TLS 1.3 murni. PerambanServo is a native Rust modern web browser for Buitenzorg OS powered by Servo's Stylo CSS engine, html5ever, Taffy Grid/Flexbox, Vello CPU SIMD rasterizer, Boa ES2025 JavaScript, and pure-Rust TLS 1.3 HTTPS.",
   "author": "Buitenzorg Apps Team",

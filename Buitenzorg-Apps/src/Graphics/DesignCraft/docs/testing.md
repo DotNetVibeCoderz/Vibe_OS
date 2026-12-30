@@ -1,10 +1,10 @@
-# Laporan Pengujian — DesignCraft v0.23.0 (`Buitenzorg OS`)
+# Laporan Pengujian — DesignCraft v0.23.1 (`Buitenzorg OS`)
 
 - **Tanggal**: 2026-12-30
 - **Upstream**: `storytold/designcraft` v0.23.0 (`rev a7202d5b8dcbb00ba294524d9f4d8f91fa8cbf8c`, `Apache-2.0 OR MIT`)
-- **Binary ELF**: `DESIGNCRAFT.ELF` (`16,151,888` bytes · `15.40 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Graphics/DesignCraft/designcraft.bzpkg` (`16,237,164` bytes · `15.48 MiB`)
-- **SHA-256**: `14f17b8d8c0c3358ae9822642e42a2e27b5df7b146a7c824090df47dcbacc9d8`
+- **Binary ELF**: `DESIGNCRAFT.ELF` (`16,160,080` bytes · `15.41 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Graphics/DesignCraft/designcraft.bzpkg` (`16,245,356` bytes · `15.49 MiB`)
+- **SHA-256**: `c26f7527395eb1105095d8ebf28b39b4e8359c50741e84050202593be4fc636d`
 
 ## 1. Host PC Self-Test (`12/12 PASSED`)
 ```text
@@ -35,3 +35,13 @@ MILESTONE: DESIGNCRAFT OK
   3. `docs/screenshot/03-prepress-dark-en.png` — Lembar Spesifikasi Pra-Cetak & Swatch (Dark EN, Tab File)
   4. `docs/screenshot/04-poster-preview-id.png` — Poster *Biennale Desain Bogor* Mode Pratinjau (`--preview`)
   5. `docs/screenshot/05-mobile-responsive-id.png` — Layout Responsif Ponsel `430×660` (`[☰]` drawer + touch Ribbon `1/3`)
+
+## Uji Jendela & Mouse di Buitenzorg OS (v0.23.1, 2026-12-30)
+Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sistem untuk pengaturan jendela salah, dan tombol kiri dibaca dengan nomor yang keliru. v0.23.1 memakai modul jendela bersama `craft-bz-ui::win`, yang nomornya diuji terhadap sumber ABI OS. Hasil dengan mouse sungguhan (`virtio-tablet`) di QEMU:
+
+| Aksi | Hasil |
+|---|---|
+| Klik tombol tema | lulus: isi jendela berganti tema |
+| Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
+| Tutup jendela | lulus: proses berakhir |
+| `run designcraft --selftest` | lulus: `MILESTONE: DESIGNCRAFT OK` |

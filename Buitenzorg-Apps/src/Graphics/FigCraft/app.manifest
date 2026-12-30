@@ -1,0 +1,16 @@
+{
+  "id": "org.buitenzorg.figcraft",
+  "name": "FigCraft",
+  "version": "0.21.0",
+  "summary": "Flagship pure-Rust UI/UX design tool with Auto Layout, components, boolean groups and SVG/PDF/PNG export for Buitenzorg OS powered by storytold/figcraft",
+  "description": "FigCraft adalah studio desain UI/UX berbasis Rust murni (port storytold/figcraft v0.21.0) untuk Buitenzorg OS: berkas desain 3 frame (Seluler, Komponen, Dasbor), Auto Layout horizontal/vertikal dengan gap & padding, bentuk (persegi, elips, bintang, poligon, teks), grup Boolean, inspektur desain, panel lapisan, garis alur prototipe, mode kerangka, dan ekspor SVG/PDF/PNG. Ribbon 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. FigCraft is a pure-Rust UI/UX design tool (port of storytold/figcraft v0.21.0) for Buitenzorg OS: a 3-frame design file (Mobile, Components, Dashboard), horizontal/vertical Auto Layout with gap & padding, shapes (rectangle, ellipse, star, polygon, text), Boolean groups, a design inspector, a layers panel, prototype flow lines, outline mode, and SVG/PDF/PNG export. 5-tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream FigCraft) · Buitenzorg Apps Port",
+  "license": "Apache-2.0 OR MIT",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/figcraft",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "languages": ["id", "en"],
+  "entry": "FIGCRAFT.ELF",
+  "kind": "app"
+}

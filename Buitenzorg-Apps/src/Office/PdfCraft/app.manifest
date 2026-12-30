@@ -1,7 +1,7 @@
 {
   "id": "org.buitenzorg.pdfcraft",
   "name": "PdfCraft",
-  "version": "0.24.0",
+  "version": "0.24.1",
   "summary": "Flagship pure-Rust PDF workbench (render, stamp, annotate, rotate, merge, split, text extract) with Multi-Tab Office Ribbon & Phone/Tablet/PC/TV responsive UI powered by storytold/pdfcraft",
   "description": "PdfCraft adalah studio & workbench PDF kelas profesional berbasis Rust murni (port resmi storytold/pdfcraft v0.24.0) untuk Buitenzorg OS: rendering PDF presisi tinggi via hayro + Vello CPU, anotasi & stempel ISO 32000-2 (Approved, Confidential, Draft, Highlight, Catatan), rotasi/duplikasi/hapus/gabung/pisah halaman PDF, ekstraksi teks, warna baca Mode Gelap/Kontras Tinggi, Ribbon Multi-Tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. PdfCraft is a flagship pure-Rust PDF workbench (official port of storytold/pdfcraft v0.24.0) for Buitenzorg OS featuring hayro + Vello CPU rendering, ISO 32000-2 annotations & business stamps, page rotate/duplicate/delete/merge/split, text extraction, dark & high-contrast reading colors, Multi-Tab Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
   "author": "storytold (Upstream PdfCraft) · Buitenzorg Apps Port",

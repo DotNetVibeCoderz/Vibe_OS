@@ -552,21 +552,25 @@ impl DesignCraftApp {
                 self.zoom_pct = 100;
                 self.render_dirty = true;
             }
-            Action::ExportPdf => match self.export_pdf_bytes() {
-                Ok(bytes) => {
-                    let out = "/tmp/designcraft-export.pdf";
-                    let _ = std::fs::write(out, &bytes);
-                    self.status_msg = format!("PDF OK: {} KB -> {}", bytes.len() / 1024, out);
-                }
-                Err(e) => self.status_msg = format!("PDF Error: {e}"),
-            },
+            Action::ExportPdf => {
+                let done = self.export_pdf_bytes().map_err(|e| e.to_string());
+                self.save_export("DESIGN", "pdf", done);
+            }
             Action::ExportPng => {
                 let png = self.export_current_page_png(794, 1123);
-                let out = "/tmp/designcraft-page.png";
-                let _ = std::fs::write(out, &png);
-                self.status_msg = format!("PNG OK: {} KB -> {}", png.len() / 1024, out);
+                self.save_export("DCPAGE", "png", Ok(png));
             }
         }
+    }
+
+    /// Saves an exported file to the disk and says where it went, or why not.
+    fn save_export(&mut self, stem: &str, ext: &str, bytes: Result<Vec<u8>, String>) {
+        let done = bytes.and_then(|b| Ok((b.len(), craft_bz_ui::save_document(stem, ext, &b)?)));
+        let kind = ext.to_uppercase();
+        self.status_msg = match done {
+            Ok((n, path)) => format!("{kind} OK: {} KB -> {path}", n / 1024),
+            Err(e) => format!("{kind} Error: {e}"),
+        };
     }
 
     pub fn handle_click(&mut self, x: i32, y: i32) {
@@ -615,9 +619,10 @@ impl DesignCraftApp {
     }
 
     pub fn handle_wheel(&mut self, dy: i32) {
-        if dy > 0 && self.page_idx + 1 < self.doc.spreads.len() {
+        // positive = the wheel turned away from the user: back towards the first page
+        if dy < 0 && self.page_idx + 1 < self.doc.spreads.len() {
             self.select_page(self.page_idx + 1);
-        } else if dy < 0 && self.page_idx > 0 {
+        } else if dy > 0 && self.page_idx > 0 {
             self.select_page(self.page_idx - 1);
         }
     }

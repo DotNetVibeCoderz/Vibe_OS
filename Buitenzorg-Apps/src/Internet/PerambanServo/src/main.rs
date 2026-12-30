@@ -1,4 +1,4 @@
-mod bz_win;
+use craft_bz_ui::win as bz_win;
 mod engine;
 mod i18n;
 mod js_runtime;
@@ -75,11 +75,7 @@ fn main() {
                         browser.resize(w as u32, h as u32);
                     }
                 }
-                WinEvent::Down { x, y, button } => {
-                    if button == 0 {
-                        browser.handle_click(x, y);
-                    }
-                }
+                WinEvent::Down { x, y, button: bz_win::BUTTON_LEFT, .. } => browser.handle_click(x, y),
                 WinEvent::Wheel { dy } => {
                     browser.scroll_by(-dy * 42);
                 }
@@ -93,6 +89,7 @@ fn main() {
                     0x64 | 0x44 => browser.toggle_devtools(),
                     _ => {}
                 },
+                _ => {}
             }
         }
         if browser.dirty {

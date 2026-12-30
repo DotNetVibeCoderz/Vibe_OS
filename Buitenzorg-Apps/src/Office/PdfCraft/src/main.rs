@@ -3,7 +3,7 @@
 //! `pdfcraft-annot`, `pdfcraft-render` hayro + Vello CPU) and `craft-bz-ui`
 //! Microsoft-Office-Style Multi-Tab Ribbon + Multi-Screen Responsive Chrome.
 
-mod bz_win;
+use craft_bz_ui::win as bz_win;
 mod i18n;
 mod samples;
 mod ui;
@@ -120,11 +120,7 @@ fn main() {
                         app.resize(w as u32, h as u32);
                     }
                 }
-                WinEvent::Down { x, y, button } => {
-                    if button == 0 {
-                        app.handle_click(x, y);
-                    }
-                }
+                WinEvent::Down { x, y, button: bz_win::BUTTON_LEFT, .. } => app.handle_click(x, y),
                 WinEvent::Wheel { dy } => {
                     if dy < 0 {
                         app.handle_key(bz_win::KEY_DOWN);
@@ -133,6 +129,7 @@ fn main() {
                     }
                 }
                 WinEvent::Key(k) => app.handle_key(k),
+                _ => {}
             }
         }
         if app.dirty {

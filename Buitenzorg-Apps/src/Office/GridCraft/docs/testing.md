@@ -1,10 +1,10 @@
-# Testing Report — GridCraft v0.20.1 (`storytold/gridcraft` Port)
+# Testing Report — GridCraft v0.20.2 (`storytold/gridcraft` Port)
 
 ## Build & Packaging Summary
 - **Shared Chrome**: `src/Common/craft-bz-ui` (`v0.1.0`, pure Rust, zero external deps — MS-Excel-style 5-Tab Ribbon + adaptive Phone/Tablet/Desktop/TV 10-foot UI)
 - **Native ELF**: `src/Office/GridCraft/GRIDCRAFT.ELF` — `6.81 MiB` static non-PIE `ET_EXEC` (`x86_64`)
 - **Pasar Package**: `packages/Office/GridCraft/gridcraft.bzpkg` — `6.88 MiB`
-- **SHA-256**: `0a5f604417278a8308bdfaee3f8ea75420b8dc33e3675bff1a8ee2d90b5b30c9`
+- **SHA-256**: `60d5ff0b65e5c7f24f3f3aa17bd3a4cdb86efb946b0bbf317c098ea675f9daf0`
 
 ## Host PC Verification (`cargo run -- --selftest`)
 - **Result**: **14/14 checks passed, 0 failed** (`MILESTONE: GRIDCRAFT OK`)
@@ -19,3 +19,13 @@
   - `docs/screenshot/03-finance-dark-en.png` — Desktop Dark EN + Home Multi-Tab Ribbon
   - `docs/screenshot/04-formulalab-dark-id.png` — Formula Lab + Data Ribbon (`±10% What-If`)
   - `docs/screenshot/05-mobile-responsive-id.png` — Mobile/Phone Responsive `430×660` (collapsible Chart drawer + touch Ribbon)
+
+## Uji Jendela & Mouse di Buitenzorg OS (v0.20.2, 2026-12-30)
+Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sistem untuk pengaturan jendela salah, dan tombol kiri dibaca dengan nomor yang keliru. v0.20.2 memakai modul jendela bersama `craft-bz-ui::win`, yang nomornya diuji terhadap sumber ABI OS. Hasil dengan mouse sungguhan (`virtio-tablet`) di QEMU:
+
+| Aksi | Hasil |
+|---|---|
+| Klik tombol tema | lulus: isi jendela berganti tema |
+| Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
+| Tutup jendela | lulus: proses berakhir |
+| `run gridcraft --selftest` | lulus: `MILESTONE: GRIDCRAFT OK` |

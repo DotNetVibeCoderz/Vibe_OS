@@ -322,30 +322,18 @@ impl PhotoCraftApp {
                 self.dirty = true;
                 self.status_msg = strings(self.lang).status_ready.to_string();
             }
-            Action::ExportPsd => match export_psd_bytes(&self.doc) {
-                Ok(b) => {
-                    let out = "/tmp/photocraft-export.psd";
-                    let _ = std::fs::write(out, &b);
-                    self.status_msg = format!("PSD OK: {} KB -> {}", b.len() / 1024, out);
-                }
-                Err(e) => self.status_msg = format!("PSD Error: {e}"),
-            },
-            Action::ExportPng => match self.export_png_bytes() {
-                Ok(b) => {
-                    let out = "/tmp/photocraft-export.png";
-                    let _ = std::fs::write(out, &b);
-                    self.status_msg = format!("PNG OK: {} KB -> {}", b.len() / 1024, out);
-                }
-                Err(e) => self.status_msg = format!("PNG Error: {e}"),
-            },
-            Action::ExportJpg => match self.export_jpg_bytes() {
-                Ok(b) => {
-                    let out = "/tmp/photocraft-export.jpg";
-                    let _ = std::fs::write(out, &b);
-                    self.status_msg = format!("JPG OK: {} KB -> {}", b.len() / 1024, out);
-                }
-                Err(e) => self.status_msg = format!("JPG Error: {e}"),
-            },
+            Action::ExportPsd => {
+                let done = export_psd_bytes(&self.doc).map_err(|e| e.to_string());
+                self.save_export("PHOTO", "psd", done);
+            }
+            Action::ExportPng => {
+                let done = self.export_png_bytes().map_err(|e| e.to_string());
+                self.save_export("PHOTO", "png", done);
+            }
+            Action::ExportJpg => {
+                let done = self.export_jpg_bytes().map_err(|e| e.to_string());
+                self.save_export("PHOTO", "jpg", done);
+            }
             Action::PaintDemo => {
                 let col = BRUSH_COLORS[self.brush_color_idx].1;
                 paint_demo_stroke(&mut self.doc, col, self.brush_size, 180.0, 210.0, 610.0, 175.0);
@@ -464,6 +452,16 @@ impl PhotoCraftApp {
         }
     }
 
+    /// Saves an exported file to the disk and says where it went, or why not.
+    fn save_export(&mut self, stem: &str, ext: &str, bytes: Result<Vec<u8>, String>) {
+        let done = bytes.and_then(|b| Ok((b.len(), craft_bz_ui::save_document(stem, ext, &b)?)));
+        let kind = ext.to_uppercase();
+        self.status_msg = match done {
+            Ok((n, path)) => format!("{kind} OK: {} KB -> {path}", n / 1024),
+            Err(e) => format!("{kind} Error: {e}"),
+        };
+    }
+
     pub fn handle_click(&mut self, x: i32, y: i32) {
         for (rect, hit) in self.ribbon_hits.clone().into_iter().rev() {
             if rect.contains(x, y) {
@@ -500,10 +498,11 @@ impl PhotoCraftApp {
     }
 
     pub fn handle_wheel(&mut self, dy: i32) {
+        // positive = the wheel turned away from the user
         if dy > 0 {
-            self.apply_action(Action::ZoomOut);
-        } else if dy < 0 {
             self.apply_action(Action::ZoomIn);
+        } else if dy < 0 {
+            self.apply_action(Action::ZoomOut);
         }
     }
 

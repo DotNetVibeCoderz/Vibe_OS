@@ -12,7 +12,7 @@
 |  gridcraft-model · gridcraft-calc · gridcraft-numfmt              |
 |  gridcraft-xlsx  · gridcraft-pdf  · gridcraft-core/formula        |
 +-------------------------------------------------------------------+
-|  src/bz_win.rs  : Native Buitenzorg ABI v1 Window & XRGB Blitter  |
+|  craft-bz-ui::win: Native Buitenzorg ABI v1 Window & XRGB Blitter |
 |  libbz.a + musl : Static non-PIE ET_EXEC ELF (bz_static_lean.ld)  |
 +-------------------------------------------------------------------+
 ```

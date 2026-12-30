@@ -1,0 +1,49 @@
+[package]
+name = "vectorcraft-buitenzorg"
+version = "0.25.3"
+edition = "2024"
+description = "VectorCraft for Buitenzorg OS — Flagship Pure-Rust Bezier Illustration & Pathfinder Studio powered by storytold/vectorcraft"
+license = "MIT OR Apache-2.0"
+rust-version = "1.100"
+
+[dependencies]
+vectorcraft-color = { git = "https://github.com/storytold/vectorcraft", rev = "0f0382f5f8286df1809c14d6f075068fd24aaccf" }
+vectorcraft-doc = { git = "https://github.com/storytold/vectorcraft", rev = "0f0382f5f8286df1809c14d6f075068fd24aaccf" }
+vectorcraft-render = { git = "https://github.com/storytold/vectorcraft", rev = "0f0382f5f8286df1809c14d6f075068fd24aaccf" }
+vectorcraft-svg = { git = "https://github.com/storytold/vectorcraft", rev = "0f0382f5f8286df1809c14d6f075068fd24aaccf" }
+vectorcraft-pdf = { git = "https://github.com/storytold/vectorcraft", rev = "0f0382f5f8286df1809c14d6f075068fd24aaccf" }
+vectorcraft-text = { git = "https://github.com/storytold/vectorcraft", rev = "0f0382f5f8286df1809c14d6f075068fd24aaccf", default-features = false }
+craft-geom = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+craft-pathops = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
+fontdue = "0.9"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde_json = "1"
+rayon = "1"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The same dependency patches as the upstream workspace (its egui family is not used here).
+[patch.crates-io]
+# Offline: the font store's HTTP client would bring rustls and aws-lc (C) for downloads that this port never makes.
+ureq = { path = "patches/ureq" }
+kurbo = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+skrifa = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+usvg = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+simplecss = { git = "https://github.com/storytold/craft-libs", rev = "193aafd484d8d748f4a276303e7752456043fbd8" }
+
+[patch."https://github.com/storytold/vectorcraft"]
+# No third-party plug-ins here, so no WebAssembly and JavaScript interpreters either.
+vectorcraft-plugins = { path = "patches/vectorcraft-plugins" }

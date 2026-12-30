@@ -1,0 +1,28 @@
+[package]
+name = "filmcraft-buitenzorg"
+version = "0.21.1"
+edition = "2024"
+description = "FilmCraft for Buitenzorg OS — Non-Linear Video Editor, Color Grading & Scopes Studio powered by storytold/filmcraft"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+filmcraft-project = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-edit = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-render = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-frame = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-color = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-geom = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-time = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-scopes = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-audio-dsp = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+filmcraft-export = { git = "https://github.com/storytold/filmcraft", rev = "d38888bbac7c28559a08272ecd4b76c45450f92f" }
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
+craft-bz-fonts = { path = "../../Common/craft-bz-fonts" }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

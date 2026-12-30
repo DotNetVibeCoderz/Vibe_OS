@@ -1,4 +1,4 @@
-# DeckCraft v0.20.0 — Pasar Buitenzorg OS Package
+# DeckCraft v0.20.1 — Pasar Buitenzorg OS Package
 
 - **Package ID**: `deckcraft` (`org.buitenzorg.deckcraft`)
 - **Upstream**: [storytold/deckcraft](https://github.com/storytold/deckcraft) (`Apache-2.0 OR MIT`)

@@ -1,10 +1,10 @@
-# Testing Report — WordCraft v0.22.1 (`storytold/wordcraft` Port)
+# Testing Report — WordCraft v0.22.2 (`storytold/wordcraft` Port)
 
 ## Build & Packaging Summary
 - **Shared Chrome**: `src/Common/craft-bz-ui` (`v0.1.0`, pure Rust, zero external deps — MS-Word-style 5-Tab Ribbon + adaptive Phone/Tablet/Desktop/TV 10-foot UI)
 - **Native ELF**: `src/Office/WordCraft/WORDCRAFT.ELF` — `14.85 MiB` static non-PIE `ET_EXEC` (`x86_64`)
 - **Pasar Package**: `packages/Office/WordCraft/wordcraft.bzpkg` — `14.93 MiB`
-- **SHA-256**: `baeeb6d22c44ab0c444d925c6edbef68e0f8bb3fbd37eb5ea174b74af44dcaad`
+- **SHA-256**: `5eeb6d6872ada88dda3500474d5c4972b07377a6ed626f79e5816ba76271f288`
 
 ## Host PC Verification (`cargo run -- --selftest`)
 - **Result**: **14/14 checks passed, 0 failed** (`MILESTONE: WORDCRAFT OK`)
@@ -19,3 +19,13 @@
   - `docs/screenshot/03-handbook-dark-en.png` — Desktop Dark EN + Home Multi-Tab Ribbon
   - `docs/screenshot/04-letter-darkpaper-id.png` — Desktop Dark Paper ID + Surat Resmi template
   - `docs/screenshot/05-mobile-responsive-id.png` — Mobile/Phone Responsive `430×660` (collapsible drawer + paginated touch Ribbon + edge-to-edge Vello CPU page)
+
+## Uji Jendela & Mouse di Buitenzorg OS (v0.22.2, 2026-12-30)
+Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sistem untuk pengaturan jendela salah, dan tombol kiri dibaca dengan nomor yang keliru. v0.22.2 memakai modul jendela bersama `craft-bz-ui::win`, yang nomornya diuji terhadap sumber ABI OS. Hasil dengan mouse sungguhan (`virtio-tablet`) di QEMU:
+
+| Aksi | Hasil |
+|---|---|
+| Klik tombol tema | lulus: isi jendela berganti tema |
+| Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
+| Tutup jendela | lulus: proses berakhir |
+| `run wordcraft --selftest` | lulus: `MILESTONE: WORDCRAFT OK` |

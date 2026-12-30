@@ -1,11 +1,11 @@
-# Testing Report — DeckCraft v0.20.0 (`storytold/deckcraft` Port)
+# Testing Report — DeckCraft v0.20.1 (`storytold/deckcraft` Port)
 
 ## Build & Packaging Summary
 - **Upstream**: [`storytold/deckcraft`](https://github.com/storytold/deckcraft) rev `3ca720e0d327538516214b261213ca0fa32734df` (`Apache-2.0 OR MIT`)
 - **Shared Chrome**: `src/Common/craft-bz-ui` (`v0.1.0` — MS-PowerPoint-style 5-Tab Ribbon + Phone/Tablet/Desktop/TV 10-foot responsive layout)
 - **Native ELF**: `src/Office/DeckCraft/DECKCRAFT.ELF` — `8.85 MiB` static non-PIE `ET_EXEC` (`x86_64`)
 - **Pasar Package**: `packages/Office/DeckCraft/deckcraft.bzpkg` — `8.92 MiB`
-- **SHA-256**: `bbb4c487f44f391239cf00b4b7258eeb4623138be1b99af37a98d73570348c3b`
+- **SHA-256**: `29c8e4572be156c6e39baa44c1029775267a3ca5403697e0fb946d14d900e59a`
 
 ## Host PC & Live QEMU Verification (`--selftest`)
 - **Host PC**: **12/12 checks passed, 0 failed** (`MILESTONE: DECKCRAFT OK`)
@@ -20,3 +20,13 @@
 - `docs/screenshot/03-table-dark-en.png` — Desktop Dark EN + Home Ribbon + Native Styled Table Slide
 - `docs/screenshot/04-present-fullscreen.png` — Full-Screen Slideshow Presentation Mode
 - `docs/screenshot/05-mobile-responsive-id.png` — Mobile/Phone Responsive `430×660`
+
+## Uji Jendela & Mouse di Buitenzorg OS (v0.20.1, 2026-12-30)
+Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sistem untuk pengaturan jendela salah, dan tombol kiri dibaca dengan nomor yang keliru. v0.20.1 memakai modul jendela bersama `craft-bz-ui::win`, yang nomornya diuji terhadap sumber ABI OS. Hasil dengan mouse sungguhan (`virtio-tablet`) di QEMU:
+
+| Aksi | Hasil |
+|---|---|
+| Klik tombol tema | lulus: isi jendela berganti tema |
+| Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
+| Tutup jendela | lulus: proses berakhir |
+| `run deckcraft --selftest` | lulus: `MILESTONE: DECKCRAFT OK` |

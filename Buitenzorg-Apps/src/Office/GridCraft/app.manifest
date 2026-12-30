@@ -1,7 +1,7 @@
 {
   "id": "org.buitenzorg.gridcraft",
   "name": "GridCraft",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "summary": "Flagship pure-Rust spreadsheet & analytics studio with Multi-Tab Office Ribbon & Phone/Tablet/PC/TV responsive UI (.xlsx, .xls, .ods, .csv, .pdf) powered by storytold/gridcraft",
   "description": "GridCraft adalah aplikasi spreadsheet & analitik data kelas profesional berbasis Rust murni (port resmi storytold/gridcraft v0.20.0) untuk Buitenzorg OS: mesin formula 400+ fungsi Excel nyata (SUM, AVERAGE, IF, VLOOKUP, PMT, STDEV, dynamic arrays), baca/tulis .XLSX & .CSV/.TSV, impor .XLS/.ODS/.XLSB, ekspor vektor .PDF, grafik live, mode Gelap/Terang, dan antarmuka dwibahasa ID/EN. GridCraft is a flagship pure-Rust spreadsheet & analytics studio (official port of storytold/gridcraft v0.20.0) for Buitenzorg OS featuring a 400+ Excel formula engine, native .XLSX/.CSV/.TSV read/write, .XLS/.ODS/.XLSB import, vector .PDF export, live charts, Dark/Light themes, and bilingual ID/EN UI.",
   "author": "storytold (Upstream GridCraft) · Buitenzorg Apps Port",

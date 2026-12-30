@@ -11,7 +11,7 @@
 | **File Formats** | `wordcraft-docx`, `wordcraft-docbin`, `wordcraft-formats`, `wordcraft-pdf` | `.docx`, `.doc`, `.odt`, `.rtf`, `.md`, `.html`, `.tex`, `.txt`, `.pdf` (`krilla`/`hayro`) |
 | **Text Shaping & Fonts** | `wordcraft-fonts` (`harfrust` + `skrifa` + `kurbo`) | OpenType shaping & bundled OFL fonts (`Inter`, `Source Sans 3`, `Source Serif 4`, `JetBrains Mono`) |
 | **Page Rasterizer** | `wordcraft-render` (`vello_cpu`) | High-DPI WYSIWYG page rendering + dark-paper lightness inversion |
-| **Buitenzorg UI Host** | `src/ui.rs` + `src/bz_win.rs` | Top bar, Ribbon, Inspector/Outline sidebar, 6-format export, keyboard typing & `BZ_DRAW_BLIT` |
+| **Buitenzorg UI Host** | `src/ui.rs` + `craft-bz-ui/src/win.rs` | Top bar, Ribbon, Inspector/Outline sidebar, 6-format export, keyboard typing & `BZ_DRAW_BLIT` |
 
 ## Build & Linking Pipeline
 

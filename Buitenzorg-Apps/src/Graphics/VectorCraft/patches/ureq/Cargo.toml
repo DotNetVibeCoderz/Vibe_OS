@@ -1,0 +1,15 @@
+[package]
+name = "ureq"
+version = "3.6.1"
+edition = "2021"
+description = "Offline stand-in for ureq in VectorCraft for Buitenzorg OS: the part of the API that craft-font-store calls, with every request refused"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+default = []
+rustls = []
+gzip = []
+
+[dependencies]
+http = "1"

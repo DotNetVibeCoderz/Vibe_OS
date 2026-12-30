@@ -1,0 +1,10 @@
+[package]
+name = "craft-bz-fonts"
+version = "0.1.0"
+edition = "2024"
+description = "The Craft Suite's interface fonts (Inter, JetBrains Mono) drawn with fontdue, as a craft-bz-ui TextPainter"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+craft-bz-ui = { path = "../craft-bz-ui" }
+fontdue = "0.9"

@@ -3,7 +3,7 @@
 //! `designcraft-compose`, `designcraft-render` Vello CPU, `designcraft-pdf` Krilla) and
 //! `craft-bz-ui` 5-Tab Office Ribbon + Responsive Chrome (Phone / Tablet / Desktop / TV).
 
-mod bz_win;
+use craft_bz_ui::win as bz_win;
 mod docs;
 mod i18n;
 mod ui;
@@ -145,7 +145,7 @@ fn main() {
                         app.resize(w as u32, h as u32);
                     }
                 }
-                WinEvent::Down { x, y, .. } => app.handle_click(x, y),
+                WinEvent::Down { x, y, button: bz_win::BUTTON_LEFT, .. } => app.handle_click(x, y),
                 WinEvent::Wheel { dy } => app.handle_wheel(dy),
                 WinEvent::Key(k) => {
                     if k == 27 || k == b'q' as u32 {
@@ -153,6 +153,7 @@ fn main() {
                     }
                     app.handle_key(k);
                 }
+                _ => {}
             }
         }
         if got {
