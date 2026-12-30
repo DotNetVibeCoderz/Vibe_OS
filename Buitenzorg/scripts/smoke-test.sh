@@ -788,7 +788,7 @@ if [ -n "$qemu_arm" ] && [ -f "$kernel8" ] && [ -f "$root/dist/buitenzorg-phone-
   echo "smoke [phone-bootimg]: $painted of 65536 framebuffer bytes painted" >> "$log"
   grep -q "id ok" "$work/unpack.txt" || echo "boot image id mismatch" >> "$log"
   [ "${painted:-0}" -gt 16384 ] && echo "framebuffer painted" >> "$log"
-  require "$log" "[boot] mode: normal" "loader=image" "the bootloader's simple-framebuffer 720x1280" "ramdisk from the loader" "/disk on initrd" \
+  require "$log" "[boot] mode: normal" "loader=image" "the bootloader's simple-framebuffer 720x1280" "ramdisk from the loader" "/disk on memory (disk image from the loader)" \
     "[device] class phone (override boot" "first desktop frame on screen" "background start-up done" "framebuffer painted"
   echo "smoke [phone-bootimg]: Android boot.img (bzimage bootimg, header v2, Image.gz) unpacked and booted on QEMU virt: bootloader simple-framebuffer, /disk from the ramdisk, phone profile, desktop painted into the framebuffer"
 else

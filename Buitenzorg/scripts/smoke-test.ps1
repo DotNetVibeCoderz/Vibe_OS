@@ -865,7 +865,7 @@ if ((Test-Path $qemuArm) -and (Test-Path $kernel8) -and (Test-Path $phoneRam) -a
     Add-Content -Path $log -Value "smoke [phone-bootimg]: $painted of 65536 framebuffer bytes painted"
     if ($painted -gt 16384) { Add-Content -Path $log -Value "framebuffer painted" }
     if (-not ("$unpack" -match "id ok")) { Add-Content -Path $log -Value "boot image id mismatch" }
-    Assert-Markers -Log $log -Markers @("[boot] mode: normal", "loader=image", "the bootloader's simple-framebuffer 720x1280", "ramdisk from the loader", "/disk on initrd",
+    Assert-Markers -Log $log -Markers @("[boot] mode: normal", "loader=image", "the bootloader's simple-framebuffer 720x1280", "ramdisk from the loader", "/disk on memory (disk image from the loader)",
         "[device] class phone (override boot", "first desktop frame on screen", "background start-up done", "framebuffer painted")
     Write-Host "smoke [phone-bootimg]: Android boot.img (bzimage bootimg, header v2, Image.gz) unpacked and booted on QEMU virt: bootloader simple-framebuffer, /disk from the ramdisk, phone profile, desktop painted into the framebuffer"
 } else {
