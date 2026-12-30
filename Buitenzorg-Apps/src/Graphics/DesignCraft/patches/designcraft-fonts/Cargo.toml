@@ -1,0 +1,20 @@
+[package]
+name = "designcraft-fonts"
+version = "0.23.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Lean DesignCraft fonts patch for Buitenzorg OS (reuses 6 SIL OFL fonts from WordCraft)"
+
+[features]
+testing = []
+
+[dependencies]
+kurbo = { version = "0.13", features = ["serde"] }
+skrifa = "0.47"
+harfrust = "0.13"
+unicode-bidi = "0.3"
+unicode-script = "0.5"
+log = "0.4"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+craft-font-catalog = { git = "https://github.com/storytold/craft-libs", rev = "48083dd36e06fd27bea8f64c15627e7e7fa20ffc", version = "=0.1.0", default-features = false }

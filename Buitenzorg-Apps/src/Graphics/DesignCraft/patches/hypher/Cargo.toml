@@ -1,0 +1,33 @@
+[package]
+name = "hypher"
+version = "0.1.8"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Lean hypher stub for Buitenzorg OS DesignCraft (omits 24 multi-script hyphenation trie blobs)"
+
+[features]
+default = []
+alloc = []
+croatian = []
+dutch = []
+estonian = []
+french = []
+german = []
+greek = []
+italian = []
+portuguese = []
+spanish = []
+norwegian = []
+danish = []
+hindi = []
+marathi = []
+bengali = []
+assamese = []
+gujarati = []
+panjabi = []
+oriya = []
+tamil = []
+telugu = []
+kannada = []
+malayalam = []
+english = []

@@ -1,0 +1,16 @@
+[package]
+name = "craft-cms"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Lean craft-cms patch for Buitenzorg OS DesignCraft (compact Coated CMYK ICC profile)"
+
+[dependencies]
+md5 = { package = "md-5", version = "0.10", default-features = false }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rayon = "1"
+
+[features]
+serde = ["dep:serde"]

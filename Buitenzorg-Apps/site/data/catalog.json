@@ -2,13 +2,13 @@
   "generatedAt": "2026-12-29",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 134,
+    "osApps": 136,
     "desktopTools": 1,
-    "totalProducts": 135,
+    "totalProducts": 137,
     "categories": 20,
-    "screenshots": 547,
-    "totalPkgBytes": 80786989,
-    "totalPkgHuman": "77.04 MiB",
+    "screenshots": 565,
+    "totalPkgBytes": 108518496,
+    "totalPkgHuman": "103.49 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -74,7 +74,7 @@
         "id": "Grafis & Desain",
         "en": "Graphics"
       },
-      "count": 2
+      "count": 4
     },
     {
       "key": "Home",
@@ -1595,6 +1595,56 @@
       ],
       "marketingId": "assets/mkt/deckcraft/banner-id.webp",
       "marketingEn": "assets/mkt/deckcraft/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.designcraft",
+      "slug": "designcraft",
+      "name": "DesignCraft",
+      "version": "0.23.0",
+      "category": "Graphics",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Grafis & Desain",
+        "en": "Graphics"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream DesignCraft) · Buitenzorg Apps Port",
+      "license": "Apache-2.0 OR MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Flagship pure-Rust desktop publishing, magazine & print layout studio (.PDF with bleed & crop marks, .PNG) powered by storytold/designcraft & Vello CPU",
+      "descId": "DesignCraft adalah studio penerbitan desktop (DTP), tata letak majalah, brosur & poster cetak kelas profesional berbasis Rust murni (port resmi storytold/designcraft v0.23.0) untuk Buitenzorg OS: komposisi tipografi OpenType HarfRust & Skrifa multi-kolom dengan column rule, rasterisasi Vello CPU presisi tinggi, palet swatch warna CMYK/RGB, garis panduan margin/kolom & kotak bleed pra-cetak 3mm, ekspor .PDF cetak (Krilla) dengan teks searchable, subset font tertanam & tanda potong (crop marks), Ribbon Multi-Tab 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "DesignCraft is a flagship pure-Rust desktop publishing & print layout studio (official port of storytold/designcraft v0.23.0) for Buitenzorg OS with HarfRust multi-column OpenType composition, Vello CPU page rendering, CMYK/RGB swatches, 3mm print bleed & margin guides, Krilla print-ready .PDF export with embedded font subsets & crop marks, Multi-Tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "12/12 OK",
+      "pkgFile": "designcraft.bzpkg",
+      "pkgBytes": 16237164,
+      "pkgSize": "15.48 MiB",
+      "sha256": "14f17b8d8c0c3358ae9822642e42a2e27b5df7b146a7c824090df47dcbacc9d8",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/DesignCraft/designcraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/DesignCraft/designcraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/DesignCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/DesignCraft/docs",
+      "installCmd": "bz install designcraft",
+      "runCmd": "run designcraft",
+      "icon": "assets/icons/designcraft.webp",
+      "screenshots": [
+        "assets/shots/designcraft/01-cover-dark-id.webp",
+        "assets/shots/designcraft/02-editorial-light-id.webp",
+        "assets/shots/designcraft/03-prepress-dark-en.webp",
+        "assets/shots/designcraft/04-poster-preview-id.webp",
+        "assets/shots/designcraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/designcraft/banner-id.webp",
+      "marketingEn": "assets/mkt/designcraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -4243,6 +4293,56 @@
       ],
       "marketingId": "assets/mkt/petapikir/banner-id.webp",
       "marketingEn": "assets/mkt/petapikir/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.photocraft",
+      "slug": "photocraft",
+      "name": "PhotoCraft",
+      "version": "0.26.0",
+      "category": "Graphics",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Grafis & Desain",
+        "en": "Graphics"
+      },
+      "pillar": "work",
+      "origin": "original",
+      "runtime": "Rust Native ELF",
+      "runtimeKey": "rust",
+      "arch": "x86_64 (+ CI aarch64)",
+      "author": "storytold (Upstream PhotoCraft) · Buitenzorg Apps Port",
+      "license": "Apache-2.0 OR MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Flagship pure-Rust photo editor, layer compositor, 256-bin RGB histogram, CPU filters & Adobe .PSD exporter for Buitenzorg OS powered by storytold/photocraft",
+      "descId": "PhotoCraft adalah studio penyuntingan foto & kompositor lapisan kelas profesional berbasis Rust murni (port resmi storytold/photocraft v0.26.0) untuk Buitenzorg OS: lapisan non-destruktif (Exposure/Light, Vibrance & Suhu, Black & White, PhotoFilter, Gradient Fill) dengan Blend Mode Photoshop (Normal, SoftLight, Overlay, Multiply, Screen, ColorDodge), Histogram RGB 256-bin live, filter CPU photocraft-algo (Gaussian Blur, Unsharp Mask, Mosaic, Emboss, Find Edges, Solarize), mesin kuas photocraft-paint, banding Sebelum/Sesudah, ekspor multi-lapisan Adobe Photoshop .PSD (8BPS) & .PNG/.JPG, Ribbon Multi-Tab 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN.",
+      "descEn": "PhotoCraft is a flagship pure-Rust photo editor & layer compositor (official port of storytold/photocraft v0.26.0) for Buitenzorg OS with non-destructive adjustment layers, Photoshop blend modes, live 256-bin RGB Histogram, photocraft-algo CPU filters, photocraft-paint brush engine, Before/After split compare, multi-layer Adobe .PSD/.PNG/.JPG export, Multi-Tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+      "selftest": "12/12 OK",
+      "pkgFile": "photocraft.bzpkg",
+      "pkgBytes": 11494343,
+      "pkgSize": "10.96 MiB",
+      "sha256": "7cb6cc80b690c52e598b2c01cacea60a523f3fc36a25bea880ea3c4d7f61465f",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/PhotoCraft/photocraft.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/PhotoCraft/photocraft.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/PhotoCraft",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/PhotoCraft/docs",
+      "installCmd": "bz install photocraft",
+      "runCmd": "run photocraft",
+      "icon": "assets/icons/photocraft.webp",
+      "screenshots": [
+        "assets/shots/photocraft/01-studio-dark-id.webp",
+        "assets/shots/photocraft/02-compare-light-id.webp",
+        "assets/shots/photocraft/03-filter-dark-en.webp",
+        "assets/shots/photocraft/04-noir-studio-id.webp",
+        "assets/shots/photocraft/05-mobile-responsive-id.webp"
+      ],
+      "marketingId": "assets/mkt/photocraft/banner-id.webp",
+      "marketingEn": "assets/mkt/photocraft/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

@@ -1,0 +1,14 @@
+[package]
+edition = "2024"
+name = "hayro-cmap"
+version = "0.1.0"
+description = "Lean hayro-cmap patch for Buitenzorg OS DesignCraft (omits 250 KiB cmaps.brotli + brotli)"
+license = "Apache-2.0 OR MIT"
+
+[features]
+default = []
+embed-cmaps = ["std"]
+std = []
+
+[dependencies]
+hayro-postscript = { version = "0.1.0", default-features = false }

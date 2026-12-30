@@ -1,0 +1,16 @@
+{
+  "id": "org.buitenzorg.photocraft",
+  "name": "PhotoCraft",
+  "version": "0.26.0",
+  "summary": "Flagship pure-Rust photo editor, layer compositor, 256-bin RGB histogram, CPU filters & Adobe .PSD exporter for Buitenzorg OS powered by storytold/photocraft",
+  "description": "PhotoCraft adalah studio penyuntingan foto & kompositor lapisan kelas profesional berbasis Rust murni (port resmi storytold/photocraft v0.26.0) untuk Buitenzorg OS: lapisan non-destruktif (Exposure/Light, Vibrance & Suhu, Black & White, PhotoFilter, Gradient Fill) dengan Blend Mode Photoshop (Normal, SoftLight, Overlay, Multiply, Screen, ColorDodge), Histogram RGB 256-bin live, filter CPU photocraft-algo (Gaussian Blur, Unsharp Mask, Mosaic, Emboss, Find Edges, Solarize), mesin kuas photocraft-paint, banding Sebelum/Sesudah, ekspor multi-lapisan Adobe Photoshop .PSD (8BPS) & .PNG/.JPG, Ribbon Multi-Tab 5 tab, UI responsif Ponsel/Tablet/PC/TV, tema Gelap/Terang, dan dwibahasa ID/EN. PhotoCraft is a flagship pure-Rust photo editor & layer compositor (official port of storytold/photocraft v0.26.0) for Buitenzorg OS with non-destructive adjustment layers, Photoshop blend modes, live 256-bin RGB Histogram, photocraft-algo CPU filters, photocraft-paint brush engine, Before/After split compare, multi-layer Adobe .PSD/.PNG/.JPG export, Multi-Tab Office Ribbon, Phone/Tablet/PC/TV responsive chrome, Dark/Light themes, and bilingual ID/EN UI.",
+  "author": "storytold (Upstream PhotoCraft) · Buitenzorg Apps Port",
+  "license": "Apache-2.0 OR MIT",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/storytold/photocraft",
+  "permissions": ["filesystem.read", "filesystem.write"],
+  "languages": ["id", "en"],
+  "entry": "PHOTOCRAFT.ELF",
+  "kind": "app"
+}

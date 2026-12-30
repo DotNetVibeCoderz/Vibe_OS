@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **134 aplikasi OS + App Browser (144 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Kuartet Office Pure-Rust `WordCraft v0.22.1`, `GridCraft v0.20.1`, `DeckCraft v0.20.0`, `PdfCraft v0.24.0` (`storytold` + `craft-bz-ui` Ribbon Multi-Tab & Responsif HP/PC/TV) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **136 aplikasi OS + App Browser (146 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Wave 14 Storytold ArtCraft Pure-Rust Suite (`WordCraft v0.22.1`, `GridCraft v0.20.1`, `DeckCraft v0.20.0`, `PdfCraft v0.24.0`, `DesignCraft v0.23.0`, `PhotoCraft v0.26.0` + `craft-bz-ui` Ribbon Multi-Tab & Responsif HP/PC/TV) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 134 aplikasi OS (berkas ini)
+├── README.md                              # Dokumentasi utama & katalog 136 aplikasi OS (berkas ini)
 ├── PLAN.md                                # Roadmap 140 produk (Fase 1 Harian + Fase 2 Profesi/Widget/AI/Aksesibilitas + Fase 3 Wave 14 Storytold Craft Suite)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (134 aplikasi terverifikasi live QEMU!)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (136 aplikasi terverifikasi live QEMU!)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -59,6 +59,8 @@ Buitenzorg-Apps/
 │   ├── Games/TebakKata/                   # Tebak Kata 5 Huruf Katla ID & Wordle EN Luring (Original · ID/EN)
 │   ├── Games/TriviaArenaAI/               # Arena Kuis Trivia AI 1–4 Pemain, Streak & Topik Kustom (Original · ID/EN)
 │   ├── Games/UlarTangga3D/                # Game Papan 2.5D Ular Tangga 10×10 Kepulauan Nusantara & Dadu 3D (Original · ID/EN)
+│   ├── Graphics/DesignCraft/              # Flagship Pure-Rust DTP & Print Layout: storytold/designcraft v0.23 · Vello CPU, HarfRust 2-Col & Krilla PDF (Port · ID/EN)
+│   ├── Graphics/PhotoCraft/               # Flagship Pure-Rust Photo Editor: storytold/photocraft v0.26 · Layers, RGB Histogram, CPU Filters & .PSD (Port · ID/EN)
 │   ├── Graphics/PikselKarya/              # Studio Pixel Art 16×16, Animasi 4-Frame & PNG (Original · ID/EN)
 │   ├── Graphics/SketsaVektor/             # Studio Diagram & Flowchart Vektor 2D Skia + SVG (Original · ID/EN)
 │   ├── Home/ChefFridge/                   # Asisten Kulkas-ke-Resep AI, Filter Diet, Nutrisi & Menu 7 Hari (Original · ID/EN)
@@ -157,6 +159,8 @@ Buitenzorg-Apps/
 │   ├── Games/Sudoku/sudoku.bzpkg
 │   ├── Games/TebakKata/tebakkata.bzpkg
 │   ├── Games/TriviaArenaAI/triviaarenaai.bzpkg
+│   ├── Graphics/DesignCraft/designcraft.bzpkg
+│   ├── Graphics/PhotoCraft/photocraft.bzpkg
 │   ├── Graphics/PikselKarya/pikselkarya.bzpkg
 │   ├── Graphics/SketsaVektor/sketsavektor.bzpkg
 │   ├── Home/ChefFridge/cheffridge.bzpkg

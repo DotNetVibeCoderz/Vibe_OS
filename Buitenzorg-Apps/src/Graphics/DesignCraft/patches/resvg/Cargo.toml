@@ -1,0 +1,17 @@
+[package]
+name = "resvg"
+version = "0.48.1"
+edition = "2024"
+license = "MPL-2.0"
+description = "Lean resvg 0.48.1 stub for Buitenzorg OS DesignCraft"
+
+[features]
+default = []
+text = ["usvg/text"]
+system-fonts = []
+memmap-fonts = []
+raster-images = []
+
+[dependencies]
+tiny-skia = "0.12"
+usvg = { version = "=0.48.1", default-features = false }

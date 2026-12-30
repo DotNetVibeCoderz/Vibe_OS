@@ -265,6 +265,54 @@ impl CraftPalette {
             Self::new(false, [220, 38, 38], [2, 132, 199])
         }
     }
+
+    pub fn design(dark: bool) -> Self {
+        if dark {
+            Self::new(true, [168, 85, 247], [236, 72, 153])
+        } else {
+            Self::new(false, [147, 51, 234], [219, 39, 119])
+        }
+    }
+
+    pub fn photo(dark: bool) -> Self {
+        if dark {
+            Self::new(true, [6, 182, 212], [56, 189, 248])
+        } else {
+            Self::new(false, [8, 145, 178], [2, 132, 199])
+        }
+    }
+
+    pub fn fig(dark: bool) -> Self {
+        if dark {
+            Self::new(true, [139, 92, 246], [16, 185, 129])
+        } else {
+            Self::new(false, [124, 58, 237], [5, 150, 105])
+        }
+    }
+
+    pub fn vector(dark: bool) -> Self {
+        if dark {
+            Self::new(true, [245, 158, 11], [236, 72, 153])
+        } else {
+            Self::new(false, [217, 119, 6], [219, 39, 119])
+        }
+    }
+
+    pub fn film(dark: bool) -> Self {
+        if dark {
+            Self::new(true, [244, 63, 94], [56, 189, 248])
+        } else {
+            Self::new(false, [225, 29, 72], [2, 132, 199])
+        }
+    }
+
+    pub fn sound(dark: bool) -> Self {
+        if dark {
+            Self::new(true, [20, 184, 166], [245, 158, 11])
+        } else {
+            Self::new(false, [13, 148, 136], [217, 119, 6])
+        }
+    }
 }
 
 /// Interactive button inside a Ribbon group or Quick Access bar.

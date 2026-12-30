@@ -1,0 +1,27 @@
+[package]
+name = "photocraft-buitenzorg"
+version = "0.26.0"
+edition = "2024"
+description = "PhotoCraft for Buitenzorg OS — Flagship Pure-Rust Photo Editor, Layer Compositor & .PSD Studio powered by storytold/photocraft"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+photocraft-geom = { git = "https://github.com/storytold/photocraft", rev = "ec9c8a782809301449c23942e68225dd4878175c" }
+photocraft-color = { git = "https://github.com/storytold/photocraft", rev = "ec9c8a782809301449c23942e68225dd4878175c" }
+photocraft-raster = { git = "https://github.com/storytold/photocraft", rev = "ec9c8a782809301449c23942e68225dd4878175c" }
+photocraft-doc = { git = "https://github.com/storytold/photocraft", rev = "ec9c8a782809301449c23942e68225dd4878175c" }
+photocraft-compose = { git = "https://github.com/storytold/photocraft", rev = "ec9c8a782809301449c23942e68225dd4878175c" }
+photocraft-algo = { git = "https://github.com/storytold/photocraft", rev = "ec9c8a782809301449c23942e68225dd4878175c" }
+photocraft-paint = { git = "https://github.com/storytold/photocraft", rev = "ec9c8a782809301449c23942e68225dd4878175c" }
+craft-psd = { git = "https://github.com/storytold/craft-libs", rev = "85407fa6e7196f6c7801171c27ee1480f381585f" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
+fontdue = "0.9"
+rayon = "1"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
