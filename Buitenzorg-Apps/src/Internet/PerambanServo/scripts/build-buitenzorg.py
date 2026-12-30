@@ -80,6 +80,10 @@ def run_linker_mode():
         "-Wl,-Bdynamic", "-Wl,-Bstatic", "-pie", "-Wl,-pie",
         "-Wl,--eh-frame-hdr", "-lc", "-lgcc_s", "-lunwind",
         "-Wl,--as-needed", "-nodefaultlibs",
+        # rustc passes this GCC option for every aarch64 Linux target. Zig 0.13 knows neither it nor
+        # -Wl,--fix-cortex-a53-843419, so the ELF has no workaround for that Cortex-A53 erratum (like
+        # the OS's other zig-linked ARM64 programs). A Raspberry Pi 4 (Cortex-A72) does not need it.
+        "-mfix-cortex-a53-843419",
     }
     filtered = [a for a in raw_args if a not in drop and not a.startswith("-Wl,--dynamic-linker")]
 
