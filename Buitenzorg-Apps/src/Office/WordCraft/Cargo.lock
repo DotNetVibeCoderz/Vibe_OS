@@ -266,6 +266,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-bz-ui"
+version = "0.1.0"
+
+[[package]]
 name = "craft-cfb"
 version = "0.1.0"
 source = "git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4#c09cc994ba803972cbf7ae7f0c911035a6f43ce4"
@@ -2016,6 +2020,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 name = "wordcraft-buitenzorg"
 version = "0.22.0"
 dependencies = [
+ "craft-bz-ui",
  "serde_json",
  "wordcraft-doc",
  "wordcraft-docx",

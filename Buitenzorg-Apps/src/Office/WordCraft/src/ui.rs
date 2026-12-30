@@ -1,11 +1,16 @@
-//! Native Buitenzorg OS WordCraft GUI built directly over `wordcraft-engine` + `wordcraft-render` (Vello CPU).
-//! Renders an obsidian/glasshouse studio chrome (Top Bar, Ribbon, Outline/Export Sidebar,
-//! Status Bar) plus live WYSIWYG pages rasterized by Vello CPU into a straight RGBA8 framebuffer.
+//! Native Buitenzorg OS WordCraft GUI built directly over `wordcraft-doc` + `wordcraft-render` (Vello CPU)
+//! and the shared `craft-bz-ui` Microsoft-Office-style Multi-Tab Ribbon & Multi-Device Responsive Chrome
+//! (Phone / Tablet / Desktop PC / 10-Foot TV).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use craft_bz_ui::{
+    CraftPalette, DeviceClass, DeviceOverride, FrameBuf, HeaderAction, Icon, Rect, RibbonBtn,
+    RibbonColumn, RibbonGroup, RibbonHit, RibbonSpec, RibbonState, RibbonTab, TextPainter,
+    render_ribbon_chrome,
+};
 use serde_json::json;
 use wordcraft_doc::Block;
 use wordcraft_fonts::{FontDb, FontFace};
@@ -15,37 +20,22 @@ use crate::bz_win::{KEY_DOWN, KEY_END, KEY_HOME, KEY_LEFT, KEY_PGDN, KEY_PGUP, K
 use crate::i18n::Lang;
 use crate::templates;
 
-const TOP_H: i32 = 46;
-const RIBBON_H: i32 = 42;
-const CHROME_H: i32 = TOP_H + RIBBON_H;
-const STATUS_H: i32 = 28;
-const SIDEBAR_W: i32 = 236;
-
-#[derive(Clone, Copy)]
-struct Rect {
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-}
-
-impl Rect {
-    fn contains(self, px: i32, py: i32) -> bool {
-        px >= self.x && px < self.x + self.w && py >= self.y && py < self.y + self.h
-    }
-}
-
 #[derive(Clone)]
 enum Action {
     SwitchDoc(usize),
     Cmd(&'static str),
-    InsertTable,
+    InsertTable(usize, usize),
     Export(&'static str),
     Zoom(i32),
+    ZoomReset,
     TogglePaperDark,
     ToggleTheme,
     ToggleLang,
+    ToggleSidebar,
+    CycleDevice,
+    SetDevice(DeviceOverride),
     ScrollToY(i32),
+    CloseDrawer,
 }
 
 struct Hit {
@@ -53,52 +43,86 @@ struct Hit {
     action: Action,
 }
 
-#[derive(Clone, Copy)]
-struct Palette {
-    bar: [u8; 3],
-    ribbon: [u8; 3],
-    sidebar: [u8; 3],
-    card: [u8; 3],
-    btn: [u8; 3],
-    btn_hi: [u8; 3],
-    border: [u8; 3],
-    ink: [u8; 3],
-    muted: [u8; 3],
-    accent: [u8; 3],
-    accent2: [u8; 3],
-    desk: [u8; 3],
+/// Adapts WordCraft's Vello CPU `render_text_line` to `craft_bz_ui::TextPainter`.
+struct VelloTextPainter {
+    face_reg: Arc<FontFace>,
+    face_bold: Arc<FontFace>,
+    face_mono: Arc<FontFace>,
+    text_cache: HashMap<(u8, u16, u16, String), Rendered>,
 }
 
-fn palette(dark: bool) -> Palette {
-    if dark {
-        Palette {
-            bar: [11, 17, 27],
-            ribbon: [14, 21, 34],
-            sidebar: [11, 17, 27],
-            card: [18, 27, 43],
-            btn: [24, 36, 56],
-            btn_hi: [14, 165, 233],
-            border: [34, 49, 74],
-            ink: [241, 247, 255],
-            muted: [148, 168, 194],
-            accent: [16, 185, 129],
-            accent2: [56, 189, 248],
-            desk: [10, 15, 24],
+impl VelloTextPainter {
+    fn new() -> Self {
+        let db = FontDb::global();
+        Self {
+            face_reg: db.face("Inter", "Regular"),
+            face_bold: db.face("Inter", "SemiBold"),
+            face_mono: db.face("JetBrains Mono", "Regular"),
+            text_cache: HashMap::new(),
         }
-    } else {
-        Palette {
-            bar: [255, 255, 255],
-            ribbon: [246, 249, 253],
-            sidebar: [250, 252, 255],
-            card: [255, 255, 255],
-            btn: [232, 239, 248],
-            btn_hi: [2, 132, 199],
-            border: [206, 218, 232],
-            ink: [15, 23, 42],
-            muted: [78, 96, 120],
-            accent: [5, 150, 105],
-            accent2: [2, 132, 199],
-            desk: [224, 232, 242],
+    }
+}
+
+impl TextPainter for VelloTextPainter {
+    fn draw_text(
+        &mut self,
+        fb: &mut FrameBuf<'_>,
+        face_kind: u8,
+        text: &str,
+        size: f32,
+        x: i32,
+        y: i32,
+        max_w: i32,
+        h: i32,
+        color: [u8; 3],
+    ) {
+        if text.is_empty() || max_w <= 2 || h <= 2 {
+            return;
+        }
+        let key = (face_kind, (size * 10.0) as u16, max_w.min(1200) as u16, text.to_string());
+        if !self.text_cache.contains_key(&key) {
+            if self.text_cache.len() > 320 {
+                self.text_cache.clear();
+            }
+            let face = match face_kind {
+                1 => &self.face_bold,
+                2 => &self.face_mono,
+                _ => &self.face_reg,
+            };
+            let r = render_text_line(face, text, size, max_w as f32, h as f32, 0.0, 1.0);
+            self.text_cache.insert(key.clone(), r);
+        }
+        let Some(rend) = self.text_cache.get(&key) else {
+            return;
+        };
+        let rw = rend.width as i32;
+        let rh = rend.height as i32;
+        let fbw = fb.width;
+        let fbh = fb.height;
+        let pixels = &rend.pixels;
+
+        for sy in 0..rh {
+            let dy = y + sy;
+            if dy < 0 || dy >= fbh {
+                continue;
+            }
+            for sx in 0..rw {
+                let dx = x + sx;
+                if dx < 0 || dx >= fbw {
+                    continue;
+                }
+                let si = ((sy * rw + sx) * 4) as usize;
+                let a = 255u32.saturating_sub(pixels[si] as u32);
+                if a == 0 {
+                    continue;
+                }
+                let di = ((dy * fbw + dx) * 4) as usize;
+                let inv = 255 - a;
+                fb.pixels[di] = ((color[0] as u32 * a + fb.pixels[di] as u32 * inv) / 255) as u8;
+                fb.pixels[di + 1] = ((color[1] as u32 * a + fb.pixels[di + 1] as u32 * inv) / 255) as u8;
+                fb.pixels[di + 2] = ((color[2] as u32 * a + fb.pixels[di + 2] as u32 * inv) / 255) as u8;
+                fb.pixels[di + 3] = 255;
+            }
         }
     }
 }
@@ -110,29 +134,26 @@ pub struct WordCraftApp {
     pub lang: Lang,
     pub dark_ui: bool,
     pub dark_paper: bool,
+    pub show_sidebar_desktop: bool,
     pub zoom_pct: i32,
     pub scroll_y: i32,
     pub active_tab: usize,
+    pub ribbon: RibbonState,
     pub session: crate::session::Session,
     pub status_msg: String,
     pub dirty: bool,
     pub edit_rev: u64,
     pub opened_path: Option<String>,
-    face_reg: Arc<FontFace>,
-    face_bold: Arc<FontFace>,
-    face_mono: Arc<FontFace>,
-    text_cache: HashMap<(u8, u16, u16, String), Rendered>,
+    painter: VelloTextPainter,
     page_cache: HashMap<(u64, usize, i32, bool), Rendered>,
+    ribbon_hits: Vec<(Rect, RibbonHit<Action>)>,
     hits: Vec<Hit>,
+    last_focused_action: Option<Action>,
+    last_focusable_count: usize,
 }
 
 impl WordCraftApp {
     pub fn new(width: u32, height: u32, lang: Lang, dark_ui: bool, open_file: Option<&str>) -> Self {
-        let db = FontDb::global();
-        let face_reg = db.face("Inter", "Regular");
-        let face_bold = db.face("Inter", "SemiBold");
-        let face_mono = db.face("JetBrains Mono", "Regular");
-
         let (doc, opened_path, status_msg) = if let Some(path) = open_file {
             match crate::session::io::open_path(std::path::Path::new(path)) {
                 Ok(d) => (
@@ -151,8 +172,8 @@ impl WordCraftApp {
                 templates::flagship_report(lang),
                 None,
                 lang.t(
-                    "Siap — ketik langsung atau gunakan Ribbon untuk memformat & ekspor .DOCX / .PDF",
-                    "Ready — type directly or use the Ribbon to format & export .DOCX / .PDF",
+                    "Siap — gunakan Ribbon multi-tab untuk memformat, tata letak, dan ekspor .DOCX / .PDF",
+                    "Ready — use the multi-tab Ribbon for formatting, page layout & .DOCX / .PDF export",
                 )
                 .to_string(),
             )
@@ -165,30 +186,55 @@ impl WordCraftApp {
             lang,
             dark_ui,
             dark_paper: false,
+            show_sidebar_desktop: true,
             zoom_pct: 100,
             scroll_y: 0,
             active_tab: 0,
+            ribbon: RibbonState::default(),
             session: crate::session::Session::new(doc),
             status_msg,
             dirty: true,
             edit_rev: 1,
             opened_path,
-            face_reg,
-            face_bold,
-            face_mono,
-            text_cache: HashMap::new(),
+            painter: VelloTextPainter::new(),
             page_cache: HashMap::new(),
+            ribbon_hits: Vec::new(),
             hits: Vec::new(),
+            last_focused_action: None,
+            last_focusable_count: 0,
         };
-        // Position caret neatly near start so immediate typing appends visibly.
         let _ = app.session.run("caret.docStart", &json!({}));
         app
     }
 
+    pub fn active_device(&self) -> DeviceClass {
+        self.ribbon.device_override.resolve(self.width, self.height)
+    }
+
+    pub fn set_device_override(&mut self, ov: DeviceOverride) {
+        self.ribbon.device_override = ov;
+        self.ribbon.drawer_open = false;
+        self.ribbon.phone_page = 0;
+        let resolved = self.active_device();
+        self.status_msg = format!(
+            "{}: {}",
+            self.lang.t("Tata letak layar", "Screen layout"),
+            resolved.name(self.lang == Lang::En)
+        );
+        self.dirty = true;
+    }
+
+    pub fn set_ribbon_tab(&mut self, tab: usize) {
+        self.ribbon.active_tab = tab.min(4);
+        self.ribbon.phone_page = 0;
+        self.dirty = true;
+    }
+
     pub fn resize(&mut self, w: u32, h: u32) {
-        self.width = w.max(640);
-        self.height = h.max(420);
+        self.width = w.max(360);
+        self.height = h.max(400);
         self.framebuffer.resize((self.width as usize) * (self.height as usize) * 4, 0);
+        self.page_cache.clear();
         self.dirty = true;
     }
 
@@ -299,33 +345,86 @@ impl WordCraftApp {
         Ok((out_path, sz))
     }
 
+    fn execute_action(&mut self, act: Action) {
+        match act {
+            Action::SwitchDoc(i) => {
+                self.switch_template(i);
+                self.ribbon.drawer_open = false;
+            }
+            Action::Cmd(id) => self.run_cmd(id, json!({})),
+            Action::InsertTable(r, c) => self.run_cmd("insert.table", json!({"rows": r, "cols": c})),
+            Action::Export(ext) => {
+                if let Err(e) = self.export_format(ext) {
+                    self.status_msg = format!("{} .{ext}: {e}", self.lang.t("Gagal ekspor", "Export failed"));
+                    self.dirty = true;
+                }
+            }
+            Action::Zoom(delta) => {
+                self.zoom_pct = (self.zoom_pct + delta).clamp(60, 175);
+                self.page_cache.clear();
+                self.dirty = true;
+            }
+            Action::ZoomReset => {
+                self.zoom_pct = 100;
+                self.page_cache.clear();
+                self.dirty = true;
+            }
+            Action::TogglePaperDark => self.toggle_paper_dark(),
+            Action::ToggleTheme => self.toggle_theme(),
+            Action::ToggleLang => self.toggle_lang(),
+            Action::ToggleSidebar => {
+                if self.active_device().metrics().sidebar_docked {
+                    self.show_sidebar_desktop = !self.show_sidebar_desktop;
+                } else {
+                    self.ribbon.drawer_open = !self.ribbon.drawer_open;
+                }
+                self.dirty = true;
+            }
+            Action::CycleDevice => {
+                let next = self.ribbon.device_override.cycle();
+                self.set_device_override(next);
+            }
+            Action::SetDevice(ov) => self.set_device_override(ov),
+            Action::ScrollToY(target_y) => {
+                self.scroll_y = target_y.max(0);
+                self.ribbon.drawer_open = false;
+                self.dirty = true;
+            }
+            Action::CloseDrawer => {
+                self.ribbon.drawer_open = false;
+                self.dirty = true;
+            }
+        }
+    }
+
     pub fn handle_click(&mut self, x: i32, y: i32) {
-        for h in &self.hits {
+        // Check ribbon chrome hits first (topmost layer)
+        for (rect, rhit) in self.ribbon_hits.clone() {
+            if rect.contains(x, y) {
+                match rhit {
+                    RibbonHit::SelectTab(ti) => {
+                        self.ribbon.active_tab = ti;
+                        self.ribbon.phone_page = 0;
+                        self.dirty = true;
+                    }
+                    RibbonHit::ToggleDrawer => {
+                        self.ribbon.drawer_open = !self.ribbon.drawer_open;
+                        self.dirty = true;
+                    }
+                    RibbonHit::CyclePhonePage => {
+                        self.ribbon.phone_page = self.ribbon.phone_page.wrapping_add(1);
+                        self.dirty = true;
+                    }
+                    RibbonHit::AppAction(act) => self.execute_action(act),
+                }
+                return;
+            }
+        }
+        // Check app-specific hits (drawer/sidebar/status controls) in reverse draw order
+        for h in self.hits.iter().rev() {
             if h.rect.contains(x, y) {
                 let act = h.action.clone();
-                match act {
-                    Action::SwitchDoc(i) => self.switch_template(i),
-                    Action::Cmd(id) => self.run_cmd(id, json!({})),
-                    Action::InsertTable => self.run_cmd("insert.table", json!({"rows": 3, "cols": 3})),
-                    Action::Export(ext) => {
-                        if let Err(e) = self.export_format(ext) {
-                            self.status_msg = format!("{} .{ext}: {e}", self.lang.t("Gagal ekspor", "Export failed"));
-                            self.dirty = true;
-                        }
-                    }
-                    Action::Zoom(delta) => {
-                        self.zoom_pct = (self.zoom_pct + delta).clamp(65, 160);
-                        self.page_cache.clear();
-                        self.dirty = true;
-                    }
-                    Action::TogglePaperDark => self.toggle_paper_dark(),
-                    Action::ToggleTheme => self.toggle_theme(),
-                    Action::ToggleLang => self.toggle_lang(),
-                    Action::ScrollToY(target_y) => {
-                        self.scroll_y = target_y.max(0);
-                        self.dirty = true;
-                    }
-                }
+                self.execute_action(act);
                 return;
             }
         }
@@ -333,6 +432,20 @@ impl WordCraftApp {
 
     pub fn handle_key(&mut self, k: u32) {
         match k {
+            9 => {
+                // Tab cycles TV / keyboard Ribbon focus ring
+                if self.last_focusable_count > 0 {
+                    let next = self.ribbon.tv_focus_idx.map(|i| (i + 1) % self.last_focusable_count).unwrap_or(0);
+                    self.ribbon.tv_focus_idx = Some(next);
+                    self.dirty = true;
+                }
+            }
+            27 => {
+                // Escape closes drawer or clears keyboard ribbon focus
+                self.ribbon.drawer_open = false;
+                self.ribbon.tv_focus_idx = None;
+                self.dirty = true;
+            }
             KEY_UP => self.scroll_by(-48),
             KEY_DOWN => self.scroll_by(48),
             KEY_PGUP => self.scroll_by(-280),
@@ -342,7 +455,15 @@ impl WordCraftApp {
             KEY_HOME => self.run_cmd("caret.home", json!({})),
             KEY_END => self.run_cmd("caret.end", json!({})),
             8 | 127 => self.run_cmd("text.backspace", json!({})),
-            10 | 13 => self.run_cmd("text.newline", json!({})),
+            10 | 13 => {
+                if self.active_device() == DeviceClass::Tv
+                    && let Some(act) = self.last_focused_action.clone()
+                {
+                    self.execute_action(act);
+                } else {
+                    self.run_cmd("text.newline", json!({}));
+                }
+            }
             c if (32..=126).contains(&c) => {
                 if let Some(ch) = char::from_u32(c) {
                     let s = ch.to_string();
@@ -368,7 +489,7 @@ impl WordCraftApp {
                     if matches!(style, "Title" | "Heading1" | "Heading2" | "Heading3")
                         && !txt.trim().is_empty()
                     {
-                        let short: String = txt.trim().chars().take(26).collect();
+                        let short: String = txt.trim().chars().take(25).collect();
                         headings.push((short, idx));
                     }
                 }
@@ -389,26 +510,342 @@ impl WordCraftApp {
         (words, paras, tables, headings)
     }
 
+    fn build_ribbon_spec(&self, device: DeviceClass) -> RibbonSpec<Action> {
+        let l = self.lang;
+        let tp = self.session.typing_props();
+        let is_b = tp.bold.unwrap_or(false);
+        let is_i = tp.italic.unwrap_or(false);
+        let is_u = tp.underline.is_some();
+        let is_s = tp.strike.unwrap_or(false);
+        let is_a4 = self.session.is_a4();
+        let is_land = self.session.is_landscape();
+        let is_narrow = self.session.is_narrow_margins();
+        let dev_ov = self.ribbon.device_override;
+
+        let tab_file = RibbonTab {
+            title: "File".into(),
+            is_file: true,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Templat Dokumen", "Templates").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Laporan", "Handbook"), Icon::Doc, 66, Action::SwitchDoc(0)).active(self.active_tab == 0)),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Surat", "Letter"), Icon::Doc, 58, Action::SwitchDoc(1)).active(self.active_tab == 1)),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Baru", "Blank"), Icon::Spark, 56, Action::SwitchDoc(2)).active(self.active_tab == 2)),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Ekspor Multi-Format", "Multi-Format Export").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(".DOCX", Icon::Save, 64, Action::Export("docx")).accent(true)),
+                        RibbonColumn::Large(RibbonBtn::new(".PDF", Icon::Pdf, 58, Action::Export("pdf"))),
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new(".MD", Icon::Export, 62, Action::Export("md")),
+                            Some(RibbonBtn::new(".HTML", Icon::Export, 62, Action::Export("html"))),
+                        ),
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new(".RTF", Icon::Export, 60, Action::Export("rtf")),
+                            Some(RibbonBtn::new(".ODT", Icon::Export, 60, Action::Export("odt"))),
+                        ),
+                    ],
+                },
+            ],
+        };
+
+        let tab_home = RibbonTab {
+            title: l.t("Beranda", "Home").into(),
+            is_file: false,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Riwayat", "History").into(),
+                    columns: vec![RibbonColumn::Stack2(
+                        RibbonBtn::new(l.t("Urung", "Undo"), Icon::Undo, 66, Action::Cmd("edit.undo")),
+                        Some(RibbonBtn::new(l.t("Ulang", "Redo"), Icon::Redo, 66, Action::Cmd("edit.redo"))),
+                    )],
+                },
+                RibbonGroup {
+                    title: "Font".into(),
+                    columns: vec![RibbonColumn::Cluster2 {
+                        top: vec![
+                            RibbonBtn::new("B", Icon::None, 28, Action::Cmd("format.bold")).active(is_b),
+                            RibbonBtn::new("I", Icon::None, 28, Action::Cmd("format.italic")).active(is_i),
+                            RibbonBtn::new("U", Icon::None, 28, Action::Cmd("format.underline")).active(is_u),
+                            RibbonBtn::new("S", Icon::None, 28, Action::Cmd("format.strike")).active(is_s),
+                            RibbonBtn::new("A-", Icon::None, 32, Action::Cmd("format.sizeDown")),
+                            RibbonBtn::new("A+", Icon::None, 32, Action::Cmd("format.sizeUp")),
+                        ],
+                        bottom: vec![
+                            RibbonBtn::new("Normal", Icon::None, 56, Action::Cmd("para.normal")),
+                            RibbonBtn::new("H1", Icon::None, 34, Action::Cmd("para.heading1")),
+                            RibbonBtn::new("H2", Icon::None, 34, Action::Cmd("para.heading2")),
+                            RibbonBtn::new("H3", Icon::None, 34, Action::Cmd("para.heading3")),
+                            RibbonBtn::new(l.t("Bersih", "Clear"), Icon::None, 48, Action::Cmd("format.clear")),
+                        ],
+                    }],
+                },
+                RibbonGroup {
+                    title: l.t("Paragraf", "Paragraph").into(),
+                    columns: vec![RibbonColumn::Cluster2 {
+                        top: vec![
+                            RibbonBtn::new("", Icon::AlignLeft, 30, Action::Cmd("para.alignLeft")),
+                            RibbonBtn::new("", Icon::AlignCenter, 30, Action::Cmd("para.alignCenter")),
+                            RibbonBtn::new("", Icon::AlignRight, 30, Action::Cmd("para.alignRight")),
+                            RibbonBtn::new("", Icon::AlignJustify, 30, Action::Cmd("para.alignJustify")),
+                        ],
+                        bottom: vec![
+                            RibbonBtn::new("", Icon::Bullets, 30, Action::Cmd("para.bullets")),
+                            RibbonBtn::new("", Icon::Numbers, 30, Action::Cmd("para.numbering")),
+                            RibbonBtn::new("1.15", Icon::None, 34, Action::Cmd("para.space115")),
+                            RibbonBtn::new("1.5", Icon::None, 30, Action::Cmd("para.space15")),
+                        ],
+                    }],
+                },
+                RibbonGroup {
+                    title: l.t("Sisipkan", "Insert").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(l.t("+Tabel", "+Table"), Icon::Table, 62, Action::InsertTable(3, 3))),
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new(l.t("Garis", "Rule"), Icon::Line, 64, Action::Cmd("insert.horizontalLine")),
+                            Some(RibbonBtn::new(l.t("Catatan", "Callout"), Icon::Spark, 64, Action::Cmd("insert.callout"))),
+                        ),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Simpan", "Export").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new("DOCX", Icon::Save, 58, Action::Export("docx")).accent(true)),
+                        RibbonColumn::Large(RibbonBtn::new("PDF", Icon::Pdf, 54, Action::Export("pdf"))),
+                    ],
+                },
+            ],
+        };
+
+        let tab_insert = RibbonTab {
+            title: l.t("Sisipkan", "Insert").into(),
+            is_file: false,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Tabel", "Tables").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Tabel 3x3", "Table 3x3"), Icon::Table, 76, Action::InsertTable(3, 3)).accent(true)),
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new(l.t("Tabel 2x4", "Table 2x4"), Icon::Table, 84, Action::InsertTable(2, 4)),
+                            Some(RibbonBtn::new(l.t("Garis Pemisah", "Horiz. Rule"), Icon::Line, 84, Action::Cmd("insert.horizontalLine"))),
+                        ),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Halaman & Blok", "Pages & Blocks").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Pindah Hal", "Page Break"), Icon::PageBreak, 78, Action::Cmd("insert.pageBreak"))),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Kotak Catatan", "Callout Box"), Icon::Spark, 84, Action::Cmd("insert.callout"))),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Templat Cepat", "Quick Templates").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Laporan", "Handbook"), Icon::Doc, 68, Action::SwitchDoc(0)).active(self.active_tab == 0)),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Surat", "Letter"), Icon::Doc, 60, Action::SwitchDoc(1)).active(self.active_tab == 1)),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Baru", "Blank"), Icon::Doc, 56, Action::SwitchDoc(2)).active(self.active_tab == 2)),
+                    ],
+                },
+            ],
+        };
+
+        let tab_layout = RibbonTab {
+            title: l.t("Tata Letak", "Layout").into(),
+            is_file: false,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Ukuran Kertas", "Paper Size").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new("A4", Icon::PagePortrait, 54, Action::Cmd("layout.paperA4")).active(is_a4)),
+                        RibbonColumn::Large(RibbonBtn::new("Letter", Icon::PagePortrait, 60, Action::Cmd("layout.paperLetter")).active(!is_a4)),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Orientasi", "Orientation").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Potret", "Portrait"), Icon::PagePortrait, 64, Action::Cmd("layout.portrait")).active(!is_land)),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Lanskap", "Landscape"), Icon::PageLandscape, 72, Action::Cmd("layout.landscape")).active(is_land)),
+                    ],
+                },
+                RibbonGroup {
+                    title: "Margin".into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new("Normal 1\"", Icon::Margins, 76, Action::Cmd("layout.marginNormal")).active(!is_narrow)),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Sempit", "Narrow"), Icon::Margins, 68, Action::Cmd("layout.marginNarrow")).active(is_narrow)),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Spasi Baris", "Line Spacing").into(),
+                    columns: vec![RibbonColumn::Stack2(
+                        RibbonBtn::new("1.15x", Icon::AlignJustify, 68, Action::Cmd("para.space115")),
+                        Some(RibbonBtn::new("1.5x", Icon::AlignJustify, 68, Action::Cmd("para.space15"))),
+                    )],
+                },
+            ],
+        };
+
+        let tab_view = RibbonTab {
+            title: l.t("Tampilan", "View").into(),
+            is_file: false,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Mode Baca", "Reading").into(),
+                    columns: vec![
+                        RibbonColumn::Large(
+                            RibbonBtn::new(l.t("Kertas Gelap", "Dark Paper"), Icon::Paper, 84, Action::TogglePaperDark).active(self.dark_paper),
+                        ),
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new(
+                                if self.dark_ui { l.t("Tema Terang", "Light Theme") } else { l.t("Tema Gelap", "Dark Theme") },
+                                if self.dark_ui { Icon::Sun } else { Icon::Moon },
+                                92,
+                                Action::ToggleTheme,
+                            ),
+                            Some(RibbonBtn::new(
+                                l.t("Bahasa: ID/EN", "Lang: EN/ID"),
+                                Icon::Spark,
+                                92,
+                                Action::ToggleLang,
+                            )),
+                        ),
+                    ],
+                },
+                RibbonGroup {
+                    title: "Zoom".into(),
+                    columns: vec![
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new("Zoom +", Icon::ZoomIn, 74, Action::Zoom(15)),
+                            Some(RibbonBtn::new("Zoom -", Icon::ZoomOut, 74, Action::Zoom(-15))),
+                        ),
+                        RibbonColumn::Large(RibbonBtn::new("100%", Icon::Doc, 54, Action::ZoomReset)),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Panel", "Panels").into(),
+                    columns: vec![RibbonColumn::Large(
+                        RibbonBtn::new(l.t("Inspektor", "Inspector"), Icon::Sidebar, 72, Action::ToggleSidebar)
+                            .active(if device.metrics().sidebar_docked { self.show_sidebar_desktop } else { self.ribbon.drawer_open }),
+                    )],
+                },
+                RibbonGroup {
+                    title: l.t("Layar Responsif", "Responsive Screen").into(),
+                    columns: vec![RibbonColumn::Cluster2 {
+                        top: vec![
+                            RibbonBtn::new("Auto", Icon::None, 44, Action::SetDevice(DeviceOverride::Auto)).active(dev_ov == DeviceOverride::Auto),
+                            RibbonBtn::new("HP", Icon::None, 36, Action::SetDevice(DeviceOverride::Phone)).active(dev_ov == DeviceOverride::Phone),
+                            RibbonBtn::new("TAB", Icon::None, 40, Action::SetDevice(DeviceOverride::Tablet)).active(dev_ov == DeviceOverride::Tablet),
+                        ],
+                        bottom: vec![
+                            RibbonBtn::new("PC", Icon::None, 44, Action::SetDevice(DeviceOverride::Desktop)).active(dev_ov == DeviceOverride::Desktop),
+                            RibbonBtn::new("TV 10ft", Icon::None, 80, Action::SetDevice(DeviceOverride::Tv)).active(dev_ov == DeviceOverride::Tv),
+                        ],
+                    }],
+                },
+            ],
+        };
+
+        let right_actions = if device == DeviceClass::Phone {
+            vec![
+                HeaderAction {
+                    label: "DOCX".into(),
+                    icon: Icon::Save,
+                    width: 52,
+                    accent: true,
+                    action: Action::Export("docx"),
+                },
+                HeaderAction {
+                    label: l.code().into(),
+                    icon: Icon::None,
+                    width: 34,
+                    accent: false,
+                    action: Action::ToggleLang,
+                },
+                HeaderAction {
+                    label: if self.dark_ui { "L" } else { "D" }.into(),
+                    icon: Icon::None,
+                    width: 30,
+                    accent: false,
+                    action: Action::ToggleTheme,
+                },
+            ]
+        } else {
+            vec![
+                HeaderAction {
+                    label: dev_ov.pill_label(device).into(),
+                    icon: Icon::Device,
+                    width: 78,
+                    accent: false,
+                    action: Action::CycleDevice,
+                },
+                HeaderAction {
+                    label: l.code().into(),
+                    icon: Icon::None,
+                    width: 38,
+                    accent: false,
+                    action: Action::ToggleLang,
+                },
+                HeaderAction {
+                    label: if self.dark_ui { l.t("Terang", "Light") } else { l.t("Gelap", "Dark") }.into(),
+                    icon: if self.dark_ui { Icon::Sun } else { Icon::Moon },
+                    width: 72,
+                    accent: false,
+                    action: Action::ToggleTheme,
+                },
+            ]
+        };
+
+        let doc_title = if self.session.doc.core.title.is_empty() {
+            l.t("Dokumen", "Document").to_string()
+        } else {
+            self.session.doc.core.title.clone()
+        };
+
+        RibbonSpec {
+            badge: "WC",
+            app_title: "WordCraft",
+            subtitle: doc_title,
+            tabs: vec![tab_file, tab_home, tab_insert, tab_layout, tab_view],
+            qat: vec![
+                RibbonBtn::new("S", Icon::Save, 24, Action::Export("docx")).accent(true),
+                RibbonBtn::new("U", Icon::Undo, 24, Action::Cmd("edit.undo")),
+                RibbonBtn::new("R", Icon::Redo, 24, Action::Cmd("edit.redo")),
+            ],
+            right_actions,
+        }
+    }
+
     pub fn render_frame(&mut self) {
         self.hits.clear();
         let w = self.width as i32;
         let h = self.height as i32;
-        let p = palette(self.dark_ui);
+        let pal = CraftPalette::word(self.dark_ui);
+        let device = self.active_device();
+        let metrics = device.metrics();
+        let chrome_h = metrics.chrome_h();
+        let status_h = metrics.status_h;
+        let fscale = device.font_scale();
 
-        // Clear workspace
-        self.fill_rect(0, 0, w, h, p.desk);
+        let sidebar_docked_visible = metrics.sidebar_docked && self.show_sidebar_desktop;
+        let canvas_x = if sidebar_docked_visible { metrics.sidebar_w } else { 0 };
+        let canvas_w = (w - canvas_x).max(240);
+        let canvas_y = chrome_h;
+        let canvas_h = (h - chrome_h - status_h).max(160);
 
-        // 1. Compute live document layout & render visible pages with Vello CPU
+        // Compute live layout & document metrics before borrowing framebuffer
         let layout = self.session.layout();
         let page_count = layout.pages.len().max(1);
-        let canvas_x = SIDEBAR_W;
-        let canvas_w = (w - SIDEBAR_W).max(320);
-        let canvas_y = CHROME_H;
-        let canvas_h = (h - CHROME_H - STATUS_H).max(200);
+        let (words, paras, tables, headings) = self.doc_stats();
+        let spec = self.build_ribbon_spec(device);
 
-        let base_fit = ((canvas_w as f32 - 56.0) / layout.pages.first().map(|pg| pg.w).unwrap_or(595.0)).clamp(0.55, 1.35);
-        let scale = (base_fit * (self.zoom_pct as f32 / 100.0)).clamp(0.45, 2.0);
-        let gap = 24i32;
+        // Populate page cache cleanly before framebuffer borrow
+        let page_pad = if device == DeviceClass::Phone { 20.0 } else { 52.0 };
+        let first_pw = layout.pages.first().map(|pg| pg.w).unwrap_or(595.0);
+        let base_fit = ((canvas_w as f32 - page_pad) / first_pw).clamp(0.42, 1.35);
+        let scale = (base_fit * (self.zoom_pct as f32 / 100.0)).clamp(0.40, 2.0);
+        let gap = if device == DeviceClass::Phone { 14i32 } else { 22i32 };
 
         let mut opts = RenderOptions::default();
         opts.dark = self.dark_paper;
@@ -416,20 +853,17 @@ impl WordCraftApp {
         opts.baseline_snap = true;
         opts.hinting = true;
 
-        let mut cur_y = canvas_y + 18 - self.scroll_y;
+        let mut cur_y = canvas_y + 14 - self.scroll_y;
         let mut active_page = 1usize;
-
+        let mut draw_pages: Vec<(usize, i32, i32, i32, i32)> = Vec::new();
         for (pi, page) in layout.pages.iter().enumerate() {
             let pw = ((page.w * scale).round() as i32).max(1);
             let ph = ((page.h * scale).round() as i32).max(1);
-            let px = canvas_x + ((canvas_w - pw) / 2).max(16);
-
+            let px = canvas_x + ((canvas_w - pw) / 2).max(8);
             if cur_y + ph >= canvas_y && cur_y < canvas_y + canvas_h {
                 if cur_y <= canvas_y + canvas_h / 2 {
                     active_page = pi + 1;
                 }
-                // Soft drop shadow behind page
-                self.fill_rect_alpha(px + 5, cur_y + 6, pw, ph, [0, 0, 0], if self.dark_ui { 115 } else { 42 });
                 let key = (self.edit_rev, pi, self.zoom_pct, self.dark_paper);
                 if !self.page_cache.contains_key(&key) {
                     if self.page_cache.len() > 8 {
@@ -438,448 +872,247 @@ impl WordCraftApp {
                     let rendered = render_page(&self.session.doc, page, scale, &opts);
                     self.page_cache.insert(key, rendered);
                 }
-                if let Some(rend) = self.page_cache.get(&key) {
-                    let pixels = rend.to_straight();
-                    let rw = rend.width as i32;
-                    let rh = rend.height as i32;
-                    self.blit_clipped(
-                        px,
-                        cur_y,
-                        rw,
-                        rh,
-                        &pixels,
-                        Rect { x: canvas_x, y: canvas_y, w: canvas_w, h: canvas_h },
-                    );
-                }
-                // Crisp page border
-                self.stroke_rect_clipped(
-                    px,
-                    cur_y,
-                    pw,
-                    ph,
-                    p.border,
-                    Rect { x: canvas_x, y: canvas_y, w: canvas_w, h: canvas_h },
-                );
+                draw_pages.push((pi, px, cur_y, pw, ph));
             }
             cur_y += ph + gap;
         }
 
-        // 2. Left Sidebar (Document Inspector, Outline & Quick Export)
-        self.fill_rect(0, CHROME_H, SIDEBAR_W, h - CHROME_H - STATUS_H, p.sidebar);
-        self.fill_rect(SIDEBAR_W - 1, CHROME_H, 1, h - CHROME_H - STATUS_H, p.border);
+        // Now paint entire frame directly onto RGBA framebuffer
+        let mut fb = FrameBuf::new(&mut self.framebuffer, self.width, self.height);
 
-        let (words, paras, tables, headings) = self.doc_stats();
-        let mut sy = CHROME_H + 14;
-        self.draw_text(
-            1,
-            self.lang.t("INSPEKTOR DOKUMEN", "DOCUMENT INSPECTOR"),
-            11.0,
-            14,
-            sy,
-            SIDEBAR_W - 28,
-            18,
-            p.accent,
-        );
-        sy += 24;
-
-        // Stats card
-        self.fill_round_rect(12, sy, SIDEBAR_W - 24, 92, 8, p.card, Some(p.border));
-        let title_str = if self.session.doc.core.title.is_empty() {
-            self.lang.t("Tanpa Judul", "Untitled").to_string()
-        } else {
-            self.session.doc.core.title.chars().take(24).collect()
-        };
-        self.draw_text(1, &title_str, 12.0, 22, sy + 8, SIDEBAR_W - 44, 18, p.ink);
-        let st1 = format!(
-            "{}: {active_page}/{page_count}  ·  {}: {words}",
-            self.lang.t("Hal", "Pg"),
-            self.lang.t("Kata", "Words")
-        );
-        let st2 = format!(
-            "{}: {paras}  ·  {}: {tables}",
-            self.lang.t("Paragraf", "Paras"),
-            self.lang.t("Tabel", "Tables")
-        );
-        let st3 = "storytold/wordcraft v0.22";
-        self.draw_text(2, &st1, 10.5, 22, sy + 30, SIDEBAR_W - 44, 16, p.accent2);
-        self.draw_text(2, &st2, 10.5, 22, sy + 49, SIDEBAR_W - 44, 16, p.muted);
-        self.draw_text(2, st3, 10.0, 22, sy + 69, SIDEBAR_W - 44, 16, p.accent);
-        sy += 106;
-
-        // Outline headings
-        self.draw_text(
-            1,
-            self.lang.t("KERANGKA JUDUL", "DOCUMENT OUTLINE"),
-            11.0,
-            14,
-            sy,
-            SIDEBAR_W - 28,
-            18,
-            p.muted,
-        );
-        sy += 22;
-        for (hi, (htxt, _bidx)) in headings.iter().take(6).enumerate() {
-            let hr = Rect { x: 12, y: sy, w: SIDEBAR_W - 24, h: 24 };
-            self.fill_round_rect(hr.x, hr.y, hr.w, hr.h, 6, p.card, Some(p.border));
-            self.draw_text(0, htxt, 11.0, hr.x + 8, hr.y + 3, hr.w - 16, 18, p.ink);
-            self.hits.push(Hit {
-                rect: hr,
-                action: Action::ScrollToY((hi as i32) * 110),
-            });
-            sy += 28;
-        }
-        sy += 10;
-
-        // Quick 6-Format Export Grid
-        self.draw_text(
-            1,
-            self.lang.t("EKSPOR MULTI-FORMAT", "MULTI-FORMAT EXPORT"),
-            11.0,
-            14,
-            sy,
-            SIDEBAR_W - 28,
-            18,
-            p.accent,
-        );
-        sy += 22;
-        let fmts: [(&str, &str); 6] = [
-            (".DOCX", "docx"),
-            (".PDF", "pdf"),
-            (".MD", "md"),
-            (".HTML", "html"),
-            (".RTF", "rtf"),
-            (".ODT", "odt"),
-        ];
-        for (fi, (lbl, ext)) in fmts.iter().enumerate() {
-            let col = (fi % 2) as i32;
-            let row = (fi / 2) as i32;
-            let bw = (SIDEBAR_W - 32) / 2;
-            let bx = 12 + col * (bw + 8);
-            let by = sy + row * 32;
-            let hi = fi < 2;
-            self.button(
-                Rect { x: bx, y: by, w: bw, h: 26 },
-                lbl,
-                if hi { p.accent } else { p.btn },
-                if hi { [4, 24, 18] } else { p.ink },
-                Action::Export(ext),
-            );
-        }
-
-        // 3. Top Header Bar (0..TOP_H)
-        self.fill_rect(0, 0, w, TOP_H, p.bar);
-        self.fill_rect(0, TOP_H - 1, w, 1, p.border);
-        self.fill_round_rect(12, 8, 30, 30, 8, p.btn_hi, None);
-        self.draw_text(1, "WC", 12.0, 15, 14, 26, 18, [255, 255, 255]);
-        self.draw_text(1, "WordCraft", 14.5, 50, 7, 108, 18, p.ink);
-        self.draw_text(2, "v0.22 · Rust", 9.5, 50, 26, 110, 14, p.accent);
-
-        // Document quick-switch tabs
-        let tab_labels = [
-            self.lang.t("Laporan", "Handbook"),
-            self.lang.t("Surat", "Letter"),
-            self.lang.t("Baru", "Blank"),
-        ];
-        let mut tx = 166;
-        for (ti, lbl) in tab_labels.iter().enumerate() {
-            let active = self.active_tab == ti;
-            self.button(
-                Rect { x: tx, y: 9, w: 84, h: 28 },
-                lbl,
-                if active { p.btn_hi } else { p.btn },
-                if active { [255, 255, 255] } else { p.ink },
-                Action::SwitchDoc(ti),
-            );
-            tx += 90;
-        }
-
-        // Right-aligned header actions
-        let mut rx = w - 12;
-        rx -= 68;
-        self.button(
-            Rect { x: rx, y: 9, w: 68, h: 28 },
-            if self.dark_ui { self.lang.t("Terang", "Light") } else { self.lang.t("Gelap", "Dark") },
-            p.btn,
-            p.ink,
-            Action::ToggleTheme,
-        );
-        rx -= 48;
-        self.button(
-            Rect { x: rx, y: 9, w: 42, h: 28 },
-            self.lang.code(),
-            p.btn,
-            p.ink,
-            Action::ToggleLang,
-        );
-        rx -= 104;
-        self.button(
-            Rect { x: rx, y: 9, w: 98, h: 28 },
-            self.lang.t("Ekspor PDF", "Export PDF"),
-            p.accent2,
-            [4, 20, 34],
-            Action::Export("pdf"),
-        );
-        rx -= 114;
-        self.button(
-            Rect { x: rx, y: 9, w: 108, h: 28 },
-            self.lang.t("Simpan DOCX", "Save DOCX"),
-            p.accent,
-            [4, 24, 18],
-            Action::Export("docx"),
-        );
-
-        // 4. Ribbon Formatting Bar (TOP_H..CHROME_H)
-        self.fill_rect(0, TOP_H, w, RIBBON_H, p.ribbon);
-        self.fill_rect(0, CHROME_H - 1, w, 1, p.border);
-        let ry = TOP_H + 7;
-        let mut bx = 12;
-        let ribbon_items: [(&str, i32, Action); 15] = [
-            ("Undo", 48, Action::Cmd("edit.undo")),
-            ("Redo", 48, Action::Cmd("edit.redo")),
-            ("B", 30, Action::Cmd("format.bold")),
-            ("I", 30, Action::Cmd("format.italic")),
-            ("U", 30, Action::Cmd("format.underline")),
-            ("H1", 34, Action::Cmd("para.heading1")),
-            ("H2", 34, Action::Cmd("para.heading2")),
-            ("Norm", 48, Action::Cmd("para.normal")),
-            ("Left", 44, Action::Cmd("para.alignLeft")),
-            ("Ctr", 38, Action::Cmd("para.alignCenter")),
-            ("List", 42, Action::Cmd("para.bullets")),
-            ("1.2.", 40, Action::Cmd("para.numbering")),
-            ("+Table", 62, Action::InsertTable),
-            ("Line", 44, Action::Cmd("insert.horizontalLine")),
-            ("Paper", 54, Action::TogglePaperDark),
-        ];
-        for (lbl, bw, act) in ribbon_items {
-            if bx + bw > w - 138 {
-                break;
+        // 1. Desk workspace & Vello CPU rendered pages
+        fb.fill_rect(0, 0, w, h, pal.desk);
+        let clip = Rect::new(canvas_x, canvas_y, canvas_w, canvas_h);
+        for (pi, px, py, pw, ph) in draw_pages {
+            fb.fill_rect_alpha(px + 5, py + 6, pw, ph, [0, 0, 0], if self.dark_ui { 115 } else { 42 });
+            let key = (self.edit_rev, pi, self.zoom_pct, self.dark_paper);
+            if let Some(rend) = self.page_cache.get(&key) {
+                let pixels = rend.to_straight();
+                fb.blit_clipped(px, py, rend.width as i32, rend.height as i32, &pixels, clip);
             }
-            let is_paper = matches!(act, Action::TogglePaperDark) && self.dark_paper;
-            self.button(
-                Rect { x: bx, y: ry, w: bw, h: 28 },
-                lbl,
-                if is_paper { p.btn_hi } else { p.btn },
-                if is_paper { [255, 255, 255] } else { p.ink },
-                act,
-            );
-            bx += bw + 6;
+            fb.stroke_rect_clipped(px, py, pw, ph, pal.border, clip);
         }
 
-        // Right-aligned Zoom controls on Ribbon
-        let zx = w - 126;
-        self.button(Rect { x: zx, y: ry, w: 28, h: 28 }, "-", p.btn, p.ink, Action::Zoom(-15));
-        let ztxt = format!("{}%", self.zoom_pct);
-        self.draw_text(2, &ztxt, 11.0, zx + 32, ry + 5, 48, 18, p.ink);
-        self.button(Rect { x: zx + 84, y: ry, w: 28, h: 28 }, "+", p.btn, p.ink, Action::Zoom(15));
+        // 2. Inspector Sidebar (Docked on Desktop/TV, or Slide-Over Drawer on Phone/Tablet!)
+        let show_drawer = !metrics.sidebar_docked && self.ribbon.drawer_open;
+        if show_drawer {
+            // Backdrop dim scrim closing drawer on tap
+            fb.fill_rect_alpha(0, canvas_y, w, canvas_h, [0, 0, 0], 130);
+            self.hits.push(Hit {
+                rect: Rect::new(metrics.sidebar_w, canvas_y, (w - metrics.sidebar_w).max(0), canvas_h),
+                action: Action::CloseDrawer,
+            });
+        }
 
-        // 5. Status Bar (H-STATUS_H..H)
-        let sby = h - STATUS_H;
-        self.fill_rect(0, sby, w, STATUS_H, p.bar);
-        self.fill_rect(0, sby, w, 1, p.border);
-        self.draw_text(0, &self.status_msg.clone(), 11.0, 14, sby + 5, w - 340, 18, p.ink);
-        let right_stat = format!(
-            "{} {active_page}/{page_count}  ·  {words} {}  ·  {}%",
-            self.lang.t("Halaman", "Page"),
-            self.lang.t("kata", "words"),
-            self.zoom_pct
+        if sidebar_docked_visible || show_drawer {
+            let sw = metrics.sidebar_w.min(w - 36);
+            fb.fill_rect(0, canvas_y, sw, canvas_h, pal.sidebar);
+            fb.fill_rect(sw - 1, canvas_y, 1, canvas_h, pal.border);
+
+            let mut sy = canvas_y + 12;
+            self.painter.draw_text(
+                &mut fb,
+                1,
+                self.lang.t("INSPEKTOR DOKUMEN", "DOCUMENT INSPECTOR"),
+                10.5 * fscale,
+                12,
+                sy,
+                sw - 24,
+                18,
+                pal.accent,
+            );
+            sy += (20.0 * fscale) as i32;
+
+            // Template quick switcher pills inside sidebar
+            let tab_labels = [
+                self.lang.t("Laporan", "Report"),
+                self.lang.t("Surat", "Letter"),
+                self.lang.t("Baru", "Blank"),
+            ];
+            let pill_w = (sw - 32) / 3;
+            for (ti, lbl) in tab_labels.iter().enumerate() {
+                let r = Rect::new(12 + (ti as i32) * (pill_w + 4), sy, pill_w, 24);
+                let active = self.active_tab == ti;
+                fb.fill_round_rect(r.x, r.y, r.w, r.h, 6, if active { pal.accent } else { pal.btn }, Some(pal.border));
+                let tw = self.painter.measure_width(1, lbl, 10.0);
+                self.painter.draw_text(
+                    &mut fb,
+                    1,
+                    lbl,
+                    10.0,
+                    r.x + (r.w - tw).max(4) / 2,
+                    r.y + 5,
+                    r.w - 6,
+                    16,
+                    if active { pal.accent_ink } else { pal.ink },
+                );
+                self.hits.push(Hit { rect: r, action: Action::SwitchDoc(ti) });
+            }
+            sy += 32;
+
+            // Live Stats Card
+            let card_h = (96.0 * fscale) as i32;
+            fb.fill_round_rect(12, sy, sw - 24, card_h, 8, pal.card, Some(pal.border));
+            let title_str = if self.session.doc.core.title.is_empty() {
+                self.lang.t("Tanpa Judul", "Untitled").to_string()
+            } else {
+                self.session.doc.core.title.chars().take(24).collect()
+            };
+            self.painter.draw_text(&mut fb, 1, &title_str, 11.5 * fscale, 20, sy + 8, sw - 40, 18, pal.ink);
+            let st1 = format!(
+                "{}: {active_page}/{page_count}  ·  {}: {words}",
+                self.lang.t("Hal", "Pg"),
+                self.lang.t("Kata", "Words")
+            );
+            let st2 = format!(
+                "{}: {paras}  ·  {}: {tables}",
+                self.lang.t("Paragraf", "Paras"),
+                self.lang.t("Tabel", "Tables")
+            );
+            let paper_lbl = format!(
+                "{} · {} · {}",
+                if self.session.is_a4() { "A4" } else { "Letter" },
+                if self.session.is_landscape() {
+                    self.lang.t("Lanskap", "Landscape")
+                } else {
+                    self.lang.t("Potret", "Portrait")
+                },
+                device.code()
+            );
+            self.painter.draw_text(&mut fb, 2, &st1, 10.2 * fscale, 20, sy + 30, sw - 40, 16, pal.accent);
+            self.painter.draw_text(&mut fb, 2, &st2, 10.2 * fscale, 20, sy + 49, sw - 40, 16, pal.muted);
+            self.painter.draw_text(&mut fb, 2, &paper_lbl, 9.8 * fscale, 20, sy + 69, sw - 40, 16, pal.accent2);
+            sy += card_h + 12;
+
+            // Document Outline Headings
+            if sy + 80 < canvas_y + canvas_h {
+                self.painter.draw_text(
+                    &mut fb,
+                    1,
+                    self.lang.t("KERANGKA JUDUL", "DOCUMENT OUTLINE"),
+                    10.2 * fscale,
+                    12,
+                    sy,
+                    sw - 24,
+                    16,
+                    pal.muted,
+                );
+                sy += 20;
+                for (hi, (htxt, _)) in headings.iter().take(5).enumerate() {
+                    if sy + 28 > canvas_y + canvas_h - 115 {
+                        break;
+                    }
+                    let hr = Rect::new(12, sy, sw - 24, 24);
+                    fb.fill_round_rect(hr.x, hr.y, hr.w, hr.h, 6, pal.card, Some(pal.border));
+                    self.painter.draw_text(&mut fb, 0, htxt, 10.5 * fscale, hr.x + 8, hr.y + 4, hr.w - 16, 16, pal.ink);
+                    self.hits.push(Hit { rect: hr, action: Action::ScrollToY((hi as i32) * 110) });
+                    sy += 28;
+                }
+                sy += 8;
+            }
+
+            // Quick Multi-Format Export Grid
+            if sy + 96 <= canvas_y + canvas_h {
+                self.painter.draw_text(
+                    &mut fb,
+                    1,
+                    self.lang.t("EKSPOR MULTI-FORMAT", "MULTI-FORMAT EXPORT"),
+                    10.2 * fscale,
+                    12,
+                    sy,
+                    sw - 24,
+                    16,
+                    pal.accent,
+                );
+                sy += 20;
+                let fmts: [(&str, &str); 6] = [
+                    (".DOCX", "docx"),
+                    (".PDF", "pdf"),
+                    (".MD", "md"),
+                    (".HTML", "html"),
+                    (".RTF", "rtf"),
+                    (".ODT", "odt"),
+                ];
+                let bw = (sw - 32) / 2;
+                for (fi, (lbl, ext)) in fmts.iter().enumerate() {
+                    let col = (fi % 2) as i32;
+                    let row = (fi / 2) as i32;
+                    let r = Rect::new(12 + col * (bw + 8), sy + row * 30, bw, 24);
+                    let hi = fi < 2;
+                    fb.fill_round_rect(r.x, r.y, r.w, r.h, 6, if hi { pal.accent } else { pal.btn }, Some(pal.border));
+                    let tw = self.painter.measure_width(1, lbl, 10.2);
+                    self.painter.draw_text(
+                        &mut fb,
+                        1,
+                        lbl,
+                        10.2,
+                        r.x + (r.w - tw).max(4) / 2,
+                        r.y + 5,
+                        r.w - 6,
+                        16,
+                        if hi { pal.accent_ink } else { pal.ink },
+                    );
+                    self.hits.push(Hit { rect: r, action: Action::Export(ext) });
+                }
+            }
+        }
+
+        // 3. Shared Microsoft-Office-Style Multi-Tab Ribbon Chrome (Topmost)
+        let rres = render_ribbon_chrome(&mut fb, &mut self.painter, pal, &self.ribbon, &spec);
+        self.ribbon_hits = rres.hits;
+        self.last_focused_action = rres.focused_action;
+        self.last_focusable_count = rres.focusable_count;
+
+        // 4. Bottom Status Bar with inline Zoom & Device indicator
+        let sby = h - status_h;
+        fb.fill_rect(0, sby, w, status_h, pal.bar);
+        fb.fill_rect(0, sby, w, 1, pal.border);
+
+        let right_reserve = if device == DeviceClass::Phone { 150 } else { 320 };
+        self.painter.draw_text(
+            &mut fb,
+            0,
+            &self.status_msg,
+            10.2 * fscale,
+            12,
+            sby + (status_h - (14.0 * fscale) as i32) / 2,
+            (w - right_reserve).max(60),
+            18,
+            pal.ink,
         );
-        self.draw_text(2, &right_stat, 10.5, w - 310, sby + 6, 298, 16, p.accent2);
+
+        // Zoom - / % / + pills on right edge of Status Bar
+        let z_plus = Rect::new(w - 30, sby + 3, 22, status_h - 6);
+        let z_minus = Rect::new(w - 98, sby + 3, 22, status_h - 6);
+        fb.fill_round_rect(z_minus.x, z_minus.y, z_minus.w, z_minus.h, 5, pal.btn, Some(pal.border));
+        self.painter.draw_text(&mut fb, 1, "-", 11.0, z_minus.x + 8, z_minus.y + 3, 12, 14, pal.ink);
+        let ztxt = format!("{}%", self.zoom_pct);
+        self.painter.draw_text(&mut fb, 2, &ztxt, 10.0 * fscale, w - 72, sby + 6, 40, 14, pal.ink);
+        fb.fill_round_rect(z_plus.x, z_plus.y, z_plus.w, z_plus.h, 5, pal.btn, Some(pal.border));
+        self.painter.draw_text(&mut fb, 1, "+", 11.0, z_plus.x + 7, z_plus.y + 3, 12, 14, pal.ink);
+        self.hits.push(Hit { rect: z_minus, action: Action::Zoom(-15) });
+        self.hits.push(Hit { rect: z_plus, action: Action::Zoom(15) });
+
+        if device != DeviceClass::Phone {
+            let stat_txt = format!(
+                "{} {active_page}/{page_count}  ·  {words} {}  ·  {}",
+                self.lang.t("Hal", "Pg"),
+                self.lang.t("kata", "words"),
+                device.name(self.lang == Lang::En)
+            );
+            self.painter.draw_text(
+                &mut fb,
+                2,
+                &stat_txt,
+                10.0 * fscale,
+                w - 314,
+                sby + (status_h - (13.0 * fscale) as i32) / 2,
+                210,
+                16,
+                pal.accent,
+            );
+        }
 
         self.dirty = false;
-    }
-
-    fn button(&mut self, rect: Rect, label: &str, bg: [u8; 3], fg: [u8; 3], action: Action) {
-        self.fill_round_rect(rect.x, rect.y, rect.w, rect.h, 7, bg, None);
-        let pad_x = 6;
-        self.draw_text(1, label, 11.0, rect.x + pad_x, rect.y + 5, rect.w - pad_x * 2, rect.h - 10, fg);
-        self.hits.push(Hit { rect, action });
-    }
-
-    fn draw_text(
-        &mut self,
-        face_kind: u8,
-        text: &str,
-        size: f32,
-        x: i32,
-        y: i32,
-        max_w: i32,
-        h: i32,
-        color: [u8; 3],
-    ) {
-        if text.is_empty() || max_w <= 2 || h <= 2 {
-            return;
-        }
-        let key = (face_kind, (size * 10.0) as u16, max_w.min(1200) as u16, text.to_string());
-        if !self.text_cache.contains_key(&key) {
-            if self.text_cache.len() > 260 {
-                self.text_cache.clear();
-            }
-            let face = match face_kind {
-                1 => &self.face_bold,
-                2 => &self.face_mono,
-                _ => &self.face_reg,
-            };
-            let r = render_text_line(face, text, size, max_w as f32, h as f32, 0.0, 1.0);
-            self.text_cache.insert(key.clone(), r);
-        }
-        let Some(rend) = self.text_cache.get(&key) else {
-            return;
-        };
-        let rw = rend.width as i32;
-        let rh = rend.height as i32;
-        let fbw = self.width as i32;
-        let fbh = self.height as i32;
-        let pixels = &rend.pixels;
-
-        for sy in 0..rh {
-            let dy = y + sy;
-            if dy < 0 || dy >= fbh {
-                continue;
-            }
-            for sx in 0..rw {
-                let dx = x + sx;
-                if dx < 0 || dx >= fbw {
-                    continue;
-                }
-                let si = ((sy * rw + sx) * 4) as usize;
-                let a = 255u32.saturating_sub(pixels[si] as u32);
-                if a == 0 {
-                    continue;
-                }
-                let di = ((dy * fbw + dx) * 4) as usize;
-                let inv = 255 - a;
-                self.framebuffer[di] = ((color[0] as u32 * a + self.framebuffer[di] as u32 * inv) / 255) as u8;
-                self.framebuffer[di + 1] = ((color[1] as u32 * a + self.framebuffer[di + 1] as u32 * inv) / 255) as u8;
-                self.framebuffer[di + 2] = ((color[2] as u32 * a + self.framebuffer[di + 2] as u32 * inv) / 255) as u8;
-                self.framebuffer[di + 3] = 255;
-            }
-        }
-    }
-
-    fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, col: [u8; 3]) {
-        let fbw = self.width as i32;
-        let fbh = self.height as i32;
-        let x0 = x.max(0);
-        let y0 = y.max(0);
-        let x1 = (x + w).min(fbw);
-        let y1 = (y + h).min(fbh);
-        for yy in y0..y1 {
-            for xx in x0..x1 {
-                let i = ((yy * fbw + xx) * 4) as usize;
-                self.framebuffer[i] = col[0];
-                self.framebuffer[i + 1] = col[1];
-                self.framebuffer[i + 2] = col[2];
-                self.framebuffer[i + 3] = 255;
-            }
-        }
-    }
-
-    fn fill_rect_alpha(&mut self, x: i32, y: i32, w: i32, h: i32, col: [u8; 3], alpha: u8) {
-        let fbw = self.width as i32;
-        let fbh = self.height as i32;
-        let x0 = x.max(0);
-        let y0 = y.max(0);
-        let x1 = (x + w).min(fbw);
-        let y1 = (y + h).min(fbh);
-        let a = alpha as u32;
-        let inv = 255 - a;
-        for yy in y0..y1 {
-            for xx in x0..x1 {
-                let i = ((yy * fbw + xx) * 4) as usize;
-                self.framebuffer[i] = ((col[0] as u32 * a + self.framebuffer[i] as u32 * inv) / 255) as u8;
-                self.framebuffer[i + 1] = ((col[1] as u32 * a + self.framebuffer[i + 1] as u32 * inv) / 255) as u8;
-                self.framebuffer[i + 2] = ((col[2] as u32 * a + self.framebuffer[i + 2] as u32 * inv) / 255) as u8;
-            }
-        }
-    }
-
-    fn fill_round_rect(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, col: [u8; 3], border: Option<[u8; 3]>) {
-        let fbw = self.width as i32;
-        let fbh = self.height as i32;
-        let rr = r.min(w / 2).min(h / 2).max(0);
-        let r2 = rr * rr;
-        let ir2 = (rr - 1).max(0) * (rr - 1).max(0);
-        let x0 = x.max(0);
-        let y0 = y.max(0);
-        let x1 = (x + w).min(fbw);
-        let y1 = (y + h).min(fbh);
-        for yy in y0..y1 {
-            let ly = yy - y;
-            let dy = if ly < rr { rr - 1 - ly } else if ly >= h - rr { ly - (h - rr) } else { 0 };
-            for xx in x0..x1 {
-                let lx = xx - x;
-                let dx = if lx < rr { rr - 1 - lx } else if lx >= w - rr { lx - (w - rr) } else { 0 };
-                let d2 = dx * dx + dy * dy;
-                if d2 > r2 {
-                    continue;
-                }
-                let is_edge = lx == 0 || lx == w - 1 || ly == 0 || ly == h - 1 || (dx > 0 && dy > 0 && d2 > ir2);
-                let c = if is_edge { border.unwrap_or(col) } else { col };
-                let i = ((yy * fbw + xx) * 4) as usize;
-                self.framebuffer[i] = c[0];
-                self.framebuffer[i + 1] = c[1];
-                self.framebuffer[i + 2] = c[2];
-                self.framebuffer[i + 3] = 255;
-            }
-        }
-    }
-
-    fn blit_clipped(&mut self, x: i32, y: i32, w: i32, h: i32, src: &[u8], clip: Rect) {
-        let fbw = self.width as i32;
-        let fbh = self.height as i32;
-        let cx0 = clip.x.max(0);
-        let cy0 = clip.y.max(0);
-        let cx1 = (clip.x + clip.w).min(fbw);
-        let cy1 = (clip.y + clip.h).min(fbh);
-        let x0 = x.max(cx0);
-        let y0 = y.max(cy0);
-        let x1 = (x + w).min(cx1);
-        let y1 = (y + h).min(cy1);
-        for yy in y0..y1 {
-            let sy = yy - y;
-            for xx in x0..x1 {
-                let sx = xx - x;
-                let si = ((sy * w + sx) * 4) as usize;
-                if si + 3 >= src.len() {
-                    continue;
-                }
-                let di = ((yy * fbw + xx) * 4) as usize;
-                self.framebuffer[di] = src[si];
-                self.framebuffer[di + 1] = src[si + 1];
-                self.framebuffer[di + 2] = src[si + 2];
-                self.framebuffer[di + 3] = 255;
-            }
-        }
-    }
-
-    fn stroke_rect_clipped(&mut self, x: i32, y: i32, w: i32, h: i32, col: [u8; 3], clip: Rect) {
-        let fbw = self.width as i32;
-        let fbh = self.height as i32;
-        let cx0 = clip.x.max(0);
-        let cy0 = clip.y.max(0);
-        let cx1 = (clip.x + clip.w).min(fbw);
-        let cy1 = (clip.y + clip.h).min(fbh);
-        for xx in x.max(cx0)..(x + w).min(cx1) {
-            for yy in [y, y + h - 1] {
-                if yy >= cy0 && yy < cy1 {
-                    let i = ((yy * fbw + xx) * 4) as usize;
-                    self.framebuffer[i] = col[0];
-                    self.framebuffer[i + 1] = col[1];
-                    self.framebuffer[i + 2] = col[2];
-                    self.framebuffer[i + 3] = 255;
-                }
-            }
-        }
-        for yy in y.max(cy0)..(y + h).min(cy1) {
-            for xx in [x, x + w - 1] {
-                if xx >= cx0 && xx < cx1 {
-                    let i = ((yy * fbw + xx) * 4) as usize;
-                    self.framebuffer[i] = col[0];
-                    self.framebuffer[i + 1] = col[1];
-                    self.framebuffer[i + 2] = col[2];
-                    self.framebuffer[i + 3] = 255;
-                }
-            }
-        }
     }
 }

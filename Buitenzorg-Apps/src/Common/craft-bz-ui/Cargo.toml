@@ -1,0 +1,8 @@
+[package]
+name = "craft-bz-ui"
+version = "0.1.0"
+edition = "2024"
+description = "Shared lightweight Microsoft-Office-style Multi-Tab Ribbon & Multi-Screen Responsive UI Chrome (Phone/Tablet/PC/TV) for Buitenzorg OS Craft Suite apps"
+license = "MIT OR Apache-2.0"
+
+[dependencies]

@@ -1,10 +1,10 @@
 # Marketing Kit — GridCraft for Buitenzorg OS (English)
 
 ## Headline
-**GridCraft v0.20.0 Arrives on Buitenzorg OS — Pure-Rust Spreadsheet with 400+ Excel Functions!**
+**GridCraft v0.20.1 on Buitenzorg OS — Pure-Rust Spreadsheet with Multi-Tab Office Ribbon & 400+ Excel Functions!**
 
 ## Social Media Caption
-Joining *WordCraft* in Wave 14, **GridCraft** — our official port of **[storytold/gridcraft](https://github.com/storytold/gridcraft)** (Apache-2.0 / MIT) — runs natively as a static Rust ELF on Buitenzorg OS!
+**GridCraft v0.20.1** — our official port of **[storytold/gridcraft](https://github.com/storytold/gridcraft)** (Apache-2.0 / MIT) — now ships with a **Microsoft-Excel-style Multi-Tab Ribbon** (`File | Home | Formulas | Data | View`) and **adaptive Phone/Tablet/PC/TV layouts**!
 
 ✨ Highlights:
 • Real dependency-graph formula engine with **400+ Excel functions** (`SUM`, `AVERAGE`, `IF`, `PMT`, `FV`, `STDEV`, `LET`, `INDEX`)

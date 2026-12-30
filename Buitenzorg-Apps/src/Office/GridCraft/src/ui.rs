@@ -1,15 +1,19 @@
-//! Native Buitenzorg OS GUI for GridCraft v0.20.0 (storytold/gridcraft).
-//! Renders Top Bar, Formula Bar, Quick Action Ribbon, interactive spreadsheet grid,
-//! live Bar/Trend Analytics Chart, Cell Inspector, Sheet Tabs, and Status Bar directly
-//! to an RGBA framebuffer with crisp OFL font rasterization via `fontdue`.
+//! Native Buitenzorg OS GUI for GridCraft v0.20.0 (`storytold/gridcraft`) powered by
+//! `craft-bz-ui` Microsoft-Excel-Style Multi-Tab Ribbon + Multi-Screen Responsive Chrome
+//! (Phone / Tablet / Desktop PC / 10-Foot TV) and crisp OFL font rasterization via `fontdue`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use craft_bz_ui::{
+    CraftPalette, DeviceClass, DeviceOverride, FrameBuf, HeaderAction, Icon, Rect, RibbonBtn,
+    RibbonColumn, RibbonGroup, RibbonHit, RibbonSpec, RibbonState, RibbonTab, TextPainter,
+    render_ribbon_chrome,
+};
 use fontdue::{Font, FontSettings};
 use gridcraft_calc::Calc;
 use gridcraft_core::{CellRef, Value, col_to_letters};
-use gridcraft_model::{Cell, Formula, Workbook};
+use gridcraft_model::{Cell, Formula, NumFmt, Style, Workbook};
 
 use crate::bz_win::{KEY_DOWN, KEY_END, KEY_HOME, KEY_LEFT, KEY_PGDN, KEY_PGUP, KEY_RIGHT, KEY_UP};
 use crate::engine_io::{format_cell_text, open_path, save_bytes};
@@ -20,43 +24,32 @@ static INTER_REG: &[u8] = include_bytes!("../fonts/Inter-Regular.ttf");
 static INTER_BOLD: &[u8] = include_bytes!("../fonts/Inter-SemiBold.ttf");
 static JB_MONO: &[u8] = include_bytes!("../fonts/JetBrainsMono-Regular.ttf");
 
-const TOP_H: i32 = 46;
-const RIBBON_H: i32 = 40;
-const FBAR_H: i32 = 34;
-const CHROME_H: i32 = TOP_H + RIBBON_H + FBAR_H;
-const SHEETBAR_H: i32 = 30;
-const STATUS_H: i32 = 28;
-const PANEL_W: i32 = 286;
-const ROW_HDR_W: i32 = 42;
+const FBAR_H: i32 = 32;
+const SHEETBAR_H: i32 = 28;
+const PANEL_W: i32 = 284;
+const ROW_HDR_W: i32 = 40;
 const COL_HDR_H: i32 = 26;
 const ROW_H: i32 = 28;
-
-#[derive(Clone, Copy)]
-struct Rect {
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-}
-
-impl Rect {
-    fn contains(&self, px: i32, py: i32) -> bool {
-        px >= self.x && py >= self.y && px < self.x + self.w && py < self.y + self.h
-    }
-}
 
 #[derive(Clone)]
 enum Action {
     SelectSheet(usize),
     SelectCell(u32, u32),
     FocusFormulaBar,
+    ClearCell,
+    FormatNum(&'static str),
+    ToggleBold,
     QuickFormula(&'static str),
-    ScaleColUp,
+    ScaleCol(f64),
+    RecalcAll,
     ToggleChart,
     Export(&'static str),
     ToggleTheme,
     ToggleLang,
     ResetWorkbook,
+    CycleDevice,
+    SetDevice(DeviceOverride),
+    CloseDrawer,
 }
 
 struct Hit {
@@ -65,67 +58,134 @@ struct Hit {
 }
 
 #[derive(Clone, Copy)]
-struct Palette {
-    bar: [u8; 3],
-    ribbon: [u8; 3],
-    panel: [u8; 3],
-    card: [u8; 3],
+struct GridColors {
     grid_bg: [u8; 3],
     grid_alt: [u8; 3],
     hdr_bg: [u8; 3],
     table_hdr: [u8; 3],
     tot_bg: [u8; 3],
-    btn: [u8; 3],
-    btn_hi: [u8; 3],
-    border: [u8; 3],
-    ink: [u8; 3],
-    muted: [u8; 3],
-    accent: [u8; 3],
-    accent2: [u8; 3],
     sel_bg: [u8; 3],
 }
 
-fn palette(dark: bool) -> Palette {
+fn grid_colors(dark: bool) -> GridColors {
     if dark {
-        Palette {
-            bar: [10, 17, 26],
-            ribbon: [13, 22, 34],
-            panel: [11, 18, 28],
-            card: [17, 27, 42],
+        GridColors {
             grid_bg: [12, 19, 30],
             grid_alt: [15, 24, 37],
             hdr_bg: [18, 30, 46],
             table_hdr: [12, 108, 78],
             tot_bg: [16, 40, 44],
-            btn: [23, 36, 54],
-            btn_hi: [16, 185, 129],
-            border: [34, 50, 72],
-            ink: [241, 247, 255],
-            muted: [148, 168, 194],
-            accent: [16, 185, 129],
-            accent2: [56, 189, 248],
             sel_bg: [18, 56, 52],
         }
     } else {
-        Palette {
-            bar: [255, 255, 255],
-            ribbon: [245, 249, 252],
-            panel: [249, 252, 255],
-            card: [255, 255, 255],
+        GridColors {
             grid_bg: [255, 255, 255],
             grid_alt: [247, 250, 253],
             hdr_bg: [232, 240, 248],
             table_hdr: [5, 130, 92],
             tot_bg: [232, 248, 242],
-            btn: [232, 240, 248],
-            btn_hi: [5, 150, 105],
-            border: [204, 218, 232],
-            ink: [15, 23, 42],
-            muted: [78, 96, 120],
-            accent: [5, 150, 105],
-            accent2: [2, 132, 199],
             sel_bg: [212, 245, 232],
         }
+    }
+}
+
+struct FontdueTextPainter {
+    f_reg: Font,
+    f_bold: Font,
+    f_mono: Font,
+    glyph_cache: HashMap<(u8, u16, char), (fontdue::Metrics, Vec<u8>)>,
+}
+
+impl FontdueTextPainter {
+    fn new() -> Self {
+        Self {
+            f_reg: Font::from_bytes(INTER_REG, FontSettings::default()).unwrap(),
+            f_bold: Font::from_bytes(INTER_BOLD, FontSettings::default()).unwrap(),
+            f_mono: Font::from_bytes(JB_MONO, FontSettings::default()).unwrap(),
+            glyph_cache: HashMap::new(),
+        }
+    }
+
+    fn font(&self, face_kind: u8) -> &Font {
+        match face_kind {
+            1 => &self.f_bold,
+            2 => &self.f_mono,
+            _ => &self.f_reg,
+        }
+    }
+}
+
+impl TextPainter for FontdueTextPainter {
+    fn draw_text(
+        &mut self,
+        fb: &mut FrameBuf<'_>,
+        face_kind: u8,
+        text: &str,
+        size: f32,
+        x: i32,
+        y: i32,
+        max_w: i32,
+        _h: i32,
+        color: [u8; 3],
+    ) {
+        if text.is_empty() || max_w <= 2 {
+            return;
+        }
+        let sz_key = (size * 10.0) as u16;
+        let baseline = y + (size * 0.85) as i32;
+        let mut cx = x as f32;
+        let limit = (x + max_w) as f32;
+
+        for ch in text.chars() {
+            if cx >= limit - 4.0 {
+                break;
+            }
+            let key = (face_kind, sz_key, ch);
+            if !self.glyph_cache.contains_key(&key) {
+                if self.glyph_cache.len() > 2048 {
+                    self.glyph_cache.clear();
+                }
+                let (m, bmp) = self.font(face_kind).rasterize(ch, size);
+                self.glyph_cache.insert(key, (m, bmp));
+            }
+            if let Some((m, bmp)) = self.glyph_cache.get(&key) {
+                let gx0 = cx.round() as i32 + m.xmin;
+                let gy0 = baseline - m.height as i32 - m.ymin;
+                for row in 0..m.height as i32 {
+                    let dy = gy0 + row;
+                    if dy < 0 || dy >= fb.height {
+                        continue;
+                    }
+                    let row_off = (row as usize) * m.width;
+                    for col in 0..m.width as i32 {
+                        let dx = gx0 + col;
+                        if dx < 0 || dx >= fb.width || dx as f32 >= limit {
+                            continue;
+                        }
+                        let cov = bmp[row_off + col as usize] as u32;
+                        if cov == 0 {
+                            continue;
+                        }
+                        let idx = ((dy as usize) * (fb.width as usize) + (dx as usize)) * 4;
+                        let inv = 255 - cov;
+                        fb.pixels[idx] = ((color[0] as u32 * cov + fb.pixels[idx] as u32 * inv) / 255) as u8;
+                        fb.pixels[idx + 1] = ((color[1] as u32 * cov + fb.pixels[idx + 1] as u32 * inv) / 255) as u8;
+                        fb.pixels[idx + 2] = ((color[2] as u32 * cov + fb.pixels[idx + 2] as u32 * inv) / 255) as u8;
+                        fb.pixels[idx + 3] = 255;
+                    }
+                }
+                cx += m.advance_width;
+            }
+        }
+    }
+
+    fn measure_width(&mut self, face_kind: u8, text: &str, size: f32) -> i32 {
+        let f = self.font(face_kind);
+        let mut total = 0.0f32;
+        for ch in text.chars() {
+            total += f.metrics(ch, size).advance_width;
+        }
+        total.ceil() as i32
     }
 }
 
@@ -136,6 +196,7 @@ pub struct GridCraftApp {
     pub lang: Lang,
     pub dark_ui: bool,
     pub show_chart: bool,
+    pub ribbon: RibbonState,
     pub wb: Workbook,
     pub calc: Calc,
     pub active_sheet: usize,
@@ -145,19 +206,15 @@ pub struct GridCraftApp {
     pub status_msg: String,
     pub dirty: bool,
     pub edit_rev: u64,
-    f_reg: Font,
-    f_bold: Font,
-    f_mono: Font,
-    glyph_cache: HashMap<(u8, u16, char), (fontdue::Metrics, Vec<u8>)>,
+    painter: FontdueTextPainter,
+    ribbon_hits: Vec<(Rect, RibbonHit<Action>)>,
     hits: Vec<Hit>,
+    last_focused_action: Option<Action>,
+    last_focusable_count: usize,
 }
 
 impl GridCraftApp {
     pub fn new(width: u32, height: u32, lang: Lang, dark_ui: bool, open_file: Option<&str>) -> Self {
-        let f_reg = Font::from_bytes(INTER_REG, FontSettings::default()).unwrap();
-        let f_bold = Font::from_bytes(INTER_BOLD, FontSettings::default()).unwrap();
-        let f_mono = Font::from_bytes(JB_MONO, FontSettings::default()).unwrap();
-
         let (mut wb, status_msg) = if let Some(p) = open_file {
             match open_path(std::path::Path::new(p)) {
                 Ok(w) => (w, format!("{}: {p}", lang.t("Dibuka", "Opened"))),
@@ -170,8 +227,8 @@ impl GridCraftApp {
             (
                 workbooks::financial_workbook(lang),
                 lang.t(
-                    "Siap — klik sel & ketik angka atau rumus =SUM(...), =IF(...), =PMT(...) lalu Enter",
-                    "Ready — click any cell & type numbers or =SUM(...), =IF(...), =PMT(...) then press Enter",
+                    "Siap — gunakan Ribbon multi-tab atau ketik rumus =SUM(...), =IF(...), =PMT(...) lalu Enter",
+                    "Ready — use the multi-tab Ribbon or type =SUM(...), =IF(...), =PMT(...) then press Enter",
                 )
                 .to_string(),
             )
@@ -187,23 +244,47 @@ impl GridCraftApp {
             lang,
             dark_ui,
             show_chart: true,
+            ribbon: RibbonState::default(),
             wb,
             calc,
             active_sheet: 0,
-            sel: CellRef::new(7, 5), // F8 Total Net Profit formula!
+            sel: CellRef::new(7, 5),
             editing: false,
             edit_buf: String::new(),
             status_msg,
             dirty: true,
             edit_rev: 1,
-            f_reg,
-            f_bold,
-            f_mono,
-            glyph_cache: HashMap::new(),
+            painter: FontdueTextPainter::new(),
+            ribbon_hits: Vec::new(),
             hits: Vec::new(),
+            last_focused_action: None,
+            last_focusable_count: 0,
         };
         app.sync_edit_buf();
         app
+    }
+
+    pub fn active_device(&self) -> DeviceClass {
+        self.ribbon.device_override.resolve(self.width, self.height)
+    }
+
+    pub fn set_device_override(&mut self, ov: DeviceOverride) {
+        self.ribbon.device_override = ov;
+        self.ribbon.drawer_open = false;
+        self.ribbon.phone_page = 0;
+        let resolved = self.active_device();
+        self.status_msg = format!(
+            "{}: {}",
+            self.lang.t("Tata letak layar", "Screen layout"),
+            resolved.name(self.lang == Lang::En)
+        );
+        self.dirty = true;
+    }
+
+    pub fn set_ribbon_tab(&mut self, tab: usize) {
+        self.ribbon.active_tab = tab.min(4);
+        self.ribbon.phone_page = 0;
+        self.dirty = true;
     }
 
     pub fn sync_edit_buf(&mut self) {
@@ -287,6 +368,32 @@ impl GridCraftApp {
         self.dirty = true;
     }
 
+    pub fn apply_cell_format(&mut self, fmt: Option<&str>, toggle_bold: bool) {
+        let sid = self
+            .wb
+            .sheet(self.active_sheet)
+            .map(|s| s.style_id(self.sel))
+            .unwrap_or_default();
+        let mut st: Style = self.wb.styles.get(sid).clone();
+        if let Some(f) = fmt {
+            st.num_fmt = NumFmt::new(f);
+        }
+        if toggle_bold {
+            st.font.bold = !st.font.bold;
+        }
+        let new_id = self.wb.styles.intern(st);
+        if let Some(sh) = self.wb.sheet_mut(self.active_sheet) {
+            if let Some(existing) = sh.cell(self.sel).cloned() {
+                let mut updated = existing;
+                updated.style = new_id;
+                sh.set_cell(self.sel, updated);
+            }
+        }
+        self.edit_rev += 1;
+        self.status_msg = self.lang.t("Format sel diperbarui", "Cell format updated").to_string();
+        self.dirty = true;
+    }
+
     pub fn switch_sheet(&mut self, idx: usize) {
         if idx < self.wb.sheets.len() {
             self.active_sheet = idx;
@@ -323,8 +430,8 @@ impl GridCraftApp {
     }
 
     pub fn resize(&mut self, w: u32, h: u32) {
-        self.width = w.max(640);
-        self.height = h.max(420);
+        self.width = w.max(360);
+        self.height = h.max(400);
         self.framebuffer.resize((self.width as usize) * (self.height as usize) * 4, 0);
         self.dirty = true;
     }
@@ -370,80 +477,137 @@ impl GridCraftApp {
         Ok((out, sz))
     }
 
-    pub fn handle_click(&mut self, x: i32, y: i32) {
-        for h in &self.hits {
-            if h.rect.contains(x, y) {
-                let act = h.action.clone();
-                match act {
-                    Action::SelectSheet(i) => self.switch_sheet(i),
-                    Action::SelectCell(r, c) => {
-                        if self.editing {
-                            let b = self.edit_buf.clone();
-                            self.set_cell_input(self.sel, &b);
+    fn execute_action(&mut self, act: Action) {
+        match act {
+            Action::SelectSheet(i) => self.switch_sheet(i),
+            Action::SelectCell(r, c) => {
+                if self.editing {
+                    let b = self.edit_buf.clone();
+                    self.set_cell_input(self.sel, &b);
+                }
+                self.sel = CellRef::new(r, c);
+                self.editing = false;
+                self.sync_edit_buf();
+                self.dirty = true;
+            }
+            Action::FocusFormulaBar => {
+                self.editing = true;
+                self.dirty = true;
+            }
+            Action::ClearCell => self.set_cell_input(self.sel, ""),
+            Action::FormatNum(fmt) => self.apply_cell_format(Some(fmt), false),
+            Action::ToggleBold => self.apply_cell_format(None, true),
+            Action::QuickFormula(kind) => {
+                let col = col_to_letters(self.sel.col);
+                let expr = match kind {
+                    "SUM" => format!("=SUM({col}2:{col}7)"),
+                    "AVG" => format!("=AVERAGE({col}2:{col}7)"),
+                    "MAX" => format!("=MAX({col}2:{col}7)"),
+                    "MIN" => format!("=MIN({col}2:{col}7)"),
+                    "PMT" => "=ABS(PMT(0.08/12,36,-120000))".into(),
+                    "FV" => "=FV(0.06/12,24,-5000,0,0)".into(),
+                    "STDEV" => format!("=STDEV({col}2:{col}7)"),
+                    "IF" => format!("=IF({col}2>=200000,\"Target\",\"Pantau\")"),
+                    _ => "=SUM(B2:B7)".into(),
+                };
+                self.set_cell_input(self.sel, &expr);
+            }
+            Action::ScaleCol(factor) => {
+                if let Some(sh) = self.wb.sheet_mut(self.active_sheet) {
+                    for r in 1..=6u32 {
+                        let cr = CellRef::new(r, 1);
+                        if let Value::Number(v) = sh.value(cr) {
+                            let st = sh.style_id(cr);
+                            let mut cell = Cell::value(Value::number((v * factor).round()));
+                            cell.style = st;
+                            sh.set_cell(cr, cell);
                         }
-                        self.sel = CellRef::new(r, c);
-                        self.editing = false;
-                        self.sync_edit_buf();
-                        self.dirty = true;
-                    }
-                    Action::FocusFormulaBar => {
-                        self.editing = true;
-                        self.dirty = true;
-                    }
-                    Action::QuickFormula(kind) => {
-                        let col = col_to_letters(self.sel.col);
-                        let expr = match kind {
-                            "SUM" => format!("=SUM({col}2:{col}7)"),
-                            "AVG" => format!("=AVERAGE({col}2:{col}7)"),
-                            "MAX" => format!("=MAX({col}2:{col}7)"),
-                            "PMT" => "=ABS(PMT(0.08/12,36,-120000))".into(),
-                            _ => "=SUM(B2:B7)".into(),
-                        };
-                        self.set_cell_input(self.sel, &expr);
-                    }
-                    Action::ScaleColUp => {
-                        // Bump B2..B7 by +10% to prove live dependency-graph cascade!
-                        if let Some(sh) = self.wb.sheet_mut(self.active_sheet) {
-                            for r in 1..=6u32 {
-                                let cr = CellRef::new(r, 1);
-                                if let Value::Number(v) = sh.value(cr) {
-                                    let st = sh.style_id(cr);
-                                    let mut cell = Cell::value(Value::number((v * 1.10).round()));
-                                    cell.style = st;
-                                    sh.set_cell(cr, cell);
-                                }
-                            }
-                        }
-                        self.calc.recalc_all(&mut self.wb);
-                        self.edit_rev += 1;
-                        self.sync_edit_buf();
-                        self.status_msg = self
-                            .lang
-                            .t("Skenario +10% diterapkan — seluruh rumus otomatis dihitung ulang!", "Applied +10% scenario — all dependent formulas recalculated!")
-                            .to_string();
-                        self.dirty = true;
-                    }
-                    Action::ToggleChart => {
-                        self.show_chart = !self.show_chart;
-                        self.dirty = true;
-                    }
-                    Action::Export(ext) => {
-                        if let Err(e) = self.export_format(ext) {
-                            self.status_msg = format!("{} .{ext}: {e}", self.lang.t("Gagal ekspor", "Export failed"));
-                            self.dirty = true;
-                        }
-                    }
-                    Action::ToggleTheme => self.toggle_theme(),
-                    Action::ToggleLang => self.toggle_lang(),
-                    Action::ResetWorkbook => {
-                        self.wb = workbooks::financial_workbook(self.lang);
-                        self.calc = Calc::new();
-                        self.calc.recalc_all(&mut self.wb);
-                        self.sync_edit_buf();
-                        self.status_msg = self.lang.t("Buku kerja direset ke bawaan", "Workbook reset to defaults").to_string();
-                        self.dirty = true;
                     }
                 }
+                self.calc.recalc_all(&mut self.wb);
+                self.edit_rev += 1;
+                self.sync_edit_buf();
+                self.status_msg = if factor >= 1.0 {
+                    self.lang.t("Skenario +10% diterapkan — seluruh rumus dihitung ulang!", "Applied +10% scenario — all formulas recalculated!")
+                } else {
+                    self.lang.t("Skenario -10% diterapkan — seluruh rumus dihitung ulang!", "Applied -10% scenario — all formulas recalculated!")
+                }
+                .to_string();
+                self.dirty = true;
+            }
+            Action::RecalcAll => {
+                self.calc.recalc_all(&mut self.wb);
+                self.sync_edit_buf();
+                self.status_msg = format!(
+                    "{} ({} {})",
+                    self.lang.t("Semua rumus dihitung ulang", "Recalculated all formulas"),
+                    self.calc.last_recalc_cells,
+                    self.lang.t("sel", "cells")
+                );
+                self.dirty = true;
+            }
+            Action::ToggleChart => {
+                if self.active_device().metrics().sidebar_docked {
+                    self.show_chart = !self.show_chart;
+                } else {
+                    self.ribbon.drawer_open = !self.ribbon.drawer_open;
+                }
+                self.dirty = true;
+            }
+            Action::Export(ext) => {
+                if let Err(e) = self.export_format(ext) {
+                    self.status_msg = format!("{} .{ext}: {e}", self.lang.t("Gagal ekspor", "Export failed"));
+                    self.dirty = true;
+                }
+            }
+            Action::ToggleTheme => self.toggle_theme(),
+            Action::ToggleLang => self.toggle_lang(),
+            Action::ResetWorkbook => {
+                self.wb = workbooks::financial_workbook(self.lang);
+                self.calc = Calc::new();
+                self.calc.recalc_all(&mut self.wb);
+                self.sync_edit_buf();
+                self.status_msg = self.lang.t("Buku kerja direset ke bawaan", "Workbook reset to defaults").to_string();
+                self.dirty = true;
+            }
+            Action::CycleDevice => {
+                let next = self.ribbon.device_override.cycle();
+                self.set_device_override(next);
+            }
+            Action::SetDevice(ov) => self.set_device_override(ov),
+            Action::CloseDrawer => {
+                self.ribbon.drawer_open = false;
+                self.dirty = true;
+            }
+        }
+    }
+
+    pub fn handle_click(&mut self, x: i32, y: i32) {
+        for (rect, rhit) in self.ribbon_hits.clone() {
+            if rect.contains(x, y) {
+                match rhit {
+                    RibbonHit::SelectTab(ti) => {
+                        self.ribbon.active_tab = ti;
+                        self.ribbon.phone_page = 0;
+                        self.dirty = true;
+                    }
+                    RibbonHit::ToggleDrawer => {
+                        self.ribbon.drawer_open = !self.ribbon.drawer_open;
+                        self.dirty = true;
+                    }
+                    RibbonHit::CyclePhonePage => {
+                        self.ribbon.phone_page = self.ribbon.phone_page.wrapping_add(1);
+                        self.dirty = true;
+                    }
+                    RibbonHit::AppAction(act) => self.execute_action(act),
+                }
+                return;
+            }
+        }
+        for h in self.hits.iter().rev() {
+            if h.rect.contains(x, y) {
+                let act = h.action.clone();
+                self.execute_action(act);
                 return;
             }
         }
@@ -476,6 +640,18 @@ impl GridCraftApp {
             return;
         }
         match k {
+            9 => {
+                if self.last_focusable_count > 0 {
+                    let next = self.ribbon.tv_focus_idx.map(|i| (i + 1) % self.last_focusable_count).unwrap_or(0);
+                    self.ribbon.tv_focus_idx = Some(next);
+                    self.dirty = true;
+                }
+            }
+            27 => {
+                self.ribbon.drawer_open = false;
+                self.ribbon.tv_focus_idx = None;
+                self.dirty = true;
+            }
             KEY_UP => {
                 self.sel = CellRef::new(self.sel.row.saturating_sub(1), self.sel.col);
                 self.sync_edit_buf();
@@ -509,8 +685,14 @@ impl GridCraftApp {
             KEY_PGUP => self.switch_sheet(self.active_sheet.saturating_sub(1)),
             KEY_PGDN => self.switch_sheet((self.active_sheet + 1).min(self.wb.sheets.len().saturating_sub(1))),
             10 | 13 => {
-                self.editing = true;
-                self.dirty = true;
+                if self.active_device() == DeviceClass::Tv
+                    && let Some(act) = self.last_focused_action.clone()
+                {
+                    self.execute_action(act);
+                } else {
+                    self.editing = true;
+                    self.dirty = true;
+                }
             }
             8 | 127 => {
                 self.set_cell_input(self.sel, "");
@@ -526,415 +708,305 @@ impl GridCraftApp {
         }
     }
 
+    fn build_ribbon_spec(&self, device: DeviceClass) -> RibbonSpec<Action> {
+        let l = self.lang;
+        let dev_ov = self.ribbon.device_override;
+
+        let tab_file = RibbonTab {
+            title: "File".into(),
+            is_file: true,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Ekspor Buku Kerja", "Export Workbook").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(".XLSX", Icon::Save, 64, Action::Export("xlsx")).accent(true)),
+                        RibbonColumn::Large(RibbonBtn::new(".PDF", Icon::Pdf, 58, Action::Export("pdf"))),
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new(".CSV", Icon::Export, 64, Action::Export("csv")),
+                            Some(RibbonBtn::new(".TSV", Icon::Export, 64, Action::Export("tsv"))),
+                        ),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Lembar Kerja", "Sheets").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Keuangan", "Finance"), Icon::Table, 74, Action::SelectSheet(0)).active(self.active_sheet == 0)),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Anggaran", "Budget"), Icon::Table, 74, Action::SelectSheet(1)).active(self.active_sheet == 1)),
+                        RibbonColumn::Large(RibbonBtn::new(l.t("Lab Rumus", "Formulas"), Icon::Formula, 78, Action::SelectSheet(2)).active(self.active_sheet == 2)),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Sampel", "Reset").into(),
+                    columns: vec![RibbonColumn::Large(RibbonBtn::new("Reset", Icon::Reset, 60, Action::ResetWorkbook))],
+                },
+            ],
+        };
+
+        let tab_home = RibbonTab {
+            title: l.t("Beranda", "Home").into(),
+            is_file: false,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Sunting", "Edit").into(),
+                    columns: vec![RibbonColumn::Stack2(
+                        RibbonBtn::new("Edit fx", Icon::Formula, 72, Action::FocusFormulaBar),
+                        Some(RibbonBtn::new(l.t("Hapus", "Clear"), Icon::Reset, 72, Action::ClearCell)),
+                    )],
+                },
+                RibbonGroup {
+                    title: l.t("Format Angka", "Number Format").into(),
+                    columns: vec![RibbonColumn::Cluster2 {
+                        top: vec![
+                            RibbonBtn::new("B", Icon::None, 28, Action::ToggleBold),
+                            RibbonBtn::new("#,##0", Icon::None, 52, Action::FormatNum("#,##0")),
+                            RibbonBtn::new("0.0%", Icon::None, 46, Action::FormatNum("0.0%")),
+                        ],
+                        bottom: vec![
+                            RibbonBtn::new("0.00", Icon::None, 46, Action::FormatNum("0.00")),
+                            RibbonBtn::new(l.t("Umum", "General"), Icon::None, 84, Action::FormatNum("General")),
+                        ],
+                    }],
+                },
+                RibbonGroup {
+                    title: l.t("Rumus Cepat", "AutoSum").into(),
+                    columns: vec![RibbonColumn::Cluster2 {
+                        top: vec![
+                            RibbonBtn::new("=SUM", Icon::None, 52, Action::QuickFormula("SUM")),
+                            RibbonBtn::new("=AVG", Icon::None, 52, Action::QuickFormula("AVG")),
+                        ],
+                        bottom: vec![
+                            RibbonBtn::new("=MAX", Icon::None, 52, Action::QuickFormula("MAX")),
+                            RibbonBtn::new("=MIN", Icon::None, 52, Action::QuickFormula("MIN")),
+                        ],
+                    }],
+                },
+                RibbonGroup {
+                    title: l.t("Analitik", "Analytics").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new("+10%", Icon::TrendingUp, 58, Action::ScaleCol(1.10)).accent(true)),
+                        RibbonColumn::Large(
+                            RibbonBtn::new(l.t("Grafik", "Chart"), Icon::Chart, 60, Action::ToggleChart)
+                                .active(if device.metrics().sidebar_docked { self.show_chart } else { self.ribbon.drawer_open }),
+                        ),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Simpan", "Export").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new("XLSX", Icon::Save, 58, Action::Export("xlsx"))),
+                        RibbonColumn::Large(RibbonBtn::new("PDF", Icon::Pdf, 52, Action::Export("pdf"))),
+                    ],
+                },
+            ],
+        };
+
+        let tab_formulas = RibbonTab {
+            title: l.t("Rumus", "Formulas").into(),
+            is_file: false,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Statistik & Matematika", "Math & Stats").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new("=SUM", Icon::Formula, 60, Action::QuickFormula("SUM")).accent(true)),
+                        RibbonColumn::Cluster2 {
+                            top: vec![
+                                RibbonBtn::new("=AVG", Icon::None, 54, Action::QuickFormula("AVG")),
+                                RibbonBtn::new("=MAX", Icon::None, 54, Action::QuickFormula("MAX")),
+                            ],
+                            bottom: vec![
+                                RibbonBtn::new("=MIN", Icon::None, 54, Action::QuickFormula("MIN")),
+                                RibbonBtn::new("=STDEV", Icon::None, 60, Action::QuickFormula("STDEV")),
+                            ],
+                        },
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Finansial & Logika", "Financial & Logic").into(),
+                    columns: vec![RibbonColumn::Cluster2 {
+                        top: vec![
+                            RibbonBtn::new("=PMT", Icon::None, 56, Action::QuickFormula("PMT")),
+                            RibbonBtn::new("=FV", Icon::None, 50, Action::QuickFormula("FV")),
+                        ],
+                        bottom: vec![
+                            RibbonBtn::new("=IF", Icon::None, 50, Action::QuickFormula("IF")),
+                            RibbonBtn::new(l.t("Lab", "Lab"), Icon::None, 56, Action::SelectSheet(2)),
+                        ],
+                    }],
+                },
+                RibbonGroup {
+                    title: l.t("Kalkulasi", "Calculation").into(),
+                    columns: vec![RibbonColumn::Large(RibbonBtn::new("Recalc", Icon::Spark, 64, Action::RecalcAll))],
+                },
+            ],
+        };
+
+        let tab_data = RibbonTab {
+            title: "Data".into(),
+            is_file: false,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Simulasi What-If", "What-If Analysis").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new("+10%", Icon::TrendingUp, 64, Action::ScaleCol(1.10)).accent(true)),
+                        RibbonColumn::Large(RibbonBtn::new("-10%", Icon::TrendingUp, 64, Action::ScaleCol(0.90))),
+                        RibbonColumn::Large(RibbonBtn::new("Reset", Icon::Reset, 60, Action::ResetWorkbook)),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Visualisasi", "Charts").into(),
+                    columns: vec![RibbonColumn::Large(
+                        RibbonBtn::new(l.t("Grafik Live", "Live Chart"), Icon::Chart, 78, Action::ToggleChart)
+                            .active(if device.metrics().sidebar_docked { self.show_chart } else { self.ribbon.drawer_open }),
+                    )],
+                },
+                RibbonGroup {
+                    title: l.t("Pertukaran Data", "Data Exchange").into(),
+                    columns: vec![
+                        RibbonColumn::Large(RibbonBtn::new(".XLSX", Icon::Save, 62, Action::Export("xlsx"))),
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new(".CSV", Icon::Export, 62, Action::Export("csv")),
+                            Some(RibbonBtn::new(".TSV", Icon::Export, 62, Action::Export("tsv"))),
+                        ),
+                    ],
+                },
+            ],
+        };
+
+        let tab_view = RibbonTab {
+            title: l.t("Tampilan", "View").into(),
+            is_file: false,
+            groups: vec![
+                RibbonGroup {
+                    title: l.t("Panel & Tema", "Panels & Theme").into(),
+                    columns: vec![
+                        RibbonColumn::Large(
+                            RibbonBtn::new(l.t("Panel Grafik", "Chart Panel"), Icon::Chart, 82, Action::ToggleChart)
+                                .active(if device.metrics().sidebar_docked { self.show_chart } else { self.ribbon.drawer_open }),
+                        ),
+                        RibbonColumn::Stack2(
+                            RibbonBtn::new(
+                                if self.dark_ui { l.t("Tema Terang", "Light Theme") } else { l.t("Tema Gelap", "Dark Theme") },
+                                if self.dark_ui { Icon::Sun } else { Icon::Moon },
+                                92,
+                                Action::ToggleTheme,
+                            ),
+                            Some(RibbonBtn::new(l.t("Bahasa: ID/EN", "Lang: EN/ID"), Icon::Spark, 92, Action::ToggleLang)),
+                        ),
+                    ],
+                },
+                RibbonGroup {
+                    title: l.t("Layar Responsif", "Responsive Screen").into(),
+                    columns: vec![RibbonColumn::Cluster2 {
+                        top: vec![
+                            RibbonBtn::new("Auto", Icon::None, 44, Action::SetDevice(DeviceOverride::Auto)).active(dev_ov == DeviceOverride::Auto),
+                            RibbonBtn::new("HP", Icon::None, 36, Action::SetDevice(DeviceOverride::Phone)).active(dev_ov == DeviceOverride::Phone),
+                            RibbonBtn::new("TAB", Icon::None, 40, Action::SetDevice(DeviceOverride::Tablet)).active(dev_ov == DeviceOverride::Tablet),
+                        ],
+                        bottom: vec![
+                            RibbonBtn::new("PC", Icon::None, 44, Action::SetDevice(DeviceOverride::Desktop)).active(dev_ov == DeviceOverride::Desktop),
+                            RibbonBtn::new("TV 10ft", Icon::None, 80, Action::SetDevice(DeviceOverride::Tv)).active(dev_ov == DeviceOverride::Tv),
+                        ],
+                    }],
+                },
+            ],
+        };
+
+        let right_actions = if device == DeviceClass::Phone {
+            vec![
+                HeaderAction {
+                    label: "XLSX".into(),
+                    icon: Icon::Save,
+                    width: 52,
+                    accent: true,
+                    action: Action::Export("xlsx"),
+                },
+                HeaderAction {
+                    label: l.code().into(),
+                    icon: Icon::None,
+                    width: 34,
+                    accent: false,
+                    action: Action::ToggleLang,
+                },
+                HeaderAction {
+                    label: if self.dark_ui { "L" } else { "D" }.into(),
+                    icon: Icon::None,
+                    width: 30,
+                    accent: false,
+                    action: Action::ToggleTheme,
+                },
+            ]
+        } else {
+            vec![
+                HeaderAction {
+                    label: dev_ov.pill_label(device).into(),
+                    icon: Icon::Device,
+                    width: 78,
+                    accent: false,
+                    action: Action::CycleDevice,
+                },
+                HeaderAction {
+                    label: l.code().into(),
+                    icon: Icon::None,
+                    width: 38,
+                    accent: false,
+                    action: Action::ToggleLang,
+                },
+                HeaderAction {
+                    label: if self.dark_ui { l.t("Terang", "Light") } else { l.t("Gelap", "Dark") }.into(),
+                    icon: if self.dark_ui { Icon::Sun } else { Icon::Moon },
+                    width: 72,
+                    accent: false,
+                    action: Action::ToggleTheme,
+                },
+            ]
+        };
+
+        let cur_sheet_name = self
+            .wb
+            .sheet(self.active_sheet)
+            .map(|s| s.name.clone())
+            .unwrap_or_else(|| "Sheet1".into());
+
+        RibbonSpec {
+            badge: "GC",
+            app_title: "GridCraft",
+            subtitle: cur_sheet_name,
+            tabs: vec![tab_file, tab_home, tab_formulas, tab_data, tab_view],
+            qat: vec![
+                RibbonBtn::new("S", Icon::Save, 24, Action::Export("xlsx")).accent(true),
+                RibbonBtn::new("R", Icon::Spark, 24, Action::RecalcAll),
+            ],
+            right_actions,
+        }
+    }
+
     pub fn render_frame(&mut self) {
         self.hits.clear();
         let w = self.width as i32;
         let h = self.height as i32;
-        let p = palette(self.dark_ui);
+        let pal = CraftPalette::grid(self.dark_ui);
+        let gc = grid_colors(self.dark_ui);
+        let device = self.active_device();
+        let metrics = device.metrics();
+        let fscale = device.font_scale();
+        let chrome_h = metrics.chrome_h();
+        let fbar_h = (FBAR_H as f32 * fscale) as i32;
+        let status_h = metrics.status_h;
 
-        // Background
-        self.fill_rect(0, 0, w, h, p.grid_bg);
-
-        // 1. Top Header Bar (0..TOP_H)
-        self.fill_rect(0, 0, w, TOP_H, p.bar);
-        self.fill_rect(0, TOP_H - 1, w, 1, p.border);
-        self.fill_round_rect(12, 8, 30, 30, 8, p.btn_hi, None);
-        self.draw_text(1, "GC", 12.5, 16, 15, 24, [255, 255, 255]);
-        self.draw_text(1, "GridCraft", 14.5, 50, 7, 110, p.ink);
-        self.draw_text(2, "v0.20 · Rust", 9.5, 50, 26, 110, p.accent);
-
-        // Top Workbook Sheet Quick Tabs
-        let mut tx = 166;
+        let spec = self.build_ribbon_spec(device);
         let sheet_names: Vec<String> = self.wb.sheets.iter().map(|s| s.name.clone()).collect();
-        for (si, sname) in sheet_names.iter().enumerate() {
-            let active = si == self.active_sheet;
-            let bw = (sname.len() as i32 * 7 + 22).clamp(84, 134);
-            self.button(
-                Rect { x: tx, y: 9, w: bw, h: 28 },
-                sname,
-                if active { p.btn_hi } else { p.btn },
-                if active { [4, 24, 18] } else { p.ink },
-                Action::SelectSheet(si),
-            );
-            tx += bw + 6;
-        }
-
-        // Right-aligned header actions
-        let mut rx = w - 12;
-        rx -= 66;
-        self.button(
-            Rect { x: rx, y: 9, w: 66, h: 28 },
-            if self.dark_ui { self.lang.t("Terang", "Light") } else { self.lang.t("Gelap", "Dark") },
-            p.btn,
-            p.ink,
-            Action::ToggleTheme,
-        );
-        rx -= 46;
-        self.button(
-            Rect { x: rx, y: 9, w: 40, h: 28 },
-            self.lang.code(),
-            p.btn,
-            p.ink,
-            Action::ToggleLang,
-        );
-        rx -= 102;
-        self.button(
-            Rect { x: rx, y: 9, w: 96, h: 28 },
-            self.lang.t("Ekspor PDF", "Export PDF"),
-            p.accent2,
-            [4, 20, 34],
-            Action::Export("pdf"),
-        );
-        rx -= 114;
-        self.button(
-            Rect { x: rx, y: 9, w: 108, h: 28 },
-            self.lang.t("Simpan XLSX", "Save XLSX"),
-            p.accent,
-            [4, 24, 18],
-            Action::Export("xlsx"),
-        );
-
-        // 2. Quick Formula & Analytics Ribbon (TOP_H..TOP_H+RIBBON_H)
-        self.fill_rect(0, TOP_H, w, RIBBON_H, p.ribbon);
-        self.fill_rect(0, TOP_H + RIBBON_H - 1, w, 1, p.border);
-        let ry = TOP_H + 6;
-        let mut bx = 12;
-        let tools: [(&str, i32, Action, bool); 9] = [
-            ("=SUM", 58, Action::QuickFormula("SUM"), false),
-            ("=AVG", 58, Action::QuickFormula("AVG"), false),
-            ("=MAX", 58, Action::QuickFormula("MAX"), false),
-            ("=PMT", 58, Action::QuickFormula("PMT"), false),
-            ("+10% What-If", 104, Action::ScaleColUp, true),
-            ("CSV", 46, Action::Export("csv"), false),
-            ("TSV", 46, Action::Export("tsv"), false),
-            (self.lang.t("Reset", "Reset"), 56, Action::ResetWorkbook, false),
-            (self.lang.t("Grafik", "Chart"), 64, Action::ToggleChart, self.show_chart),
-        ];
-        for (lbl, bw, act, hi) in tools {
-            if bx + bw > w - 16 {
-                break;
-            }
-            self.button(
-                Rect { x: bx, y: ry, w: bw, h: 27 },
-                lbl,
-                if hi { p.btn_hi } else { p.btn },
-                if hi { [4, 24, 18] } else { p.ink },
-                act,
-            );
-            bx += bw + 6;
-        }
-
-        // 3. Formula Bar (TOP_H+RIBBON_H..CHROME_H)
-        let fby = TOP_H + RIBBON_H;
-        self.fill_rect(0, fby, w, FBAR_H, p.bar);
-        self.fill_rect(0, CHROME_H - 1, w, 1, p.border);
         let addr_str = format!("{}{}", col_to_letters(self.sel.col), self.sel.row + 1);
-        self.fill_round_rect(12, fby + 4, 62, 25, 6, p.card, Some(p.accent));
-        self.draw_text(2, &addr_str, 12.0, 26, fby + 9, 44, p.accent);
-        self.draw_text(1, "fx", 12.5, 84, fby + 9, 24, p.muted);
-        let fx_rect = Rect { x: 108, y: fby + 4, w: w - 122, h: 25 };
-        self.fill_round_rect(
-            fx_rect.x,
-            fx_rect.y,
-            fx_rect.w,
-            fx_rect.h,
-            6,
-            p.card,
-            Some(if self.editing { p.accent } else { p.border }),
-        );
-        let ftext = if self.editing {
-            format!("{}|", self.edit_buf)
-        } else {
-            self.edit_buf.clone()
-        };
-        self.draw_text(2, &ftext, 11.5, fx_rect.x + 10, fx_rect.y + 6, fx_rect.w - 20, p.ink);
-        self.hits.push(Hit { rect: fx_rect, action: Action::FocusFormulaBar });
+        let raw_sel = self.raw_cell_input(self.sel);
+        let val_sel = self
+            .wb
+            .sheet(self.active_sheet)
+            .map(|s| format_cell_text(&self.wb, s, self.sel))
+            .unwrap_or_default();
 
-        // 4. Main Spreadsheet Grid Area
-        let right_w = if self.show_chart { PANEL_W } else { 0 };
-        let grid_w = (w - right_w).max(400);
-        let grid_h = h - CHROME_H - SHEETBAR_H - STATUS_H;
-        let gy0 = CHROME_H;
-
-        let col_widths: [i32; 8] = if self.active_sheet == 2 {
-            [86, 224, 102, 232, 64, 64, 64, 64]
-        } else {
-            [110, 88, 82, 92, 82, 92, 66, 80]
-        };
-        let vis_cols = if self.active_sheet == 2 { 4usize } else { 8usize };
-
-        // Top-left corner cell
-        self.fill_rect(0, gy0, ROW_HDR_W, COL_HDR_H, p.hdr_bg);
-        self.stroke_rect(0, gy0, ROW_HDR_W, COL_HDR_H, p.border);
-
-        // Column headers A..H
-        let mut cx = ROW_HDR_W;
-        for c in 0..vis_cols {
-            let cw = col_widths[c];
-            if cx >= grid_w {
-                break;
-            }
-            let draw_w = cw.min(grid_w - cx);
-            let is_sel_col = self.sel.col as usize == c;
-            self.fill_rect(cx, gy0, draw_w, COL_HDR_H, if is_sel_col { p.sel_bg } else { p.hdr_bg });
-            self.stroke_rect(cx, gy0, draw_w, COL_HDR_H, p.border);
-            let lbl = col_to_letters(c as u32);
-            self.draw_text(
-                1,
-                &lbl,
-                11.5,
-                cx + draw_w / 2 - 4,
-                gy0 + 6,
-                draw_w - 8,
-                if is_sel_col { p.accent } else { p.muted },
-            );
-            cx += cw;
-        }
-
-        // Rows 0..vis_rows
-        let vis_rows = ((grid_h - COL_HDR_H) / ROW_H).clamp(1, 18) as u32;
-        for r in 0..vis_rows {
-            let ry = gy0 + COL_HDR_H + (r as i32) * ROW_H;
-            let is_sel_row = self.sel.row == r;
-            self.fill_rect(0, ry, ROW_HDR_W, ROW_H, if is_sel_row { p.sel_bg } else { p.hdr_bg });
-            self.stroke_rect(0, ry, ROW_HDR_W, ROW_H, p.border);
-            let rlbl = format!("{}", r + 1);
-            self.draw_text(
-                2,
-                &rlbl,
-                10.5,
-                12,
-                ry + 7,
-                ROW_HDR_W - 14,
-                if is_sel_row { p.accent } else { p.muted },
-            );
-
-            let is_hdr = r == 0;
-            let is_tot = (self.active_sheet == 0 && (7..=10).contains(&r))
-                || (self.active_sheet == 1 && r == 7);
-
-            let mut cx = ROW_HDR_W;
-            for c in 0..vis_cols {
-                let cw = col_widths[c];
-                if cx >= grid_w {
-                    break;
-                }
-                let draw_w = cw.min(grid_w - cx);
-                let cr = CellRef::new(r, c as u32);
-                let is_sel = self.sel == cr;
-                let bg = if is_sel {
-                    p.sel_bg
-                } else if is_hdr {
-                    p.table_hdr
-                } else if is_tot {
-                    p.tot_bg
-                } else if r % 2 == 1 {
-                    p.grid_bg
-                } else {
-                    p.grid_alt
-                };
-                self.fill_rect(cx, ry, draw_w, ROW_H, bg);
-                self.stroke_rect(cx, ry, draw_w, ROW_H, p.border);
-
-                let cell_text = self
-                    .wb
-                    .sheet(self.active_sheet)
-                    .map(|sh| format_cell_text(&self.wb, sh, cr))
-                    .unwrap_or_default();
-                let is_num = self
-                    .wb
-                    .sheet(self.active_sheet)
-                    .is_some_and(|sh| matches!(sh.value(cr), Value::Number(_)));
-                let has_formula = self
-                    .wb
-                    .sheet(self.active_sheet)
-                    .and_then(|sh| sh.cell(cr))
-                    .is_some_and(|cell| cell.formula.is_some());
-
-                if !cell_text.is_empty() {
-                    let fg = if is_hdr {
-                        [255, 255, 255]
-                    } else if cell_text.starts_with('#') {
-                        [248, 113, 113]
-                    } else if is_tot && is_num {
-                        p.accent
-                    } else if has_formula && c == 7 {
-                        p.accent2
-                    } else {
-                        p.ink
-                    };
-                    let face = if is_hdr || is_tot {
-                        1
-                    } else if is_num {
-                        2
-                    } else {
-                        0
-                    };
-                    let max_chars = ((draw_w - 10) / 7).max(2) as usize;
-                    let clipped: String = cell_text.chars().take(max_chars).collect();
-                    let tx_pos = if is_num && !is_hdr {
-                        let tw = (clipped.len() as i32) * 6;
-                        (cx + draw_w - tw - 8).max(cx + 5)
-                    } else {
-                        cx + 6
-                    };
-                    self.draw_text(face, &clipped, 10.8, tx_pos, ry + 7, draw_w - 10, fg);
-                }
-
-                if is_sel {
-                    self.stroke_rect_thick(cx, ry, draw_w, ROW_H, p.accent);
-                    // Active cell fill handle dot
-                    self.fill_rect(cx + draw_w - 6, ry + ROW_H - 6, 6, 6, p.accent);
-                }
-
-                self.hits.push(Hit {
-                    rect: Rect { x: cx, y: ry, w: draw_w, h: ROW_H },
-                    action: Action::SelectCell(r, c as u32),
-                });
-                cx += cw;
-            }
-        }
-
-        // 5. Right Panel: Live Analytics Chart + Cell Inspector
-        if self.show_chart {
-            let px = w - PANEL_W;
-            self.fill_rect(px, gy0, PANEL_W, grid_h + SHEETBAR_H, p.panel);
-            self.fill_rect(px, gy0, 1, grid_h + SHEETBAR_H, p.border);
-
-            let mut cy = gy0 + 12;
-            self.draw_text(
-                1,
-                self.lang.t("GRAFIK ANALITIK LIVE", "LIVE ANALYTICS CHART"),
-                11.0,
-                px + 14,
-                cy,
-                PANEL_W - 28,
-                p.accent,
-            );
-            cy += 22;
-
-            // Chart Card
-            let ch_h = 196;
-            self.fill_round_rect(px + 12, cy, PANEL_W - 24, ch_h, 8, p.card, Some(p.border));
-            self.draw_live_chart(px + 20, cy + 12, PANEL_W - 40, ch_h - 24, p);
-            cy += ch_h + 14;
-
-            // Formula & Cell Inspector Card
-            self.draw_text(
-                1,
-                self.lang.t("INSPEKTOR RUMUS", "FORMULA INSPECTOR"),
-                11.0,
-                px + 14,
-                cy,
-                PANEL_W - 28,
-                p.accent2,
-            );
-            cy += 20;
-            self.fill_round_rect(px + 12, cy, PANEL_W - 24, 114, 8, p.card, Some(p.border));
-            let val_txt = self
-                .wb
-                .sheet(self.active_sheet)
-                .map(|s| format_cell_text(&self.wb, s, self.sel))
-                .unwrap_or_default();
-            let raw_txt = self.raw_cell_input(self.sel);
-            let is_f = raw_txt.starts_with('=');
-            self.draw_text(
-                1,
-                &format!("{}: {addr_str}  ({})", self.lang.t("Sel Aktif", "Active Cell"), if is_f { "Formula" } else { "Value" }),
-                11.5,
-                px + 22,
-                cy + 10,
-                PANEL_W - 44,
-                p.ink,
-            );
-            self.draw_text(
-                2,
-                &format!("{}: {}", self.lang.t("Nilai", "Value"), val_txt.chars().take(20).collect::<String>()),
-                11.0,
-                px + 22,
-                cy + 32,
-                PANEL_W - 44,
-                p.accent,
-            );
-            self.draw_text(
-                2,
-                &format!("fx: {}", raw_txt.chars().take(25).collect::<String>()),
-                10.5,
-                px + 22,
-                cy + 53,
-                PANEL_W - 44,
-                p.accent2,
-            );
-            self.draw_text(
-                2,
-                &format!("{}: {}  ·  {}", self.lang.t("Recalc", "Recalc"), self.calc.last_recalc_cells, "400+ fns"),
-                10.0,
-                px + 22,
-                cy + 74,
-                PANEL_W - 44,
-                p.muted,
-            );
-            self.draw_text(2, "storytold/gridcraft v0.20", 10.0, px + 22, cy + 93, PANEL_W - 44, p.accent);
-            cy += 126;
-
-            // Quick Multi-Format Export Buttons
-            let fmts: [(&str, &str); 4] = [(".XLSX", "xlsx"), (".PDF", "pdf"), (".CSV", "csv"), (".TSV", "tsv")];
-            let bw = (PANEL_W - 32) / 2;
-            for (fi, (lbl, ext)) in fmts.iter().enumerate() {
-                let col = (fi % 2) as i32;
-                let row = (fi / 2) as i32;
-                let bx = px + 12 + col * (bw + 8);
-                let by = cy + row * 32;
-                let hi = fi < 2;
-                self.button(
-                    Rect { x: bx, y: by, w: bw, h: 26 },
-                    lbl,
-                    if hi { p.accent } else { p.btn },
-                    if hi { [4, 24, 18] } else { p.ink },
-                    Action::Export(ext),
-                );
-            }
-        }
-
-        // 6. Bottom Sheet Tabs Bar
-        let sby_tabs = h - STATUS_H - SHEETBAR_H;
-        self.fill_rect(0, sby_tabs, grid_w, SHEETBAR_H, p.ribbon);
-        self.fill_rect(0, sby_tabs, grid_w, 1, p.border);
-        let mut sx = 12;
-        for (si, sname) in sheet_names.iter().enumerate() {
-            let active = si == self.active_sheet;
-            let bw = (sname.len() as i32 * 7 + 22).clamp(80, 130);
-            self.button(
-                Rect { x: sx, y: sby_tabs + 3, w: bw, h: 23 },
-                sname,
-                if active { p.btn_hi } else { p.btn },
-                if active { [4, 24, 18] } else { p.ink },
-                Action::SelectSheet(si),
-            );
-            sx += bw + 6;
-        }
-
-        // 7. Bottom Status Bar
-        let sby = h - STATUS_H;
-        self.fill_rect(0, sby, w, STATUS_H, p.bar);
-        self.fill_rect(0, sby, w, 1, p.border);
-        self.draw_text(0, &self.status_msg.clone(), 10.8, 12, sby + 7, w - 340, p.ink);
-        let right_stat = format!(
-            "{} {}  ·  {} {}",
-            self.lang.t("Lembar", "Sheet"),
-            self.active_sheet + 1,
-            self.wb.sheets.len(),
-            self.lang.t("tabs · Pure Rust", "tabs · Pure Rust")
-        );
-        self.draw_text(2, &right_stat, 10.5, w - 260, sby + 7, 250, p.accent2);
-
-        self.dirty = false;
-    }
-
-    fn draw_live_chart(&mut self, x: i32, y: i32, w: i32, h: i32, p: Palette) {
-        let mut labels = Vec::new();
-        let mut series_a = Vec::new();
-        let mut series_b = Vec::new();
+        // Pre-collect chart series before borrowing framebuffer
+        let mut ch_labels = Vec::new();
+        let mut ch_a = Vec::new();
+        let mut ch_b = Vec::new();
         if let Some(sh) = self.wb.sheet(self.active_sheet) {
             let col_a = 1u32;
             let col_b = if self.active_sheet == 0 { 5u32 } else { 2u32 };
@@ -952,204 +1024,453 @@ impl GridCraftApp {
                     _ => 0.0,
                 };
                 if !lbl.is_empty() || va > 0.0 {
-                    labels.push(lbl);
-                    series_a.push(va);
-                    series_b.push(vb);
+                    ch_labels.push(lbl);
+                    ch_a.push(va);
+                    ch_b.push(vb);
                 }
             }
         }
 
-        let title = if self.active_sheet == 0 {
-            self.lang.t("Pendapatan vs Laba Bersih", "Revenue vs Net Profit")
-        } else if self.active_sheet == 1 {
-            self.lang.t("Anggaran vs Realisasi", "Budget vs Actual")
+        // Pre-collect visible grid cells
+        let panel_docked = metrics.sidebar_docked && self.show_chart;
+        let panel_w = if device == DeviceClass::Tv { 300 } else { PANEL_W };
+        let right_w = if panel_docked { panel_w } else { 0 };
+        let grid_w = (w - right_w).max(260);
+        let gy0 = chrome_h + fbar_h;
+        let grid_h = (h - gy0 - SHEETBAR_H - status_h).max(120);
+        let row_h = (ROW_H as f32 * fscale) as i32;
+        let col_hdr_h = (COL_HDR_H as f32 * fscale) as i32;
+        let vis_rows = ((grid_h - col_hdr_h) / row_h).clamp(1, 18) as u32;
+        let col_widths: [i32; 8] = if self.active_sheet == 2 {
+            [86, 224, 102, 232, 64, 64, 64, 64]
+        } else if device == DeviceClass::Phone {
+            [92, 82, 78, 86, 78, 86, 62, 74]
         } else {
-            self.lang.t("Output Uji Rumus Live", "Live Formula Output")
+            [110, 88, 82, 92, 82, 92, 66, 80]
         };
-        self.draw_text(1, title, 11.0, x, y, w, p.ink);
+        let vis_cols = if self.active_sheet == 2 { 4usize } else { 8usize };
 
-        let plot_y = y + 22;
-        let plot_h = h - 62;
-        let max_v = series_a
-            .iter()
-            .chain(series_b.iter())
-            .copied()
-            .fold(1.0f64, f64::max);
-
-        // Subtle horizontal gridlines
-        for g in 0..=3 {
-            let gy = plot_y + (plot_h * g) / 3;
-            self.fill_rect(x, gy, w, 1, p.border);
+        let mut cell_grid: Vec<(u32, usize, String, bool, bool, bool)> = Vec::new();
+        if let Some(sh) = self.wb.sheet(self.active_sheet) {
+            for r in 0..vis_rows {
+                for c in 0..vis_cols {
+                    let cr = CellRef::new(r, c as u32);
+                    let txt = format_cell_text(&self.wb, sh, cr);
+                    let is_num = matches!(sh.value(cr), Value::Number(_));
+                    let has_f = sh.cell(cr).is_some_and(|cell| cell.formula.is_some());
+                    let is_bold = self.wb.styles.get(sh.style_id(cr)).font.bold;
+                    cell_grid.push((r, c, txt, is_num, has_f, is_bold));
+                }
+            }
         }
 
-        let n = series_a.len().max(1) as i32;
-        let slot_w = w / n;
-        for i in 0..series_a.len() {
-            let sx = x + (i as i32) * slot_w + 4;
-            let bw = ((slot_w - 12) / 2).max(6);
-            let ha = ((series_a[i] / max_v) * (plot_h as f64)).round() as i32;
-            let hb = ((series_b[i] / max_v) * (plot_h as f64)).round() as i32;
-            self.fill_rect(sx, plot_y + plot_h - ha, bw, ha.max(2), p.accent2);
-            self.fill_rect(sx + bw + 2, plot_y + plot_h - hb, bw, hb.max(2), p.accent);
-            self.draw_text(2, &labels[i], 9.2, sx, plot_y + plot_h + 6, slot_w, p.muted);
-        }
+        // Paint Framebuffer
+        let mut fb = FrameBuf::new(&mut self.framebuffer, self.width, self.height);
+        fb.fill_rect(0, 0, w, h, gc.grid_bg);
 
-        // Legend
-        self.fill_rect(x, y + h - 8, 8, 8, p.accent2);
-        self.draw_text(
-            0,
-            if self.active_sheet == 0 { self.lang.t("Pendapatan", "Revenue") } else { self.lang.t("Target", "Budget") },
-            9.5,
-            x + 12,
-            y + h - 10,
-            90,
-            p.muted,
+        // 1. Formula Bar (chrome_h .. chrome_h + fbar_h)
+        let fby = chrome_h;
+        fb.fill_rect(0, fby, w, fbar_h, pal.bar);
+        fb.fill_rect(0, fby + fbar_h - 1, w, 1, pal.border);
+        let addr_w = if device == DeviceClass::Phone { 52 } else { 62 };
+        fb.fill_round_rect(10, fby + 4, addr_w, fbar_h - 8, 6, pal.card, Some(pal.accent));
+        self.painter.draw_text(&mut fb, 2, &addr_str, 11.5 * fscale, 20, fby + 8, addr_w - 10, 18, pal.accent);
+        self.painter.draw_text(&mut fb, 1, "fx", 12.0 * fscale, 10 + addr_w + 8, fby + 8, 22, 18, pal.muted);
+        let fx_x = 10 + addr_w + 32;
+        let fx_rect = Rect::new(fx_x, fby + 4, (w - fx_x - 10).max(80), fbar_h - 8);
+        fb.fill_round_rect(
+            fx_rect.x,
+            fx_rect.y,
+            fx_rect.w,
+            fx_rect.h,
+            6,
+            pal.card,
+            Some(if self.editing { pal.accent } else { pal.border }),
         );
-        self.fill_rect(x + 114, y + h - 8, 8, 8, p.accent);
-        self.draw_text(
-            0,
-            if self.active_sheet == 0 { self.lang.t("Laba", "Profit") } else { self.lang.t("Aktual", "Actual") },
-            9.5,
-            x + 126,
-            y + h - 10,
-            90,
-            p.muted,
-        );
-    }
+        let ftext = if self.editing {
+            format!("{}|", self.edit_buf)
+        } else {
+            self.edit_buf.clone()
+        };
+        self.painter.draw_text(&mut fb, 2, &ftext, 11.0 * fscale, fx_rect.x + 8, fx_rect.y + 5, fx_rect.w - 16, 18, pal.ink);
+        self.hits.push(Hit { rect: fx_rect, action: Action::FocusFormulaBar });
 
-    fn button(&mut self, rect: Rect, label: &str, bg: [u8; 3], fg: [u8; 3], action: Action) {
-        self.fill_round_rect(rect.x, rect.y, rect.w, rect.h, 7, bg, None);
-        self.draw_text(1, label, 10.8, rect.x + 8, rect.y + 6, rect.w - 14, fg);
-        self.hits.push(Hit { rect, action });
-    }
+        // 2. Main Spreadsheet Grid Area
+        fb.fill_rect(0, gy0, ROW_HDR_W, col_hdr_h, gc.hdr_bg);
+        fb.stroke_rect(0, gy0, ROW_HDR_W, col_hdr_h, pal.border);
 
-    fn draw_text(&mut self, face_kind: u8, text: &str, size: f32, x: i32, y: i32, max_w: i32, color: [u8; 3]) {
-        if text.is_empty() || max_w <= 2 {
-            return;
-        }
-        let sz_key = (size * 10.0) as u16;
-        let baseline = y + (size * 0.85) as i32;
-        let mut cx = x as f32;
-        let limit = (x + max_w) as f32;
-
-        for ch in text.chars() {
-            if cx >= limit - 4.0 {
+        let mut cx = ROW_HDR_W;
+        for c in 0..vis_cols {
+            let cw = ((col_widths[c] as f32) * fscale) as i32;
+            if cx >= grid_w {
                 break;
             }
-            let key = (face_kind, sz_key, ch);
-            if !self.glyph_cache.contains_key(&key) {
-                if self.glyph_cache.len() > 2048 {
-                    self.glyph_cache.clear();
-                }
-                let font = match face_kind {
-                    1 => &self.f_bold,
-                    2 => &self.f_mono,
-                    _ => &self.f_reg,
-                };
-                let (m, bmp) = font.rasterize(ch, size);
-                self.glyph_cache.insert(key, (m, bmp));
-            }
-            if let Some((m, bmp)) = self.glyph_cache.get(&key) {
-                let gx0 = cx.round() as i32 + m.xmin;
-                let gy0 = baseline - m.height as i32 - m.ymin;
-                let w = self.width as i32;
-                let h = self.height as i32;
-                for row in 0..m.height as i32 {
-                    let dy = gy0 + row;
-                    if dy < 0 || dy >= h {
-                        continue;
-                    }
-                    let row_off = (row as usize) * m.width;
-                    for col in 0..m.width as i32 {
-                        let dx = gx0 + col;
-                        if dx < 0 || dx >= w || dx as f32 >= limit {
-                            continue;
-                        }
-                        let cov = bmp[row_off + col as usize] as u32;
-                        if cov == 0 {
-                            continue;
-                        }
-                        let idx = ((dy as usize) * (self.width as usize) + (dx as usize)) * 4;
-                        let inv = 255 - cov;
-                        self.framebuffer[idx] = ((color[0] as u32 * cov + self.framebuffer[idx] as u32 * inv) / 255) as u8;
-                        self.framebuffer[idx + 1] = ((color[1] as u32 * cov + self.framebuffer[idx + 1] as u32 * inv) / 255) as u8;
-                        self.framebuffer[idx + 2] = ((color[2] as u32 * cov + self.framebuffer[idx + 2] as u32 * inv) / 255) as u8;
-                        self.framebuffer[idx + 3] = 255;
-                    }
-                }
-                cx += m.advance_width;
-            }
+            let draw_w = cw.min(grid_w - cx);
+            let is_sel_col = self.sel.col as usize == c;
+            fb.fill_rect(cx, gy0, draw_w, col_hdr_h, if is_sel_col { gc.sel_bg } else { gc.hdr_bg });
+            fb.stroke_rect(cx, gy0, draw_w, col_hdr_h, pal.border);
+            let lbl = col_to_letters(c as u32);
+            self.painter.draw_text(
+                &mut fb,
+                1,
+                &lbl,
+                11.0 * fscale,
+                cx + draw_w / 2 - 4,
+                gy0 + 6,
+                draw_w - 8,
+                18,
+                if is_sel_col { pal.accent } else { pal.muted },
+            );
+            cx += cw;
         }
-    }
 
-    fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: [u8; 3]) {
-        let bw = self.width as i32;
-        let bh = self.height as i32;
-        let x0 = x.max(0);
-        let y0 = y.max(0);
-        let x1 = (x + w).min(bw);
-        let y1 = (y + h).min(bh);
-        if x0 >= x1 || y0 >= y1 {
-            return;
-        }
-        for py in y0..y1 {
-            let mut idx = ((py as usize) * (self.width as usize) + (x0 as usize)) * 4;
-            for _ in x0..x1 {
-                self.framebuffer[idx] = c[0];
-                self.framebuffer[idx + 1] = c[1];
-                self.framebuffer[idx + 2] = c[2];
-                self.framebuffer[idx + 3] = 255;
-                idx += 4;
-            }
-        }
-    }
+        for r in 0..vis_rows {
+            let ry = gy0 + col_hdr_h + (r as i32) * row_h;
+            let is_sel_row = self.sel.row == r;
+            fb.fill_rect(0, ry, ROW_HDR_W, row_h, if is_sel_row { gc.sel_bg } else { gc.hdr_bg });
+            fb.stroke_rect(0, ry, ROW_HDR_W, row_h, pal.border);
+            let rlbl = format!("{}", r + 1);
+            self.painter.draw_text(
+                &mut fb,
+                2,
+                &rlbl,
+                10.5 * fscale,
+                10,
+                ry + 7,
+                ROW_HDR_W - 12,
+                16,
+                if is_sel_row { pal.accent } else { pal.muted },
+            );
 
-    fn stroke_rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: [u8; 3]) {
-        self.fill_rect(x, y, w, 1, c);
-        self.fill_rect(x, y + h - 1, w, 1, c);
-        self.fill_rect(x, y, 1, h, c);
-        self.fill_rect(x + w - 1, y, 1, h, c);
-    }
+            let is_hdr = r == 0;
+            let is_tot = (self.active_sheet == 0 && (7..=10).contains(&r))
+                || (self.active_sheet == 1 && r == 7);
 
-    fn stroke_rect_thick(&mut self, x: i32, y: i32, w: i32, h: i32, c: [u8; 3]) {
-        self.fill_rect(x, y, w, 2, c);
-        self.fill_rect(x, y + h - 2, w, 2, c);
-        self.fill_rect(x, y, 2, h, c);
-        self.fill_rect(x + w - 2, y, 2, h, c);
-    }
-
-    fn fill_round_rect(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, fill: [u8; 3], border: Option<[u8; 3]>) {
-        let bw = self.width as i32;
-        let bh = self.height as i32;
-        let rad = r.min(w / 2).min(h / 2).max(1);
-        let r2 = rad * rad;
-        let r_in2 = (rad - 1).max(0) * (rad - 1).max(0);
-        let x0 = x.max(0);
-        let y0 = y.max(0);
-        let x1 = (x + w).min(bw);
-        let y1 = (y + h).min(bh);
-        for py in y0..y1 {
-            let ly = py - y;
-            for px in x0..x1 {
-                let lx = px - x;
-                let dx = if lx < rad { rad - 1 - lx } else if lx >= w - rad { lx - (w - rad) } else { 0 };
-                let dy = if ly < rad { rad - 1 - ly } else if ly >= h - rad { ly - (h - rad) } else { 0 };
-                let d2 = dx * dx + dy * dy;
-                if d2 > r2 {
-                    continue;
+            let mut cx = ROW_HDR_W;
+            for c in 0..vis_cols {
+                let cw = ((col_widths[c] as f32) * fscale) as i32;
+                if cx >= grid_w {
+                    break;
                 }
-                let col = if let Some(bc) = border {
-                    let on_edge = lx == 0 || ly == 0 || lx == w - 1 || ly == h - 1 || (dx > 0 && dy > 0 && d2 >= r_in2);
-                    if on_edge { bc } else { fill }
+                let draw_w = cw.min(grid_w - cx);
+                let cr = CellRef::new(r, c as u32);
+                let is_sel = self.sel == cr;
+                let bg = if is_sel {
+                    gc.sel_bg
+                } else if is_hdr {
+                    gc.table_hdr
+                } else if is_tot {
+                    gc.tot_bg
+                } else if r % 2 == 1 {
+                    gc.grid_bg
                 } else {
-                    fill
+                    gc.grid_alt
                 };
-                let idx = ((py as usize) * (self.width as usize) + (px as usize)) * 4;
-                self.framebuffer[idx] = col[0];
-                self.framebuffer[idx + 1] = col[1];
-                self.framebuffer[idx + 2] = col[2];
-                self.framebuffer[idx + 3] = 255;
+                fb.fill_rect(cx, ry, draw_w, row_h, bg);
+                fb.stroke_rect(cx, ry, draw_w, row_h, pal.border);
+
+                let idx = (r as usize) * vis_cols + c;
+                if let Some((_, _, cell_text, is_num, has_formula, is_bold)) = cell_grid.get(idx)
+                    && !cell_text.is_empty()
+                {
+                    let fg = if is_hdr {
+                        [255, 255, 255]
+                    } else if cell_text.starts_with('#') {
+                        [248, 113, 113]
+                    } else if is_tot && *is_num {
+                        pal.accent
+                    } else if *has_formula && c == 7 {
+                        pal.accent2
+                    } else {
+                        pal.ink
+                    };
+                    let face = if is_hdr || is_tot || *is_bold {
+                        1
+                    } else if *is_num {
+                        2
+                    } else {
+                        0
+                    };
+                    let max_chars = ((draw_w - 10) / 7).max(2) as usize;
+                    let clipped: String = cell_text.chars().take(max_chars).collect();
+                    let tx_pos = if *is_num && !is_hdr {
+                        let tw = self.painter.measure_width(face, &clipped, 10.6 * fscale);
+                        (cx + draw_w - tw - 7).max(cx + 5)
+                    } else {
+                        cx + 6
+                    };
+                    self.painter.draw_text(&mut fb, face, &clipped, 10.6 * fscale, tx_pos, ry + 7, draw_w - 10, 18, fg);
+                }
+
+                if is_sel {
+                    fb.stroke_rect_thick(cx, ry, draw_w, row_h, 2, pal.accent);
+                    fb.fill_rect(cx + draw_w - 6, ry + row_h - 6, 6, 6, pal.accent);
+                }
+                self.hits.push(Hit {
+                    rect: Rect::new(cx, ry, draw_w, row_h),
+                    action: Action::SelectCell(r, c as u32),
+                });
+                cx += cw;
             }
         }
+
+        // 3. Bottom Sheet Tabs Bar
+        let sby_tabs = h - status_h - SHEETBAR_H;
+        fb.fill_rect(0, sby_tabs, grid_w, SHEETBAR_H, pal.ribbon);
+        fb.fill_rect(0, sby_tabs, grid_w, 1, pal.border);
+        let mut sx = 10;
+        for (si, sname) in sheet_names.iter().enumerate() {
+            let active = si == self.active_sheet;
+            let bw = (self.painter.measure_width(1, sname, 10.5) + 20).clamp(76, 134);
+            if sx + bw > grid_w - 8 {
+                break;
+            }
+            let r = Rect::new(sx, sby_tabs + 3, bw, 22);
+            fb.fill_round_rect(r.x, r.y, r.w, r.h, 6, if active { pal.accent } else { pal.btn }, Some(pal.border));
+            let tw = self.painter.measure_width(1, sname, 10.5);
+            self.painter.draw_text(
+                &mut fb,
+                1,
+                sname,
+                10.5,
+                r.x + (r.w - tw).max(4) / 2,
+                r.y + 4,
+                r.w - 6,
+                16,
+                if active { pal.accent_ink } else { pal.ink },
+            );
+            self.hits.push(Hit { rect: r, action: Action::SelectSheet(si) });
+            sx += bw + 6;
+        }
+
+        // 4. Right Analytics & Formula Inspector Panel (Docked on Desktop/TV, Slide-Over Drawer on Phone/Tablet!)
+        let show_drawer = !metrics.sidebar_docked && self.ribbon.drawer_open;
+        if show_drawer {
+            fb.fill_rect_alpha(0, gy0, w, grid_h + SHEETBAR_H, [0, 0, 0], 130);
+            let pw = panel_w.min(w - 36);
+            self.hits.push(Hit {
+                rect: Rect::new(0, gy0, (w - pw).max(0), grid_h + SHEETBAR_H),
+                action: Action::CloseDrawer,
+            });
+        }
+
+        if panel_docked || show_drawer {
+            let pw = panel_w.min(w - 36);
+            let px = w - pw;
+            fb.fill_rect(px, gy0, pw, grid_h + SHEETBAR_H, pal.sidebar);
+            fb.fill_rect(px, gy0, 1, grid_h + SHEETBAR_H, pal.border);
+
+            let mut cy = gy0 + 10;
+            self.painter.draw_text(
+                &mut fb,
+                1,
+                self.lang.t("GRAFIK ANALITIK LIVE", "LIVE ANALYTICS CHART"),
+                10.5 * fscale,
+                px + 12,
+                cy,
+                pw - 24,
+                16,
+                pal.accent,
+            );
+            cy += 20;
+
+            // Live Bar Chart Card
+            let ch_h = 186;
+            fb.fill_round_rect(px + 10, cy, pw - 20, ch_h, 8, pal.card, Some(pal.border));
+            let ch_x = px + 18;
+            let ch_y = cy + 10;
+            let ch_w = pw - 36;
+            let ch_inner_h = ch_h - 20;
+            let title = if self.active_sheet == 0 {
+                self.lang.t("Pendapatan vs Laba Bersih", "Revenue vs Net Profit")
+            } else if self.active_sheet == 1 {
+                self.lang.t("Anggaran vs Realisasi", "Budget vs Actual")
+            } else {
+                self.lang.t("Output Uji Rumus Live", "Live Formula Output")
+            };
+            self.painter.draw_text(&mut fb, 1, title, 10.6, ch_x, ch_y, ch_w, 16, pal.ink);
+            let plot_y = ch_y + 20;
+            let plot_h = ch_inner_h - 56;
+            let max_v = ch_a.iter().chain(ch_b.iter()).copied().fold(1.0f64, f64::max);
+            for g in 0..=3 {
+                let ly = plot_y + (plot_h * g) / 3;
+                fb.fill_rect(ch_x, ly, ch_w, 1, pal.border);
+            }
+            let n = ch_a.len().max(1) as i32;
+            let slot_w = ch_w / n;
+            for i in 0..ch_a.len() {
+                let bx = ch_x + (i as i32) * slot_w + 4;
+                let bw = ((slot_w - 12) / 2).max(6);
+                let ha = ((ch_a[i] / max_v) * (plot_h as f64)).round() as i32;
+                let hb = ((ch_b[i] / max_v) * (plot_h as f64)).round() as i32;
+                fb.fill_rect(bx, plot_y + plot_h - ha, bw, ha.max(2), pal.accent2);
+                fb.fill_rect(bx + bw + 2, plot_y + plot_h - hb, bw, hb.max(2), pal.accent);
+                self.painter.draw_text(&mut fb, 2, &ch_labels[i], 9.0, bx, plot_y + plot_h + 6, slot_w, 14, pal.muted);
+            }
+            // Chart legend
+            fb.fill_rect(ch_x, ch_y + ch_inner_h - 8, 8, 8, pal.accent2);
+            self.painter.draw_text(
+                &mut fb,
+                0,
+                if self.active_sheet == 0 { self.lang.t("Pendapatan", "Revenue") } else { self.lang.t("Target", "Budget") },
+                9.2,
+                ch_x + 12,
+                ch_y + ch_inner_h - 10,
+                92,
+                14,
+                pal.muted,
+            );
+            fb.fill_rect(ch_x + 110, ch_y + ch_inner_h - 8, 8, 8, pal.accent);
+            self.painter.draw_text(
+                &mut fb,
+                0,
+                if self.active_sheet == 0 { self.lang.t("Laba", "Profit") } else { self.lang.t("Aktual", "Actual") },
+                9.2,
+                ch_x + 122,
+                ch_y + ch_inner_h - 10,
+                90,
+                14,
+                pal.muted,
+            );
+            cy += ch_h + 12;
+
+            // Formula Inspector Card
+            if cy + 126 < gy0 + grid_h + SHEETBAR_H {
+                self.painter.draw_text(
+                    &mut fb,
+                    1,
+                    self.lang.t("INSPEKTOR RUMUS", "FORMULA INSPECTOR"),
+                    10.5 * fscale,
+                    px + 12,
+                    cy,
+                    pw - 24,
+                    16,
+                    pal.accent2,
+                );
+                cy += 18;
+                fb.fill_round_rect(px + 10, cy, pw - 20, 108, 8, pal.card, Some(pal.border));
+                let is_f = raw_sel.starts_with('=');
+                self.painter.draw_text(
+                    &mut fb,
+                    1,
+                    &format!("{}: {addr_str} ({})", self.lang.t("Sel", "Cell"), if is_f { "Formula" } else { "Value" }),
+                    11.0,
+                    px + 18,
+                    cy + 8,
+                    pw - 36,
+                    16,
+                    pal.ink,
+                );
+                self.painter.draw_text(
+                    &mut fb,
+                    2,
+                    &format!("{}: {}", self.lang.t("Nilai", "Value"), val_sel.chars().take(20).collect::<String>()),
+                    10.5,
+                    px + 18,
+                    cy + 28,
+                    pw - 36,
+                    16,
+                    pal.accent,
+                );
+                self.painter.draw_text(
+                    &mut fb,
+                    2,
+                    &format!("fx: {}", raw_sel.chars().take(24).collect::<String>()),
+                    10.0,
+                    px + 18,
+                    cy + 48,
+                    pw - 36,
+                    16,
+                    pal.accent2,
+                );
+                self.painter.draw_text(
+                    &mut fb,
+                    2,
+                    &format!("Recalc: {} · 400+ fns · {}", self.calc.last_recalc_cells, device.code()),
+                    9.6,
+                    px + 18,
+                    cy + 68,
+                    pw - 36,
+                    16,
+                    pal.muted,
+                );
+                self.painter.draw_text(&mut fb, 2, "storytold/gridcraft v0.20", 9.6, px + 18, cy + 86, pw - 36, 16, pal.accent);
+                cy += 118;
+            }
+
+            // Quick Multi-Format Export Grid
+            if cy + 62 <= gy0 + grid_h + SHEETBAR_H {
+                let fmts: [(&str, &str); 4] = [(".XLSX", "xlsx"), (".PDF", "pdf"), (".CSV", "csv"), (".TSV", "tsv")];
+                let bw = (pw - 28) / 2;
+                for (fi, (lbl, ext)) in fmts.iter().enumerate() {
+                    let col = (fi % 2) as i32;
+                    let row = (fi / 2) as i32;
+                    let r = Rect::new(px + 10 + col * (bw + 8), cy + row * 30, bw, 24);
+                    let hi = fi < 2;
+                    fb.fill_round_rect(r.x, r.y, r.w, r.h, 6, if hi { pal.accent } else { pal.btn }, Some(pal.border));
+                    let tw = self.painter.measure_width(1, lbl, 10.2);
+                    self.painter.draw_text(
+                        &mut fb,
+                        1,
+                        lbl,
+                        10.2,
+                        r.x + (r.w - tw).max(4) / 2,
+                        r.y + 5,
+                        r.w - 6,
+                        16,
+                        if hi { pal.accent_ink } else { pal.ink },
+                    );
+                    self.hits.push(Hit { rect: r, action: Action::Export(ext) });
+                }
+            }
+        }
+
+        // 5. Shared Multi-Tab Office Ribbon Chrome (Topmost)
+        let rres = render_ribbon_chrome(&mut fb, &mut self.painter, pal, &self.ribbon, &spec);
+        self.ribbon_hits = rres.hits;
+        self.last_focused_action = rres.focused_action;
+        self.last_focusable_count = rres.focusable_count;
+
+        // 6. Bottom Status Bar
+        let sby = h - status_h;
+        fb.fill_rect(0, sby, w, status_h, pal.bar);
+        fb.fill_rect(0, sby, w, 1, pal.border);
+        let right_res = if device == DeviceClass::Phone { 96 } else { 260 };
+        self.painter.draw_text(
+            &mut fb,
+            0,
+            &self.status_msg,
+            10.2 * fscale,
+            10,
+            sby + (status_h - (14.0 * fscale) as i32) / 2,
+            (w - right_res).max(60),
+            18,
+            pal.ink,
+        );
+        let right_stat = if device == DeviceClass::Phone {
+            format!("{addr_str} · {}", device.code())
+        } else {
+            format!(
+                "{} {}/{} · {} · {}",
+                self.lang.t("Lembar", "Sheet"),
+                self.active_sheet + 1,
+                self.wb.sheets.len(),
+                device.name(self.lang == Lang::En),
+                "Pure Rust"
+            )
+        };
+        self.painter.draw_text(
+            &mut fb,
+            2,
+            &right_stat,
+            10.0 * fscale,
+            w - right_res + 8,
+            sby + (status_h - (13.0 * fscale) as i32) / 2,
+            right_res - 14,
+            16,
+            pal.accent2,
+        );
+
+        self.dirty = false;
     }
 }

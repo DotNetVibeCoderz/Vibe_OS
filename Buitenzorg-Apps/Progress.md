@@ -310,8 +310,8 @@
 
 | ID | Kategori | Aplikasi | Path (`src/...`) | Upstream & Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
 |---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `CR-01` | Office | **WordCraft** | [`Office/WordCraft`](src/Office/WordCraft/README.md) | [`storytold/wordcraft`](https://github.com/storytold/wordcraft) · Pure Rust ELF (`wordcraft-doc/layout/render/docx/pdf/formats` + Vello CPU + Krilla · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU (`14.90 MiB`) |
-| `CR-02` | Office | **GridCraft** | [`Office/GridCraft`](src/Office/GridCraft/README.md) | [`storytold/gridcraft`](https://github.com/storytold/gridcraft) · Pure Rust ELF (`gridcraft-model/calc/numfmt/xlsx/pdf` + 400+ fns · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 12/12 QEMU (`6.85 MiB`) |
+| `CR-01` | Office | **WordCraft** | [`Office/WordCraft`](src/Office/WordCraft/README.md) | [`storytold/wordcraft`](https://github.com/storytold/wordcraft) · Pure Rust ELF (`wordcraft-doc/layout/render/docx/pdf/formats` + `craft-bz-ui` Ribbon + Vello CPU + Krilla · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 14/14 QEMU (`14.93 MiB`) |
+| `CR-02` | Office | **GridCraft** | [`Office/GridCraft`](src/Office/GridCraft/README.md) | [`storytold/gridcraft`](https://github.com/storytold/gridcraft) · Pure Rust ELF (`gridcraft-model/calc/numfmt/xlsx/pdf` + `craft-bz-ui` Ribbon + 400+ fns · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 14/14 QEMU (`6.88 MiB`) |
 | `CR-03` | Office | **DeckCraft** | `Office/DeckCraft` | [`storytold/deckcraft`](https://github.com/storytold/deckcraft) · Pure Rust ELF (Slide Deck `.PPTX/.ODP/.PDF` + Vello CPU · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #3 |
 | `CR-04` | Office | **PdfCraft** | `Office/PdfCraft` | [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) · Pure Rust ELF (PDF Workbench: Render/Merge/Split/Protect `.PDF` · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #4 |
 | `CR-05` | Graphics | **DesignCraft** | `Graphics/DesignCraft` | [`storytold/designcraft`](https://github.com/storytold/designcraft) · Pure Rust ELF (Desktop Publishing & Page Layout + Vello CPU · `ID/EN`) | [ ] | [ ] | [ ] | [ ] | [ ] | ⏳ Antrean #5 |
@@ -324,6 +324,13 @@
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2026-12-30 (Siklus 49 · Shared UI Chrome `craft-bz-ui` — Ribbon Multi-Tab ala Microsoft Office + UI Responsif Multi-Layar HP/Tablet/PC/TV untuk Seluruh Wave 14 Craft Suite!)**:
+  - Membangun pustaka UI murni Rust tanpa dependensi eksternal **[`src/Common/craft-bz-ui`](src/Common/craft-bz-ui/Cargo.toml)** (`+40 KB` saja ke biner ELF!) dengan:
+    - **Ribbon Multi-Tab bergaya Microsoft Office / Fluent** (grup berlabel, pemisah vertikal, tombol besar berikon vektor geometris, klaster 2-baris Font/Paragraf/Rumus, Quick Access Toolbar, tab aktif menyatu mulus dengan bilah aksen).
+    - **Engine Responsif Multi-Layar Otomatis**: **Ponsel (`< 640px`)** (sidebar otomatis melipat jadi slide-over drawer `[☰]` + touch Ribbon berpindah halaman), **Tablet (`640–959px`)** (drawer lipat + Ribbon penuh), **Desktop PC (`960–1439px`)** (full Office Ribbon + panel tersemat), dan **TV 10-Kaki (`>= 1440px` / `--device tv`)** (skala tipografi `1.22×` + cincin fokus keyboard/D-Pad `Tab` + `Enter`).
+  - Meng-upgrade **`WordCraft v0.22.1`** (`14,93 MiB`, 5 tab: `File | Beranda | Sisipkan | Tata Letak | Tampilan`, termasuk pengaturan kertas A4/Letter, orientasi Potret/Lanskap & Margin live!) dan **`GridCraft v0.20.1`** (`6,88 MiB`, 5 tab: `File | Beranda | Rumus | Data | Tampilan`, termasuk format angka `#,##0`/`0.0%`/`0.00`/Bold & simulasi What-If `±10%`).
+  - Keduanya **lulus 14/14 checks di Host PC & live QEMU**, dilengkapi **10 tangkapan layar live QEMU** (Desktop Dark/Light, tab Layout/Rumus/Data, dan mode responsif Ponsel `430×660`), pembaruan marketing `id/` & `en/`, `INDEX.TXT`, dan katalog `site/`.
 
 - **2026-12-30 (Siklus 48 · WAVE 14 #2 — Flagship Pure-Rust Spreadsheet `CR-02 GridCraft v0.20.0` dari `storytold/gridcraft` · 132 Aplikasi Live QEMU · 142 Paket Pasar!)**:
   - Menyelesaikan 100% DoD port flagship **`CR-02` `Office/GridCraft` v0.20.0** berbasis 100% crate inti murni Rust dari **[`storytold/gridcraft`](https://github.com/storytold/gridcraft)** (`Apache-2.0 OR MIT`) — `gridcraft-core`, `gridcraft-formula`, `gridcraft-model`, `gridcraft-calc` (mesin graf ketergantungan **400+ fungsi Excel nyata**: `SUM`, `AVERAGE`, `IF`, `COUNTIF`, `PMT`, `FV`, `STDEV`, `PERCENTILE`, `LET`, `INDEX`, `UPPER`), `gridcraft-numfmt`, `gridcraft-xlsx` (baca/tulis `.XLSX`/`.CSV`/`.TSV` + impor `.XLS`/`.XLSB`/`.ODS`), dan `gridcraft-pdf` (ekspor PDF 1.7 vektor).

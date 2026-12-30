@@ -13,6 +13,7 @@ gridcraft-calc = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89
 gridcraft-numfmt = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
 gridcraft-xlsx = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
 gridcraft-pdf = { git = "https://github.com/storytold/gridcraft", rev = "a1cb89cd1808f25f7c963c64212c686ef2025206" }
+craft-bz-ui = { path = "../../Common/craft-bz-ui" }
 fontdue = "0.9"
 
 [profile.release]

@@ -1,5 +1,6 @@
 //! WordCraft for Buitenzorg OS — Flagship Native Rust Word Processor.
-//! Powered by `storytold/wordcraft` v0.22.0 (`wordcraft-engine` + `wordcraft-render` Vello CPU).
+//! Powered by `storytold/wordcraft` v0.22.0 (`wordcraft-doc` + `wordcraft-layout` + `wordcraft-render` Vello CPU)
+//! and `craft-bz-ui` Microsoft-Office Multi-Tab Ribbon + Multi-Screen Responsive Chrome (Phone/Tablet/PC/TV).
 
 mod bz_win;
 mod i18n;
@@ -10,6 +11,7 @@ mod ui;
 use std::path::Path;
 
 use bz_win::{NativeWindow, WinEvent};
+use craft_bz_ui::{DeviceClass, DeviceOverride};
 use i18n::Lang;
 use serde_json::json;
 use session::{Session, io};
@@ -23,9 +25,11 @@ fn main() {
     let mut dark_paper = false;
     let mut selftest = false;
     let mut template_idx: usize = 0;
+    let mut ribbon_tab: Option<usize> = None;
+    let mut device_override = DeviceOverride::Auto;
     let mut open_path: Option<String> = None;
     let mut convert_pair: Option<(String, String)> = None;
-    let mut width: u32 = 1060;
+    let mut width: u32 = 1080;
     let mut height: u32 = 640;
 
     let mut i = 1;
@@ -45,6 +49,14 @@ fn main() {
                 i += 1;
                 template_idx = args[i].parse().unwrap_or(0);
             }
+            "--ribbon-tab" if i + 1 < args.len() => {
+                i += 1;
+                ribbon_tab = args[i].parse().ok();
+            }
+            "--device" if i + 1 < args.len() => {
+                i += 1;
+                device_override = DeviceOverride::from_arg(&args[i]);
+            }
             "--open" if i + 1 < args.len() => {
                 i += 1;
                 open_path = Some(args[i].clone());
@@ -55,7 +67,7 @@ fn main() {
             }
             "--size" if i + 2 < args.len() => {
                 if let (Ok(w), Ok(h)) = (args[i + 1].parse::<u32>(), args[i + 2].parse::<u32>()) {
-                    width = w.clamp(640, 1260);
+                    width = w.clamp(380, 1260);
                     height = h.clamp(420, 700);
                 }
                 i += 2;
@@ -76,6 +88,12 @@ fn main() {
     let mut app = WordCraftApp::new(width, height, lang, dark, open_path.as_deref());
     if open_path.is_none() && template_idx > 0 {
         app.switch_template(template_idx);
+    }
+    if device_override != DeviceOverride::Auto {
+        app.set_device_override(device_override);
+    }
+    if let Some(rt) = ribbon_tab {
+        app.set_ribbon_tab(rt);
     }
     if dark_paper {
         app.toggle_paper_dark();
@@ -200,13 +218,15 @@ fn run_selftest() -> i32 {
     let doc_id = templates::flagship_report(Lang::Id);
     check(doc_id.body.len() >= 8 && !doc_id.core.title.is_empty(), "Indonesian flagship WordCraft AST document built");
 
-    // 2. Engine Session commands: text.insert, format.bold, insert.table, edit.undo/redo
+    // 2. Engine Session commands: text.insert, format.bold, strike, sizeUp, undo/redo
     let mut s = Session::new(doc_id);
     let r_ins = s.run("text.insert", &json!({"text": "[VERIFIED] "})).is_ok();
     let r_bold = s.run("format.bold", &json!({})).is_ok();
+    let r_strike = s.run("format.strike", &json!({})).is_ok();
+    let r_sz = s.run("format.sizeUp", &json!({})).is_ok();
     let r_undo = s.run("edit.undo", &json!({})).is_ok();
     let r_redo = s.run("edit.redo", &json!({})).is_ok();
-    check(r_ins && r_bold && r_undo && r_redo, "wordcraft-engine commands (text.insert, format.bold, undo, redo)");
+    check(r_ins && r_bold && r_strike && r_sz && r_undo && r_redo, "wordcraft-engine commands (insert, bold, strike, sizeUp, undo, redo)");
 
     // 3. Round-trip .DOCX save & open via wordcraft-docx
     let docx_bytes = io::save_bytes("selftest.docx", &s.doc).unwrap_or_default();
@@ -244,11 +264,11 @@ fn run_selftest() -> i32 {
         "Vello CPU WYSIWYG page rasterizer (Light vs Dark page contrast)",
     );
 
-    // 8. Full Native GUI render — Dark Mode Indonesian
-    let mut app = WordCraftApp::new(1020, 620, Lang::Id, true, None);
+    // 8. Full Native GUI render — Desktop Dark Mode Indonesian with Multi-Tab Office Ribbon
+    let mut app = WordCraftApp::new(1080, 640, Lang::Id, true, None);
     app.render_frame();
     let (nb_dark, luma_gui_dark) = pixel_stats(&app.framebuffer);
-    check(nb_dark > 500, "Native WordCraft GUI frame rendered (Dark ID)");
+    check(nb_dark > 500 && app.active_device() == DeviceClass::Desktop, "Native WordCraft Desktop Multi-Tab Ribbon GUI rendered (Dark ID)");
 
     // 9. Theme switch Light Mode & Bilingual EN switch
     app.toggle_theme();
@@ -260,13 +280,40 @@ fn run_selftest() -> i32 {
         "Theme toggle (Dark -> Light) & Bilingual switch (ID -> EN)",
     );
 
-    // 10. Template switch (Letter & Blank) + Insert Table command
+    // 10. Multi-Tab Ribbon switching (File, Home, Insert, Layout, View) & real Page Setup commands
+    app.set_ribbon_tab(3); // Layout
+    app.run_cmd("layout.landscape", json!({}));
+    app.run_cmd("layout.marginNarrow", json!({}));
+    app.render_frame();
+    let land_ok = app.session.is_landscape() && app.session.is_narrow_margins();
+    app.run_cmd("layout.portrait", json!({}));
+    app.run_cmd("layout.marginNormal", json!({}));
+    app.set_ribbon_tab(1);
+    check(land_ok && !app.session.is_landscape(), "Multi-Tab Ribbon & live Layout commands (Portrait/Landscape & Narrow margins)");
+
+    // 11. Adaptive Multi-Screen Responsive Layouts (Phone 420x660, Tablet 780x620, TV 10ft)
+    app.resize(420, 660);
+    app.render_frame();
+    let (nb_phone, _) = pixel_stats(&app.framebuffer);
+    let phone_ok = app.active_device() == DeviceClass::Phone && nb_phone > 200;
+    app.resize(780, 620);
+    app.render_frame();
+    let tab_ok = app.active_device() == DeviceClass::Tablet;
+    app.resize(1080, 640);
+    app.set_device_override(DeviceOverride::Tv);
+    app.render_frame();
+    let tv_ok = app.active_device() == DeviceClass::Tv;
+    app.set_device_override(DeviceOverride::Auto);
+    check(phone_ok && tab_ok && tv_ok, "Adaptive Multi-Screen Responsive UI verified (Phone, Tablet, Desktop, TV 10ft)");
+
+    // 12. Template switch (Letter & Blank) + Insert Table & Callout commands
     app.switch_template(1);
     app.run_cmd("insert.table", json!({"rows": 2, "cols": 3}));
+    app.run_cmd("insert.callout", json!({}));
     app.render_frame();
-    check(app.active_tab == 1 && app.edit_rev >= 3, "Template switch & insert.table command");
+    check(app.active_tab == 1 && app.edit_rev >= 3, "Template switch & insert.table / insert.callout commands");
 
-    // 11. Real disk export (.DOCX & .PDF)
+    // 13. Real disk export (.DOCX & .PDF)
     let exp_docx = app.export_format("docx");
     let exp_pdf = app.export_format("pdf");
     if let Err(ref e) = exp_docx {
@@ -280,7 +327,7 @@ fn run_selftest() -> i32 {
         "Filesystem export .DOCX & .PDF succeeded",
     );
 
-    // 12. Dark Paper toggle inside GUI
+    // 14. Dark Paper toggle inside GUI
     app.toggle_paper_dark();
     app.render_frame();
     check(app.dark_paper, "Dark Paper reading mode toggle works cleanly");

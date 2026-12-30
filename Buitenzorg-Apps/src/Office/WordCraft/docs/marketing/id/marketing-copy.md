@@ -1,16 +1,17 @@
 # Kit Marketing — WordCraft for Buitenzorg OS (Bahasa Indonesia)
 
 ## Headline
-**WordCraft v0.22.0 Hadir di Buitenzorg OS — Pengolah Kata Native Rust untuk .DOCX, .DOC & .PDF!**
+**WordCraft v0.22.1 Hadir di Buitenzorg OS — Pengolah Kata Native Rust dengan Ribbon Multi-Tab & Responsif HP/PC/TV!**
 
 ## Caption Media Sosial
-Setelah *PerambanServo*, kini giliran **WordCraft** — port flagship resmi dari **[storytold/wordcraft](https://github.com/storytold/wordcraft)** (Apache-2.0 / MIT) — berjalan native di atas kernel Rust Buitenzorg OS!
+**WordCraft v0.22.1** — port flagship resmi dari **[storytold/wordcraft](https://github.com/storytold/wordcraft)** (Apache-2.0 / MIT) — kini dilengkapi **Ribbon Multi-Tab bergaya Microsoft Word** (`File | Beranda | Sisipkan | Tata Letak | Tampilan`) dan **UI responsif multi-layar** (Ponsel, Tablet, Desktop PC, hingga TV 10-kaki) via `craft-bz-ui`!
 
 ✨ Keunggulan Utama:
-• 100% Pure Rust ELF (`wordcraft-engine` + `wordcraft-render` Vello CPU) tanpa X11/Wayland
-• Baca & simpan penuh Microsoft Word `.DOCX`, baca `.DOC`, ekspor `.PDF` native (`krilla`), `.ODT`, `.RTF`, `.MD`, `.HTML`
-• Ribbon Format, Inspektor & Outline, mode Gelap/Terang + Kertas Gelap, serta konverter CLI `--convert`
-• 12/12 uji otomatis lulus di Host PC & live QEMU (`MILESTONE: WORDCRAFT OK`)
+• 100% Pure Rust ELF (`wordcraft-doc` + `wordcraft-layout` + `wordcraft-render` Vello CPU) — hanya `14.93 MiB`
+• Ribbon Multi-Tab lengkap (Font, Paragraf, Gaya, Sisipkan Tabel/Catatan, Tata Letak A4/Letter/Potret/Lanskap/Margin, Tampilan & Layar)
+• Responsif otomatis di Ponsel (sidebar lipat drawer + touch Ribbon), Tablet, Desktop PC, dan TV 10-kaki
+• Baca & simpan penuh `.DOCX`, ekspor `.PDF` native (`krilla`), `.ODT`, `.RTF`, `.MD`, `.HTML`
+• 14/14 uji otomatis lulus di Host PC & live QEMU (`MILESTONE: WORDCRAFT OK`)
 
 ```sh
 bz install wordcraft

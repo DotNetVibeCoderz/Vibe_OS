@@ -1,10 +1,10 @@
 # Marketing Kit — WordCraft for Buitenzorg OS (English)
 
 ## Headline
-**WordCraft v0.22.0 Lands on Buitenzorg OS — Pure-Rust Word Processor for .DOCX, .DOC & .PDF!**
+**WordCraft v0.22.1 on Buitenzorg OS — Pure-Rust Word Processor with Multi-Tab Office Ribbon & Phone/PC/TV UI!**
 
 ## Social Media Caption
-Following *PerambanServo*, **WordCraft** — our flagship port of **[storytold/wordcraft](https://github.com/storytold/wordcraft)** (Apache-2.0 / MIT) — now runs natively on Buitenzorg OS!
+**WordCraft v0.22.1** — our flagship port of **[storytold/wordcraft](https://github.com/storytold/wordcraft)** (Apache-2.0 / MIT) — now ships with a **Microsoft-Word-style Multi-Tab Ribbon** (`File | Home | Insert | Layout | View`) and **adaptive multi-screen layouts** for Phone, Tablet, Desktop PC, and 10-foot TV powered by `craft-bz-ui`!
 
 ✨ Highlights:
 • 100% Pure-Rust static ELF (`wordcraft-engine` + `wordcraft-render` Vello CPU), zero X11/Wayland

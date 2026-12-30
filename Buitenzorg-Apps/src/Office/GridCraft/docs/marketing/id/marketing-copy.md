@@ -1,16 +1,16 @@
 # Kit Marketing — GridCraft for Buitenzorg OS (Bahasa Indonesia)
 
 ## Headline
-**GridCraft v0.20.0 Hadir di Buitenzorg OS — Spreadsheet Pure-Rust dengan 400+ Fungsi Excel!**
+**GridCraft v0.20.1 Hadir di Buitenzorg OS — Spreadsheet Pure-Rust dengan Ribbon Multi-Tab & 400+ Fungsi Excel!**
 
 ## Caption Media Sosial
-Setelah *WordCraft*, kini hadir **GridCraft** — port resmi kedua dari keluarga **[storytold/gridcraft](https://github.com/storytold/gridcraft)** (Apache-2.0 / MIT) — berjalan 100% native di Buitenzorg OS!
+**GridCraft v0.20.1** — port resmi keluarga **[storytold/gridcraft](https://github.com/storytold/gridcraft)** (Apache-2.0 / MIT) — kini dilengkapi **Ribbon Multi-Tab ala Microsoft Excel** (`File | Beranda | Rumus | Data | Tampilan`) dan **UI responsif multi-layar** (Ponsel, Tablet, Desktop PC, hingga TV 10-kaki)!
 
 ✨ Keunggulan Utama:
 • Mesin kalkulasi graf ketergantungan **400+ fungsi Excel nyata** (`SUM`, `AVERAGE`, `IF`, `PMT`, `FV`, `STDEV`, `LET`, `INDEX`)
-• Baca & simpan penuh `.XLSX`, `.CSV`, `.TSV`, impor `.XLS`/`.XLSB`/`.ODS`, serta ekspor laporan vektor `.PDF` 1.7
-• Grafik analitik live di sisi kanan, skenario `+10% What-If`, mode Gelap/Terang & dwibahasa ID/EN
-• 12/12 uji otomatis lulus di Host PC & live QEMU (`MILESTONE: GRIDCRAFT OK`)
+• Ribbon Multi-Tab lengkap: Format Angka (`#,##0`, `0.0%`, `0.00`, `Bold`), Rumus Cepat, Simulasi What-If `±10%`, Grafik Live
+• Responsif otomatis di Ponsel (drawer grafik + touch Ribbon), Tablet, Desktop PC, dan TV 10-kaki — hanya `6.88 MiB`
+• 14/14 uji otomatis lulus di Host PC & live QEMU (`MILESTONE: GRIDCRAFT OK`)
 
 ```sh
 bz install gridcraft

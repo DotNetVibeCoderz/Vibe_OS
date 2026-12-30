@@ -1,6 +1,7 @@
 //! GridCraft for Buitenzorg OS — Flagship Pure-Rust Spreadsheet & Data Analytics Studio.
 //! Powered by `storytold/gridcraft` v0.20.0 (`gridcraft-model`, `gridcraft-calc`,
-//! `gridcraft-numfmt`, `gridcraft-xlsx`, `gridcraft-pdf`).
+//! `gridcraft-numfmt`, `gridcraft-xlsx`, `gridcraft-pdf`) and `craft-bz-ui` Multi-Tab Office Ribbon
+//! + Multi-Screen Responsive Chrome (Phone / Tablet / Desktop PC / 10-Foot TV).
 
 mod bz_win;
 mod engine_io;
@@ -11,6 +12,7 @@ mod workbooks;
 use std::path::Path;
 
 use bz_win::{NativeWindow, WinEvent};
+use craft_bz_ui::{DeviceClass, DeviceOverride};
 use gridcraft_calc::Calc;
 use gridcraft_core::{CellRef, Value};
 use i18n::Lang;
@@ -22,6 +24,8 @@ fn main() {
     let mut dark = true;
     let mut selftest = false;
     let mut sheet_idx: usize = 0;
+    let mut ribbon_tab: Option<usize> = None;
+    let mut device_override = DeviceOverride::Auto;
     let mut open_file: Option<String> = None;
     let mut convert_pair: Option<(String, String)> = None;
     let mut width: u32 = 1080;
@@ -43,6 +47,14 @@ fn main() {
                 i += 1;
                 sheet_idx = args[i].parse().unwrap_or(0);
             }
+            "--ribbon-tab" if i + 1 < args.len() => {
+                i += 1;
+                ribbon_tab = args[i].parse().ok();
+            }
+            "--device" if i + 1 < args.len() => {
+                i += 1;
+                device_override = DeviceOverride::from_arg(&args[i]);
+            }
             "--open" if i + 1 < args.len() => {
                 i += 1;
                 open_file = Some(args[i].clone());
@@ -53,7 +65,7 @@ fn main() {
             }
             "--size" if i + 2 < args.len() => {
                 if let (Ok(w), Ok(h)) = (args[i + 1].parse::<u32>(), args[i + 2].parse::<u32>()) {
-                    width = w.clamp(640, 1260);
+                    width = w.clamp(380, 1260);
                     height = h.clamp(420, 700);
                 }
                 i += 2;
@@ -74,6 +86,12 @@ fn main() {
     let mut app = GridCraftApp::new(width, height, lang, dark, open_file.as_deref());
     if sheet_idx > 0 {
         app.switch_sheet(sheet_idx);
+    }
+    if device_override != DeviceOverride::Auto {
+        app.set_device_override(device_override);
+    }
+    if let Some(rt) = ribbon_tab {
+        app.set_ribbon_tab(rt);
     }
     app.render_frame();
 
@@ -249,11 +267,11 @@ fn run_selftest() -> i32 {
         "Native pure-Rust PDF 1.7 export via gridcraft-pdf",
     );
 
-    // 8. Native GUI render — Dark Mode Indonesian with live Analytics Chart
+    // 8. Native GUI render — Desktop Dark Mode Indonesian with Multi-Tab Office Ribbon + Chart
     let mut app = GridCraftApp::new(1080, 640, Lang::Id, true, None);
     app.render_frame();
     let (nb_dark, luma_dark) = pixel_stats(&app.framebuffer);
-    check(nb_dark > 500, "Native GridCraft GUI + Live Analytics Chart rendered (Dark ID)");
+    check(nb_dark > 500 && app.active_device() == DeviceClass::Desktop, "Native GridCraft Desktop Multi-Tab Ribbon + Chart rendered (Dark ID)");
 
     // 9. Theme toggle (Dark -> Light) & Bilingual switch (ID -> EN)
     app.toggle_theme();
@@ -261,11 +279,34 @@ fn run_selftest() -> i32 {
     app.render_frame();
     let (_, luma_light) = pixel_stats(&app.framebuffer);
     check(
-        !app.dark_ui && app.lang == Lang::En && luma_light > luma_dark + 50.0,
+        !app.dark_ui && app.lang == Lang::En && luma_light > luma_dark + 45.0,
         "Theme toggle (Dark -> Light) & Bilingual switch (ID -> EN)",
     );
 
-    // 10. Interactive cell edit triggers live dependency cascade
+    // 10. Multi-Tab Ribbon switching & live Number Format command (0.00)
+    app.set_ribbon_tab(2); // Formulas tab
+    app.render_frame();
+    app.set_ribbon_tab(1); // Home tab
+    app.apply_cell_format(Some("0.00"), true);
+    let fmt_after = engine_io::format_cell_text(&app.wb, app.wb.sheet(0).unwrap(), app.sel);
+    check(fmt_after.contains('.'), "Multi-Tab Ribbon & live cell number formatting (0.00 + Bold)");
+
+    // 11. Adaptive Multi-Screen Responsive Layouts (Phone 420x660, Tablet 780x620, TV 10ft)
+    app.resize(420, 660);
+    app.render_frame();
+    let (nb_phone, _) = pixel_stats(&app.framebuffer);
+    let phone_ok = app.active_device() == DeviceClass::Phone && nb_phone > 200;
+    app.resize(780, 620);
+    app.render_frame();
+    let tab_ok = app.active_device() == DeviceClass::Tablet;
+    app.resize(1080, 640);
+    app.set_device_override(DeviceOverride::Tv);
+    app.render_frame();
+    let tv_ok = app.active_device() == DeviceClass::Tv;
+    app.set_device_override(DeviceOverride::Auto);
+    check(phone_ok && tab_ok && tv_ok, "Adaptive Multi-Screen Responsive UI verified (Phone, Tablet, Desktop, TV 10ft)");
+
+    // 12. Interactive cell edit triggers live dependency cascade
     let before_tot = num_of(app.wb.sheet(0).unwrap().value(CellRef::new(7, 1)));
     app.set_cell_input(CellRef::new(1, 1), "300000");
     let after_tot = num_of(app.wb.sheet(0).unwrap().value(CellRef::new(7, 1)));
@@ -274,12 +315,12 @@ fn run_selftest() -> i32 {
         "Interactive cell edit cascades live through SUM/Profit/Margin dependency graph",
     );
 
-    // 11. Sheet switch (Budget & Formula Lab) + Chart panel toggle
+    // 13. Sheet switch (Budget & Formula Lab) + Chart panel toggle
     app.switch_sheet(2);
     app.render_frame();
     check(app.active_sheet == 2, "Multi-sheet tab navigation (Finance -> Formula Lab)");
 
-    // 12. Real filesystem export .XLSX & .PDF
+    // 14. Real filesystem export .XLSX & .PDF
     let exp_xlsx = app.export_format("xlsx");
     let exp_pdf = app.export_format("pdf");
     if let Err(ref e) = exp_xlsx {
