@@ -20,7 +20,7 @@
 
 ## Verification Results
 
-- **PC Rust Host**: `cargo run -- --selftest` -> `PerambanServo: 11 checks, 0 failed` (`MILESTONE: PERAMBANSERVO OK`)
+- **PC Rust Host**: `cargo run -- --selftest` -> `PerambanServo: 12 checks, 0 failed` (`MILESTONE: PERAMBANSERVO OK`)
 - **Buitenzorg OS QEMU Live (Native `x86_64` ELF)**: Installed via `bz repo` / `bz install perambanservo`, verified `run perambanservo --selftest` -> `MILESTONE: PERAMBANSERVO OK`, and captured 4 live QEMU desktop screenshots (`01-home-dark.png`, `02-css-grid.png`, `03-js-devtools-en.png`, `04-home-light.png`).
 
 ## Uji Jendela & Mouse di Buitenzorg OS (v1.0.1, 2026-12-30)
@@ -32,3 +32,8 @@ Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sis
 | Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
 | `run perambanservo --selftest` | lulus: `MILESTONE: PERAMBANSERVO OK` |
+
+## Uji ARM64 (v1.0.1, 2026-12-31)
+ELF `aarch64` dibangun dengan `python scripts/build-buitenzorg.py --arch aarch64` (Zig 0.13), dipasang lewat `bz install perambanservo` di Buitenzorg OS ARM64 (QEMU `virt`), lalu dijalankan dengan `run perambanservo --selftest`: `PerambanServo: 12 checks, 0 failed`. Tampilan jendelanya di ARM64 belum diuji.
+
+Zig 0.13 tidak mengenal `-mfix-cortex-a53-843419`, jadi skrip build membuang opsi itu. ELF ini tidak memuat pengaman untuk erratum tersebut pada Cortex-A53; Raspberry Pi 4 memakai Cortex-A72 dan tidak memerlukannya.

@@ -411,6 +411,10 @@ button, input, select { font-family: inherit; color: inherit; }
 .bento-hero { grid-column: span 7; grid-row: span 2; }
 .bento-side { grid-column: span 5; }
 .bento-wide { grid-column: span 6; }
+.bento-third { grid-column: span 4; }
+.bento-third .bento-card-inner { padding: 16px; gap: 12px; }
+.bento-third .app-meta { font-size: 11px; white-space: nowrap; }
+.artcraft-head { margin-top: 72px; scroll-margin-top: 96px; }
 
 .bento-card-inner {
   display: flex; flex-direction: column; height: 100%; padding: 20px; gap: 14px; cursor: pointer;
@@ -419,6 +423,8 @@ button, input, select { font-family: inherit; color: inherit; }
   position: relative; border-radius: 14px; overflow: hidden;
   border: 1px solid var(--shell-ring); aspect-ratio: 16 / 9; background: #070b12;
 }
+/* The two-row card is taller than one screenshot: a second one takes the height that is left. */
+.bento-shot-fill { flex: 1 1 0; min-height: 0; aspect-ratio: auto; }
 .bento-shot img {
   width: 100%; height: 100%; object-fit: cover;
   transition: transform 0.7s var(--ease-spring);
@@ -751,6 +757,8 @@ button, input, select { font-family: inherit; color: inherit; }
   .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bento-hero, .bento-side, .bento-wide { grid-column: span 12; grid-row: auto; }
+  .bento-third { grid-column: span 6; }
+  .bento-shot-fill { display: none; }
   .install-grid { grid-template-columns: minmax(0, 1fr); }
   .browser-feature-core { grid-template-columns: minmax(0, 1fr); padding: 24px; }
   .modal-grid { grid-template-columns: minmax(0, 1fr); }
@@ -770,6 +778,8 @@ button, input, select { font-family: inherit; color: inherit; }
   .hero-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 24px; }
   .hero-stage-wrap { padding-bottom: 0; }
   .catalog-grid { grid-template-columns: minmax(0, 1fr); }
+  .bento-third { grid-column: span 12; }
+  .artcraft-head { margin-top: 52px; }
   .floating-3d-chip { position: static; transform: none; margin-top: 10px; width: 100%; justify-content: space-between; }
   .stage-3d { transform: none !important; }
   .select-group { width: 100%; }

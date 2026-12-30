@@ -16,12 +16,12 @@ const I18N = {
     os_sub: 'Pelajari arsitektur 10 lapisan (Kernel Rust no_std Ring 0 + RustCLR/.NET 10 & Blood v0.0.24 Ring 3), 3 arsitektur prosesor (x86-64, ARM64/Pi 4, RISC-V), 12 shell Every Screen, galeri 32 screenshot & 30 poster marketing resmi, serta 54 panduan dokumentasi interaktif.',
     os_cta_page: 'Jelajahi Buitenzorg OS',
     os_cta_docs: 'Dokumentasi OS (54 Panduan)',
-    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 132 APLIKASI TERVERIFIKASI LIVE QEMU · WAVE 14 CRAFT SUITE',
+    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 147 APLIKASI TERVERIFIKASI LIVE QEMU · 17 STUDIO ARTCRAFT',
     hero_t1: 'Satu Ekosistem',
     hero_t2: 'Aplikasi Native',
     hero_t3: 'untuk Buitenzorg OS.',
-    hero_lead: 'Jelajahi seluruh 132 aplikasi resmi siap pakai: Flagship Pure-Rust WordCraft v0.22, GridCraft v0.20 & PerambanServo, 38 profesi khusus (Data Scientist MlStudio v2 & RlStudio), 14 game 2D/3D, 22 widget, 20 AI hibrida & 6 aksesibilitas disabilitas. Dikemas sebagai paket universal .bzpkg.',
-    hero_cta_explore: 'Jelajahi 132 Aplikasi',
+    hero_lead: 'Jelajahi seluruh 147 aplikasi resmi siap pakai: 17 studio ArtCraft Pure-Rust (WordCraft, LightCraft, TextureCraft, FilmCraft), PerambanServo, 38 profesi khusus (Data Scientist MlStudio v2 & RlStudio), 14 game 2D/3D, 22 widget, 20 AI hibrida & 6 aksesibilitas disabilitas. Dikemas sebagai paket universal .bzpkg.',
+    hero_cta_explore: 'Jelajahi 147 Aplikasi',
     hero_cta_install: 'Cara Install di OS',
     stat_apps: 'Aplikasi OS',
     stat_cats: 'Kategori',
@@ -29,7 +29,10 @@ const I18N = {
     stat_lang: 'Dwibahasa',
     flag_eyebrow: 'SOROTAN UTAMA · FLAGSHIP SHOWCASE',
     flag_title: 'Dibangun Khusus, Diuji Nyata di Kernel Rust.',
-    flag_sub: 'Dari mesin peramban web modern Servo hingga balap pseudo-3D bermodel Blender dan emulator Game Boy Sharp SM83 asli.',
+    flag_sub: 'Dari mesin peramban web modern Servo dan 17 studio kreatif ArtCraft hingga lab machine learning dan balap pseudo-3D bermodel Blender.',
+    art_eyebrow: 'ARTCRAFT SUITE · 17 STUDIO · PURE RUST',
+    art_title: 'Tulis, Gambar, Rancang, Rekam.',
+    art_sub: 'Tujuh belas studio dari proyek sumber terbuka storytold, dipindahkan sebagai ELF Rust native dan diuji langsung di Buitenzorg OS.',
     cat_eyebrow: 'KATALOG LENGKAP · UNDUH .BZPKG LANGSUNG',
     cat_title: 'Semua Aplikasi Buitenzorg OS',
     cat_sub: 'Cari aplikasi, saring berdasarkan kategori, pilar kebutuhan, atau runtime, lalu unduh paket installer .bzpkg terverifikasi SHA-256.',
@@ -65,7 +68,7 @@ const I18N = {
     inst_m3_d: 'Sajikan seluruh folder packages/ dari PC Anda menggunakan CLI bz, lalu pasang aplikasi langsung lewat jaringan di Buitenzorg OS.',
     ab_eyebrow: 'APLIKASI PENDAMPING DESKTOP · WINDOWS · MACOS · LINUX',
     ab_title: 'Buitenzorg App Browser',
-    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 132 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
+    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 147 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
     ab_cta: 'Lihat di GitHub',
     ab_preview: 'Pratinjau Galeri',
     footer_note: 'Bagian resmi dari ekosistem Buitenzorg OS (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl) — oleh Gravicode Studios & DotNetVibeCoderz.',
@@ -117,12 +120,12 @@ const I18N = {
     os_sub: 'Explore the 10-layer architecture (Rust no_std Ring-0 Kernel + RustCLR/.NET 10 & Blood v0.0.24 Ring-3), 3 CPU architectures (x86-64, ARM64/Pi 4, RISC-V), 12 Every Screen shells, 32 real screenshots, 30 official marketing posters & 54 interactive docs.',
     os_cta_page: 'Explore Buitenzorg OS',
     os_cta_docs: 'OS Docs (54 Guides)',
-    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 132 APPS VERIFIED LIVE ON QEMU · WAVE 14 CRAFT SUITE',
+    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 147 APPS VERIFIED LIVE ON QEMU · 17 ARTCRAFT STUDIOS',
     hero_t1: 'One Native App',
     hero_t2: 'Ecosystem Built',
     hero_t3: 'for Buitenzorg OS.',
-    hero_lead: 'Explore all 132 ready-to-run apps: Flagship Pure-Rust WordCraft v0.22, GridCraft v0.20 & PerambanServo, 38 specialized professions (Data Scientist MlStudio v2 & RlStudio), 14 2D/3D games, 22 widgets, 20 hybrid AI & 6 accessibility apps. Distributed as verified .bzpkg installers.',
-    hero_cta_explore: 'Explore 132 Apps',
+    hero_lead: 'Explore all 147 ready-to-run apps: 17 Pure-Rust ArtCraft studios (WordCraft, LightCraft, TextureCraft, FilmCraft), PerambanServo, 38 specialized professions (Data Scientist MlStudio v2 & RlStudio), 14 2D/3D games, 22 widgets, 20 hybrid AI & 6 accessibility apps. Distributed as verified .bzpkg installers.',
+    hero_cta_explore: 'Explore 147 Apps',
     hero_cta_install: 'Install on OS',
     stat_apps: 'OS Apps',
     stat_cats: 'Categories',
@@ -130,7 +133,10 @@ const I18N = {
     stat_lang: 'Bilingual',
     flag_eyebrow: 'FLAGSHIP HIGHLIGHTS · LIVE QEMU VERIFIED',
     flag_title: 'Purpose-Built, Live-Tested on a Rust Kernel.',
-    flag_sub: 'From a pure-Rust Servo web engine to a Blender-modeled pseudo-3D racer and an authentic Game Boy SM83 interpreter.',
+    flag_sub: 'From a pure-Rust Servo web engine and 17 ArtCraft creative studios to a machine learning lab and a Blender-modeled pseudo-3D racer.',
+    art_eyebrow: 'ARTCRAFT SUITE · 17 STUDIOS · PURE RUST',
+    art_title: 'Write, Draw, Design, Record.',
+    art_sub: 'Seventeen studios from the open-source storytold projects, ported as native Rust ELFs and tested live in Buitenzorg OS.',
     cat_eyebrow: 'COMPLETE CATALOG · DIRECT .BZPKG DOWNLOADS',
     cat_title: 'All Buitenzorg OS Applications',
     cat_sub: 'Search instantly, filter by category, life pillar, or runtime, and download SHA-256 verified .bzpkg packages directly.',
@@ -166,7 +172,7 @@ const I18N = {
     inst_m3_d: 'Serve the entire packages/ directory from your PC via the bz CLI and install over the network straight inside Buitenzorg OS.',
     ab_eyebrow: 'DESKTOP COMPANION · WINDOWS · MACOS · LINUX',
     ab_title: 'Buitenzorg App Browser',
-    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 132 apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
+    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 147 apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
     ab_cta: 'View on GitHub',
     ab_preview: 'Preview Gallery',
     footer_note: 'Official app ecosystem of Buitenzorg OS (Rust Kernel + Managed .NET 10 RustCLR + POSIX musl) — by Gravicode Studios & DotNetVibeCoderz.',
@@ -229,6 +235,10 @@ const state = {
 
 const STAGE_ITEMS = [
   { slug: 'perambanservo', shot: 'assets/shots/perambanservo/01-home-dark.webp', tag: 'SERVO · RUST ELF', label: 'PerambanServo' },
+  { slug: 'wordcraft', shot: 'assets/shots/wordcraft/01-report-dark-id.webp', tag: 'ARTCRAFT · DOCX', label: 'WordCraft' },
+  { slug: 'lightcraft', shot: 'assets/shots/lightcraft/01-develop-dark-id.webp', tag: 'ARTCRAFT · RAW', label: 'LightCraft' },
+  { slug: 'texturecraft', shot: 'assets/shots/texturecraft/01-kendi-dark-id.webp', tag: 'ARTCRAFT · 3D PBR', label: 'TextureCraft' },
+  { slug: 'filmcraft', shot: 'assets/shots/filmcraft/01-edit-dark-id.webp', tag: 'ARTCRAFT · VIDEO', label: 'FilmCraft' },
   { slug: 'balapnusantara', shot: 'assets/shots/balapnusantara/blender-3d-showcase.webp', tag: 'BLENDER 3D · SKIA', label: 'BalapNusantara 3D' },
   { slug: 'mlstudio', shot: 'assets/shots/mlstudio/01-main-dark-id.webp', tag: 'DATA SCIENTIST · 12 ML', label: 'MlStudio v2' },
   { slug: 'rlstudio', shot: 'assets/shots/rlstudio/01-cartpole-dark.webp', tag: 'RL STUDIO · 5 ENVS', label: 'RlStudio' },
@@ -245,7 +255,28 @@ const BENTO_SLUGS = [
   { slug: 'balapnusantara', cls: 'bento-wide', extraBadge: 'BLENDER 3D' }
 ];
 
-const TERM_SLUGS = ['perambanservo', 'mlstudio', 'rlstudio', 'cybermaze3d', 'balapnusantara', 'voiceboardaac'];
+// The storytold ports. Their cards carry a short line of their own; the full text is in the dialog.
+const ARTCRAFT_SLUGS = [
+  { slug: 'texturecraft', cls: 'bento-wide', extraBadge: '3D · PBR', id: 'Lukis warna, kekasaran, logam, dan relief langsung di atas model 3D, dengan 93 material siap pakai.', en: 'Paint color, roughness, metal and relief straight onto a 3D model, with 93 ready materials.' },
+  { slug: 'effectcraft', cls: 'bento-wide', extraBadge: 'MOTION', id: 'Motion graphics berlayer dengan 308 efek, 61 animasi siap pakai, kamera 3D, dan ekspor MP4.', en: 'Layered motion graphics with 308 effects, 61 ready animations, 3D cameras and MP4 export.' },
+  { slug: 'wordcraft', cls: 'bento-third', extraBadge: 'DOCX', id: 'Pengolah kata dengan tampilan halaman sebenarnya: DOCX, ODT, RTF, PDF, dan Markdown.', en: 'A true-page word processor for DOCX, ODT, RTF, PDF and Markdown.' },
+  { slug: 'gridcraft', cls: 'bento-third', extraBadge: 'XLSX', id: 'Spreadsheet dengan 400+ fungsi, grafik, dan skenario what-if.', en: 'A spreadsheet with 400+ functions, charts and what-if scenarios.' },
+  { slug: 'deckcraft', cls: 'bento-third', extraBadge: 'PPTX', id: 'Slide, grafik, dan tabel yang tersimpan sebagai PPTX, lalu tayang layar penuh.', en: 'Slides, charts and tables saved as PPTX, then shown full screen.' },
+  { slug: 'pdfcraft', cls: 'bento-third', extraBadge: 'PDF', id: 'Baca, stempel, beri catatan, putar, gabung, dan pisah PDF.', en: 'Read, stamp, annotate, rotate, merge and split PDFs.' },
+  { slug: 'photocraft', cls: 'bento-third', extraBadge: 'PSD', id: 'Editor foto berlapis dengan mode campuran, filter, kuas, dan PSD.', en: 'A layered photo editor with blend modes, filters, brushes and PSD.' },
+  { slug: 'lightcraft', cls: 'bento-third', extraBadge: 'RAW', id: 'Atur cahaya dan warna foto RAW tanpa mengubah berkas aslinya.', en: 'Shape light and color in RAW photos without touching the original.' },
+  { slug: 'designcraft', cls: 'bento-third', extraBadge: 'DTP', id: 'Tata letak majalah, brosur, dan poster dengan PDF siap cetak.', en: 'Magazine, brochure and poster layout with press-ready PDF.' },
+  { slug: 'figcraft', cls: 'bento-third', extraBadge: 'UI/UX', id: 'Rancang antarmuka dengan frame, komponen, dan Auto Layout.', en: 'Design interfaces with frames, components and Auto Layout.' },
+  { slug: 'vectorcraft', cls: 'bento-third', extraBadge: 'SVG', id: 'Ilustrasi vektor dengan pena Bézier dan Pathfinder.', en: 'Vector illustration with a Bézier pen and Pathfinder.' },
+  { slug: 'cadcraft', cls: 'bento-third', extraBadge: 'DWG', id: 'Gambar teknik 2D dengan baris perintah, titik tangkap, dan ukuran.', en: '2D drafting with a command line, snaps and dimensions.' },
+  { slug: 'stencilcraft', cls: 'bento-third', extraBadge: 'G-CODE', id: 'Stensil, puzzle, dan pola potong dalam milimeter untuk mesin laser.', en: 'Stencils, puzzles and cutting patterns in millimetres for laser cutters.' },
+  { slug: 'materialcraft', cls: 'bento-third', extraBadge: 'NODE', id: 'Rangkai lebih dari 500 node menjadi material PBR dan lihat hasilnya di model 3D.', en: 'Wire 500+ nodes into PBR materials and preview them on a 3D model.' },
+  { slug: 'filmcraft', cls: 'bento-third', extraBadge: 'VIDEO', id: 'Potong, susun, warnai, dan beri judul pada linimasa multi-trek.', en: 'Cut, arrange, grade and title on a multitrack timeline.' },
+  { slug: 'anicraft', cls: 'bento-third', extraBadge: '2D', id: 'Animasi 2D dengan kunci, tween, bayangan frame, dan suara.', en: '2D animation with keyframes, tweens, onion skin and sound.' },
+  { slug: 'soundcraft', cls: 'bento-third', extraBadge: 'MIDI', id: 'Musik multitrek dengan mixer, piano roll, serta ekspor WAV dan MIDI.', en: 'Multitrack music with a mixer, a piano roll, and WAV and MIDI export.' }
+];
+
+const TERM_SLUGS = ['perambanservo', 'wordcraft', 'lightcraft', 'texturecraft', 'mlstudio', 'rlstudio', 'cybermaze3d', 'balapnusantara', 'voiceboardaac'];
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -471,19 +502,25 @@ function setupHeroStage() {
    Asymmetrical Flagship Bento Showcase
    ========================================================================== */
 function renderFlagshipBento() {
-  const container = $('#flagshipBento');
-  if (!container || !state.apps.length) return;
+  if (!state.apps.length) return;
+  const flagship = $('#flagshipBento');
+  const artcraft = $('#artcraftBento');
+  if (flagship) flagship.innerHTML = bentoCards(BENTO_SLUGS);
+  if (artcraft) artcraft.innerHTML = bentoCards(ARTCRAFT_SLUGS);
+}
+
+function bentoCards(items) {
   const dict = I18N[state.lang];
 
-  container.innerHTML = BENTO_SLUGS.map(({ slug, cls, extraBadge }, idx) => {
+  return items.map(({ slug, cls, extraBadge, ...text }, idx) => {
     const app = state.apps.find((a) => a.slug === slug);
     if (!app) return '';
     const shot = slug === 'balapnusantara' && app.model3d
       ? app.model3d
-      : (app.screenshots?.[0] || app.marketingId);
+      : ((state.lang === 'en' && app.screenshots?.find((p) => /-en\.\w+$/.test(p))) || app.screenshots?.[0] || app.marketingId);
     const badgeCls = extraBadge.includes('3D') ? 'badge-gold' : (app.runtimeKey === 'rust' ? '' : 'badge-cyan');
     return `
-      <article class="bezel-shell ${cls} reveal in" style="--delay:${idx * 70}ms">
+      <article class="bezel-shell ${cls} reveal in" style="--delay:${Math.min(idx, 6) * 70}ms">
         <div class="bezel-core bento-card-inner" data-open-slug="${esc(app.slug)}">
           <div class="bento-head">
             <div class="app-id-row">
@@ -498,7 +535,8 @@ function renderFlagshipBento() {
           <div class="bento-shot">
             <img src="${esc(shot)}" alt="${esc(app.name)}" loading="lazy" />
           </div>
-          <p class="bento-desc">${esc(getAppDesc(app))}</p>
+          ${cls === 'bento-hero' && app.screenshots?.[1] ? `<div class="bento-shot bento-shot-fill"><img src="${esc(app.screenshots[1])}" alt="${esc(app.name)}" loading="lazy" /></div>` : ''}
+          <p class="bento-desc">${esc(text[state.lang] || getAppDesc(app))}</p>
           <div class="bento-foot">
             <span class="mono" style="font-size:11.5px;color:var(--emerald)">$ ${esc(app.installCmd)}</span>
             <div style="display:flex;gap:8px">
