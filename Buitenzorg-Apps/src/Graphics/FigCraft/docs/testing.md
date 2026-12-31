@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-30
 - **Upstream**: `storytold/figcraft` v0.21.0 (`rev cb77b119`, `Apache-2.0 OR MIT`)
-- **Binary ELF**: `FIGCRAFT.ELF` (`10,320,800` bytes · `9.84 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Graphics/FigCraft/figcraft.bzpkg` (`10,413,904` bytes · `9.93 MiB`)
-- **SHA-256**: `12996eabb54b329397341fb15e61c262086a2e30214cd30dd937b71b3be5a067`
+- **Binary ELF**: `FIGCRAFT.ELF` (`10,308,512` bytes · `9.83 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Graphics/FigCraft/figcraft.bzpkg` (`10,401,616` bytes · `9.92 MiB`)
+- **SHA-256**: `fcb7f893f89ba4f74e6930ddaf6f8451d63e3bb9aec952af65f0000bca97f3f2`
 
 ## 1. Host PC Self-Test (`13/13 PASSED`)
 ```text
@@ -46,3 +46,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 71.5% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Dibangun ulang 2026-12-31
+Paket v0.21.0 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 13/13 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

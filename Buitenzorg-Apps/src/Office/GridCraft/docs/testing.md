@@ -4,7 +4,7 @@
 - **Shared Chrome**: `src/Common/craft-bz-ui` (`v0.1.0`, pure Rust, zero external deps — MS-Excel-style 5-Tab Ribbon + adaptive Phone/Tablet/Desktop/TV 10-foot UI)
 - **Native ELF**: `src/Office/GridCraft/GRIDCRAFT.ELF` — `6.81 MiB` static non-PIE `ET_EXEC` (`x86_64`)
 - **Pasar Package**: `packages/Office/GridCraft/gridcraft.bzpkg` — `6.88 MiB`
-- **SHA-256**: `60d5ff0b65e5c7f24f3f3aa17bd3a4cdb86efb946b0bbf317c098ea675f9daf0`
+- **SHA-256**: `8cd2317c8194f51b0a76ff8d8c8f1a8956861be8e859b34eca1129904b3419f6`
 
 ## Host PC Verification (`cargo run -- --selftest`)
 - **Result**: **14/14 checks passed, 0 failed** (`MILESTONE: GRIDCRAFT OK`)
@@ -29,3 +29,6 @@ Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sis
 | Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
 | `run gridcraft --selftest` | lulus: `MILESTONE: GRIDCRAFT OK` |
+
+## Dibangun ulang 2026-12-31
+Paket v0.20.2 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 14/14 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

@@ -8,7 +8,7 @@ Paket installer resmi **GridCraft v0.20.0** — Flagship Pure-Rust Spreadsheet &
 - **Versi:** `0.20.2`
 - **Kategori:** `OFFICE`
 - **Arsitektur:** `x86_64` (static non-PIE `ET_EXEC` ELF + `libbz.a`, `6.81 MiB` ELF / `6.88 MiB` `.bzpkg`)
-- **SHA-256 (`gridcraft.bzpkg`):** `60d5ff0b65e5c7f24f3f3aa17bd3a4cdb86efb946b0bbf317c098ea675f9daf0`
+- **SHA-256 (`gridcraft.bzpkg`):** `8cd2317c8194f51b0a76ff8d8c8f1a8956861be8e859b34eca1129904b3419f6`
 - **Lisensi:** `Apache-2.0 OR MIT` (Atribusi penuh kepada **storytold / GridCraft**)
 
 ## Instalasi di Buitenzorg OS

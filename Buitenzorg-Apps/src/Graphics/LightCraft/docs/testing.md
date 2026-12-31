@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-31
 - **Upstream**: `storytold/lightcraft` v0.24.0 (`rev 345724cc`, `MIT OR Apache-2.0`)
-- **Binary ELF**: `LIGHTCRAFT.ELF` (`12,777,760` bytes · `12.19 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Graphics/LightCraft/lightcraft.bzpkg` (`12,852,082` bytes · `12.26 MiB`)
-- **SHA-256**: `ec1f2c9a95787a833254d7e320296db1e83b4509f4ccf9119dd68413c7b376cf`
+- **Binary ELF**: `LIGHTCRAFT.ELF` (`12,769,568` bytes · `12.18 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Graphics/LightCraft/lightcraft.bzpkg` (`12,843,890` bytes · `12.25 MiB`)
+- **SHA-256**: `32a5f6434ef29b87b61ee664b212e28b1bc7e26b70580f7a0578962283932d07`
 
 ## 1. Host PC Self-Test (`17/17 PASSED`)
 ```text
@@ -50,3 +50,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 67.7% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Dibangun ulang 2026-12-31
+Paket v0.24.0 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 17/17 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

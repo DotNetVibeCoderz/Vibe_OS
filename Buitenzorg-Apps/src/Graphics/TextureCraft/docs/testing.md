@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-31
 - **Upstream**: `storytold/texturecraft` v0.7.4 (`rev 13a354e1`, `MIT OR Apache-2.0`)
-- **Binary ELF**: `TEXTURECRAFT.ELF` (`18,251,040` bytes · `17.41 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Graphics/TextureCraft/texturecraft.bzpkg` (`18,347,216` bytes · `17.50 MiB`)
-- **SHA-256**: `57bcb060c2a00b4335cf6de03f749b78fd2d6376d93847a1e7de9a3a118419ed`
+- **Binary ELF**: `TEXTURECRAFT.ELF` (`18,242,848` bytes · `17.40 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Graphics/TextureCraft/texturecraft.bzpkg` (`18,339,024` bytes · `17.49 MiB`)
+- **SHA-256**: `2f6d54a592827d5d22df1ab5accaeb8bd0b30f62e430ffac2e6b46dc5802076d`
 
 ## 1. Host PC Self-Test (`21/21 PASSED`)
 ```text
@@ -54,3 +54,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 87.6% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Dibangun ulang 2026-12-31
+Paket v0.7.4 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 21/21 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

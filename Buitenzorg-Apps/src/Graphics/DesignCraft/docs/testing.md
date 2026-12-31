@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-30
 - **Upstream**: `storytold/designcraft` v0.23.0 (`rev a7202d5b8dcbb00ba294524d9f4d8f91fa8cbf8c`, `Apache-2.0 OR MIT`)
-- **Binary ELF**: `DESIGNCRAFT.ELF` (`16,160,080` bytes · `15.41 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Graphics/DesignCraft/designcraft.bzpkg` (`16,245,356` bytes · `15.49 MiB`)
-- **SHA-256**: `c26f7527395eb1105095d8ebf28b39b4e8359c50741e84050202593be4fc636d`
+- **Binary ELF**: `DESIGNCRAFT.ELF` (`16,143,696` bytes · `15.40 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Graphics/DesignCraft/designcraft.bzpkg` (`16,228,972` bytes · `15.48 MiB`)
+- **SHA-256**: `f2d1a8542a2dc9e56fb28c2ac116ffe012e9dc7b522765e8464fa78f0f125e59`
 
 ## 1. Host PC Self-Test (`12/12 PASSED`)
 ```text
@@ -45,3 +45,6 @@ Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sis
 | Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
 | `run designcraft --selftest` | lulus: `MILESTONE: DESIGNCRAFT OK` |
+
+## Dibangun ulang 2026-12-31
+Paket v0.23.1 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 12/12 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

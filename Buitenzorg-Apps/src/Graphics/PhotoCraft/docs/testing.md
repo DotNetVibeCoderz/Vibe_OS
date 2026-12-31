@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-30
 - **Upstream**: `storytold/photocraft` v0.26.0 (`rev ec9c8a782809301449c23942e68225dd4878175c`, `Apache-2.0 OR MIT`)
-- **Binary ELF**: `PHOTOCRAFT.ELF` (`11,404,448` bytes · `10.88 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Graphics/PhotoCraft/photocraft.bzpkg` (`11,498,439` bytes · `10.97 MiB`)
-- **SHA-256**: `e5200d78808bc79e243e86e37e10e6776c4050134f48f6a75b43bc9fc7049dce`
+- **Binary ELF**: `PHOTOCRAFT.ELF` (`11,400,352` bytes · `10.87 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Graphics/PhotoCraft/photocraft.bzpkg` (`11,494,343` bytes · `10.96 MiB`)
+- **SHA-256**: `4380ff89fccc7803ee6497dde47fdd062d413bbac8a610a5fb06ac8e2da66b00`
 
 ## 1. Host PC Self-Test (`12/12 PASSED`)
 ```text
@@ -45,3 +45,6 @@ Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sis
 | Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
 | `run photocraft --selftest` | lulus: `MILESTONE: PHOTOCRAFT OK` |
+
+## Dibangun ulang 2026-12-31
+Paket v0.26.1 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 12/12 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

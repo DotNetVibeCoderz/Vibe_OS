@@ -4,7 +4,7 @@
 - **Upstream**: `storytold/stencilcraft` v0.1.1 (`rev 58bd68a4`, `MIT OR Apache-2.0`)
 - **Binary ELF**: `STENCILCRAFT.ELF` (`33,993,824` bytes · `32.42 MiB`, static non-PIE `ET_EXEC x86_64`)
 - **Package**: `packages/Graphics/StencilCraft/stencilcraft.bzpkg` (`34,054,721` bytes · `32.48 MiB`)
-- **SHA-256**: `7bcd07263cb7745f1fcbb726e0aeb67dac90f77217931408ecd5b96f01759ea3`
+- **SHA-256**: `7321d86b6bc3892c4f8f37f992a7c1d1a8469de84dc83dbf52b1bf93460b5d6b`
 
 ## 1. Host PC Self-Test (`24/24 PASSED`)
 ```text
@@ -57,3 +57,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 60.5% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Path pembuat dibersihkan 2026-12-31
+Nama pengguna komputer pembuat di dalam path sumber pada ELF v0.1.1 diganti kata netral sepanjang yang sama. ELF tidak dikompilasi ulang: ukuran dan kodenya tetap. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 24/24 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

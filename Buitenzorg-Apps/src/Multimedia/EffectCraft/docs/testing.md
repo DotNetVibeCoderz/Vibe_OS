@@ -4,7 +4,7 @@
 - **Upstream**: `storytold/effectcraft` v0.27.1 (`rev 79446981`, `MIT OR Apache-2.0`)
 - **Binary ELF**: `EFFECTCRAFT.ELF` (`37,073,216` bytes · `35.36 MiB`, static non-PIE `ET_EXEC x86_64`)
 - **Package**: `packages/Multimedia/EffectCraft/effectcraft.bzpkg` (`37,151,633` bytes · `35.43 MiB`)
-- **SHA-256**: `87d1d064680bc91a87bdcde51edf580491a359e2b033b5612827ab9310ccad23`
+- **SHA-256**: `824a37e2a7b790a1dfd3dce310f264daa33cd057cc1a90f9c7c321ab16bcc36a`
 
 ## 1. Host PC Self-Test (`23/23 PASSED`)
 ```text
@@ -56,3 +56,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 76.7% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Path pembuat dibersihkan 2026-12-31
+Nama pengguna komputer pembuat di dalam path sumber pada ELF v0.27.1 diganti kata netral sepanjang yang sama. ELF tidak dikompilasi ulang: ukuran dan kodenya tetap. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 23/23 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

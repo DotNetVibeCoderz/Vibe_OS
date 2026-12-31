@@ -3,9 +3,9 @@
 ## Build & Packaging Summary
 - **Upstream**: [`storytold/deckcraft`](https://github.com/storytold/deckcraft) rev `3ca720e0d327538516214b261213ca0fa32734df` (`Apache-2.0 OR MIT`)
 - **Shared Chrome**: `src/Common/craft-bz-ui` (`v0.1.0` — MS-PowerPoint-style 5-Tab Ribbon + Phone/Tablet/Desktop/TV 10-foot responsive layout)
-- **Native ELF**: `src/Office/DeckCraft/DECKCRAFT.ELF` — `8.85 MiB` static non-PIE `ET_EXEC` (`x86_64`)
-- **Pasar Package**: `packages/Office/DeckCraft/deckcraft.bzpkg` — `8.92 MiB`
-- **SHA-256**: `29c8e4572be156c6e39baa44c1029775267a3ca5403697e0fb946d14d900e59a`
+- **Native ELF**: `src/Office/DeckCraft/DECKCRAFT.ELF` — `8.84 MiB` static non-PIE `ET_EXEC` (`x86_64`)
+- **Pasar Package**: `packages/Office/DeckCraft/deckcraft.bzpkg` — `8.91 MiB`
+- **SHA-256**: `13b1ee094ca41d3cad6abe8b76cb8dccab0dcc59b3feffd85ed65c80f91e79d0`
 
 ## Host PC & Live QEMU Verification (`--selftest`)
 - **Host PC**: **12/12 checks passed, 0 failed** (`MILESTONE: DECKCRAFT OK`)
@@ -30,3 +30,6 @@ Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sis
 | Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
 | `run deckcraft --selftest` | lulus: `MILESTONE: DECKCRAFT OK` |
+
+## Dibangun ulang 2026-12-31
+Paket v0.20.1 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 12/12 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

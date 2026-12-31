@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-31
 - **Upstream**: `storytold/materialcraft` v0.5.1 (`rev 02bde1cc`, `MIT OR Apache-2.0`)
-- **Binary ELF**: `MATERIALCRAFT.ELF` (`25,909,856` bytes · `24.71 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Graphics/MaterialCraft/materialcraft.bzpkg` (`25,981,375` bytes · `24.78 MiB`)
-- **SHA-256**: `7a5246ed8eb03cadbbd4e19fae47f05f735999d813329ba4fef45a0a160ddc45`
+- **Binary ELF**: `MATERIALCRAFT.ELF` (`25,893,472` bytes · `24.69 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Graphics/MaterialCraft/materialcraft.bzpkg` (`25,964,991` bytes · `24.76 MiB`)
+- **SHA-256**: `7b014e8f2ec16dc20597c4bc19fd0e88f8a53471ec1b5151ff5c9e50efd2dd14`
 
 ## 1. Host PC Self-Test (`17/17 PASSED`)
 ```text
@@ -50,3 +50,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 71.6% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Dibangun ulang 2026-12-31
+Paket v0.5.1 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 17/17 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

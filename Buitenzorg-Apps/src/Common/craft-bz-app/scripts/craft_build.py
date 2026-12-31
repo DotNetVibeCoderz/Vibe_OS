@@ -4,6 +4,8 @@ Each app calls it from its own scripts/build-buitenzorg.py: build(app_dir, name,
 """
 import argparse, os, shutil, stat, struct, subprocess, sys
 
+from build_paths import check_no_build_paths, hide_build_paths
+
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", "..", "..", ".."))
 DEFAULT_BZ_ROOT = os.path.join(REPO_ROOT, "Buitenzorg")
@@ -203,6 +205,7 @@ def build(app_dir, name, toolchain=None):
         "-C panic=abort "
         "-C force-unwind-tables=no"
     )
+    hide_build_paths(env)
 
     # a missing tool shows only after the long compile otherwise
     os.environ.update({k: env[k] for k in ("BZ_CRAFT_ROOT", "BZ_CRAFT_ARCH")})
@@ -215,7 +218,9 @@ def build(app_dir, name, toolchain=None):
     cargo = ["cargo"] + ([f"+{toolchain}"] if toolchain else [])
     subprocess.run(cargo + ["build", "--release", "--target", target, "--manifest-path", os.path.join(app_dir, "Cargo.toml")], env=env, check=True)
     out = env.get("CARGO_TARGET_DIR", os.path.join(app_dir, "target"))
-    shutil.copy2(os.path.join(out, target, "release", f"{low}-buitenzorg"), args.out_elf)
+    built = os.path.join(out, target, "release", f"{low}-buitenzorg")
+    check_no_build_paths(built)
+    shutil.copy2(built, args.out_elf)
     verify_elf(name, args.out_elf)
 
 

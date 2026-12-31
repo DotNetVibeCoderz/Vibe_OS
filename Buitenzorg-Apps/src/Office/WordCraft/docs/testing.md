@@ -2,9 +2,9 @@
 
 ## Build & Packaging Summary
 - **Shared Chrome**: `src/Common/craft-bz-ui` (`v0.1.0`, pure Rust, zero external deps — MS-Word-style 5-Tab Ribbon + adaptive Phone/Tablet/Desktop/TV 10-foot UI)
-- **Native ELF**: `src/Office/WordCraft/WORDCRAFT.ELF` — `14.85 MiB` static non-PIE `ET_EXEC` (`x86_64`)
-- **Pasar Package**: `packages/Office/WordCraft/wordcraft.bzpkg` — `14.93 MiB`
-- **SHA-256**: `5eeb6d6872ada88dda3500474d5c4972b07377a6ed626f79e5816ba76271f288`
+- **Native ELF**: `src/Office/WordCraft/WORDCRAFT.ELF` — `14.84 MiB` static non-PIE `ET_EXEC` (`x86_64`)
+- **Pasar Package**: `packages/Office/WordCraft/wordcraft.bzpkg` — `14.92 MiB`
+- **SHA-256**: `6fdc18df93f7caa3f00533210b2a9b49c0817692f23752f806a2a5fbbc65a8ae`
 
 ## Host PC Verification (`cargo run -- --selftest`)
 - **Result**: **14/14 checks passed, 0 failed** (`MILESTONE: WORDCRAFT OK`)
@@ -29,3 +29,6 @@ Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sis
 | Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
 | `run wordcraft --selftest` | lulus: `MILESTONE: WORDCRAFT OK` |
+
+## Dibangun ulang 2026-12-31
+Paket v0.22.2 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 14/14 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

@@ -4,7 +4,7 @@
 - **Upstream**: `storytold/vectorcraft` v0.25.3 (`rev 0f0382f5`, `Apache-2.0 OR MIT`)
 - **Binary ELF**: `VECTORCRAFT.ELF` (`37,681,632` bytes · `35.94 MiB`, static non-PIE `ET_EXEC x86_64`)
 - **Package**: `packages/Graphics/VectorCraft/vectorcraft.bzpkg` (`37,761,160` bytes · `36.01 MiB`)
-- **SHA-256**: `623cbe97363bfd16fc0facf51919c30f6dcea70b24854526fa11d1858a232489`
+- **SHA-256**: `8c56f371e9b5ead130850ed4a562c576c4eaf6db7a218b97d829269863810a64`
 
 ## 1. Host PC Self-Test (`13/13 PASSED`)
 ```text
@@ -46,3 +46,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 54.1% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Path pembuat dibersihkan 2026-12-31
+Nama pengguna komputer pembuat di dalam path sumber pada ELF v0.25.3 diganti kata netral sepanjang yang sama. ELF tidak dikompilasi ulang: ukuran dan kodenya tetap. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 13/13 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

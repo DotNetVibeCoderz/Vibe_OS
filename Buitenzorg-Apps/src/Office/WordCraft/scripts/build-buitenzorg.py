@@ -10,6 +10,8 @@ import argparse, os, shutil, stat, struct, subprocess, sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(APP_DIR, "..", "..", "Common", "craft-bz-app", "scripts"))
+from build_paths import check_no_build_paths, hide_build_paths
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(APP_DIR))))
 DEFAULT_BZ_ROOT = os.path.join(REPO_ROOT, "Buitenzorg")
 
@@ -226,6 +228,7 @@ def build_arch(bz_root, arch, out_elf):
     env[f"CC_{t_env}"] = cc_wrap
     env[f"AR_{t_env}"] = ar_wrap
     env["RUSTFLAGS"] = "-C target-feature=-crt-static -C link-self-contained=no -C relocation-model=static -C panic=abort -C force-unwind-tables=no"
+    hide_build_paths(env)
 
     print(f"[WordCraft] Building native ELF for {target}...", flush=True)
     subprocess.run(
@@ -233,8 +236,9 @@ def build_arch(bz_root, arch, out_elf):
         cwd=APP_DIR, env=env, check=True,
     )
 
-    built = os.path.join(APP_DIR, "target", target, "release", "wordcraft-buitenzorg")
+    built = os.path.join(env.get("CARGO_TARGET_DIR") or os.path.join(APP_DIR, "target"), target, "release", "wordcraft-buitenzorg")
     os.makedirs(os.path.dirname(os.path.abspath(out_elf)), exist_ok=True)
+    check_no_build_paths(built)
     shutil.copyfile(built, out_elf)
 
     data = open(out_elf, "rb").read()

@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-30
 - **Upstream**: `storytold/filmcraft` v0.21.1 (`rev d38888bb`, `Apache-2.0 OR MIT`)
-- **Binary ELF**: `FILMCRAFT.ELF` (`8,742,176` bytes · `8.34 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Multimedia/FilmCraft/filmcraft.bzpkg` (`8,821,475` bytes · `8.41 MiB`)
-- **SHA-256**: `ad867fdc18e498d064238124f1da9877cb346f801c8038f146046b3119c43ac8`
+- **Binary ELF**: `FILMCRAFT.ELF` (`8,738,080` bytes · `8.33 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Multimedia/FilmCraft/filmcraft.bzpkg` (`8,817,379` bytes · `8.41 MiB`)
+- **SHA-256**: `db2fd3f77486af7e7f48617f8d307d82167dd2a9d52b4bcc0e21f64672deaf89`
 
 ## 1. Host PC Self-Test (`15/15 PASSED`)
 ```text
@@ -59,3 +59,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 
 - Emulator tanpa akselerasi jauh lebih lambat daripada komputer biasa: 68–74 gambar tampil selama 21,5 detik (sekitar 3 gambar per detik), sedangkan suaranya tetap utuh. Di komputer yang cukup cepat gambar mengikuti 24 gambar per detik.
 - Hasil AC'97 ini memakai Buitenzorg OS dengan perbaikan suara 2026-12-30. Sebelum app dan OS diperbaiki, uji yang sama mencatat 19 jeda di AC'97 dan 4 di HD Audio. Pada sistem yang lebih lama, jeda pendek masih bisa terdengar di kartu AC'97.
+
+## Dibangun ulang 2026-12-31
+Paket v0.21.1 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 15/15 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

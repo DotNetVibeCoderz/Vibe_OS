@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-31
 - **Upstream**: `storytold/anicraft` v0.4.0 (`rev 5e07c6a5`, `MIT OR Apache-2.0`)
-- **Binary ELF**: `ANICRAFT.ELF` (`15,979,664` bytes · `15.24 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Multimedia/AniCraft/anicraft.bzpkg` (`16,042,154` bytes · `15.30 MiB`)
-- **SHA-256**: `c33ea0b3fde8a6a10f81b2ea6b5c49e25e72c7f030d4c78c91c94263f36b0028`
+- **Binary ELF**: `ANICRAFT.ELF` (`15,963,280` bytes · `15.22 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Multimedia/AniCraft/anicraft.bzpkg` (`16,025,770` bytes · `15.28 MiB`)
+- **SHA-256**: `0185b0466b788969bb30c11ef46f7701ef44997a60ae5382681461640ae4078d`
 
 ## 1. Host PC Self-Test (`18/18 PASSED`)
 ```text
@@ -51,3 +51,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 65.1% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Dibangun ulang 2026-12-31
+Paket v0.4.0 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 18/18 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

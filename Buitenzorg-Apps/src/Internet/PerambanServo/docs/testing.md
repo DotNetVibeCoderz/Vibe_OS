@@ -37,3 +37,6 @@ Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sis
 ELF `aarch64` dibangun dengan `python scripts/build-buitenzorg.py --arch aarch64` (Zig 0.13), dipasang lewat `bz install perambanservo` di Buitenzorg OS ARM64 (QEMU `virt`), lalu dijalankan dengan `run perambanservo --selftest`: `PerambanServo: 12 checks, 0 failed`. Tampilan jendelanya di ARM64 belum diuji.
 
 Zig 0.13 tidak mengenal `-mfix-cortex-a53-843419`, jadi skrip build membuang opsi itu. ELF ini tidak memuat pengaman untuk erratum tersebut pada Cortex-A53; Raspberry Pi 4 memakai Cortex-A72 dan tidak memerlukannya.
+
+## Dibangun ulang 2026-12-31
+Paket v1.0.1 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 12/12 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

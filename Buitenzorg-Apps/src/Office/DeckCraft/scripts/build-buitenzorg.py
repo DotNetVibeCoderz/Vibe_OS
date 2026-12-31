@@ -6,6 +6,8 @@ import argparse, os, shutil, stat, struct, subprocess, sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(APP_DIR, "..", "..", "Common", "craft-bz-app", "scripts"))
+from build_paths import check_no_build_paths, hide_build_paths
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(APP_DIR))))
 DEFAULT_BZ_ROOT = os.path.join(REPO_ROOT, "Buitenzorg")
 
@@ -211,14 +213,16 @@ def main():
         "-C panic=abort "
         "-C force-unwind-tables=no"
     )
+    hide_build_paths(env)
 
     print(f"[DeckCraft] Building native ELF for {target}...")
     subprocess.run(
         ["cargo", "build", "--release", "--target", target, "--manifest-path", os.path.join(APP_DIR, "Cargo.toml")],
         env=env, check=True,
     )
-    built = os.path.join(APP_DIR, "target", target, "release", "deckcraft-buitenzorg")
+    built = os.path.join(env.get("CARGO_TARGET_DIR") or os.path.join(APP_DIR, "target"), target, "release", "deckcraft-buitenzorg")
     os.makedirs(os.path.dirname(os.path.abspath(args.out_elf)), exist_ok=True)
+    check_no_build_paths(built)
     shutil.copy2(built, args.out_elf)
     verify_elf(args.out_elf)
 

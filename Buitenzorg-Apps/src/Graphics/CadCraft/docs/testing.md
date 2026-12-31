@@ -4,7 +4,7 @@
 - **Upstream**: `storytold/cadcraft` v0.22.1 (`rev e0992d13`, `MIT OR Apache-2.0`)
 - **Binary ELF**: `CADCRAFT.ELF` (`25,432,896` bytes · `24.25 MiB`, static non-PIE `ET_EXEC x86_64`)
 - **Package**: `packages/Graphics/CadCraft/cadcraft.bzpkg` (`25,493,177` bytes · `24.31 MiB`)
-- **SHA-256**: `db73262ce4d72f3ccdf0e3b6831ed20d78858529f904a3bb9160d12d3a5a5839`
+- **SHA-256**: `b3fc40497b2c33401fdda4d20614fe0efbadea67c8da4555c0f0369b889c06db`
 
 ## 1. Host PC Self-Test (`20/20 PASSED`)
 ```text
@@ -53,3 +53,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 95.1% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Path pembuat dibersihkan 2026-12-31
+Nama pengguna komputer pembuat di dalam path sumber pada ELF v0.22.1 diganti kata netral sepanjang yang sama. ELF tidak dikompilasi ulang: ukuran dan kodenya tetap. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 20/20 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

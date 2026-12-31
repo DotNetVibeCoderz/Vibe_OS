@@ -7,8 +7,8 @@ Paket installer resmi **WordCraft v0.22.0** — Flagship Pure-Rust Word Processo
 - **ID Paket:** `wordcraft` (`org.buitenzorg.wordcraft`)
 - **Versi:** `0.22.2`
 - **Kategori:** `OFFICE`
-- **Arsitektur:** `x86_64` (static non-PIE `ET_EXEC` ELF + `libbz.a`, `14.85 MiB` ELF / `14.93 MiB` `.bzpkg`)
-- **SHA-256 (`wordcraft.bzpkg`):** `5eeb6d6872ada88dda3500474d5c4972b07377a6ed626f79e5816ba76271f288`
+- **Arsitektur:** `x86_64` (static non-PIE `ET_EXEC` ELF + `libbz.a`, `14.84 MiB` ELF / `14.92 MiB` `.bzpkg`)
+- **SHA-256 (`wordcraft.bzpkg`):** `6fdc18df93f7caa3f00533210b2a9b49c0817692f23752f806a2a5fbbc65a8ae`
 - **Lisensi:** `Apache-2.0 OR MIT` (Atribusi penuh kepada **storytold / WordCraft**)
 
 ## Instalasi di Buitenzorg OS

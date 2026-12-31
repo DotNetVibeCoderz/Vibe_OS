@@ -1,7 +1,7 @@
 # LightCraft (`lightcraft` v0.24.0)
 
-- **Package**: `lightcraft.bzpkg` (`12,852,082` bytes · `12.26 MiB`)
-- **SHA-256**: `ec1f2c9a95787a833254d7e320296db1e83b4509f4ccf9119dd68413c7b376cf`
+- **Package**: `lightcraft.bzpkg` (`12,843,890` bytes · `12.25 MiB`)
+- **SHA-256**: `32a5f6434ef29b87b61ee664b212e28b1bc7e26b70580f7a0578962283932d07`
 - **Category**: `GRAPHICS`
 - **Upstream**: [`storytold/lightcraft`](https://github.com/storytold/lightcraft) v0.24.0 (`MIT OR Apache-2.0`)
 - **Install**: `bz install lightcraft` · **Run**: `run lightcraft`

@@ -10,6 +10,8 @@ import argparse, os, shutil, stat, struct, subprocess, sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 APP_DIR = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(APP_DIR, "..", "..", "Common", "craft-bz-app", "scripts"))
+from build_paths import check_no_build_paths, hide_build_paths
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(APP_DIR))))
 DEFAULT_BZ_ROOT = os.path.join(REPO_ROOT, "Buitenzorg")
 
@@ -151,6 +153,7 @@ def build_arch(bz_root, arch, out_elf):
     env_key = f"CARGO_TARGET_{target.upper().replace('-', '_')}_LINKER"
     env[env_key] = wrapper
     env["RUSTFLAGS"] = "-C target-feature=-crt-static -C link-self-contained=no -C relocation-model=static -C panic=abort"
+    hide_build_paths(env)
 
     print(f"[PerambanServo] Building native ELF for {target}...", flush=True)
     subprocess.run(
@@ -158,13 +161,14 @@ def build_arch(bz_root, arch, out_elf):
         cwd=APP_DIR, env=env, check=True,
     )
 
-    built = os.path.join(APP_DIR, "target", target, "release", "peramban-servo")
+    built = os.path.join(env.get("CARGO_TARGET_DIR") or os.path.join(APP_DIR, "target"), target, "release", "peramban-servo")
     data = open(built, "rb").read()
     magic = data[:4]
     e_type, e_mach = struct.unpack_from("<HH", data, 16)
     e_entry = struct.unpack_from("<Q", data, 24)[0]
     assert magic == b"\x7fELF", "Not an ELF file"
     assert e_type == 2, f"Expected ET_EXEC (2), got {e_type}"
+    check_no_build_paths(built)
     print(f"[PerambanServo] Built {built}: {len(data):,} bytes (ET_EXEC, machine={e_mach}, entry=0x{e_entry:x})", flush=True)
 
     if out_elf:

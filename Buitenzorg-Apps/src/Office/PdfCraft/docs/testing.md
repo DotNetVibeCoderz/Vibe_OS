@@ -3,9 +3,9 @@
 ## Build & Packaging Summary
 - **Upstream**: [`storytold/pdfcraft`](https://github.com/storytold/pdfcraft) rev `58b865115e42fe941dddc5390461ee21bd1e87f5` (`Apache-2.0 OR MIT`)
 - **Shared Chrome**: `src/Common/craft-bz-ui` (`v0.1.0` — 5-Tab Office/Acrobat Ribbon + Phone/Tablet/Desktop/TV 10-foot responsive layout)
-- **Native ELF**: `src/Office/PdfCraft/PDFCRAFT.ELF` — `8.38 MiB` static non-PIE `ET_EXEC` (`x86_64`)
-- **Pasar Package**: `packages/Office/PdfCraft/pdfcraft.bzpkg` — `8.46 MiB`
-- **SHA-256**: `51810900869959a601b358ed4b5ad3a4155015fcbecfee271a0accdc66bf2762`
+- **Native ELF**: `src/Office/PdfCraft/PDFCRAFT.ELF` — `8.37 MiB` static non-PIE `ET_EXEC` (`x86_64`)
+- **Pasar Package**: `packages/Office/PdfCraft/pdfcraft.bzpkg` — `8.45 MiB`
+- **SHA-256**: `c1cd8c5a42b53062d5000102433e8518b1708ce335bdce7ef2c507a94d84642b`
 
 ## Host PC & Live QEMU Verification (`--selftest`)
 - **Host PC**: **12/12 checks passed, 0 failed** (`MILESTONE: PDFCRAFT OK`)
@@ -30,3 +30,6 @@ Versi sebelumnya tidak menerima klik mouse di Buitenzorg OS: nomor panggilan sis
 | Perbesar jendela | lulus: jendela memenuhi layar dan digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
 | `run pdfcraft --selftest` | lulus: `MILESTONE: PDFCRAFT OK` |
+
+## Dibangun ulang 2026-12-31
+Paket v0.24.1 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 12/12 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.

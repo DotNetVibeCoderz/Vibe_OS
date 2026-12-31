@@ -2,9 +2,9 @@
 
 - **Tanggal**: 2026-12-30
 - **Upstream**: `storytold/soundcraft` v0.21.0 (`rev 13f5ba8c`, `Apache-2.0 OR MIT`)
-- **Binary ELF**: `SOUNDCRAFT.ELF` (`5,446,048` bytes · `5.19 MiB`, static non-PIE `ET_EXEC x86_64`)
-- **Package**: `packages/Multimedia/SoundCraft/soundcraft.bzpkg` (`5,524,077` bytes · `5.27 MiB`)
-- **SHA-256**: `bc881cea7feb46c0316a9f6722709cea744ab6c484acafea31323a69e4b9624f`
+- **Binary ELF**: `SOUNDCRAFT.ELF` (`5,441,952` bytes · `5.19 MiB`, static non-PIE `ET_EXEC x86_64`)
+- **Package**: `packages/Multimedia/SoundCraft/soundcraft.bzpkg` (`5,519,981` bytes · `5.26 MiB`)
+- **SHA-256**: `a98e0013baae58390a30d74eddc7e88739380e5e135f5ebbf319faf980b4a70c`
 
 ## 1. Host PC Self-Test (`14/14 PASSED`)
 ```text
@@ -47,3 +47,6 @@ Klik dan seret sungguhan lewat perangkat `virtio-tablet` QEMU, dinilai dari peru
 | Klik tombol tema | lulus: 96.0% isi jendela berubah |
 | Perbesar jendela | lulus: jendela memenuhi layar dan seluruh isinya digambar ulang |
 | Tutup jendela | lulus: proses berakhir |
+
+## Dibangun ulang 2026-12-31
+Paket v0.21.0 dibangun ulang tanpa path komputer pembuatnya (`--remap-path-prefix`, lihat `src/Common/craft-bz-app/scripts/build_paths.py`). Kode aplikasinya sama; pustaka jendela bersama memakai versi Wave 15. Diuji lagi di Buitenzorg OS (QEMU, x86_64): `--selftest` 14/14 lulus; klik, perbesar, dan tutup jendela dengan mouse lulus.
