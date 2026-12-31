@@ -11,11 +11,11 @@ Beberapa aturan dalam repo aplikasi ini:
   3. **Widget Desktop/Harian** (3 level): `/src/Widget/<Category>/<NamaWidget>` dan `/packages/Widget/<Category>/<NamaWidget>`. Contoh: `/src/Widget/Work/Stocks`, `/src/Widget/Home/PrayerTimes`.
 - khusus untuk **Aplikasi Berbasis AI / Internet** (serta aplikasi Aksesibilitas berbantuan AI), aplikasi wajib memiliki kapabilitas dual-mode: dapat menggunakan **model AI/LLM lokal** (`Buitenzorg.AI` — mis. `LocalChatClient` GGUF `/disk/STORIES.GGU` / CV & DSP lokal offline) **maupun model AI eksternal/awan** (`OpenAI`, `Azure OpenAI` / `Azure Cognitive Services`, `Anthropic`, `DeepSeek`, `Google AI / Gemini`, `Hugging Face Inference`, `Replicate`, `ElevenLabs`, `TypeSafe JEV Decision Model`, `Microsoft Decision 1.1`, atau endpoint kompatibel OpenAI) dengan konfigurasi penyedia & API key yang dapat **diisi secara manual** di pengaturan aplikasi **atau diambil langsung dari Brankas Rahasia OS** (`Buitenzorg.Security.SecretVault` `/disk/VAULT.BIN` + `/disk/AIPROV.CFG` dengan izin manifest `ai.cloud`).
   - **Catatan Ujicoba Lokal (Development Only — JANGAN pernah commit/hardcode isi API key ke git atau `.bzpkg`!):** saat pengujian integrasi API pada PC pengembang, berkas kunci lokal opsional dapat dibaca dari:
-    - Multi-LLM: `C:\Users\mifma\Documents\CodeSandbox\testkey.txt`
-    - Azure Cognitive Services: `C:\Users\mifma\Documents\CodeSandbox\AIServicesKey.txt`
-    - Hugging Face API Token: `C:\Users\mifma\Documents\CodeSandbox\HFToken.txt`
-    - Google API Key: `C:\Users\mifma\Documents\CodeSandbox\GoogleApiKey.txt`
-    - Decision Model **JEV** (TypeSafe): `C:\Users\mifma\Documents\CodeSandbox\TypeSafeApiKey.txt`
-    - Decision Model **Microsoft Decision 1.1**: `C:\Users\mifma\Documents\CodeSandbox\MSDecisionModel.txt`
+    - Multi-LLM: `%USERPROFILE%\Documents\CodeSandbox\testkey.txt`
+    - Azure Cognitive Services: `%USERPROFILE%\Documents\CodeSandbox\AIServicesKey.txt`
+    - Hugging Face API Token: `%USERPROFILE%\Documents\CodeSandbox\HFToken.txt`
+    - Google API Key: `%USERPROFILE%\Documents\CodeSandbox\GoogleApiKey.txt`
+    - Decision Model **JEV** (TypeSafe): `%USERPROFILE%\Documents\CodeSandbox\TypeSafeApiKey.txt`
+    - Decision Model **Microsoft Decision 1.1**: `%USERPROFILE%\Documents\CodeSandbox\MSDecisionModel.txt`
 - di source code masing-masing aplikasi di lengkapi readme.md dan dokumentasi lengkap di folder docs, di info juga apakah itu aplikasi dibuat dari awal atau hasil clone dari aplikasi lain. tambahkan juga screenshot aplikasi, buat beberapa jika ada beberapa tampilan taruh di folder /docs/screenshot bersama source code. tambahkan juga konten marketing untuk apps yang dibuat di folder /docs/marketing yang dipisah dalam 2 subfolder bahasa: `/docs/marketing/id/` (Bahasa Indonesia) dan `/docs/marketing/en/` (English), masing-masing berisi gambar-gambar siap post media sosial (dapat dibantu dengan mcp rodin gpt image flare + screenshot aplikasi) dan `marketing-copy.md`.
 - buatkan aplikasi apps browser (app-browser) dengan .NET + Avalonia UI dengan UI UX keren dibantu 'frontend-design' skill untuk browsing aplikasi/source code di repo ini ditampilkan readme/docs/screenshot-nya dan fitur untuk search/filtering jika user ingin mencari. Browsing aplikasi sesuai kategori aplikasi (termasuk sub-kategori Profesi & Widget), ada fitur sorting berdasarkan beberapa parameter seperti tanggal pembuatan, nama aplikasi, size, dsb.
