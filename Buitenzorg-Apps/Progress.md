@@ -29,7 +29,8 @@
 | **Wave 13 — 5 Game 2D & 3D Baru (GPT Image Flare)** *(KartuNusantara, UlarTangga3D, KopiDash, SamudraQuest & CyberMaze3D 3D Raycasting)* | 5 | 5 | 0 | **100%** | ✅ Selesai Penuh (5/5 terverifikasi live QEMU!) |
 | **Wave 14 — Storytold ArtCraft Suite (10 Port Flagship Pure-Rust ELF)** *(WordCraft, GridCraft, DeckCraft, PdfCraft, DesignCraft, PhotoCraft, FigCraft, VectorCraft, FilmCraft & SoundCraft)* | 10 | 10 | 0 | **100%** | ✅ **Selesai Penuh (10/10)!** `WordCraft`, `GridCraft`, `DeckCraft`, `PdfCraft`, `DesignCraft`, `PhotoCraft`, `FigCraft`, `VectorCraft`, `FilmCraft` (`8.41 MiB`) & `SoundCraft` (`5.26 MiB`) ✅ Live QEMU |
 | **Wave 15 — Storytold ArtCraft Suite Lanjutan (7 Port Pure-Rust ELF)** *(LightCraft, EffectCraft, AniCraft, CadCraft, TextureCraft, MaterialCraft, StencilCraft)* | 7 | 7 | 0 | **100%** | ✅ **Selesai Penuh (7/7)!** `LightCraft` (`12.25 MiB`), `EffectCraft` (`35.43 MiB`), `AniCraft` (`15.28 MiB`), `CadCraft` (`24.31 MiB`), `TextureCraft` (`17.49 MiB`), `MaterialCraft` (`24.76 MiB`), `StencilCraft` (`32.48 MiB`) ✅ Live QEMU |
-| **Grand Total Paket Buitenzorg OS** *(Fase 1–3 · Wave 0–15)* | **147** | **147** | **0** | **100%** | 🏆 **147 Paket Lulus Live QEMU** *(157 paket Pasar · 148 produk Storefront 3D)* |
+| **Wave 16 — Agen AI, Web & Kanvas (3 Port Blood ELF + 2 Port .NET)** *(Fcb, Ocb, Napkin Canvas, DotCode, Marbots)* | 5 | 5 | 0 | **100%** | ✅ **Selesai Penuh (5/5)!** `Fcb` (`21.14 MiB`), `Ocb` (`24.12 MiB`), `Napkin Canvas` (`36.44 MiB`), `DotCode` (`2.86 MiB`), `Marbots` (`46.99 MiB`) ✅ Live QEMU |
+| **Grand Total Paket Buitenzorg OS** *(Fase 1–3 · Wave 0–16)* | **152** | **152** | **0** | **100%** | 🏆 **152 Paket Lulus Live QEMU** *(162 paket Pasar · 153 produk Storefront 3D)* |
 | **Supporting Tools & Web Storefront** | **2** | **2** | **0** | **100%** | ✅ `tools/app-browser` + GitHub Pages 3D Storefront Live |
 
 ### Progres Berdasarkan Pilar Ekosistem
@@ -44,6 +45,7 @@
 | **Pilar F — Aplikasi AI & Internet (`Local LLM + OS Vault/Cloud`)** | 14 | 6 | 20 | ✅ **20/20 paket teruji QEMU** (14 penuh + 6 parsial · Wave 9 & Wave 10 selesai!) |
 | **Pilar G — Aksesibilitas & Dukungan Disabilitas (`src/Accessibility/...`)** | 6 | 0 | 6 | ✅ **100% Selesai Penuh (6/6 Live QEMU!)** — Wave 11 Grand Finale |
 | **Pilar H — Storytold ArtCraft Suite (`Wave 14–15` · Pure-Rust Native ELF)** | 17 | 0 | 17 | ✅ **Wave 14 (10/10) & Wave 15 (7/7) selesai penuh** ✅ Live QEMU + `craft-bz-ui` Ribbon Multi-Tab & Responsif |
+| **Pilar I — Agen AI, Web & Kanvas (`Wave 16` · Blood ELF & .NET)** | 5 | 0 | 5 | ✅ **5/5 selesai penuh** ✅ Live QEMU; agennya membuat program di perangkat sendiri |
 | **Supporting Tools & Publikasi** | 2 *(App Browser + GitHub Pages 3D)* | 0 | 2 | Live di `https://dotnetvibecoderz.github.io/Vibe_OS/` + upgrade scanner 3-level di Wave 5 |
 
 ---
@@ -334,9 +336,32 @@
 | `CR-16` | Graphics | **MaterialCraft** | [`Graphics/MaterialCraft`](src/Graphics/MaterialCraft/README.md) | [`storytold/materialcraft`](https://github.com/storytold/materialcraft) · Pure Rust ELF (`materialcraft-nodes/eval/render/engine` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 17/17 QEMU (`24.76 MiB`) |
 | `CR-17` | Graphics | **StencilCraft** | [`Graphics/StencilCraft`](src/Graphics/StencilCraft/README.md) | [`storytold/stencilcraft`](https://github.com/storytold/stencilcraft) · Pure Rust ELF (`stencilcraft-engine/kerf/tiling/gcode` + `craft-bz-app` · `ID/EN`) | [x] | [x] | [x] | [x] | [x] | ✅ 24/24 QEMU (`32.48 MiB`) |
 
+### Wave 16 — Agen AI, Web & Kanvas
+
+| ID | Kategori | Aplikasi | Path (`src/...`) | Upstream & Stack Target | Code | SelfTest & QEMU | `.bzpkg` | Docs & SS | Marketing | Status |
+|---|---|---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `AG-01` | Internet | **Fcb** | [`Internet/Fcb`](src/Internet/Fcb/README.md) | [`firecrawl/firecrawl-blood`](https://github.com/firecrawl/firecrawl-blood) · Blood 0.0.26 Static ELF (musl + `libbz.a`) | [x] | [x] | [x] | [x] | [x] | ✅ 13/13 QEMU (`21.14 MiB`) |
+| `AG-02` | Developer | **Ocb** | [`Developer/Ocb`](src/Developer/Ocb/README.md) | [`DanielOu1208/ocb`](https://github.com/DanielOu1208/ocb) · Blood 0.0.25 Static ELF (musl + `libbz.a`) | [x] | [x] | [x] | [x] | [x] | ✅ 15/15 QEMU (`24.12 MiB`) |
+| `AG-03` | Graphics | **Napkin Canvas** | [`Graphics/NapkinCanvas`](src/Graphics/NapkinCanvas/README.md) | [`rassul-red/napkin-canvas`](https://github.com/rassul-red/napkin-canvas) · Blood 0.0.23 Static ELF (musl + `libbz.a`) | [x] | [x] | [x] | [x] | [x] | ✅ 7/7 QEMU (`36.44 MiB`) |
+| `AG-04` | Developer | **DotCode** | [`Developer/DotCode`](src/Developer/DotCode/README.md) | [`DotNetVibeCoderz/Vibe_Dev`](https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/DotCode) · C# .NET 10 Managed JIT (`RustCLR`) | [x] | [x] | [x] | [x] | [x] | ✅ 13/13 QEMU (`2.86 MiB`) |
+| `AG-05` | Productivity | **Marbots** | [`Productivity/Marbots`](src/Productivity/Marbots/README.md) | [`DotNetVibeCoderz/Vibe_Dev`](https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/Marbots) · C# .NET 10 Managed JIT (`RustCLR`) + Blazor Server | [x] | [x] | [x] | [x] | [x] | ✅ 22/22 QEMU (`46.99 MiB`) |
+
 ---
 
 ## Log Pengembangan (Changelog Tracker)
+
+- **2027-01-02 (Siklus 55 · WAVE 16 — Agen AI, Web & Kanvas: Fcb, Ocb, Napkin Canvas, DotCode, Marbots · 152 Aplikasi Live QEMU · 162 Paket Pasar!)**:
+  - DoD lengkap untuk kelimanya: kode, ikon, uji mandiri live QEMU (**70/70 checks lulus**; DotCode dan Marbots juga di PC, program Blood hanya bisa berjalan di Buitenzorg OS), 25 tangkapan layar live QEMU, `.bzpkg` + `.sha256`, docs, 30 visual & copy marketing dwibahasa, indeks Pasar **162 paket**, & Storefront **153 produk** dengan bagian baru "Agen & Kanvas":
+    1. **`AG-01` `Internet/Fcb` v0.6.0** ([`firecrawl/firecrawl-blood`](https://github.com/firecrawl/firecrawl-blood), `AGPL-3.0`) — **Web dan Dokumen menjadi Markdown**: satu halaman, seluruh situs yang bisa dilanjutkan, PDF/DOCX/PPTX/XLSX/EPUB, API Firecrawl v2, dan server MCP. `fcb.bzpkg` **`21.14 MiB`**; **13/13 live QEMU** (`MILESTONE: FCB OK`).
+    2. **`AG-02` `Developer/Ocb` v0.1.0** ([`DanielOu1208/ocb`](https://github.com/DanielOu1208/ocb), `MIT`) — **Agen Koding untuk Konsol**: aplikasi terminal OpenCode dalam bahasa Blood; model bebas, sesi bertab, subagen, MCP, dan membangun program dengan `csc`. `ocb.bzpkg` **`24.12 MiB`**; **15/15 live QEMU** (`MILESTONE: OCB OK`).
+    3. **`AG-03` `Graphics/NapkinCanvas` v0.6.1** ([`rassul-red/napkin-canvas`](https://github.com/rassul-red/napkin-canvas), `MIT`) — **Papan Desain HTML**: semua desain satu folder di satu papan, catatan dan coretan, ubah langsung di kartu, ekspor PNG/PDF, dan agen koding lewat MCP. `napkin.bzpkg` **`36.44 MiB`**; **7/7 live QEMU** (`MILESTONE: NAPKIN OK`).
+    4. **`AG-04` `Developer/DotCode` v0.9.1** ([`DotNetVibeCoderz/Vibe_Dev`](https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/DotCode), `MIT`) — **Agen Koding .NET Buatan Indonesia**: menulis, membangun, dan menguji program konsol, desktop, dan Blazor di perangkat ini; bertanya dulu sebelum tindakan berisiko. `dotcode.bzpkg` **`2.86 MiB`**; **13/13 live QEMU** (`MILESTONE: DOTCODE OK`).
+    5. **`AG-05` `Productivity/Marbots` v0.3.1** ([`DotNetVibeCoderz/Vibe_Dev`](https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/Marbots), `MIT`) — **Tim Bot AI di Peramban**: Boss Man menyusun rencana, membagi tugas, meninjau, dan melapor; 58 templat peran, persetujuan, memori, server MCP bawaan, dan jadwal. `marbots.bzpkg` **`46.99 MiB`**; **22/22 live QEMU** (`MILESTONE: MARBOTS OK`).
+  - **Dipakai sungguhan**: DotCode membuat [KEBUN (TUI), TABUNG (Buitenzorg.UI), JAM (System.Drawing), dan RESEP (Blazor)](src/Developer/DotCode/docs/made), Ocb membuat [CUACA (SkiaSharp) dan PAPAN (Avalonia)](src/Developer/Ocb/docs/made). Semuanya ditulis, dibangun dengan `csc`, dan dijalankan di dalam Buitenzorg OS.
+  - **Kerangka bersama**: `src/Common/blood-port` dan `src/Common/dotnet-port` mengambil upstream pada commit tertentu, memasang patch dan tambahan dari folder `port/`, lalu membuat paketnya. `src/Common/agent-guide` adalah panduan Buitenzorg OS yang dibawa ketiga agen.
+  - **Marbots membawa server MCP sendiri** (berkas, memori, berpikir bertahap, web ke Markdown, waktu, everything), karena `npx` dan `uvx` tidak ada di Buitenzorg OS. Server MCP lewat HTTP tetap bisa dipakai.
+  - **Perlu OS dari 2027-01-02 ke atas**: program yang menjalankan program lain, sinyal, `curl`, shell yang mengikuti `bash`, dan Peramban untuk halaman Blazor (rinciannya di `../Buitenzorg/CHANGELOG.md`).
+  - **App Browser**: bahasa program native dikenali (Rust atau Blood), 24 port, uji mandiri **17/17**.
 
 - **2026-12-31 (Siklus 54 · WAVE 15 — 7 Port Storytold Lanjutan: LightCraft, EffectCraft, AniCraft, CadCraft, TextureCraft, MaterialCraft, StencilCraft · 147 Aplikasi Live QEMU · 157 Paket Pasar!)**:
   - DoD lengkap untuk ketujuhnya: kode, ikon, uji Host PC & live QEMU (**140/140 checks lulus**), uji mouse sungguhan di QEMU, 35 tangkapan layar live QEMU, `.bzpkg` + `.sha256`, docs, 42 visual & copy marketing dwibahasa, indeks Pasar **157 paket**, & Storefront **148 produk**:

@@ -116,6 +116,8 @@ internal static class Program
         Check(bare.Count == 0, $"Valid package for every app (without: {string.Join(", ", bare)})");
         var crafts = vm.FilteredApps.Where(a => a.Author.StartsWith("storytold", StringComparison.OrdinalIgnoreCase)).ToList();
         Check(crafts.Count >= 1 && crafts.All(a => a.IsPorted), $"Ports of storytold apps: {crafts.Count}");
+        var bloods = vm.FilteredApps.Where(a => a.Language == "Blood").ToList();
+        Check(bloods.Count >= 1 && bloods.All(a => a.IsPorted) && crafts.All(a => a.Language == "Rust"), $"Native apps by language: {crafts.Count} Rust of storytold, {bloods.Count} Blood");
 
         // Search & Filter tests
         vm.SearchQuery = "Hisnul Muslim";

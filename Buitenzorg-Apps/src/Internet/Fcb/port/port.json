@@ -1,0 +1,15 @@
+{
+  "repo": "https://github.com/firecrawl/firecrawl-blood",
+  "commit": "ef95ed56ad4974ffe068f5117b1899ce08607dd5",
+  "blood": "0.0.26",
+  "entry": "fcb.main",
+  "elf": "FCB.ELF",
+  "c_sources": [
+    "common:lang.c",
+    "port/glibc_only.c"
+  ],
+  "licenses": [
+    "LICENSE",
+    "licenses/*"
+  ]
+}

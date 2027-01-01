@@ -1,0 +1,13 @@
+--- a/main.blood
++++ b/main.blood
+@@ -325,7 +325,9 @@
+ pub fn main() -> u8 {
+     provide { std.sys.Host } {
+         let argv = std.os.args()
+-        if argv.len() > 0 && argv[0] == "init" { return cmd_init(argv) }
++        if argv.len() == 0 { return welcome() }
++        if argv[0] == "--selftest" { return selftest() }
++        if argv[0] == "init" { return cmd_init(argv) }
+         let a = parse_args(argv)
+         with_environment(mut a)
+         if early_exit(a) is .Some(code) { return code }

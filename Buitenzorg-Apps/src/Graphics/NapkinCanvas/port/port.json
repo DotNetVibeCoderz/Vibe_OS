@@ -1,0 +1,20 @@
+{
+  "repo": "https://github.com/rassul-red/napkin-canvas",
+  "commit": "d76f30e3ffca480ec4b40a105acd86fb4701a989",
+  "blood": "0.0.23",
+  "entry": "napkin.main",
+  "elf": "NAPKIN.ELF",
+  "c_sources": [
+    "common:lang.c",
+    "port/buitenzorg.c",
+    "upstream:pkg/sk/native/shared.c"
+  ],
+  "include": [
+    "pkg/mac/native"
+  ],
+  "licenses": [
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "pkg/*/LICENSE-THIRD-PARTY"
+  ]
+}

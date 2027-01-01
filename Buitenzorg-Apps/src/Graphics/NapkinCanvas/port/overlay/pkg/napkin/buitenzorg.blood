@@ -1,0 +1,49 @@
+/// `napkin --selftest`: what works on Buitenzorg OS without a window and without a network.
+namespace napkin
+
+const PAGE: str = "<!doctype html><html><head><style>body{margin:0;width:320px;height:200px;background:#0b1220;color:#fff;font:600 28px sans-serif}main{display:flex;gap:12px;padding:24px}i{width:48px;height:48px;border-radius:12px;background:linear-gradient(#22d3ee,#6366f1)}</style></head><body><main><i></i><b>WORDS</b></main></body></html>"
+
+struct Tally {
+    done: u64 = 0
+    failed: u64 = 0
+}
+
+fn Tally.check(mut t: Tally, what: str, ok: bool) needs { std.sys.Stdio } {
+    t.done += 1
+    if !ok { t.failed += 1 }
+    println("${if ok { "ok  " } else { "FAIL" }} $what")
+}
+
+/// Runs a command as if it had been typed.
+fn go(args: Vec<str>) -> bool needs { app.AppHost, std.sys.Dns, std.sys.FsSys, std.sys.Signals, Sys } {
+    let wanted = try { parse_args(args, [])? } catch { _ => return false }
+    succeeds(wanted)
+}
+
+fn first_bytes(path: str, want: str) -> u64 needs { std.sys.Fs } {
+    let all = std.sys.Fs.read(path) catch { _ => return 0 }
+    if all.len() < want.len() || std.text.from_utf8_lossy(all[..want.len()]) != want { return 0 }
+    all.len()
+}
+
+fn selftest() -> u8 needs { app.AppHost, std.sys.Dns, std.sys.FsSys, std.sys.Signals, Sys } {
+    let t = Tally {}
+    let at = "${std.sys.Env.var("TMPDIR") ?? "/ram"}/napkin-selftest"
+    std.sys.Fs.make_dir_all(at) catch { _ => {} }
+    let made = true
+    std.sys.Fs.write_atomic("$at/kata.html", std.bytes.of_str(PAGE)) catch { _ => made = false }
+    std.sys.Fs.write_atomic("$at/kosong.html", std.bytes.of_str(PAGE.replace("WORDS", ""))) catch { _ => made = false }
+    t.check("a page is written", made)
+    t.check("a page is drawn", go(["shot", "$at/kata.html", "--out", "$at/kata.png"]))
+    let _ = go(["shot", "$at/kosong.html", "--out", "$at/kosong.png"])
+    let (words, none) = (std.sys.Fs.read("$at/kata.png") ?? [], std.sys.Fs.read("$at/kosong.png") ?? [])
+    t.check("the picture is a PNG", words.len() > 500 && words[1] == 'P' && words[2] == 'N' && words[3] == 'G')
+    t.check("the fonts of the system are used", !none.is_empty() && words.len() > none.len() + 200)
+    t.check("a page becomes a PDF", go(["pdf", "$at/kata.html", "--out", "$at/kata.pdf"]) && first_bytes("$at/kata.pdf", "%PDF-") > 500)
+    t.check("elements can be asked for", go(["inspect", "$at/kata.html", "--selector", "b"]))
+    t.check("a missing file is told", !go(["shot", "$at/tidak-ada.html"]))
+    std.sys.Fs.remove_tree(at) catch { _ => {} }
+    println("napkin: ${t.done - t.failed} of ${t.done} checks passed")
+    println("MILESTONE: NAPKIN ${if t.failed == 0 { "OK" } else { "FAIL" }}")
+    if t.failed == 0 { 0 } else { 1 }
+}

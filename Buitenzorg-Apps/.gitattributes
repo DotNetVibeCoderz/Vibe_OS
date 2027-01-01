@@ -1,0 +1,2 @@
+# Laid over an upstream commit byte for byte (src/Common/blood-port/build.py)
+src/*/*/port/** -text

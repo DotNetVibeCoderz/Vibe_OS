@@ -1,0 +1,24 @@
+{
+  "id": "org.buitenzorg.fcb",
+  "name": "Fcb",
+  "version": "0.6.0",
+  "summary": "Web pages, sites and documents as clean Markdown for people and AI agents: scrape, crawl, map, a Firecrawl v2 API and an MCP server",
+  "description": "Fcb mengubah halaman web, seluruh situs, serta berkas PDF, DOCX, dan XLSX menjadi Markdown bersih langsung di komputer ini, tanpa peramban dan tanpa akun. Perintah: scrape, crawl, map, serve (API Firecrawl v2 di port 3002 untuk SDK-nya), dan mcp (alat untuk agen AI). Dimulai dari Menu Mulai, Fcb terbuka di Konsol dengan contoh pemakaian. Pencarian web dan halaman yang tidak dapat diambil dari sini memakai cloud Firecrawl; FIRECRAWL_CLOUD=off mematikannya. Fcb turns web pages, whole sites and PDF, DOCX and XLSX files into clean Markdown on this computer, without a browser and without an account. Commands: scrape, crawl, map, serve (the Firecrawl v2 API on port 3002, for its SDKs) and mcp (tools for AI agents). From the Start menu it opens in the Terminal with examples. Web search and pages that cannot be fetched from here use Firecrawl's cloud; FIRECRAWL_CLOUD=off turns that off. Port of firecrawl/firecrawl-blood.",
+  "author": "firecrawl-blood contributors · Buitenzorg Apps Port",
+  "license": "AGPL-3.0",
+  "category": "INTERNET",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/firecrawl/firecrawl-blood",
+  "permissions": [
+    "network",
+    "filesystem.read",
+    "filesystem.write",
+    "system"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "FCB.ELF",
+  "kind": "console"
+}

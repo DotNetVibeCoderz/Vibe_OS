@@ -17,7 +17,7 @@ const I18N = {
     hero_t3: 'untuk Semua Layar.',
     hero_lead: 'Buitenzorg — nama historis kota Bogor ("tanpa cemas" / zonder zorg) — memadukan kernel Rust no_std di Ring 0 dengan dunia aplikasi terkelola C#/.NET 10, Blood v0.0.24, Rust, Zig, C, JS/TS & Python di Ring 3. Berjalan nyata di laptop Dell Latitude 7290, Raspberry Pi 4, ARM64 & RISC-V. Karya Gravicode Studios (Kang Fadhil), lisensi MIT.',
     hero_cta_docs: 'Baca Dokumentasi Lengkap',
-    hero_cta_apps: 'Jelajahi 147 Aplikasi OS',
+    hero_cta_apps: 'Jelajahi 152 Aplikasi OS',
     st_arch: 'x86·ARM64·RV64',
     st_lang: 'Poliglot Native',
     st_shell: 'Every Screen',
@@ -49,9 +49,9 @@ const I18N = {
     doccta_title: 'Jelajahi Seluruh Dokumentasi Teknis Buitenzorg OS.',
     doccta_sub: 'Baca langsung Tutorial, Getting Started, Syscall ABI v1, Blood v0.0.24, Roslyn csc, Containers, ISO Installer, Raspberry Pi 4 & Local LLM dengan pencarian instan dan dukungan ID/EN.',
     doccta_btn1: 'Buka Portal Dokumentasi OS',
-    doccta_btn2: 'Kembali ke Katalog 147 Apps',
+    doccta_btn2: 'Kembali ke Katalog 152 Apps',
     footer_note: 'Buitenzorg OS — sistem operasi hibrida AI-native (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl), dibuat oleh Gravicode Studios pimpinan Kang Fadhil (Lisensi MIT).',
-    ft_apps: 'Katalog 147 Apps',
+    ft_apps: 'Katalog 152 Apps',
     ft_os: 'Buitenzorg OS',
     ft_docs: 'Dokumentasi OS',
     copied: 'Tersalin ke clipboard!',
@@ -70,7 +70,7 @@ const I18N = {
     hero_t3: 'Built for Every Screen.',
     hero_lead: 'Codename Buitenzorg — the historic name for Bogor ("without worries" / zonder zorg) — pairs a from-scratch Rust no_std kernel in Ring 0 with a full C#/.NET 10, Blood v0.0.24, Rust, Zig, C, JS/TS & Python userland in Ring 3. Boots on physical Dell Latitude 7290 & Raspberry Pi 4. Crafted by Gravicode Studios (Kang Fadhil), MIT License.',
     hero_cta_docs: 'Read Full Documentation',
-    hero_cta_apps: 'Explore 147 OS Apps',
+    hero_cta_apps: 'Explore 152 OS Apps',
     st_arch: 'x86·ARM64·RV64',
     st_lang: 'Polyglot Native',
     st_shell: 'Every Screen',
@@ -102,9 +102,9 @@ const I18N = {
     doccta_title: 'Explore the Complete Buitenzorg OS Technical Docs.',
     doccta_sub: 'Read the Tutorial, Getting Started, Syscall ABI v1, Blood v0.0.24, Roslyn csc, Containers, Bootable Installer, Raspberry Pi 4 & Local LLM right inside GitHub Pages.',
     doccta_btn1: 'Open OS Documentation Portal',
-    doccta_btn2: 'Back to 147 Apps Catalog',
+    doccta_btn2: 'Back to 152 Apps Catalog',
     footer_note: 'Buitenzorg OS — hybrid AI-native operating system (Rust Kernel + Managed .NET 10 RustCLR + POSIX musl), created by Gravicode Studios led by Kang Fadhil (MIT License).',
-    ft_apps: '147 Apps Catalog',
+    ft_apps: '152 Apps Catalog',
     ft_os: 'Buitenzorg OS',
     ft_docs: 'OS Docs',
     copied: 'Copied to clipboard!',
@@ -115,10 +115,10 @@ const I18N = {
 const ARCH_LAYERS = [
   {
     idx: '10', ring: 'Ring 3', ringCls: 'ring3', doc: 'packages',
-    nameId: 'Aplikasi Pengguna & Ekosistem 147 Apps', nameEn: 'User Applications & 147 App Ecosystem',
-    descId: 'Suite aplikasi bawaan (Kalkulator Ilmiah, Catatan Markdown, Studio Gambar 16-Filter, Musik, Video VP9, Baca PDF/EPUB, Al-Qur\'an, Konsol NES) ditambah 147 aplikasi komunitas di Buitenzorg-Apps & Pasar.',
-    descEn: 'Built-in production suite (Scientific Calc, Markdown Notes, 16-Filter Image Studio, Music, VP9 Video, PDF/EPUB Reader, Al-Qur\'an, NES Console) plus 147 apps in Buitenzorg-Apps & Pasar.',
-    tags: ['147 Apps', 'Pasar (mpasar)', '.bzpkg Ed25519', 'Buitenzorg-Apps']
+    nameId: 'Aplikasi Pengguna & Ekosistem 152 Apps', nameEn: 'User Applications & 152 App Ecosystem',
+    descId: 'Suite aplikasi bawaan (Kalkulator Ilmiah, Catatan Markdown, Studio Gambar 16-Filter, Musik, Video VP9, Baca PDF/EPUB, Al-Qur\'an, Konsol NES) ditambah 152 aplikasi komunitas di Buitenzorg-Apps & Pasar.',
+    descEn: 'Built-in production suite (Scientific Calc, Markdown Notes, 16-Filter Image Studio, Music, VP9 Video, PDF/EPUB Reader, Al-Qur\'an, NES Console) plus 152 apps in Buitenzorg-Apps & Pasar.',
+    tags: ['152 Apps', 'Pasar (mpasar)', '.bzpkg Ed25519', 'Buitenzorg-Apps']
   },
   {
     idx: '09', ring: 'Ring 3', ringCls: 'ring3', doc: 'app-framework',
@@ -241,7 +241,7 @@ const MILESTONES = [
   { ver: 'v1.0 (2026-11)', code: 'Buitenzorg', id: 'Freeze ABI v1, hardening keamanan, GDB + profiler TSC, NVMe/AHCI/USB + e1000, boot fisik di Dell Latitude 7290 & Pi 4.', en: 'ABI freeze, security hardening, GDB + TSC profiler, native AHCI/NVMe/USB + e1000, real boots on Dell Latitude 7290 & Pi 4.' },
   { ver: 'v1.x (Des 2026)', code: 'Panen Raya', id: 'ARM64 + RISC-V, RustCLR JIT 22×, Roslyn `csc` + NuGet, Blood v0.0.24 & BloodHeroUI, kontainer `wadah`, ISO Installer & APFS/NTFS.', en: 'ARM64 + RISC-V, 22× RustCLR JIT, Roslyn `csc` + NuGet, Blood v0.0.24 & BloodHeroUI, `wadah` containers, Installer ISO & APFS/NTFS.' },
   { ver: 'v2.x (Aktif)', code: 'Sulur — Every Screen', id: '12 shell adaptif (Phone, Tablet, TV, Watch, Kiosk), multi-touch, keyboard layar, fokus XY & profil MCU Cortex-M Mikro.', en: '12 adaptive shells (Phone, Tablet, TV, Watch, Kiosk), multi-touch, on-screen keyboard, XY focus & Cortex-M Mikro profile.' },
-  { ver: 'Ekosistem', code: '147 Apps · 157 Pasar', id: '17 Studio ArtCraft & PerambanServo Rust, MlStudio v2 & RlStudio, 38 Profesi, 22 Widget, 20 AI Hibrida, 6 Aksesibilitas & 14 Game 2D/3D.', en: '17 ArtCraft Studios & Rust PerambanServo, MlStudio v2 & RlStudio, 38 Professions, 22 Widgets, 20 Hybrid AI, 6 Accessibility & 14 2D/3D Games.' }
+  { ver: 'Ekosistem', code: '152 Apps · 162 Pasar', id: '17 Studio ArtCraft & PerambanServo Rust, MlStudio v2 & RlStudio, 38 Profesi, 22 Widget, 20 AI Hibrida, 6 Aksesibilitas & 14 Game 2D/3D.', en: '17 ArtCraft Studios & Rust PerambanServo, MlStudio v2 & RlStudio, 38 Professions, 22 Widgets, 20 Hybrid AI, 6 Accessibility & 14 2D/3D Games.' }
 ];
 
 const STAGE_ITEMS = [

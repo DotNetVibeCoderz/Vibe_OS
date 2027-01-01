@@ -1,0 +1,21 @@
+{
+  "id": "org.buitenzorg.napkin",
+  "name": "Napkin Canvas",
+  "version": "0.6.1",
+  "summary": "One big board for the slides, pages and app screens that you or your coding agent write as HTML files",
+  "description": "Napkin Canvas menampilkan semua desain HTML dalam satu folder di sebuah papan besar dan menggambar ulang tiap berkas begitu disimpan. Beri catatan pada elemen, ubah teks dan ukuran langsung di berkasnya, gambar coretan, lalu ekspor PNG atau PDF. Agen koding dapat bekerja di papan yang sama lewat MCP. Mesin HTML dan CSS-nya ditulis sendiri; tidak ada peramban di dalamnya. Perintah: shot, pdf, inspect, patch, serve, dan mcp. Napkin Canvas shows all HTML designs of a folder on one large board and draws a file again each time it is saved. Pin notes to elements, change text and sizes right in the file, sketch, and export PNG or PDF. Coding agents can work on the same board over MCP. Its HTML and CSS engine is its own; there is no browser inside. Commands: shot, pdf, inspect, patch, serve and mcp. Port of rassul-red/napkin-canvas.",
+  "author": "napkin-canvas contributors · Buitenzorg Apps Port",
+  "license": "MIT",
+  "category": "GRAPHICS",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/rassul-red/napkin-canvas",
+  "permissions": [
+    "network",
+    "filesystem.read",
+    "filesystem.write",
+    "system"
+  ],
+  "languages": ["en"],
+  "entry": "NAPKIN.ELF",
+  "kind": "app"
+}

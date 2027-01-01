@@ -1,0 +1,21 @@
+{
+  "id": "org.buitenzorg.ocb",
+  "name": "Ocb",
+  "version": "0.1.0",
+  "summary": "A coding agent for the Terminal: OpenCode's terminal app rewritten in Blood, with your own model provider",
+  "description": "Ocb adalah agen koding untuk Konsol: aplikasi terminal OpenCode yang ditulis ulang dalam bahasa Blood. Ia membaca dan mengubah berkas, menjalankan perintah, memakai server MCP, dan bekerja dalam sesi bertab, dengan model dari penyedia pilihan Anda (Anthropic, OpenAI, Google, OpenRouter, DeepSeek, model lokal, dan lainnya). Ketik /connect untuk memasukkan kunci API. Perhatian: seperti OpenCode, ocb mengubah berkas dan menjalankan perintah tanpa bertanya dulu; lihat dokumentasi untuk membuatnya bertanya. Proyek ini tidak berafiliasi dengan OpenCode. Ocb is a coding agent for the Terminal: OpenCode's terminal app rewritten in Blood. It reads and changes files, runs commands, uses MCP servers and works in sessions with tabs, with a model of the provider you choose (Anthropic, OpenAI, Google, OpenRouter, DeepSeek, local models and more). Type /connect to enter an API key. Note: like OpenCode, ocb changes files and runs commands without asking first; the documentation says how to make it ask. Not affiliated with OpenCode. Port of DanielOu1208/ocb.",
+  "author": "ocb contributors · Buitenzorg Apps Port",
+  "license": "MIT",
+  "category": "DEVELOPER",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/DanielOu1208/ocb",
+  "permissions": [
+    "network",
+    "filesystem.read",
+    "filesystem.write",
+    "system"
+  ],
+  "languages": ["en"],
+  "entry": "OCB.ELF",
+  "kind": "console"
+}

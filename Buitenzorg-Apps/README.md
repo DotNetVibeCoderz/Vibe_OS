@@ -4,7 +4,7 @@ Kumpulan aplikasi resmi dan perangkat pendukung ekosistem **[Buitenzorg OS](http
 
 Seluruh aplikasi di repository ini dibangun menggunakan bahasa pemrograman resmi yang didukung Buitenzorg OS, dikemas menjadi paket installer universal **`.bzpkg`**, dan **diuji langsung di emulator Buitenzorg OS (QEMU)**.
 
-> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **147 aplikasi OS + App Browser (157 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Wave 14–15 Storytold ArtCraft Pure-Rust Suite (`WordCraft v0.22.2`, `GridCraft v0.20.2`, `DeckCraft v0.20.1`, `PdfCraft v0.24.1`, `DesignCraft v0.23.1`, `PhotoCraft v0.26.1`, `FigCraft v0.21.0`, `VectorCraft v0.25.3`, `FilmCraft v0.21.1`, `SoundCraft v0.21.0`, `LightCraft v0.24.0`, `EffectCraft v0.27.1`, `AniCraft v0.4.0`, `CadCraft v0.22.1`, `TextureCraft v0.7.4`, `MaterialCraft v0.5.1`, `StencilCraft v0.1.1` + `craft-bz-ui` Ribbon Multi-Tab & Responsif HP/PC/TV) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
+> **Katalog Web 3D & Unduhan Resmi (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** — jelajahi **152 aplikasi OS + App Browser (162 Paket Pasar!)** secara interaktif (pencarian instan, filter 20 kategori termasuk **Wave 16 Agen & Kanvas** (`Marbots v0.3.1`, `DotCode v0.9.1`, `Ocb v0.1.0`, `Napkin Canvas v0.6.1`, `Fcb v0.6.0`), **Wave 14–15 Storytold ArtCraft Pure-Rust Suite (`WordCraft v0.22.2`, `GridCraft v0.20.2`, `DeckCraft v0.20.1`, `PdfCraft v0.24.1`, `DesignCraft v0.23.1`, `PhotoCraft v0.26.1`, `FigCraft v0.21.0`, `VectorCraft v0.25.3`, `FilmCraft v0.21.1`, `SoundCraft v0.21.0`, `LightCraft v0.24.0`, `EffectCraft v0.27.1`, `AniCraft v0.4.0`, `CadCraft v0.22.1`, `TextureCraft v0.7.4`, `MaterialCraft v0.5.1`, `StencilCraft v0.1.1` + `craft-bz-ui` Ribbon Multi-Tab & Responsif HP/PC/TV) & `PerambanServo`**, **38 aplikasi Profesi Khusus** Wave 5–7 & Wave 12 Data Scientist `MlStudio v2` + `RlStudio`, **14 Game 2D/3D** Wave 13, **22 Widget Desktop** Wave 8, **20 Aplikasi AI Hibrida** Wave 9–10, dan **6 Aplikasi Aksesibilitas & Dukungan Disabilitas** Wave 11, pratinjau QEMU & Blender 3D, unduh langsung `.bzpkg`/`.sha256`, serta halaman **[Buitenzorg OS & Dokumentasi Resmi](https://dotnetvibecoderz.github.io/Vibe_OS/buitenzorg-os.html)**). Lihat galeri screenshot & kit marketing siap publikasi (ID/EN) di **[docs/README.md](docs/README.md)**.
 
 ![Adwam for Buitenzorg OS — Showcase Banner](src/Lifestyle/Adwam/docs/marketing/id/02-keynote-banner-landscape.png)
 
@@ -16,9 +16,9 @@ Repository ini mengikuti struktur standar 3 folder utama dengan organisasi 2 tin
 
 ```text
 Buitenzorg-Apps/
-├── README.md                              # Dokumentasi utama & katalog 147 aplikasi OS (berkas ini)
-├── PLAN.md                                # Roadmap 147 produk (Fase 1 Harian + Fase 2 Profesi/Widget/AI/Aksesibilitas + Fase 3 Wave 14–15 Storytold Craft Suite)
-├── Progress.md                            # Tracker pengembangan per gelombang & siklus (147 aplikasi terverifikasi live QEMU!)
+├── README.md                              # Dokumentasi utama & katalog 152 aplikasi OS (berkas ini)
+├── PLAN.md                                # Roadmap 152 produk (Fase 1 Harian + Fase 2 Profesi/Widget/AI/Aksesibilitas + Fase 3 Wave 14–15 Storytold Craft Suite + Wave 16 Agen & Kanvas)
+├── Progress.md                            # Tracker pengembangan per gelombang & siklus (152 aplikasi terverifikasi live QEMU!)
 ├── Instructions.txt                       # Pedoman standar pengembangan ekosistem (termasuk dwibahasa ID+EN)
 ├── docs/                                  # Galeri screenshot & kit konten marketing gambar ID/EN (GPT Image Flare)
 ├── site/                                  # GitHub Pages 3D Interactive Marketing & Download Storefront (ID/EN)
@@ -29,12 +29,17 @@ Buitenzorg-Apps/
 │   ├── Accessibility/SightGuide/          # Asisten Tuna Netra AI, Detektor Rupiah/USD & Pembesar OCR 8× (Original · ID/EN)
 │   ├── Accessibility/SignBridge/          # Penerjemah Bahasa Isyarat BISINDO/ASL & Live Caption Besar (Original · ID/EN)
 │   ├── Accessibility/VoiceBoardAAC/       # Papan Komunikasi AAC 3×3 Fitzgerald Key, Switch Scan & SQLite 3 (Original · ID/EN)
+│   ├── Common/agent-guide/               # Buitenzorg OS Notes for Coding Agents: Shell, csc, Buitenzorg.UI API (DotCode, Ocb & Marbots)
+│   ├── Common/blood-port/                # Build & Pack of the Blood Ports: Fcb, Ocb & Napkin Canvas
 │   ├── Common/craft-bz-app/               # Shared Pure-Rust Frame of the Wave 15 Craft Apps: Window, Panel, Files & Self-Test
 │   ├── Common/craft-bz-ui/                # Shared Pure-Rust MS-Office Multi-Tab Ribbon & Phone/Tablet/PC/TV Responsive Chrome
+│   ├── Common/dotnet-port/               # Build & Pack of the .NET Ports: DotCode & Marbots
 │   ├── Communication/Surat/               # Klien Email Eksekutif 3-Panel, .MBX & RFC 5322 .EML (Original · ID/EN)
 │   ├── Developer/ApiLab/                  # Klien REST API, Inspektor JSON Berwarna & cURL (Original · ID/EN)
 │   ├── Developer/DevKit/                  # 6-in-1 Base64, SHA-256/CRC32, JWT, Regex, UUID & Epoch (Original · ID/EN)
 │   ├── Developer/SqlPilot/                # Studio NL-to-SQLite 3 AI, Guard Read-Only & EXPLAIN Plan (Original · ID/EN)
+│   ├── Developer/DotCode/                # .NET Coding Agent: Writes, Builds & Tests C#, Desktop & Blazor on the Device · Gravicode DotCode v0.9 (Port · ID/EN)
+│   ├── Developer/Ocb/                    # Terminal Coding Agent: Any Model, Subagents, Skills & MCP · DanielOu1208/ocb v0.1 (Port · EN)
 │   ├── Education/AtlasDunia/              # Atlas Kartografi Skia, Busur Geodesik Haversine & Kuis (Original · ID/EN)
 │   ├── Education/GrafikaMath/             # Kalkulator Grafik 2D & Studio Kalkulus Skia (Original · ID/EN)
 │   ├── Education/IngatKartu/              # Studio Flashcard & Spaced Repetition SM-2 (Original · ID/EN)
@@ -71,8 +76,10 @@ Buitenzorg-Apps/
 │   ├── Graphics/TextureCraft/            # Flagship Pure-Rust 3D Texture Painting: PBR Layers, 93 Materials & Smart Masks · storytold/texturecraft v0.7 (Port · ID/EN)
 │   ├── Graphics/MaterialCraft/           # Flagship Pure-Rust Procedural PBR Materials: 500+ Nodes, 3D Preview & PNG Maps · storytold/materialcraft v0.5 (Port · ID/EN)
 │   ├── Graphics/StencilCraft/            # Flagship Pure-Rust Stencil & Cutting: Puzzles, Kerf, Sheets & Laser G-code · storytold/stencilcraft v0.1 (Port · ID/EN)
+│   ├── Graphics/NapkinCanvas/            # HTML Design Board for People & Agents: Notes, Live Edit, PNG/PDF & MCP · rassul-red/napkin-canvas v0.6 (Port · EN)
 │   ├── Home/ChefFridge/                   # Asisten Kulkas-ke-Resep AI, Filter Diet, Nutrisi & Menu 7 Hari (Original · ID/EN)
 │   ├── Home/HomeFixAI/                    # Diagnosis Perbaikan Rumah & Peralatan AI Berbasis Keselamatan (Original · ID/EN)
+│   ├── Internet/Fcb/                     # Web, Sites & Documents to Markdown: Scrape, Crawl, Firecrawl v2 API & MCP · firecrawl/firecrawl-blood v0.6 (Port · ID/EN)
 │   ├── Internet/KabarFeed/                # Pembaca Berita RSS 2.0/Atom 1.0 3-Panel & OPML (Original · ID/EN)
 │   ├── Internet/PerambanServo/            # Peramban Web Modern Native Rust: Servo Stylo + Vello CPU + Boa ES2025 (Port · ID/EN)
 │   ├── Lifestyle/Adwam/                   # Pendamping ibadah harian Muslim (Port · Android Adwam)
@@ -97,6 +104,7 @@ Buitenzorg-Apps/
 │   ├── Office/WordCraft/                  # Flagship Pure-Rust Word Processor: storytold/wordcraft v0.22.1 + Multi-Tab Ribbon + Vello CPU + Krilla PDF (Port · ID/EN)
 │   ├── Productivity/Kalender/             # Kalender Masehi/Hijriah, Libur Nasional & .ICS (Original · ID/EN)
 │   ├── Productivity/Kontak/               # Buku Alamat 3-Panel, Grup & Ekspor vCard 3.0 (Original · ID/EN)
+│   ├── Productivity/Marbots/             # Team of AI Bots Led by Boss Man: Tasks, Approvals, Memory, MCP & Schedules (Blazor) · Gravicode Marbots v0.3 (Port · ID/EN)
 │   ├── Productivity/SmartPlanner/         # Perencana Blok Waktu Harian AI, Guard Overload & Ekspor .ICS (Original · ID/EN)
 │   ├── Productivity/Tuntas/               # Papan Kanban 3 Kolom & Pomodoro Fokus Skia (Original · ID/EN)
 │   ├── Profession/Architect/BuitenzorgCAD/ # Studio CAD Arsitektur 2D/2.5D, Snap 0.25m, BOQ & AutoCAD .DXF/.SVG (Original · ID/EN)
@@ -151,6 +159,8 @@ Buitenzorg-Apps/
 │   ├── Developer/ApiLab/apilab.bzpkg
 │   ├── Developer/DevKit/devkit.bzpkg
 │   ├── Developer/SqlPilot/sqlpilot.bzpkg
+│   ├── Developer/DotCode/dotcode.bzpkg
+│   ├── Developer/Ocb/ocb.bzpkg
 │   ├── Education/AtlasDunia/atlasdunia.bzpkg
 │   ├── Education/GrafikaMath/grafikamath.bzpkg
 │   ├── Education/IngatKartu/ingatkartu.bzpkg
@@ -182,8 +192,10 @@ Buitenzorg-Apps/
 │   ├── Graphics/TextureCraft/texturecraft.bzpkg
 │   ├── Graphics/MaterialCraft/materialcraft.bzpkg
 │   ├── Graphics/StencilCraft/stencilcraft.bzpkg
+│   ├── Graphics/NapkinCanvas/napkin.bzpkg
 │   ├── Home/ChefFridge/cheffridge.bzpkg
 │   ├── Home/HomeFixAI/homefixai.bzpkg
+│   ├── Internet/Fcb/fcb.bzpkg
 │   ├── Internet/KabarFeed/kabarfeed.bzpkg
 │   ├── Internet/PerambanServo/perambanservo.bzpkg
 │   ├── Lifestyle/Adwam/adwam.bzpkg
@@ -206,6 +218,7 @@ Buitenzorg-Apps/
 │   ├── Office/GridCraft/gridcraft.bzpkg
 │   ├── Productivity/Kalender/kalender.bzpkg
 │   ├── Productivity/Kontak/kontak.bzpkg
+│   ├── Productivity/Marbots/marbots.bzpkg
 │   ├── Productivity/SmartPlanner/smartplanner.bzpkg
 │   ├── Productivity/Tuntas/tuntas.bzpkg
 │   ├── Profession/Architect/BuitenzorgCAD/buitenzorgcad.bzpkg
@@ -399,6 +412,11 @@ Buitenzorg-Apps/
 | 145 | **TextureCraft** *(Flagship Port · Wave 15)* | `Graphics` (`GRAPHICS`) | `0.7.4` | Pure Rust Static ELF (`storytold/texturecraft` + `craft-bz-ui`) | **Port** ([`storytold/texturecraft`](https://github.com/storytold/texturecraft), Apache-2.0/MIT) | `17.49 MiB` | ✅ **21/21 OK** (`MILESTONE: TEXTURECRAFT OK` di QEMU) | **Studio Lukis Tekstur 3D**: melukis warna, kekasaran, logam, dan relief langsung di model, 93 material, masker pintar dari ukuran model, tampilan UV; ekspor peta PNG dan GLB. | [Source & README](src/Graphics/TextureCraft/README.md) · [Paket](packages/Graphics/TextureCraft/README.md) · [Marketing ID](src/Graphics/TextureCraft/docs/marketing/id/marketing-copy.md) · [EN](src/Graphics/TextureCraft/docs/marketing/en/marketing-copy.md) |
 | 146 | **MaterialCraft** *(Flagship Port · Wave 15)* | `Graphics` (`GRAPHICS`) | `0.5.1` | Pure Rust Static ELF (`storytold/materialcraft` + `craft-bz-ui`) | **Port** ([`storytold/materialcraft`](https://github.com/storytold/materialcraft), Apache-2.0/MIT) | `24.76 MiB` | ✅ **17/17 OK** (`MILESTONE: MATERIALCRAFT OK` di QEMU) | **Perancang Material Prosedural**: graf dengan lebih dari 500 jenis simpul, 30 material siap pakai, pratinjau 3D langsung; ekspor peta PNG. | [Source & README](src/Graphics/MaterialCraft/README.md) · [Paket](packages/Graphics/MaterialCraft/README.md) · [Marketing ID](src/Graphics/MaterialCraft/docs/marketing/id/marketing-copy.md) · [EN](src/Graphics/MaterialCraft/docs/marketing/en/marketing-copy.md) |
 | 147 | **StencilCraft** *(Flagship Port · Wave 15)* | `Graphics` (`GRAPHICS`) | `0.1.1` | Pure Rust Static ELF (`storytold/stencilcraft` + `craft-bz-ui`) | **Port** ([`storytold/stencilcraft`](https://github.com/storytold/stencilcraft), Apache-2.0/MIT) | `32.48 MiB` | ✅ **24/24 OK** (`MILESTONE: STENCILCRAFT OK` di QEMU) | **Studio Stensil & Pola Potong**: papan berskala milimeter, sepuluh jenis proses, 24 pembangkit pola, koreksi lebar potong, pembagian lembar; ekspor SVG/DXF/PDF/PNG dan G-code laser. | [Source & README](src/Graphics/StencilCraft/README.md) · [Paket](packages/Graphics/StencilCraft/README.md) · [Marketing ID](src/Graphics/StencilCraft/docs/marketing/id/marketing-copy.md) · [EN](src/Graphics/StencilCraft/docs/marketing/en/marketing-copy.md) |
+| 148 | **Fcb** *(Port · Wave 16)* | `Internet` (`INTERNET`) | `0.6.0` | Blood 0.0.26 Static ELF (musl + `libbz.a`) | **Port** ([`firecrawl/firecrawl-blood`](https://github.com/firecrawl/firecrawl-blood), AGPL-3.0) | `21.14 MiB` | ✅ **13/13 OK** (`MILESTONE: FCB OK` di QEMU) | **Web dan Dokumen menjadi Markdown**: satu halaman, seluruh situs yang bisa dilanjutkan, PDF/DOCX/PPTX/XLSX/EPUB, API Firecrawl v2, dan server MCP. | [Source & README](src/Internet/Fcb/README.md) · [Paket](packages/Internet/Fcb/README.md) · [Marketing ID](src/Internet/Fcb/docs/marketing/id/marketing-copy.md) · [EN](src/Internet/Fcb/docs/marketing/en/marketing-copy.md) |
+| 149 | **Ocb** *(Port · Wave 16)* | `Developer` (`DEVELOPER`) | `0.1.0` | Blood 0.0.25 Static ELF (musl + `libbz.a`) | **Port** ([`DanielOu1208/ocb`](https://github.com/DanielOu1208/ocb), MIT) | `24.12 MiB` | ✅ **15/15 OK** (`MILESTONE: OCB OK` di QEMU) | **Agen Koding untuk Konsol**: aplikasi terminal OpenCode dalam bahasa Blood; model bebas, sesi bertab, subagen, MCP, dan membangun program dengan `csc`. | [Source & README](src/Developer/Ocb/README.md) · [Paket](packages/Developer/Ocb/README.md) · [Marketing ID](src/Developer/Ocb/docs/marketing/id/marketing-copy.md) · [EN](src/Developer/Ocb/docs/marketing/en/marketing-copy.md) |
+| 150 | **Napkin Canvas** *(Port · Wave 16)* | `Graphics` (`GRAPHICS`) | `0.6.1` | Blood 0.0.23 Static ELF (musl + `libbz.a`) | **Port** ([`rassul-red/napkin-canvas`](https://github.com/rassul-red/napkin-canvas), MIT) | `36.44 MiB` | ✅ **7/7 OK** (`MILESTONE: NAPKIN OK` di QEMU) | **Papan Desain HTML**: semua desain satu folder di satu papan, catatan dan coretan, ubah langsung di kartu, ekspor PNG/PDF, dan agen koding lewat MCP. | [Source & README](src/Graphics/NapkinCanvas/README.md) · [Paket](packages/Graphics/NapkinCanvas/README.md) · [Marketing ID](src/Graphics/NapkinCanvas/docs/marketing/id/marketing-copy.md) · [EN](src/Graphics/NapkinCanvas/docs/marketing/en/marketing-copy.md) |
+| 151 | **DotCode** *(Port · Wave 16)* | `Developer` (`DEVELOPER`) | `0.9.1` | C# .NET 10 Managed JIT (`RustCLR`) | **Port** ([`DotNetVibeCoderz/Vibe_Dev`](https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/DotCode), MIT) | `2.86 MiB` | ✅ **13/13 OK** (`MILESTONE: DOTCODE OK` di QEMU) | **Agen Koding .NET Buatan Indonesia**: menulis, membangun, dan menguji program konsol, desktop, dan Blazor di perangkat ini; bertanya dulu sebelum tindakan berisiko. | [Source & README](src/Developer/DotCode/README.md) · [Paket](packages/Developer/DotCode/README.md) · [Marketing ID](src/Developer/DotCode/docs/marketing/id/marketing-copy.md) · [EN](src/Developer/DotCode/docs/marketing/en/marketing-copy.md) |
+| 152 | **Marbots** *(Port · Wave 16)* | `Productivity` (`PRODUCTIVITY`) | `0.3.1` | C# .NET 10 Managed JIT (`RustCLR`) + Blazor Server | **Port** ([`DotNetVibeCoderz/Vibe_Dev`](https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/Marbots), MIT) | `46.99 MiB` | ✅ **22/22 OK** (`MILESTONE: MARBOTS OK` di QEMU) | **Tim Bot AI di Peramban**: Boss Man menyusun rencana, membagi tugas, meninjau, dan melapor; 58 templat peran, persetujuan, memori, server MCP bawaan, dan jadwal. | [Source & README](src/Productivity/Marbots/README.md) · [Paket](packages/Productivity/Marbots/README.md) · [Marketing ID](src/Productivity/Marbots/docs/marketing/id/marketing-copy.md) · [EN](src/Productivity/Marbots/docs/marketing/en/marketing-copy.md) |
 
 ---
 

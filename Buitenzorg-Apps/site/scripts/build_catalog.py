@@ -94,12 +94,14 @@ def save_webp(src_path: str, dst_path: str, max_w: int, quality: int = 86):
     im.save(dst_path, format="WEBP", quality=quality, method=4)
 
 
-def parse_bilingual_desc(desc: str, summary: str):
+def parse_bilingual_desc(desc: str, summary: str, name: str = ""):
     """Splits bilingual manifest description into clean ID and EN sentences."""
     if not desc:
         return summary, summary
     # Heuristic: most manifests put Indonesian sentence(s) first, then English starting with "<AppName> is "
     m = re.search(r"(?<=\.)\s+([A-Z][A-Za-z0-9\- ]+\s+is\s+.*)$", desc)
+    if not m and name:  # "<AppName> turns ..."
+        m = re.search(r"(?<=\.)\s+(" + re.escape(name) + r"\s+[a-z]+s\s.*)$", desc)
     if m:
         id_part = desc[: m.start()].strip()
         en_part = m.group(1).strip()
@@ -163,7 +165,7 @@ def build():
             version = man.get("version", "1.0.0")
             summary = man.get("summary", "")
             desc_raw = man.get("description", summary)
-            desc_id, desc_en = parse_bilingual_desc(desc_raw, summary)
+            desc_id, desc_en = parse_bilingual_desc(desc_raw, summary, name)
             author = man.get("author", "Buitenzorg Apps Team")
             license_name = man.get("license", "MIT")
             languages = man.get("languages", ["id", "en"])
@@ -173,14 +175,18 @@ def build():
             is_rust = entry.upper().endswith(".ELF") or os.path.exists(os.path.join(app_path, "Cargo.toml"))
             readme_path = os.path.join(app_path, "README.md")
             readme_txt = open(readme_path, "r", encoding="utf-8", errors="replace").read() if os.path.exists(readme_path) else ""
-            is_port = ("**Port**" in readme_txt) or ("Flagship Port" in readme_txt) or ("(Upstream " in author) or (slug in ("adwam", "perambanservo"))
+            is_port = ("**Port**" in readme_txt) or ("Flagship Port" in readme_txt) or ("(Upstream " in author) or ("Apps Port" in author) or (slug in ("adwam", "perambanservo"))
             uses_skia = False
             csproj = [f for f in os.listdir(app_path) if f.endswith(".csproj")]
             if csproj:
                 cs_txt = open(os.path.join(app_path, csproj[0]), "r", encoding="utf-8", errors="replace").read()
                 uses_skia = ("System.Drawing.Common" in cs_txt) or ("SkiaSharp" in cs_txt)
 
-            if is_rust:
+            if is_rust and os.path.isdir(os.path.join(app_path, "port")):  # src/Common/blood-port
+                runtime = "Blood Native ELF"
+                runtime_key = "blood"
+                arch = "x86_64"
+            elif is_rust:
                 runtime = "Rust Native ELF"
                 runtime_key = "rust"
                 arch = "x86_64 (+ CI aarch64)"

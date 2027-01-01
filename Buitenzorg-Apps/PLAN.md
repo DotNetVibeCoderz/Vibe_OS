@@ -4,7 +4,7 @@
 >
 > Pedoman standar repo: [Instructions.txt](Instructions.txt) · Tracking progres harian: [Progress.md](Progress.md) · Katalog terpasang: [README.md](README.md) · Katalog Web 3D: [dotnetvibecoderz.github.io/Vibe_OS](https://dotnetvibecoderz.github.io/Vibe_OS/)
 >
-> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet & Aksesibilitas Disabilitas):** 28 Desember 2026 · **Ekspansi Fase 3 (Wave 14 — Storytold Craft Suite · 10 Flagship Pure-Rust Ports):** 30 Desember 2026 · **Wave 15 (7 port Storytold lanjutan):** 31 Desember 2026
+> **Tanggal Analisa & Penyusunan:** 27 Desember 2026 · **Ekspansi Fase 2 (Profesi, Widget, AI/Internet & Aksesibilitas Disabilitas):** 28 Desember 2026 · **Ekspansi Fase 3 (Wave 14 — Storytold Craft Suite · 10 Flagship Pure-Rust Ports):** 30 Desember 2026 · **Wave 15 (7 port Storytold lanjutan):** 31 Desember 2026 · **Wave 16 (5 port agen AI, web & kanvas):** 2 Januari 2027
 
 ---
 
@@ -389,6 +389,20 @@ Ekspansi **Fase 3** menghadirkan seluruh keluarga proyek sumber terbuka **[story
 | `CR-15` | **Graphics** | **TextureCraft** (`Graphics/TextureCraft`) | [`storytold/texturecraft`](https://github.com/storytold/texturecraft) | Wave 15 | `P1` | **Studio Lukis Tekstur 3D**: melukis warna, kekasaran, logam, dan relief langsung di model, 93 material, masker pintar dari ukuran model, tampilan UV; ekspor peta PNG dan GLB. |
 | `CR-16` | **Graphics** | **MaterialCraft** (`Graphics/MaterialCraft`) | [`storytold/materialcraft`](https://github.com/storytold/materialcraft) | Wave 15 | `P1` | **Perancang Material Prosedural**: graf dengan lebih dari 500 jenis simpul, 30 material siap pakai, pratinjau 3D langsung; ekspor peta PNG. |
 | `CR-17` | **Graphics** | **StencilCraft** (`Graphics/StencilCraft`) | [`storytold/stencilcraft`](https://github.com/storytold/stencilcraft) | Wave 15 | `P1` | **Studio Stensil & Pola Potong**: papan berskala milimeter, sepuluh jenis proses, 24 pembangkit pola, koreksi lebar potong, pembagian lembar; ekspor SVG/DXF/PDF/PNG dan G-code laser. |
+
+---
+
+### Pilar I — Agen AI, Web & Kanvas (`Wave 16` · 5 Port: 3 Blood Native ELF + 2 .NET)
+
+Program yang membuat program. Tiga port memakai bahasa **Blood** (ELF statis dengan musl dan `libbz.a`, lewat `src/Common/blood-port`), dua lainnya **.NET 10** di atas RustCLR (lewat `src/Common/dotnet-port`). Ketiga agennya membawa panduan yang sama tentang Buitenzorg OS (`src/Common/agent-guide`), sehingga bisa membangun program konsol, desktop, dan Blazor di perangkat dengan `csc`.
+
+| ID | Kategori | Aplikasi | Upstream | Gelombang | Prioritas | Ringkasan |
+|---|---|---|---|---|:-:|---|
+| `AG-01` | **Internet** | **Fcb** (`Internet/Fcb`) | [`firecrawl/firecrawl-blood`](https://github.com/firecrawl/firecrawl-blood) | Wave 16 | `P1` | **Web dan Dokumen menjadi Markdown**: satu halaman, seluruh situs yang bisa dilanjutkan, PDF/DOCX/PPTX/XLSX/EPUB, API Firecrawl v2, dan server MCP. |
+| `AG-02` | **Developer** | **Ocb** (`Developer/Ocb`) | [`DanielOu1208/ocb`](https://github.com/DanielOu1208/ocb) | Wave 16 | `P1` | **Agen Koding untuk Konsol**: aplikasi terminal OpenCode dalam bahasa Blood; model bebas, sesi bertab, subagen, MCP, dan membangun program dengan `csc`. |
+| `AG-03` | **Graphics** | **Napkin Canvas** (`Graphics/NapkinCanvas`) | [`rassul-red/napkin-canvas`](https://github.com/rassul-red/napkin-canvas) | Wave 16 | `P1` | **Papan Desain HTML**: semua desain satu folder di satu papan, catatan dan coretan, ubah langsung di kartu, ekspor PNG/PDF, dan agen koding lewat MCP. |
+| `AG-04` | **Developer** | **DotCode** (`Developer/DotCode`) | [`DotNetVibeCoderz/Vibe_Dev`](https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/DotCode) | Wave 16 | `P1` | **Agen Koding .NET Buatan Indonesia**: menulis, membangun, dan menguji program konsol, desktop, dan Blazor di perangkat ini; bertanya dulu sebelum tindakan berisiko. |
+| `AG-05` | **Productivity** | **Marbots** (`Productivity/Marbots`) | [`DotNetVibeCoderz/Vibe_Dev`](https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/Marbots) | Wave 16 | `P1` | **Tim Bot AI di Peramban**: Boss Man menyusun rencana, membagi tugas, meninjau, dan melapor; 58 templat peran, persetujuan, memori, server MCP bawaan, dan jadwal. |
 
 ---
 

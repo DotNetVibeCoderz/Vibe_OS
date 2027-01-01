@@ -16,12 +16,12 @@ const I18N = {
     os_sub: 'Pelajari arsitektur 10 lapisan (Kernel Rust no_std Ring 0 + RustCLR/.NET 10 & Blood v0.0.24 Ring 3), 3 arsitektur prosesor (x86-64, ARM64/Pi 4, RISC-V), 12 shell Every Screen, galeri 32 screenshot & 30 poster marketing resmi, serta 54 panduan dokumentasi interaktif.',
     os_cta_page: 'Jelajahi Buitenzorg OS',
     os_cta_docs: 'Dokumentasi OS (54 Panduan)',
-    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 147 APLIKASI TERVERIFIKASI LIVE QEMU · 17 STUDIO ARTCRAFT',
+    hero_eyebrow: 'EKOSISTEM BUITENZORG OS · 152 APLIKASI TERVERIFIKASI LIVE QEMU · 17 STUDIO ARTCRAFT',
     hero_t1: 'Satu Ekosistem',
     hero_t2: 'Aplikasi Native',
     hero_t3: 'untuk Buitenzorg OS.',
-    hero_lead: 'Jelajahi seluruh 147 aplikasi resmi siap pakai: 17 studio ArtCraft Pure-Rust (WordCraft, LightCraft, TextureCraft, FilmCraft), PerambanServo, 38 profesi khusus (Data Scientist MlStudio v2 & RlStudio), 14 game 2D/3D, 22 widget, 20 AI hibrida & 6 aksesibilitas disabilitas. Dikemas sebagai paket universal .bzpkg.',
-    hero_cta_explore: 'Jelajahi 147 Aplikasi',
+    hero_lead: 'Jelajahi seluruh 152 aplikasi resmi siap pakai: 17 studio ArtCraft Pure-Rust (WordCraft, LightCraft, TextureCraft, FilmCraft), agen koding DotCode dan Ocb, tim bot Marbots, PerambanServo, 38 profesi khusus (Data Scientist MlStudio v2 & RlStudio), 14 game 2D/3D, 22 widget, 20 AI hibrida & 6 aksesibilitas disabilitas. Dikemas sebagai paket universal .bzpkg.',
+    hero_cta_explore: 'Jelajahi 152 Aplikasi',
     hero_cta_install: 'Cara Install di OS',
     stat_apps: 'Aplikasi OS',
     stat_cats: 'Kategori',
@@ -33,6 +33,9 @@ const I18N = {
     art_eyebrow: 'ARTCRAFT SUITE · 17 STUDIO · PURE RUST',
     art_title: 'Tulis, Gambar, Rancang, Rekam.',
     art_sub: 'Tujuh belas studio dari proyek sumber terbuka storytold, dipindahkan sebagai ELF Rust native dan diuji langsung di Buitenzorg OS.',
+    agt_eyebrow: 'AGEN & KANVAS · WAVE 16 · BLOOD + .NET',
+    agt_title: 'Minta, dan Programnya Jadi di Sini.',
+    agt_sub: 'Agen koding, tim bot AI, papan desain, dan pengubah web ke Markdown. Para agen menulis, membangun, dan menjalankan program di dalam Buitenzorg OS, dengan model pilihan Anda.',
     cat_eyebrow: 'KATALOG LENGKAP · UNDUH .BZPKG LANGSUNG',
     cat_title: 'Semua Aplikasi Buitenzorg OS',
     cat_sub: 'Cari aplikasi, saring berdasarkan kategori, pilar kebutuhan, atau runtime, lalu unduh paket installer .bzpkg terverifikasi SHA-256.',
@@ -68,7 +71,7 @@ const I18N = {
     inst_m3_d: 'Sajikan seluruh folder packages/ dari PC Anda menggunakan CLI bz, lalu pasang aplikasi langsung lewat jaringan di Buitenzorg OS.',
     ab_eyebrow: 'APLIKASI PENDAMPING DESKTOP · WINDOWS · MACOS · LINUX',
     ab_title: 'Buitenzorg App Browser',
-    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 147 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
+    ab_sub: 'Aplikasi desktop lintas platform (.NET 10 + Avalonia UI 11) untuk menelusuri seluruh 152 aplikasi secara luring, memverifikasi struktur biner BZPK v1 + SHA-256, melihat dokumentasi Markdown, dan meninjau kode sumber langsung dari PC Anda.',
     ab_cta: 'Lihat di GitHub',
     ab_preview: 'Pratinjau Galeri',
     footer_note: 'Bagian resmi dari ekosistem Buitenzorg OS (Kernel Rust + Managed .NET 10 RustCLR + POSIX musl) — oleh Gravicode Studios & DotNetVibeCoderz.',
@@ -120,12 +123,12 @@ const I18N = {
     os_sub: 'Explore the 10-layer architecture (Rust no_std Ring-0 Kernel + RustCLR/.NET 10 & Blood v0.0.24 Ring-3), 3 CPU architectures (x86-64, ARM64/Pi 4, RISC-V), 12 Every Screen shells, 32 real screenshots, 30 official marketing posters & 54 interactive docs.',
     os_cta_page: 'Explore Buitenzorg OS',
     os_cta_docs: 'OS Docs (54 Guides)',
-    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 147 APPS VERIFIED LIVE ON QEMU · 17 ARTCRAFT STUDIOS',
+    hero_eyebrow: 'BUITENZORG OS ECOSYSTEM · 152 APPS VERIFIED LIVE ON QEMU · 17 ARTCRAFT STUDIOS',
     hero_t1: 'One Native App',
     hero_t2: 'Ecosystem Built',
     hero_t3: 'for Buitenzorg OS.',
-    hero_lead: 'Explore all 147 ready-to-run apps: 17 Pure-Rust ArtCraft studios (WordCraft, LightCraft, TextureCraft, FilmCraft), PerambanServo, 38 specialized professions (Data Scientist MlStudio v2 & RlStudio), 14 2D/3D games, 22 widgets, 20 hybrid AI & 6 accessibility apps. Distributed as verified .bzpkg installers.',
-    hero_cta_explore: 'Explore 147 Apps',
+    hero_lead: 'Explore all 152 ready-to-run apps: 17 Pure-Rust ArtCraft studios (WordCraft, LightCraft, TextureCraft, FilmCraft), the coding agents DotCode and Ocb, the Marbots team of bots, PerambanServo, 38 specialized professions (Data Scientist MlStudio v2 & RlStudio), 14 2D/3D games, 22 widgets, 20 hybrid AI & 6 accessibility apps. Distributed as verified .bzpkg installers.',
+    hero_cta_explore: 'Explore 152 Apps',
     hero_cta_install: 'Install on OS',
     stat_apps: 'OS Apps',
     stat_cats: 'Categories',
@@ -137,6 +140,9 @@ const I18N = {
     art_eyebrow: 'ARTCRAFT SUITE · 17 STUDIOS · PURE RUST',
     art_title: 'Write, Draw, Design, Record.',
     art_sub: 'Seventeen studios from the open-source storytold projects, ported as native Rust ELFs and tested live in Buitenzorg OS.',
+    agt_eyebrow: 'AGENTS & CANVAS · WAVE 16 · BLOOD + .NET',
+    agt_title: 'Ask, and the Program Is Made Right Here.',
+    agt_sub: 'Coding agents, a team of AI bots, a design board and a web-to-Markdown tool. The agents write, build and run programs inside Buitenzorg OS, with the model you choose.',
     cat_eyebrow: 'COMPLETE CATALOG · DIRECT .BZPKG DOWNLOADS',
     cat_title: 'All Buitenzorg OS Applications',
     cat_sub: 'Search instantly, filter by category, life pillar, or runtime, and download SHA-256 verified .bzpkg packages directly.',
@@ -172,7 +178,7 @@ const I18N = {
     inst_m3_d: 'Serve the entire packages/ directory from your PC via the bz CLI and install over the network straight inside Buitenzorg OS.',
     ab_eyebrow: 'DESKTOP COMPANION · WINDOWS · MACOS · LINUX',
     ab_title: 'Buitenzorg App Browser',
-    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 147 apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
+    ab_sub: 'Cross-platform desktop companion (.NET 10 + Avalonia UI 11) to browse all 152 apps offline, verify BZPK v1 + SHA-256 checksums, inspect Markdown documentation, and explore source code right on your PC.',
     ab_cta: 'View on GitHub',
     ab_preview: 'Preview Gallery',
     footer_note: 'Official app ecosystem of Buitenzorg OS (Rust Kernel + Managed .NET 10 RustCLR + POSIX musl) — by Gravicode Studios & DotNetVibeCoderz.',
@@ -238,6 +244,8 @@ const STAGE_ITEMS = [
   { slug: 'wordcraft', shot: 'assets/shots/wordcraft/01-report-dark-id.webp', tag: 'ARTCRAFT · DOCX', label: 'WordCraft' },
   { slug: 'lightcraft', shot: 'assets/shots/lightcraft/01-develop-dark-id.webp', tag: 'ARTCRAFT · RAW', label: 'LightCraft' },
   { slug: 'texturecraft', shot: 'assets/shots/texturecraft/01-kendi-dark-id.webp', tag: 'ARTCRAFT · 3D PBR', label: 'TextureCraft' },
+  { slug: 'marbots', shot: 'assets/shots/marbots/01-chat-dark-id.webp', tag: 'AI TEAM · BLAZOR', label: 'Marbots' },
+  { slug: 'napkin', shot: 'assets/shots/napkin/01-board-dark.webp', tag: 'HTML BOARD · BLOOD', label: 'Napkin Canvas' },
   { slug: 'filmcraft', shot: 'assets/shots/filmcraft/01-edit-dark-id.webp', tag: 'ARTCRAFT · VIDEO', label: 'FilmCraft' },
   { slug: 'balapnusantara', shot: 'assets/shots/balapnusantara/blender-3d-showcase.webp', tag: 'BLENDER 3D · SKIA', label: 'BalapNusantara 3D' },
   { slug: 'mlstudio', shot: 'assets/shots/mlstudio/01-main-dark-id.webp', tag: 'DATA SCIENTIST · 12 ML', label: 'MlStudio v2' },
@@ -276,7 +284,16 @@ const ARTCRAFT_SLUGS = [
   { slug: 'soundcraft', cls: 'bento-third', extraBadge: 'MIDI', id: 'Musik multitrek dengan mixer, piano roll, serta ekspor WAV dan MIDI.', en: 'Multitrack music with a mixer, a piano roll, and WAV and MIDI export.' }
 ];
 
-const TERM_SLUGS = ['perambanservo', 'wordcraft', 'lightcraft', 'texturecraft', 'mlstudio', 'rlstudio', 'cybermaze3d', 'balapnusantara', 'voiceboardaac'];
+// Wave 16: agents that work in the system, and the tools they use.
+const AGENT_SLUGS = [
+  { slug: 'marbots', cls: 'bento-wide', extraBadge: 'AI TEAM', id: 'Beri satu tujuan. Boss Man membagi tugas ke tim bot, meninjau hasilnya, lalu melapor; semuanya tampil di Peramban.', en: 'Set one goal. Boss Man shares the work out to a team of bots, reviews it and reports, all in the browser.' },
+  { slug: 'dotcode', cls: 'bento-wide', extraBadge: 'CODING AGENT', id: 'Agen koding buatan Indonesia yang menulis, membangun, dan menguji program C# di perangkat ini.', en: 'A coding agent made in Indonesia that writes, builds and tests C# programs on this device.' },
+  { slug: 'ocb', cls: 'bento-third', extraBadge: 'BLOOD', id: 'Agen koding untuk Konsol dengan model pilihan Anda, subagen, dan MCP.', en: 'A terminal coding agent with the model you choose, subagents and MCP.' },
+  { slug: 'napkin', cls: 'bento-third', extraBadge: 'HTML', id: 'Semua desain HTML Anda di satu papan, untuk Anda dan agen koding.', en: 'All your HTML designs on one board, for you and for coding agents.' },
+  { slug: 'fcb', cls: 'bento-third', extraBadge: 'MARKDOWN', id: 'Halaman web, seluruh situs, dan dokumen menjadi Markdown bersih.', en: 'Web pages, whole sites and documents become clean Markdown.' }
+];
+
+const TERM_SLUGS = ['perambanservo', 'wordcraft', 'lightcraft', 'texturecraft', 'dotcode', 'fcb', 'mlstudio', 'rlstudio', 'cybermaze3d', 'balapnusantara', 'voiceboardaac'];
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -507,6 +524,8 @@ function renderFlagshipBento() {
   const artcraft = $('#artcraftBento');
   if (flagship) flagship.innerHTML = bentoCards(BENTO_SLUGS);
   if (artcraft) artcraft.innerHTML = bentoCards(ARTCRAFT_SLUGS);
+  const agents = $('#agentsBento');
+  if (agents) agents.innerHTML = bentoCards(AGENT_SLUGS);
 }
 
 function bentoCards(items) {
@@ -639,6 +658,7 @@ function renderCatalog() {
     const isDesktop = !app.pkgFile;
     const rtBadge = app.runtimeKey === 'rust'
       ? 'RUST ELF'
+      : app.runtimeKey === 'blood' ? 'BLOOD ELF'
       : (app.model3d ? '3D BLENDER' : (isDesktop ? 'DESKTOP PC' : app.selftest || 'QEMU OK'));
     const pillarLabel = dict[`pillar_${app.pillar}`] || app.pillar;
     const dlBtn = isDesktop
@@ -674,7 +694,7 @@ function renderCatalog() {
             <div class="card-tags">
               <span class="micro-tag">${esc(pillarLabel)}</span>
               <span class="micro-tag">${esc(app.origin === 'port' ? dict.origin_port : dict.origin_original)}</span>
-              <span class="micro-tag mono">ID·EN</span>
+              <span class="micro-tag mono">${esc((app.languages || ['id', 'en']).join('·').toUpperCase())}</span>
             </div>
 
             <div class="card-cmd mono">
@@ -857,6 +877,7 @@ dotnet run --project tools/app-browser/BuitenzorgAppBrowser.csproj</pre>
             <span class="badge-pill">${esc(getCatLabel(app))}</span>
             ${app.model3d ? '<span class="badge-pill badge-gold">BLENDER 3D</span>' : ''}
             ${app.runtimeKey === 'rust' ? '<span class="badge-pill badge-cyan">RUST ELF</span>' : ''}
+            ${app.runtimeKey === 'blood' ? '<span class="badge-pill badge-cyan">BLOOD ELF</span>' : ''}
           </div>
           <div class="app-meta mono" style="margin-top:4px">${esc(app.id)} · v${esc(app.version)} · ${esc(app.selftest)}</div>
         </div>

@@ -1,0 +1,56 @@
+/// What the engine checks about itself on Buitenzorg OS: files, patches, settings and commands, without a model.
+namespace engine
+
+/// What a model is told about where it works. The guide is packed beside the program.
+pub const BUITENZORG: str = "buitenzorg. Not Linux: the shell tool runs Buitenzorg's own shell. It has sh syntax (if, for, while, case, functions, pipes, here-documents) and ls, cat, cp, mv, rm, mkdir, find, grep, sed, cut, tr, sort, uniq, head, tail, wc, printf, xargs, tar, unzip, curl. There is no git, python, node or dotnet, and no job control; `help` lists the commands. Files are in /disk (short names may be shown in capitals; case does not matter), temporary ones in /ram. `csc` compiles C# (.NET 10 projects, NuGet packages, ASP.NET Core and Blazor), and the system has libraries for windows. Before you write or build a program, read /disk/APPS/OCB/BUITENZORG.MD"
+
+priv fn edited(before: str, old: str, new: str) -> str {
+    let p = ToolPath { asked: "f", real: "/f", shown: "f", inside: true }
+    let args = std.json.Value.parse("{\"oldString\":${ocb.quote(old)},\"newString\":${ocb.quote(new)}}") catch { std.json.Bad { .. } => std.json.Value.Null }
+    try {
+        let plan = plan_edit(p, Original { bytes: std.bytes.Bytes.from_vec(std.bytes.of_str(before)), mode: 0o644 }, args, true)?
+        std.text.from_utf8_lossy(plan.bytes.view_of())
+    } catch {
+        ToolFault { text, .. } => text,
+    }
+}
+
+priv fn with_patch(patch: str, before: str) -> str {
+    try {
+        let parts = read_patch(patch)?
+        let .Update { path, chunks, .. } = parts[0].clone() else { return "no update" }
+        patched(path, chunks, before)?
+    } catch {
+        BadPatch { text } => text,
+    }
+}
+
+/// What a command prints, run as the shell tool runs it.
+priv fn printed(command: str) -> str needs { std.sys.Process } {
+    let out = std.sys.Process.run(shell_command("bash", command, "")) catch { _ => return "it did not start" }
+    out.stdout.trim().clone()
+}
+
+pub fn checks() -> Vec<(str, bool)> needs { std.sys.Fs, std.sys.Process, std.sys.Env } {
+    let out: Vec<(str, bool)> = []
+    out.push(("edit a file's text", edited("satu dua tiga\n", "dua", "2") == "satu 2 tiga\n"))
+    out.push(("an edit that does not fit says why", edited("satu\n", "lima", "5") != "satu\n"))
+    out.push(("a patch changes a line", with_patch("*** Begin Patch\n*** Update File: f\n@@\n a\n-b\n+B\n c\n*** End Patch", "a\nb\nc\n") == "a\nB\nc\n"))
+    out.push(("a setting is added to opencode.json", with_setting("{\"a\": 1}", ["b"], std.json.Value.Bool(true)) == .Some("{\"a\": 1,\n  \"b\": true\n}")))
+    out.push(("a web page becomes Markdown", html_to_markdown("<h1>Halo</h1><p>Ini <strong>tebal</strong>.</p>").trim() == "# Halo\n\nIni **tebal**."))
+    let schemas = true
+    for t in tool_specs() { if (std.json.Value.parse(t.schema) catch { _ => std.json.Value.Null }).get_view("properties") is .None { schemas = false } }
+    out.push(("tools for a model", schemas && tool_specs().len() >= 7))
+    out.push(("a command runs", printed("echo halo") == "halo"))
+    out.push(("a pipe runs", printed("printf 'c\\na\\nb\\n' | sort | head -1") == "a"))
+    out.push(("grep and sed", printed("printf 'fn a()\\nlet b\\n' | grep -nE '^fn [a-z]+' | sed 's/fn/pub fn/'") == "1:pub fn a()"))
+    let at = "${std.sys.Env.var("TMPDIR") ?? "/ram"}/ocb-selftest"
+    let wrote = true
+    std.sys.Fs.make_dir_all("$at/dalam") catch { _ => wrote = false }
+    std.sys.Fs.write_atomic("$at/dalam/a.txt", std.bytes.of_str("isi\n")) catch { _ => wrote = false }
+    out.push(("a file is written and read", wrote && (std.sys.Fs.read_text("$at/dalam/a.txt") ?? "") == "isi\n"))
+    out.push(("a command sees the file", printed("cat $at/dalam/a.txt") == "isi"))
+    std.sys.Fs.remove_tree(at) ?? ()
+    out.push(("the folder is gone again", !(std.sys.Fs.exists(at) ?? true)))
+    out
+}

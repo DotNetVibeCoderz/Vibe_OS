@@ -1,0 +1,17 @@
+{
+  "repo": "https://github.com/DotNetVibeCoderz/Vibe_Dev",
+  "commit": "44e8fadf20e07f05b313203d3e71fa723925248e",
+  "folders": [
+    "Marbots"
+  ],
+  "project": "Marbots/src/Marbots.Server/Marbots.Server.csproj",
+  "package": "marbots",
+  "aspnet": "10.0.15",
+  "licenses": [
+    "Marbots/LICENSE"
+  ],
+  "assets": [
+    "src/Common/agent-guide/BUITENZORG.MD",
+    "src/Common/agent-guide/BZUI.MD"
+  ]
+}

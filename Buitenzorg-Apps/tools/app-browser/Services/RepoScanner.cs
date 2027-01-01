@@ -126,6 +126,8 @@ public static class RepoScanner
                 if (r.TryGetProperty("description", out v) && v.ValueKind == JsonValueKind.String) description = v.GetString() ?? description;
                 if (r.TryGetProperty("language", out v) && v.ValueKind == JsonValueKind.String)
                     lang = PrettyLang(v.GetString() ?? "csharp");
+                else if (r.TryGetProperty("entry", out v) && (v.GetString() ?? "").EndsWith(".ELF", StringComparison.OrdinalIgnoreCase))
+                    lang = Directory.Exists(Path.Combine(appDir, "port")) ? "Blood" : "Rust"; // src/Common/blood-port
                 if (r.TryGetProperty("permissions", out v) && v.ValueKind == JsonValueKind.Array)
                     foreach (var p in v.EnumerateArray()) if (p.GetString() is string ps) permissions.Add(ps);
                 if (r.TryGetProperty("formFactors", out v) && v.ValueKind == JsonValueKind.Array)
@@ -144,7 +146,7 @@ public static class RepoScanner
         string combined = (readmeContent + "\n" + author + "\n" + description).ToLowerInvariant();
         bool isPorted = combined.Contains("ported from") || combined.Contains("port dari") || combined.Contains("hasil clone")
                         || combined.Contains("port resmi") || combined.Contains(".apk")
-                        || combined.Contains("(upstream ") || combined.Contains("**port**") || combined.Contains("flagship port");
+                        || combined.Contains("(upstream ") || combined.Contains("apps port") || combined.Contains("**port**") || combined.Contains("flagship port");
         string origin = isPorted ? "Ported" : "Original";
         string originDetail = isPorted ? "Ported & re-engineered for Buitenzorg OS" : "Built from scratch for Buitenzorg OS";
 
@@ -337,6 +339,7 @@ public static class RepoScanner
     {
         "csharp" => "C# (.NET JIT)",
         "rust" => "Rust",
+        "blood" => "Blood",
         "js" or "javascript" => "JavaScript",
         "ts" or "typescript" => "TypeScript",
         "python" => "Python",

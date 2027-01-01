@@ -1,0 +1,26 @@
+{
+  "id": "org.buitenzorg.marbots",
+  "name": "Marbots",
+  "type": "console",
+  "language": "csharp",
+  "version": "0.3.1",
+  "summary": "A team of AI bots that plans, shares out and finishes your work, in the browser",
+  "description": "Marbots adalah tim bot AI. Beri Boss Man sebuah tujuan, dan ia menyusun rencana, membagi pekerjaan kepada bot lain, lalu melaporkan hasilnya. Tiap bot punya persona, memori, skill, dan alat sendiri: berkas, perintah, web, MCP, dan jadwal. Tindakan berisiko menunggu persetujuan Anda. Server berjalan di Konsol, dan halamannya terbuka di Peramban dalam bahasa Indonesia atau Inggris. Modelnya bebas: server mana pun yang memakai protokol OpenAI, juga Ollama. Marbots is a team of AI bots. Give Boss Man a goal, and it makes a plan, hands parts to the other bots and reports the results. Every bot has its own persona, memory, skills and tools: files, commands, the web, MCP and schedules. Risky actions wait for your approval. The server runs in the Terminal and its pages open in the browser, in Indonesian or English. Any model will do that speaks OpenAI's protocol, Ollama too.",
+  "author": "Gravicode Studios (Kang Fadhil) · Buitenzorg Apps Port",
+  "license": "MIT",
+  "category": "PRODUCTIVITY",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/Marbots",
+  "permissions": [
+    "network",
+    "filesystem.read",
+    "filesystem.write",
+    "system"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "Marbots.Server.dll",
+  "kind": "console"
+}

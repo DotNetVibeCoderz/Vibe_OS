@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-31",
+  "generatedAt": "2027-01-02",
   "repoUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS",
   "stats": {
-    "osApps": 147,
+    "osApps": 152,
     "desktopTools": 1,
-    "totalProducts": 148,
+    "totalProducts": 153,
     "categories": 20,
-    "screenshots": 612,
-    "totalPkgBytes": 340841438,
-    "totalPkgHuman": "325.05 MiB",
+    "screenshots": 637,
+    "totalPkgBytes": 478778317,
+    "totalPkgHuman": "456.60 MiB",
     "qemuPassRate": "100%"
   },
   "categories": [
@@ -34,7 +34,7 @@
         "id": "Pengembang",
         "en": "Developer"
       },
-      "count": 3
+      "count": 5
     },
     {
       "key": "Education",
@@ -74,7 +74,7 @@
         "id": "Grafis & Desain",
         "en": "Graphics"
       },
-      "count": 11
+      "count": 12
     },
     {
       "key": "Home",
@@ -90,7 +90,7 @@
         "id": "Internet & Web",
         "en": "Internet & Web"
       },
-      "count": 2
+      "count": 3
     },
     {
       "key": "Lifestyle",
@@ -122,7 +122,7 @@
         "id": "Produktivitas",
         "en": "Productivity"
       },
-      "count": 5
+      "count": 6
     },
     {
       "key": "Profession",
@@ -1848,6 +1848,56 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.dotcode",
+      "slug": "dotcode",
+      "name": "DotCode",
+      "version": "0.9.1",
+      "category": "Developer",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Pengembang",
+        "en": "Developer"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Gravicode Studios (Kang Fadhil) · Buitenzorg Apps Port",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "A coding agent for the Terminal that works with the model of your choice",
+      "descId": "DotCode adalah agen koding untuk Konsol. Ia membaca proyek Anda, menulis dan mengubah berkas, menjalankan perintah, lalu menjelaskan apa yang dilakukannya, dan meminta izin sebelum melakukan hal yang berisiko. Modelnya bebas: Anthropic, OpenAI, Azure, Gemini, DeepSeek, Ollama, dan server yang kompatibel dengan OpenAI. Ada mode rencana, sesi yang tersimpan, subagen, skill, hook, server MCP, tema, dan mode tanpa layar untuk skrip (dotcode -p). Antarmukanya mengikuti bahasa desktop.",
+      "descEn": "DotCode is a coding agent for the Terminal. It reads your project, writes and changes files, runs commands and explains what it does, and asks before it does something risky. Any model will do: Anthropic, OpenAI, Azure, Gemini, DeepSeek, Ollama and servers that speak OpenAI's protocol. Plan mode, saved sessions, subagents, skills, hooks, MCP servers, themes, and a mode without a screen for scripts (dotcode -p). Its interface follows the desktop's language.",
+      "selftest": "13/13 OK",
+      "pkgFile": "dotcode.bzpkg",
+      "pkgBytes": 3002555,
+      "pkgSize": "2.86 MiB",
+      "sha256": "3b01f6b07aa3e91cbbdceead4911653bfe59d5d41a2834dff56eacee35f6af31",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Developer/DotCode/dotcode.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Developer/DotCode/dotcode.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Developer/DotCode",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Developer/DotCode/docs",
+      "installCmd": "bz install dotcode",
+      "runCmd": "run dotcode",
+      "icon": "assets/icons/dotcode.webp",
+      "screenshots": [
+        "assets/shots/dotcode/01-home-dark-id.webp",
+        "assets/shots/dotcode/02-permission-dark-id.webp",
+        "assets/shots/dotcode/03-diff-dark-id.webp",
+        "assets/shots/dotcode/04-home-light-en.webp",
+        "assets/shots/dotcode/05-permission-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/dotcode/banner-id.webp",
+      "marketingEn": "assets/mkt/dotcode/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.dronemissionplanner",
       "slug": "dronemissionplanner",
       "name": "DroneMissionPlanner",
@@ -2138,6 +2188,56 @@
       ],
       "marketingId": "assets/mkt/eyeswitchcontrol/banner-id.webp",
       "marketingEn": "assets/mkt/eyeswitchcontrol/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.fcb",
+      "slug": "fcb",
+      "name": "Fcb",
+      "version": "0.6.0",
+      "category": "Internet",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Internet & Web",
+        "en": "Internet & Web"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Blood Native ELF",
+      "runtimeKey": "blood",
+      "arch": "x86_64",
+      "author": "firecrawl-blood contributors · Buitenzorg Apps Port",
+      "license": "AGPL-3.0",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "Web pages, sites and documents as clean Markdown for people and AI agents: scrape, crawl, map, a Firecrawl v2 API and an MCP server",
+      "descId": "Fcb mengubah halaman web, seluruh situs, serta berkas PDF, DOCX, dan XLSX menjadi Markdown bersih langsung di komputer ini, tanpa peramban dan tanpa akun. Perintah: scrape, crawl, map, serve (API Firecrawl v2 di port 3002 untuk SDK-nya), dan mcp (alat untuk agen AI). Dimulai dari Menu Mulai, Fcb terbuka di Konsol dengan contoh pemakaian. Pencarian web dan halaman yang tidak dapat diambil dari sini memakai cloud Firecrawl; FIRECRAWL_CLOUD=off mematikannya.",
+      "descEn": "Fcb turns web pages, whole sites and PDF, DOCX and XLSX files into clean Markdown on this computer, without a browser and without an account. Commands: scrape, crawl, map, serve (the Firecrawl v2 API on port 3002, for its SDKs) and mcp (tools for AI agents). From the Start menu it opens in the Terminal with examples. Web search and pages that cannot be fetched from here use Firecrawl's cloud; FIRECRAWL_CLOUD=off turns that off. Port of firecrawl/firecrawl-blood.",
+      "selftest": "13/13 OK",
+      "pkgFile": "fcb.bzpkg",
+      "pkgBytes": 22163811,
+      "pkgSize": "21.14 MiB",
+      "sha256": "e4fae2d10f844f9572a3cebabf991acbeec20cf556e6c4ada7230630a293d40d",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Internet/Fcb/fcb.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Internet/Fcb/fcb.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Internet/Fcb",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Internet/Fcb/docs",
+      "installCmd": "bz install fcb",
+      "runCmd": "run fcb",
+      "icon": "assets/icons/fcb.webp",
+      "screenshots": [
+        "assets/shots/fcb/01-scrape-dark-id.webp",
+        "assets/shots/fcb/02-crawl-dark-id.webp",
+        "assets/shots/fcb/03-welcome-dark-id.webp",
+        "assets/shots/fcb/04-serve-dark-id.webp",
+        "assets/shots/fcb/05-welcome-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/fcb/banner-id.webp",
+      "marketingEn": "assets/mkt/fcb/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999
@@ -3813,6 +3913,56 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.marbots",
+      "slug": "marbots",
+      "name": "Marbots",
+      "version": "0.3.1",
+      "category": "Productivity",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Produktivitas",
+        "en": "Productivity"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "C# .NET 10 Managed JIT",
+      "runtimeKey": "csharp",
+      "arch": "Universal (x86_64 / ARM64 / RISC-V)",
+      "author": "Gravicode Studios (Kang Fadhil) · Buitenzorg Apps Port",
+      "license": "MIT",
+      "languages": [
+        "id",
+        "en"
+      ],
+      "summary": "A team of AI bots that plans, shares out and finishes your work, in the browser",
+      "descId": "Marbots adalah tim bot AI. Beri Boss Man sebuah tujuan, dan ia menyusun rencana, membagi pekerjaan kepada bot lain, lalu melaporkan hasilnya. Tiap bot punya persona, memori, skill, dan alat sendiri: berkas, perintah, web, MCP, dan jadwal. Tindakan berisiko menunggu persetujuan Anda. Server berjalan di Konsol, dan halamannya terbuka di Peramban dalam bahasa Indonesia atau Inggris. Modelnya bebas: server mana pun yang memakai protokol OpenAI, juga Ollama.",
+      "descEn": "Marbots is a team of AI bots. Give Boss Man a goal, and it makes a plan, hands parts to the other bots and reports the results. Every bot has its own persona, memory, skills and tools: files, commands, the web, MCP and schedules. Risky actions wait for your approval. The server runs in the Terminal and its pages open in the browser, in Indonesian or English. Any model will do that speaks OpenAI's protocol, Ollama too.",
+      "selftest": "22/22 OK",
+      "pkgFile": "marbots.bzpkg",
+      "pkgBytes": 49273685,
+      "pkgSize": "46.99 MiB",
+      "sha256": "0387c296432b2bc9cf4c54b855abe05862a2a1b97826b69c09024ab3007a108a",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Productivity/Marbots/marbots.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Productivity/Marbots/marbots.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Productivity/Marbots",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Productivity/Marbots/docs",
+      "installCmd": "bz install marbots",
+      "runCmd": "run marbots",
+      "icon": "assets/icons/marbots.webp",
+      "screenshots": [
+        "assets/shots/marbots/01-chat-dark-id.webp",
+        "assets/shots/marbots/02-office-dark-id.webp",
+        "assets/shots/marbots/03-approval-dark-id.webp",
+        "assets/shots/marbots/04-team-light-en.webp",
+        "assets/shots/marbots/05-mcp-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/marbots/banner-id.webp",
+      "marketingEn": "assets/mkt/marbots/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.materialcraft",
       "slug": "materialcraft",
       "name": "MaterialCraft",
@@ -4108,6 +4258,55 @@
       "featuredRank": 999
     },
     {
+      "id": "org.buitenzorg.napkin",
+      "slug": "napkin",
+      "name": "Napkin Canvas",
+      "version": "0.6.1",
+      "category": "Graphics",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Grafis & Desain",
+        "en": "Graphics"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Blood Native ELF",
+      "runtimeKey": "blood",
+      "arch": "x86_64",
+      "author": "napkin-canvas contributors · Buitenzorg Apps Port",
+      "license": "MIT",
+      "languages": [
+        "en"
+      ],
+      "summary": "One big board for the slides, pages and app screens that you or your coding agent write as HTML files",
+      "descId": "Napkin Canvas menampilkan semua desain HTML dalam satu folder di sebuah papan besar dan menggambar ulang tiap berkas begitu disimpan. Beri catatan pada elemen, ubah teks dan ukuran langsung di berkasnya, gambar coretan, lalu ekspor PNG atau PDF. Agen koding dapat bekerja di papan yang sama lewat MCP. Mesin HTML dan CSS-nya ditulis sendiri; tidak ada peramban di dalamnya. Perintah: shot, pdf, inspect, patch, serve, dan mcp.",
+      "descEn": "Napkin Canvas shows all HTML designs of a folder on one large board and draws a file again each time it is saved. Pin notes to elements, change text and sizes right in the file, sketch, and export PNG or PDF. Coding agents can work on the same board over MCP. Its HTML and CSS engine is its own; there is no browser inside. Commands: shot, pdf, inspect, patch, serve and mcp. Port of rassul-red/napkin-canvas.",
+      "selftest": "7/7 OK",
+      "pkgFile": "napkin.bzpkg",
+      "pkgBytes": 38205269,
+      "pkgSize": "36.44 MiB",
+      "sha256": "d754f70be23ff1e373801a8b0864f550a0fa2937d430a967633f9ca5280e26d1",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/NapkinCanvas/napkin.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Graphics/NapkinCanvas/napkin.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/NapkinCanvas",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Graphics/NapkinCanvas/docs",
+      "installCmd": "bz install napkin",
+      "runCmd": "run napkin",
+      "icon": "assets/icons/napkin.webp",
+      "screenshots": [
+        "assets/shots/napkin/01-board-dark.webp",
+        "assets/shots/napkin/02-edit-dark.webp",
+        "assets/shots/napkin/03-board-light.webp",
+        "assets/shots/napkin/04-pdf-light.webp",
+        "assets/shots/napkin/05-agents-dark.webp"
+      ],
+      "marketingId": "assets/mkt/napkin/banner-id.webp",
+      "marketingEn": "assets/mkt/napkin/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
       "id": "org.buitenzorg.naskah",
       "slug": "naskah",
       "name": "Naskah",
@@ -4348,6 +4547,55 @@
       ],
       "marketingId": "assets/mkt/obdreader/banner-id.webp",
       "marketingEn": "assets/mkt/obdreader/banner-en.webp",
+      "model3d": "",
+      "featured": false,
+      "featuredRank": 999
+    },
+    {
+      "id": "org.buitenzorg.ocb",
+      "slug": "ocb",
+      "name": "Ocb",
+      "version": "0.1.0",
+      "category": "Developer",
+      "subCategory": "",
+      "categoryLabel": {
+        "id": "Pengembang",
+        "en": "Developer"
+      },
+      "pillar": "work",
+      "origin": "port",
+      "runtime": "Blood Native ELF",
+      "runtimeKey": "blood",
+      "arch": "x86_64",
+      "author": "ocb contributors · Buitenzorg Apps Port",
+      "license": "MIT",
+      "languages": [
+        "en"
+      ],
+      "summary": "A coding agent for the Terminal: OpenCode's terminal app rewritten in Blood, with your own model provider",
+      "descId": "Ocb adalah agen koding untuk Konsol: aplikasi terminal OpenCode yang ditulis ulang dalam bahasa Blood. Ia membaca dan mengubah berkas, menjalankan perintah, memakai server MCP, dan bekerja dalam sesi bertab, dengan model dari penyedia pilihan Anda (Anthropic, OpenAI, Google, OpenRouter, DeepSeek, model lokal, dan lainnya). Ketik /connect untuk memasukkan kunci API. Perhatian: seperti OpenCode, ocb mengubah berkas dan menjalankan perintah tanpa bertanya dulu; lihat dokumentasi untuk membuatnya bertanya. Proyek ini tidak berafiliasi dengan OpenCode.",
+      "descEn": "Ocb is a coding agent for the Terminal: OpenCode's terminal app rewritten in Blood. It reads and changes files, runs commands, uses MCP servers and works in sessions with tabs, with a model of the provider you choose (Anthropic, OpenAI, Google, OpenRouter, DeepSeek, local models and more). Type /connect to enter an API key. Note: like OpenCode, ocb changes files and runs commands without asking first; the documentation says how to make it ask. Not affiliated with OpenCode. Port of DanielOu1208/ocb.",
+      "selftest": "15/15 OK",
+      "pkgFile": "ocb.bzpkg",
+      "pkgBytes": 25291559,
+      "pkgSize": "24.12 MiB",
+      "sha256": "2e62172ae227bcba7ff9eae733f7d5e16261858a8d169ab0c78249910d73e316",
+      "downloadUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Developer/Ocb/ocb.bzpkg",
+      "shaUrl": "https://raw.githubusercontent.com/DotNetVibeCoderz/Vibe_OS/main/Buitenzorg-Apps/packages/Developer/Ocb/ocb.bzpkg.sha256",
+      "sourceUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Developer/Ocb",
+      "docsUrl": "https://github.com/DotNetVibeCoderz/Vibe_OS/tree/main/Buitenzorg-Apps/src/Developer/Ocb/docs",
+      "installCmd": "bz install ocb",
+      "runCmd": "run ocb",
+      "icon": "assets/icons/ocb.webp",
+      "screenshots": [
+        "assets/shots/ocb/01-home-dark.webp",
+        "assets/shots/ocb/02-agent-dark.webp",
+        "assets/shots/ocb/03-report-dark-id.webp",
+        "assets/shots/ocb/04-napkin-dark-id.webp",
+        "assets/shots/ocb/05-agent-light-en.webp"
+      ],
+      "marketingId": "assets/mkt/ocb/banner-id.webp",
+      "marketingEn": "assets/mkt/ocb/banner-en.webp",
       "model3d": "",
       "featured": false,
       "featuredRank": 999

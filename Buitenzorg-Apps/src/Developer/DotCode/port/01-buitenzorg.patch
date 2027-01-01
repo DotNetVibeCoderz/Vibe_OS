@@ -1,0 +1,94 @@
+diff --git a/DotCode/src/DotCode.Cli/DotCode.Cli.csproj b/DotCode/src/DotCode.Cli/DotCode.Cli.csproj
+index a17d4a2..2fbe12a 100644
+--- a/DotCode/src/DotCode.Cli/DotCode.Cli.csproj
++++ b/DotCode/src/DotCode.Cli/DotCode.Cli.csproj
+@@ -9,7 +9,6 @@
+     <IsPackable Condition="'$(DotCodeTool)' != 'true'">false</IsPackable>
+     <ToolCommandName>dotcode</ToolCommandName>
+     <Description>DotCode CLI - agentic coding in your terminal with any LLM (Anthropic, OpenAI, Azure, Gemini, DeepSeek, Ollama). By Gravicode Studios.</Description>
+-    <PublishAot Condition="'$(DotCodeTool)' != 'true'">true</PublishAot>
+     <OptimizationPreference>Speed</OptimizationPreference>
+     <StackTraceSupport>true</StackTraceSupport>
+     <UseSystemResourceKeys>false</UseSystemResourceKeys>
+diff --git a/DotCode/src/DotCode.Cli/Program.cs b/DotCode/src/DotCode.Cli/Program.cs
+index d5adc13..bdeee5b 100644
+--- a/DotCode/src/DotCode.Cli/Program.cs
++++ b/DotCode/src/DotCode.Cli/Program.cs
+@@ -8,6 +8,8 @@ Console.OutputEncoding = new UTF8Encoding(false);
+ DotCode.Engine.Util.Releases.CleanupPreviousUpdate();
+ if (!Console.IsInputRedirected) Console.InputEncoding = new UTF8Encoding(false);
+ 
++if (args is ["--selftest"]) return await SelfTest.RunAsync();
++
+ CliOptions options;
+ try
+ {
+diff --git a/DotCode/src/DotCode.Engine/Agent/PromptBuilder.cs b/DotCode/src/DotCode.Engine/Agent/PromptBuilder.cs
+index ed1c31a..6e61799 100644
+--- a/DotCode/src/DotCode.Engine/Agent/PromptBuilder.cs
++++ b/DotCode/src/DotCode.Engine/Agent/PromptBuilder.cs
+@@ -123,8 +123,8 @@ public static class PromptBuilder
+         env.Append("Is directory a git repo: ").Append(runtime.Git.IsRepo ? "Yes" : "No").Append('\n');
+         if (session.Permissions.WorkingDirectories.Count > 1)
+             env.Append("Additional working directories: ").Append(string.Join(", ", session.Permissions.WorkingDirectories.Skip(1))).Append('\n');
+-        env.Append("Platform: ").Append(OperatingSystem.IsWindows() ? "win32" : OperatingSystem.IsMacOS() ? "darwin" : "linux").Append('\n');
+-        env.Append("OS Version: ").Append(RuntimeInformation.OSDescription).Append('\n');
++        env.Append("Platform: ").Append(OperatingSystem.IsWindows() ? "win32" : OperatingSystem.IsMacOS() ? "darwin" : Buitenzorg.Here ? "buitenzorg" : "linux").Append('\n');
++        env.Append("OS Version: ").Append(Buitenzorg.Here ? Buitenzorg.About : RuntimeInformation.OSDescription).Append('\n');
+         env.Append("Shell tools: ").Append(toolNames.Contains("Bash") ? "Bash (" + (ProcessRunner.BashPath ?? "bash") + ")" : "").Append(toolNames.Contains("PowerShell") ? (toolNames.Contains("Bash") ? ", " : "") + "PowerShell" : "").Append('\n');
+         env.Append("Today's date: ").Append(DateTime.Now.ToString("yyyy-MM-dd")).Append('\n');
+         env.Append("Model: ").Append(session.Model.Qualified).Append('\n');
+diff --git a/DotCode/src/DotCode.Engine/Permissions/PermissionEngine.cs b/DotCode/src/DotCode.Engine/Permissions/PermissionEngine.cs
+index 7f7efe6..d772f4f 100644
+--- a/DotCode/src/DotCode.Engine/Permissions/PermissionEngine.cs
++++ b/DotCode/src/DotCode.Engine/Permissions/PermissionEngine.cs
+@@ -160,6 +160,7 @@ public sealed class PermissionEngine
+             case PermissionKind.ReadFile:
+                 if (target.Value is null) return PermissionCheck.Allowed;
+                 if (IsInWorkingDirs(target.Value) && !LooksSecret(target.Value)) return PermissionCheck.Allowed;
++                if (Util.Buitenzorg.Here && string.Equals(Path.GetDirectoryName(Path.GetFullPath(target.Value)), Path.GetDirectoryName(Path.GetFullPath(Util.Buitenzorg.Guide)), StringComparison.OrdinalIgnoreCase)) return PermissionCheck.Allowed; // what it is told to read
+                 return new PermissionCheck(PermissionBehavior.Ask, LooksSecret(target.Value) ? "File may contain secrets" : "Path is outside the working directories", suggestion);
+             case PermissionKind.EditFile:
+                 if (mode is PermissionMode.AcceptEdits or PermissionMode.Auto && target.Value is not null && IsInWorkingDirs(target.Value)) return PermissionCheck.Allowed;
+diff --git a/DotCode/src/DotCode.Engine/Util/Releases.cs b/DotCode/src/DotCode.Engine/Util/Releases.cs
+index 350288b..9c0fe02 100644
+--- a/DotCode/src/DotCode.Engine/Util/Releases.cs
++++ b/DotCode/src/DotCode.Engine/Util/Releases.cs
+@@ -100,6 +100,7 @@ public static class Releases
+     {
+         var path = Environment.ProcessPath;
+         var name = Path.GetFileNameWithoutExtension(path ?? "");
++        if (Buitenzorg.Here) return (false, path, "On Buitenzorg OS the App Store updates DotCode: bz update dotcode");
+         if (path is null || name.Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+             return (false, path, "DotCode runs on the .NET runtime here. Update the .NET tool with: dotnet tool update -g DotCode.Cli");
+         if (path.Contains($"{Path.DirectorySeparatorChar}.dotnet{Path.DirectorySeparatorChar}tools", StringComparison.OrdinalIgnoreCase))
+diff --git a/DotCode/src/DotCode.Tui/Input/UiText.cs b/DotCode/src/DotCode.Tui/Input/UiText.cs
+index 0b605b9..a3c88e0 100644
+--- a/DotCode/src/DotCode.Tui/Input/UiText.cs
++++ b/DotCode/src/DotCode.Tui/Input/UiText.cs
+@@ -252,10 +252,11 @@ public sealed class UiText
+     /// <summary>Resolves "en" / "id" / "auto" (DOTCODE_LANG, then the OS UI culture); unknown values fall back to English.</summary>
+     public static UiText For(string? language)
+     {
+-        var lang = (language ?? "en").Trim().ToLowerInvariant();
++        var lang = (language ?? (DotCode.Engine.Util.Buitenzorg.Here ? "auto" : "en")).Trim().ToLowerInvariant();
+         if (lang == "auto")
+             lang = Environment.GetEnvironmentVariable("DOTCODE_LANG") is { Length: > 0 } env
+                 ? env.ToLowerInvariant()
++                : DotCode.Engine.Util.Buitenzorg.Here ? Environment.GetEnvironmentVariable("LANG") ?? "en" // the desktop's
+                 : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+         return lang.StartsWith("id", StringComparison.Ordinal) || lang.StartsWith("in", StringComparison.Ordinal) ? Indonesian : English;
+     }
+diff --git a/DotCode/src/DotCode.Tui/TuiApp.Commands.cs b/DotCode/src/DotCode.Tui/TuiApp.Commands.cs
+index 14b2f63..fd4dd17 100644
+--- a/DotCode/src/DotCode.Tui/TuiApp.Commands.cs
++++ b/DotCode/src/DotCode.Tui/TuiApp.Commands.cs
+@@ -809,7 +809,7 @@ internal sealed partial class App
+             ("Show tips", (tui.ShowTips != false).ToString().ToLowerInvariant(), "showTips"),
+             ("Auto-compact", (_runtime.Settings.AutoCompact != false).ToString().ToLowerInvariant(), "autoCompact"),
+             ("Verbose output", _verbose.ToString().ToLowerInvariant(), "verbose"),
+-            ("Language", (tui.Language ?? "en") + "  · en | id | auto", "language"),
++            ("Language", (tui.Language ?? (Engine.Util.Buitenzorg.Here ? "auto" : "en")) + "  · en | id | auto", "language"),
+             ("Vim mode", (tui.Vim == true).ToString().ToLowerInvariant(), "vim"),
+             ("Notifications", (tui.Notifications ?? "bell") + "  · bell | osc9 | osc777 | off", "notifications"),
+             ("Output style", _session.OutputStyle ?? "default", "outputStyle"),

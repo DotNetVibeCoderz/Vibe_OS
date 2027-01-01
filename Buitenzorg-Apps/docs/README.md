@@ -1,12 +1,12 @@
 # Dokumentasi Visual & Kit Marketing — Buitenzorg Apps
 
-Tangkapan layar dan materi marketing siap pakai untuk **Buitenzorg Apps**: **147 aplikasi Buitenzorg OS + Buitenzorg App Browser · 157 paket di Pasar · Wave 0–15**, termasuk **17 studio ArtCraft**.
+Tangkapan layar dan materi marketing siap pakai untuk **Buitenzorg Apps**: **152 aplikasi Buitenzorg OS + Buitenzorg App Browser · 162 paket di Pasar · Wave 0–16**, termasuk **17 studio ArtCraft** dan **5 aplikasi Agen & Kanvas**.
 
-> **Situs (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** · [bagian ArtCraft](https://dotnetvibecoderz.github.io/Vibe_OS/#artcraft)
+> **Situs (GitHub Pages):** **[https://dotnetvibecoderz.github.io/Vibe_OS/](https://dotnetvibecoderz.github.io/Vibe_OS/)** · [bagian ArtCraft](https://dotnetvibecoderz.github.io/Vibe_OS/#artcraft) · [Agen & Kanvas](https://dotnetvibecoderz.github.io/Vibe_OS/#agents)
 
 Gambar marketing memadukan **latar 3D dari GPT Image 2.5 Flare** dengan **tangkapan layar asli** situs dan aplikasi yang berjalan di Buitenzorg OS (QEMU).
 
-Diperbarui 31 Desember 2026.
+Diperbarui 2 Januari 2027.
 
 ---
 
@@ -15,10 +15,10 @@ Diperbarui 31 Desember 2026.
 ```text
 Buitenzorg-Apps/docs/
 ├── README.md            # Indeks ini
-├── screenshot/          # 12 tangkapan layar situs, desktop dan ponsel
+├── screenshot/          # 14 tangkapan layar situs, desktop dan ponsel
 └── marketing/
-    ├── id/              # 7 gambar + marketing-copy.md (Bahasa Indonesia)
-    └── en/              # 7 gambar + marketing-copy.md (English)
+    ├── id/              # 8 gambar + marketing-copy.md (Bahasa Indonesia)
+    └── en/              # 8 gambar + marketing-copy.md (English)
 ```
 
 ---
@@ -29,13 +29,14 @@ Teks caption per platform: **[marketing/id/marketing-copy.md](marketing/id/marke
 
 | Gambar | Ukuran | Kegunaan |
 | :--- | :--- | :--- |
-| [![01-instagram-launch-square](marketing/id/01-instagram-launch-square.png)](marketing/id/01-instagram-launch-square.png) | `1080×1080` | **`01-instagram-launch-square.png`**<br>Pengumuman 147 aplikasi untuk Instagram, LinkedIn, dan Facebook |
+| [![01-instagram-launch-square](marketing/id/01-instagram-launch-square.png)](marketing/id/01-instagram-launch-square.png) | `1080×1080` | **`01-instagram-launch-square.png`**<br>Pengumuman 152 aplikasi untuk Instagram, LinkedIn, dan Facebook |
 | [![02-keynote-banner-landscape](marketing/id/02-keynote-banner-landscape.png)](marketing/id/02-keynote-banner-landscape.png) | `1600×900` | **`02-keynote-banner-landscape.png`**<br>Banner ekosistem untuk X, LinkedIn, YouTube, dan artikel |
 | [![03-story-feature-portrait](marketing/id/03-story-feature-portrait.png)](marketing/id/03-story-feature-portrait.png) | `1080×1920` | **`03-story-feature-portrait.png`**<br>Poster tegak untuk Story, Reels, TikTok, dan WhatsApp |
 | [![04-carousel-install-guide-landscape](marketing/id/04-carousel-install-guide-landscape.png)](marketing/id/04-carousel-install-guide-landscape.png) | `1600×900` | **`04-carousel-install-guide-landscape.png`**<br>Panduan pasang dalam tiga langkah |
 | [![05-artcraft-suite-landscape](marketing/id/05-artcraft-suite-landscape.png)](marketing/id/05-artcraft-suite-landscape.png) | `1600×900` | **`05-artcraft-suite-landscape.png`**<br>Ke-17 studio ArtCraft dengan tangkapan layarnya |
 | [![06-artcraft-suite-square](marketing/id/06-artcraft-suite-square.png)](marketing/id/06-artcraft-suite-square.png) | `1080×1080` | **`06-artcraft-suite-square.png`**<br>ArtCraft untuk feed: tiga jendela dan 17 ikon |
 | [![07-artcraft-story-portrait](marketing/id/07-artcraft-story-portrait.png)](marketing/id/07-artcraft-story-portrait.png) | `1080×1920` | **`07-artcraft-story-portrait.png`**<br>ArtCraft untuk Story dan Reels |
+| [![08-agents-canvas-landscape](marketing/id/08-agents-canvas-landscape.png)](marketing/id/08-agents-canvas-landscape.png) | `1600×900` | **`08-agents-canvas-landscape.png`**<br>Kelima aplikasi Agen & Kanvas dan program buatan DotCode |
 
 ---
 
@@ -45,13 +46,14 @@ Captions per platform: **[marketing/en/marketing-copy.md](marketing/en/marketing
 
 | Image | Size | Use |
 | :--- | :--- | :--- |
-| [![01-instagram-launch-square](marketing/en/01-instagram-launch-square.png)](marketing/en/01-instagram-launch-square.png) | `1080×1080` | **`01-instagram-launch-square.png`**<br>Announcement of 147 apps for Instagram, LinkedIn and Facebook |
+| [![01-instagram-launch-square](marketing/en/01-instagram-launch-square.png)](marketing/en/01-instagram-launch-square.png) | `1080×1080` | **`01-instagram-launch-square.png`**<br>Announcement of 152 apps for Instagram, LinkedIn and Facebook |
 | [![02-keynote-banner-landscape](marketing/en/02-keynote-banner-landscape.png)](marketing/en/02-keynote-banner-landscape.png) | `1600×900` | **`02-keynote-banner-landscape.png`**<br>Ecosystem banner for X, LinkedIn, YouTube and articles |
 | [![03-story-feature-portrait](marketing/en/03-story-feature-portrait.png)](marketing/en/03-story-feature-portrait.png) | `1080×1920` | **`03-story-feature-portrait.png`**<br>Portrait poster for Story, Reels, TikTok and WhatsApp |
 | [![04-carousel-install-guide-landscape](marketing/en/04-carousel-install-guide-landscape.png)](marketing/en/04-carousel-install-guide-landscape.png) | `1600×900` | **`04-carousel-install-guide-landscape.png`**<br>Install guide in three steps |
 | [![05-artcraft-suite-landscape](marketing/en/05-artcraft-suite-landscape.png)](marketing/en/05-artcraft-suite-landscape.png) | `1600×900` | **`05-artcraft-suite-landscape.png`**<br>All 17 ArtCraft studios with their screenshots |
 | [![06-artcraft-suite-square](marketing/en/06-artcraft-suite-square.png)](marketing/en/06-artcraft-suite-square.png) | `1080×1080` | **`06-artcraft-suite-square.png`**<br>ArtCraft for the feed: three windows and 17 icons |
 | [![07-artcraft-story-portrait](marketing/en/07-artcraft-story-portrait.png)](marketing/en/07-artcraft-story-portrait.png) | `1080×1920` | **`07-artcraft-story-portrait.png`**<br>ArtCraft for Story and Reels |
+| [![08-agents-canvas-landscape](marketing/en/08-agents-canvas-landscape.png)](marketing/en/08-agents-canvas-landscape.png) | `1600×900` | **`08-agents-canvas-landscape.png`**<br>The five Agents & Canvas apps and a program DotCode made |
 
 ---
 
@@ -59,10 +61,10 @@ Captions per platform: **[marketing/en/marketing-copy.md](marketing/en/marketing
 
 | Berkas | Isi |
 | :--- | :--- |
-| **[01-storefront-hero-dark.png](screenshot/01-storefront-hero-dark.png)** | Halaman utama gelap (ID): 147 aplikasi, 20 kategori, dan TextureCraft di panggung |
+| **[01-storefront-hero-dark.png](screenshot/01-storefront-hero-dark.png)** | Halaman utama gelap (ID): 152 aplikasi, 20 kategori, dan TextureCraft di panggung |
 | **[02-storefront-hero-light-en.png](screenshot/02-storefront-hero-light-en.png)** | Halaman utama terang (EN) dengan LightCraft di panggung |
 | **[03-storefront-flagship-bento.png](screenshot/03-storefront-flagship-bento.png)** | Bagian unggulan: PerambanServo dan MlStudio |
-| **[04-storefront-catalog-search.png](screenshot/04-storefront-catalog-search.png)** | Katalog 148 produk dengan pencarian, saringan, dan 20 kategori |
+| **[04-storefront-catalog-search.png](screenshot/04-storefront-catalog-search.png)** | Katalog 153 produk dengan pencarian, saringan, dan 20 kategori |
 | **[05-storefront-modal-download.png](screenshot/05-storefront-modal-download.png)** | Detail TextureCraft: unduh `.bzpkg` dan `.sha256`, galeri, kode sumber |
 | **[06-storefront-install-mkonsol.png](screenshot/06-storefront-install-mkonsol.png)** | Tiga cara memasang aplikasi di Buitenzorg OS |
 | **[07-storefront-mobile-responsive.png](screenshot/07-storefront-mobile-responsive.png)** | Halaman utama di ponsel (390×844, @2x) |
@@ -71,6 +73,8 @@ Captions per platform: **[marketing/en/marketing-copy.md](marketing/en/marketing
 | **[10-storefront-artcraft-studios-light-en.png](screenshot/10-storefront-artcraft-studios-light-en.png)** | Kartu studio ArtCraft, terang (EN) |
 | **[11-storefront-artcraft-catalog.png](screenshot/11-storefront-artcraft-catalog.png)** | Pencarian `storytold` menampilkan ke-17 aplikasi ArtCraft |
 | **[12-storefront-artcraft-mobile.png](screenshot/12-storefront-artcraft-mobile.png)** | Bagian ArtCraft di ponsel |
+| **[13-storefront-agents.png](screenshot/13-storefront-agents.png)** | Bagian Agen & Kanvas: Marbots dan DotCode |
+| **[14-storefront-agents-light-en.png](screenshot/14-storefront-agents-light-en.png)** | Kelima kartu Agen & Kanvas, terang (EN) |
 
 ---
 
@@ -109,7 +113,32 @@ Port aplikasi sumber terbuka storytold. Setiap aplikasi punya empat tangkapan la
 
 ---
 
-## 5. Aplikasi lain per kategori
+## 5. Agen & Kanvas (Wave 16)
+
+Port dari proyek Blood dan dari Gravicode Studios. Setiap aplikasi punya lima tangkapan layar dari Buitenzorg OS serta kit marketing ID dan EN.
+
+- [Marbots](../src/Productivity/Marbots/docs/testing.md) · [Tangkapan layar](../src/Productivity/Marbots/docs/screenshot/) · [Promosi ID](../src/Productivity/Marbots/docs/marketing/id/) · [English](../src/Productivity/Marbots/docs/marketing/en/)
+- [DotCode](../src/Developer/DotCode/docs/testing.md) · [Tangkapan layar](../src/Developer/DotCode/docs/screenshot/) · [Promosi ID](../src/Developer/DotCode/docs/marketing/id/) · [English](../src/Developer/DotCode/docs/marketing/en/)
+- [Ocb](../src/Developer/Ocb/docs/testing.md) · [Tangkapan layar](../src/Developer/Ocb/docs/screenshot/) · [Promosi ID](../src/Developer/Ocb/docs/marketing/id/) · [English](../src/Developer/Ocb/docs/marketing/en/)
+- [Napkin Canvas](../src/Graphics/NapkinCanvas/docs/testing.md) · [Tangkapan layar](../src/Graphics/NapkinCanvas/docs/screenshot/) · [Promosi ID](../src/Graphics/NapkinCanvas/docs/marketing/id/) · [English](../src/Graphics/NapkinCanvas/docs/marketing/en/)
+- [Fcb](../src/Internet/Fcb/docs/testing.md) · [Tangkapan layar](../src/Internet/Fcb/docs/screenshot/) · [Promosi ID](../src/Internet/Fcb/docs/marketing/id/) · [English](../src/Internet/Fcb/docs/marketing/en/)
+
+### Dibuat oleh agennya di Buitenzorg OS
+
+Program di bawah ini ditulis, dibangun dengan `csc`, dan dijalankan di dalam OS, tanpa PC lain.
+
+| Gambar | Program | Jenis | Dibuat dengan |
+| :--- | :--- | :--- | :--- |
+| [![KEBUN](../src/Developer/DotCode/docs/made/01-kebun-tui.png)](../src/Developer/DotCode/docs/made/01-kebun-tui.png) | **KEBUN** | Konsol dengan TUI | DotCode |
+| [![TABUNG](../src/Developer/DotCode/docs/made/02-tabung-buitenzorg-ui.png)](../src/Developer/DotCode/docs/made/02-tabung-buitenzorg-ui.png) | **TABUNG** | Buitenzorg.UI | DotCode |
+| [![JAM](../src/Developer/DotCode/docs/made/03-jam-system-drawing.png)](../src/Developer/DotCode/docs/made/03-jam-system-drawing.png) | **JAM** | System.Drawing | DotCode |
+| [![RESEP](../src/Developer/DotCode/docs/made/04-resep-blazor.png)](../src/Developer/DotCode/docs/made/04-resep-blazor.png) | **RESEP** | Blazor | DotCode |
+| [![CUACA](../src/Developer/Ocb/docs/made/01-cuaca-skiasharp.png)](../src/Developer/Ocb/docs/made/01-cuaca-skiasharp.png) | **CUACA** | SkiaSharp | Ocb |
+| [![PAPAN](../src/Developer/Ocb/docs/made/03-papan-avalonia-gelap.png)](../src/Developer/Ocb/docs/made/03-papan-avalonia-gelap.png) | **PAPAN** | Avalonia | Ocb |
+
+---
+
+## 6. Aplikasi lain per kategori
 
 ### Logistik
 

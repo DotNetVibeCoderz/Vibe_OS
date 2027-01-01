@@ -1,0 +1,26 @@
+{
+  "id": "org.buitenzorg.dotcode",
+  "name": "DotCode",
+  "type": "console",
+  "language": "csharp",
+  "version": "0.9.1",
+  "summary": "A coding agent for the Terminal that works with the model of your choice",
+  "description": "DotCode adalah agen koding untuk Konsol. Ia membaca proyek Anda, menulis dan mengubah berkas, menjalankan perintah, lalu menjelaskan apa yang dilakukannya, dan meminta izin sebelum melakukan hal yang berisiko. Modelnya bebas: Anthropic, OpenAI, Azure, Gemini, DeepSeek, Ollama, dan server yang kompatibel dengan OpenAI. Ada mode rencana, sesi yang tersimpan, subagen, skill, hook, server MCP, tema, dan mode tanpa layar untuk skrip (dotcode -p). Antarmukanya mengikuti bahasa desktop. DotCode is a coding agent for the Terminal. It reads your project, writes and changes files, runs commands and explains what it does, and asks before it does something risky. Any model will do: Anthropic, OpenAI, Azure, Gemini, DeepSeek, Ollama and servers that speak OpenAI's protocol. Plan mode, saved sessions, subagents, skills, hooks, MCP servers, themes, and a mode without a screen for scripts (dotcode -p). Its interface follows the desktop's language.",
+  "author": "Gravicode Studios (Kang Fadhil) · Buitenzorg Apps Port",
+  "license": "MIT",
+  "category": "DEVELOPER",
+  "min_os_version": "0.1.0",
+  "homepage": "https://github.com/DotNetVibeCoderz/Vibe_Dev/tree/main/DotCode",
+  "permissions": [
+    "network",
+    "filesystem.read",
+    "filesystem.write",
+    "system"
+  ],
+  "languages": [
+    "id",
+    "en"
+  ],
+  "entry": "dotcode.dll",
+  "kind": "console"
+}

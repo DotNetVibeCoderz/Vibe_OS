@@ -1,0 +1,83 @@
+/// What fcb says and checks on Buitenzorg OS only.
+namespace fcb
+
+/// The desktop's language: lang.c of the port puts it into LANG.
+priv fn in_english() -> bool needs { std.sys.Env } { env_or("LANG", "id").starts_with("en") }
+
+priv const WELCOME_ID: str = "fcb ${VERSION} - halaman web menjadi Markdown, tanpa peramban dan tanpa akun.
+
+Coba di jendela ini:
+  fcb scrape https://example.com --markdown          satu halaman
+  fcb map https://example.com --limit 20             daftar alamat sebuah situs
+  fcb crawl https://example.com --limit 10 --out /disk/HASIL
+                                                     seluruh situs ke sebuah folder
+  fcb serve --token RAHASIA                          API Firecrawl v2 di port 3002
+  fcb mcp                                            alat untuk agen AI (MCP)
+  fcb help                                           semua perintah dan opsi (Inggris)
+
+PDF, DOCX, dan XLSX juga dibaca di komputer ini. Halaman yang tidak dapat diambil dari sini
+dicoba lewat cloud Firecrawl; FIRECRAWL_CLOUD=off mematikannya.
+"
+
+priv const WELCOME_EN: str = "fcb ${VERSION} - web pages become Markdown, without a browser and without an account.
+
+Try it in this window:
+  fcb scrape https://example.com --markdown          one page
+  fcb map https://example.com --limit 20             the addresses of a site
+  fcb crawl https://example.com --limit 10 --out /disk/RESULT
+                                                     a whole site into a folder
+  fcb serve --token SECRET                           the Firecrawl v2 API on port 3002
+  fcb mcp                                            tools for AI agents (MCP)
+  fcb help                                           every command and option
+
+PDF, DOCX and XLSX files are read on this computer too. Pages that cannot be fetched from here
+are tried through Firecrawl's cloud; FIRECRAWL_CLOUD=off turns that off.
+"
+
+/// `fcb` alone, as the Start menu starts it.
+priv fn welcome() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    say(if in_english() { WELCOME_EN } else { WELCOME_ID })
+    0
+}
+
+priv struct Tally {
+    done: u64 = 0
+    failed: u64 = 0
+}
+
+priv fn Tally.check(mut t: Tally, what: str, ok: bool) needs { std.sys.Stdio } {
+    t.done += 1
+    if !ok { t.failed += 1 }
+    say("${if ok { "ok  " } else { "FAIL" }} $what\n")
+}
+
+priv fn shown(html: str) -> str { to_markdown("<main>$html</main>", "https://e.com/d/", true).markdown }
+
+/// `fcb --selftest`: what works without a network.
+priv fn selftest() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let t = Tally {}
+    t.check("heading and link", shown("<h2><a href='/p'>Title</a> <a href='#t'>#</a></h2>") == "## [Title](https://e.com/p)")
+    t.check("list", shown("<ul><li>satu</li><li>dua</li></ul>") == "- satu\n- dua")
+    t.check("table", shown("<table><tr><td>Name</td><td>Max</td></tr><tr><td>Age</td><td>30</td></tr></table>") == "| Name | Max |\n| --- | --- |\n| Age | 30 |")
+    t.check("button in a heading is left out", shown("<h2>Usage<button>Copy</button></h2>") == "## Usage")
+    t.check("file name of a page", file_name_for("https://docs.example.com/a/b?x=1", 0) == "0001-docs.example.com_a_b_x_1.md")
+    t.check("address in Unicode", wire_url("https://bücher.example/") == "https://xn--bcher-kva.example/")
+    t.check("scope of a crawl", api.scope_prefix("/docs/page.html") == "/docs/")
+    t.check("metadata addresses stay out of reach", never_reachable("169.254.169.254") && !never_reachable("93.184.215.14"))
+    let a = parse_args(["scrape", "https://e.com", "--markdown", "--concurrency", "4"])
+    t.check("arguments", a.cmd == "scrape" && a.targets.len() == 1 && a.markdown && a.bad.is_empty())
+    let v = std.json.Value.parse("{\"code\":\"OK\",\"error\":\"tidak ada\"}") catch { std.json.Bad { .. } => std.json.Value.Null }
+    t.check("JSON", text_at(v, "code") == "OK" && text_at(v, "error") == "tidak ada")
+    let at = "${env_or("TMPDIR", "/ram")}/fcb-selftest.md"
+    let wrote = true
+    std.sys.Fs.write_atomic(at, std.bytes.of_str("# Halo\n")) catch { _ => wrote = false }
+    let back = std.sys.Fs.read(at) ?? []
+    t.check("file is written and read", wrote && back.len() == 7)
+    std.sys.Fs.remove(at) ?? ()
+    t.check("certificate authorities", MOZILLA_ROOTS.starts_with("-----BEGIN CERTIFICATE-----"))
+    t.check("welcome in both languages", WELCOME_ID.contains("Coba di jendela ini") && WELCOME_EN.contains("Try it in this window"))
+    say("fcb: ${t.done - t.failed} of ${t.done} checks passed\n")
+    if t.failed > 0 { say("MILESTONE: FCB FAIL\n"); return 1 }
+    say("MILESTONE: FCB OK\n")
+    0
+}

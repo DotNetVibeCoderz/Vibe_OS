@@ -1,0 +1,17 @@
+/// `ocb --selftest`: what works on Buitenzorg OS without a model and without a network.
+namespace ocb
+
+priv fn selftest() -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } {
+    let all = engine.checks()
+    let given = read_args(["run", "--model", "a/b", "halo"], { _ => false })
+    all.push(("arguments", given is .Do { .. }))
+    all.push(("help", help_of("").contains("SUBCOMMANDS")))
+    all.push(("the version", read_args(["--version"], { _ => false }) is .Say { .. }))
+    let failed: u64 = 0
+    for (what, ok) in all {
+        if !ok { failed += 1 }
+        std.sys.Stdio.write_out("${if ok { "ok  " } else { "FAIL" }} $what\n") ?? ()
+    }
+    std.sys.Stdio.write_out("ocb: ${all.len() - failed} of ${all.len()} checks passed\nMILESTONE: OCB ${if failed == 0 { "OK" } else { "FAIL" }}\n") ?? ()
+    if failed == 0 { 0 } else { 1 }
+}

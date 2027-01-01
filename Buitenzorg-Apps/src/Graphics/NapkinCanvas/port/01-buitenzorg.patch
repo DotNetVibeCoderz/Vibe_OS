@@ -1,0 +1,54 @@
+--- a/pkg/napkin/main.blood
++++ b/pkg/napkin/main.blood
+@@ -77,7 +77,12 @@
+             if !std.bytes.is_valid_utf8(raw.view_of()) { broken.push(shown.clone()) }
+             args.push(shown)
+         }
+-        let standalone = mac.prepare_stdio(!args.is_empty())
++        if args.len() == 1 && args[0] == "--selftest" {
++            doc.use_system_fonts()
++            return selftest()
++        }
++        // Buitenzorg: the Start menu starts it without arguments, and that means the home screen
++        let standalone = mac.prepare_stdio(!args.is_empty()) || std.sys.Env.var("NAPKIN_ON") == .Some("buitenzorg")
+         let exe = (try std.sys.Process.self_path()).ok() ?? ""
+         let first_is_dir = standalone && args.len() == 1 && is_a(args[0], .Dir)
+         let wanted = try { parse_args(command_line_for(args, exe, standalone, first_is_dir), broken)? } catch { stop => return finish(stop) }
+--- a/pkg/napkin/update.blood
++++ b/pkg/napkin/update.blood
+@@ -8,6 +8,8 @@
+     needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Signals, std.sys.Stdio }
+     fails { Failure }
+ {
++    // Buitenzorg: the package manager installs the newest version
++    if std.sys.Env.var("NAPKIN_ON") == .Some("buitenzorg") { fail failure("updates of this app come from the App Store: bz update napkin") }
+     // Listened for, so that a download that is stopped is cleared away.
+     let signals = std.sys.Signals.open([.Int, .Term]) catch { e => fail failure("cannot listen for Ctrl+C: ${reason(e)}") }
+     defer signals.close() ?? ()
+--- a/pkg/app/launch.blood
++++ b/pkg/app/launch.blood
+@@ -71,7 +71,7 @@
+ ///
+ /// A shell starts it and ends at once. The program then belongs to the system, which clears it away
+ /// when it ends; a child of this process would stay behind as a zombie until this one ended too.
+-priv fn launch(cmd: std.sys.Command) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
++priv fn launch(cmd: std.sys.Command) needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+     if std.os.target() is .Windows {
+         if cmd.program.contains("/") || cmd.program.contains("\\") { let _ = std.sys.Fs.stat(cmd.program)? }
+         let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: true, reset_sigpipe: false })?
+@@ -84,6 +84,15 @@
+         }
+         return
+     }
++    if std.sys.Env.var("NAPKIN_ON") == .Some("buitenzorg") {
++        // `xdg-open` starts a program that goes on by itself, and shows files and folders
++        let opener = std.sys.command("xdg-open")
++        if cmd.program != "xdg-open" { std.sys.arg(mut opener, cmd.program.clone()) }
++        for a in cmd.args { std.sys.arg(mut opener, a) }
++        let child = std.sys.spawn_io(opener, std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: true, reset_sigpipe: true })?
++        let _ = child.wait()?
++        return
++    }
+     // The shell would not say so.
+     if cmd.program.contains("/") { let _ = std.sys.Fs.stat(cmd.program)? }
+     let shell = std.sys.command("/bin/sh")

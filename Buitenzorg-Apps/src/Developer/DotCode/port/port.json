@@ -1,0 +1,16 @@
+{
+  "repo": "https://github.com/DotNetVibeCoderz/Vibe_Dev",
+  "commit": "44e8fadf20e07f05b313203d3e71fa723925248e",
+  "folders": [
+    "DotCode"
+  ],
+  "project": "DotCode/src/DotCode.Cli/DotCode.Cli.csproj",
+  "package": "dotcode",
+  "licenses": [
+    "DotCode/LICENSE"
+  ],
+  "assets": [
+    "src/Common/agent-guide/BUITENZORG.MD",
+    "src/Common/agent-guide/BZUI.MD"
+  ]
+}

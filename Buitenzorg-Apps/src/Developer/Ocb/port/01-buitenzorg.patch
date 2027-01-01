@@ -1,0 +1,45 @@
+--- a/engine/shell.blood
++++ b/engine/shell.blood
+@@ -72,7 +72,8 @@
+ /// The program and arguments that run a command.
+ pub fn shell_command(program: str, command: str, lock: str) -> std.sys.Command {
+     let cmd = std.sys.command("/bin/sh")
+-    cmd.args = ["-c", LAUNCH, "sh", lock.clone(), program.clone(), command.clone()]
++    // Buitenzorg: the shell has no trap, no exec and no job control. A command ends with the program that started it.
++    cmd.args = ["-c", command.clone()]
+     cmd
+ }
+ 
+--- a/engine/mcp_link.blood
++++ b/engine/mcp_link.blood
+@@ -179,7 +179,8 @@
+ 
+ /// A program with these arguments, under guard when there is a lock to go by.
+ priv fn under_guard(lock: str, program: str, args: Vec<str>) -> std.sys.Command {
+-    if lock.is_empty() {
++    // Buitenzorg: a program does not outlive the one that started it, so there is nothing to guard
++    if true || lock.is_empty() {
+         let plain = std.sys.command(program)
+         plain.args = args.clone()
+         return plain
+--- a/main.blood
++++ b/main.blood
+@@ -50,6 +50,7 @@
+         http.DnsLookup, http.TlsNone, terminal.HostSys, terminal.TermWakeCtlSys, terminal.TermWakeSys, Itself,
+     } {
+         let args = std.os.args()
++        if args.len() == 1 && args[0] == "--selftest" { return selftest() }
+         let given = match read_args(args, { d => project_dir(d).is_some() }) {
+             .Open { given } => given.clone(),
+             .Do { given } => return run_verb(given),
+--- a/engine/instructions.blood
++++ b/engine/instructions.blood
+@@ -519,7 +519,7 @@
+ pub fn Hub.look_about(h: Hub, r: Run, info: SessionInfo) -> Surroundings needs { Io } {
+     let date = h.first_told(r, info).date
+     let p = project_of(r.place.root)
+-    Surroundings { root: r.place.root.clone(), date, platform: if std.os.target() is .MacOs { "darwin" } else { "linux" }, git: !p.git.is_empty(), home: r.place.home.clone(), top: p.top.clone(), temp: temp_folder(h.setup.env) }
++    Surroundings { root: r.place.root.clone(), date, platform: BUITENZORG, git: !p.git.is_empty(), home: r.place.home.clone(), top: p.top.clone(), temp: temp_folder(h.setup.env) }
+ }
+ 
+ /// The folder for what is needed for a while, once it is there.

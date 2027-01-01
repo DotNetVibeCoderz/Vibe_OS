@@ -1,0 +1,66 @@
+--- a/pkg/app/board_input.blood
++++ b/pkg/app/board_input.blood
+@@ -164,6 +164,7 @@ fn BoardView.pull_again(mut v: BoardView, mut ui: render.Ui) needs { AppServices
+ 
+ fn BoardView.on_pointer_pressed(mut v: BoardView, mut ui: render.Ui, at: model.Point) needs { AppServices } {
+     v.cursor = at
++    v.it.pressed_ns = .Some(mac.pressed_ns())
+     if v.it.drag.is_none() && render.hud_hit_test(v.targets, at) is .Some(target) {
+         let id = target.id.clone()
+         v.hud_press = true
+--- a/pkg/app/board_text.blood
++++ b/pkg/app/board_text.blood
+@@ -108,7 +108,7 @@ fn BoardView.count_click(mut v: BoardView, at: model.Point, slop: f64, extend: b
+         v.text_click = .None
+         return 1
+     }
+-    let now = mac.now_ns()
++    let now = v.it.pressed_ns ?? mac.now_ns()
+     let count: u32 = 1
+     if v.text_click is .Some(last) && now - last.at_ns <= TEXT_CLICK_NS && dist(at, last.at) < slop { count = last.count % 3 + 1 }
+     v.text_click = .Some(TextClick { at_ns: now, at, count })
+--- a/pkg/app/input.blood
++++ b/pkg/app/input.blood
+@@ -248,6 +248,8 @@ pub struct CanvasInteraction {
+     pub shape_figure: model.Figure = .Rect
+     priv press: Option<Press> = .None
+     priv last_click: Option<Click> = .None
++    /// When the press being handled happened (`None` = now).
++    pub pressed_ns: Option<u64> = .None
+     /// Board as it was before the current drag first changed it.
+     priv pending_undo: Option<model.Board> = .None
+     /// Selection a Shift/Cmd marquee adds to.
+@@ -1615,7 +1617,7 @@ priv fn moving_cards(it: CanvasInteraction, board: model.Board) -> Vec<Origin> {
+ 
+ /// Remembers a press. True when it makes a double-click with the one before it.
+ priv fn register_click(mut it: CanvasInteraction, screen: model.Point, move card_id: Option<str>) -> bool needs { std.sys.Clock } {
+-    let now = std.sys.Clock.now()
++    let now = it.pressed_ns ?? std.sys.Clock.now()
+     let double = it.last_click is .Some(last) && last.card_id == card_id
+         && now - last.at_ns <= DOUBLE_CLICK_NS && dist(last.screen, screen) <= DOUBLE_CLICK_SLOP
+     it.last_click = if double { .None } else { .Some(Click { screen, at_ns: now, card_id: move card_id }) }
+--- a/pkg/mac/linux.blood
++++ b/pkg/mac/linux.blood
+@@ -26,6 +26,7 @@ pub extern service Win {
+     @target(os: "linux") fn push(said: Said, @ptr text: [u8], len: u64) = "nkw_push"
+     @target(os: "linux") fn redraw() = "nkw_request_redraw"
+     @target(os: "linux") fn rate() -> f64 = "nkw_refresh_rate"
++    @target(os: "linux") fn pressed() -> u64 = "nkw_pressed_at"
+     @target(os: "linux") fn metrics(mut width: u32, mut height: u32) -> f64 = "nkw_metrics"
+     @target(os: "linux") fn id() -> u64 = "nkw_window_id"
+     @target(os: "linux") fn device() -> u64 = "nkw_device"
+--- a/pkg/mac/state.blood
++++ b/pkg/mac/state.blood
+@@ -278,6 +278,12 @@ pub fn now_ns() -> u64 needs { Waker } {
+ 
+ // -- frames -----------------------------------------------------------------------------------
+ 
++/// When the button press being handled happened. A frame that takes long between two presses must not
++/// make two clicks of a double click.
++pub fn pressed_ns() -> u64 needs { Sys, Waker } {
++    if std.os.target() is .Linux { Win.pressed() } else { now_ns() }
++}
++
+ /// Frames per second of the screen the window is on.
+ pub fn refresh_rate() -> f64 needs { Sys } {
+     if std.os.target() is .MacOs { screen_rate() }
