@@ -12,6 +12,7 @@
 #include FT_GLYPH_H
 #include FT_MULTIPLE_MASTERS_H
 #include FT_OUTLINE_H
+#include FT_STROKER_H
 #include FT_SYNTHESIS_H
 #include <hb.h>
 #include <libnsfb.h>
@@ -311,6 +312,28 @@ static int with(int face, uint32_t c, FT_UInt *index)
     return faces[face].bad ? 0 : face;
 }
 
+/* Suits no font here has as a line drawing: the line around the filled one. */
+static uint32_t filled(uint32_t c)
+{
+    return c == 0x2661 ? 0x2665 : c == 0x2662 ? 0x2666 : c == 0x2664 ? 0x2660 : c == 0x2667 ? 0x2663 : 0;
+}
+
+/* leaves of the loaded letter only the line along its inside */
+static bool hollow(FT_GlyphSlot s, int width, FT_Glyph *out)
+{
+    FT_Stroker pen;
+    if (s->format != FT_GLYPH_FORMAT_OUTLINE || FT_Get_Glyph(s, out)) return false;
+    bool ok = !FT_Stroker_New(lib, &pen);
+    if (ok) {
+        FT_Stroker_Set(pen, width / 2, FT_STROKER_LINECAP_ROUND, FT_STROKER_LINEJOIN_ROUND, 0);
+        ok = !FT_Glyph_Stroke(out, pen, 1);
+        FT_Stroker_Done(pen);
+    }
+    if (ok) ok = !FT_Glyph_To_Bitmap(out, FT_RENDER_MODE_NORMAL, NULL, 1);
+    if (!ok) FT_Done_Glyph(*out);
+    return ok;
+}
+
 #define BY_INDEX 0x80000000u /* c is not a character but a glyph of that very font */
 
 static struct glyph *glyph_of(int face, int size, uint32_t c, int quarter)
@@ -327,7 +350,13 @@ static struct glyph *glyph_of(int face, int size, uint32_t c, int quarter)
     *g = (struct glyph){ .key = c + 1, .style = style };
     FT_UInt index;
     int k = face;
+    bool line = false;
     if (c & BY_INDEX) index = c & ~BY_INDEX; else k = with(face, c, &index);
+    if (!index && filled(c)) {
+        k = face_of(F_ARIMO, 400, 0);
+        if (!faces[k].bad) index = FT_Get_Char_Index(faces[k].ft, filled(c));
+        line = index != 0;
+    }
     struct face *f = &faces[k];
     g->face = (uint8_t)k;
     g->index = index;
@@ -341,15 +370,17 @@ static struct glyph *glyph_of(int face, int size, uint32_t c, int quarter)
         if (f->how & SLANT) { FT_Matrix m = { 0x10000, 0x3666, 0, 0x10000 }; FT_Outline_Transform(&s->outline, &m); }
         FT_Outline_Translate(&s->outline, quarter * 16, 0);
     }
-    if (s->format != FT_GLYPH_FORMAT_BITMAP && FT_Render_Glyph(s, FT_RENDER_MODE_NORMAL)) return g;
-    FT_Bitmap *b = &s->bitmap;
-    g->left = (int16_t)s->bitmap_left;
-    g->top = (int16_t)s->bitmap_top;
+    FT_Glyph drawn = NULL;
+    line = line && hollow(s, size / 14 > 64 ? size / 14 : 64, &drawn);
+    if (!line && s->format != FT_GLYPH_FORMAT_BITMAP && FT_Render_Glyph(s, FT_RENDER_MODE_NORMAL)) return g;
+    FT_Bitmap *b = line ? &((FT_BitmapGlyph)drawn)->bitmap : &s->bitmap;
+    g->left = (int16_t)(line ? ((FT_BitmapGlyph)drawn)->left : s->bitmap_left);
+    g->top = (int16_t)(line ? ((FT_BitmapGlyph)drawn)->top : s->bitmap_top);
     g->w = (int16_t)b->width;
     g->h = (int16_t)b->rows;
     g->colour = b->pixel_mode == FT_PIXEL_MODE_BGRA;
     size_t n = (size_t)g->w * g->h * (g->colour ? 4 : 1);
-    if (!n || !(g->px = malloc(n))) { g->w = g->h = 0; return g; }
+    if (!n || !(g->px = malloc(n))) { g->w = g->h = 0; if (drawn) FT_Done_Glyph(drawn); return g; }
     bytes += n;
     for (int y = 0; y < g->h; y++) {
         const unsigned char *from = b->buffer + (ptrdiff_t)y * b->pitch;
@@ -360,6 +391,7 @@ static struct glyph *glyph_of(int face, int size, uint32_t c, int quarter)
             to[x] = a ? a << 24 | (uint32_t)from[0] * 255 / a << 16 | (uint32_t)from[1] * 255 / a << 8 | (uint32_t)from[2] * 255 / a : 0;
         }
     }
+    if (drawn) FT_Done_Glyph(drawn);
     return g;
 }
 

@@ -29,6 +29,22 @@ public static class Framework
         "System.Threading", "System.Threading.Thread", "System.Runtime.InteropServices",
     };
 
+    /// <summary>Two packages the runtime has its own of (RustBCL.Skia and
+    /// RustBCL.Drawing): a program compiles against the real ones' API without
+    /// the package. One that names a version of its own is compiled against that.</summary>
+    static readonly (string Name, string File)[] Extra =
+    {
+        ("SkiaSharp", "skiasharp/3.119.0/lib/net8.0/SkiaSharp.dll"),
+        ("System.Drawing.Common", "system.drawing.common/8.0.11/lib/net8.0/System.Drawing.Common.dll"),
+    };
+
+    static string ExtraFile(string file)
+    {
+        string cache = Environment.GetEnvironmentVariable("NUGET_PACKAGES");
+        if (string.IsNullOrEmpty(cache)) cache = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+        return System.IO.Path.Combine(cache, file);
+    }
+
     static ZipArchive _zip;
     static string _folder;
     static Dictionary<string, string> _files; // assembly -> entry or path
@@ -55,6 +71,7 @@ public static class Framework
         if (pack == null) return;
         _folder = pack;
         foreach (var f in Directory.GetFiles(pack, "*.dll")) _files[System.IO.Path.GetFileNameWithoutExtension(f)] = f;
+        foreach (var (name, file) in Extra) if (System.IO.File.Exists(ExtraFile(file))) _files[name] = ExtraFile(file);
     }
 
     /// <summary>ASP.NET's reference assemblies, for the projects that say they use it.</summary>
@@ -256,6 +273,7 @@ public static class Framework
         var result = new List<Reference>();
         var wanted = new Queue<string>(everything ? web ? _files.Keys.Concat(_web.Keys) : _files.Keys : Usual.Where(_files.ContainsKey));
         var seen = new HashSet<string>(wanted);
+        foreach (var l in libraries) if (Array.Exists(Extra, e => e.Name == l.Name)) seen.Add(l.Name); // the package's own
         void Want(string assembly) { if (Has(assembly, web) && seen.Add(assembly)) wanted.Enqueue(assembly); }
         foreach (var n in needs ?? Array.Empty<string>()) Want(n);
         if (!everything)
@@ -361,8 +379,8 @@ public static class Framework
         using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
         {
             var index = new StringBuilder();
-            var names = Directory.GetFiles(pack, "*.dll");
-            Array.Sort(names, StringComparer.Ordinal);
+            var names = Directory.GetFiles(pack, "*.dll").Concat(Extra.Select(e => ExtraFile(e.File))).ToArray();
+            Array.Sort(names, (a, b) => string.CompareOrdinal(System.IO.Path.GetFileName(a), System.IO.Path.GetFileName(b)));
             foreach (var f in names)
             {
                 byte[] image = System.IO.File.ReadAllBytes(f);

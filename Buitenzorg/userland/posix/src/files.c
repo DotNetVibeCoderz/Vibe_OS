@@ -8,9 +8,11 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <limits.h>
 #include <string.h>
 #include <sys/epoll.h>
 #include <sys/ioctl.h>
+#include <sys/signalfd.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
 #include <termios.h>
@@ -19,11 +21,12 @@
 #define SYS_epoll_pwait2 441
 #endif
 
-enum kind { K_FREE, K_TTY, K_FILE, K_DIR, K_NULL, K_ZERO, K_RANDOM, K_PIPE, K_EVENT, K_SOCK, K_EPOLL };
+enum kind { K_FREE, K_TTY, K_FILE, K_DIR, K_NULL, K_ZERO, K_RANDOM, K_PIPE, K_EVENT, K_SOCK, K_EPOLL, K_SIGNAL };
 
 #define PIPE_SIZE 65536
 #define BUF_SIZE (128u << 10)
-#define PATH_LEN 768
+#define PATH_LEN BZ_PATH
+enum { SHELL_RUN = 58 };
 #define MAX_EPOLL_WATCH 256
 
 struct epoll_entry {
@@ -60,7 +63,7 @@ struct file {
     uint64_t mtime;
     /* K_PIPE: read end, write end (a socketpair has both) */
     struct ring *in, *out;
-    /* K_EVENT */
+    /* K_EVENT; K_SIGNAL: the signals it is for */
     uint64_t count;
     int semaphore;
     struct bz_sock *sock;
@@ -159,8 +162,14 @@ static int full(char *out, int dirfd, const char *path)
     }
     if (w == out) *w++ = '/';
     *w = 0;
-    static const char *const moved[][2] = { { "/tmp", "/ram" }, { "/var/tmp", "/ram" }, { "/dev/shm", "/ram" } };
-    for (unsigned i = 0; i < 3; i++) {
+    /* (the root certificates are the ones Peramban brings, and so are the
+       fonts as wide as Arial and Times) */
+    static const char *const moved[][2] = {
+        { "/tmp", "/ram" }, { "/var/tmp", "/ram" }, { "/dev/shm", "/ram" },
+        { "/etc/ssl/certs/ca-certificates.crt", "/disk/PERAMBAN/CACERT.PEM" }, { "/etc/ssl/cert.pem", "/disk/PERAMBAN/CACERT.PEM" },
+        { "/usr/share/fonts", "/disk/FONTS" }, { "/usr/local/share/fonts", "/disk/PERAMBAN" },
+    };
+    for (unsigned i = 0; i < sizeof moved / sizeof *moved; i++) {
         size_t n = strlen(moved[i][0]);
         if (!strncmp(out, moved[i][0], n) && (out[n] == 0 || out[n] == '/')) {
             size_t m = strlen(moved[i][1]);
@@ -171,6 +180,8 @@ static int full(char *out, int dirfd, const char *path)
     }
     return 0;
 }
+
+HID int bzf_full(char *out, const char *path) { return full(out, AT_FDCWD, path); }
 
 struct info { uint64_t size, dir, mtime; };
 
@@ -310,6 +321,29 @@ HID long bzf_read_map(int fd, void *to, size_t n, uint64_t off)
 
 /* ---- pipes ------------------------------------------------------------------------ */
 
+/* Used again and never given back: a thread may still be looking at a pipe
+   (poll, a read that waits) when another closes both its ends. */
+static struct ring *spare;
+static volatile int spare_lock;
+
+static struct ring *ring_new(void)
+{
+    bz_lock(&spare_lock);
+    struct ring *r = spare;
+    if (r) memcpy(&spare, r->data, sizeof spare);
+    bz_unlock(&spare_lock);
+    if (!r) return pages(sizeof *r);
+    r->at = r->len = 0;
+    return r;
+}
+static void ring_done(struct ring *r)
+{
+    bz_lock(&spare_lock);
+    memcpy(r->data, &spare, sizeof spare);
+    spare = r;
+    bz_unlock(&spare_lock);
+}
+
 static long ring_read(struct ring *r, unsigned char *p, size_t n, int nonblock)
 {
     for (;;) {
@@ -361,7 +395,7 @@ static long ring_write(struct ring *r, const unsigned char *p, size_t n, int non
 
 static long make_pipe(int *out, int flags, int both)
 {
-    struct ring *a = pages(sizeof *a), *b = both ? pages(sizeof *b) : 0;
+    struct ring *a = ring_new(), *b = both ? ring_new() : 0;
     if (!a || (both && !b)) return -ENOMEM;
     bz_lock(&table);
     struct file *r = new_file(K_PIPE), *w = r ? new_file(K_PIPE) : 0;
@@ -439,7 +473,11 @@ static long control(struct file *f, int fd, unsigned long what, void *p)
     }
     case TCGETS: memcpy(p, &tty_now, 60); return 0;
     case TCSETS: case TCSETSW: case TCSETSF: {
+        int crlf = (tty_now.c_oflag & (OPOST | ONLCR)) == (OPOST | ONLCR);
         memcpy(&tty_now, p, 60);
+        int now = (tty_now.c_oflag & (OPOST | ONLCR)) == (OPOST | ONLCR);
+        /* whether a line feed also goes to the first column */
+        if (now != crlf && tty_streams() & 2) bz_write(now ? "\33[20h" : "\33[20l", 5);
         uint64_t mode = tty_now.c_lflag & ICANON ? BZ_TTY_LINES : tty_now.c_lflag & ISIG ? BZ_TTY_KEYS : BZ_TTY_ALL_KEYS;
         return BZ_IS_ERROR(bz_syscall(BZ_TTY_OP, BZ_TTY_MODE, mode, 0)) ? -ENOTTY : 0;
     }
@@ -495,6 +533,37 @@ HID long bzf_open_at(int dirfd, const char *name, int flags, int mode)
     return fd;
 }
 
+/* what all signalfds together are for */
+static void watch_signals(void)
+{
+    uint64_t of = 0;
+    bz_lock(&table);
+    for (int i = 0; i < MAX_FILES; i++) if (files[i] && files[i]->kind == K_SIGNAL) of |= files[i]->count;
+    bz_unlock(&table);
+    bz_signal_watch(of);
+}
+
+static long make_signalfd(int fd, uint64_t of, int flags)
+{
+    long r = -ENFILE;
+    struct file *f;
+    if (fd >= 0) {
+        if (!(f = get(fd)) || f->kind != K_SIGNAL) return -EINVAL;
+        f->count = of;
+        r = fd;
+    } else {
+        bz_lock(&table);
+        if ((f = new_file(K_SIGNAL))) {
+            f->count = of;
+            f->flags = O_RDONLY | (flags & O_NONBLOCK);
+            if ((r = give(f, 0, flags & O_CLOEXEC)) < 0) f->kind = K_FREE;
+        }
+        bz_unlock(&table);
+    }
+    if (r >= 0) watch_signals();
+    return r;
+}
+
 static long close_fd(int fd)
 {
     bz_lock(&table);
@@ -513,6 +582,9 @@ static long close_fd(int fd)
         bz_unlock(&ef->epoll->lock);
     }
     int last = --f->refs == 0 && f != &tty;
+    /* away from the table first: another thread's close looks through every epoll */
+    struct epoll_set *watches = last ? f->epoll : 0;
+    if (last) f->epoll = 0;
     bz_unlock(&table);
     if (!last) return 0;
     long r = 0;
@@ -531,17 +603,16 @@ static long close_fd(int fd)
             if (i == 0) g->readers--; else g->writers--;
             int gone = !g->readers && !g->writers;
             bz_unlock(&g->lock);
-            if (gone) unpages(g, sizeof *g);
+            if (gone) ring_done(g);
         }
     }
     if (f->kind == K_SOCK) bzs_close(f->sock);
-    if (f->kind == K_EPOLL && f->epoll) {
-        unpages(f->epoll, sizeof *f->epoll);
-        f->epoll = 0;
-    }
+    unpages(watches, sizeof *watches);
+    int was = f->kind;
     bz_lock(&table);
     f->kind = K_FREE;
     bz_unlock(&table);
+    if (was == K_SIGNAL) watch_signals();
     return r;
 }
 
@@ -598,6 +669,18 @@ static long do_read(int fd, void *p, size_t n)
             if (nb) return -EAGAIN;
             bz_nap(500000);
         }
+    case K_SIGNAL:
+        if (n < sizeof(struct signalfd_siginfo)) return -EINVAL;
+        for (;;) {
+            int sig = bz_signal_take(f->count);
+            if (sig) {
+                memset(p, 0, sizeof(struct signalfd_siginfo));
+                ((struct signalfd_siginfo *)p)->ssi_signo = (uint32_t)sig;
+                return sizeof(struct signalfd_siginfo);
+            }
+            if (nb) return -EAGAIN;
+            bz_nap(1000000);
+        }
     case K_SOCK: return bzs_read(f->sock, p, n, 0, nb);
     }
     return -EBADF;
@@ -611,7 +694,8 @@ static long do_write(int fd, const void *p, size_t n)
     case K_TTY:
         for (size_t at = 0; at < n;) {
             size_t part = n - at > 16384 ? 16384 : n - at;
-            bz_write((const char *)p + at, part);
+            if (fd != 2 || BZ_IS_ERROR(bz_syscall(BZ_TTY_OP, BZ_TTY_ERROR, (uint64_t)p + at, part)))
+                bz_write((const char *)p + at, part);
             at += part;
         }
         return (long)n;
@@ -674,6 +758,25 @@ static void fill(struct kstat *s, const char *path, uint32_t mode, uint64_t size
     s->atime = s->mtime = s->ctime = (int64_t)mtime;
 }
 
+/* /bin/NAME, and the other usual folders: the shell's commands and the installed
+   apps are no files, but programs look along PATH before they start one. */
+static int command_there(const char *path)
+{
+    static const char *const bins[] = { "/bin/", "/usr/bin/", "/usr/local/bin/" };
+    for (unsigned i = 0; i < sizeof bins / sizeof *bins; i++) {
+        size_t n = strlen(bins[i]), m = strlen(path);
+        if (strncmp(path, bins[i], n) || m == n || m - n > 64) continue;
+        for (const char *p = path + n; *p; p++)
+            if (!((*p | 32) >= 'a' && (*p | 32) <= 'z') && !(*p >= '0' && *p <= '9') && !strchr("._+-[", *p)) return 0;
+        if (path[n] == '-') return 0;
+        char ask[72] = "which ", out[256];
+        strcpy(ask + 6, path + n);
+        uint64_t r = bz_syscall(SHELL_RUN, (uint64_t)ask, (uint64_t)out, sizeof out);
+        return !BZ_IS_ERROR(r) && !(r >> 32);
+    }
+    return 0;
+}
+
 static long stat_path(int dirfd, const char *name, struct kstat *s)
 {
     char path[PATH_LEN];
@@ -683,6 +786,7 @@ static long stat_path(int dirfd, const char *name, struct kstat *s)
     if (!strncmp(path, "/dev/", 5)) { fill(s, path, S_IFCHR | 0666, 0, 0); return 0; }
     bzf_flush_all();
     e = look(path, &i);
+    if (e == -ENOENT && command_there(path)) { fill(s, path, S_IFREG | 0755, 1, 0); return 0; }
     if (e < 0) return e;
     fill(s, path, i.dir ? S_IFDIR | 0755 : S_IFREG | 0644, i.size, i.mtime);
     return 0;
@@ -792,6 +896,7 @@ static int ready(int fd, int events)
     case K_EVENT: r = POLLOUT | (f->count ? POLLIN : 0); break;
     case K_SOCK: r = bzs_ready(f->sock, events); break;
     case K_EPOLL: r = 0; break;
+    case K_SIGNAL: r = bz_signals(f->count) ? POLLIN : 0; break;
     default: r = POLLIN | POLLOUT;
     }
     return r & (events | POLLERR | POLLHUP | POLLNVAL);
@@ -972,6 +1077,13 @@ static long vectors(int fd, const struct iovec *v, long n, int write, int64_t at
 {
     struct file *f = get(fd);
     if (!f) return -EBADF;
+    if (write && at < 0 && n > 1) { /* a line and its end arrive together, as from write() */
+        char all[PIPE_BUF];
+        size_t len = 0;
+        long i = 0;
+        for (; i < n && v[i].iov_len <= sizeof all - len; i++) { memcpy(all + len, v[i].iov_base, v[i].iov_len); len += v[i].iov_len; }
+        if (i == n) return len ? do_write(fd, all, len) : 0;
+    }
     long done = 0;
     for (long i = 0; i < n; i++) {
         if (!v[i].iov_len) continue;
@@ -1006,6 +1118,16 @@ static long duplicate(int fd, int to, int exact, int cx)
 }
 
 static int64_t nanos_of(const long *ts) { return ts ? ts[0] * 1000000000ll + ts[1] : -1; }
+
+/* The program is in the folder it was started in. Before the program's own
+ * constructors, but not earlier: the time of a file needs thread-local storage. */
+__attribute__((constructor(101))) static void begin(void)
+{
+    char path[PATH_LEN];
+    struct info i;
+    uint64_t n = bz_syscall(BZ_PROC_ARGS, (uint64_t)path, sizeof path, 2);
+    if (!BZ_IS_ERROR(n) && n && n < sizeof path && path[0] == '/' && look(path, &i) == 0 && i.dir) strcpy(cwd, path);
+}
 
 HID long bzf_file(long n, long a, long b, long c, long d, long e, long g, int *known)
 {
@@ -1126,6 +1248,8 @@ HID long bzf_file(long n, long a, long b, long c, long d, long e, long g, int *k
     case SYS_umask: return 022;
     case SYS_pipe2: return make_pipe((int *)a, (int)b, 0);
     case SYS_socketpair: return make_pipe((int *)d, (int)b & (O_NONBLOCK | O_CLOEXEC), 1);
+    case SYS_signalfd4:
+        return c != 8 || !b ? -EINVAL : make_signalfd((int)a, *(const uint64_t *)b, (int)d);
     case SYS_eventfd2: d = b;
 #ifdef SYS_open
     event:

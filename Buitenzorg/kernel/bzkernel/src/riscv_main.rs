@@ -80,6 +80,9 @@ mod screensaver;
 mod script;
 mod service;
 mod shell;
+mod shparse;
+mod textutils;
+mod awk;
 mod coreutils;
 mod csx;
 mod bzpkg;
@@ -462,6 +465,14 @@ fn memory_self_test() -> bool {
     let v: alloc::vec::Vec<u64> = (0..131_072u64).map(|i| i * 3).collect();
     check("heap 1 MiB vector", v.iter().enumerate().all(|(i, &x)| x == i as u64 * 3));
     drop(v);
+    match allocator::growth_test() {
+        Ok(Some((a, b))) => println!("[riscv] the kernel heap grew by itself from {a} to {b} MiB"),
+        Ok(None) => println!("[riscv] too little RAM to let the kernel heap grow"),
+        Err(e) => {
+            println!("[riscv] {e}");
+            check("the heap grows", false);
+        }
+    }
 
     const KVA: u64 = 0xFFFF_E000_0000_0000;
     const UVA: u64 = 0x40_0000;
@@ -830,7 +841,9 @@ fn run_boot_programs(info: &boot::BootInfo) {
         return;
     }
     println!("[riscv] user programs from {}", if from_disk { "/disk (virtio-blk)" } else { "Limine boot modules" });
-    let frames0 = memory::frames_in_use();
+    // without what the programs leave in /ram on purpose (the crash report)
+    let frames = || memory::frames_in_use() - crate::ramdisk::pages_held();
+    let frames0 = frames();
     let mut all_ok = true;
 
     if let Some(image) = find("hello") {
@@ -892,7 +905,7 @@ fn run_boot_programs(info: &boot::BootInfo) {
         debug::self_test("crashme", "crashme::level2", "crashme::level1");
         appprof::self_test("crashme", "crashme::hot", "crashme::cold");
     }
-    let leaked = memory::frames_in_use() as i64 - frames0 as i64;
+    let leaked = frames() as i64 - frames0 as i64;
     println!("[riscv] programs done; frames leaked: {}", leaked);
     if all_ok && leaked == 0 {
         println!("[kernel] MILESTONE: RISCV PROCESSES OK (every program exited 0, every frame returned)");

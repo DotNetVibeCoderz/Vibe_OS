@@ -79,6 +79,7 @@ mod genart;
 #[allow(dead_code)]
 mod csx;
 mod scriptui;
+mod proghost;
 mod sys;
 mod threads;
 
@@ -130,7 +131,9 @@ impl Host for BzHost {
         dapserver::output("stdout", text);
     }
     fn write_err(&mut self, text: &str) {
-        sys::print(text);
+        if !sys::print_error(text) {
+            sys::print(text);
+        }
         dapserver::output("stderr", text);
     }
     fn read_line(&mut self) -> Option<String> {
@@ -140,10 +143,10 @@ impl Host for BzHost {
         console::terminal(op)
     }
     fn monotonic_millis(&mut self) -> u64 {
-        sys::syscall(threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000 - self.t0
+        threads::now_ns() / 1_000_000 - self.t0
     }
     fn monotonic_nanos(&mut self) -> u64 {
-        sys::syscall(threads::CLOCK_NANOS, 0, 0, 0)
+        threads::now_ns()
     }
     fn wall_clock_millis(&mut self) -> i64 {
         sys::unix_millis()
@@ -200,6 +203,14 @@ impl Host for BzHost {
     // System.Net.Sockets over TCP_OP / NET_* / DNS (sockhost.rs).
     fn socket(&mut self, op: rustclr_core::sockets::SocketOp<'_>) -> rustclr_core::sockets::SocketReply {
         sockhost::socket(op)
+    }
+    // System.Diagnostics.Process: commands of the shell (proghost.rs).
+    fn program(&mut self, op: rustclr_core::programs::ProgramOp<'_>) -> i64 {
+        proghost::program(op)
+    }
+    // GC.GetGCMemoryInfo: the machine's memory. What is free nobody says.
+    fn memory(&mut self) -> Option<rustclr_core::memory::MachineMemory> {
+        sys::memory_mib().map(|mib| rustclr_core::memory::MachineMemory { total: mib << 20, free: None })
     }
     // RandomNumberGenerator: the kernel's RANDOM syscall.
     fn random_bytes(&mut self, buf: &mut [u8]) -> bool {
@@ -327,6 +338,9 @@ extern "C" fn clr_main() -> ! {
     let mut jit_choice: Option<bool> = None;
     prog_args.retain(|a| match a.as_str() {
         "--nojit" => { jit_choice = Some(false); false }
+        // `--clrmap`: the kernel learns the names of compiled methods, for
+        // `prof` and crash reports
+        "--clrmap" => { jit::name_code(); false }
         "--clrjit" => { jit_choice = Some(true); false }
         // SkiaSharp with a GRContext on the 3D device (default: when a GPU draws)
         "--gpu" => { g3d::offer(true); false }
@@ -353,7 +367,7 @@ extern "C" fn clr_main() -> ! {
         sys::exit(3);
     }
     threads::install();
-    let t0 = sys::syscall(threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000;
+    let t0 = threads::now_ns() / 1_000_000;
 
     let mut interp = Interpreter::with_host(Box::new(BzHost { args: prog_args, t0, gpu: None }));
     // Threads this program starts get the same console.
@@ -361,6 +375,11 @@ extern "C" fn clr_main() -> ! {
     interp.set_stack(STACK as usize);
     interp.loader.set_program_files(alloc::sync::Arc::new(DiskFiles));
     rustclr_bcl::install(&mut interp);
+    // relative paths count from where the program was started
+    let folder = sys::folder();
+    if folder.starts_with('/') && fshost::kind(&folder) == rustclr_core::PathKind::Directory {
+        rustclr_bcl::paths::set_current_dir(&folder);
+    }
     // .NET's own library (System.Xml, System.Data, System.Text.Json, ...): only
     // its index is read here, an assembly when a method needs it.
     rustclr_bcl::library::offer_from(&mut interp, alloc::sync::Arc::new(|at, len| sys::read_at("/disk/DOTNET/LIBRARY.PAK", at, len)));
@@ -412,6 +431,11 @@ extern "C" fn clr_main() -> ! {
     if prof_top.is_some() {
         interp.profiler = Some(rustclr_core::profile::Profiler::new(&interp.loader.registry, rustclr_core::profile::DEFAULT_PERIOD_NANOS));
     }
+    // SETTING: 0 = read, 7 = the language of the desktop
+    let lang = if sys::syscall(53, 0, 7, 0) == 1 { "en_US.UTF-8" } else { "id_ID.UTF-8" };
+    for (name, value) in [("HOME", "/disk"), ("PATH", "/disk"), ("USER", "buitenzorg"), ("SHELL", "/bin/sh"), ("LANG", lang)] {
+        rustclr_bcl::set_variable(name, value);
+    }
     if console::is_terminal() {
         for (name, value) in [("TERM", "xterm-256color"), ("COLORTERM", "truecolor"), ("TERM_PROGRAM", "Buitenzorg")] {
             rustclr_bcl::set_variable(name, value);
@@ -450,7 +474,7 @@ extern "C" fn clr_main() -> ! {
         gc.peak_live_bytes / 1024,
         used / 1024,
         committed >> 20,
-        sys::syscall(threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000 - t0,
+        threads::now_ns() / 1_000_000 - t0,
         jit_note
     ));
     sys::exit(code)

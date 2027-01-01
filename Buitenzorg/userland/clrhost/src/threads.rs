@@ -9,7 +9,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::arch::global_asm;
-use core::sync::atomic::AtomicU32;
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use rustclr_thread::sync::Mutex;
 use rustclr_thread::Hooks;
@@ -23,8 +23,11 @@ pub const THREAD_JOIN: u64 = 17;
 pub const THREAD_EXIT: u64 = 18;
 pub const FUTEX_WAKE: u64 = 20;
 pub const THREAD_SELF: u64 = 21;
+#[cfg(not(target_arch = "riscv64"))]
+pub const THREAD_TLS: u64 = 87;
 pub const FUTEX_WAIT_TIMEOUT: u64 = 43;
 pub const CLOCK_NANOS: u64 = 44;
+const CLOCK_RATE: u64 = 0x7A48;
 
 /// What a new thread runs.
 struct Start {
@@ -69,6 +72,9 @@ extern "C" {
 #[no_mangle]
 extern "C" fn bz_clr_thread_main(start: usize) -> ! {
     let start = unsafe { Box::from_raw(start as *mut Start) };
+    let mut block = crate::native::tls::Block::new();
+    // SAFETY: it lies on the thread's stack for as long as the thread runs.
+    unsafe { crate::native::tls::enter(&mut block) };
     (start.entry)(start.arg);
     crate::native::tls::leave();
     DONE.lock().unwrap().push((current_id(), start.stack));
@@ -133,12 +139,35 @@ fn wake(word: &AtomicU32, count: u32) {
     }
 }
 
-pub fn now_ns() -> u64 {
-    sys::syscall(CLOCK_NANOS, 0, 0, 0)
+/// The processor's own counter, which the kernel's clock is made from.
+fn ticks() -> u64 {
+    #[cfg(target_arch = "x86_64")]
+    return unsafe { core::arch::x86_64::_rdtsc() };
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let t: u64;
+        #[cfg(target_arch = "aarch64")]
+        unsafe { core::arch::asm!("isb", "mrs {}, cntvct_el0", out(reg) t, options(nomem, nostack)) };
+        #[cfg(target_arch = "riscv64")]
+        unsafe { core::arch::asm!("rdtime {}", out(reg) t, options(nomem, nostack)) };
+        t
+    }
 }
 
-fn current_id() -> u64 {
-    sys::syscall(THREAD_SELF, 0, 0, 0)
+/// Nanoseconds per tick * 2^32; 0 as long as the kernel has not said.
+static TICK: AtomicU64 = AtomicU64::new(0);
+
+/// What CLOCK_NANOS answers, without asking: a runtime looks at the clock
+/// thousands of times a second.
+pub fn now_ns() -> u64 {
+    match TICK.load(Ordering::Relaxed) {
+        0 => sys::syscall(CLOCK_NANOS, 0, 0, 0),
+        tick => (ticks() as u128 * tick as u128 >> 32) as u64,
+    }
+}
+
+pub fn current_id() -> u64 {
+    crate::native::tls::id()
 }
 
 fn yield_now() {
@@ -159,5 +188,10 @@ static HOOKS: Hooks = Hooks { spawn, join, wait, wake, now_ns, current_id, yield
 
 /// Give RustCLR its threads. Before anything starts a thread.
 pub fn install() {
+    let rate = sys::syscall(CLOCK_NANOS, CLOCK_RATE, 0, 0);
+    if rate != 0 && !sys::is_err(rate) {
+        TICK.store((1_000_000_000u128 << 32).div_ceil(rate as u128) as u64, Ordering::Relaxed);
+    }
+    crate::native::tls::begin();
     rustclr_thread::install(&HOOKS);
 }

@@ -94,6 +94,7 @@ public static class Program
         Check("names the code and the line", bad.Errors.Count == 1 && bad.Errors[0].Contains("CS0103") && bad.Errors[0].Contains("baris 5"),
             bad.Errors.Count > 0 ? bad.Errors[0] : "");
 
+        Pictures();
         Parts();
         // Windows does not delete a DLL that is loaded: the next run does
         string temp = Path.GetTempPath().Replace('\\', '/').TrimEnd('/');
@@ -112,6 +113,39 @@ public static class Program
     {
         try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>The libraries the system has its own of, without a package. They
+    /// run where RustCLR has them; on a PC the packages are not beside this.</summary>
+    static void Pictures()
+    {
+        var both = Compile("Drawn", """
+            using System.Drawing;
+            using SkiaSharp;
+            public static class Drawn
+            {
+                public static string Make()
+                {
+                    using var bitmap = new Bitmap(8, 8);
+                    using (var g = Graphics.FromImage(bitmap)) { g.Clear(Color.White); g.FillRectangle(Brushes.Red, 2, 2, 4, 4); }
+                    using var skia = new SKBitmap(8, 8);
+                    using (var canvas = new SKCanvas(skia)) { canvas.Clear(SKColors.White); using var paint = new SKPaint { Color = SKColors.Blue }; canvas.DrawRect(2, 2, 4, 4, paint); }
+                    return bitmap.GetPixel(3, 3).Name + " " + bitmap.GetPixel(0, 0).Name + " " + skia.GetPixel(3, 3) + " " + skia.GetPixel(0, 0);
+                }
+            }
+            """, true);
+        string made = both.Success && Compiler.OnDevice ? Assembly.Load(both.Image).GetType("Drawn")?.GetMethod("Make")?.Invoke(null, null) as string : null;
+        Check("SkiaSharp and System.Drawing without a package", both.Success && (!Compiler.OnDevice || made == "ffff0000 ffffffff #ff0000ff #ffffffff"), made ?? string.Join(" / ", both.Errors));
+        var job = new Job { Name = "Window", LibraryIfNoMain = true };
+        job.Add("window.cs", """
+            using Avalonia; using Avalonia.Controls; using Avalonia.Themes.Fluent; using Buitenzorg.Avalonia;
+            AppBuilder.Configure<App>().UseBuitenzorg().SetupWithoutStarting();
+            return BuitenzorgHost.Run(new Window { Width = 320, Height = 200, Content = new Button { Content = "Halo" } });
+            sealed class App : Application { public override void Initialize() => Styles.Add(new FluentTheme()); }
+            """);
+        foreach (var r in Compiler.LibraryReferences(job.Sources.Select(s => s.Text.ToString()))) job.Libraries.Add(Reference.File(r));
+        var window = Compiler.OnDevice ? Compiler.Compile(job) : null;
+        Check("an Avalonia window without a package", window == null || window.Success, window == null ? "" : string.Join(" / ", window.Errors));
     }
 
     /// <summary>What needs no compile: versions, frameworks, XML, the index.</summary>

@@ -171,7 +171,22 @@ profil pid 1000 'crashme': 149 sampel dalam 1506 ms (147 di program, 2 di kernel
        28  18.7  crashme_Crash__Cold
         2   1.3  [kernel: syscall]
         1   0.6  bz_clock_nanos
+     kali     waktu (termasuk menunggu)  panggilan sistem
+     5246        93.974 ms  CLOCK_NANOS
+        2         0.057 ms  FAULT_HANDLER
 ```
+
+The lower part counts the system calls the program made while it was
+profiled, with their time (waiting included). A program that is busy "in the
+kernel" usually repeats one call: thousands of `FUTEX_WAIT` that end at once,
+or `TCP_OP` without waiting. Below that come the files and folders those calls
+named most often.
+
+Code that a program compiles while it runs has no symbols, so a .NET program
+shows up as `(tanpa simbol)`. Start it with `--clrmap`, and the report names its
+methods: `APP.dll --clrmap`, or `app --clrmap` for an installed one. Crash
+reports name them too. A program with a compiler of its own can do the same
+with [`PROF_ZONE`](abi.md).
 
 | Command | |
 |---|---|

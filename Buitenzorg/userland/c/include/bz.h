@@ -24,7 +24,7 @@ enum {
 };
 
 /* TTY_OP operations (docs/abi.md): the terminal the program was started in */
-enum { BZ_TTY_SIZE = 0, BZ_TTY_CURSOR = 1, BZ_TTY_MODE = 2, BZ_TTY_READ = 3, BZ_TTY_CATCH = 4, BZ_TTY_SIGNAL = 5, BZ_TTY_STREAMS = 6 };
+enum { BZ_TTY_SIZE = 0, BZ_TTY_CURSOR = 1, BZ_TTY_MODE = 2, BZ_TTY_READ = 3, BZ_TTY_CATCH = 4, BZ_TTY_SIGNAL = 5, BZ_TTY_STREAMS = 6, BZ_TTY_ERROR = 7 };
 /* BZ_TTY_MODE: whole lines, single keys, single keys and Ctrl+C */
 enum { BZ_TTY_LINES = 0, BZ_TTY_KEYS = 1, BZ_TTY_ALL_KEYS = 2 };
 /* BZ_TTY_READ's end of the input */

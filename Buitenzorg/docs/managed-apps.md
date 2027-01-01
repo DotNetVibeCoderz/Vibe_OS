@@ -240,6 +240,25 @@ Dataflow and Pipelines. That second part is `/disk/DOTNET/LIBRARY.PAK` (2.8 MB,
 MIT); a program that uses none of it never reads the file. `System.Net.Http`
 (`HttpClient`, HTTPS and HTTP/2) and ASP.NET Core run too.
 
+A console app starts in the folder it was typed in, so relative paths count from
+there.
+
+### Other programs
+
+`System.Diagnostics.Process` runs commands of the shell and programs (permission
+`system`): `/bin/sh -c`, `/bin/bash SCRIPT`, a command such as `sort`, an app, or
+an ELF file. Arguments, folder, input, output, `ExitCode`, `WaitForExitAsync`,
+`Exited` and `Kill` work as on .NET. Three things differ:
+
+- a program has one stream for all it prints, so its errors arrive in
+  `StandardOutput`. `StandardError` has them when it is the only one redirected;
+- the keyboard stays with your app: a program whose input is not redirected
+  finds no input;
+- variables reach the shell, but not the programs it starts.
+
+With `UseShellExecute = true` a web address, a folder or a document opens in the
+app for it, as `open` does ([shell](shell.md)).
+
 ### Databases
 
 Database clients are NuGet packages, and they run unmodified:
@@ -265,8 +284,8 @@ device: SQLite (`e_sqlite3`), LibGit2Sharp, libsodium.
 What is refused, with the reason in the message:
 
 - C++ libraries that need `libstdc++.so.6`;
-- x86-64 libraries built with a stack protector that reads the thread register
-  (`__stack_chk_fail`).
+- libraries that read their thread variables straight off the thread register
+  (`-ftls-model=initial-exec`).
 
 Native code has no network, pipes or child processes: such calls fail with an
 error code. Managed code has the network (`System.Net`).
@@ -285,9 +304,9 @@ of the runtime.
   interpreted. How that compares: [language-benchmark.md](language-benchmark.md). Under QEMU's software emulation a click takes a noticeable fraction
   of a second; on KVM, WHPX or real hardware it is much faster. The toolkit caches
   layout and styles and draws with kernel ops for this reason.
-- **Threads.** A program can have about 119 threads alive at once: its address space is
-  1 GiB, 768 MiB of that is set aside for the heap, and each thread has a 2 MiB stack.
-  Starting one more throws `OutOfMemoryException`. Tasks (`Task.Run`, `async`) share a
-  few threads and are not limited by this.
+- **Memory.** A program may use all the memory the machine has; its heap gets a frame
+  when it is first touched. A large one needs a lot: the libraries of an ASP.NET Core
+  site take some 200 MB once they are loaded, and every busy thread keeps its own
+  compiled code.
 - Long lists have controls only for the rows on screen. A `TreeView` does not: every node is a control
   the program made.

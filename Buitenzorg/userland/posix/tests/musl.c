@@ -1,5 +1,6 @@
 /* The ported C library on the device: files, folders, memory, time, threads
- * with thread-local storage, pipes, poll, sockets and names. Prints one line a
+ * with thread-local storage, pipes, poll, sockets and names, other programs and
+ * signals. Prints one line a
  * check and "MILESTONE: MUSL OK" when all hold. `musl net` also fetches a page
  * from the internet. */
 #include <arpa/inet.h>
@@ -15,16 +16,19 @@
 #include <semaphore.h>
 #include <setjmp.h>
 #include <signal.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/mman.h>
+#include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/time.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #include <wchar.h>
@@ -194,13 +198,33 @@ static void files(const char *dir)
 static void *server(void *arg)
 {
     int l = (int)(intptr_t)arg;
-    int c = accept(l, 0, 0);
+    struct sockaddr_in who = { 0 }, me = { 0 }, asked = { 0 };
+    socklen_t k = sizeof who, k2 = sizeof me, k3 = sizeof asked;
+    int c = accept(l, (void *)&who, &k);
     if (c < 0) return 0;
     char buf[2048];
     long n, all = 0;
+    getpeername(c, (void *)&asked, &k3);
+    if (who.sin_addr.s_addr != htonl(INADDR_LOOPBACK) || !who.sin_port || getsockname(l, (void *)&me, &k2) || me.sin_addr.s_addr != htonl(INADDR_LOOPBACK)
+        || asked.sin_addr.s_addr != who.sin_addr.s_addr || asked.sin_port != who.sin_port) { close(c); return 0; }
     while (all < 200000 && (n = read(c, buf, sizeof buf)) > 0) { all += n; if (write(c, buf, (size_t)n) != n) break; }
     close(c);
     return (void *)all;
+}
+
+/* epolls and pipes come and go in several threads at once */
+static void *closer(void *p)
+{
+    intptr_t bad = 0;
+    for (int i = 0; i < 400; i++) {
+        int ep = epoll_create1(0), two[2];
+        char c = 'x';
+        if (ep < 0 || pipe(two)) { bad++; continue; }
+        struct epoll_event ev = { .events = EPOLLIN };
+        bad += epoll_ctl(ep, EPOLL_CTL_ADD, two[0], &ev) != 0 || write(two[1], &c, 1) != 1 || epoll_wait(ep, &ev, 1, 0) != 1;
+        bad += close(ep) != 0 || close(two[0]) != 0 || close(two[1]) != 0;
+    }
+    return (void *)(bad + (intptr_t)p);
 }
 
 static void talk(void)
@@ -225,6 +249,12 @@ static void talk(void)
     uint64_t v = 0;
     check("eventfd", e >= 0 && read(e, &v, 8) == 8 && v == 3 && read(e, &v, 8) < 0 && errno == EAGAIN);
 
+    pthread_t many[4];
+    void *bad = 0;
+    int fine = 1;
+    for (int i = 0; i < 4; i++) fine &= pthread_create(&many[i], 0, closer, 0) == 0;
+    for (int i = 0; i < 4; i++) fine &= pthread_join(many[i], &bad) == 0 && !bad;
+    check("epolls and pipes of four threads", fine);
     /* epoll: level-triggered, edge-triggered, oneshot, epoll_pwait2 */
     int ep = epoll_create1(EPOLL_CLOEXEC);
     struct epoll_event ev = { .events = EPOLLIN | EPOLLET, .data.u64 = 0xCAFEBABE12345678ull };
@@ -250,6 +280,11 @@ static void talk(void)
     int l = socket(AF_INET, SOCK_STREAM, 0);
     struct sockaddr_in in = { .sin_family = AF_INET, .sin_port = htons(18081), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
     check("listen", l >= 0 && bind(l, (void *)&in, sizeof in) == 0 && listen(l, 4) == 0);
+    int l6 = socket(AF_INET6, SOCK_STREAM, 0), again = socket(AF_INET6, SOCK_STREAM, 0);
+    struct sockaddr_in6 in6 = { .sin6_family = AF_INET6, .sin6_port = htons(18081), .sin6_addr = IN6ADDR_LOOPBACK_INIT };
+    check("127.0.0.1 and ::1 on one port, each once", bind(l6, (void *)&in6, sizeof in6) == 0 && listen(l6, 4) == 0 && (bind(again, (void *)&in6, sizeof in6) != 0 || listen(again, 4) != 0));
+    close(again);
+    close(l6);
     pthread_t t;
     pthread_create(&t, 0, server, (void *)(intptr_t)l);
     int c = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
@@ -304,14 +339,166 @@ static int network(void)
     return strncmp(buf, "HTTP/1.", 7) != 0;
 }
 
-static jmp_buf back;
+/* ---- other programs --------------------------------------------------------- */
+
+extern char **environ;
+
+/* starts argv in `dir`; *in and *out are pipes to it (0 = the input is empty) */
+static int start(char *const argv[], char *const env[], const char *dir, int *in, int *out)
+{
+    int a[2] = { -1, -1 }, b[2];
+    pid_t pid = -1;
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    if (pipe2(b, O_CLOEXEC) || (in && pipe2(a, O_CLOEXEC))) return -1;
+    if (in) posix_spawn_file_actions_adddup2(&fa, a[0], 0);
+    else posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+    posix_spawn_file_actions_adddup2(&fa, b[1], 1);
+    posix_spawn_file_actions_adddup2(&fa, 1, 2);
+    if (dir) posix_spawn_file_actions_addchdir_np(&fa, dir);
+    errno = posix_spawnp(&pid, argv[0], &fa, 0, argv, env ? env : environ);
+    posix_spawn_file_actions_destroy(&fa);
+    close(b[1]);
+    if (in) { close(a[0]); *in = a[1]; }
+    if (errno) { close(b[0]); if (in) close(a[1]); return -1; }
+    *out = b[0];
+    return pid;
+}
+
+/* what it prints is `want` and it ends with `code` */
+static int says(char *const argv[], char *const env[], const char *dir, const char *input, const char *want, int code)
+{
+    char buf[400];
+    size_t n = 0;
+    int in, out, status = -1;
+    int pid = start(argv, env, dir, input ? &in : 0, &out);
+    if (pid < 0) return 0;
+    if (input) { if (write(in, input, strlen(input)) < 0) return 0; close(in); }
+    for (ssize_t k; n < sizeof buf - 1 && (k = read(out, buf + n, sizeof buf - 1 - n)) > 0;) n += (size_t)k;
+    buf[n] = 0;
+    close(out);
+    int ok = waitpid(pid, &status, 0) == pid && WIFEXITED(status) && WEXITSTATUS(status) == code && !strcmp(buf, want);
+    if (!ok) printf("  %s: status %#x, \"%s\"\n", argv[0], status, buf);
+    return ok;
+}
+#define RUN(...) (char *[]){ __VA_ARGS__, 0 }
+#define ME "/disk/MUSL.ELF"
+
+/* `musl child ...`: the program the tests start */
+static int child(int argc, char **argv)
+{
+    char line[200];
+    if (!strcmp(argv[0], "args")) for (int i = 1; i < argc; i++) printf("[%s]", argv[i]);
+    else if (!strcmp(argv[0], "echo")) while (fgets(line, sizeof line, stdin)) { printf("<%s", line); fflush(stdout); }
+    else if (!strcmp(argv[0], "sleep")) { printf("tidur\n"); fflush(stdout); sleep(60); }
+    else if (!strcmp(argv[0], "pwd")) puts(getcwd(line, sizeof line) ? line : "?");
+    else if (!strcmp(argv[0], "tty")) printf("%d%d", isatty(0), isatty(1));
+    return argc > 1 ? atoi(argv[1]) : 0;
+}
+
+/* whether `want` is what comes next; a pipe may bring it in parts */
+static int hears(int fd, const char *want)
+{
+    char got[100];
+    size_t n = 0, all = strlen(want);
+    while (n < all) {
+        struct pollfd p = { fd, POLLIN, 0 };
+        ssize_t k = poll(&p, 1, 20000) > 0 ? read(fd, got + n, all - n) : 0;
+        if (k <= 0) break;
+        n += (size_t)k;
+    }
+    if (n == all && !memcmp(got, want, all)) return 1;
+    printf("[%.*s] instead of %s", (int)n, got, want);
+    return 0;
+}
+
+static void programs(void)
+{
+    char here[300], buf[100];
+    int in, out, status = 0, pid;
+    getcwd(here, sizeof here);
+    check("a command", says(RUN("echo", "halo  kebun"), 0, 0, 0, "halo  kebun\n", 0));
+    check("its exit code", says(RUN("sh", "-c", "echo a; exit 3"), 0, 0, 0, "a\n", 3));
+    check("a script and its words", says(RUN("sh", "-c", "for i in 1 2; do echo \"$i $1\"; done", "sh", "dua kata"), 0, 0, 0, "1 dua kata\n2 dua kata\n", 0));
+    check("quotes", says(RUN("echo", "it's $HOME `x` \"y\""), 0, 0, 0, "it's $HOME `x` \"y\"\n", 0));
+    check("another folder", says(RUN("pwd"), 0, "/tmp", 0, "/ram\n", 0) && says(RUN("sh", "-c", "cd /; cd /ram; pwd"), 0, 0, 0, "/ram\n", 0));
+    check("a program starts in that folder", says(RUN(ME, "child", "pwd"), 0, "/tmp", 0, "/ram\n", 0) && says(RUN("sh", "-c", "cd /; " ME " child pwd"), 0, 0, 0, "/\n", 0));
+    mkdir("/disk/MUSLDIR", 0755); /* a folder with a date: read before the program had thread-local storage */
+    check("a program starts in a folder of the disk", says(RUN(ME, "child", "pwd"), 0, "/disk/MUSLDIR", 0, "/disk/MUSLDIR\n", 0) && rmdir("/disk/MUSLDIR") == 0);
+    check("the folder here", getcwd(buf, sizeof buf) && !strcmp(here, buf));
+    check("variables", says(RUN("sh", "-c", "echo \"$UJI\""), RUN("HOME=/disk", "UJI=teh 'manis'"), 0, 0, "teh 'manis'\n", 0));
+    check("input", says(RUN("/usr/bin/sort"), 0, 0, "c\na\nb\n", "a\nb\nc\n", 0));
+    check("a program", says(RUN(ME, "child", "args", "7", "dua kata", "\"x\""), 0, 0, 0, "[7][dua kata][\"x\"]", 7));
+    check("a program has no terminal there", says(RUN(ME, "child", "tty"), 0, 0, 0, "00", 0));
+    check("a program in a pipeline", says(RUN("sh", "-c", "echo satu | " ME " child echo | grep satu"), 0, 0, 0, "<satu\n", 0));
+    pid = start(RUN(ME, "child", "echo"), 0, 0, &in, &out);
+    int talks = pid > 0 && write(in, "satu\n", 5) == 5 && hears(out, "<satu\n") && write(in, "dua\n", 4) == 4 && hears(out, "<dua\n");
+    check("talking with a program", talks);
+    if (pid > 0) { close(in); check("the end of its input", read(out, buf, 99) == 0 && waitpid(pid, &status, 0) == pid && status == 0); close(out); }
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    pid = start(RUN(ME, "child", "sleep"), 0, 0, 0, &out);
+    int ended = pid > 0 && read(out, buf, 99) == 6 /* the whole line */ && waitpid(pid, &status, WNOHANG) == 0 && kill(pid, 0) == 0;
+    ended = ended && kill(pid, SIGTERM) == 0 && waitpid(pid, &status, 0) == pid && WIFSIGNALED(status) && WTERMSIG(status) == SIGTERM;
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    check("ending a program", ended && t1.tv_sec - t0.tv_sec < 20 && read(out, buf, 99) == 0 && kill(pid, 0) != 0);
+    close(out);
+    check("nobody left", waitpid(-1, &status, WNOHANG) == -1 && errno == ECHILD);
+    check("programs along PATH", strstr(getenv("PATH"), "/bin") && !access("/bin/ls", X_OK) && !access("/usr/bin/sort", X_OK) && access("/bin/tidak-ada-ini", F_OK) == -1 && errno == ENOENT);
+    check("no such program", start(RUN("tidak-ada-ini"), 0, 0, 0, &out) == -1 && errno == ENOENT);
+    check("system()", system("exit 5") >> 8 == 5 && system("true") == 0);
+    FILE *f = popen("echo satu; echo dua", "r");
+    int lines = 0;
+    while (f && fgets(buf, sizeof buf, f)) lines++;
+    check("popen()", f && lines == 2 && pclose(f) == 0);
+}
+
 static int caught;
 static void on_signal(int s) { caught = s; }
+
+static void signals(void)
+{
+    sigset_t set, was, now;
+    struct signalfd_siginfo info;
+    char buf[50];
+    int out, status;
+    sigemptyset(&set);
+    sigaddset(&set, SIGUSR1);
+    sigaddset(&set, SIGCHLD);
+    signal(SIGUSR1, on_signal);
+    caught = 0;
+    sigprocmask(SIG_BLOCK, &set, &was);
+    kill(getpid(), SIGUSR1);
+    check("a signal waits", !caught && sigpending(&now) == 0 && sigismember(&now, SIGUSR1) == 1);
+    sigprocmask(SIG_SETMASK, &was, 0);
+    check("and comes", caught == SIGUSR1 && sigprocmask(SIG_BLOCK, 0, &now) == 0 && !sigismember(&now, SIGUSR1));
+    sigprocmask(SIG_BLOCK, &set, &was);
+    int fd = signalfd(-1, &set, SFD_NONBLOCK | SFD_CLOEXEC);
+    struct pollfd p = { fd, POLLIN, 0 };
+    check("signalfd: nothing yet", fd >= 0 && poll(&p, 1, 0) == 0 && read(fd, &info, sizeof info) == -1 && errno == EAGAIN);
+    caught = 0;
+    raise(SIGUSR1);
+    check("signalfd", poll(&p, 1, 1000) == 1 && read(fd, &info, sizeof info) == sizeof info && info.ssi_signo == SIGUSR1 && !caught);
+    int pid = start(RUN("echo", "x"), 0, 0, 0, &out);
+    int told = poll(&p, 1, 10000) == 1 && read(fd, &info, sizeof info) == sizeof info && info.ssi_signo == SIGCHLD;
+    check("the end of a program is a signal", pid > 0 && told && read(out, buf, 50) == 2 && waitpid(pid, &status, WNOHANG) == pid);
+    close(out);
+    close(fd);
+    struct timespec soon = { 0, 20000000 };
+    check("sigtimedwait", sigtimedwait(&set, 0, &soon) == -1 && errno == EAGAIN && raise(SIGUSR1) == 0 && sigtimedwait(&set, 0, &soon) == SIGUSR1);
+    sigprocmask(SIG_SETMASK, &was, 0);
+    signal(SIGUSR1, SIG_DFL);
+    if (!access("/disk/PERAMBAN", F_OK)) check("root certificates", !access("/etc/ssl/certs/ca-certificates.crt", R_OK));
+    if (!access("/disk/FONTS", F_OK)) check("fonts", !access("/usr/share/fonts/PJSANS-R.TTF", R_OK));
+}
+
+static jmp_buf back;
 
 int main(int argc, char **argv)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
     if (argc > 1 && !strcmp(argv[1], "net")) return network();
+    if (argc > 2 && !strcmp(argv[1], "child")) return child(argc - 2, argv + 2);
     char buf[200];
     check("arguments", argc >= 1 && argv[0] && !argv[argc]);
     check("environment", getenv("HOME") && setenv("BZ_UJI", "ya", 1) == 0 && !strcmp(getenv("BZ_UJI"), "ya"));
@@ -352,6 +539,8 @@ int main(int argc, char **argv)
     files("/disk");
     threads();
     talk();
+    programs();
+    signals();
     printf("musl: %d checks, %d failed\n", checks, failed);
     if (!failed) printf("MILESTONE: MUSL OK (%d checks)\n", checks);
     return failed != 0;

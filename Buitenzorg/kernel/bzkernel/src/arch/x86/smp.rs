@@ -119,9 +119,16 @@ pub fn tsc_hz() -> u64 {
     TSC_HZ.load(Ordering::Relaxed)
 }
 
-/// Index of the CPU running this code (0 = bootstrap CPU). Reads the Local
-/// APIC id — every CPU sees its own LAPIC at the same address.
+/// Index of the CPU running this code (0 = bootstrap CPU): from its GDT, or
+/// before it has one from the Local APIC id, as every CPU sees its own LAPIC
+/// at the same address.
+#[inline]
 pub fn cpu_index() -> usize {
+    crate::gdt::cpu_index().unwrap_or_else(lapic_index)
+}
+
+#[cold]
+fn lapic_index() -> usize {
     if !LAPIC_READY.load(Ordering::Acquire) {
         return 0;
     }
@@ -155,9 +162,10 @@ extern "x86-interrupt" fn lapic_timer_handler(mut frame: InterruptStackFrame) {
     crate::task::ap_timer(frame.code_segment.rpl() == x86_64::PrivilegeLevel::Ring3);
 }
 
-extern "x86-interrupt" fn ping_handler(_frame: InterruptStackFrame) {
+extern "x86-interrupt" fn ping_handler(frame: InterruptStackFrame) {
     this_cpu().pings.fetch_add(1, Ordering::Release);
     eoi();
+    crate::task::nudged(frame.code_segment.rpl() == x86_64::PrivilegeLevel::Ring3);
 }
 
 extern "x86-interrupt" fn tlb_handler(_frame: InterruptStackFrame) {
@@ -222,6 +230,7 @@ pub fn lapic_restore(v: &[u32; 8]) {
     }
     lapic_write(0x380, v[7]); // last: a periodic timer starts counting here
     ARMED_NS.store(u64::MAX, Ordering::Relaxed);
+    ONE_SHOT.store(false, Ordering::Relaxed);
 }
 
 /// Ask every other CPU to park (SUSPEND_VECTOR).
@@ -300,6 +309,12 @@ pub fn other_cpus() -> Vec<usize> {
 // (no working PIT -- then it *is* the tick) waits keep the tick's resolution.
 
 static ARMED_NS: AtomicU64 = AtomicU64::new(u64::MAX);
+/// Whether CPU 0's timer is set up for deadlines: then only its count changes.
+static ONE_SHOT: AtomicBool = AtomicBool::new(false);
+/// How many more shots may go almost the whole way: the LAPIC timer and
+/// nanos() were last seen to agree on a shot of [`SHOT_NS`].
+static EXACT: AtomicU32 = AtomicU32::new(0);
+static SHOT_NS: AtomicU64 = AtomicU64::new(0);
 /// One-shot interrupts taken (tests, `cpu`).
 pub static DEADLINE_IRQS: AtomicU64 = AtomicU64::new(0);
 
@@ -325,12 +340,21 @@ pub fn arm_deadline(deadline_ns: u64) -> bool {
         // the TSC clock behind nanos() need not agree (under emulation they
         // drift apart), so a single shot can land late. Each interrupt re-arms
         // for the rest (`task` wake_expired), converging on the deadline.
+        // Where the two do agree, two shots are enough.
         let left = deadline_ns.saturating_sub(now).max(20_000);
-        let delta = if left > 200_000 { left / 2 } else { left };
+        let delta = match EXACT.load(Ordering::Relaxed) {
+            0 if left > 200_000 => left / 2,
+            0 => left,
+            _ if left > 1_000_000 => left - left / 16,
+            _ => left,
+        };
+        SHOT_NS.store(delta, Ordering::Relaxed);
         let hz = TIMER_HZ.load(Ordering::Relaxed) as u128;
         let count = (delta as u128 * hz / 1_000_000_000).clamp(1, u32::MAX as u128) as u32;
-        lapic_write(LAPIC_TIMER_DIV, 0x3);
-        lapic_write(LAPIC_LVT_TIMER, DEADLINE_VECTOR as u32); // one-shot, unmasked
+        if !ONE_SHOT.swap(true, Ordering::Relaxed) {
+            lapic_write(LAPIC_TIMER_DIV, 0x3);
+            lapic_write(LAPIC_LVT_TIMER, DEADLINE_VECTOR as u32); // one-shot, unmasked
+        }
         lapic_write(LAPIC_TIMER_INIT, count);
         ARMED_NS.store(now + delta, Ordering::Relaxed);
         true
@@ -339,7 +363,14 @@ pub fn arm_deadline(deadline_ns: u64) -> bool {
 
 extern "x86-interrupt" fn deadline_handler(frame: InterruptStackFrame) {
     DEADLINE_IRQS.fetch_add(1, Ordering::Relaxed);
-    ARMED_NS.store(u64::MAX, Ordering::Relaxed);
+    let due = ARMED_NS.swap(u64::MAX, Ordering::Relaxed);
+    let shot = SHOT_NS.load(Ordering::Relaxed);
+    if shot >= 1_000_000 && due != u64::MAX {
+        // a clock that runs slow is late on every shot, a busy host on some
+        let late = crate::arch::cpu::nanos().saturating_sub(due);
+        let left = if late <= shot / 32 { 64 } else { EXACT.load(Ordering::Relaxed).saturating_sub(1) };
+        EXACT.store(left, Ordering::Relaxed);
+    }
     lapic_eoi();
     // expires the wait; a ring-3 program is switched away from right here
     crate::task::preempt(frame.code_segment.rpl() == x86_64::PrivilegeLevel::Ring3);
@@ -569,6 +600,7 @@ fn calibrate_timer() {
     // 3 PIT periods on the self-test boot (its timer checks expect that
     // precision), 1 on a normal boot: the wait is boot time
     let cal_ticks: u64 = if crate::bootmode::selftest() { 3 } else { 1 };
+    ONE_SHOT.store(false, Ordering::Relaxed);
     lapic_write(LAPIC_TIMER_DIV, 0x3); // divide by 16
     lapic_write(LAPIC_LVT_TIMER, (1 << 16) | TIMER_VECTOR as u32); // masked, one-shot
     if !pit_alive() {
@@ -1111,7 +1143,7 @@ extern "C" fn ap_main(_lapic_id: u64) -> ! {
     crate::gdt::enable_sse();
     crate::usermode::init_on_ap(me);
     start_local_timer();
-    CPUS[me].seen_index.store(me, Ordering::Release);
+    CPUS[me].seen_index.store(cpu_index(), Ordering::Release); // now from the GDT
     CPUS[me].online.store(true, Ordering::Release);
     ONLINE.fetch_add(1, Ordering::SeqCst);
     // Join the (symmetric) scheduler: this context becomes the CPU's idle task.

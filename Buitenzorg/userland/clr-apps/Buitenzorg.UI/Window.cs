@@ -426,10 +426,10 @@ public sealed partial class Window : Control
     int CountPress(PointerButton b, int x, int y, bool touch)
     {
         int near = touch ? 24 : 5;
-        bool again = b == _lastButton && Clock.Now - _lastPress <= 450 && Math.Abs(x - _lastPressAt.X) <= near && Math.Abs(y - _lastPressAt.Y) <= near;
+        bool again = b == _lastButton && Clock.Event - _lastPress <= 450 && Math.Abs(x - _lastPressAt.X) <= near && Math.Abs(y - _lastPressAt.Y) <= near;
         _clicks = again ? _clicks + 1 : 1;
         _lastButton = b;
-        _lastPress = Clock.Now;
+        _lastPress = Clock.Event;
         _lastPressAt = new Point(x, y);
         return _clicks;
     }
@@ -907,6 +907,7 @@ public sealed partial class Window : Control
                 int kind = (int)((ev >> 56) & 0xFF);
                 int x = (short)(ev & 0xFFFF), y = (short)((ev >> 16) & 0xFFFF);
                 bool left = ((ev >> 32) & 1) != 0;
+                Clock.Handling(kind is 2 or 3 or 14 or 15 ? Native.WinCtl(15 | ((long)_id << 8), 0) : -1);
                 if (kind == 5) Held = (KeyModifiers)((ev >> 32) & 7);
                 else if (kind <= 3 || kind == 14 || kind == 15) Held = (KeyModifiers)((ev >> 40) & 7);
                 if (kind == 5) DispatchWheel(x, y, (short)((ev >> 40) & 0xFFFF));
@@ -927,6 +928,7 @@ public sealed partial class Window : Control
                     if (!DropTouchPointer(touch)) DispatchPointer(kind, x, y, left, touch);
                 }
             }
+            Clock.Handling(-1);
             if (RawKeys)
             {
                 for (int n = 0; n < 32; n++)

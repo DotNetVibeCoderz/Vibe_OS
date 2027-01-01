@@ -5,6 +5,7 @@
 #include "../../c/include/bz.h"
 #include <stdint.h>
 #include <stddef.h>
+#include <signal.h>
 
 enum {
     BZN_FS_APPEND = 68, BZN_FS_LIST_LONG = 81, BZN_FS_WRITE_AT = 85, BZN_RANDOM = 57,
@@ -20,6 +21,8 @@ HID long __bz_syscall(long n, long a, long b, long c, long d, long e, long f);
 HID long bzf_open(const char *path, int flags, int mode);
 HID long bzf_file(long n, long a, long b, long c, long d, long e, long f, int *known);
 HID void bzf_flush_all(void);
+#define BZ_PATH 768
+HID int bzf_full(char *out, const char *path); /* as the kernel knows it; `out` has BZ_PATH bytes */
 HID long bzf_read_map(int fd, void *to, size_t n, uint64_t off);
 
 /* net.c: descriptors of sockets are files with a socket behind them */
@@ -40,8 +43,19 @@ HID extern __thread int *bz_clear_tid;
 /* start.c */
 HID extern uint64_t bz_stack_size;
 HID extern const char *bz_program;
+HID int bz_usual_environment(const char *entry); /* one every program begins with */
 
 /* sys.c */
+HID void bz_signal(int sig);                /* a signal for the whole program */
+HID uint64_t bz_signals(uint64_t of);       /* those of `of` that have come and wait */
+HID int bz_signal_take(uint64_t of);        /* one of them, 0 = none */
+HID void bz_signal_watch(uint64_t of);      /* what all signalfds together want */
+
+/* spawn.c */
+HID long bzp_wait(long pid, int *status, int options, int keep);
+HID long bzp_waitid(int type, long id, siginfo_t *info, int options);
+HID long bzp_kill(long pid, int sig);
+
 HID void bz_nap(uint64_t ns);
 HID void bz_wake(void);
 HID int64_t bz_unix_nanos(void);

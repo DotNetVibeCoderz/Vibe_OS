@@ -400,7 +400,7 @@ fn remove_tree(path: &str) {
 /// and read back in memory, the six reference archives other programs made,
 /// and a real create / extract round trip through the file system.
 pub fn self_test() -> bool {
-    let nanos = || sys::syscall(44, 0, 0, 0); // CLOCK_NANOS
+    let nanos = crate::threads::now_ns;
     let t0 = nanos();
     let mut ok = true;
     let fail = |what: String| {

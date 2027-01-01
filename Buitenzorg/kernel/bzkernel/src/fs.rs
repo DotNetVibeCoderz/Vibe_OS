@@ -511,6 +511,9 @@ pub struct Slice {
 }
 
 impl BlockDevice for Slice {
+    fn discard(&mut self, lba: u64, count: u64) {
+        self.disk.lock().discard(self.start + lba, count)
+    }
     fn partition_guid(&self) -> Option<[u8; 16]> {
         self.guid
     }

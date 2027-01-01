@@ -51,12 +51,89 @@ impl Cell {
     }
 }
 
+/// A character that looks the same to a reader, for one no font here has.
+pub fn like(c: char) -> Option<char> {
+    Some(match c {
+        '\u{2718}' => '\u{2717}', // ballot X
+        '\u{2610}' => '\u{25A1}', // ballot box
+        '\u{22C5}' => '\u{B7}',   // dot operator
+        '\u{2B1D}' => '\u{25AA}', // small square
+        '\u{2B25}' => '\u{25C6}', // diamond
+        '\u{23F4}' => '\u{25C0}', // the triangles of a player
+        '\u{23F5}' => '\u{25B6}',
+        '\u{23F6}' => '\u{25B2}',
+        '\u{23F7}' => '\u{25BC}',
+        '\u{21B5}' => '\u{23CE}', // return
+        '\u{2630}' => '\u{2261}', // menu
+        _ => return None,
+    })
+}
+
+/// U+25D0..U+25D3: a circle, filled on the left, right, below or above.
+fn half_disc(cell: &mut Cell, side: u32) {
+    let (mx, my, far) = (cell.w * 4, cell.h * 4, cell.w * 4 - 2);
+    cell.by(|x, y| {
+        let (dx, dy) = (x - mx, y - my);
+        let filled = [dx < 0, dx > 0, dy > 0, dy < 0][side as usize];
+        let d = dx * dx + dy * dy;
+        d <= far * far && (filled || d >= (far - 7).pow(2))
+    });
+}
+
+/// U+2612: a box with a cross in it.
+fn crossed_box(cell: &mut Cell) {
+    let (mx, my, far) = (cell.w * 4, cell.h * 4, cell.w * 4 - 2);
+    cell.by(|x, y| {
+        let (dx, dy) = ((x - mx).abs(), (y - my).abs());
+        dx.max(dy) <= far && (dx.max(dy) >= far - 7 || (dx - dy).abs() <= 5)
+    });
+}
+
+/// The stars and asterisks that programs turn to show they are busy
+/// (U+2722..U+273D): arms around the middle of the cell, thick at the far end
+/// (a flower), at the near one (a star) or even (a cross).
+fn star(cell: &mut Cell, c: u32) {
+    const FOUR: [(i32, i32); 4] = [(0, -256), (256, 0), (0, 256), (-256, 0)];
+    const EIGHT: [(i32, i32); 8] = [(0, -256), (181, -181), (256, 0), (181, 181), (0, 256), (-181, 181), (-256, 0), (-181, -181)];
+    const TWELVE: [(i32, i32); 12] =
+        [(0, -256), (222, -128), (222, 128), (0, 256), (-222, 128), (-222, -128), (256, 0), (128, -222), (128, 222), (-256, 0), (-128, 222), (-128, -222)];
+    let arms: &[(i32, i32)] = match c {
+        0x2722..=0x2727 | 0x272B..=0x2730 => &FOUR,
+        0x2731..=0x2735 | 0x2737 | 0x2738 | 0x273A => &EIGHT,
+        0x2739 | 0x273C => &TWELVE,
+        _ => &TWELVE[..6],
+    };
+    let (mx, my, far) = (cell.w * 4, cell.h * 4, cell.w * 4 - 2);
+    let (near, end) = match c {
+        0x2722..=0x2725 | 0x273A..=0x273D => (far / 12, far / 4),
+        0x2726 | 0x2727 | 0x2734..=0x2739 => (far / 3, 1),
+        _ => (far / 7, far / 7),
+    };
+    cell.by(|x, y| {
+        let (dx, dy) = (x - mx, y - my);
+        arms.iter().any(|&(ux, uy)| {
+            let (along, across) = ((dx * ux + dy * uy) / 256, (dx * uy - dy * ux).abs() / 256);
+            (0..=far).contains(&along) && across <= near + (end - near) * along / far
+        })
+    });
+}
+
 /// The coverage of character `c` in a cell of `w` x `h` pixels, if it is one
 /// of these.
 pub fn draw(c: char, w: usize, h: usize) -> Option<Vec<u8>> {
     let mut cell = Cell { w: w as i32, h: h as i32, cov: alloc::vec![0; w * h] };
     match c as u32 {
         0x2500..=0x257F => lines(&mut cell, c),
+        // corners of text interfaces that no font here has
+        0x23BE => lines(&mut cell, '\u{250C}'),
+        0x23BF => lines(&mut cell, '\u{2514}'),
+        0x23CB => lines(&mut cell, '\u{2510}'),
+        0x23CC => lines(&mut cell, '\u{2518}'),
+        0x23AF => lines(&mut cell, '\u{2500}'),
+        0x23D0 => lines(&mut cell, '\u{2502}'),
+        0x25D0..=0x25D3 => half_disc(&mut cell, c as u32 - 0x25D0),
+        0x2612 => crossed_box(&mut cell),
+        0x2722..=0x273D => star(&mut cell, c as u32),
         0x2580..=0x259F => blocks(&mut cell, c as u32),
         0x2800..=0x28FF => braille(&mut cell, c as u32 - 0x2800),
         0x1FB00..=0x1FB3B => {

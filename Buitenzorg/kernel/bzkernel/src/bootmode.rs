@@ -11,6 +11,7 @@
 //!
 //! Real hardware therefore always boots normally.
 
+use alloc::collections::BTreeMap;
 use alloc::string::String;
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -30,7 +31,20 @@ static FW_CFG_MMIO: AtomicU64 = AtomicU64::new(0);
 /// A boot override `bz.NAME=value`: from the boot arguments (Device Tree
 /// `/chosen/bootargs`: QEMU `-append`, a Pi's cmdline.txt, an Android boot
 /// image's cmdline; `cmdline:` in limine.conf), else from QEMU's fw_cfg file `opt/buitenzorg/NAME`.
+///
+/// What a boot was started with does not change, and fw_cfg hands out its whole
+/// directory byte by byte: each name is looked up once.
 pub fn arg(name: &str) -> Option<String> {
+    static KNOWN: spin::Mutex<BTreeMap<String, Option<String>>> = spin::Mutex::new(BTreeMap::new());
+    if let Some(v) = KNOWN.lock().get(name) {
+        return v.clone();
+    }
+    let v = look_up(name);
+    KNOWN.lock().insert(String::from(name), v.clone());
+    v
+}
+
+fn look_up(name: &str) -> Option<String> {
     let key = alloc::format!("bz.{}=", name);
     let find = |args: &str| args.split_whitespace().find_map(|a| a.strip_prefix(key.as_str()).map(String::from));
     // a guard of BOOTARGS must be gone before the next step

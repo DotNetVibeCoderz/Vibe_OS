@@ -64,6 +64,7 @@ Keduanya dijaga selaras oleh test kontrak identik (`cargo test -p bz-abi` ↔
 | 70 | `FS_READ_AT` | path NUL-terminated | buffer | byte terbaca dari offset `a2 >> 24`, maks `a2 & 0xFFFFFF` (maks 4 MiB per panggilan); lebih sedikit di akhir berkas, 0 setelahnya. Membaca berkas besar per bagian (runtime C memuat data game dengannya) |
 | 72 | `COMPUTE_OP` | operasi \| handle << 8 | sesuai operasi | Komputasi GPU (`bz_abi::compute_op`): INFO -> jenis \| perataan baris << 16 \| perataan kolom << 32 (`compute_kind`: 0 referensi CPU kernel, 1 V3D, 2 virgl, 3 Intel); ALLOC -> handle; WRITE / READ (a2 = offset << 32 \| panjang); FREE; GEMV (a0 = op \| W << 8, a1 = x \| y << 32, a2 = baris \| kolom << 32) -> mikrodetik GPU. Buffer milik proses, dibebaskan saat proses keluar. |
 | 71 | `FONT_OP` | operasi \| id fon << 8 \| ukuran piksel << 24 | sesuai operasi | Fon TrueType / OpenType (`bz_abi::font_op`): COUNT, INFO (`keluarga TAB Regular\|Bold TAB mono TAB berkas`), FIND (keluarga, bold) -> id, METRICS -> ascent \| descent << 16 \| tinggi baris << 32, MEASURE (teks) -> lebar, INSTALL (`SUMBER
+| 78 | `PROF_ZONE` | nama zona NUL-terminated (<= 31 byte) | lama dalam nanodetik | 0. Satu kali jalan sebuah zona profil; shell `prof zones [PID]` menampilkannya. Dengan `a2` != 0 panggilan ini menamai kode yang dibuat program selagi berjalan (JIT): `a0` = nama (<= 255 byte), `a1` = awal, `a2` = panjang dalam byte; dipakai `prof`, laporan crash, dan `dbg` |
 | 81 | `FS_LIST_LONG` | ptr path (UTF-8, NUL-term; kosong = daftar mount) | ptr buffer | ukuran seluruh daftar dalam byte (a2 = ukuran buffer); buffer diisi hanya bila muat. Rekaman: `u16 panjang (LE) \| u8 flag (1 = folder) \| nama UTF-8` -- nama panjang VFAT, yang terpotong di `FsEntry` 23 byte milik `FS_LIST`. Setiap argumen path berupa UTF-8 paling panjang `PATH_MAX` = 1024 byte (sebelum 2026-12-15: 255 byte, dibaca sebagai Latin-1) |
 | 82 | `SECRET_OP` | op ([`secret_op`]: GET 0, SET 1, DELETE 2, LIST 3, MASKED 4) \| kapasitas << 8 | ptr nama (NUL-term, <= 64 byte) | GET/LIST/MASKED: panjang (buffer di a2, diisi bila muat); SET/DELETE: 0 (a2 = nilai, NUL-term, <= 4096 byte). Brankas rahasia (`vault.rs`): nilai terenkripsi di `/disk`, tidak pernah dicatat di log. SET/DELETE butuh `system`, GET butuh `ai.cloud` dan paket hanya mencapai nama berawalan `ai/`; ditolak = `DENIED` |
 | 83 | `SCREEN_OP` | op ([`screen_op`]: INFO 0, CAPTURE 1, KEY 2, POINTER 3, TEXT 4, VIEWERS 5) | CAPTURE: buffer `u32`; KEY: kode set-1 (`\| 0x100` setelah E0); POINTER: `x \| y << 16`; TEXT: skalar Unicode; VIEWERS: jumlah | CAPTURE: panjang buffer dalam piksel; KEY: 1 ditekan / 0 dilepas; POINTER: tombol (bit 0 kiri, 1 kanan, 2 tengah) `\|` takik roda (i8) << 8 | INFO/CAPTURE: `lebar \| tinggi << 16 \| frame << 32` (desktop yang tersusun, 0x00RRGGBB, tanpa penunjuk); lainnya 0. Untuk server remote desktop (VNC, RDP): masukan masuk ke antrean yang sama dengan keyboard dan mouse lokal. Hanya `system` |
@@ -90,7 +91,7 @@ menyalin lewat pointer mentah apa adanya, sehingga app tak-istimewa bisa:
 
 Sekarang `memory::validate_user_range(ptr, len, need_write)` mensyaratkan:
 
-1. rentang tidak `wrap` dan seluruhnya **di bawah `USER_ADDR_MAX` = 0x8000_0000**
+1. rentang tidak `wrap` dan seluruhnya **di bawah `USER_ADDR_MAX` = 0x20_0000_0000** (128 GiB)
    (semua peta kernel — heap `0x4444_4444_0000`, jendela memori fisik, image
    kernel — ada di atasnya);
 2. **setiap halaman** dalam rentang **present** dan `USER_ACCESSIBLE`;
@@ -270,6 +271,7 @@ tidak punya):
 | 4 | `CATCH` | 1 = program mengurus Ctrl+C sendiri | 0 |
 | 5 | `SIGNAL` | milidetik menunggu | 0 tidak ada, 1 Ctrl+C, 2 Ctrl+Break, 3 jendela ditutup, 4 ukuran berubah |
 | 6 | `STREAMS` | -- | bit: 1 masukan dari terminal, 2 keluaran ke terminal, 4 keluaran dibaca perintah lain |
+| 7 | `ERROR` | byte, panjang | 0: ditulis ke berkas dari `2> BERKAS`; `INVAL` = program dijalankan tanpa itu, cetak galat dengan `DEBUG_WRITE` |
 
 Keluaran lewat `DEBUG_WRITE`, dengan urutan escape yang dijelaskan di [terminal.id.md](terminal.id.md).
 
@@ -279,9 +281,20 @@ piksel, ukuran fon), `CLOSE` 17, `RESIZE` 18, `KEY` 19 (karakter, 1 Shift \| 2 A
 pilihan, folder, semuanya, tautan), `EDIT` 25 (salin, pilih semua, batal pilih, gulir, bersihkan, fokus),
 `RUN` 26 (satu baris perintah). Draw op 15 `DRAW_TERMINAL` dari `WIN_CMD` menggambarnya: `x`, `y`, `_pad` = nomornya.
 
+**Untuk aplikasi yang menjalankan perintah tanpa layar** (izin `system`): `COMMAND` 27 (baris perintah
+atau satu skrip utuh, panjangnya; di belakangnya, masing-masing setelah satu NUL, `$1`, `$2` ...)
+menjalankannya di shell tersendiri, dengan folder, variabel, dan `$?` sendiri, lalu mengembalikan
+nomornya. `OUTPUT` 28 (seperti `READ`) mengambil yang dicetaknya selama ia berjalan; `INPUT` 29 (byte,
+panjang; 0, 0 = sudah semua) mengembalikan jumlah byte yang diterima. Setelah `OUTPUT` menjawab
+"habis", `STATE` memuat kode keluarnya. `CLOSE` menghentikan yang masih berjalan dan membebaskannya.
+Paling banyak 64 sekaligus; semuanya berakhir bersama aplikasinya.
+
 **Bentuk penunjuk** (`WIN_CTL` 13 `CURSOR`, a1 = `bz_abi::cursor`): panah 0, tangan 1, teks 2, ubah ukuran 3-6
 (kiri-kanan, atas-bawah, dua diagonal), geser 7, tunggu 8, silang 9, dilarang 10, tanpa penunjuk 11. Berlaku di
 atas area isi jendela sampai diubah lagi.
 
 **Judul jendela** (`WIN_CTL` 14 `TITLE`, a1 = teks UTF-8 diakhiri NUL, paling banyak 255 byte): judul baru, misalnya
 nama dokumen atau halaman yang sedang tampil. `INVAL` untuk widget.
+
+**Umur kejadian** (`WIN_CTL` 15 `EVENT_AGE`): berapa nanodetik yang lalu kejadian yang terakhir diambil dengan
+`WIN_EVENT` itu terjadi. Hitung klik ganda dari sini, bukan dari saat program yang sedang sibuk sempat membacanya.

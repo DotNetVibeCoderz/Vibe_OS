@@ -175,8 +175,10 @@ headless frame render + pixel readback (`MILESTONE: BLOODHEROUI OK`).
   not `riscv64`. Packages built with `bz pack` carry `@x86_64/` and `@aarch64/`.
 - **Host cross-compile only:** the `blood` compiler runs on the development PC
   and is not self-hosted on Buitenzorg OS.
-- **No `fork`/`exec`/`wait`:** `std.sys.Process` is unavailable under
-  `userland/posix`; launch child apps with `bz.syscall(bz.nr.PROC_SPAWN, ...)`.
+- **Other programs:** `std.sys.command`, `run` and `spawn_io` work through
+  `posix_spawn` ([POSIX programs](posix.md)) for a package with the permission
+  `system`: standard error arrives with standard output, and variables reach
+  only the shell. `std.sys.signals` works too.
 - **Blood `pkg/ui` backend:** Buitenzorg implements Blood's `ui.WindowHost`
   (`blood_ui_*`) as a software SDF + kernel TrueType renderer in `libbz.a`;
   macOS-only extensions (vibrancy glass, SF Symbols `IconRun`, AT-SPI/VoiceOver

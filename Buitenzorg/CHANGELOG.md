@@ -13,6 +13,58 @@ in [Progress.md](Progress.md) and [requirements.md](requirements.md) §17.
 
 ## [Unreleased]
 
+### Ported programs start other programs, and `curl` (2026-12-31)
+
+- **Programs written for Linux can run commands:** `posix_spawn`, `popen`, `system`, `waitpid` and `kill` work in the ported C library. Input and output flow while the command runs, its exit code comes back, and ending it ends all it started. Each command has a shell of its own, so its folder and variables disturb nobody ([guide](docs/posix.md)).
+- **New for apps:** `TTY_OP` `COMMAND`, `OUTPUT` and `INPUT` run a command or a script without a screen (permission `system`), and `PROC_ARGS` hands over the words the shell split a line into, so `curl -H "A: b"` keeps them whole.
+- **So can .NET apps:** `System.Diagnostics.Process` starts commands and programs, talks to them, waits for them and ends them; `UseShellExecute` opens a web address or a document in the app for it ([guide](docs/managed-apps.md)).
+- **Programs start in the folder you are in:** `cd /disk/PROJECT`, then `ocb` or a .NET console app works on that folder. They used to begin in `/disk`.
+- **Signals:** `signalfd`, `sigprocmask`, `sigpending` and `sigtimedwait`; programs hear of Ctrl+C, of a closing terminal and its new size, and of the end of a child. `kill` no longer ends the program that calls it for another one.
+- **`csc` needs no package for windows and pictures:** a program that uses Avalonia, SkiaSharp or System.Drawing compiles on the device as it is; the system has all three ([guide](docs/csharp-compiler.md)).
+- **Blazor Server pages react to clicks:** their connection (WebSocket with compression) works in ASP.NET Core sites that run on the device, and Peramban has **`WebSocket`** for the pages that need it ([guide](docs/browser.md)).
+- **Programs may use the memory the device has.** One program could hold 1 GB at most, a .NET one 768 MB; now 128 GB of addresses on all three architectures, and pages still get memory only when they are touched ([ABI](docs/abi.md)).
+- **.NET apps load native libraries built with a stack protector,** like the SQLite one of `Microsoft.Data.Sqlite` ([guide](docs/managed-apps.md)).
+- **A server on `127.0.0.1` or `localhost` takes connections from this device only.** Until now it answered the whole network. `netstat` shows which one is which, and servers learn who is connected (`TCP_OP` `PEER`), in C and in .NET.
+- **`curl`** is a command now (HTTP, HTTPS, WebSocket), made from the sources Peramban uses. Ported programs find Mozilla's root certificates where Linux has them, so HTTPS works in them without settings.
+- **`open`** (also `xdg-open`) shows a web address, a folder or a file in the app for it, and starts a program that goes on by itself ([guide](docs/shell.md)).
+- **The shell does what scripts and coding agents expect:** `sed`, `awk`, `diff`, `cut`, `tr`, `printf`, `date`, `xargs`, `stat`, `cmp`, `mktemp`, `base64`, `sha256sum`, `pkill` and `pgrep` are new, `grep` searches folders and for regular expressions, and `rm -rf`, `mkdir -p`, `cp -r`, `ls -la`, `head -5`, `sh -c`, `command -v`, `2>` and `/dev/null` work ([guide](docs/shell.md)).
+- **Scripts in the shell read like `bash`:** a loop or an `if` may stand anywhere in a line, with pipes and redirections of its own (`cd src && for f in *.cs; do ...; done | sort`, `... | while read -r line; do ...; done`, `{ ...; } > FILE`, `( cd x; ... )`), strings and commands go over several lines, and there are `read`, `until`, `break`, `continue`, `for ((...))`, `[[ ]]`, `set -e`, `timeout`, `${X%.md}` and its sisters, `{a,b}`, `[a-z]` and `*` in the middle of a path ([guide](docs/shell.md)). `mv` replaces a file that is there, `wc` names its files, and a variable for one command (`X=1 cmd`) works. Errors go their own way (`2>`, `>&2`, `2>&1`) and stay out of `$(...)` and pipes, and `( ... ) &` runs beside the shell.
+- **Double clicks count by when they were made,** not by when a busy app got to them (`WIN_CTL` `EVENT_AGE`): in Buitenzorg.UI, Peramban and ported programs.
+- **Ported programs find commands along `PATH`:** `/bin/NAME` exists for every command and installed app, so a program that looks for another one before it starts it finds it ([guide](docs/posix.md)).
+- **Fixed:** a ported program with several threads could crash when it closed an `epoll` or a pipe that another thread was still looking at.
+- **Fixed:** a line a ported program printed could reach a pipe in two parts, the text and then its end (`writev` was not one piece).
+- **Sites that change pages by themselves work in Peramban:** the address bar follows `history.pushState`, and Back and Forward go through the steps of such a page without loading it again. That is how Blazor, React and Vue sites move between pages ([guide](docs/browser.md)).
+- **Peramban draws app pages better:** several gradients in one background, columns that stay as wide as their box, grid rows that scroll inside instead of growing, text areas as high as their lines; and a click next to a scrolled list hits what is under the pointer.
+- **Programs that wait go before programs that compute.** A server, a window or a shell that was asleep gets a processor at once when it has something to do, for as long as it slept and 5 ms at most; a program that computes keeps its share. A .NET web server used to take many seconds for a page while something compiled next to it.
+- **.NET servers leave the processor alone while they wait:** their main thread asked again and again whether the program had ended, and took most of a core for that. They sleep until the network has something for them (`TCP_OP` `WAIT`), and read the clock and their thread's number without asking the kernel.
+- **`prof` shows what a program asks the system for:** each system call with its count and time, and the files and folders named most often. `--clrmap` gives it, and crash reports, the names of a .NET program's compiled methods ([guide](docs/debugging.md)).
+- **Programs start by a path from your folder:** `run bin/APP.dll`, `../TOOL.ELF` and `bin/APP.dll` alone work, as in other shells. `csc PROJECT --run -- --selftest` hands the option to the program.
+- **Pictures within a page follow its style sheet:** `fill`, `stroke`, dashes, line caps, opacity and `var()` in inline SVG, from rules as well as attributes, so icons and charts have the page's colours. A part of a width (`width: 100%`, margins, `max-width`) in a grid is of the cell, not of the whole grid, and a cell with an `aspect-ratio` keeps it.
+- **Peramban's own styles are those of the HTML standard** for headings, lists, quotations, tables of terms and form fields, so pages that build on them have the spacing they expect. `scrollIntoView` and `focus()` also scroll the boxes around an element, not only the page.
+- **Peramban breaks words that are too long for their box** (`overflow-wrap`, `word-break`), and keeps the place of a scrolled box when the page around it changes.
+- **A server on `localhost` can take both of its addresses** (127.0.0.1 and ::1) on one port, as Kestrel does.
+- **.NET programs can use `Vector<T>`,** and folder searches keep to their `EnumerationOptions`.
+- **`/ram` is as large as programs need:** up to an eighth of the memory instead of 2 MiB, taken as files fill it and given back when they are deleted. Ported programs have it as `/tmp`.
+- **Fixed: network connections that never ended.** A connection whose program had ended could stay open for good and keep its memory, when data was still unread, when the server had never accepted it, or when the other side stayed silent. And a sender that had been told "no room" asks again, so a transfer no longer stops when the answer gets lost.
+- **Fixed: the whole system could stop when many windows were open.** The kernel's own memory had a fixed size (72 MiB on most screens), and the windows of a few maximised programs filled it. It grows now, up to half of the RAM, and a window that gets no more memory keeps its size.
+- **Fixed: a program could miss a datagram sent on the device itself** when it came while another one was being delivered, on PCs with several processors.
+- **Fixed: the whole system could stop on a key press.** The keyboard's queue grew while another program was asking for memory; it has a fixed size now.
+- **`2> FILE` keeps a program's errors apart** from its output, for .NET and ported programs, and always makes the file. **`/tmp`** is `/ram` for every command and program, not only for ported ones ([guide](docs/shell.md)).
+- **Files are found faster in large folders:** a name is compared where it lies on the disk, without a list of the whole folder first.
+- **Pages in Peramban follow the window's size:** `@media` rules are looked at again when a window grows or shrinks.
+- **Fixed:** `File.Exists` and `Directory.Exists` of .NET programs did not find a path relative to the current folder.
+- Ported programs find the system's **fonts** where Linux has them, in `/usr/share/fonts`.
+- **Faster in a virtual machine:** a processor used to ask its number of the interrupt controller, which leaves the machine each time, and start options and the clock were read from the emulated hardware again and again. Together that took half the time of a busy system; `csc` now needs about a third of the time it did with another program running beside it. Short waits also set fewer timers, a few instead of some 500 a second while nothing happens.
+- **Links within headings and paragraphs reach a page's scripts in Peramban** as what they are, so Blazor and other single-page sites change pages without loading again. **`<base href="/">`** is followed, a colour no longer goes dark on its way to transparent, `♡` and its sisters are drawn, and Reload tries a page that did not come again.
+- **Fixed:** Avalonia's text boxes kept their placeholder behind what was typed (`ReadOnlyCollection<T>` copied an array instead of showing it).
+- **The Terminal has the signs text interfaces use** and its fonts lack: turning stars, player triangles, boxes, half circles, corners.
+- **`ls /`** lists the disks (`disk`, `ram`, ...), and `find /` searches them.
+- **Text interfaces draw correctly:** a line feed keeps its column for programs that ask for it (raw mode).
+- **Fixed:** a program between two pipes (`a | program | b`) could leave the shell waiting until the next key; `cd` accepted folders that are not there, and refused `/`; `exit 3` in a script now sets `$?` to 3, an unknown command to 127.
+- **Fixed:** a program opened with `open` begins in its own folder, so a site finds its `wwwroot`.
+- **Fixed:** DOOM could end with an error when it was started with `-playdemo` (it read the demo's name after that was gone).
+- **Fixed: the root folder of `/disk` was nearly full.** On the PC images it had room for a dozen more files, whatever space was free; now for some 270 on the BIOS image and 1,800 on the UEFI one.
+
 ### Packages of up to 64 MiB really install (2026-12-30)
 
 - **Large packages no longer stop the system.** The limit was 64 MiB on paper, but a package was held in the kernel's 72 MiB heap, twice while downloading: one of 38 MiB ended in a kernel panic. Packages are now downloaded, checked, installed and kept for `bz rollback` a piece of 1 MiB at a time ([guide](docs/packages.md#format-version-1)).

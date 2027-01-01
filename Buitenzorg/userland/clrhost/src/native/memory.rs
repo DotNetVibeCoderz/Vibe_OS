@@ -129,10 +129,7 @@ unsafe extern "C" fn malloc_usable_size(at: usize) -> usize {
 
 /// Pages of memory there are, and -- which nobody says -- may be free.
 pub fn pages() -> (u64, u64) {
-    const SYS_STAT: u64 = 12;
-    let mut stat = [0u64; 16];
-    let got = sys::syscall(SYS_STAT, stat.as_mut_ptr() as u64, 0, 0);
-    let all = if sys::is_err(got) || stat[5] == 0 { 512 } else { stat[5] } << 8;
+    let all = sys::memory_mib().unwrap_or(512) << 8;
     (all, all / 2)
 }
 

@@ -469,6 +469,9 @@ pub struct Window {
     /// Pointer events for the owning program (WIN_EVENT), packed as
     /// `bz_abi::pointer_event` describes; consecutive moves are coalesced.
     pub events: alloc::collections::VecDeque<u64>,
+    /// When each of them came, and the one last taken (nanos).
+    event_times: alloc::collections::VecDeque<u64>,
+    event_taken: u64,
     /// A text caret in a text window (row, column of `lines`): the terminal's
     /// editing position.
     pub caret: Option<(u16, u16)>,
@@ -533,6 +536,8 @@ impl Window {
             saved: (x, y, w, h),
             owner: 0,
             events: alloc::collections::VecDeque::new(),
+            event_times: alloc::collections::VecDeque::new(),
+            event_taken: 0,
             caret: None,
             resizable: false,
             close_events: false,
@@ -551,9 +556,11 @@ impl Window {
     }
 
     fn push_event(&mut self, ev: u64) {
+        let now = crate::arch::cpu::nanos();
         if self.events.is_empty() {
             // the Kios watchdog measures how long events wait unread
-            self.waiting_since = crate::arch::cpu::nanos() / 1_000_000;
+            self.waiting_since = now / 1_000_000;
+            self.event_times.clear();
         }
         let kind = ev >> 56;
         if kind == bz_abi::pointer_event::MOVE {
@@ -577,7 +584,10 @@ impl Window {
         }
         if kind == bz_abi::pointer_event::RESIZE {
             // only the size it has now matters
-            self.events.retain(|e| *e >> 56 != kind);
+            while let Some(i) = self.events.iter().position(|e| *e >> 56 == kind) {
+                self.events.remove(i);
+                self.event_times.remove(i);
+            }
         }
         if kind == bz_abi::pointer_event::TOUCH_MOVE || kind == bz_abi::pointer_event::GESTURE && (ev >> 36) & 3 == bz_abi::gesture::UPDATE {
             // the latest position of one contact / value of one gesture is enough
@@ -591,8 +601,10 @@ impl Window {
         }
         if self.events.len() >= 64 {
             self.events.pop_front();
+            self.event_times.pop_front();
         }
         self.events.push_back(ev);
+        self.event_times.push_back(now);
     }
 
     /// Somebody reads its pointer events.
@@ -1218,6 +1230,13 @@ pub fn win_ctl(a0: u64, a1: u64) -> u64 {
         _ => {}
     }
     let caller = crate::aspace::current_id();
+    if opn == op::EVENT_AGE {
+        let g = WM.lock();
+        let Some(w) = g.as_ref().and_then(|wm| wm.windows.iter().find(|w| w.id == id && (caller == 0 || w.owner == caller))) else {
+            return syserr::INVAL;
+        };
+        return crate::arch::cpu::nanos().saturating_sub(w.event_taken);
+    }
     if opn == op::POINTER_LOCK {
         let mut g = WM.lock();
         let Some(wm) = g.as_mut() else { return syserr::INVAL };
@@ -1364,8 +1383,9 @@ fn create_surface(canvas: &SharedCanvas) -> u64 {
 }
 
 /// Give a canvas a new size, keeping the overlapping top-left part of what
-/// it showed (the program redraws the rest). False when nothing changed or
-/// the canvas has a surface (whose buffers keep their size).
+/// it showed (the program redraws the rest). False when nothing changed, when
+/// there is no memory for it or when the canvas has a surface (whose buffers
+/// keep their size).
 fn resize_canvas(canvas: &SharedCanvas, cw: i32, ch: i32) -> bool {
     let mut c = canvas.lock();
     if (c.w == cw && c.h == ch) || c.surface.is_some() || cw <= 0 || ch <= 0 {
@@ -1373,7 +1393,9 @@ fn resize_canvas(canvas: &SharedCanvas, cw: i32, ch: i32) -> bool {
     }
     let (ow, oh) = (c.w, c.h);
     let copy = |old: &[u32]| {
-        let mut v = vec![0u32; (cw * ch) as usize];
+        let mut v: Vec<u32> = Vec::new();
+        v.try_reserve_exact((cw * ch) as usize).ok()?;
+        v.resize((cw * ch) as usize, 0);
         let (mw, mh) = (ow.min(cw) as usize, oh.min(ch) as usize);
         for y in 0..mh {
             let (src, dst) = (y * ow as usize, y * cw as usize);
@@ -1381,13 +1403,18 @@ fn resize_canvas(canvas: &SharedCanvas, cw: i32, ch: i32) -> bool {
                 v[dst..dst + mw].copy_from_slice(&old[src..src + mw]);
             }
         }
-        v
+        Some(v)
     };
-    c.pixels = copy(&c.pixels);
-    if let Some(f) = c.front.as_ref() {
-        let nf = copy(f);
-        c.front = Some(nf);
-    }
+    let Some(pixels) = copy(&c.pixels) else { return false };
+    let front = match c.front.as_ref() {
+        Some(f) => match copy(f) {
+            Some(f) => Some(f),
+            None => return false,
+        },
+        None => None,
+    };
+    c.pixels = pixels;
+    c.front = front;
     c.w = cw;
     c.h = ch;
     c.gen += 1;
@@ -2421,13 +2448,31 @@ fn right_button_self_test() -> bool {
     let asked = kinds(300, 260, true);
     let not = kinds(300, 260, false);
     crate::println!("[wm] right button: asked for {:x?}, not asked for {:x?}", asked, not);
+    // a press read late still tells when it came
+    let press = |kind: u64| {
+        if let Some(w) = WM.lock().as_mut().and_then(|wm| wm.windows.iter_mut().find(|w| w.id == id)) {
+            w.push_event(kind << 56);
+        }
+    };
+    let age = || (take_event(id, OWNER), win_ctl(bz_abi::win_ctl::EVENT_AGE | (id as u64) << 8, 0));
+    press(BUTTON_DOWN);
+    let began = crate::arch::cpu::nanos();
+    while crate::arch::cpu::nanos() - began < 2_000_000 {
+        core::hint::spin_loop();
+    }
+    press(BUTTON_UP);
+    let (first, second) = (age(), age());
+    let aged = first.0 == Some(BUTTON_DOWN << 56) && second.0 == Some(BUTTON_UP << 56) && first.1 >= 2_000_000 && first.1 < 1_000_000_000 && second.1 < first.1;
+    if !aged {
+        crate::println!("[wm] age of events: FAILED {:x?} {:x?}", first, second);
+    }
     if let Some(wm) = WM.lock().as_mut() {
         wm.windows.retain(|w| w.id != id);
         wm.other_capture = None;
         wm.pointer_in = None;
         wm.ctx_menu = None;
     }
-    asked == [BUTTON_DOWN << 8 | BUTTON_RIGHT, MOVE << 8 | BUTTON_RIGHT, BUTTON_UP << 8 | BUTTON_RIGHT] && not == [MOVE << 8]
+    asked == [BUTTON_DOWN << 8 | BUTTON_RIGHT, MOVE << 8 | BUTTON_RIGHT, BUTTON_UP << 8 | BUTTON_RIGHT] && not == [MOVE << 8] && aged
 }
 
 /// The Start menu's "Terpasang": eleven installed apps make two pages (wheel,
@@ -2774,6 +2819,8 @@ pub fn create_window(title: &str, x: i32, y: i32, w: i32, h: i32, lines: &[&str]
         saved: (x, y, w, h),
         owner: crate::aspace::current_id(),
         events: alloc::collections::VecDeque::new(),
+        event_times: alloc::collections::VecDeque::new(),
+        event_taken: 0,
         caret: None,
         resizable: false,
         close_events: false,
@@ -2919,6 +2966,8 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
             saved: (board_x, y, ww, h),
             owner: crate::aspace::current_id(),
             events: alloc::collections::VecDeque::new(),
+            event_times: alloc::collections::VecDeque::new(),
+            event_taken: 0,
             caret: None,
             resizable: false,
             close_events: false,
@@ -2966,6 +3015,8 @@ pub fn create_app_window(title: &str, w: i32, h: i32) -> u32 {
         saved: (x, y, w, h),
         owner: crate::aspace::current_id(),
         events: alloc::collections::VecDeque::new(),
+        event_times: alloc::collections::VecDeque::new(),
+        event_taken: 0,
         caret: None,
         resizable: false,
         close_events: false,
@@ -6575,6 +6626,9 @@ pub fn take_event(id: u32, owner: u64) -> Option<u64> {
     let w = wm.windows.iter_mut().find(|w| w.id == id && w.owner == owner)?;
     w.reads_events = true;
     let ev = w.events.pop_front().unwrap_or(0);
+    if let Some(at) = w.event_times.pop_front() {
+        w.event_taken = at;
+    }
     // the program is reading: what still waits, waits from now
     w.waiting_since = if w.events.is_empty() { 0 } else { crate::arch::cpu::nanos() / 1_000_000 };
     Some(ev)

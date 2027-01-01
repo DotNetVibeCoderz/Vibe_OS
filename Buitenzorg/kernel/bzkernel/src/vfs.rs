@@ -89,11 +89,15 @@ pub(crate) fn attach(name: &str, device: Box<dyn BlockDevice>, volume: Box<dyn F
     });
 }
 
-/// `/ram`: 2 MiB of memory with a file system, for what need not outlive the
-/// boot. The same on every architecture.
+/// `/ram`: memory with a file system, for what need not outlive the boot (it
+/// is `/tmp` for ported programs). Up to an eighth of the memory, taken as
+/// files fill it; 2 MiB on a small device.
 pub fn mount_ram() {
-    let mut ram = crate::ramdisk::new("ram", 4096);
-    if let Err(e) = crate::fat::format_fat12(ram.as_mut()).and_then(|_| mount("ram", ram, false)) {
+    let mib = (crate::memory::total_usable_mib() / 8).min(1024);
+    let large = mib >= 40; // FAT32 has a least size
+    let mut ram: Box<dyn BlockDevice> = if large { Box::new(crate::ramdisk::PageDisk::new(mib)) } else { crate::ramdisk::new("ram", 4096) };
+    let made = if large { crate::fat::format_fat32(ram.as_mut(), "", 0, 0x425A_524D) } else { crate::fat::format_fat12(ram.as_mut()) };
+    if let Err(e) = made.and_then(|_| mount("ram", ram, false)) {
         crate::println!("[vfs] mounting /ram failed: {}", e);
     }
 }
@@ -219,13 +223,13 @@ pub fn kind_of(path: &str) -> Option<&'static str> {
 }
 
 /// Split `/mount/FILE.EXT` into (mount, file). A trailing-less mount path
-/// (`/ram`) yields an empty file component (used for listing).
+/// (`/ram`) yields an empty file component (used for listing). `/tmp`, where
+/// scripts everywhere put what they need for a moment, is `/ram`
+/// (`perm::normalize` says so too).
 fn split_path(path: &str) -> Result<(&str, &str), &'static str> {
     let rest = path.strip_prefix('/').ok_or("path must be absolute")?;
-    match rest.split_once('/') {
-        Some((m, f)) => Ok((m, f)),
-        None => Ok((rest, "")),
-    }
+    let (mount, file) = rest.split_once('/').unwrap_or((rest, ""));
+    Ok((if mount == "tmp" { "ram" } else { mount }, file))
 }
 
 fn with_mount<R>(
@@ -332,15 +336,26 @@ pub fn list(path: &str) -> Result<Vec<String>, &'static str> {
     Ok(list_entries(path)?.into_iter().map(|e| e.name).collect())
 }
 
-/// Entries (name, folder?, size, date) of the folder at `path`.
+fn folder(name: &str) -> crate::fat::DirEntry {
+    crate::fat::DirEntry { name: String::from(name), is_dir: true, size: 0, cluster: 0, date: 0, time: 0 }
+}
+
+/// Entries (name, folder?, size, date) of the folder at `path`; of `/`, the
+/// mounts.
 pub fn list_entries(path: &str) -> Result<Vec<crate::fat::DirEntry>, &'static str> {
     let (mount, dir) = split_path(path)?;
+    if mount.is_empty() && dir.is_empty() {
+        return Ok(MOUNTS.lock().iter().map(|m| folder(&m.name)).collect());
+    }
     with_mount(mount, |m| m.volume.list(m.device.as_mut(), dir))
 }
 
-/// Size, kind and date of `path` (a mount itself is a folder).
+/// Size, kind and date of `path` (a mount itself is a folder, and so is `/`).
 pub fn stat(path: &str) -> Result<crate::fat::DirEntry, &'static str> {
     let (mount, rest) = split_path(path)?;
+    if mount.is_empty() && rest.is_empty() {
+        return Ok(folder("/"));
+    }
     with_mount(mount, |m| m.volume.stat(m.device.as_mut(), rest))
 }
 
@@ -383,6 +398,32 @@ pub fn rename(from: &str, to: &str) -> Result<(), &'static str> {
     let data = read(from)?;
     write(to, &data)?;
     remove(from)
+}
+
+/// Rename `from` to `to`; a file that has that name already is replaced (and
+/// stays if the new one cannot take its place).
+pub fn replace(from: &str, to: &str) -> Result<(), &'static str> {
+    let old = match stat(to) {
+        Ok(old) if from != to => old,
+        _ => return rename(from, to),
+    };
+    if old.is_dir || stat(from)?.is_dir {
+        return Err("a file or folder with that name exists");
+    }
+    // the same file in other letters (FAT: readme -> README)
+    if from.eq_ignore_ascii_case(to) {
+        return rename(from, to);
+    }
+    let folder = to.rsplit_once('/').map_or("", |(f, _)| f);
+    let aside = alloc::format!("{}/BZ{:06X}.OLD", folder, crate::arch::cpu::nanos() & 0xFF_FFFF);
+    rename(to, &aside)?;
+    match rename(from, to) {
+        Ok(()) => remove(&aside),
+        Err(e) => {
+            let _ = rename(&aside, to);
+            Err(e)
+        }
+    }
 }
 
 /// Remove the mount `/name` (a USB stick that was pulled out). The device

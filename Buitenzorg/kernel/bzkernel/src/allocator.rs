@@ -1,6 +1,6 @@
 //! Kernel heap (linked-list allocator) so `alloc` types work in ring 0.
 
-use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use linked_list_allocator::LockedHeap;
 
 use crate::arch::paging::{self, Flags};
@@ -46,22 +46,144 @@ fn wanted_for(screen: u64) -> u64 {
 /// setting is read from /disk later. Call it before secondary CPUs copy the
 /// top page-table level (`fast_boot` applies the setting before `smp::init`).
 pub fn grow_for_screen(w: usize, h: usize) -> Result<(), &'static str> {
-    const KERNEL_DATA: Flags = Flags { write: true, user: false, exec: false };
     let need = (wanted_for((w * h * 4) as u64) + 0xFFF) & !0xFFF;
-    let have = stats().1 as u64;
-    if have >= need {
-        return Ok(());
-    }
-    if need > memory::total_usable_mib() * 1024 * 1024 / 2 {
+    if need > memory::total_usable_mib() * 1024 * 1024 / 2 && stats().1 < need as usize {
         return Err("not enough RAM for that screen size");
     }
-    memory::with_ctx(|ctx| {
-        paging::map_fresh_range(&mut ctx.mapper, &mut ctx.frames, HEAP_START + have, (need - have) / 4096, KERNEL_DATA)
-            .map_err(|_| "out of frames for the bigger screen's heap")
-    })?;
-    // SAFETY: the range right after the heap's end was just mapped for it.
-    unsafe { ALLOCATOR.lock().extend((need - have) as usize) };
-    Ok(())
+    loop {
+        let have = stats().1 as u64;
+        if have >= need {
+            return Ok(());
+        }
+        if !grow(need - have, true) {
+            return Err("out of frames for the bigger screen's heap");
+        }
+    }
+}
+
+/// What the heap gets at least when it grows by itself.
+const GROW_STEP: u64 = 16 * 1024 * 1024;
+/// With less than this free it grows ahead of need, where nothing waits for
+/// it: an allocation from within the paging context finds that locked.
+const HEAP_LOW: usize = 12 * 1024 * 1024;
+/// The heap may become half of RAM, and must end before the nodes' heaps.
+fn heap_limit() -> u64 {
+    (memory::total_usable_mib() * 1024 * 1024 / 2).min(NODE_HEAP_BASE - HEAP_START)
+}
+/// One CPU at a time makes it bigger.
+static GROWING: AtomicBool = AtomicBool::new(false);
+/// How often it grew, and how many more allocations pass before it is tried
+/// ahead of need again after there was no memory for it.
+static GROWN: AtomicU64 = AtomicU64::new(0);
+static NOT_NOW: AtomicU64 = AtomicU64::new(0);
+
+/// Make the heap bigger by `need` bytes, or by [`GROW_STEP`] when there is
+/// room for it. The heap has always had a fixed size, and when the windows of
+/// eight maximised programs filled it, the next one ended the whole system.
+/// `patient`: wait for a lock (not forever: this CPU itself may have it).
+/// True when it is bigger now, whoever did it.
+fn grow(need: u64, patient: bool) -> bool {
+    const KERNEL_DATA: Flags = Flags { write: true, user: false, exec: false };
+    let before = stats().1;
+    if before == 0 {
+        return false; // not there yet
+    }
+    let mut tries = if patient { 4_000_000u32 } else { 1 };
+    while GROWING.compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+        tries -= 1;
+        if tries == 0 {
+            return false;
+        }
+        core::hint::spin_loop();
+    }
+    let done = loop {
+        let have = stats().1 as u64;
+        if have > before as u64 {
+            break true; // another CPU did it meanwhile
+        }
+        let mapped = memory::try_with_ctx(|ctx| {
+            let least = (need + 4096 + 0xFFF) & !0xFFF;
+            // (some frames stay for page tables and for what runs)
+            let room = (ctx.frames.left().saturating_sub(256) * 4096).min(heap_limit().saturating_sub(have));
+            let by = if least.max(GROW_STEP) <= room { least.max(GROW_STEP) } else { least };
+            if by > room {
+                return None;
+            }
+            let used = ctx.frames.handed_out();
+            let done = paging::map_fresh_range(&mut ctx.mapper, &mut ctx.frames, HEAP_START + have, by / 4096, KERNEL_DATA);
+            memory::HEAP_FRAMES.fetch_add(ctx.frames.handed_out() - used, Ordering::Relaxed);
+            done.ok().map(|_| by)
+        });
+        match mapped {
+            Some(Some(by)) => {
+                // SAFETY: the range right after the heap's end was just mapped for it.
+                unsafe { ALLOCATOR.lock().extend(by as usize) };
+                GROWN.fetch_add(1, Ordering::Relaxed);
+                break true;
+            }
+            Some(None) => break false,
+            None => {
+                tries -= 1;
+                if tries == 0 {
+                    break false;
+                }
+                core::hint::spin_loop();
+            }
+        }
+    };
+    GROWING.store(false, Ordering::Release);
+    done
+}
+
+/// From the boot heap, which grows when it is full.
+fn alloc_growing(layout: core::alloc::Layout) -> *mut u8 {
+    for _ in 0..8 {
+        let (got, low) = {
+            let mut heap = ALLOCATOR.lock();
+            (heap.allocate_first_fit(layout), heap.size() - heap.used() < HEAP_LOW)
+        };
+        if let Ok(p) = got {
+            if low && NOT_NOW.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1)).is_err() && !grow(0, false) {
+                NOT_NOW.store(2000, Ordering::Relaxed);
+            }
+            return p.as_ptr();
+        }
+        if !grow((layout.size() + layout.align()) as u64, true) {
+            break;
+        }
+    }
+    core::ptr::null_mut()
+}
+
+/// Self-test: fill the heap beyond its size with blocks as big as a maximised
+/// window, look at what is in them and give them back. Returns (MiB before,
+/// MiB after); nothing when there is not enough RAM to grow.
+pub fn growth_test() -> Result<Option<(usize, usize)>, &'static str> {
+    const BLOCK: usize = 3_358_432;
+    let (used, before) = stats();
+    let blocks = (before - used) / BLOCK + 3;
+    if memory::with_ctx(|ctx| ctx.frames.left()) * 4096 < (blocks * BLOCK) as u64 + 64 * 1024 * 1024 || heap_limit() < (before + 4 * BLOCK) as u64 {
+        return Ok(None);
+    }
+    let mut all: alloc::vec::Vec<alloc::vec::Vec<u8>> = alloc::vec::Vec::new();
+    for k in 0..blocks {
+        let mut b = alloc::vec::Vec::new();
+        b.try_reserve_exact(BLOCK).map_err(|_| "a block did not fit although there is RAM")?;
+        b.resize(BLOCK, k as u8);
+        all.push(b);
+    }
+    if all.iter().enumerate().any(|(k, b)| b.iter().any(|&v| v != k as u8)) {
+        return Err("a block changed by itself");
+    }
+    drop(all);
+    let (after_use, after) = stats();
+    if after <= before {
+        return Err("the heap did not grow");
+    }
+    if after_use > used + 1024 * 1024 {
+        return Err("the blocks did not come back");
+    }
+    Ok(Some((before >> 20, after >> 20)))
 }
 
 #[global_allocator]
@@ -108,7 +230,7 @@ unsafe impl core::alloc::GlobalAlloc for NodeAware {
                 NODE_SPILLS.fetch_add(1, Ordering::Relaxed);
             }
         }
-        unsafe { core::alloc::GlobalAlloc::alloc(&ALLOCATOR, layout) }
+        alloc_growing(layout)
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: core::alloc::Layout) {

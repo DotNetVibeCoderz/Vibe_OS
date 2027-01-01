@@ -50,6 +50,26 @@ pub struct Selectors {
 
 static SELECTORS: Once<Selectors> = Once::new();
 
+/// Selector of the last descriptor of every CPU's GDT: a data segment nothing
+/// uses, whose limit is the CPU's index.
+const CPU_SELECTOR: u16 = 7 << 3;
+
+fn cpu_descriptor(cpu: usize) -> Descriptor {
+    Descriptor::UserSegment(1 << 47 | 1 << 44 | cpu as u64) // present, data, ring 0
+}
+
+/// The index of this CPU, from its GDT; None before it has one. One `lsl`: the
+/// Local APIC's id register, which tells the same, is a device. Every system
+/// call asks several times, and under a hypervisor each look left the guest.
+#[inline]
+pub fn cpu_index() -> Option<usize> {
+    let mut limit = u32::MAX; // kept when there is no such segment
+    unsafe {
+        core::arch::asm!("lsl {0:e}, {1:e}", inout(reg) limit, in(reg) CPU_SELECTOR as u32, options(nostack, readonly));
+    }
+    ((limit as usize) < crate::arch::cpu::MAX_CPUS).then_some(limit as usize)
+}
+
 /// Top of the ring-0 stack the CPU switches to when an interrupt is taken
 /// from ring 3 (also reused as the SYSCALL kernel stack; see usermode.rs).
 pub fn privilege_stack_top() -> VirtAddr {
@@ -139,9 +159,10 @@ pub fn load_on_ap(cpu: usize) {
     gdt.append(Descriptor::user_data_segment());
     gdt.append(Descriptor::user_code_segment());
     let tss_sel = gdt.append(Descriptor::tss_segment(tss));
+    let cpu_sel = gdt.append(cpu_descriptor(cpu));
     let bsp = selectors();
     assert!(
-        kernel_code == bsp.kernel_code && kernel_data == bsp.kernel_data && tss_sel == bsp.tss,
+        kernel_code == bsp.kernel_code && kernel_data == bsp.kernel_data && tss_sel == bsp.tss && cpu_sel.0 == CPU_SELECTOR,
         "gdt: AP layout differs from the BSP's"
     );
     gdt.load();
@@ -174,6 +195,7 @@ pub fn init() {
         let user_data = gdt.append(Descriptor::user_data_segment());
         let user_code = gdt.append(Descriptor::user_code_segment());
         let tss_sel = gdt.append(Descriptor::tss_segment(tss));
+        gdt.append(cpu_descriptor(0));
         (
             gdt,
             Selectors {

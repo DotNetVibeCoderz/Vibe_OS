@@ -33,7 +33,7 @@ pub const KERNEL_HEAP_BASE: u64 = 0xFFFF_D000_0000_0000;
 pub const MMIO_BASE: u64 = 0xFFFF_C000_0000_0000;
 
 /// User addresses: the per-process lower half used by programs.
-pub const USER_TOP: u64 = 0x8000_0000;
+pub const USER_TOP: u64 = crate::memory::USER_ADDR_MAX;
 
 const VALID: u64 = 1 << 0;
 const TABLE: u64 = 1 << 1; // table (levels 0-2) or page (level 3)

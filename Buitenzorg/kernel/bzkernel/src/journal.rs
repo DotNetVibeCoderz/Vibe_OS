@@ -153,6 +153,9 @@ impl Fnv {
 }
 
 impl BlockDevice for Tx<'_> {
+    fn discard(&mut self, lba: u64, count: u64) {
+        self.dev.discard(lba, count)
+    }
     fn name(&self) -> String {
         self.dev.name()
     }

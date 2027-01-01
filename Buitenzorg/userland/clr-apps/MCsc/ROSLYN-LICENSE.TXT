@@ -1,15 +1,19 @@
 /disk/ROSLYN holds, unmodified:
 
-  MCA.DLL    Microsoft.CodeAnalysis 4.12.0         (Roslyn, NuGet package)
-  MCACS.DLL  Microsoft.CodeAnalysis.CSharp 4.12.0  (Roslyn, NuGet package)
-  SRM.DLL    System.Reflection.Metadata 9.0.0      (.NET, NuGet package)
-  R*.DLL     reference assemblies of .NET 10       (Microsoft.NETCore.App.Ref)
+  MCA.DLL    Microsoft.CodeAnalysis 5.3.0          (Roslyn, NuGet package)
+  MCACS.DLL  Microsoft.CodeAnalysis.CSharp 5.3.0   (Roslyn, NuGet package)
+  SRM.DLL    System.Reflection.Metadata 10.0.1     (.NET, NuGet package)
+  REFS.ZIP   reference assemblies of .NET 10       (Microsoft.NETCore.App.Ref),
+             System.Drawing.Common.dll 8.0.11      (.NET, NuGet package),
+             SkiaSharp.dll 3.119.0                 (NuGet package; to compile against)
 
 All of them are under the MIT license:
 
 The MIT License (MIT)
 
 Copyright (c) .NET Foundation and Contributors
+SkiaSharp: Copyright (c) 2015-2016 Xamarin, Inc.,
+           Copyright (c) 2017-2018 Microsoft Corporation
 
 All rights reserved.
 

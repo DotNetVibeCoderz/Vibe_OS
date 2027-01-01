@@ -104,13 +104,13 @@ pub unsafe fn init(phys_offset: u64) -> PageMap {
     unsafe { OffsetPageTable::new(&mut *table, VirtAddr::new(phys_offset)) }
 }
 
-/// Ring-3 addresses (the per-process half below 2 GiB) are mapped through the
+/// Ring-3 addresses (the per-process half, `memory::USER_ADDR_MAX`) are mapped through the
 /// page tables *this CPU* is running on: each CPU installs the running
 /// process's directories in its own root, so the kernel's stored master
 /// `PageMap` would reach the wrong process on an application processor.
 /// Kernel addresses always go through the master, whose upper levels every
 /// CPU shares.
-const USER_TOP: u64 = 0x8000_0000;
+const USER_TOP: u64 = crate::memory::USER_ADDR_MAX;
 
 fn active() -> PageMap {
     let (l4, _) = Cr3::read();

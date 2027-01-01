@@ -444,11 +444,11 @@ unsafe extern "C" fn bsearch(key: *const u8, at: *const u8, count: usize, size: 
     core::ptr::null()
 }
 
-/// The guard value of `-fstack-protector`, where it is a variable. On x86-64
-/// the code reads it through FS, which no thread here has: such a library
-/// is refused for `__stack_chk_fail`.
+/// The guard value of `-fstack-protector`. On x86-64 the code reads it
+/// through FS ([`tls::enter`]), elsewhere it is a variable.
+pub const GUARD_VALUE: usize = 0x5A17_C0DE_00FF_0D0A;
 #[cfg(not(target_arch = "x86_64"))]
-static GUARD: usize = 0x5A17_C0DE_00FF_0D0A;
+static GUARD: usize = GUARD_VALUE;
 
 pub fn describe(code: c_int) -> String {
     let known = match code {
@@ -508,7 +508,7 @@ static FUNCTIONS: &[Function] = functions![
     getentropy, getrandom, arc4random, arc4random_buf, rand, "random" => rand, "lrand48" => rand, srand, "srandom" => srand, rand_r, syscall,
     dlopen, dlsym, dlerror, "dlclose" => zero, "dladdr" => zero,
     qsort, qsort_r, bsearch,
-    "__tls_get_addr" => tls::bz_native_tls_get_addr,
+    "__tls_get_addr" => tls::bz_native_tls_get_addr, "__stack_chk_fail" => stack_check_failed,
 ];
 
 /// Those only some processors have.
@@ -516,12 +516,10 @@ static FUNCTIONS: &[Function] = functions![
 fn guard(name: &str) -> Option<usize> {
     match name {
         "__stack_chk_guard" => Some(&raw const GUARD as usize),
-        "__stack_chk_fail" => Some(stack_check_failed as *const () as usize),
         _ => None,
     }
 }
 #[cfg(target_arch = "x86_64")]
 fn guard(_name: &str) -> Option<usize> {
-    let _ = stack_check_failed;
     None
 }

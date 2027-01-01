@@ -79,6 +79,9 @@ mod screensaver;
 mod script;
 mod service;
 mod shell;
+mod shparse;
+mod textutils;
+mod awk;
 mod coreutils;
 mod csx;
 mod bzpkg;
@@ -619,6 +622,14 @@ fn memory_self_test() -> bool {
     let v: alloc::vec::Vec<u64> = (0..131_072u64).map(|i| i * 3).collect();
     check("heap 1 MiB vector", v.iter().enumerate().all(|(i, &x)| x == i as u64 * 3));
     drop(v);
+    match allocator::growth_test() {
+        Ok(Some((a, b))) => println!("[arm64] the kernel heap grew by itself from {a} to {b} MiB"),
+        Ok(None) => println!("[arm64] too little RAM to let the kernel heap grow"),
+        Err(e) => {
+            println!("[arm64] {e}");
+            check("the heap grows", false);
+        }
+    }
 
     const KVA: u64 = 0xFFFF_E000_0000_0000;
     const UVA: u64 = 0x40_0000;
@@ -971,8 +982,8 @@ fn run_boot_programs(info: &boot::BootInfo) {
         }
     };
     // the image of the firmware's cursor, made when a program first shows a
-    // window, stays: it is the desktop's
-    let in_use = || memory::frames_in_use() - hwio::fb_cursor_frames() as u64;
+    // window, stays: it is the desktop's; so do the crash reports in /ram
+    let in_use = || memory::frames_in_use() - hwio::fb_cursor_frames() as u64 - crate::ramdisk::pages_held();
     let frames0 = in_use();
     for name in ["hello", "matang", "heap", "statics", "bcl3", "bcl4", "async", "exc", "gc", "gcmem", "bcl", "proctest"] {
         let Some(image) = find(name) else { continue };

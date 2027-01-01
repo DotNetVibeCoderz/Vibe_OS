@@ -6,6 +6,7 @@
 
 use alloc::collections::VecDeque;
 use alloc::{vec, vec::Vec};
+use core::sync::atomic::{AtomicUsize, Ordering};
 use spin::Mutex;
 
 pub const ETH_ALEN: usize = 6;
@@ -158,6 +159,7 @@ impl Stack {
         self.frames_tx += 1;
         if frame.len() >= 6 && frame[..6] == self.device.mac() {
             self.local.push_back(frame.to_vec());
+            crate::appnet::stirred();
         } else if self.attached && !link_allowed() {
             // the interface is switched off (`antarmuka off jaringan|wifi`)
         } else {
@@ -514,6 +516,7 @@ fn handle_udp(src_ip: Ipv4Addr, dst_ip: Ipv4Addr, udp: &[u8]) {
     }
     sock.rx.push_back((src_ip, src_port, payload.to_vec()));
     stack.udp_rx += 1;
+    crate::appnet::happened();
 }
 
 /// (icmp_replies, arp_replies) — for diagnostics/tests.
@@ -614,11 +617,16 @@ pub fn poll() -> usize {
     crate::ipv6::dad_poll();
     let mut handled = 0;
     loop {
+        let mut local = false;
         let frame = {
             let mut guard = STACK.lock();
             let Some(stack) = guard.as_mut() else { return handled };
             match stack.local.pop_front() {
-                Some(f) => Some(f),
+                Some(f) => {
+                    local = true;
+                    HANDLING.fetch_add(1, Ordering::SeqCst);
+                    Some(f)
+                }
                 None => match stack.device.receive() {
                     Some(_) if stack.attached && !link_allowed() => continue,
                     f => f,
@@ -630,9 +638,29 @@ pub fn poll() -> usize {
             s.frames_rx += 1;
         }
         handle_frame(&frame);
+        if local {
+            HANDLING.fetch_sub(1, Ordering::SeqCst);
+        }
         handled += 1;
     }
     handled
+}
+
+/// Frames to this machine itself that left the queue and are not in a socket yet.
+static HANDLING: AtomicUsize = AtomicUsize::new(0);
+
+/// [`poll`] for who sent something to this machine itself: another CPU may
+/// have taken the frame, so wait (not for long) until it is where it belongs.
+pub fn deliver() {
+    poll();
+    let t0 = crate::arch::cpu::nanos();
+    while HANDLING.load(Ordering::SeqCst) != 0 {
+        match crate::arch::cpu::nanos() - t0 {
+            0..=1_000_000 => core::hint::spin_loop(),
+            1_000_001..=100_000_000 => crate::task::yield_now(),
+            _ => break,
+        }
+    }
 }
 
 fn handle_frame(frame: &[u8]) {

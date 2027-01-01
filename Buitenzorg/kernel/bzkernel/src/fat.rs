@@ -484,18 +484,74 @@ impl FatVolume {
         Ok(out)
     }
 
-    /// Find `name` (long or short, any case) in `dir`.
-    fn find(&self, dev: &mut dyn BlockDevice, dir: Dir, name: &str) -> Result<(Option<Slotted>, Scan), &'static str> {
-        let scan = self.scan(dev, dir)?;
-        let hit = scan.items.iter().find(|i| same_name(&i.entry.name, name) || same_name(&decode_83(&i.short), name)).cloned();
-        Ok((hit, scan))
+    /// Find `name` (long or short, any case) in `dir`. Every path goes through
+    /// here, folder by folder, so names are compared where they are read and
+    /// nothing is kept but the entry that matches.
+    fn find(&self, dev: &mut dyn BlockDevice, dir: Dir, name: &str) -> Result<Option<Slotted>, &'static str> {
+        let first = name.bytes().next().unwrap_or(0);
+        let mut sector = [0u8; SECTOR_SIZE];
+        let mut units = [0u16; LFN_MAX];
+        // the long name read so far: its length, the slot expected next, its checksum
+        let (mut len, mut expect, mut sum) = (0usize, 0u8, 0u8);
+        let mut slots = [(0u64, 0usize); LFN_MAX / 13];
+        for lba in self.dir_sectors(dev, dir)? {
+            dev.read_sector(lba, &mut sector)?;
+            for off in (0..SECTOR_SIZE).step_by(32) {
+                let e = &sector[off..off + 32];
+                if e[0] == 0x00 {
+                    return Ok(None);
+                }
+                if e[0] == 0xE5 {
+                    len = 0;
+                    continue;
+                }
+                if e[11] & 0x3F == 0x0F {
+                    let seq = e[0] & 0x1F;
+                    if e[0] & 0x40 != 0 && seq as usize <= LFN_MAX / 13 {
+                        (len, expect, sum) = (13 * seq as usize, seq, e[13]);
+                    }
+                    if len == 0 || seq == 0 || seq != expect || e[13] != sum {
+                        len = 0;
+                        continue;
+                    }
+                    let at = (seq as usize - 1) * 13;
+                    for (k, &o) in LFN_UNITS.iter().enumerate() {
+                        units[at + k] = u16::from_le_bytes([e[o], e[o + 1]]);
+                    }
+                    slots[len / 13 - seq as usize] = (lba, off);
+                    expect -= 1;
+                    continue;
+                }
+                let read = core::mem::take(&mut len);
+                if e[0] == b'.' || e[11] & 0x08 != 0 {
+                    continue; // "." / ".." / volume label
+                }
+                let mut short = [0u8; 11];
+                short.copy_from_slice(&e[..11]);
+                let long = &units[..if expect == 0 { read } else { 0 }];
+                let long = &long[..long.iter().position(|&u| u == 0).unwrap_or(long.len())];
+                let named = !long.is_empty() && sum == lfn_checksum(&short);
+                // most entries differ in their first letter already
+                let maybe_short = !(first.is_ascii_graphic() && short[0].is_ascii_graphic()) || first.eq_ignore_ascii_case(&short[0]);
+                if !(named && same_units(long, name)) && !(maybe_short && same_name(&decode_83(&short), name)) {
+                    continue;
+                }
+                let mut entry = parse_entry(e);
+                if named && !same_units(long, &entry.name) {
+                    entry.name = from_units(long);
+                }
+                let lfn = if named { slots[..read / 13].to_vec() } else { Vec::new() };
+                return Ok(Some(Slotted { lba, off, lfn, short, entry }));
+            }
+        }
+        Ok(None)
     }
 
     /// The directory a volume-relative path names (`""` = the root).
     pub fn resolve_dir(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<Dir, &'static str> {
         let mut dir = Dir::Root;
         for comp in path.split('/').filter(|c| !c.is_empty()) {
-            let (found, _) = self.find(dev, dir, comp)?;
+            let found = self.find(dev, dir, comp)?;
             let e = found.ok_or("folder not found")?.entry;
             if !e.is_dir {
                 return Err("not a folder");
@@ -512,8 +568,7 @@ impl FatVolume {
             return Err("the root has no entry");
         }
         let dir = self.resolve_dir(dev, parent)?;
-        let (found, _) = self.find(dev, dir, name)?;
-        Ok((dir, found.ok_or("not found")?))
+        Ok((dir, self.find(dev, dir, name)?.ok_or("not found")?))
     }
 
     fn lookup(&self, dev: &mut dyn BlockDevice, path: &str) -> Result<(Dir, u64, usize, DirEntry), &'static str> {
@@ -692,6 +747,16 @@ fn same_name(a: &str, b: &str) -> bool {
     a.chars().flat_map(char::to_lowercase).eq(b.chars().flat_map(char::to_lowercase))
 }
 
+/// [`same_name`] for a long name as the disk has it.
+fn same_units(a: &[u16], b: &str) -> bool {
+    let a = char::decode_utf16(a.iter().copied()).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER));
+    a.flat_map(char::to_lowercase).eq(b.chars().flat_map(char::to_lowercase))
+}
+
+fn from_units(units: &[u16]) -> String {
+    char::decode_utf16(units.iter().copied()).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect()
+}
+
 /// The checksum of a short name that every long-name slot carries.
 fn lfn_checksum(short: &[u8; 11]) -> u8 {
     short.iter().fold(0u8, |sum, &b| (sum >> 1 | sum << 7).wrapping_add(b))
@@ -699,6 +764,9 @@ fn lfn_checksum(short: &[u8; 11]) -> u8 {
 
 /// Offsets of the 13 UTF-16 units in a long-name slot.
 const LFN_UNITS: [usize; 13] = [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30];
+
+/// Units of the longest run of long-name slots: 20 of them, 255 and a zero.
+const LFN_MAX: usize = 260;
 
 /// Long-name slots seen in a row, waiting for their short entry.
 #[derive(Default)]
@@ -734,9 +802,8 @@ impl LfnRun {
         if self.broken || self.units.is_empty() || self.expect != 0 || self.sum != lfn_checksum(short) {
             return None;
         }
-        let name: String = char::decode_utf16(self.units.iter().copied().take_while(|&u| u != 0))
-            .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
-            .collect();
+        let end = self.units.iter().position(|&u| u == 0).unwrap_or(self.units.len());
+        let name = from_units(&self.units[..end]);
         (!name.is_empty()).then_some(name)
     }
 }
@@ -1019,6 +1086,7 @@ impl FatVolume {
         while c >= 2 && (c as u64) < self.cluster_count + 2 {
             let next = self.fat_get(dev, c)?;
             self.fat_set(dev, c, 0)?;
+            dev.discard(self.cluster_to_sector(c), self.sectors_per_cluster);
             steps += 1;
             // Stop at end of chain (>= 0x..FF8) or on a loop in a corrupt FAT.
             if steps > self.cluster_count || next >= (self.eoc() & !7) {
@@ -1237,7 +1305,7 @@ impl FatVolume {
             return Err("not a valid file name");
         }
         let dir = self.resolve_dir(dev, parent)?;
-        if self.find(dev, dir, name)?.0.is_some() {
+        if self.find(dev, dir, name)?.is_some() {
             return Err("a file or folder with that name exists");
         }
         self.invalidate_fsinfo(dev)?;
@@ -1282,7 +1350,7 @@ impl FatVolume {
             // never into itself or below itself
             let mut dir = Dir::Root;
             for comp in to_parent.split('/').filter(|c| !c.is_empty()) {
-                let (found, _) = self.find(dev, dir, comp)?;
+                let found = self.find(dev, dir, comp)?;
                 let d = found.ok_or("folder not found")?.entry;
                 if d.cluster == e.cluster {
                     return Err("cannot move a folder into itself");
@@ -1290,7 +1358,7 @@ impl FatVolume {
                 dir = Dir::Cluster(d.cluster);
             }
         }
-        let (existing, _) = self.find(dev, dest, to_name)?;
+        let existing = self.find(dev, dest, to_name)?;
         if let Some(x) = existing {
             if (x.lba, x.off) != (src.lba, src.off) {
                 return Err("a file or folder with that name exists");
@@ -1361,7 +1429,7 @@ impl FatVolume {
             return Err("not a valid file name");
         }
         let dir = self.resolve_dir(dev, parent)?;
-        let (existing, _) = self.find(dev, dir, file)?;
+        let existing = self.find(dev, dir, file)?;
         if matches!(existing, Some(ref x) if x.entry.is_dir) {
             return Err("a folder with that name exists");
         }

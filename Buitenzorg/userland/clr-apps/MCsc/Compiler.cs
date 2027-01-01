@@ -68,22 +68,36 @@ public static class Compiler
     /// <summary>On Buitenzorg, not on a PC.</summary>
     public static readonly bool OnDevice = Directory.Exists(RoslynDir);
 
-    /// <summary>Buitenzorg's libraries a source uses (Buitenzorg.App,
-    /// Buitenzorg.UI): on the device /disk/BZAPP.DLL / BZUI.DLL, on .NET the
-    /// copies beside this program.</summary>
+    /// <summary>The system's libraries a source uses (Buitenzorg.App,
+    /// Buitenzorg.UI, Avalonia): on the device /disk/BZAPP.DLL / BZUI.DLL and
+    /// /disk/AVALONIA, on .NET the copies beside this program.</summary>
     public static List<string> LibraryReferences(IEnumerable<string> texts)
     {
         var refs = new List<string>();
-        bool app = false, ui = false;
+        bool app = false, ui = false, avalonia = false;
         foreach (var t in texts)
         {
             if (t.Contains("Buitenzorg.")) app = true;
             if (t.Contains("Buitenzorg.UI")) ui = true;
+            if (t.Contains("using Avalonia") || t.Contains("Buitenzorg.Avalonia")) avalonia = true;
         }
         if (app) refs.Add(Library("Buitenzorg.App"));
         if (ui) refs.Add(Library("Buitenzorg.UI"));
+        if (avalonia) { refs.Add(Library("Buitenzorg.Avalonia")); refs.AddRange(Avalonia()); }
         refs.RemoveAll(r => r == null);
         return refs;
+    }
+
+    /// <summary>The assemblies of /disk/AVALONIA, whose names are in /disk/ASMMAP.TXT.</summary>
+    static IEnumerable<string> Avalonia()
+    {
+        const string map = "/disk/ASMMAP.TXT";
+        if (!File.Exists(map)) yield break;
+        foreach (var line in File.ReadAllLines(map))
+        {
+            int equals = line.IndexOf('=');
+            if (equals > 0 && line.Substring(equals + 1).StartsWith("AVALONIA/", StringComparison.OrdinalIgnoreCase)) yield return "/disk/" + line.Substring(equals + 1).Trim();
+        }
     }
 
     /// <summary>`Buitenzorg.App` -> /disk/BZAPP.DLL, or the copy beside this

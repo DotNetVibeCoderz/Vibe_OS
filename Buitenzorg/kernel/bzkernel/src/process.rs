@@ -18,6 +18,8 @@ struct App {
     cpu_ticks: u64,
     /// Argument string handed to PROC_SPAWN / `run <app> <args>`.
     args: String,
+    /// The folder it was started in.
+    folder: String,
     /// What it may do (`perm.rs`); the system's programs: everything.
     grant: crate::perm::Grant,
     /// User-mode handlers for hardware faults (`bz_abi::fault_kind`), 0 = none.
@@ -53,6 +55,7 @@ pub fn app_start(name: &str) -> u64 {
         name: copy_name(name),
         cpu_ticks: 0,
         args: String::new(),
+        folder: String::new(),
         grant: crate::perm::Grant::system(),
         fault: [0; 2],
         image_pages: 0,
@@ -186,8 +189,42 @@ pub fn set_args(pid: u64, args: &str) {
     }
 }
 
+/// Set the folder a just-started program begins in.
+pub fn set_folder(pid: u64, folder: String) {
+    if let Some(a) = APPS.lock().iter_mut().find(|a| a.pid == pid) {
+        a.folder = folder;
+    }
+}
+
+/// The folder program `pid` was started in.
+pub fn folder(pid: u64) -> String {
+    APPS.lock().iter().find(|a| a.pid == pid).map(|a| a.folder.clone()).unwrap_or_default()
+}
+
 /// Argument string of program `pid` (empty if none / unknown).
 pub fn args(pid: u64) -> String {
+    let s = given_args(pid);
+    match s.strip_suffix(WORD_END) {
+        Some(words) => words.replace(WORD_END, " "),
+        None => s,
+    }
+}
+
+/// Ends each word of an argument string that is a list of words.
+pub const WORD_END: char = '\u{1f}';
+
+/// The argument string for a list of words.
+pub fn words(list: &[&str]) -> String {
+    let mut s = String::new();
+    for w in list {
+        s.extend(w.chars().filter(|c| *c != WORD_END));
+        s.push(WORD_END);
+    }
+    s
+}
+
+/// [`args`] as they were given: a list of words keeps its [`WORD_END`]s.
+pub fn given_args(pid: u64) -> String {
     APPS.lock().iter().find(|a| a.pid == pid).map(|a| a.args.clone()).unwrap_or_default()
 }
 
@@ -329,6 +366,8 @@ pub fn list(out: &mut [ProcInfo]) -> usize {
 pub fn kill(pid: u64) -> bool {
     if is_alive(pid) {
         crate::app::kill(pid)
+    } else if crate::session::end_beside(pid) {
+        true
     } else {
         crate::task::kill(pid)
     }

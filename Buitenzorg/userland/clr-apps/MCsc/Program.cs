@@ -12,7 +12,7 @@ static class Program
 {
     static int Main(string[] args)
     {
-        if (Array.IndexOf(args, "--selftest") >= 0) return SelfTest.Run();
+        if (args.Length > 0 && args[0] == "--selftest") return SelfTest.Run();
         if (args.Length == 2 && args[0] == "--pack-refs") return Framework.Pack(args[1]);
         try { return Run(args); }
         // (.NET's HttpRequestException by name: RustBCL has no such type)

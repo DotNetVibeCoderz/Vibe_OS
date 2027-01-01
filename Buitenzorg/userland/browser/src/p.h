@@ -41,6 +41,7 @@ struct event {
     int kind, x, y, button, mods, dx, dy; /* wheel: dy = notches; scroll: pixels */
     uint32_t key;
     bool touch;        /* a finger, not a mouse */
+    int64_t at;        /* when a button went up, as now_ms() has it; 0 = now */
 };
 
 struct screen {
@@ -129,6 +130,7 @@ void ui_theme(void);
 void ui_layout(void);
 bool ui_draw(void);          /* what changed; false: nothing had */
 void ui_event(const struct event *e);
+extern int64_t input_at;     /* when the input being handled came, as now_ms() has it */
 int ui_tick(void);           /* milliseconds until it wants to be called again */
 void ui_dirty(void);         /* tabs and tool bar */
 void ui_over(void);          /* everything on top of the page */

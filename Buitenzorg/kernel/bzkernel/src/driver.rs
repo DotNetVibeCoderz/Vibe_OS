@@ -68,6 +68,10 @@ pub trait BlockDevice: Send {
     /// Read everything from the disk again, as after a boot.
     fn forget(&mut self) {}
 
+    /// Nobody needs what these sectors hold any more (a deleted file). Only a
+    /// RAM disk makes use of it.
+    fn discard(&mut self, _lba: u64, _count: u64) {}
+
     /// Whether the sectors are in memory anyway (a RAM disk).
     fn in_memory(&self) -> bool {
         false

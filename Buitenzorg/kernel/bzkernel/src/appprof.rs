@@ -11,7 +11,9 @@
 //! block and allocates nothing: the pcs go into a fixed array of atomics.
 //! The rate is the timer's (100 Hz on ARM64 / RISC-V and on x86 secondary
 //! CPUs, 18.2 Hz on x86 CPU 0): a profile wants a program that runs for a
-//! second or more. The report is built at `prof stop`, or when the program
+//! second or more. The system calls the program makes meanwhile are counted
+//! and timed by number: a program that is busy inside the kernel usually
+//! repeats one of them. The report is built at `prof stop`, or when the program
 //! ends (`crash::on_exit` calls [`on_exit`] while its symbols still exist).
 
 use alloc::collections::BTreeMap;
@@ -29,6 +31,30 @@ static PCS: [AtomicU64; MAX_SAMPLES] = [const { AtomicU64::new(0) }; MAX_SAMPLES
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 static KERNEL: AtomicU64 = AtomicU64::new(0);
 static STARTED_NS: AtomicU64 = AtomicU64::new(0);
+const CALL_KINDS: usize = bz_abi::sysno::COUNT as usize;
+/// The profiled program's system calls by number: how many, and their time
+/// (waiting included).
+static CALLS: [AtomicU64; CALL_KINDS] = [const { AtomicU64::new(0) }; CALL_KINDS];
+static CALL_NS: [AtomicU64; CALL_KINDS] = [const { AtomicU64::new(0) }; CALL_KINDS];
+#[rustfmt::skip]
+static CALL_NAMES: [&str; CALL_KINDS] = [
+    "ABI_VERSION", "DEBUG_WRITE", "EXIT", "YIELD", "TICKS", "FB_INFO", "WIN_CREATE", "WIN_CMD",
+    "WIN_PRESENT", "KEY_READ", "PROC_LIST", "PROC_KILL", "SYS_STAT", "MMAP", "MPROTECT", "MUNMAP",
+    "THREAD_CREATE", "THREAD_JOIN", "THREAD_EXIT", "FUTEX_WAIT", "FUTEX_WAKE", "THREAD_SELF",
+    "CLOCK_MONO", "AUDIO_STAT", "AUDIO_SET_VOLUME", "AUDIO_TONE", "AUDIO_PLAY", "PKG_LIST",
+    "PKG_SET", "FS_LIST", "FS_READ", "IS_INTERACTIVE", "FS_WRITE", "CLOCK_RTC", "NET_SOCKET",
+    "NET_BIND", "NET_SEND", "NET_RECV", "NET_CLOSE", "NET_INFO", "PROC_SPAWN", "PROC_WAIT",
+    "PROC_ARGS", "FUTEX_WAIT_TIMEOUT", "CLOCK_NANOS", "WIN_EVENT", "TEXT_METRICS", "HW_BOARD",
+    "HW_GPIO", "HW_I2C", "HW_SPI", "HW_UART", "HW_LED", "SETTING", "FS_OP", "USER_OP", "GFX3D",
+    "RANDOM", "SHELL_RUN", "KEY_EVENT", "KEY_STATE", "SLEEP_UNTIL", "AUDIO_WRITE",
+    "AUDIO_APP_VOLUME", "TCP_OP", "DNS_RESOLVE", "IDLE_INHIBIT", "CLIPBOARD", "FS_APPEND",
+    "AUDIO_READ", "FS_READ_AT", "FONT_OP", "COMPUTE_OP", "NOTIFY", "WIN_CTL", "FAULT_HANDLER",
+    "CRASH_REPORT", "DNS_RESOLVE6", "PROF_ZONE", "DEVICE_INFO", "CPU_COUNT", "FS_LIST_LONG",
+    "SECRET_OP", "SCREEN_OP", "AIO_OP", "FS_WRITE_AT", "TTY_OP", "THREAD_TLS", "CAMERA_OP",
+];
+/// The files and folders those calls named, and how often (bounded).
+static PATHS: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
+const MAX_PATHS: usize = 1024;
 /// The last finished report.
 static LAST: Mutex<Option<Vec<String>>> = Mutex::new(None);
 
@@ -49,9 +75,40 @@ pub fn sample(pc: u64, from_user: bool) {
     }
 }
 
+/// A system call begins: the time, when its program is the profiled one.
+pub fn call_begins() -> Option<u64> {
+    let t = TARGET.load(Ordering::Relaxed);
+    (t != 0 && crate::task::current_space().id == t).then(crate::arch::cpu::nanos)
+}
+
+/// The system call `nr` that began at `t0` is done.
+pub fn call_done(nr: u64, t0: u64) {
+    if let (Some(n), Some(ns)) = (CALLS.get(nr as usize), CALL_NS.get(nr as usize)) {
+        n.fetch_add(1, Ordering::Relaxed);
+        ns.fetch_add(crate::arch::cpu::nanos().saturating_sub(t0), Ordering::Relaxed);
+    }
+}
+
+/// A system call names a file or folder.
+pub fn names(path: &str) {
+    if call_begins().is_none() {
+        return;
+    }
+    let mut all = PATHS.lock();
+    if let Some(n) = all.get_mut(path) {
+        *n += 1;
+    } else if all.len() < MAX_PATHS {
+        all.insert(String::from(path), 1);
+    }
+}
+
 /// Start profiling `pid` (drops samples of an earlier profile).
 pub fn start(pid: u64) {
     TARGET.store(0, Ordering::SeqCst);
+    for c in CALLS.iter().chain(&CALL_NS) {
+        c.store(0, Ordering::SeqCst);
+    }
+    PATHS.lock().clear();
     COUNT.store(0, Ordering::SeqCst);
     KERNEL.store(0, Ordering::SeqCst);
     STARTED_NS.store(crate::arch::cpu::nanos(), Ordering::SeqCst);
@@ -101,6 +158,31 @@ pub fn report(pid: u64) -> Vec<String> {
     }
     if rows.len() > 20 {
         out.push(format!("  ... {} fungsi lain", rows.len() - 20));
+    }
+    out.extend(call_report());
+    out
+}
+
+/// The system calls made meanwhile, the most frequent first.
+fn call_report() -> Vec<String> {
+    let of = |a: &[AtomicU64; CALL_KINDS], i: usize| a[i].load(Ordering::SeqCst);
+    let mut kinds: Vec<usize> = (0..CALL_KINDS).filter(|&i| of(&CALLS, i) > 0).collect();
+    kinds.sort_by_key(|&i| core::cmp::Reverse(of(&CALLS, i)));
+    let mut out = Vec::new();
+    if !kinds.is_empty() {
+        out.push(String::from("     kali     waktu (termasuk menunggu)  panggilan sistem"));
+    }
+    for &i in kinds.iter().take(12) {
+        out.push(format!("  {:>7} {:>16}  {}", of(&CALLS, i), ms(of(&CALL_NS, i)), CALL_NAMES[i]));
+    }
+    let paths = PATHS.lock();
+    let mut rows: Vec<(&String, &u64)> = paths.iter().collect();
+    rows.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+    if !rows.is_empty() {
+        out.push(String::from("     kali  berkas dan folder"));
+    }
+    for (p, n) in rows.iter().take(10) {
+        out.push(format!("  {:>7}  {}", n, if p.is_empty() { "/" } else { p.as_str() }));
     }
     out
 }
@@ -275,8 +357,14 @@ pub fn self_test(app: &str, hot: &str, cold: &str) -> bool {
     };
     let total: u64 = r.first().and_then(|l| l.split(": ").nth(1)?.split_whitespace().next()?.parse().ok()).unwrap_or(0);
     let (h, c) = (count(hot), count(cold));
-    let ok = code == 0 && total >= 10 && h * 2 >= total && h > c && c > 0;
-    crate::println!("[prof] self-test: exit {}, {} samples, {} in {}, {} in {}", code, total, h, hot, c, cold);
+    // how long the kernel takes for the program's clock is not what is tested
+    let own: u64 = r.first().and_then(|l| l.split('(').nth(1)?.split_whitespace().next()?.parse().ok()).unwrap_or(total);
+    // a slow timer (a virtual machine's) may miss the short function
+    let ok = code == 0 && total >= 10 && h * 2 >= own && h > c && (c > 0 || total < 60);
+    // the program looks at the clock until its time is over
+    let clock = r.iter().any(|l| l.ends_with("  CLOCK_NANOS"));
+    let ok = ok && clock;
+    crate::println!("[prof] self-test: exit {}, {} samples, {} in {}, {} in {}, system calls counted: {}", code, total, h, hot, c, cold, clock);
     if ok {
         crate::println!(
             "[kernel] MILESTONE: APP PROFILER OK (pid {}: {} samples, {} {}%, {} {}%)",

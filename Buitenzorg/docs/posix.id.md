@@ -56,7 +56,7 @@ int main(void)
 
 - **Berkas:** `open`, `pread`, `lseek` melewati akhir berkas, `ftruncate`,
   `rename`, `mkdir`, `readdir`, `stat`, `mmap` berkas (salinan pribadi),
-  `tmpfile`; folder kerja program (`chdir`). `/tmp` adalah `/ram`; ada
+  `tmpfile`; folder kerja program (`chdir`; mulai dari tempat ia dijalankan). `/tmp` adalah `/ram`; ada
   `/dev/null`, `/dev/zero`, dan `/dev/urandom`.
 - **Thread:** pthread dengan mutex, condition variable, key, dan
   penyimpanan per thread (syscall `THREAD_TLS`), sebanyak memori mengizinkan.
@@ -67,17 +67,35 @@ int main(void)
 - **Memori:** `mmap`, `mprotect`, `malloc`; memori diberikan saat disentuh.
   Tumpukan 8 MiB tumbuh dengan cara yang sama.
 - **Waktu:** jam, tidur, zona waktu pilihan di Pengaturan (`TZ`).
-- **Lainnya:** pipe, `eventfd`, `setjmp`, angka acak, `raise` untuk program itu
-  sendiri, argumen (`"dua kata"` tetap satu), dan environment.
+- **Program lain:** `posix_spawn` (dengan file actions, folder lain, dan
+  variabel), `popen`, `system`, `waitpid`, `waitid`, `kill`. Perintahnya
+  berjalan di shell tersendiri (`TTY_OP` `COMMAND`, izin `system`): `sh -c`,
+  perintah shell (`/usr/bin/sort` adalah `sort`), dan program. Masukan dan
+  keluaran mengalir selama ia berjalan, dan menghentikannya juga menghentikan
+  semua yang dijalankannya. `PATH` berisi `/bin:/disk`, dan `/bin/NAMA` ada untuk
+  setiap perintah dan program itu, bagi yang mencarinya sebelum menjalankannya.
+- **Sinyal:** `kill` dan `raise` untuk program itu sendiri, `sigprocmask`,
+  `sigpending`, `sigtimedwait`, dan `signalfd`. `signalfd` untuk `SIGINT`,
+  `SIGHUP`, atau `SIGWINCH` juga mengabarkan Ctrl+C, terminal yang ditutup, dan
+  ukuran barunya; `SIGCHLD` datang saat program anak selesai.
+- **Sertifikat:** `/etc/ssl/certs/ca-certificates.crt` dan `/etc/ssl/cert.pem`
+  adalah sertifikat akar Mozilla yang dibawa Peramban.
+- **Huruf:** `/usr/share/fonts` adalah `/disk/FONTS` dan
+  `/usr/local/share/fonts` adalah folder Peramban, yang hurufnya selebar Arial
+  dan Times.
+- **Lainnya:** pipe, `eventfd`, `setjmp`, angka acak, argumen (`"dua kata"` tetap satu), dan environment.
 
 Izin paket ([paket](packages.id.md)) dan wadah berlaku seperti pada program
 lain: panggilan yang ditolak menghasilkan `EACCES`.
 
 ## Yang tidak
 
-- **Tidak ada `fork`, `exec`, `wait`:** program dijalankan dengan `PROC_SPAWN`
-  milik Buitenzorg (`bz_syscall` di `bzposix.h`).
-- Sinyal hanya sampai ke program yang membangkitkannya; tidak ada timer yang
+- **Tidak ada `fork` dan `exec`:** pakai `posix_spawn`. Sistem punya satu aliran
+  untuk yang dicetak program, jadi standard error program anak datang bersama
+  standard output-nya. Variabel sampai ke shell, bukan ke program yang
+  dijalankannya, dan program anak tidak hidup lebih lama dari induknya.
+- Sinyal tidak menyela program: penangannya berjalan saat program itu sendiri
+  membangkitkan sinyal atau membukanya lagi (`sigprocmask`). Tidak ada timer yang
   menyela program.
 - Tidak ada pustaka bersama (`dlopen`), `inotify`, soket Unix, kunci
   berkas antarprogram, pemilik dan mode berkas.
@@ -89,9 +107,9 @@ lain: panggilan yang ditolak menghasilkan `EACCES`.
 - `musl/`: selusin berkas kecil di atas musl milik zig: cara memanggil system
   call (pemanggilan fungsi, bukan instruksi CPU), awal program, `clone`.
 - `src/`: lapisannya sendiri: `files.c`, `net.c`, `sys.c`, `threads.c`,
-  `start.c`, 2.000 baris C.
+  `spawn.c`, `start.c`.
 - `tests/musl.c` adalah `MUSL.ELF`, dibangun `scripts/build-posix-tests.sh`;
-  boot uji menjalankannya di ketiga prosesor: `MILESTONE: MUSL OK (73 checks)`.
+  boot uji menjalankannya di ketiga prosesor: `MILESTONE: MUSL OK (104 checks)`.
 
 ---
 

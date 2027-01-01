@@ -3,8 +3,7 @@
 //!
 //! Those syscalls never block (the managed `Buitenzorg.Net` classes poll), so
 //! the blocking .NET calls are built here: a connect polls TCP_OP STATE, a
-//! receive polls RECV, each waiting 1 ms between tries on a private futex
-//! word (a timed wait, so the CPU is free). The kernel has no "bytes waiting"
+//! receive polls RECV, each waiting for [`activity`] between tries. The kernel has no "bytes waiting"
 //! query, so `Available` and `Poll` read ahead into a per-socket buffer that
 //! the next receive drains first. UDP is IPv4 only (NET_SEND's header carries
 //! a 4-byte address); TCP takes IPv6 through CONNECT6. Port 0 (any) is
@@ -18,7 +17,7 @@ use rustclr_core::sockets::{error, SocketOp, SocketReply, FOREVER};
 use rustclr_thread::sync::Mutex;
 
 use crate::sys;
-use crate::threads::{CLOCK_NANOS, FUTEX_WAIT_TIMEOUT};
+use crate::threads::now_ns;
 
 const NET_SOCKET: u64 = 34;
 const NET_BIND: u64 = 35;
@@ -37,11 +36,13 @@ const CLOSE: u64 = 4;
 const LISTEN: u64 = 5;
 const ACCEPT: u64 = 6;
 const CONNECT6: u64 = 7;
+const PEER: u64 = 8;
+const WAIT: u64 = 9;
 
 enum Kind {
     Tcp { k: u64, peer: (Vec<u8>, u16), local_port: u16, ahead: Vec<u8> },
-    Listener { k: u64, port: u16 },
-    Udp { k: u64, port: u16, ahead: Option<(Vec<u8>, Vec<u8>, u16)> },
+    Listener { k: u64, addr: Vec<u8>, port: u16 },
+    Udp { k: u64, addr: Vec<u8>, port: u16, ahead: Option<(Vec<u8>, Vec<u8>, u16)> },
 }
 
 static SOCKS: Mutex<BTreeMap<u64, Kind>> = Mutex::new(BTreeMap::new());
@@ -53,13 +54,18 @@ fn tcp(op: u64, k: u64, a1: u64, a2: u64) -> u64 {
 }
 
 fn now_ms() -> u64 {
-    sys::syscall(CLOCK_NANOS, 0, 0, 0) / 1_000_000
+    now_ns() / 1_000_000
 }
 
-/// Waits about a millisecond without spinning.
-fn nap() {
-    let word = 0u32;
-    sys::syscall(FUTEX_WAIT_TIMEOUT, &word as *const u32 as u64, 0, 1_000_000);
+/// The number of things that happened on sockets, once it is not `seen` any
+/// more or after `ms`. Ask it before looking at a socket, wait for it after.
+fn activity(seen: u64, ms: u64) -> u64 {
+    tcp(WAIT, 0, seen, ms.saturating_mul(1_000_000))
+}
+
+/// Waits for something on a socket, until `until` ([`now_ms`]) at most.
+fn rest(seen: &mut u64, until: u64) {
+    *seen = activity(*seen, until.saturating_sub(now_ms()).clamp(1, 1000));
 }
 
 fn deadline(timeout_ms: u32) -> u64 {
@@ -102,6 +108,26 @@ fn v4(addr: &[u8]) -> Option<[u8; 4]> {
         return Some([me[0], me[1], me[2], me[3]]);
     }
     Some(a)
+}
+
+/// 127.x or `::1`, also as `::ffff:127.x`.
+fn loopback(addr: &[u8]) -> bool {
+    match addr.len() {
+        4 => addr[0] == 127,
+        16 => addr[..15].iter().all(|b| *b == 0) && addr[15] == 1 || addr[..12] == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF] && addr[12] == 127,
+        _ => false,
+    }
+}
+
+/// The other end of a connection a listener took; this machine is 127.0.0.1.
+fn peer(k: u64) -> (Vec<u8>, u16) {
+    let mut who = [0u8; 18];
+    if tcp(PEER, k, who.as_mut_ptr() as u64, 0) != 0 {
+        return (alloc::vec![0, 0, 0, 0], 0);
+    }
+    let port = u16::from_be_bytes([who[16], who[17]]);
+    let addr = if who[10..12] == [0xFF, 0xFF] && who[..10] == [0; 10] { who[12..16].to_vec() } else { who[..16].to_vec() };
+    (if addr == local_ip() { alloc::vec![127, 0, 0, 1] } else { addr }, port)
 }
 
 fn cstr(s: &str) -> Vec<u8> {
@@ -166,10 +192,11 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
                 return Error(error::NETWORK_UNREACHABLE);
             }
             let until = deadline(if timeout_ms == FOREVER { 21_000 } else { timeout_ms });
+            let mut seen = activity(0, 0);
             loop {
                 match tcp(STATE, k, 0, 0) {
                     1 | 2 => break,
-                    0 if now_ms() < until => nap(),
+                    0 if now_ms() < until => rest(&mut seen, until),
                     0 => {
                         tcp(CLOSE, k, 0, 0);
                         return Error(error::TIMED_OUT);
@@ -182,12 +209,12 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
             }
             add(Kind::Tcp { k, peer: (addr.to_vec(), port), local_port: ephemeral(), ahead: Vec::new() })
         }
-        SocketOp::Listen { addr: _, port, backlog: _ } => {
+        SocketOp::Listen { addr, port, backlog: _ } => {
             for attempt in 0..64 {
                 let p = if port != 0 { port } else { ephemeral() };
-                let k = tcp(LISTEN, 0, 0, p as u64);
+                let k = tcp(LISTEN, 0, loopback(addr) as u64 * if addr.len() == 16 && addr[10] == 0 { 2 } else { 1 }, p as u64);
                 if !sys::is_err(k) && k != 0 {
-                    return add(Kind::Listener { k, port: p });
+                    return add(Kind::Listener { k, addr: addr.to_vec(), port: p });
                 }
                 if port != 0 || attempt == 63 {
                     break;
@@ -197,14 +224,15 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
         }
         SocketOp::Accept { h, timeout_ms } => {
             let (k, port) = match SOCKS.lock().unwrap().get(&h) {
-                Some(Kind::Listener { k, port }) => (*k, *port),
+                Some(Kind::Listener { k, port, .. }) => (*k, *port),
                 _ => return Error(error::INVALID_ARGUMENT),
             };
             let until = deadline(timeout_ms);
+            let mut seen = activity(0, 0);
             loop {
                 let c = tcp(ACCEPT, k, 0, 0);
                 if !sys::is_err(c) && c != 0 {
-                    return add(Kind::Tcp { k: c, peer: (alloc::vec![0, 0, 0, 0], 0), local_port: port, ahead: Vec::new() });
+                    return add(Kind::Tcp { k: c, peer: peer(c), local_port: port, ahead: Vec::new() });
                 }
                 if sys::is_err(c) {
                     return Error(error::INVALID_ARGUMENT);
@@ -212,7 +240,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
                 if now_ms() >= until {
                     return TimedOut;
                 }
-                nap();
+                rest(&mut seen, until);
             }
         }
         SocketOp::UdpBind { addr, port } => {
@@ -226,7 +254,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
             for attempt in 0..64 {
                 let p = if port != 0 { port } else { ephemeral() };
                 if !sys::is_err(sys::syscall(NET_BIND, k, p as u64, 0)) {
-                    return add(Kind::Udp { k, port: p, ahead: None });
+                    return add(Kind::Udp { k, addr: addr.to_vec(), port: p, ahead: None });
                 }
                 if port != 0 || attempt == 63 {
                     break;
@@ -241,6 +269,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
                 _ => return Error(error::NOT_CONNECTED),
             };
             let mut sent = 0;
+            let mut seen = activity(0, 0);
             while sent < data.len() {
                 let chunk = &data[sent..(sent + 65536).min(data.len())];
                 let n = tcp(SEND, k, chunk.as_ptr() as u64, chunk.len() as u64);
@@ -251,7 +280,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
                     if tcp(STATE, k, 0, 0) >= 3 {
                         return if sent > 0 { Count(sent) } else { Error(error::CONNECTION_RESET) };
                     }
-                    nap();
+                    rest(&mut seen, u64::MAX);
                 }
                 sent += n as usize;
             }
@@ -259,6 +288,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
         }
         SocketOp::Recv { h, max, timeout_ms } => {
             let until = deadline(timeout_ms);
+            let mut seen = activity(0, 0);
             loop {
                 let mut socks = SOCKS.lock().unwrap();
                 match socks.get_mut(&h) {
@@ -284,7 +314,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
                 if now_ms() >= until {
                     return TimedOut;
                 }
-                nap();
+                rest(&mut seen, until);
             }
         }
         SocketOp::SendTo { h, addr, port, data } => {
@@ -303,6 +333,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
         }
         SocketOp::RecvFrom { h, max, timeout_ms } => {
             let until = deadline(timeout_ms);
+            let mut seen = activity(0, 0);
             loop {
                 let mut socks = SOCKS.lock().unwrap();
                 let Some(Kind::Udp { k, ahead, .. }) = socks.get_mut(&h) else { return Error(error::INVALID_ARGUMENT) };
@@ -313,7 +344,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
                 if now_ms() >= until {
                     return TimedOut;
                 }
-                nap();
+                rest(&mut seen, until);
             }
         }
         SocketOp::Available { h } => {
@@ -337,6 +368,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
                 return Bool(SOCKS.lock().unwrap().contains_key(&h));
             }
             let until = deadline(timeout_ms);
+            let mut seen = activity(0, 0);
             loop {
                 let ready = {
                     let mut socks = SOCKS.lock().unwrap();
@@ -363,7 +395,7 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
                 if now_ms() >= until {
                     return Bool(false);
                 }
-                nap();
+                rest(&mut seen, until);
             }
         }
         SocketOp::Shutdown { .. } => Done,
@@ -380,9 +412,8 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
             Done
         }
         SocketOp::LocalEndPoint { h } => match SOCKS.lock().unwrap().get(&h) {
-            Some(Kind::Tcp { local_port, .. }) => EndPoint(local_ip(), *local_port),
-            Some(Kind::Listener { port, .. }) => EndPoint(alloc::vec![0, 0, 0, 0], *port),
-            Some(Kind::Udp { port, .. }) => EndPoint(alloc::vec![0, 0, 0, 0], *port),
+            Some(Kind::Tcp { local_port, peer, .. }) => EndPoint(if loopback(&peer.0) { alloc::vec![127, 0, 0, 1] } else { local_ip() }, *local_port),
+            Some(Kind::Listener { addr, port, .. }) | Some(Kind::Udp { addr, port, .. }) => EndPoint(addr.clone(), *port),
             None => Error(error::INVALID_ARGUMENT),
         },
         SocketOp::RemoteEndPoint { h } => match SOCKS.lock().unwrap().get(&h) {
@@ -390,5 +421,6 @@ pub fn socket(op: SocketOp<'_>) -> SocketReply {
             _ => Error(error::NOT_CONNECTED),
         },
         SocketOp::NoDelay { .. } => Done,
+        SocketOp::Activity { seen, timeout_ms } => Handle(activity(seen, timeout_ms as u64)),
     }
 }

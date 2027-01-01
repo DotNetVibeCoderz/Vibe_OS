@@ -65,10 +65,24 @@ pub fn civil_from_days(z: i64) -> (i64, u8, u8) {
     (yoe + era * 400 + (m <= 2) as i64, m, d)
 }
 
-/// The hardware clock as Unix seconds (UTC).
+/// The hardware clock as Unix seconds (UTC). A PC's takes some forty port
+/// accesses to read, and programs ask for the time all day: it is read at
+/// most four times a second.
 pub fn utc_unix() -> i64 {
-    let (y, mo, d, h, mi, s) = crate::rtc::read();
-    days_from_civil(y as i64, mo as i64, d as i64) * 86_400 + h as i64 * 3600 + mi as i64 * 60 + s as i64
+    static LAST: spin::Mutex<Option<(u64, i64)>> = spin::Mutex::new(None);
+    crate::arch::cpu::without_interrupts(|| {
+        let now = crate::arch::cpu::nanos();
+        let mut last = LAST.lock();
+        if let Some((at, t)) = *last {
+            if now.checked_sub(at).is_some_and(|age| age < 250_000_000) {
+                return t;
+            }
+        }
+        let (y, mo, d, h, mi, s) = crate::rtc::read();
+        let t = days_from_civil(y as i64, mo as i64, d as i64) * 86_400 + h as i64 * 3600 + mi as i64 * 60 + s as i64;
+        *last = Some((now, t));
+        t
+    })
 }
 
 /// Seconds of the chosen zone east of UTC.

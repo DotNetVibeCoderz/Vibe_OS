@@ -30,6 +30,10 @@ const RCV_WINDOW: usize = 192 * 1024;
 const RCV_SHIFT: u8 = 3;
 const RTO_NS: u64 = 400_000_000;
 const MAX_RETRIES: u32 = 8;
+/// How long a connection we closed waits for the peer to close it too.
+const HALF_CLOSED_NS: u64 = 60_000_000_000;
+/// How often a peer without room is asked again.
+const PROBE_NS: u64 = 1_000_000_000;
 
 const FIN: u8 = 0x01;
 const SYN: u8 = 0x02;
@@ -114,7 +118,8 @@ struct Conn {
 
 struct Tcp {
     conns: Vec<Conn>,
-    listeners: Vec<u16>,
+    /// (port, from this machine only)
+    listeners: Vec<(u16, bool)>,
     next_id: u64,
     iss: u32,
     ephemeral: u16,
@@ -376,6 +381,7 @@ pub fn input(src: Ipv4Addr, dst: Ipv4Addr, seg: &[u8]) {
         let mut t = TCP.lock();
         input_locked(&mut t, Addr::V4(src), Addr::V4(dst), seg)
     };
+    crate::appnet::happened();
     emit(out);
 }
 
@@ -389,6 +395,7 @@ pub fn input6(src: &[u8; 16], dst: &[u8; 16], seg: &[u8]) {
         let mut t = TCP.lock();
         input_locked(&mut t, Addr::V6(*src), Addr::V6(*dst), seg)
     };
+    crate::appnet::happened();
     emit(out);
 }
 
@@ -411,7 +418,7 @@ fn input_locked(t: &mut Tcp, src: Addr, dst: Addr, seg: &[u8]) -> Vec<Out> {
     let idx = t.conns.iter().position(|c| c.local_port == dport && c.remote_port == sport && c.remote_ip == src && c.state != State::Closed);
     let Some(i) = idx else {
         // a new connection to a listening port
-        if flags & SYN != 0 && flags & ACK == 0 && t.listeners.contains(&dport) {
+        if flags & SYN != 0 && flags & ACK == 0 && t.listeners.iter().any(|&(p, here)| p == dport && (!here || src == dst)) {
             let mut c = t.new_conn(dst, dport, src, sport, State::SynReceived);
             c.rcv_nxt = seq.wrapping_add(1);
             c.peer_window = window.max(1);
@@ -477,8 +484,15 @@ fn input_locked(t: &mut Tcp, src: Addr, dst: Addr, seg: &[u8]) -> Vec<Out> {
         return out; // still waiting for the handshake's ACK
     }
 
-    // data: what continues the stream is taken, what came early is kept
-    let mut need_ack = false;
+    // for a program that has closed it: the peer learns that nobody reads on
+    if c.released && !data.is_empty() && seq_lt(c.rcv_nxt, seq.wrapping_add(data.len() as u32)) {
+        reset(c, &mut out);
+        return out;
+    }
+
+    // data: what continues the stream is taken, what came early is kept.
+    // The number before the next one: are you there, have you room?
+    let mut need_ack = data.is_empty() && flags & FIN == 0 && seq == c.rcv_nxt.wrapping_sub(1);
     if !data.is_empty() || flags & FIN != 0 {
         let end = seq.wrapping_add(data.len() as u32);
         if flags & FIN != 0 && !c.peer_fin {
@@ -523,7 +537,17 @@ pub fn timers() {
         let Some(mut t) = TCP.try_lock() else { return };
         let mut out = Vec::new();
         let n = now();
+        let mut ended = false;
         for c in t.conns.iter_mut() {
+            // closed here and there not: it has a minute
+            if c.released && c.fin_sent && c.snd_una == c.snd_nxt && n.saturating_sub(c.last_tx_ns) > HALF_CLOSED_NS {
+                c.state = State::Closed;
+            }
+            // the peer had no room: the word that it has may be lost
+            if !c.pending.is_empty() && c.unacked.is_empty() && c.peer_window == 0 && c.state != State::Closed && n.saturating_sub(c.last_tx_ns) > PROBE_NS {
+                c.last_tx_ns = n;
+                out.push(segment(c, c.snd_una.wrapping_sub(1), ACK, &[]));
+            }
             let waiting = !c.unacked.is_empty()
                 || (c.fin_sent && c.snd_una != c.snd_nxt)
                 || matches!(c.state, State::SynSent | State::SynReceived);
@@ -536,6 +560,7 @@ pub fn timers() {
             }
             if c.retries >= MAX_RETRIES {
                 c.state = State::Closed;
+                ended = true;
                 continue;
             }
             c.retries += 1;
@@ -555,6 +580,10 @@ pub fn timers() {
             }
         }
         t.conns.retain(|c| !(c.state == State::Closed && (c.released || (c.listener.is_some() && !c.accepted))));
+        drop(t);
+        if ended {
+            crate::appnet::happened();
+        }
         out
     };
     emit(out);
@@ -564,16 +593,34 @@ pub fn timers() {
 
 /// Accept connections on `port`.
 pub fn listen(port: u16) -> Result<(), &'static str> {
+    listen_from(port, false)
+}
+
+/// Accept connections on `port`, with `here` only those this machine makes to
+/// its own address. (A frame from outside that claims our address gets no
+/// further: the answer to it stays in the box.)
+pub fn listen_from(port: u16, here: bool) -> Result<(), &'static str> {
     let mut t = TCP.lock();
-    if t.listeners.contains(&port) {
+    if t.listeners.iter().any(|l| l.0 == port) {
         return Err("port already listening");
     }
-    t.listeners.push(port);
+    t.listeners.push((port, here));
     Ok(())
 }
 
 pub fn unlisten(port: u16) {
-    TCP.lock().listeners.retain(|&p| p != port);
+    let out = unlisten_in(&mut TCP.lock(), port);
+    emit(out);
+}
+
+/// Connections nobody accepted end with their listener.
+fn unlisten_in(t: &mut Tcp, port: u16) -> Vec<Out> {
+    t.listeners.retain(|l| l.0 != port);
+    let mut out = Vec::new();
+    for c in t.conns.iter_mut().filter(|c| c.listener == Some(port) && !c.accepted && c.state != State::Closed) {
+        reset(c, &mut out);
+    }
+    out
 }
 
 /// The next established connection on a listening `port`, if any.
@@ -625,7 +672,6 @@ pub fn state(id: u64) -> State {
 }
 
 /// (remote ip, remote port) of a connection.
-#[allow(dead_code)]
 pub fn peer(id: u64) -> Option<(Addr, u16)> {
     TCP.lock().conn(id).map(|c| (c.remote_ip, c.remote_port))
 }
@@ -685,23 +731,35 @@ pub fn close(id: u64) {
     let out = {
         let mut t = TCP.lock();
         let Some(c) = t.conn(id) else { return };
-        c.released = true;
         let mut out = Vec::new();
-        match c.state {
-            State::SynSent | State::Closed => c.state = State::Closed,
-            _ => {
-                c.fin_queued = true;
-                push(c, &mut out);
-            }
-        }
+        release(c, &mut out);
         out
     };
     emit(out);
 }
 
+fn release(c: &mut Conn, out: &mut Vec<Out>) {
+    c.released = true;
+    match c.state {
+        State::SynSent | State::Closed => c.state = State::Closed,
+        // nobody will read what came: the peer must not wait for room
+        _ if !c.rx.is_empty() => reset(c, out),
+        _ => {
+            c.fin_queued = true;
+            push(c, out);
+        }
+    }
+}
+
+/// End a connection at once.
+fn reset(c: &mut Conn, out: &mut Vec<Out>) {
+    out.push(segment(c, c.snd_nxt, RST | ACK, &[]));
+    c.state = State::Closed;
+}
+
 /// (local port, remote ip, remote port, state) of every connection, and the
-/// listening ports (`netstat`).
-pub fn snapshot() -> (Vec<(u16, Addr, u16, State)>, Vec<u16>) {
+/// listening ports with whether they take this machine's only (`netstat`).
+pub fn snapshot() -> (Vec<(u16, Addr, u16, State)>, Vec<(u16, bool)>) {
     let t = TCP.lock();
     (t.conns.iter().map(|c| (c.local_port, c.remote_ip, c.remote_port, c.state)).collect(), t.listeners.clone())
 }
@@ -729,7 +787,7 @@ fn order_test() -> Result<(), &'static str> {
     let syn = segment(&other, start.wrapping_sub(1), SYN | ACK, &[]);
     input_locked(&mut t, peer, us, &syn.2);
     let data: Vec<u8> = (0..6000u32).map(|i| (i * 7 + i / 251) as u8).collect();
-    let mut give = |t: &mut Tcp, from: usize, to: usize, flags: u8| -> Option<u32> {
+    let give = |t: &mut Tcp, from: usize, to: usize, flags: u8| -> Option<u32> {
         let s = segment(&other, start.wrapping_add(from as u32), ACK | flags, &data[from..to]);
         let out = input_locked(t, peer, us, &s.2);
         out.first().map(|o| u32::from_be_bytes([o.2[8], o.2[9], o.2[10], o.2[11]]).wrapping_sub(start))
@@ -752,6 +810,48 @@ fn order_test() -> Result<(), &'static str> {
     let c = t.conn(id).ok_or("lost")?;
     if c.rx.iter().ne(data.iter()) || c.early_len != 0 || !c.peer_fin || c.state != State::CloseWait {
         return Err("data out of order put together wrongly");
+    }
+    // a listener for this machine only: not for the neighbour, but for us
+    t.listeners.push((8080, true));
+    let outside = t.new_conn(peer, 4000, us, 8080, State::SynSent);
+    let called = |t: &mut Tcp, from: &Conn, src: Addr| {
+        let s = segment(from, 1, SYN, &[]);
+        let before = t.conns.len();
+        input_locked(t, src, us, &s.2);
+        t.conns.len() > before
+    };
+    if called(&mut t, &outside, peer) {
+        return Err("a listener for this machine took a neighbour's connection");
+    }
+    let inside = t.new_conn(us, 4000, us, 8080, State::SynSent);
+    if !called(&mut t, &inside, us) {
+        return Err("a listener for this machine did not take its own connection");
+    }
+    // what nobody accepted ends with its listener
+    let out = unlisten_in(&mut t, 8080);
+    if out.len() != 1 || out[0].2[13] & RST == 0 || t.conns.iter().any(|c| c.local_port == 8080 && c.state != State::Closed) {
+        return Err("a connection outlived its listener");
+    }
+    // closed with something unread: the peer is told at once
+    let mut out = Vec::new();
+    release(t.conn(id).ok_or("lost")?, &mut out);
+    if out.len() != 1 || out[0].2[13] & RST == 0 || t.conns[0].state != State::Closed {
+        return Err("a connection closed with unread data goes on");
+    }
+    // closed with all read: an end, and a reset for what still comes; before
+    // that, the number before the next one is a question
+    let mut other = t.new_conn(peer, 81, us, 5001, State::Established);
+    let mut c = t.new_conn(us, 5001, peer, 81, State::Established);
+    (c.rcv_nxt, other.rcv_nxt) = (other.snd_nxt, c.snd_nxt);
+    let (ask, late) = (segment(&other, other.snd_nxt.wrapping_sub(1), ACK, &[]), segment(&other, other.snd_nxt, ACK, b"x"));
+    t.conns.push(c);
+    let answer = input_locked(&mut t, peer, us, &ask.2);
+    let (mut end, c) = (Vec::new(), t.conns.last_mut().ok_or("lost")?);
+    release(c, &mut end);
+    let after = input_locked(&mut t, peer, us, &late.2);
+    let flags = |o: &[Out]| o.iter().map(|o| o.2[13]).collect::<Vec<_>>();
+    if flags(&answer) != [ACK] || flags(&end) != [ACK | FIN] || flags(&after) != [ACK | RST] {
+        return Err("a closed connection ends wrongly");
     }
     Ok(())
 }

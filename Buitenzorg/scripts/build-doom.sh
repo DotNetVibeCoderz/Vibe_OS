@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build DOOM (doomgeneric, GPL-2.0) for Buitenzorg with zig cc: the engine's
-# own sources and its SDL2 backend (unchanged), against Buitenzorg's C runtime
+# own sources and its SDL2 backend (one line changed), against Buitenzorg's C runtime
 # and SDL2 subset (userland/c). Needs scripts/fetch-doom.sh first (zig, the
 # pinned doomgeneric source, Freedoom). Output: kernel/target/doom/<arch>/DOOM.ELF,
 # which bzimage puts on /disk (with FREEDOOM.WAD) when present.
@@ -40,9 +40,15 @@ for arch in $arches; do
         "$zig" cc "${cflags[@]}" -fno-builtin -c "$f" -o "$o"
         objs+=("$o")
     done
+    # the name of -playdemo's demo lives on D_DoomMain's stack, but is read
+    # after that has returned (when no tic was due yet at its end)
+    sed 's/^    char demolumpname\[9\];/    static char demolumpname[9];/' "$src/d_main.c" > "$out/obj/d_main.c"
+    grep -q "static char demolumpname" "$out/obj/d_main.c"
     for n in $doom_src; do
         o="$out/obj/$n.o"
-        "$zig" cc "${cflags[@]}" -I "$src" -c "$src/$n.c" -o "$o"
+        c="$src/$n.c"
+        [ "$n" = d_main ] && c="$out/obj/d_main.c"
+        "$zig" cc "${cflags[@]}" -I "$src" -c "$c" -o "$o"
         objs+=("$o")
     done
     o="$out/obj/bzsound.o"

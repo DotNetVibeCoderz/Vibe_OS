@@ -91,7 +91,7 @@ desktop.
 | jendelanya: `userland/browser/src` (C) | GPL 2 | tab, menu, halaman sendiri, masukan, unduhan |
 
 Yang ditambahkan tambalan itu: menata ulang halaman tanpa mulai dari nol, DOM
-untuk skrip dengan event, `fetch`, timer, observer, penyimpanan dan CSSOM,
+untuk skrip dengan event, `fetch`, `WebSocket`, `history`, timer, observer, penyimpanan dan CSSOM,
 elemen buatan sendiri, shadow DOM, `<template>` dan modul, transisi dan animasi, kotak sticky dan fixed, transform, bayangan, huruf web
 (WOFF2), `<picture>`, `<details>`, daftar `<select>`, sertifikat, dan puluhan
 perbaikan tata letak yang ditemukan dengan membandingkan situs nyata dengan
@@ -126,6 +126,9 @@ ada di repositori ini hanya tambalan kita. `bzimage` lalu menaruh
 `PERAMBAN.ELF` dan `/disk/PERAMBAN` (huruf selebar Arial dan Times, sertifikat
 akar Mozilla, lembar gaya) di setiap image. Tanpa langkah itu image hanya
 membawa peramban kecil.
+
+Skrip yang sama membuat `CURL.ELF`, perintah `curl`, dari pustaka yang juga
+dipakai peramban (`--curl` hanya membuat yang itu).
 
 `python scripts/build-browser.py x86_64 --make-patch` menulis perubahan pada
 sumber mesin kembali ke `engine.patch`.

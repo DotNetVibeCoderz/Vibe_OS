@@ -19,6 +19,8 @@ pub fn start(hz: u64) {
     let reload = super::cpu::counter_hz() / hz.max(1);
     RELOAD.store(reload, Ordering::SeqCst);
     set_tval(reload);
+    // EL0VCTEN: programs may read the counter (CLOCK_RATE)
+    unsafe { asm!("msr cntkctl_el1, {}", "isb", in(reg) 2u64, options(nostack)) };
     unsafe { asm!("msr cntv_ctl_el0, {}", "isb", in(reg) 1u64, options(nostack)) }; // enable, unmasked
 }
 

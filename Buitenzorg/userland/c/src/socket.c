@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-enum { TCP_CONNECT = 0, TCP_SEND = 1, TCP_RECV = 2, TCP_STATE = 3, TCP_CLOSE = 4, TCP_LISTEN = 5, TCP_ACCEPT = 6 };
+enum { TCP_CONNECT = 0, TCP_SEND = 1, TCP_RECV = 2, TCP_STATE = 3, TCP_CLOSE = 4, TCP_LISTEN = 5, TCP_ACCEPT = 6, TCP_PEER = 8 };
 enum { ST_CONNECTING = 0, ST_OPEN = 1, ST_PEER_CLOSED = 2, ST_CLOSED = 3 };
 enum { K_FREE = 0, K_TCP, K_LISTEN, K_UDP };
 
@@ -32,7 +32,7 @@ struct sock {
     uint16_t port;          /* local, host order */
     uint32_t peer_ip;       /* host order */
     uint16_t peer_port;
-    int bound, connected;
+    int bound, connected, here; /* here: bound to 127.0.0.1 */
     int rd_shut;
     /* bytes taken from the kernel ahead of recv (poll had to look) */
     unsigned char *buf;
@@ -128,6 +128,7 @@ int bind(int fd, const struct sockaddr *a, socklen_t n)
     }
     s->port = port;
     s->bound = 1;
+    s->here = ntohl(in->sin_addr.s_addr) >> 24 == 127;
     return 0;
 }
 
@@ -137,7 +138,7 @@ int listen(int fd, int backlog)
     struct sock *s = get(fd);
     if (!s) return fail(ENOTSOCK);
     if (s->kind != K_TCP || !s->port) return fail(EINVAL);
-    uint64_t h = tcp(TCP_LISTEN, 0, 0, s->port);
+    uint64_t h = tcp(TCP_LISTEN, 0, (uint64_t)s->here, s->port);
     if (BZ_IS_ERROR(h) || h == 0) return fail(EADDRINUSE);
     s->handle = h;
     s->kind = K_LISTEN;
@@ -166,7 +167,12 @@ int accept(int fd, struct sockaddr *a, socklen_t *n)
     if (a && n && *n >= sizeof(struct sockaddr_in)) {
         struct sockaddr_in *in = (struct sockaddr_in *)a;
         memset(in, 0, sizeof *in);
-        in->sin_family = AF_INET; /* the kernel does not report the peer */
+        in->sin_family = AF_INET;
+        unsigned char who[18]; /* an IPv4 address is in the last four of the sixteen */
+        if (tcp(TCP_PEER, h, (uint64_t)who, 0) == 0 && who[10] == 0xFF && who[11] == 0xFF) {
+            memcpy(&in->sin_addr, who + 12, 4);
+            memcpy(&in->sin_port, who + 16, 2);
+        }
         *n = sizeof *in;
     }
     return nfd;

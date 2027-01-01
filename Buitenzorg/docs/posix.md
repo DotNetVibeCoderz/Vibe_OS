@@ -56,7 +56,7 @@ int main(void)
 
 - **Files:** `open`, `pread`, `lseek` past the end, `ftruncate`, `rename`,
   `mkdir`, `readdir`, `stat`, `mmap` of a file (a private copy), `tmpfile`;
-  the folder a program is in (`chdir`). `/tmp` is `/ram`, `/dev/null`,
+  the folder a program is in (`chdir`; it begins where it was started). `/tmp` is `/ram`, `/dev/null`,
   `/dev/zero` and `/dev/urandom` exist.
 - **Threads:** pthreads with mutexes, condition variables, keys and
   thread-local storage (syscall `THREAD_TLS`), up to what memory allows.
@@ -67,18 +67,35 @@ int main(void)
 - **Memory:** `mmap`, `mprotect`, `malloc`; memory is given when it is
   touched. A stack of 8 MiB that grows the same way.
 - **Time:** clocks, sleeping, the time zone chosen in Pengaturan (`TZ`).
-- **The rest:** pipes, `eventfd`, `setjmp`, random numbers, `raise` for the
-  program itself, arguments (`"two words"` stay together) and an environment.
+- **Other programs:** `posix_spawn` (with file actions, another folder and
+  variables), `popen`, `system`, `waitpid`, `waitid`, `kill`. The command runs
+  in a shell of its own (`TTY_OP` `COMMAND`, permission `system`): `sh -c`,
+  the shell's commands (`/usr/bin/sort` is `sort`) and programs. Input and
+  output flow while it runs, and ending it ends all it started. `PATH` is
+  `/bin:/disk`, and `/bin/NAME` exists for each of these commands and programs,
+  for those who look for one before they start it.
+- **Signals:** `kill` and `raise` for the program itself, `sigprocmask`,
+  `sigpending`, `sigtimedwait` and `signalfd`. A `signalfd` for `SIGINT`,
+  `SIGHUP` or `SIGWINCH` also tells about Ctrl+C, a closing terminal and its new
+  size; `SIGCHLD` comes when a child ends.
+- **Certificates:** `/etc/ssl/certs/ca-certificates.crt` and
+  `/etc/ssl/cert.pem` are Mozilla's roots, which come with Peramban.
+- **Fonts:** `/usr/share/fonts` is `/disk/FONTS` and `/usr/local/share/fonts`
+  is Peramban's folder, whose fonts are as wide as Arial and Times.
+- **The rest:** pipes, `eventfd`, `setjmp`, random numbers, arguments (`"two words"` stay together) and an environment.
 
 Permissions of a package ([packages](packages.md#permissions)) and containers
 apply as to any program: a refused call gives `EACCES`.
 
 ## What does not
 
-- **No `fork`, `exec` or `wait`:** a program is started with Buitenzorg's own
-  `PROC_SPAWN` (`bz_syscall` in `bzposix.h`).
-- Signals only reach the program that raises them; there are no timers that
-  interrupt it.
+- **No `fork` or `exec`:** use `posix_spawn`. The system has one stream for
+  what a program prints, so a child's standard error arrives with its standard
+  output. Variables reach the shell, not the programs it starts, and a child
+  does not outlive its parent.
+- Signals do not interrupt a program: a handler runs when the program itself
+  raises the signal or lets it through again (`sigprocmask`). There are no
+  timers that interrupt it.
 - No shared libraries (`dlopen`), no `inotify`, Unix sockets, file
   locks between programs, users or modes of files.
 - File names follow the system's rules: 8.3-shaped names come back in upper
@@ -90,9 +107,9 @@ apply as to any program: a refused call gives `EACCES`.
   (a function call instead of the CPU's instruction), the start of a program,
   `clone`.
 - `src/`: the layer itself: `files.c`, `net.c`, `sys.c`, `threads.c`,
-  `start.c`, 2,000 lines of C.
+  `spawn.c`, `start.c`.
 - `tests/musl.c` is `MUSL.ELF`, built by `scripts/build-posix-tests.sh`; the
-  self-test boot runs it on all three processors: `MILESTONE: MUSL OK (73
+  self-test boot runs it on all three processors: `MILESTONE: MUSL OK (104
   checks)`.
 
 ---

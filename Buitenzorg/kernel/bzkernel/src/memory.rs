@@ -34,10 +34,11 @@ pub fn total_usable_mib() -> u64 {
 
 /// Upper bound of the ring-3 address space. Everything a user app can legally
 /// touch lives below this: the app image at 0x40_0000, the mmap arena
-/// (0x2000_0000..0x6000_0000) and the user stack at 0x7000_0000. Every kernel
-/// mapping — the heap at 0x4444_4444_0000, the complete-physical-memory window
-/// and the kernel image itself — is above it.
-pub const USER_ADDR_MAX: u64 = 0x8000_0000; // 2 GiB
+/// (0x2000_0000..0x6000_0000 and from 0x1_0000_0000) and the user stack at
+/// 0x7000_0000. Every kernel mapping — the heap at 0x4444_4444_0000, the
+/// complete-physical-memory window and the kernel image itself — is above it.
+/// Sv39 (RISC-V) ends the lower half at 256 GiB.
+pub const USER_ADDR_MAX: u64 = 0x20_0000_0000; // 128 GiB
 
 /// Check that `[ptr, ptr+len)` is memory the calling ring-3 app may legitimately
 /// hand to the kernel: inside the user half, mapped, and marked
@@ -196,36 +197,113 @@ pub fn release_frames(frames: alloc::vec::Vec<u64>) {
 // A per-process arena the ring-3 C# runtime uses for its managed heap and its
 // threads' stacks (via the MMAP/MPROTECT/MUNMAP syscalls); addresses given back
 // are handed out again. It sits above the program image
-// (0x40_0000) and below the user stack (0x7000_0000). Each address space
+// (0x40_0000) and below the user stack (0x7000_0000); what does not fit there
+// any more is above 4 GiB. Each address space
 // (`aspace.rs`) has its own arena, keyed by space id, so concurrent processes
 // hand out the same virtual ranges from their own page directories.
 
-const USER_MMAP_BASE: u64 = 0x2000_0000; // 512 MiB
-const USER_MMAP_LIMIT: u64 = 0x6000_0000; // stay well below the stack at 0x7000_0000
+/// The arena's two parts, the lower one used first: (start, end).
+const USER_MMAP: [(u64, u64); 2] = [(0x2000_0000, 0x6000_0000), (0x1_0000_0000, USER_ADDR_MAX)];
 
-/// Per-space arena: next free address + the ranges below it given back + the
-/// pages committed so far + the most ever committed at once (`peak`, for the
-/// language benchmark).
-struct MmapArena {
+/// Whether `[at, end)` lies in one part of the arena.
+fn in_arena(at: u64, end: u64) -> bool {
+    USER_MMAP.iter().any(|&(from, to)| at >= from && end <= to)
+}
+
+/// Addresses to hand out: the next free one and the ranges below it given back.
+struct Range {
+    base: u64,
+    limit: u64,
     next: u64,
     /// (address, bytes), sorted, no two touching each other or `next`.
     free: alloc::vec::Vec<(u64, u64)>,
-    pages: alloc::vec::Vec<u64>,
-    peak: usize,
+}
+
+/// Per-space arena: its addresses + how many pages are committed now + the
+/// most ever committed at once (`peak`, for the language benchmark).
+struct MmapArena {
+    parts: [Range; 2],
+    pages: u64,
+    peak: u64,
     /// (first, end, protection), sorted, apart: a page in here that has no
     /// frame yet gets one when it is touched (`mmap_prot::LAZY`).
     lazy: alloc::vec::Vec<(u64, u64, u64)>,
 }
 
+impl Range {
+    const fn new((base, limit): (u64, u64)) -> Range {
+        Range { base, limit, next: base, free: alloc::vec::Vec::new() }
+    }
+
+    /// `size` bytes of addresses (whole pages): the smallest range given back
+    /// that holds them, else new ones. `None` leaves everything as it was.
+    fn take(&mut self, size: u64) -> Option<u64> {
+        if let Some(i) = (0..self.free.len()).filter(|&i| self.free[i].1 >= size).min_by_key(|&i| self.free[i].1) {
+            let (at, len) = self.free[i];
+            if len == size {
+                self.free.remove(i);
+            } else {
+                self.free[i] = (at + size, len - size);
+            }
+            return Some(at);
+        }
+        let base = self.next;
+        let end = base.checked_add(size).filter(|&end| end <= self.limit)?;
+        self.next = end;
+        Some(base)
+    }
+
+    /// Whether every address of `[at, at + size)` is handed out now.
+    fn holds(&self, at: u64, size: u64) -> bool {
+        let Some(end) = at.checked_add(size) else { return false };
+        at >= self.base && end <= self.next && self.free.iter().all(|&(a, n)| a + n <= at || end <= a)
+    }
+
+    /// The addresses `[at, at + size)` may be handed out again. Nothing may be
+    /// mapped there any more; a part that was free already stays free once.
+    fn give(&mut self, at: u64, size: u64) {
+        let mut start = at.max(self.base);
+        let mut end = at.saturating_add(size).min(self.next);
+        if start >= end {
+            return;
+        }
+        self.free.retain(|&(a, n)| {
+            let apart = a + n < start || end < a;
+            if !apart {
+                start = start.min(a);
+                end = end.max(a + n);
+            }
+            apart
+        });
+        if end == self.next {
+            self.next = start;
+        } else {
+            let i = self.free.partition_point(|&(a, _)| a < start);
+            self.free.insert(i, (start, end - start));
+        }
+    }
+}
+
 impl MmapArena {
     const fn new() -> MmapArena {
-        MmapArena {
-            next: USER_MMAP_BASE,
-            free: alloc::vec::Vec::new(),
-            pages: alloc::vec::Vec::new(),
-            peak: 0,
-            lazy: alloc::vec::Vec::new(),
-        }
+        MmapArena { parts: [Range::new(USER_MMAP[0]), Range::new(USER_MMAP[1])], pages: 0, peak: 0, lazy: alloc::vec::Vec::new() }
+    }
+
+    fn take(&mut self, size: u64) -> Option<u64> {
+        self.parts.iter_mut().find_map(|p| p.take(size))
+    }
+
+    fn holds(&self, at: u64, size: u64) -> bool {
+        self.parts.iter().any(|p| p.holds(at, size))
+    }
+
+    fn give(&mut self, at: u64, size: u64) {
+        self.parts.iter_mut().for_each(|p| p.give(at, size));
+    }
+
+    fn committed(&mut self, pages: u64) {
+        self.pages += pages;
+        self.peak = self.peak.max(self.pages);
     }
 
     /// Pages of `[at, end)` get frames on touch no more.
@@ -269,64 +347,13 @@ impl MmapArena {
         Some(self.lazy[i]).filter(|&(_, end, _)| va < end)
     }
 
-    /// `size` bytes of addresses (whole pages): the smallest range given back
-    /// that holds them, else new ones. `None` leaves everything as it was.
-    fn take(&mut self, size: u64) -> Option<u64> {
-        if let Some(i) = (0..self.free.len()).filter(|&i| self.free[i].1 >= size).min_by_key(|&i| self.free[i].1) {
-            let (at, len) = self.free[i];
-            if len == size {
-                self.free.remove(i);
-            } else {
-                self.free[i] = (at + size, len - size);
-            }
-            return Some(at);
-        }
-        let base = self.next;
-        let end = base.checked_add(size).filter(|&end| end <= USER_MMAP_LIMIT)?;
-        self.next = end;
-        Some(base)
-    }
-
-    /// Whether every address of `[at, at + size)` is handed out now.
-    fn holds(&self, at: u64, size: u64) -> bool {
-        let Some(end) = at.checked_add(size) else { return false };
-        at >= USER_MMAP_BASE && end <= self.next && self.free.iter().all(|&(a, n)| a + n <= at || end <= a)
-    }
-
-    /// The addresses `[at, at + size)` may be handed out again. Nothing may be
-    /// mapped there any more; a part that was free already stays free once.
-    fn give(&mut self, at: u64, size: u64) {
-        let mut start = at.max(USER_MMAP_BASE);
-        let mut end = at.saturating_add(size).min(self.next);
-        if start >= end {
-            return;
-        }
-        self.free.retain(|&(a, n)| {
-            let apart = a + n < start || end < a;
-            if !apart {
-                start = start.min(a);
-                end = end.max(a + n);
-            }
-            apart
-        });
-        if end == self.next {
-            self.next = start;
-        } else {
-            let i = self.free.partition_point(|&(a, _)| a < start);
-            self.free.insert(i, (start, end - start));
-        }
-    }
-
-    fn note_peak(&mut self) {
-        self.peak = self.peak.max(self.pages.len());
-    }
 }
 
 /// The arena's book-keeping on its own (`syscall::security_self_test`): what is
 /// given back is handed out again, whole, once, and never past the limit.
 pub fn arena_self_test() -> bool {
     const P: u64 = 4096;
-    let mut a = MmapArena::new();
+    let mut a = Range::new(USER_MMAP[0]);
     let all: alloc::vec::Vec<u64> = (0..4).filter_map(|_| a.take(4 * P)).collect();
     let fresh = all.len() == 4 && all.windows(2).all(|w| w[1] == w[0] + 4 * P);
     // the middle two, one of them twice, make one hole
@@ -337,7 +364,7 @@ pub fn arena_self_test() -> bool {
     let split = a.take(6 * P) == Some(all[1]) && a.take(2 * P) == Some(all[1] + 6 * P) && a.free.is_empty();
     // too much is refused and costs nothing
     let next = a.next;
-    let refused = a.take(USER_MMAP_LIMIT).is_none() && a.take(u64::MAX).is_none() && a.next == next;
+    let refused = a.take(USER_MMAP[0].1).is_none() && a.take(u64::MAX).is_none() && a.next == next;
     // addresses it never handed out stay where they are
     a.give(next + 64 * P, P);
     a.give(0x1000, P);
@@ -348,6 +375,13 @@ pub fn arena_self_test() -> bool {
     let lowered = a.next == all[2] && a.free.is_empty();
     // more stacks than the addresses would hold if each were used once
     let many = (0..5000).all(|_| a.take(512 * P).map(|s| a.give(s, 512 * P)).is_some());
+    // what the lower part cannot hold comes from above it, and goes back there
+    let mut a = MmapArena::new();
+    let big = 2 << 30;
+    let upper = a.take(P).is_some_and(|at| at == USER_MMAP[0].0) && a.take(big) == Some(USER_MMAP[1].0) && a.holds(USER_MMAP[1].0, big) && {
+        a.give(USER_MMAP[1].0, big);
+        !a.holds(USER_MMAP[1].0, big) && a.holds(USER_MMAP[0].0, P)
+    };
     // pages waiting for a touch: neighbours join, a hole splits, another
     // protection stays apart
     a.lazy_set(8 * P, 16 * P, 3);
@@ -359,7 +393,7 @@ pub fn arena_self_test() -> bool {
     a.lazy_set(4 * P, 5 * P, 3);
     a.lazy_drop(15 * P, 100 * P);
     let lazy = joined && hole && a.lazy == [(0, 15 * P, 3)] && a.lazy_at(15 * P).is_none();
-    fresh && one && split && refused && foreign && lowered && many && lazy
+    fresh && one && split && refused && foreign && lowered && many && upper && lazy
 }
 
 /// Peak committed arena pages of spaces destroyed lately: (space id, pages),
@@ -382,7 +416,7 @@ pub fn mmap_space_destroy(id: u64) {
         if peaks.len() >= 32 {
             peaks.remove(0);
         }
-        peaks.push((id, a.peak as u64));
+        peaks.push((id, a.peak));
     }
 }
 
@@ -396,12 +430,12 @@ pub fn take_peak(id: u64) -> Option<u64> {
 
 /// Pages committed in space `id`'s mmap arena (its heaps), for `ps --raw`.
 pub fn arena_pages(id: u64) -> u64 {
-    ARENAS.try_lock().and_then(|a| a.get(&id).map(|x| x.pages.len() as u64)).unwrap_or(0)
+    ARENAS.try_lock().and_then(|a| a.get(&id).map(|x| x.pages)).unwrap_or(0)
 }
 
 /// Like [`arena_pages`], waiting for the lock (a limit must not read 0).
 pub fn arena_pages_wait(id: u64) -> u64 {
-    ARENAS.lock().get(&id).map_or(0, |x| x.pages.len() as u64)
+    ARENAS.lock().get(&id).map_or(0, |x| x.pages)
 }
 
 /// Run `f` on the arena of the address space currently installed.
@@ -467,7 +501,7 @@ const TOUCH_PAGES: u64 = 16;
 /// of the kernel) and for the checks of syscall pointers.
 pub fn commit_touched(va: u64, write: bool) -> bool {
     let page = va & !0xFFF;
-    if !(USER_MMAP_BASE..USER_MMAP_LIMIT).contains(&page) {
+    if !in_arena(page, page + 4096) {
         return false;
     }
     let full = with_ctx(|ctx| {
@@ -477,20 +511,17 @@ pub fn commit_touched(va: u64, write: bool) -> bool {
             return None;
         }
         let block = page & !(TOUCH_PAGES * 4096 - 1);
-        let mut fresh = alloc::vec::Vec::new();
+        let mut fresh = 0;
         for va in (block.max(start)..(block + TOUCH_PAGES * 4096).min(end)).step_by(4096) {
             // another thread of the program may have been here first
             if !paging::is_mapped(&mut ctx.mapper, va) {
                 match map_user_region_flags(va, 1, flags_from_prot(prot), ctx) {
-                    Ok(mut pages) => fresh.append(&mut pages),
+                    Ok(pages) => fresh += pages.len() as u64,
                     Err(_) => break,
                 }
             }
         }
-        with_arena(|a| {
-            a.pages.append(&mut fresh);
-            a.note_peak();
-        });
+        with_arena(|a| a.committed(fresh));
         Some(!paging::is_mapped(&mut ctx.mapper, page))
     });
     if full == Some(true) {
@@ -533,10 +564,7 @@ pub fn user_mmap(size: u64, prot: u64) -> u64 {
     let flags = flags_from_prot(prot);
     match with_ctx(|ctx| map_user_region_flags(base, count, flags, ctx)) {
         Ok(pages) => {
-            with_arena(|a| {
-                a.pages.extend(pages);
-                a.note_peak();
-            });
+            with_arena(|a| a.committed(pages.len() as u64));
             base
         }
         Err(_) => {
@@ -548,16 +576,21 @@ pub fn user_mmap(size: u64, prot: u64) -> u64 {
 
 /// Unmap whatever is mapped in `count` pages at `base` and let the arena hand
 /// the addresses out again -- last, when no other CPU can reach the old frames.
-fn unmap_and_give(base: u64, count: u64) {
-    let pages: alloc::vec::Vec<u64> = (0..count).map(|i| base + i * 4096).collect();
-    let end = base + count * 4096;
-    let frames = with_ctx(|ctx| {
-        with_arena(|a| a.lazy_drop(base, end));
-        unmap_user_pages(&pages, ctx)
-    });
-    with_arena(|a| a.pages.retain(|&p| p < base || p >= end));
-    release_frames(frames);
+/// Returns how many pages had a frame.
+fn unmap_and_give(base: u64, count: u64) -> u64 {
+    const AT_ONCE: u64 = 4096;
+    let mut freed = 0;
+    for first in (0..count).step_by(AT_ONCE as usize) {
+        let pages: alloc::vec::Vec<u64> = (first..count.min(first + AT_ONCE)).map(|i| base + i * 4096).collect();
+        let frames = with_ctx(|ctx| {
+            with_arena(|a| a.lazy_drop(pages[0], pages[0] + pages.len() as u64 * 4096));
+            unmap_user_pages(&pages, ctx)
+        });
+        freed += frames.len() as u64;
+        release_frames(frames);
+    }
     with_arena(|a| a.give(base, count * 4096));
+    freed
 }
 
 /// SYS_MPROTECT handler. Commits reserved pages on demand: for each page in
@@ -606,11 +639,8 @@ pub fn user_mprotect(addr: u64, size: u64, prot: u64) -> u64 {
                 }
                 budget -= 1;
                 match map_user_region_flags(va, 1, flags, ctx) {
-                    Ok(mut pages) => {
-                        with_arena(|a| {
-                            a.pages.append(&mut pages);
-                            a.note_peak();
-                        });
+                    Ok(pages) => {
+                        with_arena(|a| a.committed(pages.len() as u64));
                     }
                     Err(_) => return bz_abi::syserr::INVAL,
                 }
@@ -665,10 +695,7 @@ pub fn user_map_shared(pages: u64) -> Option<(u64, alloc::vec::Vec<u64>)> {
         unmap_and_give(base, pages);
         return None;
     };
-    with_arena(|a| {
-        a.pages.extend((0..pages).map(|i| base + i * 4096));
-        a.note_peak();
-    });
+    with_arena(|a| a.committed(pages));
     SHARED.lock().push((crate::aspace::current_id(), base, pages * 4096));
     Some((base, frames))
 }
@@ -684,11 +711,12 @@ pub fn user_munmap(addr: u64, size: u64) -> u64 {
         return bz_abi::syserr::INVAL;
     }
     // only what the arena handed out: not the program's image or its stack
-    let within = addr.checked_add(size).is_some_and(|end| addr >= USER_MMAP_BASE && end <= USER_MMAP_LIMIT);
+    let within = addr.checked_add(size).is_some_and(|end| in_arena(addr, end));
     if !within {
         return bz_abi::syserr::INVAL;
     }
-    unmap_and_give(addr, (size + 4095) / 4096);
+    let freed = unmap_and_give(addr, (size + 4095) / 4096);
+    with_arena(|a| a.pages = a.pages.saturating_sub(freed));
     0
 }
 
@@ -711,6 +739,13 @@ pub fn install_ctx(mapper: PageMap, frames: BootInfoFrameAllocator) {
 pub fn with_ctx<R>(f: impl FnOnce(&mut MemCtx) -> R) -> R {
     let mut guard = CTX.lock();
     f(guard.as_mut().expect("memory context not installed"))
+}
+
+/// [`with_ctx`] for the kernel heap, which cannot wait: an allocation may come
+/// from within the paging context itself. None when somebody has it.
+pub fn try_with_ctx<R>(f: impl FnOnce(&mut MemCtx) -> R) -> Option<R> {
+    let mut guard = CTX.try_lock()?;
+    Some(f(guard.as_mut()?))
 }
 
 /// Kernel virtual window for device registers (MMIO BARs of PCI devices,
@@ -853,6 +888,17 @@ impl BootInfoFrameAllocator {
             .filter(|r| r.usable)
             .map(|r| ((r.end - r.start) / 4096) as usize)
             .sum()
+    }
+
+    /// Frames handed out since boot.
+    pub fn handed_out(&self) -> u64 {
+        self.allocated
+    }
+
+    /// Frames that can still be handed out (about: some regions are odd).
+    pub fn left(&self) -> u64 {
+        let usable: u64 = self.regions.iter().filter(|r| r.usable).map(|r| r.end.saturating_sub(r.start.max(LOW_MEMORY_END)) / 4096).sum();
+        usable.saturating_sub(self.allocated - self.freed)
     }
 
     /// Hand out one 4 KiB frame (its physical address). Not zeroed: callers
@@ -1005,9 +1051,14 @@ pub fn is_usable_ram(phys: u64) -> bool {
     })
 }
 
+/// Frames the kernel heap took when it grew. It keeps them and may do so at
+/// any time, so they are no part of [`frame_stats`]: those are compared to
+/// see whether a program left something behind.
+pub static HEAP_FRAMES: AtomicU64 = AtomicU64::new(0);
+
 /// (frames handed out, frames returned) since boot; in use = the difference.
 pub fn frame_stats() -> (u64, u64) {
-    with_ctx(|ctx| (ctx.frames.allocated, ctx.frames.freed))
+    with_ctx(|ctx| (ctx.frames.allocated - HEAP_FRAMES.load(Ordering::Relaxed), ctx.frames.freed))
 }
 
 /// Frames currently in use (handed out and not yet returned).

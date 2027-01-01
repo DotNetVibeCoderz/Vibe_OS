@@ -156,8 +156,12 @@ fn spawn_image_full(
     if let Some(c) = &grant.cage {
         c.may_start()?;
     }
+    // a program's program begins where that one did, the shell's in its folder
+    let me = task::current_space().id;
+    let folder = BEGINS_IN.lock().take().unwrap_or_else(|| if me != 0 { process::folder(me) } else { crate::shell::cwd() });
     let pid = process::app_start(name);
     process::set_args(pid, args);
+    process::set_folder(pid, folder);
     process::set_grant(pid, grant);
     process::set_io(pid, crate::session::io_for_spawn());
     match load_program(pid, image) {
@@ -584,6 +588,17 @@ pub fn spawn_with_args(target: &str, args: &str) -> Result<u64, &'static str> {
     spawn_under(target, args, crate::perm::for_launch(None))
 }
 
+/// Where the program that [`spawn_in`] is starting begins.
+static BEGINS_IN: spin::Mutex<Option<alloc::string::String>> = spin::Mutex::new(None);
+
+/// [`spawn_with_args`], in another folder than the caller's.
+pub fn spawn_in(folder: Option<&str>, target: &str, args: &str) -> Result<u64, &'static str> {
+    *BEGINS_IN.lock() = folder.map(alloc::string::String::from);
+    let started = spawn_with_args(target, args);
+    BEGINS_IN.lock().take();
+    started
+}
+
 /// [`spawn_with_args`] for a caller that may do what `parent` says (`wadah
 /// jalan`: a container's grant).
 pub fn spawn_under(target: &str, args: &str, parent: crate::perm::Grant) -> Result<u64, &'static str> {
@@ -645,6 +660,7 @@ fn builtin_app_file(name: &str) -> Option<&'static str> {
         "doom" => Some("DOOM.ELF"),
         // the browser (userland/browser), when scripts/build-browser.py ran
         "peramban" => Some("PERAMBAN.ELF"),
+        "curl" => Some("CURL.ELF"),
         // BloodHeroUI showcase (userland/blood-heroui), when scripts/build-blood-tests ran
         "heroui" => Some("HEROUI.ELF"),
         "hello" => Some("HELLO.ELF"),

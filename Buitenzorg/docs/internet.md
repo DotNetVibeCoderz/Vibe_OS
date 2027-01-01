@@ -147,8 +147,8 @@ server program answers an upgrade with `WebSocket.Accept(connection,
 requestHead)` after reading the HTTP head from a `TcpServer` connection --
 The self-test of `mweb` runs an echo server that way.
 
-Syscalls: **`TCP_OP` (64)** -- connect, send, receive, state, close, listen,
-accept; handles belong to the process and close when it ends -- and
+Syscalls: **`TCP_OP` (64)** -- connect, send, receive, state, close, listen
+(for everyone, or for this device only), accept, peer, wait; handles belong to the process and close when it ends -- and
 **`DNS_RESOLVE` (65)**. See [abi.md](abi.md).
 
 ## How it works
@@ -157,8 +157,9 @@ accept; handles belong to the process and close when it ends -- and
   server from the DHCP lease (QEMU's user network: 10.0.2.3), CNAME chains
   followed, answers cached for their TTL (30 s .. 1 h).
 - **TCP for programs** (`appnet.rs`): a per-process handle table over the
-  kernel's `tcp.rs`; nothing blocks in the kernel -- programs poll, and every
-  call runs the network stack first.
+  kernel's `tcp.rs`. Calls answer at once, and each runs the network stack
+  first; a program with nothing to do sleeps in `WAIT` until something happens
+  on a socket.
 - **TLS** runs in the managed runtime's host (`userland/clrhost/src/netapi.rs`):
   **rustls** without `std`, the RustCrypto primitives, **Mozilla's root
   certificates** (webpki-roots) -- the server's certificate chain, name and

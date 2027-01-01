@@ -20,7 +20,7 @@ csc /disk/PROYEK/KEBUN --run            a folder with a .csproj: build the proje
 csc KEBUN.csproj -c Debug               a project, in another configuration
 csc KEBUN.csproj -t Cetak               one target of the project
 csc SITUS --run -- --urls http://0.0.0.0:8080   a web project: build it and serve it
-csc --selftest                          28 checks, MILESTONE: CSC OK
+csc --selftest                          30 checks, MILESTONE: CSC OK
 ```
 
 The output name defaults to the first source's name (or the folder's name), cut
@@ -49,6 +49,15 @@ with the member's name.
 
 A source that mentions `Buitenzorg.UI` or `Buitenzorg.` also gets
 `/disk/BZUI.DLL` / `/disk/BZAPP.DLL` as references. Add more with `-r`.
+
+Three more libraries need no package either, because the system has them:
+**`System.Drawing`** (`Bitmap`, `Graphics`, ...), **`SkiaSharp`** and **Avalonia**
+(`using Avalonia...` gets the assemblies of `/disk/AVALONIA` and
+`/disk/BZAVALON.DLL`; see [avalonia.md](avalonia.md)). The first two are compiled
+against the API of the packages System.Drawing.Common 8.0 and SkiaSharp 3.119,
+which REFS.ZIP has; a project that names a version of its own is compiled against
+that one. `DrawImage` of a `Buitenzorg.App` window or a `Buitenzorg.UI` canvas shows such a
+picture.
 
 ## Projects
 
@@ -166,7 +175,7 @@ server.)
 
 Roslyn is about 9 MB of IL. RustCLR compiles its hot methods to machine code and
 interprets the rest. "First program" is a cold compile of 30 lines, measured on
-2026-12-24 (i7-8650U); "self-test" is the 28 checks with projects, packages,
+2026-12-24 (i7-8650U); "self-test" is the 28 checks (30 now) with projects, packages,
 generators, targets and a web project, measured on 2026-12-25 on the same PC (ARM64
 and RISC-V while it had other work to do):
 
@@ -186,7 +195,7 @@ This is why `csc --selftest` is not part of the self-test boot. It has a
 boot of its own instead: a normal boot with `bz.test=csc` (QEMU:
 `-fw_cfg name=opt/buitenzorg/test,string=csc`, 2 GB of RAM) starts it once
 the desktop is up, and the smoke test's `[csc]` step (x86-64, both scripts,
-CI included) requires `Csc: 28 checks, 0 failed` and `MILESTONE: CSC OK`.
+CI included) requires `Csc: 30 checks, 0 failed` and `MILESTONE: CSC OK`.
 
 ## Files on /disk
 

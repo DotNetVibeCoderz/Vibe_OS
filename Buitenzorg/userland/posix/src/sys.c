@@ -1,7 +1,7 @@
 /* Buitenzorg's POSIX layer: musl's Linux system calls in terms of ours. Files
  * and pipes are in files.c, sockets in net.c, threads in threads.c; here are
- * memory, time, futexes, signals (a program can only raise them for itself)
- * and what a program asks about the machine. */
+ * memory, time, futexes, signals (its own, and Ctrl+C and the like of the
+ * terminal for a signalfd) and what a program asks about the machine. */
 #include "bzposix.h"
 #include <sys/syscall.h>
 #include <errno.h>
@@ -227,6 +227,107 @@ __attribute__((__noinline__)) static void raise_here(int sig)
     bz_syscall(BZ_EXIT, 128 + (uint64_t)sig, 0, 0);
 }
 
+/* What a thread holds back waits until it lets go, or until a signalfd or
+   sigtimedwait() takes it. */
+static __thread uint64_t blocked, waiting;
+static uint64_t posted, watched; /* for the whole program; what signalfds are for */
+#define BIT(sig) (1ull << ((sig) - 1))
+#define NEVER_HELD (BIT(SIGKILL) | BIT(SIGSTOP))
+
+HID void bz_signal(int sig)
+{
+    if (sig <= 0 || sig > 64) return;
+    if ((blocked | __atomic_load_n(&watched, __ATOMIC_RELAXED)) & BIT(sig) & ~NEVER_HELD) __atomic_fetch_or(&posted, BIT(sig), __ATOMIC_SEQ_CST);
+    else raise_here(sig);
+}
+
+static void raise_own(int sig)
+{
+    if (sig > 0 && sig <= 64 && blocked & BIT(sig) & ~NEVER_HELD) waiting |= BIT(sig);
+    else raise_here(sig);
+}
+
+static long mask_signals(int how, const uint64_t *set, uint64_t *old);
+
+HID void bz_signal_watch(uint64_t of)
+{
+    /* what the terminal tells: Ctrl+C, its end, another size */
+    uint64_t of_tty = BIT(SIGINT) | BIT(SIGHUP) | BIT(SIGWINCH);
+    uint64_t was = __atomic_exchange_n(&watched, of, __ATOMIC_SEQ_CST);
+    if (!(was & of_tty) != !(of & of_tty)) bz_syscall(BZ_TTY_OP, BZ_TTY_CATCH, (of & of_tty) != 0, 0);
+    if (was & ~of) mask_signals(SIG_BLOCK, 0, 0);
+}
+
+HID uint64_t bz_signals(uint64_t of)
+{
+    if (__atomic_load_n(&watched, __ATOMIC_RELAXED)) {
+        static const int from_tty[] = { 0, SIGINT, SIGINT, SIGHUP, SIGWINCH };
+        uint64_t s = bz_syscall(BZ_TTY_OP, BZ_TTY_SIGNAL, 0, 0);
+        if (s && s < 5) bz_signal(from_tty[s]);
+    }
+    return (waiting | __atomic_load_n(&posted, __ATOMIC_SEQ_CST)) & of;
+}
+
+HID int bz_signal_take(uint64_t of)
+{
+    for (uint64_t have; (have = bz_signals(of));) {
+        int sig = __builtin_ctzll(have) + 1;
+        if (waiting & BIT(sig)) { waiting &= ~BIT(sig); return sig; }
+        if (__atomic_fetch_and(&posted, ~BIT(sig), __ATOMIC_SEQ_CST) & BIT(sig)) return sig;
+    }
+    return 0;
+}
+
+static long mask_signals(int how, const uint64_t *set, uint64_t *old)
+{
+    uint64_t was = blocked;
+    if (set) {
+        uint64_t s = *set & ~NEVER_HELD;
+        if (how != SIG_BLOCK && how != SIG_UNBLOCK && how != SIG_SETMASK) return -EINVAL;
+        blocked = how == SIG_BLOCK ? was | s : how == SIG_UNBLOCK ? was & ~s : s;
+    }
+    if (old) *old = was;
+    for (int sig = 1; sig <= 64 && ((waiting | __atomic_load_n(&posted, __ATOMIC_RELAXED)) & ~blocked & ~watched); sig++) {
+        uint64_t b = BIT(sig) & ~blocked & ~watched;
+        if (waiting & b) { waiting &= ~b; raise_here(sig); }
+        else if (b && __atomic_fetch_and(&posted, ~b, __ATOMIC_SEQ_CST) & b) raise_here(sig);
+    }
+    return 0;
+}
+
+static long wait_signal(uint64_t of, siginfo_t *info, const long *ts)
+{
+    uint64_t end = ts ? now_ns() + (uint64_t)ts[0] * 1000000000ull + (uint64_t)ts[1] : ~0ull;
+    for (;;) {
+        int sig = bz_signal_take(of);
+        if (sig) {
+            if (info) { memset(info, 0, sizeof *info); info->si_signo = sig; }
+            return sig;
+        }
+        uint64_t now = now_ns();
+        if (now >= end) return -EAGAIN;
+        bz_nap(end - now < 1000000 ? end - now : 1000000);
+    }
+}
+
+static long own_pid(void)
+{
+    static long me;
+    if (!me) me = (long)(bz_syscall(BZ_THREAD_SELF, 0, 0, 0) & 0x7FFFFFFF) | 1;
+    return me;
+}
+
+static long send_signal(long pid, int sig)
+{
+    if (sig < 0 || sig > 64) return -EINVAL;
+    long r = pid > 1 || pid < -1 ? bzp_kill(pid, sig) : -ESRCH;
+    if (r != -ESRCH) return r;
+    if (pid == own_pid() || pid == -own_pid() || pid == 0 || pid == 1 || pid == -1) { if (sig) bz_signal(sig); return 0; }
+    if (pid < 0 || !sig) return -ESRCH;
+    r = (long)bz_syscall(BZN_PROC_KILL, (uint64_t)pid, 0, 0);
+    return BZ_IS_ERROR((uint64_t)r) ? -ESRCH : 0;
+}
+
 /* ---- the table ---------------------------------------------------------------------------- */
 
 HID long __bz_syscall(long n, long a, long b, long c, long d, long e, long f)
@@ -285,17 +386,20 @@ HID long __bz_syscall(long n, long a, long b, long c, long d, long e, long f)
         if (in) { actions[a].handler = in->handler; actions[a].flags = in->flags; actions[a].mask = in->mask; }
         return 0;
     }
-    case SYS_rt_sigprocmask: if (c) memset((void *)c, 0, 8); return 0;
-    case SYS_sigaltstack: case SYS_rt_sigpending: return 0;
-    case SYS_kill: case SYS_tkill: if (b) raise_here((int)b); return 0;
-    case SYS_tgkill: if (c) raise_here((int)c); return 0;
+    case SYS_rt_sigprocmask: return mask_signals((int)a, (const uint64_t *)b, (uint64_t *)c);
+    case SYS_rt_sigpending: *(uint64_t *)a = bz_signals(~0ull); return 0;
+    case SYS_sigaltstack: return 0;
+    case SYS_kill: return send_signal(a, (int)b);
+    case SYS_tkill: if (b) raise_own((int)b); return 0;
+    case SYS_tgkill: if (c) raise_own((int)c); return 0;
 #ifdef SYS_pause
     case SYS_pause:
 #endif
-    case SYS_rt_sigsuspend: case SYS_rt_sigtimedwait: bz_nap(1000000); return -EINTR;
+    case SYS_rt_sigsuspend: bz_nap(1000000); return -EINTR;
+    case SYS_rt_sigtimedwait: return wait_signal(*(const uint64_t *)a, (siginfo_t *)b, (const long *)c);
 
     /* the machine and the program */
-    case SYS_getpid: return (long)(bz_syscall(BZ_THREAD_SELF, 0, 0, 0) & 0x7FFFFFFF) | 1;
+    case SYS_getpid: return own_pid();
     case SYS_getppid: return 1;
     case SYS_getuid: case SYS_geteuid: case SYS_getgid: case SYS_getegid: case SYS_getgroups: return 0;
     case SYS_setuid: case SYS_setgid: case SYS_setsid: case SYS_setpgid: return 0;
@@ -336,10 +440,16 @@ HID long __bz_syscall(long n, long a, long b, long c, long d, long e, long f)
     }
     case SYS_getrusage: memset((void *)b, 0, sizeof(struct rusage)); return 0;
     case SYS_sysinfo: return -ENOSYS;
-    case SYS_execve: case SYS_clone: case SYS_wait4: return -ENOSYS;
+    case SYS_wait4: if (d) memset((void *)d, 0, sizeof(struct rusage)); return bzp_wait(a, (int *)b, (int)c, 0);
+    case SYS_waitid: return bzp_waitid((int)a, b, (siginfo_t *)c, (int)d);
+    case SYS_execve: case SYS_clone: return -ENOSYS;
     }
     r = bzf_file(n, a, b, c, d, e, f, &known);
     if (known) return r;
     r = bzs_call(n, a, b, c, d, e, f, &known);
     return known ? r : -ENOSYS;
 }
+
+/* glibc's; programs made for it call them to tune an allocator that is not here */
+__attribute__((__weak__)) int mallopt(int what, int value) { (void)what; (void)value; return 1; }
+__attribute__((__weak__)) int malloc_trim(size_t keep) { (void)keep; return 0; }

@@ -5,7 +5,7 @@
 #include <pthread.h>
 #include <time.h>
 
-enum { WC_FULLSCREEN = 0, WC_RESIZABLE = 6, WC_CLOSE_EVENTS = 8, WC_TOUCH = 9, WC_TEXT_INPUT = 10, WC_BUTTONS = 11, WC_EVENTS = 12, WC_CURSOR = 13, WC_TITLE = 14 };
+enum { WC_FULLSCREEN = 0, WC_RESIZABLE = 6, WC_CLOSE_EVENTS = 8, WC_TOUCH = 9, WC_TEXT_INPUT = 10, WC_BUTTONS = 11, WC_EVENTS = 12, WC_CURSOR = 13, WC_TITLE = 14, WC_EVENT_AGE = 15 };
 enum { SYS_NOTIFY = 73, SYS_CLIPBOARD = 67, SYS_SPAWN = 40, SYS_CURSOR_COUNT = 12 };
 
 struct screen win;
@@ -119,6 +119,7 @@ bool win_event(struct event *e)
         case EV_SCROLL: e->dx = (int)((int64_t)(v << 20) >> 52); e->dy = (int)((int64_t)(v << 8) >> 52); e->mods = held_keys(); break;
         case EV_GESTURE: e->button = (int)(v >> 32 & 15); e->dx = (int)(v >> 36 & 3); e->dy = (int16_t)(v >> 40); e->mods = 0; break;
         case EV_ACTIVE: win.active = e->x != 0; break;
+        case EV_DOWN: case EV_UP: e->at = now_ms() - (int64_t)(control(WC_EVENT_AGE, 0) / 1000000); e->mods = (int)(v >> 40 & 7); break;
         default: e->mods = (int)(v >> 40 & 7);
         }
         return true;

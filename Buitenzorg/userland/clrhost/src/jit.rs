@@ -20,6 +20,7 @@ use crate::sys;
 
 const MUNMAP: u64 = 15;
 const PROT_RX: u64 = 1 | 4;
+const PROF_ZONE: u64 = 78;
 
 fn round(len: usize) -> u64 {
     ((len as u64) + 4095) & !4095
@@ -42,6 +43,19 @@ fn release(ptr: *mut u8, len: usize) {
 const MAIN_BUDGET: usize = 8 << 20;
 /// The same for any other, should one not say.
 const THREAD_BUDGET: usize = 1 << 20;
+
+/// Tells the kernel the name of every method that is compiled from now on
+/// (PROF_ZONE with a length): `prof` and crash reports show it.
+pub fn name_code() {
+    rustclr_jit::set_code_listener(|start, bytes, name| {
+        let mut end = name.len().min(250);
+        while !name.is_char_boundary(end) {
+            end -= 1;
+        }
+        let text: alloc::vec::Vec<u8> = name.as_bytes()[..end].iter().copied().chain([0]).collect();
+        sys::syscall(PROF_ZONE, text.as_ptr() as u64, start as u64, bytes as u64);
+    });
+}
 
 /// Installs the tier unless the arguments forbid it. Returns whether it is on.
 pub fn install(interp: &mut rustclr_core::Interpreter, forced: Option<bool>) -> bool {

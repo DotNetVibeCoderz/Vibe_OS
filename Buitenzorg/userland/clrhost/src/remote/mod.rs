@@ -29,7 +29,7 @@ const NET_INFO: u64 = 39;
 pub const FRAME_MS: u64 = 66;
 
 pub fn now_ms() -> u64 {
-    sys::syscall(crate::threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000
+    crate::threads::now_ns() / 1_000_000
 }
 
 /// About a millisecond without spinning.

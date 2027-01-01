@@ -169,7 +169,7 @@ fn kernel_offset() -> u64 {
 
 /// Read kernel memory, page by page, only where it is mapped.
 fn kernel_read(addr: u64, n: usize) -> Option<Vec<u8>> {
-    if addr < 0x8000_0000 || addr.checked_add(n as u64).is_none() {
+    if addr < crate::memory::USER_ADDR_MAX || addr.checked_add(n as u64).is_none() {
         return None; // the user half belongs to whichever program is installed
     }
     let mut page = addr & !0xFFF;

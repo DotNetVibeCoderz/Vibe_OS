@@ -438,7 +438,9 @@ public sealed class ProjectBuild
         // a reference a target took away, or added
         foreach (var i in E.Of("ReferencePath")) { string f = E.FullOf(i); if (File.Exists(f)) Against(f); }
         _compile.RemoveAll(c => !E.Of("ReferencePath").Any(i => i.Plain == c));
-        foreach (var l in Compiler.LibraryReferences(job.Sources.Select(s => s.Text.ToString()))) { Against(l); if (!Built.Compile.Contains(l)) Built.Compile.Add(l); }
+        // a project with Avalonia's packages has its own
+        bool avalonia = _compile.Any(c => Path.GetFileName(c).Equals("Avalonia.Base.dll", StringComparison.OrdinalIgnoreCase));
+        foreach (var l in Compiler.LibraryReferences(job.Sources.Select(s => s.Text.ToString())).Where(l => !avalonia || !l.StartsWith("/disk/AVALONIA/", StringComparison.Ordinal))) { Against(l); if (!Built.Compile.Contains(l)) Built.Compile.Add(l); }
         foreach (var dll in _compile) job.Libraries.Add(Toolset.Reference(dll));
         foreach (var f in E.Of("Analyzer").Select(E.FullOf).Distinct(StringComparer.OrdinalIgnoreCase))
             if (!File.Exists(f)) E.Note("Analyzer " + f + " tidak ada");

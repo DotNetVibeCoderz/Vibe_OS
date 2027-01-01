@@ -1,11 +1,12 @@
 //! TCP for ring-3 programs (syscall `TCP_OP`): a per-process handle table
 //! over the kernel's `tcp.rs` connections and listeners. A handle belongs to
 //! the process that made it; `on_exit` closes whatever a program left open.
-//! Nothing here blocks: programs poll STATE / RECV (the syscalls run
+//! Only [`wait`] blocks: programs ask STATE / RECV (the syscalls run
 //! `net::poll` first, so the stack moves while they wait).
 
 use alloc::vec::Vec;
 use bz_abi::tcp_state;
+use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use spin::Mutex;
 
 use crate::tcp::{self, State};
@@ -13,7 +14,11 @@ use crate::tcp::{self, State};
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Conn(u64),
-    Listen(u16),
+    /// Port and what LISTEN was given: 0 from anywhere, 1 for 127.0.0.1, 2 for ::1.
+    Listen(u16, u64),
+    /// The other loopback address on the port of such a `Listen`. Connections
+    /// come to that one; this takes over when it is closed.
+    Also(u16, u64),
 }
 
 struct Handle {
@@ -64,18 +69,93 @@ pub fn connect6(pid: u64, ip: [u8; 16], port: u16) -> Result<u64, &'static str> 
     Ok(add(pid, Kind::Conn(c)))
 }
 
-pub fn listen(pid: u64, port: u16) -> Result<u64, &'static str> {
+/// `scope`: 0 connections from anywhere, 1 and 2 from this machine only.
+pub fn listen(pid: u64, port: u16, scope: u64) -> Result<u64, &'static str> {
     if port == 0 {
         return Err("port 0");
     }
-    tcp::listen(port)?;
-    Ok(add(pid, Kind::Listen(port)))
+    if scope != 0 && TABLE.lock().handles.iter().any(|h| h.pid == pid && h.kind == Kind::Listen(port, 3 - scope)) {
+        if TABLE.lock().handles.iter().any(|h| h.pid == pid && h.kind == Kind::Also(port, scope)) {
+            return Err("port already listening");
+        }
+        return Ok(add(pid, Kind::Also(port, scope)));
+    }
+    tcp::listen_from(port, scope != 0)?;
+    Ok(add(pid, Kind::Listen(port, scope)))
 }
 
 pub fn accept(pid: u64, id: u64) -> Option<u64> {
-    let Some(Kind::Listen(port)) = lookup(pid, id) else { return None };
+    let Some(Kind::Listen(port, _)) = lookup(pid, id) else { return None };
     crate::net::poll();
     tcp::accept(port).map(|c| add(pid, Kind::Conn(c)))
+}
+
+/// Things that happened on sockets since boot, from 1; what [`wait`] waits on.
+static ACTIVITY: AtomicU64 = AtomicU64::new(1);
+static WAITERS: AtomicU64 = AtomicU64::new(0);
+/// Frames to this machine itself wait to be looked at (by whoever polls).
+static STIRRED: AtomicBool = AtomicBool::new(false);
+const WAIT_KEY: u64 = 0x7C9 << 40;
+
+/// Something happened on a socket. No lock but the caller's own.
+pub fn happened() {
+    ACTIVITY.fetch_add(1, Ordering::SeqCst);
+    wake();
+}
+
+/// A frame for this machine itself was queued.
+pub fn stirred() {
+    STIRRED.store(true, Ordering::SeqCst);
+    wake();
+}
+
+fn wake() {
+    if WAITERS.load(Ordering::SeqCst) > 0 {
+        crate::task::futex_wake(WAIT_KEY, u64::MAX);
+    }
+}
+
+/// Wait until `ACTIVITY` is not `seen`, for `most_ns` at most. No network card
+/// here interrupts, so the waiter looks at it: every millisecond, and less
+/// often when nothing came for a while.
+pub fn wait(seen: u64, most_ns: u64) -> u64 {
+    if seen == u64::MAX {
+        happened();
+        return ACTIVITY.load(Ordering::SeqCst);
+    }
+    let start = crate::arch::cpu::nanos();
+    let end = start.saturating_add(most_ns);
+    WAITERS.fetch_add(1, Ordering::SeqCst);
+    let n = loop {
+        STIRRED.store(false, Ordering::SeqCst);
+        crate::net::poll();
+        let (n, now) = (ACTIVITY.load(Ordering::SeqCst), crate::arch::cpu::nanos());
+        if n != seen || now >= end || crate::task::current_killed() {
+            break n;
+        }
+        let nap = ((now - start) / 64).clamp(1_000_000, 8_000_000);
+        crate::task::block_while_until(WAIT_KEY, end.min(now + nap), || {
+            ACTIVITY.load(Ordering::SeqCst) == seen && !STIRRED.load(Ordering::SeqCst)
+        });
+    };
+    WAITERS.fetch_sub(1, Ordering::SeqCst);
+    n
+}
+
+/// The other end of a connection: its address (IPv4 mapped into IPv6) and port.
+pub fn peer(pid: u64, id: u64) -> Option<[u8; 18]> {
+    let Some(Kind::Conn(c)) = lookup(pid, id) else { return None };
+    let (ip, port) = tcp::peer(c)?;
+    let mut out = [0u8; 18];
+    match ip {
+        tcp::Addr::V4(a) => {
+            out[10..12].fill(0xFF);
+            out[12..16].copy_from_slice(&a);
+        }
+        tcp::Addr::V6(a) => out[..16].copy_from_slice(&a),
+    }
+    out[16..].copy_from_slice(&port.to_be_bytes());
+    Some(out)
 }
 
 /// Bytes queued (0 when the send queue is full: try again later), or None
@@ -102,7 +182,7 @@ pub fn state(pid: u64, id: u64) -> Option<u64> {
     let kind = lookup(pid, id)?;
     crate::net::poll();
     Some(match kind {
-        Kind::Listen(_) => tcp_state::OPEN,
+        Kind::Listen(..) | Kind::Also(..) => tcp_state::OPEN,
         Kind::Conn(c) => match tcp::state(c) {
             State::SynSent | State::SynReceived => tcp_state::CONNECTING,
             State::Established | State::FinWait => tcp_state::OPEN,
@@ -117,7 +197,17 @@ pub fn state(pid: u64, id: u64) -> Option<u64> {
 fn release(kind: Kind) {
     match kind {
         Kind::Conn(c) => tcp::close(c),
-        Kind::Listen(port) => tcp::unlisten(port),
+        Kind::Listen(port, _) => {
+            let mut t = TABLE.lock();
+            match t.handles.iter_mut().find(|h| matches!(h.kind, Kind::Also(p, _) if p == port)) {
+                Some(h) => {
+                    let Kind::Also(_, scope) = h.kind else { return };
+                    h.kind = Kind::Listen(port, scope);
+                }
+                None => tcp::unlisten(port),
+            }
+        }
+        Kind::Also(..) => {}
     }
 }
 
@@ -128,6 +218,7 @@ pub fn close(pid: u64, id: u64) -> bool {
         t.handles.remove(i).kind
     };
     release(kind);
+    happened(); // another thread of the program may wait for it
     true
 }
 

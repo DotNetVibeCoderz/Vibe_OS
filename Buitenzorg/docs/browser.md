@@ -89,7 +89,7 @@ and `(prefers-color-scheme: dark)` follows the desktop's theme.
 | the window: `userland/browser/src` (C) | GPL 2 | tabs, menus, own pages, input, downloads |
 
 What the patch adds to the engine: laying a page out again without starting
-over, a DOM for scripts with events, `fetch`, timers, observers, storage and
+over, a DOM for scripts with events, `fetch`, `WebSocket`, `history`, timers, observers, storage and
 CSSOM, custom elements, shadow DOM, `<template>` and modules, transitions and animations, sticky and fixed boxes, transforms,
 shadows, web fonts (WOFF2), `<picture>`, `<details>`, lists for `<select>`,
 certificates, and dozens of layout corrections found by comparing real sites
@@ -124,6 +124,9 @@ browser. The sources are downloaded with pinned SHA-256 sums into
 patch. `bzimage` then puts `PERAMBAN.ELF` and `/disk/PERAMBAN` (fonts as wide
 as Arial and Times, Mozilla's root certificates, style sheets) on every
 image. Without that step the image has the small browser only.
+
+The same script makes `CURL.ELF`, the command `curl`, from the libraries it
+shares with the browser (`--curl` makes only that one).
 
 `python scripts/build-browser.py x86_64 --make-patch` writes changes of the
 engine's sources back into `engine.patch`.

@@ -9,7 +9,6 @@
 //! that has never been touched). What it types goes into the ordinary
 //! keyboard queue, so KEY_READ programs and the terminal need nothing new.
 
-use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 use bz_abi::text_input as ti;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -398,7 +397,7 @@ pub fn self_test() {
 // ---- remote keys taken while a TV keyboard is up: arrows, OK, Back
 
 static CAPTURE: AtomicBool = AtomicBool::new(false);
-static NAV: Mutex<VecDeque<char>> = Mutex::new(VecDeque::new());
+static NAV: Mutex<crate::keyboard::Ring<char, 32>> = Mutex::new(crate::keyboard::Ring::new());
 
 /// The window manager says whether a TV-mode keyboard is showing.
 pub fn set_capture(on: bool) {
@@ -416,10 +415,7 @@ pub fn capture(c: char) -> bool {
     }
     let taken = matches!(c, '\u{F700}'..='\u{F703}' | '\n' | '\u{1b}');
     if taken {
-        let mut q = NAV.lock();
-        if q.len() < 32 {
-            q.push_back(c);
-        }
+        NAV.lock().push_back(c);
     }
     taken
 }

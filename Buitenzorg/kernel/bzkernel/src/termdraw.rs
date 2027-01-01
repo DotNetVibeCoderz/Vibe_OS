@@ -633,6 +633,8 @@ impl View {
     fn glyph(&mut self, c: char, x: usize, top: usize, wide: usize, cell: &Cell, front: u32, clip: (usize, usize, usize, usize), glyphs: &mut dyn Glyphs) {
         let (cw, ch) = (self.cell_w, self.cell_h);
         let own = match self.special.get(&c) {
+            // two cells wide it is an emoji, which a font has
+            _ if wide > 1 && matches!(c, '\u{2722}'..='\u{273D}') => None,
             Some(g) => Some(g.clone()),
             None => termglyph::draw(c, cw, ch).map(|cov| {
                 let g = Arc::new(Glyph { w: cw, h: ch, cov, ..Glyph::default() });
@@ -650,6 +652,10 @@ impl View {
                 self.draw(&g, x, top as i32 + (ch as i32 - g.h as i32) / 2, front, false, clip)
             }
             Some(g) => self.draw(&g, x as i32, top as i32 + self.base, front, cell.has(vt::ITALIC), clip),
+            None if termglyph::like(c).is_some_and(|l| glyphs.get(l, self.px, false, wide).is_some()) => {
+                let same = termglyph::like(c).unwrap_or(c);
+                self.glyph(same, x, top, wide, cell, front, clip, glyphs)
+            }
             None if !c.is_whitespace() => {
                 // no font has it: a frame
                 let (x, y, w, h) = (x + 1, top + ch / 5, wide * cw - 2, ch * 3 / 5);

@@ -1046,7 +1046,7 @@ pub fn generate(m: &mut Model, prompt: &str, steps: usize, temp: f32, seed: u64,
 }
 
 fn now_ms() -> u64 {
-    sys::syscall(crate::threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000
+    crate::threads::now_ns() / 1_000_000
 }
 
 // ---- the program -------------------------------------------------------------------

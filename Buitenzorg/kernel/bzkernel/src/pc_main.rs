@@ -78,6 +78,9 @@ mod screensaver;
 mod script;
 mod service;
 mod shell;
+mod shparse;
+mod textutils;
+mod awk;
 mod coreutils;
 mod csx;
 mod bzpkg;
@@ -2582,6 +2585,11 @@ fn heap_smoke_test() {
     assert_eq!(*boxed, 0xB0_1D_FACEu64);
     assert_eq!(v.first(), Some(&999));
     assert_eq!(s.len(), 13);
+    match allocator::growth_test() {
+        Ok(Some((a, b))) => println!("[kernel] the heap grew by itself from {a} to {b} MiB"),
+        Ok(None) => println!("[kernel] too little RAM to let the heap grow"),
+        Err(e) => panic!("kernel heap: {e}"),
+    }
 }
 
 fn syscall_smoke_test() {

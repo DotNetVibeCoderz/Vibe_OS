@@ -849,12 +849,11 @@ public sealed class DataGrid : Control
     void Press(int i)
     {
         var item = _items[i];
-        bool again = ReferenceEquals(_pressed, item) && Clock.Now - _pressedAt <= DoubleClickMs;
+        bool again = ReferenceEquals(_pressed, item) && Clock.Event - _pressedAt <= DoubleClickMs;
         if (!again || SelectedIndex != i) Select(i);
         Focus();
-        // counted from the end of the first press: what SelectionChanged does may take a while
         _pressed = again ? null : item;
-        _pressedAt = Clock.Now;
+        _pressedAt = Clock.Event;
         if (again) ItemActivated?.Invoke(this);
     }
 

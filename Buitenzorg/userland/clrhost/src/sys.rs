@@ -104,6 +104,13 @@ pub fn print(s: &str) {
     }
 }
 
+/// Prints to the error stream. False: it goes where the output goes.
+pub fn print_error(s: &str) -> bool {
+    const TTY_OP: u64 = 86;
+    const ERROR: u64 = 7;
+    s.as_bytes().chunks(16 * 1024).all(|chunk| !is_err(syscall(TTY_OP, ERROR, chunk.as_ptr() as u64, chunk.len() as u64)))
+}
+
 pub fn exit(code: u64) -> ! {
     syscall(EXIT, code, 0, 0);
     loop {}
@@ -120,6 +127,14 @@ fn days(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
+/// How much memory the machine has, in MiB, if the kernel says so (SYS_STAT).
+pub fn memory_mib() -> Option<u64> {
+    const SYS_STAT: u64 = 12;
+    let mut stat = [0u64; 16];
+    let got = syscall(SYS_STAT, stat.as_mut_ptr() as u64, 0, 0);
+    Some(stat[5]).filter(|mib| !is_err(got) && *mib != 0)
+}
+
 /// The time in UTC as Unix milliseconds (0 if unavailable). CLOCK_RTC gives
 /// whole seconds of *local* time: the zone's offset is taken off, and the
 /// monotonic clock supplies what is between two seconds.
@@ -132,7 +147,7 @@ pub fn unix_millis() -> i64 {
         return 0;
     }
     let second = (days(t[0] as i64, t[1] as i64, t[2] as i64) * 86_400 + (t[3] * 3600 + t[4] * 60 + t[5]) as i64) * 1000;
-    let mono = (syscall(crate::threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000) as i64;
+    let mono = (crate::threads::now_ns() / 1_000_000) as i64;
     let guess = BASE.load(Ordering::Relaxed) + mono;
     let now = guess.clamp(second, second + 999);
     if now != guess {
@@ -148,7 +163,7 @@ pub fn utc_offset_minutes() -> i32 {
     const TIMEZONE: u64 = 6;
     static MINUTES: AtomicI64 = AtomicI64::new(0);
     static ASKED: AtomicI64 = AtomicI64::new(i64::MIN);
-    let now = (syscall(crate::threads::CLOCK_NANOS, 0, 0, 0) / 1_000_000) as i64;
+    let now = (crate::threads::now_ns() / 1_000_000) as i64;
     let asked = ASKED.load(Ordering::Relaxed);
     if asked == i64::MIN || now - asked >= 2000 {
         let zone = syscall(SETTING, 0, TIMEZONE, 0);
@@ -184,8 +199,17 @@ pub fn fat_millis(stamp: u64) -> Option<i64> {
 
 /// This process's argument string (PROC_ARGS).
 pub fn args() -> String {
+    about(0)
+}
+
+/// The folder this process was started in.
+pub fn folder() -> String {
+    about(2)
+}
+
+fn about(what: u64) -> String {
     let mut buf = alloc::vec![0u8; 1024];
-    let mut n = syscall(PROC_ARGS, buf.as_mut_ptr() as u64, buf.len() as u64, 0);
+    let mut n = syscall(PROC_ARGS, buf.as_mut_ptr() as u64, buf.len() as u64, what);
     if is_err(n) {
         return String::new();
     }
@@ -193,7 +217,7 @@ pub fn args() -> String {
     // (`arsip buat X.ZIP *` can name many files)
     if n as usize >= buf.len() && n < 1 << 20 {
         buf = alloc::vec![0u8; n as usize + 1];
-        n = syscall(PROC_ARGS, buf.as_mut_ptr() as u64, buf.len() as u64, 0);
+        n = syscall(PROC_ARGS, buf.as_mut_ptr() as u64, buf.len() as u64, what);
         if is_err(n) {
             return String::new();
         }

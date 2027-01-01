@@ -368,4 +368,10 @@ public static class Keys
 public static class Clock
 {
     public static long Now => Environment.TickCount64;
+
+    static long _event = -1;
+    /// <summary>When the press being handled happened, which may be a while
+    /// ago if the program was busy; the time now when none is.</summary>
+    internal static long Event => _event >= 0 ? _event : Now;
+    internal static void Handling(long ageInNanos) => _event = ageInNanos < 0 ? -1 : Now - ageInNanos / 1_000_000;
 }

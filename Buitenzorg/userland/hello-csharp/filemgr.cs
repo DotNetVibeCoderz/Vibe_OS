@@ -100,7 +100,7 @@ class FileMgr
     // layout is decoded once, inside BzDir, instead of here.
     static int LoadDirChars(FileView fv, char[] path, int plen, bool showUp)
     {
-        BzFileInfo head = BzDir.GetEntries(path, plen, 64);
+        BzFileInfo head = BzDir.GetEntries(path, plen, 1024);
         fv.Clear();
         if (plen == 0) { fv.Path[0] = '/'; fv.PathN = 1; }
         else { for (int i = 0; i < plen && i < 63; i++) fv.Path[i] = path[i]; fv.PathN = plen; }

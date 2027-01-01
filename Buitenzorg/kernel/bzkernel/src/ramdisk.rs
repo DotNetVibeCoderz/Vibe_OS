@@ -3,6 +3,7 @@
 //! mutating the boot image.
 
 use alloc::{boxed::Box, collections::BTreeMap, format, string::String, vec, vec::Vec};
+use core::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
 use crate::driver::{BlockDevice, SECTOR_SIZE};
 
@@ -51,6 +52,106 @@ impl BlockDevice for RamDisk {
         }
         self.data[start..end].copy_from_slice(buf);
         Ok(())
+    }
+}
+
+/// A disk of memory pages that are taken when something is written to them and
+/// given back when it is deleted: `/ram` may be large and costs little.
+pub struct PageDisk {
+    sectors: u64,
+    /// Physical address of each page, 0 = nothing there yet (zeros).
+    pages: Vec<u64>,
+}
+
+const PER_PAGE: u64 = 4096 / SECTOR_SIZE as u64;
+
+/// Pages all of these disks hold now.
+static HELD: AtomicU64 = AtomicU64::new(0);
+
+/// Memory pages in files of `/ram`, for who counts what programs leave behind.
+pub fn pages_held() -> u64 {
+    HELD.load(Relaxed)
+}
+
+impl PageDisk {
+    pub fn new(mib: u64) -> Self {
+        let pages = mib * 256;
+        Self { sectors: pages * PER_PAGE, pages: vec![0; pages as usize] }
+    }
+
+    /// The page of `lba` and where in it the sector is.
+    fn at(&self, lba: u64) -> Result<(usize, u64), &'static str> {
+        if lba >= self.sectors {
+            return Err("ramdisk: out of range");
+        }
+        Ok(((lba / PER_PAGE) as usize, lba % PER_PAGE * SECTOR_SIZE as u64))
+    }
+}
+
+impl BlockDevice for PageDisk {
+    fn in_memory(&self) -> bool {
+        true
+    }
+
+    fn name(&self) -> String {
+        String::from("memory")
+    }
+
+    fn sector_count(&self) -> u64 {
+        self.sectors
+    }
+
+    fn read_sector(&mut self, lba: u64, buf: &mut [u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        let (page, offset) = self.at(lba)?;
+        match self.pages[page] {
+            0 => buf.fill(0),
+            frame => unsafe {
+                // the page is ours alone, the sector inside it
+                core::ptr::copy_nonoverlapping((crate::memory::phys_to_virt(frame) + offset) as *const u8, buf.as_mut_ptr(), SECTOR_SIZE)
+            },
+        }
+        Ok(())
+    }
+
+    fn write_sector(&mut self, lba: u64, buf: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+        let (page, offset) = self.at(lba)?;
+        if self.pages[page] == 0 {
+            if buf.iter().all(|&b| b == 0) {
+                return Ok(());
+            }
+            self.pages[page] = crate::memory::alloc_dma_frame().ok_or("memori habis")?.0;
+            HELD.fetch_add(1, Relaxed);
+        }
+        unsafe { core::ptr::copy_nonoverlapping(buf.as_ptr(), (crate::memory::phys_to_virt(self.pages[page]) + offset) as *mut u8, SECTOR_SIZE) };
+        Ok(())
+    }
+
+    fn discard(&mut self, lba: u64, count: u64) {
+        for s in lba..(lba + count).min(self.sectors) {
+            let (page, offset) = ((s / PER_PAGE) as usize, s % PER_PAGE * SECTOR_SIZE as u64);
+            if self.pages[page] == 0 {
+                continue;
+            }
+            let at = crate::memory::phys_to_virt(self.pages[page]) as *mut u8;
+            // what is left of the page may still be in use: look when it is all zeros
+            let empty = unsafe {
+                core::ptr::write_bytes(at.add(offset as usize), 0, SECTOR_SIZE);
+                (s % PER_PAGE == PER_PAGE - 1 || s + 1 == lba + count) && core::slice::from_raw_parts(at as *const u64, 512).iter().all(|&w| w == 0)
+            };
+            if empty {
+                crate::memory::free_frame(core::mem::take(&mut self.pages[page]));
+                HELD.fetch_sub(1, Relaxed);
+            }
+        }
+    }
+}
+
+impl Drop for PageDisk {
+    fn drop(&mut self) {
+        for &p in self.pages.iter().filter(|&&p| p != 0) {
+            crate::memory::free_frame(p);
+            HELD.fetch_sub(1, Relaxed);
+        }
     }
 }
 

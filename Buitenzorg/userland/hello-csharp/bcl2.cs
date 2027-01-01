@@ -188,7 +188,7 @@ unsafe class Bcl2Demo
             // Directory listing: the mounts, then /disk.
             BzFileInfo mounts = BzDir.GetMounts();
             ok &= BzDebug.Assert(BzDir.Count(mounts) >= 1, "mount list");
-            BzFileInfo disk = BzDir.GetEntries("/disk", 64);
+            BzFileInfo disk = BzDir.GetEntries("/disk", 1024);
             ok &= BzDebug.Assert(BzDir.Contains(disk, "CALC.ELF"), "disk listing");
             Num("BCL2: /disk entries=", BzDir.Count(disk));
 

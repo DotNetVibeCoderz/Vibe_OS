@@ -12,6 +12,7 @@ spin = "0.9"
 pc-keyboard = "0.7"
 linked_list_allocator = "0.10"
 # user accounts (users.rs): password hashing with PBKDF2-HMAC-SHA256
+libm = "0.2" # awk.rs
 sha2 = { version = "0.10", default-features = false, features = ["force-soft"] }
 hmac = { version = "0.12", default-features = false }
 # files compressed by macOS (decmpfs.rs)
@@ -31,6 +32,8 @@ poly1305 = { version = "0.8", default-features = false }
 # TrueType / OpenType fonts (font.rs): outlines, metrics, kerning (kern + GPOS
 # pair adjustment), variable-font axes; coverage rasterizer
 unicode-normalization = { version = "0.1", default-features = false }
+# grep and sed (textutils.rs): patterns that never take forever
+regex-automata = { version = "0.4", default-features = false, features = ["alloc", "syntax", "nfa-pikevm", "unicode-case", "unicode-perl", "unicode-word-boundary"] }
 # How many columns a character takes in a terminal (vt.rs)
 unicode-width = { version = "0.2", default-features = false }
 ttf-parser = { version = "0.25", default-features = false, features = ["opentype-layout", "variable-fonts", "no-std-float"] }

@@ -173,7 +173,21 @@ profil pid 1000 'crashme': 149 sampel dalam 1506 ms (147 di program, 2 di kernel
        28  18.7  crashme_Crash__Cold
         2   1.3  [kernel: syscall]
         1   0.6  bz_clock_nanos
+     kali     waktu (termasuk menunggu)  panggilan sistem
+     5246        93.974 ms  CLOCK_NANOS
+        2         0.057 ms  FAULT_HANDLER
 ```
+
+Bagian bawah laporan menghitung panggilan sistem yang dibuat program selama
+diprofil. Program yang sibuk "di kernel" biasanya mengulang satu panggilan:
+ribuan `FUTEX_WAIT` yang selesai seketika, atau `TCP_OP` tanpa menunggu. Di
+bawahnya ada berkas dan folder yang paling sering disebut panggilan itu.
+
+Kode yang dikompilasi program selagi berjalan tidak punya simbol, sehingga
+program .NET tampil sebagai `(tanpa simbol)`. Jalankan dengan `--clrmap`, maka
+laporan menyebut nama metodenya: `APP.dll --clrmap`, atau `app --clrmap` untuk
+aplikasi terpasang. Laporan crash juga menyebutnya. Program dengan
+kompilatornya sendiri bisa berbuat sama lewat [`PROF_ZONE`](abi.id.md).
 
 | Perintah | |
 |---|---|

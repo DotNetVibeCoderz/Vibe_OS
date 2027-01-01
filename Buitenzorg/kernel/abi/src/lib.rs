@@ -163,6 +163,10 @@ pub mod sysno {
     pub const PROC_WAIT: u64 = 41;
     /// Copy the calling process's argument string into `a0 = buffer` (at most
     /// `a1 = max` bytes, NUL-terminated if it fits). Returns its full length.
+    /// With `a2 = 1` a program that was started with a list of words (from the
+    /// shell) gets each word with a NUL behind it, so the last byte is a NUL;
+    /// otherwise the string is the same. With `a2 = 2` it is the folder the
+    /// program was started in (the shell's at that moment), an absolute path.
     pub const PROC_ARGS: u64 = 42;
     /// FUTEX_WAIT with a time limit (the managed runtime's `Monitor.Wait(ms)`,
     /// `Thread.Sleep`, timed condition variables): block while the 32-bit word
@@ -170,8 +174,13 @@ pub mod sysno {
     /// Returns 0 when woken or the word changed, 1 when the time ran out.
     pub const FUTEX_WAIT_TIMEOUT: u64 = 43;
     /// Monotonic nanoseconds since boot (CLOCK_MONO is raw counter ticks of
-    /// an unspecified frequency). No arguments.
+    /// an unspecified frequency). With `a0` = [`CLOCK_RATE`] the answer is the
+    /// rate instead of the time, in ticks per second, of the counter a program
+    /// can read by itself (`rdtsc`, `cntvct_el0`, `rdtime`): the time is always
+    /// that counter * 10^9 / rate. 0: there is none to read.
     pub const CLOCK_NANOS: u64 = 44;
+    /// `a0` of [`CLOCK_NANOS`]: the counter's rate, not the time.
+    pub const CLOCK_RATE: u64 = 0x7A48;
     /// Next pointer event of a window the caller owns: `a0 = window id`.
     /// Returns 0 when none is queued, else a packed event (see
     /// [`crate::pointer_event`]). Events arrive while the pointer is over the
@@ -330,6 +339,9 @@ pub mod sysno {
     /// `a0` = NUL-terminated zone name (<= 31 bytes), `a1` = its duration in
     /// nanoseconds. The kernel keeps calls / total / maximum per (program,
     /// zone); shell `prof zones [PID]` shows them. Returns 0.
+    /// With `a2` != 0 it names code instead (a JIT's): the `a2` bytes from
+    /// `a1` on are the function `a0` (<= 255 bytes), for `prof`, crash
+    /// reports and `dbg`, until the program ends.
     pub const PROF_ZONE: u64 = 78;
     /// The device the program runs on (Sulur S4): `a0` = pointer to a
     /// [`DeviceInfo`] the kernel fills in -- class, shell layout, logical
@@ -419,6 +431,9 @@ pub mod tty_op {
     /// Where the program's streams go: 1 the input is a terminal, 2 the
     /// output is one, 4 another command reads the output.
     pub const STREAMS: u64 = 6;
+    /// Print to the error stream: `a1` = text, `a2` = its length. `INVAL`: it
+    /// goes where the output goes (print it there); only `2> FILE` parts them.
+    pub const ERROR: u64 = 7;
 
     /// Open a terminal with a shell in it: `a1` = width | height << 16 in
     /// pixels, `a2` = font size in pixels (0 = the user's). Returns its number.
@@ -448,6 +463,20 @@ pub mod tty_op {
     pub const EDIT: u64 = 25;
     /// Run a command line (`a1`, `a2` = text, length) as if it was typed.
     pub const RUN: u64 = 26;
+    /// Run a command without a screen, in a shell of its own (its folder,
+    /// variables and `$?` are nobody else's): `a1` = the command, or a whole
+    /// script (behind it, each after a NUL, its `$1`, `$2` ...), `a2` = the
+    /// length, up to 1 MiB. Returns a number for
+    /// [`OUTPUT`], [`INPUT`], [`STATE`] ([`flags::ENDED`], `status`) and
+    /// [`CLOSE`], which also ends what still runs. Its programs see a pipe,
+    /// not a terminal. At most 64 at a time; they end with their owner.
+    pub const COMMAND: u64 = 27;
+    /// What a [`COMMAND`] printed: `a1`, `a2` as for [`READ`]. 0 = nothing came
+    /// in time, [`END`] = it has ended and there is nothing left.
+    pub const OUTPUT: u64 = 28;
+    /// For whatever a [`COMMAND`] runs to read: `a1`, `a2` = bytes, length;
+    /// 0, 0 = that was all. Returns how many were taken (0: later again).
+    pub const INPUT: u64 = 29;
 
     /// Modes of [`MODE`].
     pub const LINES: u64 = 0;
@@ -579,6 +608,11 @@ pub mod win_ctl {
     /// Another title for the window (`a1` = NUL-terminated UTF-8, at most
     /// 255 bytes): the document or page it shows. Returns 0.
     pub const TITLE: u64 = 14;
+    /// How long ago, in nanoseconds, the event last taken with
+    /// [`crate::sysno::WIN_EVENT`] came. Two presses make a double click by
+    /// when they happened: a program that draws for a while between them
+    /// reads the second one late.
+    pub const EVENT_AGE: u64 = 15;
 }
 
 /// Shapes of the pointer ([`win_ctl::CURSOR`]).
@@ -1277,13 +1311,25 @@ pub mod tcp_op {
     pub const STATE: u64 = 3;
     /// Close the handle (a connection or a listener).
     pub const CLOSE: u64 = 4;
-    /// Accept connections on port a2.
+    /// Accept connections on port a2. a1 = 0: from anywhere; 1 or 2: from this
+    /// machine only, what a server bound to 127.0.0.1 or to ::1 expects. A
+    /// program may have both on one port (`localhost`): connections of either
+    /// family then come to the listener it opened first.
     pub const LISTEN: u64 = 5;
     /// The next connection a listener took, or 0.
     pub const ACCEPT: u64 = 6;
     /// Open a connection over IPv6: a1 = pointer to the 16-byte address,
     /// a2 = port. Listeners take connections of both families.
     pub const CONNECT6: u64 = 7;
+    /// Who is at the other end: writes 18 bytes to a1, an IPv6 address
+    /// (IPv4 as ::ffff:a.b.c.d) and the port, big-endian. Returns 0.
+    pub const PEER: u64 = 8;
+    /// Wait for the network: returns a number that grows whenever something
+    /// happens on a socket (data, room to send, a connection, its end), as soon
+    /// as it is not a1 any more, after a2 nanoseconds at the latest. Ask for it
+    /// (a1 = 0), look at your sockets, then wait with what you got. a1 =
+    /// `u64::MAX` counts as such an event and wakes the other waiters.
+    pub const WAIT: u64 = 9;
 }
 
 /// What [`tcp_op::STATE`] returns.
@@ -2082,6 +2128,7 @@ mod tests {
         assert_eq!(sysno::THREAD_TLS, 87);
         assert_eq!(win_ctl::CURSOR, 13);
         assert_eq!(win_ctl::TITLE, 14);
+        assert_eq!(win_ctl::EVENT_AGE, 15);
         assert_eq!(cursor::COUNT, 12);
         assert_eq!(cursor::SIZE_NESW, 6);
         assert_eq!(tty_op::STREAMS, 6);
@@ -2099,6 +2146,7 @@ mod tests {
         assert_eq!(clipboard_op::MAX_BYTES, 65536);
         assert_eq!(tcp_op::ACCEPT, 6);
         assert_eq!(tcp_op::CONNECT6, 7);
+        assert_eq!(tcp_op::PEER, 8);
         assert_eq!(tcp_state::CLOSED, 3);
     }
 

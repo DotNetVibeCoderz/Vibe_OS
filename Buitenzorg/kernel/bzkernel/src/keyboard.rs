@@ -3,11 +3,47 @@
 //! and routes them to the focused terminal. Before a terminal is attached,
 //! characters are echoed to the console (early boot behavior).
 
-use alloc::collections::VecDeque;
 use pc_keyboard::{layouts, DecodedKey, HandleControl, Keyboard, ScancodeSet1};
 use spin::Mutex;
 
-static QUEUE: Mutex<VecDeque<char>> = Mutex::new(VecDeque::new());
+/// A queue the interrupt handler may add to: it holds N at most and never asks
+/// for memory. (A growing one did, in the interrupt of a program that was just
+/// freeing some: the handler then waited for a lock that the code below it held,
+/// and the whole system stood still.)
+pub struct Ring<T, const N: usize> {
+    items: [Option<T>; N],
+    at: usize,
+    len: usize,
+}
+
+impl<T: Copy, const N: usize> Ring<T, N> {
+    pub const fn new() -> Self {
+        Ring { items: [None; N], at: 0, len: 0 }
+    }
+    /// False when it is full.
+    pub fn push_back(&mut self, x: T) -> bool {
+        if self.len == N {
+            return false;
+        }
+        self.items[(self.at + self.len) % N] = Some(x);
+        self.len += 1;
+        true
+    }
+    pub fn pop_front(&mut self) -> Option<T> {
+        if self.len == 0 {
+            return None;
+        }
+        let x = self.items[self.at].take();
+        self.at = (self.at + 1) % N;
+        self.len -= 1;
+        x
+    }
+    pub fn clear(&mut self) {
+        while self.pop_front().is_some() {}
+    }
+}
+
+static QUEUE: Mutex<Ring<char, 256>> = Mutex::new(Ring::new());
 /// Characters ever queued. The desktop compares it with what it last saw to
 /// notice typing even when the keys stay queued for an app's KEY_READ.
 static PUSHED: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
@@ -32,7 +68,7 @@ static DOWN: [core::sync::atomic::AtomicU64; 10] = [const { core::sync::atomic::
 pub const PAD_A: u32 = 0x200;
 pub const PAD_UP: u32 = 0x210;
 /// Press / release events: `code | pressed << 16`.
-static EVENTS: Mutex<VecDeque<u32>> = Mutex::new(VecDeque::new());
+static EVENTS: Mutex<Ring<u32, 128>> = Mutex::new(Ring::new());
 
 /// Keys the desktop itself acts on, whoever has the focus.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -98,7 +134,7 @@ fn super_held() -> bool {
     is_down(0x15B) || is_down(0x15C)
 }
 
-static HOTKEYS: Mutex<VecDeque<Hotkey>> = Mutex::new(VecDeque::new());
+static HOTKEYS: Mutex<Ring<Hotkey, 16>> = Mutex::new(Ring::new());
 
 /// The Super key went down and nothing else was pressed since.
 static SUPER_ALONE: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
@@ -131,10 +167,7 @@ pub fn take_hotkey() -> Option<Hotkey> {
 /// A key of the desktop's that was not pressed: a gesture means it.
 pub fn push_hotkey(h: Hotkey) {
     crate::arch::cpu::without_interrupts(|| {
-        let mut q = HOTKEYS.lock();
-        if q.len() < 16 {
-            q.push_back(h);
-        }
+        HOTKEYS.lock().push_back(h);
     })
 }
 
@@ -200,14 +233,11 @@ fn key_change_locked(code: u32, pressed: bool) {
         }
     }
     if let Some(h) = hot {
-        let mut q = HOTKEYS.lock();
-        if q.len() < 16 {
-            q.push_back(h);
-        }
+        HOTKEYS.lock().push_back(h);
     }
     if was != pressed {
         let mut q = EVENTS.lock();
-        if q.len() >= 128 {
+        if q.len == 128 {
             q.pop_front();
         }
         q.push_back(code | (pressed as u32) << 16);
@@ -426,9 +456,7 @@ pub fn push(c: char) {
 
 /// Queue a character for the focused program (what the on-screen keyboard types).
 pub fn push_typed(c: char) {
-    let mut q = QUEUE.lock();
-    if q.len() < 256 {
-        q.push_back(c);
+    if crate::arch::cpu::without_interrupts(|| QUEUE.lock().push_back(c)) {
         PUSHED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
     }
 }
@@ -459,6 +487,9 @@ pub fn self_test() -> bool {
         got.push(e);
     }
     let want = [0x1E | 1 << 16, 0x148 | 1 << 16, 0x1E, 0x148];
+    // 200 events in a row: the newest 128 are kept, in order
+    (0..100).for_each(|_| feed(&[0x1E, 0x9E]));
+    let kept = (0..).map_while(|_| pop_event()).enumerate().filter(|&(i, e)| e == 0x1E | ((i as u32 + 1) % 2) << 16).count() == 128;
     // media keys and Print Screen become hotkeys (once per press)
     while take_hotkey().is_some() {}
     feed(&[0xE0, 0x30, 0xE0, 0x30, 0xE0, 0xB0, 0xE0, 0x2A, 0xE0, 0x37, 0xE0, 0xB7, 0xE0, 0xAA, 0xE0, 0x20, 0xE0, 0xA0]);
@@ -484,7 +515,7 @@ pub fn self_test() -> bool {
             Hotkey::ShellRecovery,
         ];
     clear_events();
-    let ok = a_down && up_down && released && got == want && hot_ok;
+    let ok = a_down && up_down && released && got == want && kept && hot_ok;
     if !hot_ok {
         crate::println!("[keyboard] hotkeys: {:?}", hot);
     }

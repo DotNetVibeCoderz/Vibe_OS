@@ -79,6 +79,10 @@ fn cpath(path: &str) -> Vec<u8> {
 
 /// FS_OP stat: (size, is a directory), None when missing.
 pub fn stat(path: &str) -> Option<(u64, bool)> {
+    // Process starts them (proghost.rs); programs look whether they are there
+    if matches!(path, "/bin/sh" | "/bin/bash" | "/usr/bin/bash" | "/usr/bin/env") {
+        return Some((0, false));
+    }
     let c = cpath(path);
     let mut st = [0u64; 4];
     let r = sys::syscall(FS_OP, 3, c.as_ptr() as u64, st.as_mut_ptr() as u64);

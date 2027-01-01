@@ -39,6 +39,9 @@ pub const ALL_KEYS: u8 = tty_op::ALL_KEYS as u8;
 const HISTORY: usize = 5000;
 /// What a pipe holds at most.
 const PIPE_MAX: usize = 8 * 1024 * 1024;
+/// A program waits when a [`tty_op::COMMAND`] holds this much nobody took yet,
+/// and [`tty_op::INPUT`] takes no more.
+const BARE_FULL: usize = 1024 * 1024;
 
 const NONE: u8 = 0;
 const INTERRUPT: u8 = 1;
@@ -59,6 +62,8 @@ pub enum End {
 pub struct Io {
     pub input: Option<End>,
     pub output: Option<End>,
+    /// Takes the error stream (`2> FILE`); None = it goes with the output.
+    pub errors: Option<Arc<Pipe>>,
     pub group: u64,
 }
 
@@ -79,7 +84,8 @@ pub struct Pipe {
 }
 
 impl Pipe {
-    pub fn with(lines: &[String]) -> Arc<Pipe> {
+    /// `open`: the last line has no end.
+    pub fn with(lines: &[String], open: bool) -> Arc<Pipe> {
         let p = Pipe::default();
         {
             let mut i = p.input.lock();
@@ -87,8 +93,18 @@ impl Pipe {
                 i.extend(l.as_bytes());
                 i.push_back(b'\n');
             }
+            if open {
+                i.pop_back();
+            }
         }
         Arc::new(p)
+    }
+    /// What does not fit is lost.
+    pub fn add(&self, bytes: &[u8]) {
+        let mut o = self.output.lock();
+        if o.len() + bytes.len() <= PIPE_MAX {
+            o.extend_from_slice(bytes);
+        }
     }
     pub fn taken(&self) -> Vec<u8> {
         core::mem::take(&mut *self.output.lock())
@@ -110,6 +126,15 @@ struct Catcher {
     pid: u64,
     signal: u8,
     resized: bool,
+}
+
+/// What takes the place of a screen and keys when an app runs a command.
+#[derive(Default)]
+struct Bare {
+    script: String,
+    printed: VecDeque<u8>,
+    /// No more input comes.
+    no_input: bool,
 }
 
 struct Inner {
@@ -145,6 +170,8 @@ struct Inner {
     closed: bool,
     /// The shell in it ended.
     ended: bool,
+    /// A command without a screen ([`tty_op::COMMAND`]).
+    bare: Option<Bare>,
     running: String,
     folder: String,
     status: u32,
@@ -291,10 +318,19 @@ impl Inner {
 impl Tty {
     /// A terminal of `w` x `h` pixels for `owner`, without a session yet.
     pub fn new(owner: u64, w: usize, h: usize, px: u32) -> Arc<Tty> {
+        Self::make(owner, w, h, px, None)
+    }
+
+    /// One without a screen, for `script`.
+    fn bare(owner: u64, script: String) -> Arc<Tty> {
+        Self::make(owner, 320, 200, 0, Some(Bare { script, ..Default::default() }))
+    }
+
+    fn make(owner: u64, w: usize, h: usize, px: u32, bare: Option<Bare>) -> Arc<Tty> {
         let look = termstyle::look();
         let mut view = View::new(w, h, &look, &mut KernelFonts);
         view.focused = owner == 0;
-        let mut screen = Screen::new(view.cols, view.rows, HISTORY);
+        let mut screen = Screen::new(view.cols, view.rows, if bare.is_some() { 1 } else { HISTORY });
         screen.newline = true;
         let mut inner = Inner {
             screen,
@@ -317,6 +353,7 @@ impl Tty {
             windowed: false,
             closed: false,
             ended: false,
+            bare,
             running: String::new(),
             folder: String::from("/disk"),
             status: 0,
@@ -359,6 +396,20 @@ impl Tty {
 
     /// What program `pid` of command `group` prints.
     fn output(&self, pid: u64, group: u64, bytes: &[u8]) {
+        if self.is_bare() {
+            // faster than it is read: the program waits
+            loop {
+                let seen = self.events.load(Ordering::SeqCst);
+                let full = {
+                    let t = self.inner.lock();
+                    !t.closed && t.bare.as_ref().is_some_and(|b| b.printed.len() >= BARE_FULL)
+                };
+                if !full || self.sleep(seen, 0).is_err() {
+                    break;
+                }
+            }
+            return self.print(&[bytes]);
+        }
         let (copied, answered) = {
             let mut t = self.inner.lock();
             if t.at_prompt && !t.is_front(group) {
@@ -382,11 +433,81 @@ impl Tty {
         }
     }
 
+    pub fn is_bare(&self) -> bool {
+        self.inner.lock().bare.is_some()
+    }
+
+    /// Output of a command without a screen.
+    fn print(&self, parts: &[&[u8]]) {
+        if let Some(b) = &mut self.inner.lock().bare {
+            if b.printed.len() < PIPE_MAX {
+                parts.iter().for_each(|p| b.printed.extend(*p));
+            }
+        }
+        self.wake();
+    }
+
+    /// The script it is for (once).
+    pub fn take_script(&self) -> Option<String> {
+        self.inner.lock().bare.as_mut().map(|b| core::mem::take(&mut b.script))
+    }
+
+    /// All the input of a command without a screen, for the shell's own
+    /// filters; None = there is a screen.
+    pub fn rest_of_input(&self) -> Option<Vec<u8>> {
+        loop {
+            let seen = self.events.load(Ordering::SeqCst);
+            {
+                let mut t = self.inner.lock();
+                if t.bare.as_ref()?.no_input || t.closed || t.stop {
+                    return Some(t.input.drain(..).collect());
+                }
+                if t.input.len() >= BARE_FULL {
+                    // INPUT takes no more until somebody reads
+                    drop(t);
+                    return Some(self.rest_in_parts());
+                }
+            }
+            if self.sleep(seen, 0).is_err() {
+                return Some(Vec::new());
+            }
+        }
+    }
+
+    fn rest_in_parts(&self) -> Vec<u8> {
+        let mut all = Vec::new();
+        loop {
+            let seen = self.events.load(Ordering::SeqCst);
+            let done = {
+                let mut t = self.inner.lock();
+                all.extend(t.input.drain(..));
+                t.closed || t.stop || t.bare.as_ref().is_none_or(|b| b.no_input)
+            };
+            if done || all.len() >= PIPE_MAX {
+                return all;
+            }
+            if self.sleep(seen, 0).is_err() {
+                return all;
+            }
+        }
+    }
+
     /// Lines of the shell itself.
     pub fn say(&self, text: &str) {
+        if self.is_bare() {
+            return self.print(&[text.as_bytes(), b"\n"]);
+        }
         let mut t = self.inner.lock();
         t.put(text.as_bytes());
         t.put(b"\n");
+    }
+
+    /// The beginning of a line; what comes next goes on behind it.
+    pub fn say_open(&self, text: &str) {
+        if self.is_bare() {
+            return self.print(&[text.as_bytes()]);
+        }
+        self.inner.lock().put(text.as_bytes());
     }
 
     /// [`Self::say`] on a line of its own.
@@ -492,6 +613,16 @@ impl Tty {
             t.suspend = false;
             t.windowed = false;
             t.presses = (0, 0);
+            if t.bare.is_some() {
+                // its input is for whoever reads next; closed meanwhile = end
+                let gone = t.closed;
+                drop(t);
+                if gone && pid != 0 {
+                    end_group(pid);
+                }
+                self.wake();
+                return;
+            }
             if pid != 0 && t.stop {
                 // Ctrl+C while it was being loaded
                 t.touch();
@@ -584,6 +715,8 @@ impl Tty {
         let mut t = self.inner.lock();
         t.ended = true;
         t.touch();
+        drop(t);
+        self.wake();
     }
     pub fn has_ended(&self) -> bool {
         self.inner.lock().ended
@@ -1042,7 +1175,7 @@ impl Tty {
                     return Err(tty_op::END);
                 }
                 // in the background it waits for its turn
-                if t.is_front(group) {
+                if t.is_front(group) || t.bare.is_some() {
                     if !t.input.is_empty() {
                         let mut n = t.input.len().min(max);
                         if t.mode == LINES {
@@ -1052,7 +1185,7 @@ impl Tty {
                         }
                         return Ok(t.input.drain(..n).collect());
                     }
-                    if core::mem::take(&mut t.ended_input) {
+                    if core::mem::take(&mut t.ended_input) || t.bare.as_ref().is_some_and(|b| b.no_input) {
                         return Err(tty_op::END);
                     }
                 }
@@ -1061,6 +1194,31 @@ impl Tty {
                 return Err(0);
             }
             if self.sleep(seen, deadline).is_err() || !crate::process::is_alive(pid) {
+                return Err(0);
+            }
+        }
+    }
+
+    /// Up to `max` bytes that a command without a screen printed.
+    fn printed(&self, max: usize, deadline: u64) -> Result<Vec<u8>, u64> {
+        loop {
+            let seen = self.events.load(Ordering::SeqCst);
+            {
+                let mut t = self.inner.lock();
+                let ended = t.ended || t.closed;
+                let Some(b) = &mut t.bare else { return Err(syserr::INVAL) };
+                if !b.printed.is_empty() {
+                    let n = b.printed.len().min(max);
+                    let got = b.printed.drain(..n).collect();
+                    drop(t);
+                    self.wake(); // a program may wait for room
+                    return Ok(got);
+                }
+                if ended {
+                    return Err(tty_op::END);
+                }
+            }
+            if deadline != 0 && crate::arch::cpu::nanos() >= deadline || self.sleep(seen, deadline).is_err() {
                 return Err(0);
             }
         }
@@ -1103,12 +1261,7 @@ pub fn program_output(pid: u64, bytes: &[u8]) -> bool {
     let io = crate::process::io(pid);
     match io.output {
         Some(End::Tty(t)) => t.output(pid, io.group, bytes),
-        Some(End::Pipe(p)) => {
-            let mut o = p.output.lock();
-            if o.len() + bytes.len() <= PIPE_MAX {
-                o.extend_from_slice(bytes);
-            }
-        }
+        Some(End::Pipe(p)) => p.add(bytes),
         None => return false,
     }
     true
@@ -1116,7 +1269,12 @@ pub fn program_output(pid: u64, bytes: &[u8]) -> bool {
 
 /// Program `pid` with `io` ended.
 pub fn program_ended(pid: u64, io: &Io) {
-    let Some(t) = io.tty() else { return };
+    let Some(t) = io.tty() else {
+        // between two pipes (`a | program | b`): the shell waits for it too
+        let all: Vec<Arc<Tty>> = ALL.lock().clone();
+        all.iter().filter(|t| t.inner.lock().front == pid).for_each(|t| t.wake());
+        return;
+    };
     {
         let mut i = t.inner.lock();
         i.flush_partial(pid);
@@ -1184,9 +1342,19 @@ pub fn syscall(a0: u64, a1: u64, a2: u64, me: u64) -> u64 {
     };
     match op {
         STREAMS => {
-            let piped = matches!(io.output, Some(End::Pipe(_)));
-            matches!(io.input, Some(End::Tty(_))) as u64 | (out.is_some() as u64) << 1 | (piped as u64) << 2
+            let piped = matches!(io.output, Some(End::Pipe(_))) || out.is_some_and(|t| t.is_bare());
+            let typed = matches!(&io.input, Some(End::Tty(t)) if !t.is_bare());
+            typed as u64 | ((out.is_some() && !piped) as u64) << 1 | (piped as u64) << 2
         }
+        ERROR => {
+            let Some(p) = &io.errors else { return syserr::INVAL };
+            if a2 as usize > PIPE_MAX || !crate::memory::validate_user_range(a1, a2, false) {
+                return syserr::INVAL;
+            }
+            p.add(&crate::syscall::copy_user_bytes(a1, a2 as usize));
+            0
+        }
+        SIZE | CURSOR if out.is_some_and(|t| t.is_bare()) => syserr::INVAL,
         SIZE => match out {
             Some(t) => {
                 let t = t.inner.lock();
@@ -1263,9 +1431,18 @@ pub fn syscall(a0: u64, a1: u64, a2: u64, me: u64) -> u64 {
 fn front_end(op: u64, id: u64, a1: u64, a2: u64, me: u64) -> u64 {
     use tty_op::*;
     let size = |v: u64| ((v & 0xFFFF) as usize, (v >> 16 & 0xFFFF) as usize);
+    let open = |bare: bool| ALL.lock().iter().filter(|t| t.owner == me && t.is_bare() == bare).count();
+    if op == COMMAND {
+        if a2 == 0 || a2 > 1 << 20 || !crate::syscall::user_text(a1, a2) || open(true) >= 64 {
+            return syserr::INVAL;
+        }
+        let t = Tty::bare(me, String::from_utf8_lossy(&crate::syscall::copy_in(a1, a2 as usize)).into_owned());
+        crate::session::start(&t);
+        return t.id as u64;
+    }
     if op == OPEN {
         let (w, h) = size(a1);
-        if !(40..=8192).contains(&w) || !(20..=8192).contains(&h) || ALL.lock().iter().filter(|t| t.owner == me).count() >= 16 {
+        if !(40..=8192).contains(&w) || !(20..=8192).contains(&h) || open(false) >= 16 {
             return syserr::INVAL;
         }
         let t = Tty::new(me, w, h, a2.min(48) as u32);
@@ -1273,10 +1450,44 @@ fn front_end(op: u64, id: u64, a1: u64, a2: u64, me: u64) -> u64 {
         return t.id as u64;
     }
     let Some(t) = find(me, id) else { return syserr::INVAL };
+    if matches!(op, OUTPUT | INPUT) != t.is_bare() && !matches!(op, CLOSE | STATE) {
+        return syserr::INVAL;
+    }
     let mods = |v: u64| (v & 7) as u8 & (SHIFT | ALT | CTRL);
     let at = |v: u64| ((v & 0xFFFF) as u16 as i16 as i32, (v >> 16 & 0xFFFF) as u16 as i16 as i32);
     match op {
         CLOSE => t.close(),
+        OUTPUT => {
+            let (max, ms) = ((a2 & 0xFFFF_FFFF) as usize, a2 >> 32);
+            if max == 0 || max > 1 << 20 || !crate::syscall::user_buffer(a1, max as u64) {
+                return syserr::INVAL;
+            }
+            return match t.printed(max, if ms == 0xFFFF_FFFF { 0 } else { crate::arch::cpu::nanos() + ms * 1_000_000 + 1 }) {
+                Ok(b) if !crate::syscall::user_buffer(a1, b.len() as u64) => syserr::INVAL,
+                Ok(b) => {
+                    crate::syscall::copy_out(a1, &b);
+                    b.len() as u64
+                }
+                Err(e) => e,
+            };
+        }
+        INPUT => {
+            if a2 != 0 && (a2 > 1 << 20 || !crate::syscall::user_text(a1, a2)) {
+                return syserr::INVAL;
+            }
+            let bytes = if a2 == 0 { Vec::new() } else { crate::syscall::copy_in(a1, a2 as usize) };
+            let n = {
+                let mut i = t.inner.lock();
+                let n = bytes.len().min(BARE_FULL.saturating_sub(i.input.len()));
+                i.input.extend(&bytes[..n]);
+                if let Some(b) = i.bare.as_mut().filter(|_| a2 == 0) {
+                    b.no_input = true;
+                }
+                n
+            };
+            t.wake();
+            return n as u64;
+        }
         RESIZE => {
             let (w, h) = size(a1);
             if !(20..=8192).contains(&w) || !(10..=8192).contains(&h) {

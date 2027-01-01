@@ -289,6 +289,9 @@ def libraries():
     L["curl"] = (sum((every(f"{curl}{d}", ("dllmain.c",)) for d in ("", "/vauth", "/vdns", "/vquic", "/vssh", "/vtls", "/curlx")), []),
                  ["-DHAVE_CONFIG_H", "-DBUILDING_LIBCURL", "-DCURL_STATICLIB", "-D_GNU_SOURCE"],
                  [OUT + "/gen/curl", SRC + "/curl/include", curl, SRC + "/mbedtls/include", SRC + "/zlib", SRC + "/brotli/c/include"])
+    # the command `curl`
+    L["curltool"] = (every(SRC + "/curl/src", ("curlinfo.c",)) + every(SRC + "/curl/src/toolx"), ["-DHAVE_CONFIG_H", "-DCURL_STATICLIB", "-D_GNU_SOURCE"],
+                     [OUT + "/gen/curl", SRC + "/curl/include", curl, SRC + "/curl/src", SRC + "/zlib", SRC + "/brotli/c/include"])
     L["expat"] = ([f for f in every(SRC + "/expat/lib", ("xmltok_impl.c", "xmltok_ns.c")) if "random_" not in f or f.endswith("random_getrandom.c")], ["-DHAVE_EXPAT_CONFIG_H", "-DXML_STATIC", "-D_GNU_SOURCE"], [SRC + "/expat/lib", OUT + "/gen/expat"])
     L["quickjs"] = (under(SRC + "/quickjs", "quickjs.c", "libregexp.c", "libunicode.c", "dtoa.c"), ["-D_GNU_SOURCE", '-DCONFIG_VERSION="0.19.0"', "-std=gnu11"], [SRC + "/quickjs"])
 
@@ -319,7 +322,7 @@ def libraries():
     files += under(n + "/content/fetchers", "data.c", "resource.c", "curl.c") + every(n + "/content/fetchers/about", ("certificate.c",)) + every(n + "/content/fetchers/file")
     files += under(n + "/content/handlers/image", "image.c", "image_cache.c", "bmp.c", "gif.c", "ico.c", "jpeg.c", "png.c", "svg.c", "webp.c")
     files += under(n + "/content/handlers/css", "css.c", "css_fx.c", "dump.c", "internal.c", "hints.c", "select.c")
-    files += under(n + "/content/handlers/javascript", "content.c", "fetcher.c", "quickjs/quickjs.c", "quickjs/qjs_dom.c", "quickjs/qjs_native.c", "quickjs/qjs_module.c", "quickjs/qjs_canvas.c")
+    files += under(n + "/content/handlers/javascript", "content.c", "fetcher.c", "quickjs/quickjs.c", "quickjs/qjs_dom.c", "quickjs/qjs_native.c", "quickjs/qjs_module.c", "quickjs/qjs_canvas.c", "quickjs/qjs_socket.c")
     files += every(n + "/content/handlers/html") + every(n + "/content/handlers/text")
     files += under(n + "/utils", *(x + ".c" for x in "bloom corestrings file filepath hashmap hashtable idna libdom log messages nscolour nsoption punycode ssl_certs talloc time url useragent utf8 utils".split()))
     files += every(n + "/utils/http") + every(n + "/utils/nsurl")
@@ -466,14 +469,19 @@ def without_debug(elf):
 
 
 def link(arch, objects):
+    """PERAMBAN.ELF, and CURL.ELF from the libraries it shares with it."""
+    rest = [l for l in objects if l not in ("peramban", "netsurf", "curltool")]
+    return (program(arch, objects, "PERAMBAN.ELF", ["peramban", "netsurf", *rest], f"{OUT}/obj/{arch}/link.txt")
+            and program(arch, objects, "CURL.ELF", ["curltool", "curl", "mbedtls", "zlib", "brotli"], f"{OUT}/obj/{arch}/link-curl.txt"))
+
+
+def program(arch, objects, name, order, listing):
     folder = f"{OUT}/elf/{arch}"
     os.makedirs(folder, exist_ok=True)
-    listing = f"{OUT}/obj/{arch}/link.txt"
-    order = ["peramban", "netsurf", *(l for l in objects if l not in ("peramban", "netsurf"))]
     with open(listing, "w", encoding="utf-8") as f:
         for lib in order:
             f.write("".join(f'"{o}"\n' for o in objects.get(lib, [])))
-    out = f"{folder}/PERAMBAN.ELF"
+    out = f"{folder}/{name}"
     r = subprocess.run([zig(), "cc", "-target", arch + "-linux-musl", CPU[arch], "-static", "-fno-pie", "-Wl,--image-base=0x400000", "-Wl,--gc-sections", "-g0",
                         "@" + listing, f"{POSIX}/{arch}/libbz.a", "-lm", "-o", out + ".tmp"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=ENV)
     if r.returncode:
@@ -516,6 +524,7 @@ def main():
     p.add_argument("arch", nargs="?", default="all")
     p.add_argument("--jobs", type=int, default=min(6, os.cpu_count() or 2))
     p.add_argument("--only", help="compile one library")
+    p.add_argument("--curl", action="store_true", help="only CURL.ELF, the command `curl`")
     p.add_argument("--make-patch", action="store_true", help="write engine.patch from the changed sources and stop")
     a = p.parse_args()
     if not os.path.exists(zig()):
@@ -527,11 +536,15 @@ def main():
     libs = libraries()
     if a.only:
         libs = {k: v for k, v in libs.items() if k in a.only.split(",")}
+    if a.curl:
+        libs = {k: libs[k] for k in ("curltool", "curl", "mbedtls", "zlib", "brotli")}
     ok = True
     for arch in ("x86_64", "aarch64", "riscv64") if a.arch == "all" else (a.arch,):
         objects = compile_all(arch, libs, a.jobs)
-        ok = objects is not None and (a.only is not None or link(arch, objects)) and ok
-    if not a.only:
+        ok = objects is not None and (a.only is not None or a.curl or link(arch, objects)) and ok
+        if a.curl and objects:
+            ok = program(arch, objects, "CURL.ELF", list(libs), f"{OUT}/obj/{arch}/link-curl.txt") and ok
+    if not a.only and not a.curl:
         resources()
     sys.exit(0 if ok else 1)
 

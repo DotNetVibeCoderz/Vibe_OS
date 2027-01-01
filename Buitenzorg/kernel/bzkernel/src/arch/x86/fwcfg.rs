@@ -36,6 +36,8 @@ pub fn file_first_byte(name: &str) -> Option<u8> {
 
 /// Read fw_cfg file `name` into `out` (as much as fits); the bytes read.
 pub fn file_read(name: &str, out: &mut [u8]) -> Option<usize> {
+    static ONE_READER: spin::Mutex<()> = spin::Mutex::new(());
+    let _one = ONE_READER.lock(); // the device has one place it reads from
     select(SIGNATURE);
     if [byte(), byte(), byte(), byte()] != *b"QEMU" {
         return None;

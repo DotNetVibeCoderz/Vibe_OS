@@ -24,8 +24,9 @@ use linked_list_allocator::Heap;
 
 use crate::sys;
 
-/// Address space reserved for the heap (frames are committed on demand).
-const RESERVE: u64 = 768 << 20;
+/// Address space reserved for the heap: more than the machines have memory
+/// (frames are committed on demand).
+const RESERVE: u64 = 32 << 30;
 /// Opened up front and per growth step.
 const CHUNK: u64 = 8 << 20;
 

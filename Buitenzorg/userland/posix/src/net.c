@@ -12,7 +12,7 @@
 #include <poll.h>
 #include <string.h>
 
-enum { T_CONNECT, T_SEND, T_RECV, T_STATE, T_CLOSE, T_LISTEN, T_ACCEPT, T_CONNECT6 };
+enum { T_CONNECT, T_SEND, T_RECV, T_STATE, T_CLOSE, T_LISTEN, T_ACCEPT, T_CONNECT6, T_PEER, T_WAIT };
 enum { ST_CONNECTING, ST_OPEN, ST_PEER_CLOSED, ST_CLOSED };
 enum { S_NEW, S_TCP, S_LISTEN, S_UDP };
 
@@ -27,8 +27,10 @@ struct bz_sock {
     volatile int lock;
     uint64_t handle, pending; /* pending: a connection poll already took */
     int bound, connecting, shut;
+    int here;                 /* bound to 127.0.0.1 (1) or ::1 (2) */
     uint16_t port, peer_port;
     unsigned char peer[16];   /* IPv4 in the first four */
+    int peer_six;
     /* read ahead (poll has to look): the next bytes, or one datagram */
     uint32_t at, len;
     uint32_t from;
@@ -45,6 +47,15 @@ static uint16_t next_port;
 static uint64_t tcp(uint64_t op, uint64_t handle, uint64_t a1, uint64_t a2)
 {
     return bz_syscall(BZ_TCP_OP, op | handle << 8, a1, a2);
+}
+/* Between two looks at a socket: sleeps until something happened on one since
+ * `*seen`, 20 ms at most (a signal, a close by another thread). The first time
+ * it only asks where the count is, and the caller looks again. */
+static void rest(uint64_t *seen)
+{
+    uint64_t now = tcp(T_WAIT, 0, *seen, *seen ? 20000000 : 0);
+    if (BZ_IS_ERROR(now) || !now) bz_nap(500000); /* an older kernel */
+    else *seen = now;
 }
 static uint16_t swap16(uint16_t v) { return (uint16_t)(v >> 8 | v << 8); }
 
@@ -239,6 +250,7 @@ HID long bzs_read(struct bz_sock *s, void *p, size_t n, int flags, int nonblock)
     if (flags & MSG_DONTWAIT) nonblock = 1;
     if (!n) return 0;
     size_t done = 0;
+    uint64_t seen = 0;
     for (;;) {
         bz_lock(&s->lock);
         int have = fill(s);
@@ -276,7 +288,7 @@ HID long bzs_read(struct bz_sock *s, void *p, size_t n, int flags, int nonblock)
         bz_unlock(&s->lock);
         if (have == 0) return (long)done;
         if (nonblock) return done ? (long)done : -EAGAIN;
-        bz_nap(500000);
+        rest(&seen);
     }
 }
 
@@ -285,6 +297,7 @@ HID long bzs_write(struct bz_sock *s, const void *p, size_t n, int flags, int no
     if (s->kind != S_TCP || !s->handle) return s->kind == S_UDP ? -EDESTADDRREQ : -ENOTCONN;
     if (flags & MSG_DONTWAIT) nonblock = 1;
     size_t done = 0;
+    uint64_t seen = 0;
     while (done < n) {
         if (s->shut & 2) return -EPIPE;
         size_t part = n - done > 65536 ? 65536 : n - done;
@@ -299,7 +312,7 @@ HID long bzs_write(struct bz_sock *s, const void *p, size_t n, int flags, int no
         uint64_t st = tcp(T_STATE, s->handle, 0, 0);
         if (st == ST_CLOSED) return done ? (long)done : -EPIPE;
         if (nonblock) return done ? (long)done : -EAGAIN;
-        bz_nap(500000);
+        rest(&seen);
     }
     return (long)done;
 }
@@ -355,6 +368,7 @@ static long connect_to(struct bz_sock *s, const struct addr *a, int nonblock)
     else for (int i = 0; i < 4; i++) s->peer[i] = (unsigned char)(ip >> (24 - 8 * i));
     if (nonblock) return -EINPROGRESS;
     uint64_t end = now_ns() + 30000000000ull;
+    uint64_t seen = 0;
     for (;;) {
         uint64_t st = tcp(T_STATE, h, 0, 0);
         if (st == ST_OPEN || st == ST_PEER_CLOSED) { s->connecting = 0; return 0; }
@@ -363,7 +377,7 @@ static long connect_to(struct bz_sock *s, const struct addr *a, int nonblock)
             s->handle = 0;
             return st != ST_CONNECTING ? -ECONNREFUSED : -ETIMEDOUT;
         }
-        bz_nap(500000);
+        rest(&seen);
     }
 }
 
@@ -396,10 +410,16 @@ static long send_to(struct bz_sock *s, const void *p, size_t n, const void *to, 
     return BZ_IS_ERROR(r) ? (r == (uint64_t)-3 ? -EACCES : -ENETUNREACH) : (long)n;
 }
 
+static uint32_t peer_ip(const struct bz_sock *s)
+{
+    return s->peer_six ? 0 : (uint32_t)s->peer[0] << 24 | (uint32_t)s->peer[1] << 16 | (uint32_t)s->peer[2] << 8 | s->peer[3];
+}
+
 static long take(struct bz_sock *s, void *to, socklen_t *len, int flags, int nonblock)
 {
     if (s->kind != S_LISTEN) return -EINVAL;
     uint64_t h;
+    uint64_t seen = 0;
     for (;;) {
         bz_lock(&s->lock);
         h = s->pending;
@@ -409,13 +429,25 @@ static long take(struct bz_sock *s, void *to, socklen_t *len, int flags, int non
         if (BZ_IS_ERROR(h)) return -EINVAL;
         if (h) break;
         if (nonblock) return -EAGAIN;
-        bz_nap(500000);
+        rest(&seen);
     }
     struct bz_sock *c = new_sock(S_TCP, s->family);
     if (!c) { tcp(T_CLOSE, h, 0, 0); return -ENFILE; }
     c->handle = h;
     c->port = s->port;
-    address_out(c, to, len, local_ip(), 0, 0); /* the kernel does not say who it is */
+    unsigned char who[18] = { 0 };
+    static const unsigned char mapped[12] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF };
+    tcp(T_PEER, h, (uint64_t)who, 0);
+    c->peer_port = (uint16_t)(who[16] << 8 | who[17]);
+    c->peer_six = memcmp(who, mapped, 12) != 0;
+    memcpy(c->peer, c->peer_six ? who : who + 12, c->peer_six ? 16 : 4);
+    uint32_t ip = peer_ip(c);
+    if (ip && ip == local_ip()) { /* this machine */
+        memcpy(c->peer, (unsigned char[4]){ 127, 0, 0, 1 }, 4);
+        ip = peer_ip(c);
+        c->here = 1;
+    }
+    address_out(c, to, len, ip, c->peer_six ? c->peer : 0, c->peer_port);
     long fd = bzf_new_sock(c, flags & SOCK_NONBLOCK);
     if (fd < 0) bzs_close(c);
     return fd;
@@ -460,13 +492,15 @@ HID long bzs_call(long n, long a, long b, long c, long d, long e, long f, int *k
         }
         s->port = to.port;
         s->bound = 1;
+        static const unsigned char loop[16] = { [15] = 1 };
+        s->here = to.six ? !memcmp(to.v6, loop, 16) * 2 : to.ip >> 24 == 127;
         return 0;
     }
     case SYS_listen: {
         if (s->kind == S_LISTEN) return 0;
         if (s->kind != S_TCP || s->handle) return -EINVAL;
         if (!s->port) s->port = (uint16_t)(20000 + (now_ns() >> 8) % 20000);
-        uint64_t h = tcp(T_LISTEN, 0, 0, s->port);
+        uint64_t h = tcp(T_LISTEN, 0, (uint64_t)s->here, s->port);
         if (BZ_IS_ERROR(h) || !h) return -EADDRINUSE;
         s->handle = h;
         s->kind = S_LISTEN;
@@ -522,11 +556,10 @@ HID long bzs_call(long n, long a, long b, long c, long d, long e, long f, int *k
         /* the kernel closes both ways at once: only when nothing is read any more */
         if (s->shut == 3 && s->kind == S_TCP && s->handle) { tcp(T_CLOSE, s->handle, 0, 0); s->handle = 0; }
         return 0;
-    case SYS_getsockname: address_out(s, (void *)b, (socklen_t *)c, local_ip(), 0, s->port); return 0;
+    case SYS_getsockname: address_out(s, (void *)b, (socklen_t *)c, s->here == 1 ? 127u << 24 | 1 : local_ip(), s->here == 2 ? (const unsigned char[16]){ [15] = 1 } : 0, s->port); return 0;
     case SYS_getpeername: {
         if (!s->peer_port) return -ENOTCONN;
-        uint32_t ip = (uint32_t)s->peer[0] << 24 | (uint32_t)s->peer[1] << 16 | (uint32_t)s->peer[2] << 8 | s->peer[3];
-        address_out(s, (void *)b, (socklen_t *)c, ip, 0, s->peer_port);
+        address_out(s, (void *)b, (socklen_t *)c, peer_ip(s), s->peer_six ? s->peer : 0, s->peer_port);
         return 0;
     }
     case SYS_setsockopt: return b == IPPROTO_IPV6 || b == SOL_SOCKET || b == IPPROTO_TCP || b == IPPROTO_IP ? 0 : -ENOPROTOOPT;

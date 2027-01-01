@@ -176,9 +176,10 @@ SDK native `bz` (`MILESTONE: BLOOD OK`). `HEROUI.ELF` menjalankan uji interaksi
   belum mendukung `riscv64`. Paket `.bzpkg` memuat `@x86_64/` dan `@aarch64/`.
 - **Cross-compile dari PC:** compiler `blood` berjalan di PC host (belum
   self-hosted di dalam Buitenzorg OS).
-- **Tanpa `fork`/`exec`/`wait`:** `std.sys.Process` tidak tersedia di
-  `userland/posix`; gunakan `bz.syscall(bz.nr.PROC_SPAWN, ...)` untuk menjalankan
-  proses anak.
+- **Program lain:** `std.sys.command`, `run`, dan `spawn_io` berjalan lewat
+  `posix_spawn` ([program POSIX](posix.id.md)) untuk paket dengan izin `system`:
+  standard error datang bersama standard output, dan variabel hanya sampai ke
+  shell. `std.sys.signals` juga berjalan.
 - **Backend `pkg/ui` Blood:** Buitenzorg mengimplementasikan `ui.WindowHost`
   (`blood_ui_*`) dengan software SDF + TrueType kernel di `libbz.a`; ekstensi
   khusus macOS (vibrancy glass, SF Symbols `IconRun`, VoiceOver a11y, haptics)

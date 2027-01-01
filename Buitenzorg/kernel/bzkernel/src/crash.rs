@@ -36,6 +36,10 @@ struct Syms {
 }
 
 static SYMS: Mutex<BTreeMap<u64, Arc<Syms>>> = Mutex::new(BTreeMap::new());
+/// Code a program makes while it runs (a JIT's), as it named it itself
+/// (PROF_ZONE with a length): per program, start -> (size, name).
+static MADE: Mutex<BTreeMap<u64, BTreeMap<u64, (u64, String)>>> = Mutex::new(BTreeMap::new());
+const MAX_MADE: usize = 65_536;
 /// Reports not yet written to a file: (pid, text).
 static PENDING: Mutex<Vec<(u64, String)>> = Mutex::new(Vec::new());
 /// The newest report (tests, `crash` in the shell before a flush).
@@ -209,6 +213,24 @@ pub fn on_load(pid: u64, image: &Source) {
 pub fn on_exit(pid: u64) {
     crate::appprof::on_exit(pid); // a profile's report needs the symbols
     SYMS.lock().remove(&pid);
+    MADE.lock().remove(&pid);
+}
+
+/// The running program says that its code at `start` is the function `name`.
+pub fn name_code(pid: u64, start: u64, size: u64, name: &str) -> bool {
+    let mut all = MADE.lock();
+    let mine = all.entry(pid).or_default();
+    if mine.len() >= MAX_MADE && !mine.contains_key(&start) {
+        return false;
+    }
+    mine.insert(start, (size, String::from(name)));
+    true
+}
+
+fn made(pid: u64, addr: u64) -> Option<String> {
+    let all = MADE.lock();
+    let (start, (size, name)) = all.get(&pid)?.range(..=addr).next_back()?;
+    (addr - start < *size).then(|| alloc::format!("{}+{:#x}", name, addr - start))
 }
 
 /// `name+0xoff` for `addr`, if a symbol covers it.
@@ -271,6 +293,9 @@ fn after_call(ra: u64) -> bool {
 
 /// `name+0xoff` for `addr` in process `pid`'s program.
 pub fn symbol_of(pid: u64, addr: u64) -> Option<String> {
+    if let Some(name) = made(pid, addr) {
+        return Some(name);
+    }
     let syms = SYMS.lock().get(&pid).cloned()?;
     symbolize(&syms, addr)
 }

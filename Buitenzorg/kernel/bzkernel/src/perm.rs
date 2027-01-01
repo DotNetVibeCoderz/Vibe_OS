@@ -263,7 +263,8 @@ const MEDIA_EXT: [&str; 22] = [
 const MODEL_EXT: [&str; 2] = ["GGU", "GGUF"];
 
 /// `path` as the file system resolves it: absolute, `.` / `..` / empty parts
-/// gone, trailing dots and spaces of each part dropped (FAT ignores them).
+/// gone, trailing dots and spaces of each part dropped (FAT ignores them),
+/// `/tmp` by its own name, `/ram`.
 pub fn normalize(path: &str) -> String {
     let mut out: Vec<&str> = Vec::new();
     for p in path.split('/') {
@@ -278,6 +279,9 @@ pub fn normalize(path: &str) -> String {
         if !t.is_empty() {
             out.push(t);
         }
+    }
+    if out.first() == Some(&"tmp") {
+        out[0] = "ram";
     }
     let mut s = String::new();
     for p in out {
@@ -568,7 +572,7 @@ pub fn self_test() -> Result<String, String> {
     let writes = w("/disk/DOKUMEN/SURAT.TXT") && !w("/disk/USERS.CFG") && !w("/disk/BZAPP.DLL") && !w("/disk/FONTS/X.TTF") && !w("/disk/APPDATA/LAIN/X")
         && !w("/disk/x/../TRUST.CFG");
     let system = may_read_for(1, &Grant::system(), "/disk/USERS.CFG") && may_write_for(1, &Grant::system(), "/disk/BZAPP.DLL");
-    let norm = normalize("/disk//a/./b/../c.txt. ") == "/disk/a/c.txt" && normalize("") == "/" && normalize("/../..") == "/";
+    let norm = normalize("/disk//a/./b/../c.txt. ") == "/disk/a/c.txt" && normalize("") == "/" && normalize("/../..") == "/" && normalize("/tmp/a") == "/ram/a";
     let child = combine(&got, Some(("lain", NETWORK | AUDIO)));
     let narrowed = child.bits == AUDIO && combine(&Grant::system(), Some(("lain", NETWORK))).bits == NETWORK;
     let names_ok = parse("network, audio,ai.llm").ok() == Some(NETWORK | AUDIO | AI)

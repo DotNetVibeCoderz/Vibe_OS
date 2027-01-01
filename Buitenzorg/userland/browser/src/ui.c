@@ -1425,8 +1425,8 @@ static void press(int x, int y, int mods)
         static int64_t last;
         int i = picker.first + (y - b.y - 84) / 30;
         if (y >= b.y + 84 && i < picker.n && i < picker.first + picker_rows()) {
-            bool twice = i == picker.pick && now_ms() - last < 500;
-            last = now_ms();
+            bool twice = i == picker.pick && input_at - last < 500;
+            last = input_at;
             picker.pick = i;
             ui_over();
             if (twice || picker.entry[i].folder) picker_open(i);
@@ -1481,9 +1481,9 @@ static void press(int x, int y, int mods)
             if (!address.on) { ui_focus_address(); return; }
             static int64_t last;
             edit_click(&address, x, mods & MOD_SHIFT, 13.5f);
-            if (now_ms() - last < 400) { address.from = 0; address.at = address.n; }
+            if (input_at - last < 400) { address.from = 0; address.at = address.n; }
             else pulled = &address;
-            last = now_ms();
+            last = input_at;
             blink_now();
             ui_dirty();
             return;
@@ -1672,8 +1672,10 @@ static void gesture(int kind, int phase, int value, int x, int y)
     }
 }
 
+int64_t input_at;
 void ui_event(const struct event *e)
 {
+    input_at = e->at ? e->at : now_ms();
     if (e->touch && (e->kind == EV_DOWN || e->kind == EV_MOVE || e->kind == EV_UP) && finger_event(e)) return;
     switch (e->kind) {
     case EV_GESTURE: gesture(e->button, e->dx, e->dy, e->x, e->y); break;

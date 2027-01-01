@@ -1,10 +1,11 @@
 /* Buitenzorg's POSIX layer: from the kernel's entry to main. Runs on the small
  * stack the kernel gave, without thread-local storage: the program's arguments
- * (PROC_ARGS, split at spaces, "double quotes" group words), an environment,
+ * (PROC_ARGS: the shell's words, or a line split at spaces, "double quotes" group words), an environment,
  * the auxiliary vector musl reads, and a stack of 8 MiB that gets its memory
  * when it is touched. */
 #include "bzposix.h"
 #include <elf.h>
+#include <string.h>
 
 extern const Elf64_Ehdr __ehdr_start HID;
 int __libc_start_main(int (*)(), int, char **, void (*)(), void (*)(), void (*)());
@@ -18,9 +19,15 @@ static long vector[1 + MAX_ARGS + 1 + 16 + 2 * 16];
 static unsigned char entropy[16];
 
 static char *environment[] = {
-    "HOME=/disk", "TMPDIR=/ram", "PATH=/disk", "LANG=C.UTF-8", "TERM=xterm-256color", "COLORTERM=truecolor",
-    "USER=buitenzorg", 0,
+    "HOME=/disk", "TMPDIR=/ram", "PATH=/bin:/disk", "LANG=C.UTF-8", "TERM=xterm-256color", "COLORTERM=truecolor",
+    "USER=buitenzorg", "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt", 0,
 };
+
+HID int bz_usual_environment(const char *entry)
+{
+    for (int i = 0; environment[i]; i++) if (!strcmp(environment[i], entry)) return 1;
+    return 0;
+}
 
 struct begin {
     int (*main)();
@@ -50,14 +57,16 @@ __asm__(".text\n.hidden bz_switch\n.global bz_switch\n.type bz_switch,%function\
 HID void __bz_start(int (*main)(), void (*init)(), void (*fini)())
 {
     static struct begin b;
-    uint64_t n = bz_syscall(BZ_PROC_ARGS, (uint64_t)args, sizeof args - 1, 0);
+    uint64_t n = bz_syscall(BZ_PROC_ARGS, (uint64_t)args, sizeof args - 1, 1);
     if (BZ_IS_ERROR(n) || n >= sizeof args) n = 0;
     args[n] = 0;
     long *v = vector;
     long argc = 0;
     v[1 + argc++] = (long)bz_program;
     char *p = args;
-    while (*p && argc < MAX_ARGS) {
+    if (n && !args[n - 1]) /* the shell's words */
+        for (; p < args + n && argc < MAX_ARGS; p += strlen(p) + 1) v[1 + argc++] = (long)p;
+    else while (*p && argc < MAX_ARGS) {
         while (*p == ' ') p++;
         if (!*p) break;
         char *to = p;

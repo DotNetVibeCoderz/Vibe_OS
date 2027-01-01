@@ -237,6 +237,47 @@ fn add_file(builder: &mut bootloader::DiskImageBuilder, files: &mut Vec<(String,
     files.push((name, bytes));
 }
 
+/// Entries in the root folder of /disk where it is FAT12 / FAT16. The usual 512
+/// were nearly used up by the 240 files of a PC image: a dozen files of the
+/// user's, and the root folder was full.
+const ROOT_ENTRIES: u16 = 2048;
+/// In the BIOS image: its boot loader reads the root folder into 16 KiB.
+const BIOS_ROOT_ENTRIES: u16 = 512;
+
+/// The `fatfs` crate writes a long name for every file, also where it only says
+/// `calc.elf` for CALC.ELF. Without those the root folder of a FAT12 / FAT16
+/// volume has room for twice as many files.
+fn drop_needless_long_names(volume: &mut [u8]) {
+    let u16_at = |o: usize| u16::from_le_bytes([volume[o], volume[o + 1]]) as usize;
+    let (start, entries) = ((u16_at(14) + volume[16] as usize * u16_at(22)) * 512, u16_at(17));
+    let root = volume[start..start + entries * 32].to_vec();
+    let mut kept = Vec::with_capacity(root.len());
+    let mut long: Vec<[u8; 32]> = Vec::new(); // the last part of the name first
+    for entry in root.chunks_exact(32).map(|e| <[u8; 32]>::try_from(e).unwrap()) {
+        match (entry[0], entry[11]) {
+            (0, _) => break,
+            (0xE5, _) => continue,
+            (_, 0x0F) => {
+                long.push(entry);
+                continue;
+            }
+            _ => {}
+        }
+        let units = long.iter().rev().flat_map(|e| [1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30].map(|o| u16::from_le_bytes([e[o], e[o + 1]])));
+        let name = String::from_utf16_lossy(&units.take_while(|&u| u != 0 && u != 0xFFFF).collect::<Vec<_>>());
+        let (stem, end) = (String::from_utf8_lossy(&entry[..8]).trim_end().to_string(), String::from_utf8_lossy(&entry[8..11]).trim_end().to_string());
+        let short = if end.is_empty() { stem } else { format!("{stem}.{end}") };
+        // the boot loader compares these with the case they have
+        if !name.eq_ignore_ascii_case(&short) || matches!(name.as_str(), "ramdisk" | "boot.json") {
+            long.iter().for_each(|e| kept.extend_from_slice(e));
+        }
+        long.clear();
+        kept.extend_from_slice(&entry);
+    }
+    kept.resize(root.len(), 0);
+    volume[start..start + root.len()].copy_from_slice(&kept);
+}
+
 /// Free space on /disk of the PC images: 25 % of the contents, and at least
 /// this. It is enough to install a package of the largest size (64 MiB,
 /// `bzpkg.rs`), which takes its size twice: the archive, kept for
@@ -264,13 +305,14 @@ fn make_room(image: &std::path::Path, room: usize) -> std::io::Result<()> {
     let mut old = disk[first as usize * 512..][..sectors as usize * 512].to_vec();
     let mut new = vec![0u8; (old.len() + room).next_multiple_of(1 << 20)];
     let label: [u8; 11] = old[43..54].try_into().unwrap(); // (FAT12 / 16)
-    fatfs::format_volume(Cursor::new(&mut new[..]), fatfs::FormatVolumeOptions::new().volume_label(label))?;
+    fatfs::format_volume(Cursor::new(&mut new[..]), fatfs::FormatVolumeOptions::new().volume_label(label).max_root_dir_entries(if gpt { ROOT_ENTRIES } else { BIOS_ROOT_ENTRIES }))?;
     {
         let from = fatfs::FileSystem::new(Cursor::new(&mut old[..]), fatfs::FsOptions::new())?;
         let to = fatfs::FileSystem::new(Cursor::new(&mut new[..]), fatfs::FsOptions::new())?;
         copy_folder(&from.root_dir(), &to.root_dir())?;
         to.unmount()?;
     }
+    drop_needless_long_names(&mut new);
     let sectors = new.len() as u64 / 512;
     disk.truncate(first as usize * 512);
     disk.extend_from_slice(&new);
@@ -355,7 +397,7 @@ fn limine_image_with(efi_name: &str, limine: &std::path::Path, kernel: &std::pat
     {
         let mut f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&part_path)?;
         f.set_len(part_bytes)?;
-        let mut format = fatfs::FormatVolumeOptions::new().volume_label(*b"BUITENZORG ");
+        let mut format = fatfs::FormatVolumeOptions::new().volume_label(*b"BUITENZORG ").max_root_dir_entries(ROOT_ENTRIES);
         if !raw.is_empty() {
             // The Raspberry Pi boot ROM goes by the partition type, which says FAT32.
             format = format.fat_type(fatfs::FatType::Fat32);
@@ -434,7 +476,7 @@ fn fat_disk_image(files: &[(String, Vec<u8>)], out: &std::path::Path) -> std::io
     {
         let mut f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&part_path)?;
         f.set_len(part_bytes)?;
-        fatfs::format_volume(&mut f, fatfs::FormatVolumeOptions::new().volume_label(*b"BUITENZORG "))?;
+        fatfs::format_volume(&mut f, fatfs::FormatVolumeOptions::new().volume_label(*b"BUITENZORG ").max_root_dir_entries(ROOT_ENTRIES))?;
         let fs = fatfs::FileSystem::new(&mut f, fatfs::FsOptions::new())?;
         let root = fs.root_dir();
         for (name, bytes) in files {
@@ -956,6 +998,11 @@ fn main() {
     if let Some(bytes) = browser("x86_64") {
         add_file(&mut builder, &mut files, "peramban.elf".into(), bytes);
     }
+    // CURL.ELF: the command `curl`, from the same script
+    let curl = |arch: &str| std::fs::read(browser_dir.join("elf").join(arch).join("CURL.ELF")).ok();
+    if let Some(bytes) = curl("x86_64") {
+        add_file(&mut builder, &mut files, "curl.elf".into(), bytes);
+    }
     if browser("x86_64").is_some() || browser("aarch64").is_some() || browser("riscv64").is_some() {
         println!("cargo:rerun-if-changed={}", browser_dir.join("res").display());
         let mut parts: Vec<_> = std::fs::read_dir(browser_dir.join("res")).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
@@ -1168,6 +1215,9 @@ fn main() {
     if let Some(bytes) = browser("aarch64") {
         arm_files.push(("PERAMBAN.ELF".into(), bytes));
     }
+    if let Some(bytes) = curl("aarch64") {
+        arm_files.push(("CURL.ELF".into(), bytes));
+    }
     arm_files.extend(c_tests("aarch64"));
     arm_files.extend(build_user_rust(&out_dir, "aarch64-unknown-none-softfloat"));
     // Raspberry Pi 4 Wi-Fi (platform/virt/cyw43.rs): the CYW43455 firmware,
@@ -1246,6 +1296,9 @@ fn main() {
     }
     if let Some(bytes) = browser("riscv64") {
         rv_files.push(("PERAMBAN.ELF".into(), bytes));
+    }
+    if let Some(bytes) = curl("riscv64") {
+        rv_files.push(("CURL.ELF".into(), bytes));
     }
     rv_files.extend(c_tests("riscv64"));
     rv_files.extend(build_user_rust(&out_dir, "riscv64imac-unknown-none-elf"));

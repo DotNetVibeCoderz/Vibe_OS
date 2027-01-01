@@ -565,7 +565,7 @@ void view_mouse(int kind, int button, int x, int y, int mods)
         page_pointer(g, "up", x, y, held.button == 2 ? 1 : 0, 0, mods, 1, 0, 0);
         if (GONE) break;
         if (held.drag) { held.drag = false; browser_window_mouse_track(g->bw, m, px, py); break; }
-        int64_t t = now_ms();
+        int64_t t = input_at; /* not when a busy program got round to it */
         last.n = t - last.t < 500 && abs(x - last.x) < 5 && abs(y - last.y) < 5 ? last.n % 3 + 1 : 1;
         last.t = t;
         last.x = x;

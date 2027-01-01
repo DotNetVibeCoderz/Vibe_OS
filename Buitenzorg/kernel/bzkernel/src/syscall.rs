@@ -15,7 +15,7 @@ use crate::{framebuffer, interrupts, task};
 /// immutable, which miscompiles into a boot-corrupting Heisenbug (scrambled
 /// serial/rodata). Reading per element with `read_volatile` and working from
 /// the kernel copy avoids that entirely.
-fn copy_user_bytes(ptr: u64, len: usize) -> alloc::vec::Vec<u8> {
+pub fn copy_user_bytes(ptr: u64, len: usize) -> alloc::vec::Vec<u8> {
     // Callers must have validated the range already (see `user_read` /
     // `user_write`); this is the last line of defence if one forgets.
     if from_user() && !crate::memory::validate_user_range(ptr, len as u64, false) {
@@ -45,9 +45,13 @@ pub fn dispatch_from_user(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
     if !crate::perm::check(nr, a0) {
         return syserr::DENIED;
     }
+    let timed = crate::appprof::call_begins();
     let prev = task::set_in_user_syscall(true);
     let r = dispatch(nr, a0, a1, a2);
     task::set_in_user_syscall(prev);
+    if let Some(t0) = timed {
+        crate::appprof::call_done(nr, t0);
+    }
     r
 }
 
@@ -290,11 +294,13 @@ fn read_user_path_checked(path_ptr: u64) -> Option<alloc::string::String> {
     };
     let p = path_ptr as *const u8;
     let bytes: alloc::vec::Vec<u8> = (0..len as usize).map(|i| unsafe { core::ptr::read_volatile(p.add(i)) }).collect();
-    Some(match alloc::string::String::from_utf8(bytes) {
+    let path = match alloc::string::String::from_utf8(bytes) {
         Ok(s) => s,
         // not UTF-8: one character per byte, as before
         Err(e) => e.into_bytes().iter().map(|&b| b as char).collect(),
-    })
+    };
+    crate::appprof::names(&path);
+    Some(path)
 }
 
 /// Security self-test (v1.0 hardening): confirm that syscalls reject user
@@ -412,7 +418,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::SLEEP_UNTIL => sys_sleep_until(a0),
         sysno::PROC_SPAWN => sys_proc_spawn(a0, a1),
         sysno::PROC_WAIT => sys_proc_wait(a0),
-        sysno::PROC_ARGS => sys_proc_args(a0, a1),
+        sysno::PROC_ARGS => sys_proc_args(a0, a1, a2),
         sysno::PROC_LIST => sys_proc_list(a0, a1),
         sysno::PROC_KILL => {
             if crate::process::kill(a0) {
@@ -440,6 +446,7 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::THREAD_EXIT => crate::usermode::exit_user(a0),
         sysno::FUTEX_WAIT => sys_futex_wait(a0, a1),
         sysno::FUTEX_WAIT_TIMEOUT => sys_futex_wait_timeout(a0, a1, a2),
+        sysno::CLOCK_NANOS if a0 == sysno::CLOCK_RATE => crate::arch::cpu::counter_hz(),
         sysno::CLOCK_NANOS => crate::arch::cpu::nanos(),
         sysno::WIN_EVENT => crate::wm::take_event(a0 as u32, crate::aspace::current_id()).unwrap_or(syserr::INVAL),
         sysno::TEXT_METRICS => {
@@ -538,12 +545,13 @@ pub fn dispatch(nr: u64, a0: u64, a1: u64, a2: u64) -> u64 {
         sysno::COMPUTE_OP => sys_compute_op(a0, a1, a2),
         sysno::NOTIFY => sys_notify(a0, a1, a2),
         sysno::PROF_ZONE => {
-            let Some(name) = read_user_text(a0, 32) else { return syserr::INVAL };
+            let Some(name) = read_user_text(a0, if a2 == 0 { 32 } else { 256 }) else { return syserr::INVAL };
             if name.is_empty() {
                 return syserr::INVAL;
             }
             let pid = crate::aspace::current_id();
-            if crate::appprof::zone(pid, &name, a1) { 0 } else { syserr::INVAL }
+            let taken = if a2 == 0 { crate::appprof::zone(pid, &name, a1) } else { crate::crash::name_code(pid, a1, a2, &name) };
+            if taken { 0 } else { syserr::INVAL }
         }
         sysno::WIN_CTL if a0 & 0xFF == bz_abi::win_ctl::TITLE => match read_user_text(a1, 256) {
             // a container's windows say so
@@ -1438,7 +1446,7 @@ fn sys_net_send(handle: u64, buf_ptr: u64, len: u64) -> u64 {
         Ok(n) => {
             // Loopback: run the stack so the datagram lands in the peer's queue
             // before the caller polls for it.
-            crate::net::poll();
+            crate::net::deliver();
             n as u64
         }
         Err(_) => 0,
@@ -1881,15 +1889,23 @@ fn sys_tcp_op(a0: u64, a1: u64, a2: u64) -> u64 {
             crate::appnet::connect6(me, ip, a2 as u16).unwrap_or(syserr::INVAL)
         }
         tcp_op::LISTEN => {
-            if a2 == 0 || a2 > 65535 {
+            if a2 == 0 || a2 > 65535 || a1 > 2 {
                 return syserr::INVAL;
             }
             if !crate::container::may_serve() {
                 return syserr::DENIED;
             }
-            crate::appnet::listen(me, a2 as u16).unwrap_or(syserr::INVAL)
+            crate::appnet::listen(me, a2 as u16, a1).unwrap_or(syserr::INVAL)
         }
         tcp_op::ACCEPT => crate::appnet::accept(me, handle).unwrap_or(0),
+        tcp_op::WAIT => crate::appnet::wait(a1, a2),
+        tcp_op::PEER => {
+            let Some(peer) = crate::appnet::peer(me, handle).filter(|_| user_write(a1, 18)) else { return syserr::INVAL };
+            for (i, b) in peer.iter().enumerate() {
+                unsafe { (a1 as *mut u8).add(i).write_volatile(*b) };
+            }
+            0
+        }
         tcp_op::SEND => {
             let len = (a2 as usize).min(crate::appnet::MAX_IO);
             if !user_read(a1, len as u64) {
@@ -2001,9 +2017,14 @@ fn sys_proc_wait(pid: u64) -> u64 {
     crate::app::wait_exit(pid).unwrap_or(syserr::INVAL)
 }
 
-/// PROC_ARGS: copy the caller's argument string (NUL-terminated if it fits).
-fn sys_proc_args(buf_ptr: u64, max: u64) -> u64 {
-    let args = crate::process::args(crate::aspace::current_id());
+/// PROC_ARGS: copy the caller's argument string or its folder (NUL-terminated if it fits).
+fn sys_proc_args(buf_ptr: u64, max: u64, what: u64) -> u64 {
+    let me = crate::aspace::current_id();
+    let args = match what {
+        1 => crate::process::given_args(me).replace(crate::process::WORD_END, "\0"),
+        2 => crate::process::folder(me),
+        _ => crate::process::args(me),
+    };
     if max > 0 {
         if !user_write(buf_ptr, max) {
             return syserr::INVAL;

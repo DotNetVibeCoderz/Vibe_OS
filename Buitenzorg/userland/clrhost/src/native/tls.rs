@@ -1,21 +1,17 @@
 //! What every thread has of its own for native code: `errno`, the thread
 //! variables of the libraries, the values of its pthread keys.
 //!
-//! The kernel gives a program no register for this (x86-64's FS, AArch64's
-//! TPIDR_EL0), so a thread is found by its number. A library built to read
-//! its variables straight off that register cannot run; those that ask
-//! `__tls_get_addr`, as a library that may be loaded late does, can.
+//! A library built to read its variables straight off the thread register
+//! (x86-64's FS, AArch64's TPIDR_EL0) cannot run; those that ask
+//! `__tls_get_addr`, as a library that may be loaded late does, can. The
+//! register leads to a small block of the thread's own ([`Block`]).
 
 use alloc::alloc::{alloc_zeroed, dealloc};
 use alloc::boxed::Box;
-use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use core::alloc::Layout;
 use core::arch::global_asm;
 use core::cell::Cell;
-use core::sync::atomic::{AtomicBool, Ordering};
-
-use rustclr_thread::sync::Mutex;
 
 use super::elf;
 use crate::{sys, threads};
@@ -32,24 +28,86 @@ pub struct Own {
     pub scratch: [u64; 32],
 }
 
-/// The box stays where it is, and only its own thread looks into it.
-struct Mine(*mut Own);
-// SAFETY: see above.
-unsafe impl Send for Mine {}
+/// What the thread register leads to, of each thread's own: at 0 its own
+/// address, at 0x28 the guard of `-fstack-protector` (x86-64 code reads both
+/// wherever it runs), then the thread's number, which every `lock` of managed
+/// code asks for, and what is above.
+#[repr(C)]
+pub struct Block {
+    me: usize,
+    _unused: [usize; 4],
+    guard: usize,
+    id: u64,
+    own: *mut Own,
+}
 
-static THREADS: Mutex<BTreeMap<u64, Mine>> = Mutex::new(BTreeMap::new());
-static USED: AtomicBool = AtomicBool::new(false);
+impl Block {
+    pub const fn new() -> Self {
+        Block { me: 0, _unused: [0; 4], guard: super::libc::GUARD_VALUE, id: 0, own: core::ptr::null_mut() }
+    }
+}
+
+/// RISC-V has no register for it that a program may set: by thread number.
+#[cfg(target_arch = "riscv64")]
+struct At(*mut Block);
+#[cfg(target_arch = "riscv64")]
+// SAFETY: only its own thread looks into it.
+unsafe impl Send for At {}
+#[cfg(target_arch = "riscv64")]
+static BLOCKS: rustclr_thread::sync::Mutex<alloc::collections::BTreeMap<u64, At>> = rustclr_thread::sync::Mutex::new(alloc::collections::BTreeMap::new());
+
+fn block() -> *mut Block {
+    let at: usize;
+    #[cfg(target_arch = "x86_64")]
+    unsafe { core::arch::asm!("mov {}, fs:[0]", out(reg) at, options(nostack, readonly, preserves_flags)) };
+    #[cfg(target_arch = "aarch64")]
+    unsafe { core::arch::asm!("mrs {}, tpidr_el0", out(reg) at, options(nomem, nostack, preserves_flags)) };
+    #[cfg(target_arch = "riscv64")]
+    { at = BLOCKS.lock().unwrap().get(&id()).map_or(0, |b| b.0 as usize) };
+    at as *mut Block
+}
+
+/// A thread of the program begins.
+///
+/// # Safety
+/// `block` stays where it is until the thread ends.
+pub unsafe fn enter(block: *mut Block) {
+    (*block).me = block as usize;
+    (*block).id = sys::syscall(threads::THREAD_SELF, 0, 0, 0);
+    #[cfg(not(target_arch = "riscv64"))]
+    sys::syscall(threads::THREAD_TLS, block as u64, 0, 0);
+    #[cfg(target_arch = "riscv64")]
+    BLOCKS.lock().unwrap().insert((*block).id, At(block));
+}
+
+/// The program's first thread.
+pub fn begin() {
+    struct First(core::cell::UnsafeCell<Block>);
+    // SAFETY: the first thread's alone.
+    unsafe impl Sync for First {}
+    static FIRST: First = First(core::cell::UnsafeCell::new(Block::new()));
+    // SAFETY: a static stays where it is.
+    unsafe { enter(FIRST.0.get()) };
+}
 
 pub fn id() -> u64 {
-    sys::syscall(threads::THREAD_SELF, 0, 0, 0)
+    #[cfg(target_arch = "riscv64")]
+    return sys::syscall(threads::THREAD_SELF, 0, 0, 0);
+    // SAFETY: every thread came through `enter`.
+    #[cfg(not(target_arch = "riscv64"))]
+    return unsafe { (*block()).id };
 }
 
 /// This thread's things. Not to be kept beyond the call it was asked for in.
 pub fn own() -> &'static mut Own {
-    USED.store(true, Ordering::Relaxed);
-    let at = THREADS.lock().unwrap().entry(id()).or_insert_with(|| Mine(Box::into_raw(Box::default()))).0;
     // SAFETY: it lives until the thread leaves, and is this thread's alone.
-    unsafe { &mut *at }
+    unsafe {
+        let block = &mut *block();
+        if block.own.is_null() {
+            block.own = Box::into_raw(Box::default());
+        }
+        &mut *block.own
+    }
 }
 
 pub fn errno() -> &'static Cell<i32> {
@@ -58,9 +116,16 @@ pub fn errno() -> &'static Cell<i32> {
 
 /// The thread ends: its keys' destructors run, and its memory goes back.
 pub fn leave() {
-    if !USED.load(Ordering::Relaxed) || !THREADS.lock().unwrap().contains_key(&id()) {
-        return;
+    // SAFETY: this thread's block.
+    let used = unsafe { !(*block()).own.is_null() };
+    if used {
+        give_back();
     }
+    #[cfg(target_arch = "riscv64")]
+    BLOCKS.lock().unwrap().remove(&id());
+}
+
+fn give_back() {
     // A destructor may set another value; POSIX lets us stop after 4 rounds.
     for _ in 0..4 {
         let values = core::mem::take(&mut own().values);
@@ -75,9 +140,8 @@ pub fn leave() {
             break;
         }
     }
-    let Some(Mine(at)) = THREADS.lock().unwrap().remove(&id()) else { return };
     // SAFETY: nobody else has it.
-    let own = unsafe { Box::from_raw(at) };
+    let own = unsafe { Box::from_raw(core::mem::replace(&mut (*block()).own, core::ptr::null_mut())) };
     for (block, layout) in own.blocks {
         if let Some(layout) = layout {
             // SAFETY: `variable` allocated it so.

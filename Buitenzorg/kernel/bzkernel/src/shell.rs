@@ -5,6 +5,7 @@
 //! Supported: help, ls/dir, cat/type, echo, pwd, cd, clear/cls, ver, uname,
 //! theme, ws, mounts, bz.
 
+use crate::shparse;
 use alloc::{format, string::String, string::ToString, vec, vec::Vec};
 use spin::Mutex;
 
@@ -82,7 +83,7 @@ pub fn last_code() -> u32 {
 
 /// Is a line one command (no `;`, `&&`, `||`)?
 pub fn is_single(line: &str) -> bool {
-    split_commands(line).is_ok_and(|c| c.len() == 1)
+    shparse::commands(line).is_ok_and(|c| c.len() == 1)
 }
 
 /// Whether `name` is one of the shell's own (one-line) commands.
@@ -155,7 +156,7 @@ pub fn command_names() -> Vec<&'static str> {
 
 const LEGACY_COMMANDS: &[&str] = &[
     "help", "ls", "dir", "echo", "rm", "del", "df", "pwd", "cd", "clear", "cls", "ver", "uname", "about", "mounts", "mount", "disk", "partisi", "pasang", "numa",
-    "dmesg", "lspci", "lsusb", "printer", "print", "cetak", "camera", "kamera", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "jobs", "fg", "tab", "terminal", "ps", "layanan", "services", "antarmuka", "iface", "wadah", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "deploy", "ssh", "ipconfig",
+    "dmesg", "lspci", "lsusb", "printer", "print", "cetak", "camera", "kamera", "wifi", "pi", "gpu", "audio", "suara", "langbench", "benchbahasa", "theme", "ws", "run", "open", "xdg-open", "jobs", "fg", "tab", "terminal", "ps", "layanan", "services", "antarmuka", "iface", "wadah", "startup", "mulai", "vnc", "rdp", "remote", "crash", "dbg", "gdbserver", "kgdb", "logs", "mixer", "tutup", "tile", "boot", "cpu", "kill", "pkill", "killall", "pgrep", "deploy", "ssh", "ipconfig",
     "netinfo", "netup", "ping", "ping6", "arp", "route", "netstat", "firewall", "hostname", "nslookup", "free", "uptime", "top", "layar", "screenshot", "font", "fon", "bg", "saver", "cursor", "anim", "tone",
     "settings", "device", "display", "monitor", "beranda", "baterai", "kecerahan", "shell", "touch", "touchpad", "mouse", "tetikus", "osk", "notify", "icons", "cari", "search", "ask", "vm", "script", "js", "ts", "py", "csx", "prof", "gfx3d", "compute", "llm", "csc", "shutdown", "restart", "sleep", "bz",
     "arsip", "archive", "zip", "unzip", "tar", "gzip", "gunzip", "xz", "unxz", "bunzip2", "7z", "unrar",
@@ -184,29 +185,17 @@ fn expand_var(chars: &[char], i: usize, out: &mut String) -> usize {
     let mut j = i + 1;
     // $((expr)) arithmetic, $(command) substitution
     if j < chars.len() && chars[j] == '(' {
-        let Some(close) = find_close(chars, j) else {
+        let Some(close) = shparse::close_paren(chars, j) else {
             out.push('$');
             return i + 1;
         };
         let inner: String = chars[j + 1..close].iter().collect();
-        if inner.starts_with('(') {
-            // $1, $X, $(cmd) inside the expression first; bare names stay for arith
-            let ichars: Vec<char> = inner.chars().collect();
-            let mut expanded = String::new();
-            let mut k = 0;
-            while k < ichars.len() {
-                if ichars[k] == '$' {
-                    k = expand_var(&ichars, k, &mut expanded);
-                } else {
-                    expanded.push(ichars[k]);
-                    k += 1;
-                }
-            }
-            match arith(&expanded) {
+        if let Some(inner) = inner.strip_prefix('(').and_then(|s| s.strip_suffix(')')) {
+            match sum(inner) {
                 Ok(v) => out.push_str(&v.to_string()),
                 Err(e) => {
                     out.push_str("0");
-                    crate::session::ctx().arith_error.lock().get_or_insert(e);
+                    crate::session::ctx().arith_error.lock().get_or_insert(format!("$((...)): {}", e));
                 }
             }
         } else {
@@ -214,27 +203,21 @@ fn expand_var(chars: &[char], i: usize, out: &mut String) -> usize {
         }
         return close + 1;
     }
-    if j < chars.len() && chars[j] == '?' {
-        out.push_str(&last_code().to_string());
-        return j + 1;
+    if j < chars.len() && chars[j] == '{' {
+        if let shparse::Span::To(e) = shparse::span(chars, i) {
+            match braced(&chars[j + 1..e - 1].iter().collect::<String>()) {
+                Ok(v) => out.push_str(&v),
+                Err(m) => {
+                    crate::session::ctx().arith_error.lock().get_or_insert(m);
+                }
+            }
+            return e;
+        }
     }
-    // script parameters: $0..$9, $#, $@
-    if j < chars.len() && chars[j].is_ascii_digit() {
-        let n = chars[j] as usize - '0' as usize;
-        out.push_str(&crate::bzsh::positional(n).unwrap_or_default());
+    // $?, $#, $@, $1
+    if j < chars.len() && (chars[j].is_ascii_digit() || "?#@*$!".contains(chars[j])) {
+        out.push_str(&parameter(&chars[j].to_string()).unwrap_or_default());
         return j + 1;
-    }
-    if j < chars.len() && chars[j] == '#' {
-        out.push_str(&crate::bzsh::arg_count().to_string());
-        return j + 1;
-    }
-    if j < chars.len() && chars[j] == '@' {
-        out.push_str(&crate::bzsh::all_args());
-        return j + 1;
-    }
-    let braced = j < chars.len() && chars[j] == '{';
-    if braced {
-        j += 1;
     }
     let start = j;
     while j < chars.len() && (chars[j].is_ascii_alphanumeric() || chars[j] == '_') {
@@ -245,49 +228,238 @@ fn expand_var(chars: &[char], i: usize, out: &mut String) -> usize {
         return i + 1;
     }
     let name: String = chars[start..j].iter().collect();
-    if braced && j < chars.len() && chars[j] == '}' {
-        j += 1;
-    }
     out.push_str(&var(&name).unwrap_or_default());
     j
 }
 
+/// What a parameter holds: a variable, `1`, `#`, `@`, `?`, `$`, `!`.
+fn parameter(name: &str) -> Option<String> {
+    match name {
+        "?" => Some(last_code().to_string()),
+        "#" => Some(crate::bzsh::arg_count().to_string()),
+        "@" | "*" => Some(crate::bzsh::all_args()).filter(|a| !a.is_empty()),
+        "$" => Some(crate::task::current_id().to_string()),
+        "!" => crate::session::last_job().map(|p| p.to_string()),
+        "-" => Some(String::new()),
+        _ => match name.parse::<usize>() {
+            Ok(n) => crate::bzsh::positional(n),
+            Err(_) => var(name),
+        },
+    }
+}
 
-/// Index of the `)` matching the `(` at `open`, skipping quotes and nested parentheses.
-fn find_close(chars: &[char], open: usize) -> Option<usize> {
-    let mut depth = 0;
-    let mut quote: Option<char> = None;
-    let mut i = open;
-    while i < chars.len() {
-        let c = chars[i];
-        match quote {
-            Some(q) => {
-                if c == '\\' && q == '"' {
-                    i += 1;
-                } else if c == q {
-                    quote = None;
-                }
+/// Text with its quotes taken away and `$` expanded, as one word. `escape`:
+/// for a pattern, in which what was quoted means itself.
+fn unquoted(raw: &str, escape: bool) -> String {
+    let c: Vec<char> = raw.chars().collect();
+    let mut out = String::new();
+    let plain = |out: &mut String, text: &str| {
+        for x in text.chars() {
+            if escape && matches!(x, '*' | '?' | '[' | '\\') {
+                out.push('\\');
             }
-            None => match c {
-                '\'' | '"' => quote = Some(c),
-                '\\' => i += 1,
-                '(' => depth += 1,
-                ')' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return Some(i);
+            out.push(x);
+        }
+    };
+    let mut i = 0;
+    while i < c.len() {
+        let shparse::Span::To(e) = shparse::span(&c, i) else {
+            if c[i] == '$' {
+                i = expand_var(&c, i, &mut out);
+            } else {
+                out.push(c[i]);
+                i += 1;
+            }
+            continue;
+        };
+        let inside = || c[i + 1..e.max(i + 2) - 1].iter().collect::<String>();
+        match c[i] {
+            '\'' => plain(&mut out, &inside()),
+            '$' if c.get(i + 1) == Some(&'\'') => plain(&mut out, &crate::textutils::unescaped(&c[i + 2..e - 1].iter().collect::<String>())),
+            '"' => match tokenize(&c[i..e].iter().collect::<String>()) {
+                Ok(t) => t.iter().for_each(|t| if let Tok::Word(w) = t { plain(&mut out, w) }),
+                Err(_) => plain(&mut out, &inside()),
+            },
+            '\\' => plain(&mut out, &c[i + 1..e].iter().collect::<String>()),
+            '`' => out.push_str(&command_subst(&inside().replace("\\`", "`"))),
+            _ => {
+                expand_var(&c, i, &mut out);
+            }
+        }
+        i = e;
+    }
+    out
+}
+
+/// A pattern of `case`, `[[ == ]]` or `${X%...}`, ready for [`shparse::matches`].
+pub fn pattern(raw: &str) -> Vec<char> {
+    unquoted(raw, true).chars().collect()
+}
+
+/// Whether `text` fits a pattern. The disk shows its short names in capitals,
+/// so `*.txt` also fits A.TXT.
+pub fn fits(p: &[char], text: &[char]) -> bool {
+    shparse::matches(p, text, false) || p.contains(&'*') && is_short_name(text) && !p.iter().any(|c| c.is_ascii_uppercase()) && shparse::matches(p, text, true)
+}
+
+/// A file name as the disk shows it: `A.TXT`.
+fn is_short_name(text: &[char]) -> bool {
+    let name = text.rsplit(|c| *c == '/').next().unwrap_or(text);
+    name.contains(&'.') && name.iter().any(|c| c.is_ascii_uppercase()) && !name.iter().any(|c| c.is_lowercase())
+}
+
+/// The script's arguments for `${@:FROM:COUNT}`; `op` is what follows `@:`.
+fn some_args(op: &str) -> Result<Vec<String>, String> {
+    let (from, count) = op.split_once(':').map_or((op, None), |(a, b)| (a, Some(b)));
+    let from = sum(from)?.max(1) as usize - 1;
+    let count = count.map(sum).transpose()?.map_or(usize::MAX, |n| n.max(0) as usize);
+    Ok(crate::bzsh::arg_list().into_iter().skip(from).take(count).collect())
+}
+
+/// What stands between `${` and `}`: a parameter, its length (`#X`), or with
+/// an operator: `:-` `-` `:=` `=` `:+` `+` `:?` `?` (unset or empty), `#`
+/// `##` `%` `%%` (cut), `/` `//` (replace), `:FROM:LENGTH`, `^` `^^` `,` `,,`.
+fn braced(inner: &str) -> Result<String, String> {
+    let c: Vec<char> = inner.chars().collect();
+    let word = |x: &char| x.is_ascii_alphanumeric() || *x == '_';
+    if c.len() > 1 && c[0] == '#' && c[1..].iter().all(|x| word(x) || matches!(x, '@' | '*')) {
+        let name: String = c[1..].iter().collect();
+        return Ok(if matches!(name.as_str(), "@" | "*") { crate::bzsh::arg_count() } else { parameter(&name).unwrap_or_default().chars().count() }.to_string());
+    }
+    let end = c.iter().take_while(|x| word(x)).count().max(1).min(c.len());
+    let name: String = c[..end].iter().collect();
+    let rest: String = c[end..].iter().collect();
+    let held = parameter(&name);
+    if rest.is_empty() {
+        return Ok(held.unwrap_or_default());
+    }
+    let (colon, op) = match rest.strip_prefix(':').filter(|r| r.starts_with(['-', '=', '+', '?'])) {
+        Some(r) => (true, r),
+        None => (false, rest.as_str()),
+    };
+    if let Some(kind) = op.chars().next().filter(|k| matches!(k, '-' | '=' | '+' | '?')) {
+        let there = held.as_ref().is_some_and(|v| !colon || !v.is_empty());
+        let other = || unquoted(&op[1..], false);
+        return Ok(match (kind, there) {
+            ('+', true) => other(),
+            ('+', false) => String::new(),
+            (_, true) => held.unwrap_or_default(),
+            ('?', _) => return Err(format!("{}: {}", name, Some(other()).filter(|w| !w.is_empty()).unwrap_or_else(|| String::from("belum diisi")))),
+            (kind, _) => {
+                let v = other();
+                if kind == '=' {
+                    set_var(&name, &v);
+                }
+                v
+            }
+        });
+    }
+    let value: Vec<char> = held.unwrap_or_default().chars().collect();
+    let text = |v: &[char]| v.iter().collect::<String>();
+    let kind = op.chars().next().unwrap_or(' ');
+    let twice = op.chars().nth(1) == Some(kind);
+    let arg = &op[kind.len_utf8() * (1 + twice as usize)..];
+    match kind {
+        '#' | '%' => {
+            let p = pattern(arg);
+            let n = value.len();
+            let front = kind == '#';
+            // the shortest piece that fits, or the longest
+            let cut = |any_case: bool| {
+                let fits = |k: &usize| shparse::matches(&p, if front { &value[..*k] } else { &value[n - *k..] }, any_case);
+                if twice { (0..=n).rev().find(fits) } else { (0..=n).find(fits) }
+            };
+            // `${F%.txt}` of A.TXT, as the disk shows it
+            let k = cut(false).or_else(|| cut(true).filter(|_| is_short_name(&value) && !p.iter().any(|c| c.is_ascii_uppercase()))).unwrap_or(0);
+            Ok(text(if front { &value[k..] } else { &value[..n - k] }))
+        }
+        '/' => {
+            let a: Vec<char> = arg.chars().collect();
+            let mut cut = 0;
+            while cut < a.len() && a[cut] != '/' {
+                cut = match shparse::span(&a, cut) {
+                    shparse::Span::To(e) => e,
+                    _ => cut + 1,
+                };
+            }
+            let with = unquoted(&text(a.get(cut + 1..).unwrap_or(&[])), false);
+            let place = a.first().copied().filter(|x| !twice && matches!(x, '#' | '%'));
+            let p = pattern(&text(&a[place.is_some() as usize..cut]));
+            if p.is_empty() {
+                return Ok(text(&value));
+            }
+            // without * it always takes the same number of characters
+            let most = if p.contains(&'*') { usize::MAX } else { p.len() };
+            let mut out = String::new();
+            let mut i = 0;
+            let mut done = false;
+            while i < value.len() {
+                let ends = (i..=value.len().min(i.saturating_add(most))).rev();
+                let hit = ends.filter(|&e| place != Some('%') || e == value.len()).find(|&e| e > i && !done && shparse::matches(&p, &value[i..e], false));
+                match hit {
+                    Some(e) => {
+                        out.push_str(&with);
+                        i = e;
+                        done = !twice;
+                    }
+                    None => {
+                        out.push(value[i]);
+                        i += 1;
                     }
                 }
-                _ => {}
-            },
+                done |= place == Some('#');
+            }
+            Ok(out)
         }
-        i += 1;
+        ':' => {
+            if matches!(name.as_str(), "@" | "*") {
+                return Ok(some_args(&op[1..])?.join(" "));
+            }
+            let (from, count) = op[1..].split_once(':').map_or((&op[1..], None), |(a, b)| (a, Some(b)));
+            let n = value.len() as i64;
+            let from = Some(sum(from)?).map(|f| if f < 0 { n + f } else { f }).unwrap_or(0).clamp(0, n);
+            let to = match count.map(sum).transpose()? {
+                None => n,
+                Some(k) if k < 0 => n + k,
+                Some(k) => from.saturating_add(k),
+            };
+            Ok(text(&value[from as usize..to.clamp(from, n) as usize]))
+        }
+        '^' | ',' => {
+            let all = text(&value);
+            let change = |s: &str| if kind == '^' { s.to_uppercase() } else { s.to_lowercase() };
+            let first = all.chars().next().map_or(0, |x| x.len_utf8());
+            Ok(if twice { change(&all) } else { change(&all[..first]) + &all[first..] })
+        }
+        _ => Err(format!("${{{}}}: tidak dikenal", inner)),
     }
-    None
 }
 
 /// `$(command)`: run the line and take its output (lines joined by newlines,
 /// trailing ones dropped). Nested at most 8 deep.
+/// Run `f`, whose output goes elsewhere than what its commands say as errors.
+/// Returns that, unless a `2>` around it has taken it already.
+fn errors_apart<R>(f: impl FnOnce() -> R) -> (Vec<String>, R) {
+    let c = crate::session::ctx();
+    if c.errors.lock().is_some() {
+        return (Vec::new(), f());
+    }
+    let pipe = crate::tty::Pipe::with(&[], false);
+    *c.errors.lock() = Some(pipe.clone());
+    let r = f();
+    c.errors.lock().take();
+    (String::from_utf8_lossy(&pipe.taken()).lines().map(String::from).collect(), r)
+}
+
+/// Sort what a failed command of the shell printed: its errors go to the
+/// place for them, if there is one. `NAME: ...` is an error.
+fn sort_out(name: &str, lines: Vec<String>) -> Vec<String> {
+    let Some(pipe) = crate::session::ctx().errors.lock().clone() else { return lines };
+    let (said, lines): (Vec<String>, Vec<String>) = lines.into_iter().partition(|l| l.starts_with("sh: ") || l.strip_prefix(name).is_some_and(|r| r.starts_with(": ")));
+    said.iter().for_each(|l| pipe.add(format!("{}\n", l).as_bytes()));
+    lines
+}
+
 fn command_subst(line: &str) -> String {
     use core::sync::atomic::Ordering;
     let depth = &crate::session::ctx().substitutions;
@@ -295,7 +467,20 @@ fn command_subst(line: &str) -> String {
         depth.fetch_sub(1, Ordering::SeqCst);
         return String::new();
     }
-    let (lines, _) = crate::session::captured(|| run(line));
+    // (what it sets, and where it goes, is its own)
+    let (notes, (lines, _, _)) = errors_apart(|| {
+        crate::session::captured(|| {
+            crate::bzsh::apart(|| {
+                let (lines, effect) = run(line);
+                (lines, effect, last_ok())
+            })
+        })
+    });
+    crate::session::ctx().notes.lock().extend(notes);
+    if let Some(code) = crate::session::ctx().take_status() {
+        set_ok(code == 0, Some(code));
+    }
+    crate::session::ctx().substituted.store(true, Ordering::Relaxed);
     depth.fetch_sub(1, Ordering::SeqCst);
     let mut s = lines.join("\n");
     while s.ends_with('\n') {
@@ -304,155 +489,261 @@ fn command_subst(line: &str) -> String {
     s
 }
 
-/// `$((expr))`: integer arithmetic with `+ - * / %`, comparisons
-/// (`< <= > >= == !=` give 1 or 0), `&&` `||` `!`, parentheses, numbers and
-/// variables (`$X` or a bare `X`; unset = 0).
+/// `$((expr))`, `((expr))`: whole numbers with the operators of C, also
+/// `**`, `=`, `+=`, `++` and the like; variables are `$X` or a bare `X`
+/// (unset = 0), numbers may be `0x1F`.
 pub fn arith(expr: &str) -> Result<i64, String> {
-    struct P<'a> {
-        s: &'a [u8],
-        i: usize,
-    }
-    impl P<'_> {
-        fn ws(&mut self) {
-            while self.i < self.s.len() && (self.s[self.i] as char).is_whitespace() {
-                self.i += 1;
-            }
-        }
-        fn eat(&mut self, t: &str) -> bool {
-            self.ws();
-            if self.s[self.i..].starts_with(t.as_bytes()) {
-                self.i += t.len();
-                true
-            } else {
-                false
-            }
-        }
-        fn or(&mut self) -> Result<i64, String> {
-            let mut v = self.and()?;
-            while self.eat("||") {
-                let r = self.and()?;
-                v = (v != 0 || r != 0) as i64;
-            }
-            Ok(v)
-        }
-        fn and(&mut self) -> Result<i64, String> {
-            let mut v = self.cmp()?;
-            while self.eat("&&") {
-                let r = self.cmp()?;
-                v = (v != 0 && r != 0) as i64;
-            }
-            Ok(v)
-        }
-        fn cmp(&mut self) -> Result<i64, String> {
-            let v = self.sum()?;
-            for op in ["<=", ">=", "==", "!=", "<", ">"] {
-                if self.eat(op) {
-                    let r = self.sum()?;
-                    return Ok(match op {
-                        "<=" => v <= r,
-                        ">=" => v >= r,
-                        "==" => v == r,
-                        "!=" => v != r,
-                        "<" => v < r,
-                        _ => v > r,
-                    } as i64);
-                }
-            }
-            Ok(v)
-        }
-        fn sum(&mut self) -> Result<i64, String> {
-            let mut v = self.term()?;
-            loop {
-                if self.eat("+") {
-                    v = v.wrapping_add(self.term()?);
-                } else if self.eat("-") {
-                    v = v.wrapping_sub(self.term()?);
-                } else {
-                    return Ok(v);
-                }
-            }
-        }
-        fn term(&mut self) -> Result<i64, String> {
-            let mut v = self.unary()?;
-            loop {
-                let op = if self.eat("*") {
-                    '*'
-                } else if self.eat("/") {
-                    '/'
-                } else if self.eat("%") {
-                    '%'
-                } else {
-                    return Ok(v);
-                };
-                let r = self.unary()?;
-                v = match op {
-                    '*' => v.wrapping_mul(r),
-                    _ if r == 0 => return Err(String::from("pembagian dengan nol")),
-                    '/' => v.wrapping_div(r),
-                    _ => v.wrapping_rem(r),
-                };
-            }
-        }
-        fn unary(&mut self) -> Result<i64, String> {
-            if self.eat("-") {
-                return Ok(self.unary()?.wrapping_neg());
-            }
-            if self.eat("+") {
-                return self.unary();
-            }
-            if self.eat("!") {
-                return Ok((self.unary()? == 0) as i64);
-            }
-            if self.eat("(") {
-                let v = self.or()?;
-                if !self.eat(")") {
-                    return Err(String::from("')' hilang"));
-                }
-                return Ok(v);
-            }
-            self.ws();
-            let start = self.i;
-            let _ = self.eat("$");
-            let name_start = self.i;
-            while self.i < self.s.len() && ((self.s[self.i] as char).is_ascii_alphanumeric() || self.s[self.i] == b'_') {
-                self.i += 1;
-            }
-            let word = core::str::from_utf8(&self.s[name_start..self.i]).unwrap_or("");
-            if word.is_empty() {
-                return Err(format!("angka diharapkan di '{}'", core::str::from_utf8(&self.s[start..]).unwrap_or("")));
-            }
-            if word.as_bytes()[0].is_ascii_digit() {
-                return word.parse::<i64>().map_err(|_| format!("bukan angka: {}", word));
-            }
-            Ok(var(word).and_then(|v| v.trim().parse::<i64>().ok()).unwrap_or(0))
-        }
-    }
-    let mut p = P { s: expr.as_bytes(), i: 0 };
-    let v = p.or()?;
-    p.ws();
+    let mut p = Sum { s: expr.as_bytes(), i: 0, idle: 0 };
+    let v = p.all()?;
+    p.space();
     if p.i != p.s.len() {
-        return Err(format!("sisa tak terbaca: '{}'", &expr[p.i..]));
+        return Err(format!("sisa tak terbaca: '{}'", String::from_utf8_lossy(&p.s[p.i..])));
     }
     Ok(v)
 }
 
-/// Expand a glob word against its folder; the word itself when nothing matches.
-fn expand_glob(word: &str) -> Vec<String> {
-    let (dir, pattern) = match word.rfind('/') {
-        Some(i) => (&word[..=i], &word[i + 1..]),
-        None => ("", word),
-    };
-    let folder = resolve(if dir.is_empty() { None } else { Some(dir) });
-    let mut hits: Vec<String> = vfs::list_entries(&folder)
-        .map(|es| {
-            es.into_iter()
-                .filter(|e| e.name != "." && e.name != ".." && crate::coreutils::wildcard(pattern, &e.name))
-                .map(|e| format!("{}{}", dir, e.name))
-                .collect()
+/// [`arith`] of text in which `$1`, `$(command)` are not expanded yet.
+pub fn sum(text: &str) -> Result<i64, String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut expanded = String::new();
+    let mut k = 0;
+    while k < chars.len() {
+        if chars[k] == '$' {
+            k = expand_var(&chars, k, &mut expanded);
+        } else {
+            expanded.push(chars[k]);
+            k += 1;
+        }
+    }
+    arith(&expanded)
+}
+
+struct Sum<'a> {
+    s: &'a [u8],
+    i: usize,
+    /// In a part that does not count (`0 && x++`).
+    idle: u32,
+}
+
+/// Operators between two numbers and how strongly they bind, long ones first.
+const OPERATORS: [(&str, u8); 19] = [
+    ("||", 1), ("&&", 2), ("<<", 8), (">>", 8), ("<=", 7), (">=", 7), ("==", 6), ("!=", 6), ("**", 11),
+    ("|", 3), ("^", 4), ("&", 5), ("<", 7), (">", 7), ("+", 9), ("-", 9), ("*", 10), ("/", 10), ("%", 10),
+];
+
+impl Sum<'_> {
+    fn space(&mut self) {
+        while self.s.get(self.i).is_some_and(|c| c.is_ascii_whitespace()) {
+            self.i += 1;
+        }
+    }
+    fn eat(&mut self, t: &str) -> bool {
+        self.space();
+        let there = self.s[self.i..].starts_with(t.as_bytes());
+        self.i += if there { t.len() } else { 0 };
+        there
+    }
+    fn name(&mut self) -> &str {
+        self.space();
+        let from = self.i;
+        while self.s.get(self.i).is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_') {
+            self.i += 1;
+        }
+        core::str::from_utf8(&self.s[from..self.i]).unwrap_or("")
+    }
+    fn all(&mut self) -> Result<i64, String> {
+        let mut v = self.assign()?;
+        while self.eat(",") {
+            v = self.assign()?;
+        }
+        Ok(v)
+    }
+    fn put(&self, name: &str, v: i64) {
+        if self.idle == 0 {
+            set_var(name, &v.to_string());
+        }
+    }
+    fn assign(&mut self) -> Result<i64, String> {
+        let from = self.i;
+        let name = String::from(self.name());
+        if !name.is_empty() && !name.as_bytes()[0].is_ascii_digit() {
+            self.space();
+            let rest = &self.s[self.i..];
+            let op = ["<<", ">>", "+", "-", "*", "/", "%", "&", "|", "^", ""].into_iter().find(|o| {
+                rest.strip_prefix(o.as_bytes()).is_some_and(|r| r.first() == Some(&b'=') && (!o.is_empty() || r.get(1) != Some(&b'=')))
+            });
+            if let Some(op) = op {
+                self.i += op.len() + 1;
+                let r = self.assign()?;
+                let v = if op.is_empty() { r } else { self.apply(op, number(&name), r)? };
+                self.put(&name, v);
+                return Ok(v);
+            }
+        }
+        self.i = from;
+        let v = self.binary(1)?;
+        if !self.eat("?") {
+            return Ok(v);
+        }
+        let a = self.only_if(v != 0, |p| p.assign())?;
+        if !self.eat(":") {
+            return Err(String::from("':' hilang"));
+        }
+        let b = self.only_if(v == 0, |p| p.assign())?;
+        Ok(if v != 0 { a } else { b })
+    }
+    fn only_if(&mut self, counts: bool, f: impl FnOnce(&mut Self) -> Result<i64, String>) -> Result<i64, String> {
+        self.idle += !counts as u32;
+        let r = f(self);
+        self.idle -= !counts as u32;
+        r
+    }
+    fn binary(&mut self, least: u8) -> Result<i64, String> {
+        let mut v = self.unary()?;
+        loop {
+            self.space();
+            let rest = &self.s[self.i..];
+            let Some((op, level)) = OPERATORS.into_iter().find(|o| rest.starts_with(o.0.as_bytes())).filter(|o| o.1 >= least) else { return Ok(v) };
+            self.i += op.len();
+            let counts = !(op == "&&" && v == 0 || op == "||" && v != 0);
+            let r = self.only_if(counts, |p| p.binary(if op == "**" { level } else { level + 1 }))?;
+            v = self.apply(op, v, r)?;
+        }
+    }
+    fn apply(&self, op: &str, v: i64, r: i64) -> Result<i64, String> {
+        Ok(match op {
+            "||" => (v != 0 || r != 0) as i64,
+            "&&" => (v != 0 && r != 0) as i64,
+            "<<" => v.wrapping_shl(r as u32),
+            ">>" => v.wrapping_shr(r as u32),
+            "<=" => (v <= r) as i64,
+            ">=" => (v >= r) as i64,
+            "==" => (v == r) as i64,
+            "!=" => (v != r) as i64,
+            "<" => (v < r) as i64,
+            ">" => (v > r) as i64,
+            "**" => v.wrapping_pow(r.clamp(0, u32::MAX as i64) as u32),
+            "|" => v | r,
+            "^" => v ^ r,
+            "&" => v & r,
+            "+" => v.wrapping_add(r),
+            "-" => v.wrapping_sub(r),
+            "*" => v.wrapping_mul(r),
+            _ if r == 0 && self.idle > 0 => 0,
+            _ if r == 0 => return Err(String::from("pembagian dengan nol")),
+            "/" => v.wrapping_div(r),
+            _ => v.wrapping_rem(r),
         })
-        .unwrap_or_default();
-    hits.sort();
-    if hits.is_empty() { vec![String::from(word)] } else { hits }
+    }
+    fn unary(&mut self) -> Result<i64, String> {
+        for (op, by) in [("++", 1), ("--", -1)] {
+            let from = self.i;
+            if self.eat(op) {
+                let name = String::from(self.name());
+                if !name.is_empty() && !name.as_bytes()[0].is_ascii_digit() {
+                    let v = number(&name) + by;
+                    self.put(&name, v);
+                    return Ok(v);
+                }
+                self.i = from;
+            }
+        }
+        if self.eat("-") {
+            return Ok(self.unary()?.wrapping_neg());
+        }
+        if self.eat("+") {
+            return self.unary();
+        }
+        if self.eat("~") {
+            return Ok(!self.unary()?);
+        }
+        if self.eat("!") {
+            return Ok((self.unary()? == 0) as i64);
+        }
+        if self.eat("(") {
+            let v = self.all()?;
+            if !self.eat(")") {
+                return Err(String::from("')' hilang"));
+            }
+            return Ok(v);
+        }
+        self.space();
+        let from = self.i;
+        let _ = self.eat("$");
+        let word = String::from(self.name());
+        if word.is_empty() {
+            return Err(format!("angka diharapkan di '{}'", String::from_utf8_lossy(&self.s[from..])));
+        }
+        if word.as_bytes()[0].is_ascii_digit() {
+            let n = match word.strip_prefix("0x").or(word.strip_prefix("0X")) {
+                Some(hex) => i64::from_str_radix(hex, 16),
+                None => word.parse::<i64>(),
+            };
+            return n.map_err(|_| format!("bukan angka: {}", word));
+        }
+        let v = number(&word);
+        for (op, by) in [("++", 1), ("--", -1)] {
+            if self.eat(op) {
+                self.put(&word, v.wrapping_add(by));
+            }
+        }
+        Ok(v)
+    }
+}
+
+/// A variable as a number.
+fn number(name: &str) -> i64 {
+    var(name).and_then(|v| v.trim().parse::<i64>().ok()).unwrap_or(0)
+}
+
+/// The files a word with `*`, `?` or `[a-z]` stands for, in any part of the
+/// path (`src/*/main.c`); the word itself when there are none.
+/// `2>&1`: errors go where the output goes.
+const TOGETHER: &str = "2>&1";
+/// `>&2`: the output goes where errors go.
+const ASIDE: &str = ">&2";
+
+fn expand_glob(word: &str) -> Vec<String> {
+    let wild = |p: &str| p.contains(['*', '?']) || p.find('[').is_some_and(|i| p[i..].contains(']'));
+    let mut hits = vec![String::from(if word.starts_with('/') { "/" } else { "" })];
+    let mut parts = word.trim_start_matches('/').split('/').peekable();
+    let mut searched = false;
+    // names come in the letters of the word: `*.txt` gives a.txt, not A.TXT
+    let small = word.contains(|c: char| c.is_ascii_lowercase()) && !word.contains(|c: char| c.is_ascii_uppercase());
+    while let Some(part) = parts.next() {
+        let last = parts.peek().is_none();
+        let end = if last { "" } else { "/" };
+        if !wild(part) {
+            for h in hits.iter_mut() {
+                h.push_str(part);
+            }
+            if searched && !part.is_empty() {
+                hits.retain(|h| vfs::stat(&resolve(Some(h))).is_ok());
+            }
+            hits.iter_mut().for_each(|h| h.push_str(end));
+            continue;
+        }
+        searched = true;
+        let pattern: Vec<char> = part.chars().collect();
+        let mut next = Vec::new();
+        for h in &hits {
+            let folder = resolve(if h.is_empty() { None } else { Some(h) });
+            let mut names: Vec<String> = vfs::list_entries(&folder)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|e| (last || e.is_dir) && e.name != "." && e.name != ".." && (!e.name.starts_with('.') || part.starts_with('.')))
+                .map(|e| e.name)
+                .filter(|n| shparse::matches(&pattern, &n.chars().collect::<Vec<_>>(), true))
+                .collect();
+            if small {
+                names.iter_mut().filter(|n| !n.contains(|c: char| c.is_lowercase())).for_each(|n| *n = n.to_lowercase());
+            }
+            names.sort();
+            next.extend(names.into_iter().map(|n| format!("{}{}{}", h, n, end)));
+        }
+        hits = next;
+    }
+    if hits.is_empty() || !searched { vec![String::from(word)] } else { hits }
 }
 
 fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
@@ -462,7 +753,7 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
     let (mut has, mut glob) = (false, false);
     fn flush(toks: &mut Vec<Tok>, cur: &mut String, has: &mut bool, glob: &mut bool) {
         if *has {
-            if *glob {
+            if *glob && cur.len() > 1 || cur == "*" {
                 toks.extend(expand_glob(cur).into_iter().map(Tok::Word));
             } else {
                 toks.push(Tok::Word(core::mem::take(cur)));
@@ -477,7 +768,22 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
         let c = chars[i];
         let next = chars.get(i + 1).copied();
         match c {
-            ' ' | '\t' => flush(&mut toks, &mut cur, &mut has, &mut glob),
+            ' ' | '\t' | '\n' => flush(&mut toks, &mut cur, &mut has, &mut glob),
+            // a block that is a command here: one word, as it is
+            shparse::GROUP => {
+                flush(&mut toks, &mut cur, &mut has, &mut glob);
+                let end = match shparse::span(&chars, i) {
+                    shparse::Span::To(e) => e,
+                    _ => chars.len(),
+                };
+                toks.push(Tok::Word(chars[i..end].iter().collect()));
+                i = end;
+                continue;
+            }
+            '~' if !has && cur.is_empty() && next.is_none_or(|n| n == '/' || n.is_whitespace()) => {
+                cur.push_str(&var("HOME").unwrap_or_default());
+                has = true;
+            }
             '\'' => {
                 has = true;
                 i += 1;
@@ -493,23 +799,45 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
                 has = true;
                 i += 1;
                 while i < chars.len() && chars[i] != '"' {
-                    // "$@": one word per script argument
-                    if chars[i] == '$' && chars.get(i + 1) == Some(&'@') {
-                        for (k, a) in crate::bzsh::arg_list().iter().enumerate() {
+                    if chars[i] == '\\' && chars.get(i + 1) == Some(&'\n') {
+                        i += 2;
+                        continue;
+                    }
+                    if chars[i] == '`' {
+                        if let shparse::Span::To(e) = shparse::span(&chars, i) {
+                            let line: String = chars[i + 1..e - 1].iter().collect();
+                            cur.push_str(&command_subst(&line.replace("\\`", "`")));
+                            i = e;
+                            continue;
+                        }
+                    }
+                    // "$@", "${@:2}": one word per script argument
+                    let args = match shparse::span(&chars, i) {
+                        _ if chars[i] != '$' => None,
+                        _ if chars.get(i + 1) == Some(&'@') => Some((crate::bzsh::arg_list(), i + 2)),
+                        shparse::Span::To(e) if chars[i + 1..].starts_with(&['{', '@', '}']) => Some((crate::bzsh::arg_list(), e)),
+                        shparse::Span::To(e) if chars[i + 1..].starts_with(&['{', '@', ':']) && !chars.get(i + 4).is_some_and(|c| "-+=?".contains(*c)) => {
+                            Some((some_args(&chars[i + 4..e - 1].iter().collect::<String>())?, e))
+                        }
+                        _ => None,
+                    };
+                    if let Some((args, end)) = args {
+                        for (k, a) in args.iter().enumerate() {
                             if k > 0 {
                                 flush(&mut toks, &mut cur, &mut has, &mut glob);
                                 has = true;
                             }
                             cur.push_str(a);
                         }
-                        i += 2;
+                        i = end;
                         continue;
                     }
                     if chars[i] == '$' {
                         i = expand_var(&chars, i, &mut cur);
                         continue;
                     }
-                    if chars[i] == '\\' && i + 1 < chars.len() {
+                    // "\n" stays as it is, for printf and grep
+                    if chars[i] == '\\' && chars.get(i + 1).is_some_and(|c| "$\"\\`".contains(*c)) {
                         i += 1;
                     }
                     cur.push(chars[i]);
@@ -519,6 +847,7 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
                     return Err(String::from("tanda kutip \" tidak ditutup"));
                 }
             }
+            '\\' if next == Some('\n') => i += 1,
             '\\' => {
                 if let Some(n) = next {
                     cur.push(n);
@@ -538,14 +867,34 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
                 i += 2;
                 continue;
             }
-            // unquoted $(command): its output splits into words (`for f in $(ls)`)
-            '$' if next == Some('(') && chars.get(i + 2) != Some(&'(') => {
+            '$' if next == Some('\'') => {
+                let shparse::Span::To(e) = shparse::span(&chars, i) else {
+                    return Err(String::from("tanda kutip ' tidak ditutup"));
+                };
+                cur.push_str(&crate::textutils::unescaped(&chars[i + 2..e - 1].iter().collect::<String>()));
+                has = true;
+                i = e;
+                continue;
+            }
+            // unquoted $NAME and $(command) split into words (`for f in $(ls)`)
+            '$' | '`' => {
                 let mut sub = String::new();
-                i = expand_var(&chars, i, &mut sub);
+                i = match shparse::span(&chars, i) {
+                    shparse::Span::To(e) if c == '`' => {
+                        let line: String = chars[i + 1..e - 1].iter().collect();
+                        sub = command_subst(&line.replace("\\`", "`"));
+                        e
+                    }
+                    _ if c == '`' => return Err(String::from("tanda kutip ` tidak ditutup")),
+                    _ => expand_var(&chars, i, &mut sub),
+                };
                 // NAME=$(command) takes all of it
-                if cur.strip_suffix('=').is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+                if cur.split_once('=').is_some_and(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
                     cur.push_str(&sub);
                     continue;
+                }
+                if sub.starts_with(char::is_whitespace) {
+                    flush(&mut toks, &mut cur, &mut has, &mut glob);
                 }
                 for (k, w) in sub.split_whitespace().enumerate() {
                     if k > 0 {
@@ -553,12 +902,11 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
                     }
                     cur.push_str(w);
                     has = true;
+                    glob |= w.contains(['*', '?']);
                 }
-                continue;
-            }
-            '$' => {
-                has = true;
-                i = expand_var(&chars, i, &mut cur);
+                if sub.ends_with(char::is_whitespace) {
+                    flush(&mut toks, &mut cur, &mut has, &mut glob);
+                }
                 continue;
             }
             ';' => {
@@ -580,25 +928,56 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
                 }
             }
             '>' => {
-                flush(&mut toks, &mut cur, &mut has, &mut glob);
-                if next == Some('>') {
-                    toks.push(Tok::Op(">>"));
-                    i += 1;
-                } else {
-                    toks.push(Tok::Op(">"));
+                // `1>`, `2>`: a digit that is a word of its own
+                let alone = i < 2 || matches!(chars[i - 2], ' ' | '\t' | ';' | '|' | '&');
+                let messages = alone && cur == "2" && chars[i - 1] == '2';
+                if messages || alone && cur == "1" && chars[i - 1] == '1' {
+                    cur.clear();
+                    has = false;
                 }
+                flush(&mut toks, &mut cur, &mut has, &mut glob);
+                let twice = next == Some('>');
+                i += twice as usize;
+                if chars.get(i + 1) == Some(&'&') {
+                    i += 1;
+                    match chars.get(i + 1) {
+                        Some('1') if messages => toks.push(Tok::Op(TOGETHER)),
+                        Some('2') if !messages => toks.push(Tok::Op(ASIDE)),
+                        Some(c) if c.is_ascii_digit() || *c == '-' => {}
+                        // `>&FILE`
+                        _ => toks.extend([Tok::Op(TOGETHER), Tok::Op(">")]),
+                    }
+                    while chars.get(i + 1).is_some_and(|c| c.is_ascii_digit() || *c == '-') {
+                        i += 1;
+                    }
+                } else {
+                    toks.push(Tok::Op(match (messages, twice) {
+                        (true, false) => "2>",
+                        (true, true) => "2>>",
+                        (false, true) => ">>",
+                        (false, false) => ">",
+                    }));
+                }
+            }
+            // `&>FILE`: everything, as `>` does
+            '&' if next == Some('>') => {
+                flush(&mut toks, &mut cur, &mut has, &mut glob);
+                toks.push(Tok::Op(TOGETHER));
             }
             '<' => {
                 flush(&mut toks, &mut cur, &mut has, &mut glob);
-                if chars.get(i + 1) == Some(&'<') {
+                if chars[i + 1..].starts_with(&['<', '<']) {
+                    i += 2;
+                    toks.push(Tok::Op("<<<"));
+                } else if chars.get(i + 1) == Some(&'<') {
                     i += 1;
                     toks.push(Tok::Op("<<"));
                 } else {
                     toks.push(Tok::Op("<"));
                 }
             }
-            '*' | '?' => {
-                glob = true;
+            '*' | '?' | ']' => {
+                glob |= c != ']' || cur.contains('[');
                 has = true;
                 cur.push(c);
             }
@@ -613,128 +992,56 @@ fn tokenize(line: &str) -> Result<Vec<Tok>, String> {
     Ok(toks)
 }
 
-/// Split a line at `;`, `&&` and `||` outside quotes: (command, the
-/// connector before it). Each command is tokenized only when its turn comes,
-/// so `X=1; echo $X` and `false || echo $?` see the values of the moment.
-fn split_commands(line: &str) -> Result<Vec<(String, &'static str)>, String> {
-    let chars: Vec<char> = line.chars().collect();
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut connector = ";";
-    let mut quote: Option<char> = None;
-    // inside $( ... ): its ; && || belong to the inner command line
-    let mut depth = 0usize;
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        let next = chars.get(i + 1).copied();
-        if quote.is_none() && depth > 0 {
-            match c {
-                '(' => depth += 1,
-                ')' => depth -= 1,
-                '\\' => {
-                    cur.push(c);
-                    if let Some(n) = next {
-                        cur.push(n);
-                        i += 1;
-                    }
-                    i += 1;
-                    continue;
-                }
-                '\'' | '"' => quote = Some(c),
-                _ => {}
-            }
-            cur.push(c);
-            i += 1;
-            continue;
-        }
-        if quote.is_none() && c == '$' && next == Some('(') {
-            depth = 1;
-            cur.push(c);
-            cur.push('(');
-            i += 2;
-            continue;
-        }
-        match quote {
-            Some(q) => {
-                if c == '\\' && q == '"' && next.is_some() {
-                    cur.push(c);
-                    cur.push(next.unwrap());
-                    i += 2;
-                    continue;
-                }
-                if c == q {
-                    quote = None;
-                }
-                cur.push(c);
-            }
-            None => match c {
-                '\'' | '"' => {
-                    quote = Some(c);
-                    cur.push(c);
-                }
-                '\\' => {
-                    cur.push(c);
-                    if let Some(n) = next {
-                        cur.push(n);
-                        i += 1;
-                    }
-                }
-                ';' => {
-                    out.push((core::mem::take(&mut cur), connector));
-                    connector = ";";
-                }
-                '&' if next == Some('&') => {
-                    out.push((core::mem::take(&mut cur), connector));
-                    connector = "&&";
-                    i += 1;
-                }
-                '|' if next == Some('|') => {
-                    out.push((core::mem::take(&mut cur), connector));
-                    connector = "||";
-                    i += 1;
-                }
-                _ => cur.push(c),
-            },
-        }
-        i += 1;
-    }
-    if let Some(q) = quote {
-        return Err(format!("tanda kutip {} tidak ditutup", q));
-    }
-    out.push((cur, connector));
-    Ok(out)
-}
-
 /// Run one command line; returns (output lines, effect). In a terminal the
 /// lines are shown as they come and none are returned.
 pub fn run(line: &str) -> (Vec<String>, Effect) {
-    use crate::session::{ctx, emit};
-    // `name() { ...; }` (and whatever follows it): the script engine parses it
-    if crate::bzsh::is_block(line) {
-        let (out, effect, ok) = crate::bzsh::run_text(line, vec![String::from("sh")]);
-        set_ok(ok, None);
+    use crate::session::{ctx, emit, gather};
+    use core::sync::atomic::Ordering::Relaxed;
+    // `name() { ...; }`, blocks, several lines: the script engine parses it
+    if shparse::is_block(line) {
+        let frame = ctx().frames.lock().last().cloned().unwrap_or_else(|| vec![String::from("sh")]);
+        let (out, effect, ok) = crate::bzsh::run_text(line, frame);
+        set_ok(ok, ctx().take_status().filter(|&c| (c == 0) == ok));
         return (emit(out), effect);
     }
-    let commands = match split_commands(line) {
+    let commands = match shparse::commands(line) {
         Ok(c) => c,
-        Err(e) => {
+        Err(q) => {
             set_ok(false, None);
-            return (emit(vec![format!("sh: {}", e)]), Effect::None);
+            return (emit(vec![format!("sh: tanda kutip {} tidak ditutup", q)]), Effect::None);
         }
     };
     let mut out = Vec::new();
+    let mut open = false;
     let mut effect = Effect::None;
     let mut ok = true;
-    for (text, connector) in commands {
-        if text.trim().is_empty() {
+    let mut beside = 0; // commands before this one are in the background
+    for (k, command) in commands.iter().enumerate() {
+        let mut text = command.text.trim();
+        if text.is_empty() || k < beside {
             continue;
+        }
+        // `a && b &`, `(a; b) &`, `a > FILE &`: beside this shell
+        if command.after == ";" && crate::session::tty().is_some() && !crate::session::stopped() && ctx().exit.lock().is_none() && ctx().jump.lock().is_none() {
+            let end = (k + 1..commands.len()).find(|&n| commands[n].after == ";").unwrap_or(commands.len());
+            if commands[end - 1].background && (end > k + 1 || !is_plain_program(text)) {
+                let whole: Vec<String> = commands[k..end].iter().map(|c| format!("{} {}", if c.after == ";" { "" } else { c.after }, c.text.trim())).collect();
+                gather(&mut out, &mut open, emit(crate::session::run_beside(whole.join(" ").trim())));
+                beside = end;
+                ok = true;
+                set_ok(true, None);
+                continue;
+            }
         }
         if crate::session::stopped() {
             set_ok(false, Some(130));
             break;
         }
-        let run_it = match connector {
+        // `exit`, `return`, `break`: the rest of the line does not run
+        if ctx().exit.lock().is_some() || ctx().jump.lock().is_some() {
+            break;
+        }
+        let run_it = match command.after {
             "&&" => ok,
             "||" => !ok,
             _ => true,
@@ -742,66 +1049,209 @@ pub fn run(line: &str) -> (Vec<String>, Effect) {
         if !run_it {
             continue;
         }
-        let toks = match tokenize(&text) {
-            Ok(t) => t,
-            Err(e) => {
-                out.extend(emit(vec![format!("sh: {}", e)]));
-                ok = false;
-                set_ok(false, None);
-                continue;
-            }
-        };
-        let arith = ctx().arith_error.lock().take();
-        if let Some(e) = arith {
-            out.extend(emit(vec![format!("sh: $((...)): {}", e)]));
-            ok = false;
-            set_ok(false, None);
-            continue;
+        let mut not = false;
+        while let Some(rest) = text.strip_prefix('!').filter(|r| r.starts_with(char::is_whitespace)) {
+            not = !not;
+            text = rest.trim_start();
         }
-        if toks.is_empty() {
-            continue;
-        }
+        // `set -e` lets a failure be that something looks at
+        let looks = not || commands.get(k + 1).is_some_and(|n| n.after != ";");
+        ctx().looking.fetch_add(looks as usize, Relaxed);
+        let was = ctx().background.load(Relaxed);
+        ctx().background.store(was || command.background, Relaxed);
         ctx().take_status();
-        let (o, e, good) = run_pipeline(&toks);
+        let (mut o, e, good) = run_command_text(text);
+        let mut notes = core::mem::take(&mut *ctx().notes.lock());
+        if !notes.is_empty() {
+            if let Some(p) = ctx().errors.lock().clone() {
+                notes.drain(..).for_each(|l| p.add(format!("{}\n", l).as_bytes()));
+            }
+            o.splice(0..0, notes);
+        }
+        ctx().background.store(was, Relaxed);
+        ctx().looking.fetch_sub(looks as usize, Relaxed);
         if e == Effect::Clear {
             crate::session::clear();
         }
-        out.extend(emit(o));
+        gather(&mut out, &mut open, emit(o));
         if e == Effect::Clear || effect == Effect::None {
             effect = e;
         }
-        ok = good;
+        ok = good != not;
+        ctx().excused.store(looks && !ok, Relaxed);
         set_ok(ok, ctx().take_status().filter(|&c| (c == 0) == ok));
     }
+    ctx().open_out.store(open, Relaxed);
     (out, effect)
+}
+
+/// One command of a line: `((sum))`, `[[ test ]]` or a pipeline.
+fn run_command_text(text: &str) -> (Vec<String>, Effect, bool) {
+    use core::sync::atomic::Ordering::Relaxed;
+    let c = crate::session::ctx();
+    let failed = |m: String| (vec![format!("sh: {}", m)], Effect::None, false);
+    if let Some(inner) = text.strip_prefix("((").and_then(|r| r.strip_suffix("))")) {
+        let v = sum(inner);
+        return match c.arith_error.lock().take().map_or(v, Err) {
+            Ok(v) => (Vec::new(), Effect::None, v != 0),
+            Err(e) => failed(format!("((...)): {}", e)),
+        };
+    }
+    let chars: Vec<char> = text.chars().collect();
+    if shparse::double_bracket(&chars, 0) == Some(chars.len()) {
+        return match double_test(&chars[2..chars.len() - 2]) {
+            Ok(v) => (Vec::new(), Effect::None, v),
+            Err(e) => failed(format!("[[: {}", e)),
+        };
+    }
+    c.substituted.store(false, Relaxed);
+    let toks = match tokenize(&shparse::braces(text)) {
+        Ok(t) => t,
+        Err(e) => return failed(e),
+    };
+    if let Some(e) = c.arith_error.lock().take() {
+        return failed(e);
+    }
+    // `X=$(command)` ends as the command did
+    let substituted = c.substituted.load(Relaxed).then(last_code);
+    c.take_status();
+    let assigns = toks.iter().all(|t| matches!(t, Tok::Word(w) if w.split_once('=').is_some_and(|(k, _)| is_name(k))));
+    let (lines, effect, ok) = if toks.is_empty() { (Vec::new(), Effect::None, true) } else { run_pipeline(&toks) };
+    match substituted {
+        Some(code) if code != 0 && ok && assigns => {
+            c.set_status(code as u64);
+            (lines, effect, false)
+        }
+        _ => (lines, effect, ok),
+    }
+}
+
+/// A name a variable may have.
+fn is_name(k: &str) -> bool {
+    !k.is_empty() && !k.as_bytes()[0].is_ascii_digit() && k.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+}
+
+/// `[[ ... ]]`: `test` with `&&`, `||`, `( )`, patterns (`$X == *.md`),
+/// `<`, `>` and regular expressions (`=~`); words are not split.
+fn double_test(c: &[char]) -> Result<bool, String> {
+    // the outermost || first, then &&
+    for op in ['|', '&'] {
+        let (mut i, mut depth) = (0, 0);
+        while i < c.len() {
+            if let shparse::Span::To(e) = shparse::span(c, i) {
+                i = e;
+                continue;
+            }
+            depth += (c[i] == '(') as i32 - (c[i] == ')') as i32;
+            if depth == 0 && c[i] == op && c.get(i + 1) == Some(&op) {
+                let left = double_test(&c[..i])?;
+                return if left == (op == '|') { Ok(left) } else { double_test(&c[i + 2..]) };
+            }
+            i += 1;
+        }
+    }
+    let text: String = c.iter().collect();
+    let text = text.trim();
+    if let Some(rest) = text.strip_prefix('!').filter(|r| r.starts_with([' ', '('])) {
+        return Ok(!double_test(&rest.chars().collect::<Vec<_>>())?);
+    }
+    if let Some(inner) = text.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+        return double_test(&inner.chars().collect::<Vec<_>>());
+    }
+    let c: Vec<char> = text.chars().collect();
+    let mut words: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < c.len() {
+        let from = i;
+        while i < c.len() && !c[i].is_whitespace() {
+            i = match shparse::span(&c, i) {
+                shparse::Span::To(e) => e,
+                _ => i + 1,
+            };
+        }
+        if i > from {
+            words.push(c[from..i].iter().collect());
+        }
+        i += 1;
+    }
+    let value = |w: &String| unquoted(w, false);
+    match words.as_slice() {
+        [l, op, r @ ..] if matches!(op.as_str(), "=" | "==" | "!=" | "=~" | "<" | ">") && !r.is_empty() => {
+            let (l, r) = (value(l), r.join(" "));
+            Ok(match op.as_str() {
+                "=~" => crate::textutils::Pattern::new(&value(&r), crate::textutils::Meant { extended: true, ..Default::default() })?.is_in(&l),
+                "<" => l < value(&r),
+                ">" => l > value(&r),
+                _ => fits(&pattern(&r), &l.chars().collect::<Vec<_>>()) == (op != "!="),
+            })
+        }
+        _ => {
+            let mut argv = vec![String::from("test")];
+            argv.extend(words.iter().enumerate().map(|(i, w)| if i == 0 && w.starts_with('-') { w.clone() } else { value(w) }));
+            match crate::coreutils::run(&argv, None) {
+                (said, ok) if said.is_empty() => Ok(ok),
+                (said, _) => Err(said.join(" ")),
+            }
+        }
+    }
 }
 
 /// One pipeline: `a | b | c`, each stage with its redirections.
 fn run_pipeline(toks: &[Tok]) -> (Vec<String>, Effect, bool) {
+    let c = crate::session::ctx();
+    let outer = c.errors.lock().clone();
+    // errors of commands whose output went on to the next one or to a file
+    let mut notes = Vec::new();
+    let (mut lines, effect, ok) = run_stages(toks, &mut notes);
+    *c.errors.lock() = outer;
+    if !ok {
+        lines = sort_out("sh", lines);
+    }
+    if !notes.is_empty() {
+        lines.splice(0..0, notes);
+    }
+    (lines, effect, ok)
+}
+
+fn run_stages(toks: &[Tok], notes: &mut Vec<String>) -> (Vec<String>, Effect, bool) {
+    use core::sync::atomic::Ordering::Relaxed;
+    let c = crate::session::ctx();
+    let outer = c.errors.lock().clone();
     let mut stdin: Option<Vec<String>> = None;
+    let mut open = false; // the last line of `stdin` has no end
     let mut effect = Effect::None;
     let mut ok = true;
+    // a command may make one "line" of several (`echo "$X"`): the next one reads lines
+    let as_lines = |lines: Vec<String>| -> Vec<String> {
+        if lines.iter().any(|l| l.contains('\n')) { lines.iter().flat_map(|l| l.split('\n')).map(String::from).collect() } else { lines }
+    };
     let stages: Vec<&[Tok]> = toks.split(|t| *t == Tok::Op("|")).collect();
     let last = stages.len() - 1;
     for (k, stage) in stages.iter().enumerate() {
         let mut argv: Vec<String> = Vec::new();
         let mut out_file: Option<(String, bool)> = None;
+        let mut message_file: Option<(String, bool)> = None;
+        let (mut together, mut aside) = (false, false);
         let mut j = 0;
         while j < stage.len() {
             match &stage[j] {
                 Tok::Word(w) => argv.push(w.clone()),
+                Tok::Op(op) if *op == TOGETHER => together = true,
+                Tok::Op(op) if *op == ASIDE => aside = true,
                 Tok::Op(op) => {
                     let Some(Tok::Word(target)) = stage.get(j + 1) else {
                         return (vec![format!("sh: butuh nama file setelah {}", op)], effect, false);
                     };
                     match *op {
                         ">" | ">>" => out_file = Some((target.clone(), *op == ">>")),
+                        "2>" | "2>>" => message_file = Some((target.clone(), *op == "2>>")),
+                        "<<<" => (stdin, open) = (Some(target.split('\n').map(String::from).collect()), false),
                         "<<" => match crate::bzsh::heredoc(target) {
-                            Some(lines) => stdin = Some(lines),
+                            Some(lines) => (stdin, open) = (Some(lines), false),
                             None => return (vec![String::from("sh: here-document (<<) hanya di skrip")], effect, false),
                         },
                         "<" => match crate::coreutils::run(&[String::from("cat"), target.clone()], None) {
-                            (lines, true) => stdin = Some(lines),
+                            (lines, true) => (stdin, open) = (Some(lines), c.open_out.swap(false, Relaxed)),
                             (msg, false) => return (msg, effect, false),
                         },
                         _ => {}
@@ -831,7 +1281,7 @@ fn run_pipeline(toks: &[Tok]) -> (Vec<String>, Effect, bool) {
             return (vec![String::from("sh: perintah kosong di pipe")], effect, false);
         }
         // only NAME=value words: set variables
-        if !argv.is_empty() && argv.iter().all(|a| a.split_once('=').is_some_and(|(k, _)| !k.is_empty() && !k.contains('/'))) {
+        if !argv.is_empty() && argv.iter().all(|a| a.split_once('=').is_some_and(|(k, _)| !k.is_empty() && !k.contains(['/', ' ', shparse::GROUP]))) {
             for a in &argv {
                 let (k, v) = a.split_once('=').unwrap();
                 if !set_var(k, v) {
@@ -841,8 +1291,34 @@ fn run_pipeline(toks: &[Tok]) -> (Vec<String>, Effect, bool) {
             stdin = Some(Vec::new());
             continue;
         }
+        // NAME=value COMMAND: for this command only
+        let own = argv.iter().take_while(|a| a.split_once('=').is_some_and(|(k, _)| is_name(k))).count();
+        let kept: Vec<(String, Option<String>)> = argv
+            .drain(..own)
+            .filter_map(|a| {
+                let (k, v) = a.split_once('=')?;
+                let old = state().lock().vars.get(k).cloned();
+                set_var(k, v);
+                Some((String::from(k), old))
+            })
+            .collect();
+        c.open_in.store(open, Relaxed);
+        c.open_out.store(false, Relaxed);
+        // where errors go: a file, along with the output, or as around here;
+        // when the output goes elsewhere they are kept apart
+        let own = message_file.is_some() || !together && outer.is_none() && (k < last || out_file.is_some());
+        let errors = if own {
+            Some(crate::tty::Pipe::with(&[], false))
+        } else if together {
+            None
+        } else {
+            outer.clone()
+        };
+        *c.errors.lock() = errors.clone();
+        *c.spool.lock() = out_file.clone().filter(|(f, _)| f != crate::coreutils::NOWHERE && argv.first().is_some_and(|n| is_program(n))).map(|(f, a)| (resolve(Some(&f)), a));
+        c.spooled.store(false, Relaxed);
         // the next stage or the file takes the output, not the terminal
-        let (mut lines, e, good) = if k < last || out_file.is_some() {
+        let (mut lines, e, good) = if k < last || out_file.is_some() || aside {
             crate::session::captured(|| exec(&argv, stdin.as_deref()))
         } else {
             exec(&argv, stdin.as_deref())
@@ -851,8 +1327,40 @@ fn run_pipeline(toks: &[Tok]) -> (Vec<String>, Effect, bool) {
             effect = e;
         }
         ok = good;
-        if let Some((file, append)) = out_file {
-            if let Err(err) = crate::coreutils::write_lines(&file, &lines, append) {
+        if !good && argv.first().is_some_and(|n| !is_program(n)) {
+            lines = sort_out(&argv[0], lines);
+        }
+        *c.errors.lock() = outer.clone();
+        for (k, old) in kept.into_iter().rev() {
+            match old {
+                Some(v) => {
+                    set_var(&k, &v);
+                }
+                None => unset_var(&k),
+            }
+        }
+        if let Some(p) = errors.as_ref().filter(|_| aside) {
+            let open = c.open_out.swap(false, Relaxed);
+            let text = core::mem::take(&mut lines).join("\n");
+            p.add(text.as_bytes());
+            if !open && !text.is_empty() {
+                p.add(b"\n");
+            }
+        }
+        if let Some(said) = errors.filter(|_| own).map(|p| p.taken()) {
+            let messages: Vec<String> = String::from_utf8_lossy(&said).lines().map(String::from).collect();
+            match &message_file {
+                Some((file, append)) => {
+                    if let Err(err) = crate::coreutils::write_lines(file, &messages, *append, !said.is_empty() && !said.ends_with(b"\n")) {
+                        return (vec![format!("sh: {}", err)], effect, false);
+                    }
+                }
+                None => notes.extend(messages),
+            }
+        }
+        c.spool.lock().take();
+        if let Some((file, append)) = out_file.filter(|_| !c.spooled.swap(false, Relaxed)) {
+            if let Err(err) = crate::coreutils::write_lines(&file, &lines, append, c.open_out.swap(false, Relaxed)) {
                 return (vec![format!("sh: {}", err)], effect, false);
             }
             lines = Vec::new();
@@ -860,25 +1368,90 @@ fn run_pipeline(toks: &[Tok]) -> (Vec<String>, Effect, bool) {
         if k == last {
             return (lines, effect, ok);
         }
-        stdin = Some(lines);
+        open = c.open_out.swap(false, Relaxed);
+        stdin = Some(as_lines(lines));
     }
     (Vec::new(), effect, ok)
 }
 
+/// One program with its arguments, nothing for the shell to do after it began.
+fn is_plain_program(text: &str) -> bool {
+    !text.contains(['|', '<', '>', shparse::GROUP]) && text.split_whitespace().find(|w| !w.split_once('=').is_some_and(|(k, _)| is_name(k))).is_some_and(|w| crate::bzsh::alias_of(w).is_none() && is_program(w))
+}
+
+/// Whether `name` starts a program, not a command of the shell.
+fn is_program(name: &str) -> bool {
+    let own = crate::bzsh::is_function(name) || crate::coreutils::handles(name) || crate::bzsh::is_builtin(name) || LEGACY_COMMANDS.contains(&name) && name != "run";
+    !own && (name == "run" || crate::bzsh::find_script(name).is_some() || app::is_app(name) || program_path(name).is_some())
+}
+
+/// The program `word` names by a path that starts in the shell's folder
+/// (`bin/APP.dll`, `./APP.ELF`, `APP.dll` beside us).
+fn program_path(word: &str) -> Option<String> {
+    const KINDS: [&str; 9] = ["dll", "elf", "js", "ts", "py", "csx", "ggu", "gguf", "sh"];
+    let (_, kind) = word.rsplit_once('.')?;
+    if word.starts_with('/') || !KINDS.contains(&kind.to_ascii_lowercase().as_str()) {
+        return None;
+    }
+    let path = resolve(Some(word));
+    crate::vfs::stat(&path).is_ok_and(|e| !e.is_dir).then_some(path)
+}
+
+/// `argv` with its program as a whole path, when it was named from here.
+fn from_here(argv: &[String]) -> Option<Vec<String>> {
+    let at = (argv.first()? == "run") as usize;
+    let word = argv.get(at)?;
+    // (a command is looked for in the folder only when it is a path)
+    let path = program_path(word).filter(|_| at == 1 || word.contains('/'))?;
+    let mut whole = argv.to_vec();
+    whole[at] = path;
+    Some(whole)
+}
+
+/// One command with its words as they are (`xargs`, `command`).
+pub fn run_words(argv: &[String]) -> (Vec<String>, bool) {
+    let (lines, _, ok) = exec(argv, None);
+    (lines, ok)
+}
+
+/// One command with its words and input (`timeout`, `nohup`).
+pub fn run_command(argv: &[String], stdin: Option<&[String]>) -> (Vec<String>, Effect, bool) {
+    exec(argv, stdin)
+}
+
+/// Commands that leave the input of the block they are in alone.
+const NO_INPUT: &[&str] = &["test", "[", "true", "false", "printf", "echo", "cd", "pwd", "read", "set", "export", "unset", "basename", "dirname", "mkdir", "rm", "cp", "mv", "touch", "ls", "date", "seq", "sleep"];
+
 /// Run one command with its arguments (and the pipe's input, if any).
 fn exec(argv: &[String], stdin: Option<&[String]>) -> (Vec<String>, Effect, bool) {
+    use core::sync::atomic::Ordering::Relaxed;
     let Some(name) = argv.first() else { return (Vec::new(), Effect::None, true) };
+    if name.starts_with(shparse::GROUP) {
+        return crate::bzsh::run_group(name, stdin);
+    }
+    // in `... | while read l; do sort; done` the input is what is left of it
+    let held = match stdin {
+        None if !NO_INPUT.contains(&name.as_str()) => crate::session::ctx().inputs.lock().last().map(|i| {
+            crate::session::ctx().open_in.store(i.open && !i.lines.is_empty(), Relaxed);
+            i.lines.iter().cloned().collect::<Vec<String>>()
+        }),
+        _ => None,
+    };
+    let stdin = stdin.or(held.as_deref());
     // shell functions come first, like in other shells
     if crate::bzsh::is_function(name) {
-        return crate::bzsh::call_function(name, &argv[1..]);
+        return crate::bzsh::with_input(stdin, || crate::bzsh::call_function(name, &argv[1..]));
     }
     if crate::coreutils::handles(name) {
         let (lines, ok) = crate::coreutils::run(argv, stdin);
         return (lines, Effect::None, ok);
     }
     if crate::bzsh::is_builtin(name) {
-        return crate::bzsh::builtin(argv);
+        return crate::bzsh::builtin(argv, stdin);
     }
+    let whole = from_here(argv);
+    let argv = whole.as_deref().unwrap_or(argv);
+    let Some(name) = argv.first() else { return (Vec::new(), Effect::None, true) };
     // `wifi connect "My Network" "pass word"`: names and passwords may hold
     // spaces, so it takes the tokenized words, not the legacy re-split line
     if name == "wifi" {
@@ -891,10 +1464,10 @@ fn exec(argv: &[String], stdin: Option<&[String]>) -> (Vec<String>, Effect, bool
         // a package whose entry is a script, a script (path to a .SH, or
         // NAME.SH in $PATH), else a program
         if let Some(entry) = crate::bzpkg::entry_for(name).filter(|e| e.to_ascii_uppercase().ends_with(".SH")) {
-            return crate::bzsh::run_file(&format!("/disk/{}", entry), &argv[1..]);
+            return crate::bzsh::run_program(&format!("/disk/{}", entry), &argv[1..]);
         }
         if let Some(script) = crate::bzsh::find_script(name) {
-            return crate::bzsh::run_file(&script, &argv[1..]);
+            return crate::bzsh::run_program(&script, &argv[1..]);
         }
         if app::is_app(name) {
             let words: Vec<String> = core::iter::once(String::from("run")).chain(argv.iter().cloned()).collect();
@@ -908,15 +1481,18 @@ fn exec(argv: &[String], stdin: Option<&[String]>) -> (Vec<String>, Effect, bool
         // a package or a file that is a shell script
         if let Some(what) = argv.get(1).filter(|w| !app::is_app(w)) {
             if let Some(entry) = crate::bzpkg::entry_for(what).filter(|e| e.to_ascii_uppercase().ends_with(".SH")) {
-                return crate::bzsh::run_file(&format!("/disk/{}", entry), &argv[2..]);
+                return crate::bzsh::run_program(&format!("/disk/{}", entry), &argv[2..]);
             }
             if let Some(script) = crate::bzsh::find_script(what) {
-                return crate::bzsh::run_file(&script, &argv[2..]);
+                return crate::bzsh::run_program(&script, &argv[2..]);
             }
         }
         *crate::session::ctx().stdin.lock() = stdin.map(|s| s.to_vec());
     }
     let (lines, effect) = run_legacy_argv(argv);
+    if lines.first().is_some_and(|l| l.contains("command not found")) {
+        crate::session::ctx().set_status(127);
+    }
     // the shell's own commands report errors as "<command>: ..."
     let failed = lines.first().is_some_and(|l| l.contains("command not found") || l.starts_with(&format!("{}: ", name)) && !l.contains(": ok"));
     (lines, effect, !failed && program_ok())
@@ -1123,8 +1699,8 @@ fn route() -> Vec<String> {
 fn netstat() -> Vec<String> {
     let (conns, listeners) = crate::tcp::snapshot();
     let mut out = vec![String::from("proto  lokal            jarak jauh           status")];
-    for p in listeners {
-        out.push(format!("tcp    *:{:<14} *:*                  LISTEN", p));
+    for (p, here) in listeners {
+        out.push(format!("tcp    {:<16} *:*                  LISTEN", if here { format!("127.0.0.1:{}", p) } else { format!("*:{}", p) }));
     }
     for (lp, rip, rp, st) in conns {
         let remote = format!("{}:{}", rip, rp);
@@ -1250,24 +1826,13 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
 
     match cmd {
         "help" => (help(), Effect::None),
-        "ls" | "dir" if args.len() > 1 => {
-            let mut out = Vec::new();
-            for a in &args {
-                let lines = list_dir(Some(a));
-                if !(lines.len() == 1 && lines[0] == *a) {
-                    out.push(format!("{}:", a));
-                }
-                out.extend(lines);
-            }
-            (out, Effect::None)
-        }
-        "ls" | "dir" => (in_columns(list_dir(args.first().copied())), Effect::None),
+        "ls" | "dir" => (ls(&args), Effect::None),
         "cat" | "type" => (cat(args.first().copied()), Effect::None),
         "echo" => (echo(&args), Effect::None),
-        "rm" | "del" => (rm(args.first().copied()), Effect::None),
+        "rm" | "del" => (rm(&args), Effect::None),
         "df" => (df(), Effect::None),
         "pwd" => (vec![cwd()], Effect::None),
-        "cd" => (cd(args.first().copied()), Effect::None),
+        "cd" => (cd(args.iter().copied().find(|a| *a != "--")), Effect::None),
         "clear" | "cls" => (Vec::new(), Effect::Clear),
         "ver" | "uname" => (vec![version()], Effect::None),
         "about" | "credits" => (about(), Effect::None),
@@ -1301,6 +1866,7 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "theme" => theme_cmd(args.first().copied()),
         "ws" => ws_cmd(args.first().copied()),
         "run" => run_cmd(args.first().copied(), &args[args.len().min(1)..]),
+        "open" | "xdg-open" => (open_cmd(&args), Effect::Redraw),
         "llm" => {
             // llm [MODEL.GGU] [prompt...] [--steps N] [--temp T] [--cpu|--gpu]:
             // the local language model (CLRHOST.ELF llm.rs), default the tiny
@@ -1365,7 +1931,9 @@ fn run_legacy_argv(words: &[String]) -> (Vec<String>, Effect) {
         "tile" | "susun" => (tile_cmd(&args), Effect::Redraw),
         "boot" => (crate::bootmgr::command(&args), Effect::None),
         "cpu" | "cpus" => (cpu_cmd(args.first().copied()), Effect::None),
-        "kill" => (kill_cmd(args.first().copied()), Effect::Redraw),
+        "kill" => (kill_cmd(&args), Effect::Redraw),
+        "pgrep" => (by_name_cmd(cmd, &args), Effect::None),
+        "pkill" | "killall" => (by_name_cmd(cmd, &args), Effect::Redraw),
         "terminal" | "term" => (crate::termstyle::command(&args), Effect::Redraw),
         "jobs" => (crate::session::jobs_cmd(), Effect::None),
         "fg" => (crate::session::fg_cmd(args.first().copied()), Effect::Redraw),
@@ -1737,6 +2305,7 @@ fn help_lines() -> Vec<String> {
      "  tile on|off|toggle  mode ubin (tiling) di desktop ini; tile ratio N, tile master",
      "  tutup|closeall    tutup semua jendela desktop ini (kecuali terminal)",
      "  run <app> [arg..] jalankan app sebagai proses (xox, paint, taskmgr)",
+     "  open <berkas|folder|https://..>  buka dengan app-nya (juga: xdg-open)",
      "  run <app>.dll     app C# managed (RustCLR), mis. 'run hellogui'",
      "  ps                daftar proses (task kernel + app)",
      "  top               proses menurut waktu CPU + memori + uptime",
@@ -1745,7 +2314,7 @@ fn help_lines() -> Vec<String> {
      "  echo <teks> > f   tulis teks ke file (>> = tambahkan); /disk persisten",
      "  rm <file>         hapus file",
      "  df                ruang kosong tiap mount",
-     "  kill <pid>        hentikan proses app",
+     "  kill <pid>        hentikan proses app; pkill / killall / pgrep <nama>",
      "  cmd &  | jobs | fg [%N] | kill %N  job: latar belakang / daftar / tunggu lagi / hentikan",
      "  tab [new|N|close]  tab terminal (Ctrl+T baru, Ctrl+N/P pindah, Ctrl+D tutup)",
      "  mixer [PID VOL]   aliran audio per program dan volumenya",
@@ -2008,9 +2577,6 @@ pub fn resolve(arg: Option<&str>) -> String {
     format!("/{}", parts.join("/"))
 }
 
-/// `echo text`, `echo text > FILE` (create/overwrite) and `echo text >> FILE`
-/// (append). Only echo redirects for now; general pipes/redirection are on the
-/// Developer Workstation roadmap.
 /// `echo -e`: backslash escapes -- \n \t \\ and \e / \033 (ANSI colours).
 fn echo_escapes(s: &str) -> String {
     let mut out = String::new();
@@ -2043,36 +2609,108 @@ fn echo_escapes(s: &str) -> String {
 }
 
 fn echo(args: &[&str]) -> Vec<String> {
-    if args.first() == Some(&"-e") {
-        return echo_escapes(&args[1..].join(" ")).split('\n').map(String::from).collect();
+    let flags = args.iter().take_while(|a| a.len() > 1 && a.strip_prefix('-').is_some_and(|f| f.chars().all(|c| "neE".contains(c)))).count();
+    if flags > 0 {
+        let text = args[flags..].join(" ");
+        let open = args[..flags].iter().any(|f| f.contains('n'));
+        crate::session::ctx().open_out.store(open, core::sync::atomic::Ordering::Relaxed);
+        return if args[..flags].iter().any(|f| f.contains('e')) { echo_escapes(&text).split('\n').map(String::from).collect() } else { vec![text] };
     }
-    let pos = args.iter().position(|a| *a == ">" || *a == ">>");
-    let Some(pos) = pos else {
-        return vec![args.join(" ")];
-    };
-    let append = args[pos] == ">>";
-    let Some(target) = args.get(pos + 1).copied() else {
-        return vec![String::from("echo: butuh nama file setelah >")];
-    };
-    let path = resolve(Some(target));
-    let mut data = if append { vfs::read(&path).unwrap_or_default() } else { Vec::new() };
-    data.extend_from_slice(args[..pos].join(" ").as_bytes());
-    data.push(b'\n');
-    match vfs::write(&path, &data) {
-        Ok(()) => vec![format!("{} byte ditulis ke {}", data.len(), path)],
-        Err(e) => vec![format!("echo: {}: {}", path, e)],
-    }
+    vec![args.join(" ")]
 }
 
-fn rm(arg: Option<&str>) -> Vec<String> {
-    let Some(_) = arg else {
+/// `rm [-r] [-f] FILE...`
+fn rm(args: &[&str]) -> Vec<String> {
+    let flags = args.iter().take_while(|a| a.len() > 1 && a.starts_with('-')).count();
+    let has = |c: &[char]| args[..flags].iter().any(|f| *f != "--" && f.contains(c));
+    // (a script hears only what went wrong)
+    let (all, force) = (has(&['r', 'R']), has(&['f']));
+    let quiet = force || crate::bzsh::in_script();
+    if args.len() == flags && !force {
         return vec![String::from("rm: butuh nama file")];
-    };
-    let path = resolve(arg);
-    match vfs::remove(&path) {
-        Ok(()) => vec![format!("{} dihapus", path)],
-        Err(e) => vec![format!("rm: {}: {}", path, e)],
     }
+    let (mut out, mut failed) = (Vec::new(), Vec::new());
+    for a in &args[flags..] {
+        let path = resolve(Some(a));
+        if vfs::mounts().iter().any(|m| *m == path) || path == "/" {
+            failed.push(format!("rm: {}: tidak bisa dihapus", path));
+            continue;
+        }
+        if force && vfs::stat(&path).is_err() {
+            continue;
+        }
+        match if all { vfs::remove_tree(&path) } else { vfs::remove(&path) } {
+            Ok(()) if quiet => {}
+            Ok(()) => out.push(format!("{} dihapus", path)),
+            Err(e) => failed.push(format!("rm: {}: {}", path, e)),
+        }
+    }
+    // errors first: they make the command fail
+    failed.append(&mut out);
+    failed
+}
+
+/// `ls [-l] [-a] [-1] [FOLDER | FILE]...`
+fn ls(args: &[&str]) -> Vec<String> {
+    let is_flag = |a: &&&str| a.len() > 1 && a.starts_with('-') && !a.starts_with("--");
+    let flags: String = args.iter().filter(is_flag).map(|f| &f[1..]).collect();
+    let places: Vec<&str> = args.iter().filter(|a| !a.starts_with('-') || a.len() == 1).copied().collect();
+    if let Some(c) = flags.chars().find(|c| !"la1htrSAFdpk".contains(*c)) {
+        return vec![format!("ls: -{}: pakai ls [-l] [-a] [-1] [NAMA...]", c)];
+    }
+    let list = |a: Option<&str>| if flags.contains('l') { long_list(a, flags.contains('d')) } else { list_dir(a) };
+    if flags.contains('d') && !flags.contains('l') {
+        let (mut out, mut failed) = (Vec::new(), Vec::new());
+        for a in if places.is_empty() { vec!["."] } else { places } {
+            match vfs::stat(&resolve(Some(a))) {
+                Ok(_) => out.push(String::from(a)),
+                Err(e) => failed.push(format!("ls: {}: {}", resolve(Some(a)), e)),
+            }
+        }
+        failed.append(&mut out);
+        return failed;
+    }
+    if places.len() < 2 {
+        let names = list(places.first().copied());
+        return if flags.contains(['l', '1']) { names } else { in_columns(names) };
+    }
+    let (mut out, mut failed) = (Vec::new(), Vec::new());
+    for a in places {
+        let lines = list(Some(a));
+        if lines.first().is_some_and(|l| l.starts_with("ls: ")) {
+            failed.extend(lines);
+            continue;
+        }
+        if !vfs::stat(&resolve(Some(a))).is_ok_and(|e| !e.is_dir) {
+            out.push(format!("{}:", a));
+        }
+        out.extend(lines);
+    }
+    failed.append(&mut out);
+    failed
+}
+
+/// Kind, size, last change and name.
+fn long_list(arg: Option<&str>, itself: bool) -> Vec<String> {
+    let path = resolve(arg);
+    let entry = vfs::stat(&path);
+    let entries = match &entry {
+        Ok(e) if !e.is_dir || itself => vec![crate::fat::DirEntry { name: String::from(arg.unwrap_or(".")), ..e.clone() }],
+        _ => match vfs::list_entries(&path) {
+            Ok(es) => es,
+            Err(e) => return vec![format!("ls: {}: {}", path, e)],
+        },
+    };
+    let shown: Vec<_> = entries.iter().filter(|e| e.name != "." && e.name != "..").collect();
+    let width = shown.iter().map(|e| e.size.to_string().len()).max().unwrap_or(0);
+    shown
+        .iter()
+        .map(|e| {
+            let (d, t) = (e.date, e.time);
+            let when = if d == 0 { format!("{:16}", "") } else { format!("{:04}-{:02}-{:02} {:02}:{:02}", 1980 + (d >> 9), d >> 5 & 15, d & 31, t >> 11, t >> 5 & 63) };
+            format!("{} {:>width$} {} {}{}", if e.is_dir { "drwxr-xr-x" } else { "-rw-r--r--" }, if e.is_dir { 0 } else { e.size }, when, e.name, if e.is_dir { "/" } else { "" })
+        })
+        .collect()
 }
 
 fn df() -> Vec<String> {
@@ -2120,7 +2758,8 @@ fn list_dir(arg: Option<&str>) -> Vec<String> {
         }
     }
     match vfs::list(&path) {
-        Ok(names) if names.is_empty() => vec![format!("{}: (kosong)", path)],
+        // for a pipe or a file, nothing is nothing
+        Ok(names) if names.is_empty() => if crate::session::shown_width().is_some() { vec![format!("{}: (kosong)", path)] } else { names },
         Ok(names) => names,
         Err(e) => vec![format!("ls: {}: {}", path, e)],
     }
@@ -2142,8 +2781,7 @@ fn cat(arg: Option<&str>) -> Vec<String> {
 
 fn cd(arg: Option<&str>) -> Vec<String> {
     let path = resolve(arg);
-    // Accept a path whose mount exists.
-    if vfs::mounts().iter().any(|m| path == *m || path.starts_with(&format!("{}/", m))) {
+    if path == "/" || vfs::mounts().iter().any(|m| path == *m) || vfs::stat(&path).is_ok_and(|e| e.is_dir) {
         state().lock().cwd = path;
         Vec::new()
     } else {
@@ -2246,7 +2884,7 @@ fn run_cmd(arg: Option<&str>, app_args: &[&str]) -> (Vec<String>, Effect) {
     // Start it as its own process: the desktop and shell stay responsive while
     // it runs, and several apps can run side by side.
     // words with spaces in them (`"/disk/Proyek Saya"`) stay whole
-    let line = if app::is_native(name) { app_args.join(" ") } else { app_args.iter().map(|a| crate::clr::quote(a)).collect::<Vec<_>>().join(" ") };
+    let line = if app::is_native(name) { crate::process::words(app_args) } else { app_args.iter().map(|a| crate::clr::quote(a)).collect::<Vec<_>>().join(" ") };
     crate::session::connect(); // to the terminal this was typed in
     match app::spawn_with_args(name, &line) {
         Ok(pid) => {
@@ -2254,6 +2892,59 @@ fn run_cmd(arg: Option<&str>, app_args: &[&str]) -> (Vec<String>, Effect) {
             (crate::session::follow(pid, &typed, vec![format!("app '{}' berjalan (pid {})", name, pid)]), Effect::Redraw)
         }
         Err(e) => (vec![format!("run: {}: {}", name, e)], Effect::None),
+    }
+}
+
+/// The app that opens a file, by the end of its name, and the word before the
+/// path; the same table as Files (`Kinds.Opener`).
+fn opener(path: &str) -> Option<(&'static str, &'static str)> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let ext = name.rsplit_once('.').map_or(String::new(), |(_, e)| e.to_ascii_uppercase());
+    Some(match ext.as_str() {
+        "JS" | "TS" | "PY" | "CSX" => ("mkonsol", "--jalankan"),
+        "BZPKG" | "BZP" => ("mpasang", ""),
+        "HTM" | "HTML" | "SVG" => ("peramban", ""),
+        "BMP" | "PNG" | "JPG" | "JPEG" | "GIF" => ("mimage", ""),
+        "AVI" | "MP4" | "WEBM" | "WEB" | "MKV" | "MOV" => ("mvideo", ""),
+        "WAV" | "MP3" | "FLA" | "FLAC" | "OGG" | "OPU" | "OPUS" | "MID" => ("mmusik", ""),
+        "PDF" | "EPU" | "EPUB" | "CBZ" => ("mbaca", ""),
+        "NES" => ("mnes", ""),
+        "TXT" | "MD" => ("mnotes", ""),
+        _ => return None,
+    })
+}
+
+/// `open` (`xdg-open`): a web address in Peramban, a folder in Files, a file
+/// in the app for it, a program with its arguments. What it starts goes on by
+/// itself: it belongs neither to this terminal nor to who asked.
+fn open_cmd(args: &[&str]) -> Vec<String> {
+    let Some(&target) = args.first() else {
+        return vec![String::from("open: <berkas | folder | https://alamat | program [arg..]>")];
+    };
+    let lower = target.to_ascii_lowercase();
+    let web = ["http://", "https://", "file://"].iter().any(|s| lower.starts_with(s));
+    let path = if web { String::from(target) } else { resolve(Some(target)) };
+    let (name, words): (String, Vec<&str>) = if web {
+        (String::from("peramban"), vec![path.as_str()])
+    } else {
+        match vfs::stat(&path) {
+            Ok(e) if e.is_dir => (String::from("mfiles"), vec!["--open", path.as_str()]),
+            Ok(_) if lower.ends_with(".elf") || lower.ends_with(".dll") => (path.clone(), args[1..].to_vec()),
+            Ok(_) => match opener(&path) {
+                Some((app, "")) => (String::from(app), vec![path.as_str()]),
+                Some((app, first)) => (String::from(app), vec![first, path.as_str()]),
+                None => (String::from("mfiles"), vec!["--open", path.as_str()]),
+            },
+            Err(_) if app::is_app(target) => (String::from(target), args[1..].to_vec()),
+            Err(_) => return vec![format!("open: '{}' tidak ada", target)],
+        }
+    };
+    let line = if app::is_native(&name) { crate::process::words(&words) } else { words.iter().map(|a| crate::clr::quote(a)).collect::<Vec<_>>().join(" ") };
+    // a program opened by its file finds what lies beside it
+    let folder = (name == path).then(|| path.rsplit_once('/').map_or("", |p| p.0)).map(|f| if f.is_empty() { "/" } else { f });
+    match app::spawn_in(folder, &name, &line) {
+        Ok(_) => Vec::new(),
+        Err(e) => vec![format!("open: {}: {}", name, e)],
     }
 }
 
@@ -2541,21 +3232,71 @@ fn mixer_cmd(args: &[&str]) -> Vec<String> {
     out
 }
 
-fn kill_cmd(arg: Option<&str>) -> Vec<String> {
-    // `kill %N`: a job of this terminal tab
-    let job = arg.filter(|a| a.starts_with('%')).map(|a| crate::session::job_pid(a));
-    if let Some(found) = job {
-        let Some(pid) = found else { return vec![String::from("kill: tidak ada job seperti itu ('jobs')")] };
-        return if crate::process::kill(pid) { vec![format!("job {} (pid {}) dihentikan", arg.unwrap_or(""), pid)] } else { vec![format!("kill: pid {} sudah berakhir", pid)] };
+fn kill_cmd(args: &[&str]) -> Vec<String> {
+    // a signal (`-9`, `-TERM`, `-s TERM`) ends a program all the same
+    let mut who = args.iter().skip_while(|a| a.starts_with('-') && !a.starts_with("-s")).peekable();
+    if who.next_if(|a| **a == "-s").is_some() {
+        who.next();
     }
-    let Some(pid) = arg.and_then(|a| a.parse::<u64>().ok()) else {
+    if who.peek().is_none() {
         return vec![String::from("kill: butuh pid (lihat 'ps')")];
-    };
-    if crate::process::kill(pid) {
-        vec![format!("proses {} dihentikan", pid)]
-    } else {
-        vec![format!("kill: {}: tidak bisa dihentikan (tidak ada, app sinkron, atau task inti)", pid)]
     }
+    who.map(|arg| {
+        // `kill %N`: a job of this terminal tab
+        if arg.starts_with('%') {
+            return match crate::session::job_pid(arg) {
+                None => String::from("kill: tidak ada job seperti itu ('jobs')"),
+                Some(pid) if crate::process::kill(pid) => format!("job {} (pid {}) dihentikan", arg, pid),
+                Some(pid) => format!("kill: pid {} sudah berakhir", pid),
+            };
+        }
+        match arg.parse::<u64>() {
+            Err(_) => format!("kill: {}: butuh pid (lihat 'ps'); dengan nama: pkill {}", arg, arg),
+            // `kill -0`: only whether it runs
+            Ok(pid) if args[0] == "-0" && (crate::process::name_of(pid).is_some() || crate::session::is_running(pid)) => String::new(),
+            Ok(pid) if args[0] == "-0" => format!("kill: {}: tidak ada", pid),
+            Ok(pid) if crate::process::kill(pid) => if crate::bzsh::in_script() { String::new() } else { format!("proses {} dihentikan", pid) },
+            Ok(pid) => format!("kill: {}: tidak bisa dihentikan (tidak ada, app sinkron, atau task inti)", pid),
+        }
+    })
+    .filter(|line| !line.is_empty())
+    .collect()
+}
+
+/// `pgrep NAME`, `pkill NAME`, `killall NAME`: the programs with that name
+/// (pgrep and pkill: with that in the name, `-x` exactly).
+fn by_name_cmd(cmd: &str, args: &[&str]) -> Vec<String> {
+    let Some(name) = args.iter().rev().find(|a| !a.starts_with('-')) else {
+        return vec![format!("{}: butuh nama program (lihat 'ps')", cmd)];
+    };
+    let exact = cmd == "killall" || args.contains(&"-x");
+    let wanted = name.to_ascii_lowercase();
+    let found: Vec<(u64, String)> = processes()
+        .into_iter()
+        .filter(|(_, kind, ..)| *kind == 1)
+        .filter(|(.., n)| {
+            let n = n.to_ascii_lowercase();
+            if exact { n == wanted } else { n.contains(wanted.as_str()) }
+        })
+        .map(|(pid, _, _, _, n)| (pid, n))
+        .collect();
+    if found.is_empty() && cmd == "pgrep" {
+        // silent, for `PID=$(pgrep NAME)`
+        crate::session::ctx().set_status(1);
+        return Vec::new();
+    }
+    if found.is_empty() {
+        return vec![format!("{}: {}: tidak ada yang berjalan", cmd, name)];
+    }
+    found
+        .into_iter()
+        .map(|(pid, n)| match cmd {
+            "pgrep" if args.contains(&"-l") => format!("{} {}", pid, n),
+            "pgrep" => format!("{}", pid),
+            _ if crate::process::kill(pid) => format!("{} (pid {}) dihentikan", n, pid),
+            _ => format!("{}: {}: tidak bisa dihentikan", cmd, pid),
+        })
+        .collect()
 }
 
 /// `bg ai [--varian N] KATA...`: a wallpaper generated from the words
@@ -3436,7 +4177,7 @@ fn apps_cmd(args: &[&str]) -> Vec<String> {
 /// `$(...)` with word splitting, functions with arguments, recursion through
 /// substitution, `return`, an arithmetic error, `free` / `uptime` / `top`.
 pub fn script_self_test() -> bool {
-    let cases: [(&str, &str); 10] = [
+    let cases: [(&str, &str); 29] = [
         ("echo $((2+3*4))", "14"),
         ("echo $(( (7 - 1) / 4 % 5 ))", "1"),
         ("BZT_X=5; echo $((BZT_X * BZT_X + $BZT_X)) $((BZT_X > 3 && 2 != 2))", "30 0"),
@@ -3447,6 +4188,30 @@ pub fn script_self_test() -> bool {
         ("echo $(echo a; echo b) | wc -w", "2"),
         ("BZT_X=$(echo a b c); echo \"[$BZT_X]\"", "[a b c]"),
         ("for w in $(echo x y z); do echo -$w-; done", "-x-|-y-|-z-"),
+        // what scripts and coding agents use
+        ("mkdir -p /ram/bzt/a/b && mkdir -p /ram/bzt/a && printf 'c\\na1\\nb\\n' > /ram/bzt/a/x.txt; cp -r /ram/bzt/a /ram/bzt/z && find /ram/bzt/z -type f", "/ram/bzt/z/X.TXT"),
+        ("mkdir -p /tmp/bzt2; echo a > /tmp/bzt2/x; cat /ram/bzt2/x; cat /tmp/tidak 2> /tmp/bzt2/e; grep -c tidak /tmp/bzt2/e; ls / 2> /tmp/bzt2/f | grep -x ram; wc -c < /tmp/bzt2/f; rm -r /tmp/bzt2 >/dev/null", "a|1|ram|0"),
+        ("sort /ram/bzt/a/x.txt | head -1; tail -1 /ram/bzt/a/x.txt; tail -n +2 /ram/bzt/a/x.txt | wc -l", "a1|b|2"),
+        ("grep -rn 'a[0-9]$' /ram/bzt/z; grep -E -c '^(b|c)' /ram/bzt/a/x.txt", "/ram/bzt/z/X.TXT:2:a1|2"),
+        ("sed -i 's/a\\([0-9]\\)/\\1a/' /ram/bzt/a/x.txt; sed -n 2p /ram/bzt/a/x.txt; cut -c1 /ram/bzt/a/x.txt | tr '\\n' ,", "1a|c,1,b,"),
+        ("cat /ram/bzt/none 2>/dev/null || echo gagal; cat /dev/null; ls /ram/bzt/none > /dev/null 2>&1; echo 2 >/dev/null", "gagal"),
+        ("ls -l /ram/bzt/a/x.txt | cut -d ' ' -f 1,2; ls /ram/bzt/a/b | wc -l", "-rw-r--r-- 7|0"),
+        ("printf \"a\\n\\\"b\\\"\\n\"; sh -c \"printf 'x\\ny\\n' | tail -1\"", "a|\"b\"|y"),
+        ("sh -c 'echo $1 | tr a-z A-Z' x halo; echo a b c | xargs -n 2 echo; command -v tidakada || echo tak", "HALO|a b|c|tak"),
+        ("printf '%03d %s\\n' 7 a 8 b; echo -n x; date -u +%Y | grep -c '^20'", "007 a|008 b|x1"),
+        ("sh -c 'cd -- /ram/bzt/a 2>/dev/null; exec 2>&1; trap : EXIT; pwd; false; exit'; echo $?; sh -c 'exec echo satu; echo dua'", "/ram/bzt/a|1|satu"),
+        ("pkill bzt-tidakada 2>/dev/null || echo nihil; pgrep bzt-tidakada; echo $?; kill -0 999999 2>/dev/null >/dev/null || echo mati", "nihil|1|mati"),
+        (r#"printf 'nama,stok\njahe,12\nkunyit,3.5\nsere,x\n' | awk -F, 'NR>1 {s+=$2; n[$1]=NR} END {print s, NR, n["sere"]; printf "%05.1f|%d|%s\n", s/2, s, toupper(substr("cengkeh",1,3))}'"#, "15.5 4 4|007.8|15|CEN"),
+        (r#"printf 'a b c\nd e\n\nf\n' | awk '{print $NF, NF} /^d/,/^f/ {print "r" NR} $1=="a" {$2="x"; print; gsub(/[ax]/,"<&>"); print $0}'; awk 'BEGIN { for (i=3;i>0;i--) k = k i ":"; while (j<2) j++; print k (j>1 ? "ya" : "tidak"), length("halo"), index("rempah","pa"), 7%4, 2^5; n=split("p:q:r",t,":"); for (x in t) o=o t[x]; print n o; if (!("z" in t)) print "tak ada"; else print "ada" }'"#,
+         "c 3|a x c|<a> <x> c|e 2|r2| 0|r3|f 1|r4|3:2:1:ya 4 4 3 32|3pqr|tak ada"),
+        ("mkdir -p /ram/bzd; printf '1\\n2\\n3\\n4\\n5\\n6\\n7\\n8\\n9\\n' > /ram/bzd/a; sed 's/^5$/lima/;/^8$/d' /ram/bzd/a > /ram/bzd/b; echo 10 >> /ram/bzd/b; diff /ram/bzd/a /ram/bzd/b; echo $?; cp /ram/bzd/a /ram/bzd/c; diff /ram/bzd/a /ram/bzd/c && echo sama",
+         "5c5|< 5|---|> lima|8d7|< 8|9a9|> 10|1|sama"),
+        ("cd /ram/bzd; diff -U 1 a b; cmp a b; cd /; stat -c '%s %F' /ram/bzd/a; realpath /ram/bzd/../bzd/a; printf 'x\\ny\\n' | tac | nl | tr -d ' \\t'",
+         "--- a|+++ b|@@ -4,6 +4,6 @@| 4|-5|+lima| 6| 7|-8| 9|+10|a b berbeda: byte 9, baris 5|18 regular file|/ram/bzd/a|1y|2x"),
+        ("echo halo kebun | base64; echo aGFsbyBrZWJ1bgo= | base64 -d; echo -n | sha256sum | cut -c1-8; printf 'halo\\n' | sha256sum | cut -c1-8", "aGFsbyBrZWJ1bgo=|halo kebun|e3b0c442|2c4bd111"),
+        ("cd /ram/bzd; printf 'a\\nb' > c; printf c >> c; wc c | tr -s ' '; cat c c | sed -n 2p; echo -n abc | base64; x=$(printf 1; echo 2; echo -n 3; printf 4); echo $x; echo -n ab | tee d | wc -c; cmp c d; mkdir -p e/f; cp a e/f; du . | tail -2; du -s e/f/a; cd /; rm -rf /ram/bzd",
+         "1 2 4 c|bca|YWJj|12 34|2|c d berbeda: byte 2, baris 1|1\t./E|1\t.|1\te/f/a"),
+        ("rm -rf /ram/bzt /ram/bzt-none; test -e /ram/bzt || echo bersih", "bersih"),
     ];
     let mut failed = 0;
     for (line, want) in cases {
@@ -3462,13 +4227,37 @@ pub fn script_self_test() -> bool {
         }
     }
     // script constructs: case, local, here-documents
-    let scripts: [(&str, &str); 6] = [
+    let scripts: [(&str, &str); 28] = [
+        ("BZT_X=' a  b '; n=0; for w in $BZT_X c$BZT_X; do n=$((n+1)); done; BZT_Y=$BZT_X; [ \"$BZT_Y\" = ' a  b ' ] && echo $n [$BZT_X] [$BZT_NONE] \"$BZT_X\"", "5 [ a b ] []  a  b"),
         ("BZT_X=apel\ncase $BZT_X in\n  jeruk|apel) echo buah;;\n  *) echo lain;;\nesac", "buah"),
         ("case zz in a*) echo a;; 'z?') echo kutip;; z?) echo pola;; *) echo default;; esac", "pola"),
         ("BZT_X=luar\nbzt_lok() {\n  local BZT_X=dalam BZT_BARU=1\n  echo $BZT_X $BZT_BARU\n}\nbzt_lok\necho $BZT_X [$BZT_BARU]", "dalam 1|luar []"),
         ("BZT_X=dunia\ncat <<EOF\nhalo $BZT_X\n  baris \"dua\"\nEOF\necho sesudah", "halo dunia|  baris \"dua\"|sesudah"),
         ("cat <<'X'; echo dan\n$BZT_X tetap\nX", "$BZT_X tetap|dan"),
         ("grep b <<-E | wc -l\n\ta\n\tb1\n\tb2\n\tE", "2"),
+        // a block where a command may be, and what loops and their input do
+        ("cd / && for x in b a c; do echo $x; done | sort | tail -2 && echo ya", "b|c|ya"),
+        ("printf '%s\\n' 'a 1' 'b  2 x' | while read -r n v; do echo \"$n=$v\"; done; printf 'x:y:z' | while IFS=: read a b; do echo $a $b; done; echo \"[$IFS]\"", "a=1|b=2 x|x y:z|[]"),
+        ("for i in 1 2 3 4 5; do [ $i = 2 ] && continue; if [ $i -gt 3 ]; then break; fi; echo $i; done; for a in 1 2; do for b in 1 2; do [ $b = 2 ] && continue 2; echo $a$b; done; done", "1|3|11|21"),
+        ("i=0; until [ $i -ge 3 ]; do i=$((i+1)); done; echo $i; for ((k=0; k<6; k+=2)); do echo -n $k; done; echo; ((i==3)) && ! ((i>3)) && echo pas; echo $((i++ + ++i)) $i $((1<<4|3)) $((2**10)) $((i>4?7:9)) $((0x1F))", "3|024|pas|8 5 19 1024 7 31"),
+        ("BZT_X=luar; (BZT_X=dalam; cd /disk; echo $BZT_X $PWD; exit 3); echo $? $BZT_X $PWD; { echo a; echo b; } | wc -l; BZT_X=$(false) || echo gagal; BZT_Z=1 sh -c 'echo $BZT_Z'; echo [$BZT_Z]", "dalam /disk|3 luar /|2|gagal|1|[]"),
+        ("f=/a/b/berkas.tar.gz; echo ${f##*/} ${f%.gz} ${f#*/} ${f%%.*} ${#f} ${f/b/X} ${f//a/_} ${f:5:6} ${f: -2}; g=; echo ${g:-kosong} ${g-ada} ${h:=baru} $h ${f:+isi} ${g:+isi}; g=halo; echo ${g^} ${g^^}", "berkas.tar.gz /a/b/berkas.tar a/b/berkas.tar.gz /a/b/berkas 18 /a/X/berkas.tar.gz /_/b/berk_s.t_r.gz berkas gz|kosong baru baru isi|Halo HALO"),
+        ("mkdir -p /ram/bzg/{satu,dua}/isi; echo {1..3} x{,.bak} '{a,b}'; touch /ram/bzg/satu/isi/a1 /ram/bzg/dua/isi/b2; ls -d /ram/bzg/*/isi/[a-b]1 | wc -l; echo /ram/bzg/*/isi/?[2-9]; rm -rf /ram/bzg", "1 2 3 x x.bak {a,b}|1|/ram/bzg/dua/isi/b2"),
+        ("x=catatan.md; [[ $x == *.md && ! -f /tidak/ada ]] && echo md; [[ $x =~ ^cat.*[.]md$ ]] && echo re; [[ \"$x\" == \"*.md\" || a > b ]] || echo beda; [[ -z $kosong ]] && echo z", "md|re|beda|z"),
+        ("echo \"satu\ndua\" | wc -l; printf 'a\\nb\\n' |\n  sort -r |\n  head -1; echo sam\\\nbung; echo `echo balik` \"`echo dua kata`\"", "2|b|sambung|balik dua kata"),
+        ("x=$(cat <<'E'\nit's \"a\" (b\nE\n)\necho \"$x\"; cat <<< \"tiga $((1+2))\"; cat > /ram/bzh <<E && wc -c /ram/bzh\n$x\nE\nrm /ram/bzh", "it's \"a\" (b|tiga 3|12 /ram/bzh"),
+        ("sh -c 'set -e; false || true; if false; then :; fi; ! true; echo lanjut; false; echo jangan'; echo $?; sh -c 'mati() { echo mati; exit 4; }; mati; echo jangan'; echo $?", "lanjut|1|mati|4"),
+        ("echo a > /ram/bzm1; echo bb > /ram/bzm2; mv /ram/bzm1 /ram/bzm2 && cat /ram/bzm2; ls /ram/bzm1 2>/dev/null || echo pindah; echo c > /ram/bzm1; wc -c /ram/bzm1 /ram/bzm2; wc -lc < /ram/bzm1; rm /ram/bzm1 /ram/bzm2", "a|pindah|2 /ram/bzm1|2 /ram/bzm2|4 total|1 2"),
+        ("bzt_urai() {\n  while [ $# -gt 0 ]; do\n    case \"$1\" in\n      -n|--nama) shift; echo nama=$1 ;;\n      -*) echo \"bendera ${1#-}\" ;;\n      (*) echo \"sisa $1\" ;;\n    esac\n    shift\n  done\n}\nbzt_urai --nama jahe -v 'x y'", "nama=jahe|bendera v|sisa x y"),
+        ("for f in 1 2; do echo $f; done > /ram/bzl; while read l; do echo \"<$l>\"; done < /ram/bzl; rm /ram/bzl; echo 'a b' | { read x y; echo $y $x; }; echo isi | (cat; echo lagi)", "<1>|<2>|b a|isi|lagi"),
+        ("timeout 5 echo cepat; eval 'x=5; echo $x'; set -- p q r; echo $# $2; if true; true; then echo ya; fi; if [ 1 = 2 ]; then echo a; elif false || true; then echo elif; else echo b; fi", "cepat|5|3 q|ya|elif"),
+        ("if true\nthen\n  # catatan; done\n  echo satu   # ekor\nfi &&\n  echo dua; case abc in a*) echo cocok; esac; echo ~ \"~\"", "satu|dua|cocok|/disk ~"),
+        ("echo {a,b}{1,2}; n=0; while true; do n=$((n+1)); if [ $n -eq 4 ]; then break; fi; done; echo $n; [ -d / -a ! -e /zz ] && echo ok; exit 0; echo jangan", "a1 a2 b1 b2|4|ok"),
+        // errors go their own way: 2>, >&2, 2>&1, pipes and $(...)
+        ("x=$(cat /ram/bzt/none; echo isi); echo \"[$x]\"; cat /ram/bzt/none | wc -l; { echo a; echo b >&2; cat /ram/bzt/none; } 2>/dev/null; f() { echo pesan >&2; echo nilai; }; y=$(f 2>/dev/null); echo \"$y\"", "cat: /ram/bzt/none: file not found|[isi]|cat: /ram/bzt/none: file not found|0|a|nilai"),
+        ("{ echo a >&2; echo b; } > /ram/bze 2>&1; cat /ram/bze; { echo c >&2; echo d; } 2> /ram/bze; cat /ram/bze; echo e 2>&1 | tr e f; rm /ram/bze", "a|b|d|c|f"),
+        ("printf '%s|' $'a\\tb' $'it\\'s' \"$'x'\"; echo; set -- a 'b c' d; for x in \"${@:2}\"; do echo \"<$x>\"; done; echo ${*:1:2}; set --", "a\tb|it's|$'x'||<b c>|<d>|a b c"),
+        ("mkdir -p /ram/bzs; cd /ram/bzs; touch satu.txt dua.txt; for f in *.txt; do mv $f ${f%.txt}.md; done; echo *.md; for f in *; do case $f in *.md) echo \"${f%.md}\";; esac; done; ls -d /ram/bzs; printf 'a b ' | sed 's/ $//'; echo; cd /; rm -r /ram/bzs", "dua.md satu.md|DUA|SATU|/ram/bzs|a b"),
     ];
     for (text, want) in scripts {
         let got = crate::bzsh::run_text(text, vec![String::from("sh")]).0.join("|");
@@ -3477,7 +4266,12 @@ pub fn script_self_test() -> bool {
             crate::println!("[shell] self-test FAILED: {:?} -> '{}' (want '{}')", text, got.trim(), want);
         }
     }
-    crate::bzsh::remove_function("bzt_lok");
+    for f in ["bzt_lok", "bzt_urai", "mati"] {
+        crate::bzsh::remove_function(f);
+    }
+    for v in ["f", "g", "h", "i", "k", "x", "a", "b", "n", "v", "l"] {
+        unset_var(v);
+    }
     // an arithmetic error is reported and fails the command
     let (err, _) = run("echo $((1/0))");
     let err_ok = err.first().is_some_and(|l| l.contains("pembagian dengan nol")) && !last_ok();
@@ -3517,12 +4311,31 @@ pub fn script_self_test() -> bool {
         failed += 1;
         crate::println!("[shell] self-test FAILED: a long-named $PATH script");
     }
+    let open_ok = opener("/disk/A b/Buku.PDF") == Some(("mbaca", "")) && opener("/disk/A.JS") == Some(("mkonsol", "--jalankan")) && opener("/disk/tanpa-akhiran").is_none()
+        && run("xdg-open /disk/TIDAKADA.PDF").0.join("|") == "open: '/disk/TIDAKADA.PDF' tidak ada";
+    if !open_ok {
+        failed += 1;
+        crate::println!("[shell] self-test FAILED: open / xdg-open");
+    }
+    // programs named from the folder the shell is in
+    let was = cwd();
+    let _ = run("cd /disk/FONTS");
+    let words = |l: &str| -> Vec<String> { l.split(' ').map(String::from).collect() };
+    let here_ok = from_here(&words("run ../HELLO.ELF a.b")) == Some(words("run /disk/HELLO.ELF a.b"))
+        && from_here(&words("../HELLO.ELF")) == Some(words("/disk/HELLO.ELF"))
+        && from_here(&words("run HELLO.ELF")).is_none()
+        && from_here(&words("run /disk/HELLO.ELF")).is_none();
+    let _ = run(&format!("cd '{}'", was));
+    if !here_ok {
+        failed += 1;
+        crate::println!("[shell] self-test FAILED: run with a relative path");
+    }
     for f in ["bzt_kuadrat", "bzt_fakt", "bzt_salam"] {
         crate::bzsh::remove_function(f);
     }
     let _ = run("unset BZT_X");
     if failed == 0 {
-        crate::println!("[kernel] MILESTONE: SHELL SCRIPT OK ($((arithmetic)), $(command) substitution + word splitting, functions + recursion + return, case, local, here-documents, clip/paste, echo -e + ANSI colours, free/uptime/top, a long-named $PATH script)");
+        crate::println!("[kernel] MILESTONE: SHELL SCRIPT OK ($((arithmetic)), $(command) substitution + word splitting, functions + recursion + return, case, local, here-documents, blocks in pipes, break, read, parameter operators, brace lists, [[ ]], set -e, clip/paste, echo -e + ANSI colours, free/uptime/top, a long-named $PATH script)");
     }
     failed == 0
 }

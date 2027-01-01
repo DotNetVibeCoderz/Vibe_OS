@@ -23,6 +23,11 @@
 //!   scheduler demo). Kernel code stays cooperative: preempting the boot task
 //!   mid heap/framebuffer work corrupted memory in the past, while a timer that
 //!   interrupts *user* code holds no kernel lock by construction.
+//! - **Who waits goes before who computes.** A task that slept has credit for
+//!   as long as it slept, 5 ms at most, and is picked before tasks without, also
+//!   in place of one that runs (`nudged`); among themselves both kinds go in
+//!   turn. Every 30 ms a CPU takes the next task in turn whatever credit others
+//!   have, so what computes is slowed and never stopped (`pick_next`).
 //! - **Safe hand-over between CPUs.** A task is marked `running` from the
 //!   moment a CPU picks it until its context is completely saved: the CPU that
 //!   switches away records it in a per-CPU slot and the context it switched
@@ -285,7 +290,24 @@ struct Task {
     home: u8,
     /// Container of its process (0: none); see [`Cage`].
     cage: u32,
+    /// How long it may run ahead of tasks that compute without a pause: the
+    /// time it slept, [`CREDIT_NS`] at most, less what it ran since.
+    credit: u64,
+    /// `nanos()` at which it stopped to wait (0: it does not wait).
+    slept_at: u64,
 }
+
+/// A task that mostly waits (a server's thread, a program's window loop) goes
+/// before one that computes, for as long as it slept and no longer than this.
+/// Without it every hand-off between two threads of a server lasted a whole
+/// turn of whatever was compiling next to it.
+const CREDIT_NS: u64 = 5_000_000;
+/// ... but this often a CPU takes the next task in turn whatever credit others
+/// have, and leaves it alone until the next tick.
+const TURN_NS: u64 = 30_000_000;
+/// CPU 0's own tick comes only every 55 ms: a task without credit is
+/// interrupted there after this long.
+const SLICE_NS: u64 = 10_000_000;
 
 /// CPU share of a container (`container.rs`): a token bucket filled with
 /// `pct` percent of the time that passes and emptied by the time its tasks run,
@@ -350,6 +372,21 @@ pub fn cage_used_ns(id: u32) -> u64 {
 pub const NO_HOME: u8 = 255;
 
 impl Task {
+    /// End its wait.
+    fn wake(&mut self) {
+        self.state = State::Runnable;
+        self.wait_key = 0;
+        if self.wake_ns != 0 {
+            self.wake_ns = 0;
+            TIMED_WAITERS.fetch_sub(1, Ordering::Relaxed);
+        }
+        if self.slept_at != 0 {
+            let slept = crate::arch::cpu::nanos().saturating_sub(self.slept_at);
+            self.credit = (self.credit + slept).min(CREDIT_NS);
+            self.slept_at = 0;
+        }
+    }
+
     fn new(name: &'static str, entry: fn(), rsp: u64, mut stack: Option<Box<[u8]>>) -> Task {
         if let Some(s) = stack.as_mut() {
             s[..8].copy_from_slice(&STACK_CANARY.to_le_bytes());
@@ -377,6 +414,8 @@ impl Task {
             in_user_syscall: false,
             home: NO_HOME,
             cage: 0,
+            credit: 0,
+            slept_at: 0,
         }
     }
 }
@@ -390,6 +429,13 @@ struct Scheduler {
     next_id: u64,
     /// Containers with a CPU share (few; empty on most machines).
     cages: Vec<Cage>,
+    /// When the task on each CPU was last charged for its time.
+    since: [u64; MAX_CPUS],
+    /// The task last taken in turn; when each CPU must do so next, and whether
+    /// the task on it was.
+    turn: usize,
+    turn_at: [u64; MAX_CPUS],
+    firm: [bool; MAX_CPUS],
 }
 
 /// Snapshot of a task for the process listing (v0.9 "Serbuk").
@@ -492,10 +538,7 @@ impl Scheduler {
         let mut next = u64::MAX;
         for t in self.tasks.iter_mut() {
             if t.state == State::Blocked && t.wake_ns != 0 && now >= t.wake_ns {
-                t.state = State::Runnable;
-                t.wait_key = 0;
-                t.wake_ns = 0;
-                TIMED_WAITERS.fetch_sub(1, Ordering::Relaxed);
+                t.wake();
             } else if t.state == State::Blocked && t.wake_ns != 0 {
                 next = next.min(t.wake_ns);
             }
@@ -505,25 +548,60 @@ impl Scheduler {
         }
     }
 
-    /// Next task for CPU `c`: round-robin over runnable tasks this CPU may run
-    /// (not running elsewhere, pin respected, no sibling thread running on
-    /// another CPU), the current task last; else this CPU's idle task.
-    fn pick_next(&self, c: usize) -> usize {
+    /// The task on CPU `c` ran until now: that much of its credit is gone.
+    fn spend(&mut self, c: usize, now: u64) {
+        let ran = now.saturating_sub(core::mem::replace(&mut self.since[c], now));
+        if self.current[c] != NO_TASK {
+            let t = &mut self.tasks[self.current[c]];
+            t.credit = t.credit.saturating_sub(ran);
+            if t.state == State::Blocked && t.slept_at == 0 {
+                t.slept_at = now;
+            }
+        }
+    }
+
+    /// Next task for CPU `c`: one with credit (see [`CREDIT_NS`]), else the
+    /// next in turn; every [`TURN_NS`] the next in turn first.
+    fn pick_next(&mut self, c: usize, now: u64) -> usize {
+        let due = now >= self.turn_at[c];
+        for rested in [!due, due] {
+            let from = if rested { self.current[c] } else { self.turn };
+            let Some(next) = self.pick_from(c, now, from, rested) else { continue };
+            self.firm[c] = due && !rested;
+            if !rested {
+                self.turn = next;
+                if due {
+                    self.turn_at[c] = now + TURN_NS;
+                }
+                crate::arch::cpu::arm_deadline(now + SLICE_NS); // (CPU 0 only)
+            }
+            return next;
+        }
+        if self.idle_of[c] != NO_TASK {
+            return self.idle_of[c];
+        }
+        self.current[c]
+    }
+
+    /// Round-robin after task `start` over the runnable tasks with credit
+    /// (`rested`) or without that CPU `c` may run (not running elsewhere, pin
+    /// respected, no sibling thread running on another CPU if that is asked
+    /// for), the current task last.
+    fn pick_from(&self, c: usize, now: u64, start: usize, rested: bool) -> Option<usize> {
         let cur = self.current[c];
         let busy = self.busy_spaces(c);
         let aps_allowed = AP_ENABLED.load(Ordering::Relaxed);
         let frozen = USER_FROZEN.load(Ordering::Relaxed);
-        let now = if self.cages.is_empty() { 0 } else { crate::arch::cpu::nanos() };
         let n = self.tasks.len();
-        let start = if cur == NO_TASK { 0 } else { cur };
+        let start = if start == NO_TASK { 0 } else { start };
         // With NUMA, a first round takes only tasks whose memory is on this
         // CPU's node (or that have none); a second round any task, so no CPU
         // idles while another node has work (it is then run remotely).
         let numa = crate::numa::active();
         let node = if numa { crate::numa::cpu_node(c) as u8 } else { 0 };
         for round in if numa { 0..2 } else { 1..2 } {
-            for off in 1..=n {
-                let idx = (start + off) % n;
+            let others = (1..=n).map(|off| (start + off) % n).filter(|&i| i != cur);
+            for idx in others.chain((cur != NO_TASK).then_some(cur)) {
                 let t = &self.tasks[idx];
                 let allowed = match t.pinned {
                     Some(p) => p == c,
@@ -531,6 +609,7 @@ impl Scheduler {
                 };
                 if t.state == State::Runnable
                     && !t.idle
+                    && (t.credit > 0) == rested
                     && allowed
                     && (!t.running || idx == cur)
                     && !(frozen && t.space.id != 0)
@@ -545,14 +624,20 @@ impl Scheduler {
                             NUMA_REMOTE.fetch_add(1, Ordering::Relaxed);
                         }
                     }
-                    return idx;
+                    return Some(idx);
                 }
             }
         }
-        if self.idle_of[c] != NO_TASK {
-            return self.idle_of[c];
-        }
-        cur
+        None
+    }
+
+    /// Whether a task with credit waits for a CPU while the one on CPU `c` has
+    /// none left.
+    fn outranked(&mut self, c: usize) -> bool {
+        let now = crate::arch::cpu::nanos();
+        self.spend(c, now);
+        let cur = self.current[c];
+        cur != NO_TASK && !self.firm[c] && self.tasks[cur].credit == 0 && self.pick_from(c, now, cur, true).is_some()
     }
 }
 
@@ -650,6 +735,10 @@ pub fn init() {
             idle_of: [NO_TASK; MAX_CPUS],
             next_id: 1,
             cages: Vec::new(),
+            since: [0; MAX_CPUS],
+            turn: 0,
+            turn_at: [0; MAX_CPUS],
+            firm: [false; MAX_CPUS],
         });
     });
     bkl_lock();
@@ -751,7 +840,7 @@ fn spawn_task(name: &'static str, entry: fn(), bkl: bool, idle: bool, pinned: Op
     t.bkl = bkl;
     t.idle = idle;
     t.pinned = pinned;
-    let idx = push_task(t);
+    let (idx, _) = push_task(t);
     crate::smp::wake_others();
     idx
 }
@@ -762,9 +851,11 @@ fn stack_used(st: &[u8]) -> usize {
     st.len() - first
 }
 
-fn push_task(mut t: Task) -> usize {
+/// Returns the task's index, and its id (by now it may be over, and its place
+/// another's).
+fn push_task(mut t: Task) -> (usize, u64) {
     let mut deep: alloc::vec::Vec<(&'static str, usize, usize)> = alloc::vec::Vec::new();
-    let idx = interrupts::without_interrupts(|| {
+    let placed = interrupts::without_interrupts(|| {
         let mut guard = SCHEDULER.lock();
         let sched = guard.as_mut().expect("scheduler not initialized");
         // Lazily reap stacks of finished tasks no CPU is running.
@@ -782,13 +873,24 @@ fn push_task(mut t: Task) -> usize {
         }
         t.id = sched.next_id;
         sched.next_id += 1;
-        sched.tasks.push(Box::new(t));
-        sched.tasks.len() - 1
+        let id = t.id;
+        // A finished task's place, if there is one: every pick and every wake
+        // looks at all of them.
+        match sched.tasks.iter().position(|t| t.state == State::Finished && !t.running && !t.idle) {
+            Some(i) => {
+                sched.tasks[i] = Box::new(t);
+                (i, id)
+            }
+            None => {
+                sched.tasks.push(Box::new(t));
+                (sched.tasks.len() - 1, id)
+            }
+        }
     });
     for (name, used, size) in deep {
         println!("[task] stack high-water: '{}' used {} of {} KiB", name, used / 1024, size / 1024);
     }
-    idx
+    placed
 }
 
 // --- Ring-3 threads and processes --------------------------------------------
@@ -885,9 +987,9 @@ fn spawn_ring3(name: &'static str, body: fn(), params: (u64, u64, u64), space: a
     t.space = space;
     t.home = if home == NO_HOME { new_process_home() } else { home };
     t.cage = crate::process::cage(space.id).map_or(0, |c| c.id);
-    let idx = push_task(t);
+    let (_, id) = push_task(t);
     crate::smp::wake_others();
-    interrupts::without_interrupts(|| SCHEDULER.lock().as_ref().map(|s| s.tasks[idx].id).unwrap_or(0))
+    id
 }
 
 /// Body of a process's main task: run the program in ring 3, then tear down.
@@ -1191,12 +1293,7 @@ fn wake_matching(key: u64, space: u64, count: u64) -> u64 {
                 break;
             }
             if t.state == State::Blocked && t.wait_key == key && t.wait_space == space {
-                t.state = State::Runnable;
-                t.wait_key = 0;
-                if t.wake_ns != 0 {
-                    t.wake_ns = 0;
-                    TIMED_WAITERS.fetch_sub(1, Ordering::Relaxed);
-                }
+                t.wake();
                 n += 1;
             }
         }
@@ -1319,8 +1416,7 @@ pub fn exit_current() -> ! {
         let key = JOIN_KEY | sched.tasks[cur].id;
         for t in sched.tasks.iter_mut() {
             if t.state == State::Blocked && t.wait_key == key && t.wait_space == KERNEL_KEY {
-                t.state = State::Runnable;
-                t.wait_key = 0;
+                t.wake();
                 joiners = true;
             }
         }
@@ -1375,6 +1471,18 @@ pub fn preempt(from_user: bool) {
         }
     } else {
         RESCHED[cpu()].store(true, Ordering::Relaxed); // `syscall_exit` pays it
+    }
+}
+
+/// Another CPU made a task runnable and says so (after EOI, interrupts off):
+/// a program that computes here makes room for one that has been waiting,
+/// instead of at its next tick.
+pub fn nudged(from_user: bool) {
+    if from_user && STARTED.load(Ordering::Relaxed) {
+        let outranked = SCHEDULER.try_lock().and_then(|mut g| g.as_mut().map(|s| s.outranked(cpu()))).unwrap_or(false);
+        if outranked && switch_with(|_| ()) {
+            USER_PREEMPTIONS.fetch_add(1, Ordering::Relaxed);
+        }
     }
 }
 
@@ -1532,8 +1640,10 @@ fn switch_with(before: impl FnOnce(&mut Scheduler)) -> bool {
                 before(sched);
                 sched.wake_expired();
                 sched.charge(c);
+                let now = crate::arch::cpu::nanos();
+                sched.spend(c, now);
                 let cur = sched.current[c];
-                let next = sched.pick_next(c);
+                let next = sched.pick_next(c, now);
                 if next == cur || next == NO_TASK {
                     None
                 } else {
@@ -1653,7 +1763,7 @@ pub fn watchdog(rip: u64, rsp: u64, from_user: bool) {
         TIMED_WAITERS.load(Ordering::Relaxed),
         crate::arch::cpu::nanos(),
     ));
-    if !from_user && rsp >= 0x8000_0000 {
+    if !from_user && rsp >= crate::memory::USER_ADDR_MAX {
         let p = rsp as *const u64;
         for row in 0..6 {
             let w: [u64; 4] = core::array::from_fn(|i| unsafe { core::ptr::read_volatile(p.add(row * 4 + i)) });
@@ -1690,7 +1800,7 @@ pub fn watchdog(rip: u64, rsp: u64, from_user: bool) {
         // pushed the user rsp, then the user rip (rcx), at the top of the
         // task's own kernel stack.
         let top = t.ctx.sys_kstack_top;
-        if t.user.is_some() && t.state == State::Blocked && top >= 0x8000_0000 + 16 {
+        if t.user.is_some() && t.state == State::Blocked && top >= crate::memory::USER_ADDR_MAX + 16 {
             let (ursp, urip) = unsafe {
                 (core::ptr::read_volatile((top - 8) as *const u64), core::ptr::read_volatile((top - 16) as *const u64))
             };

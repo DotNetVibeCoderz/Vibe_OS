@@ -49,7 +49,6 @@ const WIN_CMD: u64 = 7;
 const WIN_PRESENT: u64 = 8;
 const KEY_READ: u64 = 9;
 const FUTEX_WAIT_TIMEOUT: u64 = 43;
-const CLOCK_NANOS: u64 = 44;
 const WIN_EVENT: u64 = 45;
 const TEXT_METRICS: u64 = 46;
 const CLIENT_SIZE: u64 = 1 << 63;
@@ -137,7 +136,7 @@ fn file_hash(path: &str) -> u64 {
 }
 
 fn nanos() -> u64 {
-    sys::syscall(CLOCK_NANOS, 0, 0, 0)
+    crate::threads::now_ns()
 }
 
 fn sleep_ms(ms: u64) {

@@ -37,9 +37,17 @@ struct Job {
     line: String,
     /// Exit code once it ended.
     done: Option<u64>,
+    /// A script started it: nobody is told when it ends.
+    quiet: bool,
 }
 
 /// Everything a shell remembers while it runs command lines.
+/// Lines a block has not read yet; `open`: the last one has no end.
+pub struct Input {
+    pub lines: VecDeque<String>,
+    pub open: bool,
+}
+
 pub struct Ctx {
     pub state: Mutex<ShellState>,
     pub arith_error: Mutex<Option<String>>,
@@ -51,25 +59,73 @@ pub struct Ctx {
     pub steps: Mutex<usize>,
     pub locals: Mutex<Vec<Vec<(String, Option<String>)>>>,
     pub exit: Mutex<Option<i32>>,
+    /// That `exit` ends the script, not only the function (`return`).
+    pub leaving: AtomicBool,
+    /// Loops around the command that runs, a pending `break` or `continue`
+    /// (goes on, of how many loops), blocks inside commands.
+    pub loops: AtomicUsize,
+    pub jump: Mutex<Option<(bool, usize)>>,
+    pub groups: AtomicUsize,
+    /// `set -e`; commands around this one that look at how it ends, and
+    /// whether the last failure was one of those.
+    pub stops: AtomicBool,
+    pub looking: AtomicUsize,
+    pub excused: AtomicBool,
+    /// Input of blocks (`... | while read l`, `{ ... } < FILE`), the inner last.
+    pub inputs: Mutex<Vec<Input>>,
+    /// `$(...)` ran in the words of this command.
+    pub substituted: AtomicBool,
+    /// When `timeout` ends the program it started (ns; 0 = never).
+    pub deadline: AtomicU64,
     /// The terminal it belongs to.
     tty: Mutex<Option<Arc<Tty>>>,
     /// Output goes to the terminal at once (not taken by a pipe or `$(...)`).
     live: AtomicBool,
     /// The command line is one command, typed at the prompt; it ended in `&`.
     plain: AtomicBool,
-    background: AtomicBool,
+    pub background: AtomicBool,
     /// For the next program that is started, and the pipe that takes what it prints.
     io: Mutex<Option<Io>>,
     taking: Mutex<Option<Arc<Pipe>>>,
+    /// Takes what programs print as errors, in a command with `2> FILE`.
+    pub errors: Mutex<Option<Arc<Pipe>>>,
+    /// What commands in `$(...)` said as errors: for the command around it.
+    pub notes: Mutex<Vec<String>>,
     pub stdin: Mutex<Option<Vec<String>>>,
+    /// The last line printed, and the last one of the input, has no end
+    /// (`printf x`, `echo -n x`).
+    pub open_out: AtomicBool,
+    pub open_in: AtomicBool,
     /// Exit code of the program just waited for.
     status: AtomicU64,
     jobs: Mutex<Vec<Job>>,
+    /// Commands of the shell in the background (`(cd x; make) &`): a task of
+    /// its own beside the shell, which `kill` ends.
+    beside: AtomicBool,
+    ended: AtomicBool,
+    /// Where the output of the next program goes (`> FILE`, `>> FILE`), and
+    /// whether it is there already.
+    pub spool: Mutex<Option<(String, bool)>>,
+    pub spooled: AtomicBool,
     /// `exit` at the prompt.
     ending: AtomicBool,
 }
 
 impl Ctx {
+    /// A command line begins: nothing of the one before it is left.
+    fn begin(&self) {
+        for n in [&self.loops, &self.groups, &self.looking] {
+            n.store(0, Ordering::Relaxed);
+        }
+        for b in [&self.leaving, &self.stops, &self.excused] {
+            b.store(false, Ordering::Relaxed);
+        }
+        self.deadline.store(0, Ordering::Relaxed);
+        self.inputs.lock().clear();
+        *self.jump.lock() = None;
+        *self.exit.lock() = None;
+        self.take_status();
+    }
     const fn new() -> Ctx {
         Ctx {
             state: Mutex::new(shell::new_state()),
@@ -79,15 +135,33 @@ impl Ctx {
             steps: Mutex::new(0),
             locals: Mutex::new(Vec::new()),
             exit: Mutex::new(None),
+            leaving: AtomicBool::new(false),
+            loops: AtomicUsize::new(0),
+            jump: Mutex::new(None),
+            groups: AtomicUsize::new(0),
+            stops: AtomicBool::new(false),
+            looking: AtomicUsize::new(0),
+            excused: AtomicBool::new(false),
+            inputs: Mutex::new(Vec::new()),
+            substituted: AtomicBool::new(false),
+            deadline: AtomicU64::new(0),
             tty: Mutex::new(None),
             live: AtomicBool::new(false),
             plain: AtomicBool::new(false),
             background: AtomicBool::new(false),
             io: Mutex::new(None),
             taking: Mutex::new(None),
+            errors: Mutex::new(None),
+            notes: Mutex::new(Vec::new()),
             stdin: Mutex::new(None),
+            open_out: AtomicBool::new(false),
+            open_in: AtomicBool::new(false),
             status: AtomicU64::new(NO_STATUS),
             jobs: Mutex::new(Vec::new()),
+            beside: AtomicBool::new(false),
+            ended: AtomicBool::new(false),
+            spool: Mutex::new(None),
+            spooled: AtomicBool::new(false),
             ending: AtomicBool::new(false),
         }
     }
@@ -135,12 +209,34 @@ pub fn emit(lines: Vec<String>) -> Vec<String> {
         return lines;
     }
     let Some(t) = c.tty.lock().clone() else { return lines };
-    for l in &lines {
-        t.say(l);
+    let open = c.open_out.swap(false, Ordering::Relaxed);
+    for (i, l) in lines.iter().enumerate() {
+        if open && i + 1 == lines.len() {
+            t.say_open(l);
+        } else {
+            t.say(l);
+        }
         serial(l);
     }
     crate::task::yield_now(); // the desktop shows it
     Vec::new()
+}
+
+/// Add what the last command printed to `out`; `open`: the last line there
+/// has no end yet, and goes on.
+pub fn gather(out: &mut Vec<String>, open: &mut bool, lines: Vec<String>) {
+    let now = ctx().open_out.swap(false, Ordering::Relaxed);
+    if lines.is_empty() {
+        return;
+    }
+    let mut lines = lines.into_iter();
+    if *open {
+        if let Some(l) = out.last_mut() {
+            l.push_str(&lines.next().unwrap_or_default());
+        }
+    }
+    out.extend(lines);
+    *open = now;
 }
 
 /// Columns of the terminal the output of this command goes to, if it does.
@@ -149,7 +245,7 @@ pub fn shown_width() -> Option<usize> {
     if !c.live.load(Ordering::Relaxed) {
         return None;
     }
-    let t = c.tty.lock().clone()?;
+    let t = c.tty.lock().clone().filter(|t| !t.is_bare())?;
     Some(t.cols())
 }
 
@@ -169,9 +265,19 @@ pub fn clear() {
     }
 }
 
-/// Ctrl+C, or the terminal is gone: scripts and loops end.
+/// Ctrl+C, the time of `timeout` is up, or the terminal is gone: scripts and
+/// loops end.
 pub fn stopped() -> bool {
-    ctx().tty.lock().as_ref().is_some_and(|t| t.stopped())
+    let c = ctx();
+    if c.beside.load(Ordering::Relaxed) {
+        return c.ended.load(Ordering::Relaxed) || too_late(c);
+    }
+    c.tty.lock().as_ref().is_some_and(|t| t.stopped()) || too_late(c)
+}
+
+fn too_late(c: &Ctx) -> bool {
+    let until = c.deadline.load(Ordering::Relaxed);
+    until != 0 && crate::arch::cpu::nanos() >= until
 }
 
 /// In a terminal: let others run now and then (a script may take as long as
@@ -191,7 +297,8 @@ pub fn breathe() -> bool {
 
 /// Do nothing for `ms`, until Ctrl+C.
 pub fn nap(ms: u64) {
-    let end = crate::arch::cpu::nanos().saturating_add(ms.saturating_mul(1_000_000));
+    let until = Some(ctx().deadline.load(Ordering::Relaxed)).filter(|&d| d != 0).unwrap_or(u64::MAX);
+    let end = crate::arch::cpu::nanos().saturating_add(ms.saturating_mul(1_000_000)).min(until);
     let t = tty();
     loop {
         let seen = t.as_ref().map_or(0, |t| t.seen());
@@ -200,7 +307,8 @@ pub fn nap(ms: u64) {
             return;
         }
         match &t {
-            Some(t) => t.wait(seen, ((end - now) / 1_000_000).max(1)),
+            // (`kill` of a shell in the background does not wake it)
+            Some(t) => t.wait(seen, ((end - now) / 1_000_000).clamp(1, if ctx().beside.load(Ordering::Relaxed) { 50 } else { u64::MAX })),
             None => crate::task::yield_now(),
         }
         if crate::task::current_killed() {
@@ -225,17 +333,18 @@ pub fn connect() {
     let c = ctx();
     let Some(t) = c.tty.lock().clone() else { return };
     let input = match c.stdin.lock().take() {
-        Some(lines) => End::Pipe(Pipe::with(&lines)),
+        Some(lines) => End::Pipe(Pipe::with(&lines, c.open_in.load(Ordering::Relaxed))),
+        None if c.beside.load(Ordering::Relaxed) => End::Pipe(Pipe::with(&[], false)),
         None => End::Tty(t.clone()),
     };
     let output = if c.live.load(Ordering::Relaxed) {
         End::Tty(t)
     } else {
-        let p = Pipe::with(&[]);
+        let p = Pipe::with(&[], false);
         *c.taking.lock() = Some(p.clone());
         End::Pipe(p)
     };
-    *c.io.lock() = Some(Io { input: Some(input), output: Some(output), group: 0 });
+    *c.io.lock() = Some(Io { input: Some(input), output: Some(output), errors: c.errors.lock().clone(), group: 0 });
 }
 
 /// Connections for a program that is being started by this task: those
@@ -255,31 +364,242 @@ pub fn follow(pid: u64, line: &str, said: Vec<String>) -> Vec<String> {
     let c = ctx();
     let Some(t) = c.tty.lock().clone() else { return said };
     let taking = c.taking.lock().take();
-    if c.background.load(Ordering::Relaxed) {
+    let spool = c.spool.lock().take();
+    if c.beside.load(Ordering::Relaxed) {
+        follow_beside(c, pid, taking.as_ref().zip(spool));
+    } else if c.background.load(Ordering::Relaxed) {
         let id = add_job(c, pid, line);
-        return alloc::vec![format!("[{}] {}", id, pid)];
-    }
-    if !wait_front(c, &t, pid, line) {
+        // (a script does not say so)
+        return if t.is_bare() || !c.frames.lock().is_empty() { Vec::new() } else { alloc::vec![format!("[{}] {}", id, pid)] };
+    } else if !wait_front(c, &t, pid, line) {
         return Vec::new();
     }
     match taking {
-        Some(p) => String::from_utf8_lossy(&p.taken()).lines().map(|l| l.trim_end_matches('\r').to_string()).collect(),
+        Some(p) => {
+            let bytes = p.taken();
+            c.open_out.store(bytes.last().is_some_and(|&b| b != b'\n'), Ordering::Relaxed);
+            String::from_utf8_lossy(&bytes).lines().map(|l| l.trim_end_matches('\r').to_string()).collect()
+        }
         None => Vec::new(),
     }
+}
+
+/// [`wait_front`] for a program of a shell in the background: until it ends or
+/// that is ended. What it prints goes into its file while it runs.
+fn follow_beside(c: &Ctx, pid: u64, file: Option<(&Arc<Pipe>, (String, bool))>) {
+    if let Some((_, (path, append))) = &file {
+        if !*append {
+            let _ = crate::vfs::write(path, &[]);
+        }
+        c.spooled.store(true, Ordering::Relaxed);
+    }
+    let mut late = false;
+    loop {
+        let alive = crate::process::is_alive(pid);
+        if let Some((pipe, (path, _))) = &file {
+            let bytes = pipe.taken();
+            if !bytes.is_empty() {
+                let _ = crate::vfs::append(path, &bytes);
+            }
+        }
+        if !alive {
+            break;
+        }
+        if stopped() {
+            late = too_late(c);
+            crate::process::kill(pid);
+        }
+        pause(50);
+    }
+    c.set_status(if late { 124 } else { crate::process::exit_code(pid).unwrap_or(0) });
+}
+
+/// Let others run for `ms`, whatever happens in the terminal.
+fn pause(ms: u64) {
+    let end = crate::arch::cpu::nanos() + ms * 1_000_000;
+    let t = tty();
+    while crate::arch::cpu::nanos() < end {
+        match &t {
+            Some(t) => t.wait(t.seen(), 10),
+            None => crate::task::yield_now(),
+        }
+    }
+}
+
+/// Shells in the background: their task and context; how the last ones ended,
+/// and what they printed for `wait` (when a pipe or a file takes it).
+static BESIDE: Mutex<Vec<(u64, &'static Ctx)>> = Mutex::new(Vec::new());
+static BESIDE_ENDED: Mutex<VecDeque<(u64, u64, Vec<String>)>> = Mutex::new(VecDeque::new());
+/// Those that begin: what they run, `$0`..., the context to run it in.
+static BESIDE_STARTING: Mutex<VecDeque<(String, Vec<String>, &'static Ctx)>> = Mutex::new(VecDeque::new());
+
+/// Run `text` beside the shell that asks, with a copy of its variables and in
+/// its folder (`(cd x; make) &`). Returns what the shell says about it.
+pub fn run_beside(text: &str) -> Vec<String> {
+    let c = ctx();
+    let Some(t) = c.tty.lock().clone() else { return alloc::vec![String::from("sh: & hanya di Terminal")] };
+    let new = a_context();
+    {
+        let (from, mut to) = (c.state.lock(), new.state.lock());
+        *to = shell::new_state();
+        to.cwd = from.cwd.clone();
+        to.vars = from.vars.clone();
+    }
+    *new.tty.lock() = Some(t.clone());
+    *new.errors.lock() = c.errors.lock().clone();
+    new.ended.store(false, Ordering::Relaxed);
+    new.beside.store(true, Ordering::Relaxed);
+    new.live.store(c.live.load(Ordering::Relaxed), Ordering::Relaxed);
+    let frame = c.frames.lock().last().cloned().unwrap_or_else(|| alloc::vec![String::from("sh")]);
+    BESIDE_STARTING.lock().push_back((String::from(text), frame, new));
+    crate::task::spawn_sized("shell &", beside, STACK);
+    let pid = loop {
+        if let Some(b) = BESIDE.lock().iter().find(|b| core::ptr::eq(b.1, new)) {
+            break b.0;
+        }
+        crate::task::yield_now();
+    };
+    let id = add_job(c, pid, &crate::shparse::shown(text));
+    c.set_status(0);
+    if t.is_bare() || !c.frames.lock().is_empty() { Vec::new() } else { alloc::vec![format!("[{}] {}", id, pid)] }
+}
+
+fn beside() {
+    let Some((text, frame, c)) = BESIDE_STARTING.lock().pop_front() else { return };
+    let me = crate::task::current_id();
+    BOUND.lock().push((me, c));
+    BESIDE.lock().push((me, c));
+    c.begin();
+    crate::task::yield_now(); // the shell notes the job before it can end
+    let (rest, _, ok) = crate::bzsh::run_text(&text, frame);
+    let rest = emit(rest);
+    let code = if c.ended.load(Ordering::Relaxed) { 143 } else if ok { 0 } else { c.take_status().unwrap_or(1).max(1) };
+    {
+        let mut ended = BESIDE_ENDED.lock();
+        ended.push_back((me, code, rest));
+        if ended.len() > 32 {
+            ended.pop_front();
+        }
+    }
+    BESIDE.lock().retain(|b| b.0 != me);
+    c.beside.store(false, Ordering::Relaxed);
+    *c.errors.lock() = None;
+    release(me, c);
+}
+
+/// `kill` of a shell in the background: it and the program it waits for end.
+pub fn end_beside(pid: u64) -> bool {
+    BESIDE.lock().iter().find(|b| b.0 == pid).inspect(|b| b.1.ended.store(true, Ordering::Relaxed)).is_some()
+}
+
+/// Whether a job still runs: a program, or a shell in the background.
+pub fn is_running(pid: u64) -> bool {
+    crate::process::is_alive(pid) || BESIDE.lock().iter().any(|b| b.0 == pid)
+}
+
+fn job_code(pid: u64) -> u64 {
+    crate::process::exit_code(pid).or_else(|| BESIDE_ENDED.lock().iter().rev().find(|e| e.0 == pid).map(|e| e.1)).unwrap_or(0)
 }
 
 fn add_job(c: &Ctx, pid: u64, line: &str) -> u32 {
     let mut jobs = c.jobs.lock();
     jobs.retain(|j| j.done.is_none());
     let id = jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;
-    jobs.push(Job { id, pid, line: String::from(line), done: None });
+    jobs.push(Job { id, pid, line: String::from(line), done: None, quiet: !c.frames.lock().is_empty() });
     id
+}
+
+/// `timeout`: whether `pid` ended before then; if not, it does now.
+fn ends_before(t: &Arc<Tty>, pid: u64, until: u64) -> bool {
+    while crate::process::is_alive(pid) {
+        let seen = t.seen();
+        let now = crate::arch::cpu::nanos();
+        if now >= until {
+            crate::process::kill(pid);
+            return false;
+        }
+        if crate::process::is_alive(pid) {
+            t.wait(seen, ((until - now) / 1_000_000).max(1));
+        }
+        if t.stopped() {
+            break;
+        }
+    }
+    true
+}
+
+/// `wait [PID|%N]...`: until those jobs (or all) ended. Returns what they
+/// printed if that is taken here, and how the last one named ended.
+pub fn wait_for_jobs(which: &[String]) -> (Vec<String>, u64) {
+    let c = ctx();
+    let pids: Vec<u64> = match which {
+        [] => c.jobs.lock().iter().map(|j| j.pid).collect(),
+        some => some.iter().filter_map(|w| if w.starts_with('%') { job_pid(w) } else { w.parse().ok() }).collect(),
+    };
+    let (mut out, mut code) = (Vec::new(), 0);
+    for pid in pids {
+        while is_running(pid) && !stopped() && !crate::task::current_killed() {
+            nap(20);
+        }
+        if let Some(e) = BESIDE_ENDED.lock().iter_mut().find(|e| e.0 == pid) {
+            out.append(&mut e.2);
+        }
+        code = if which.is_empty() { 0 } else { job_code(pid) };
+    }
+    (out, code)
+}
+
+/// `$!`: the program that went to the background last.
+pub fn last_job() -> Option<u64> {
+    ctx().jobs.lock().last().map(|j| j.pid)
+}
+
+/// The next line for `read`: of the block's input, of what an app sends, or
+/// typed after `prompt`. None: there are no more.
+pub fn read_input(prompt: &str) -> Option<String> {
+    let c = ctx();
+    if c.beside.load(Ordering::Relaxed) && c.inputs.lock().is_empty() {
+        return None;
+    }
+    if c.inputs.lock().is_empty() {
+        if let Some(t) = tty().filter(|t| !t.is_bare()) {
+            return ask(&t, prompt);
+        }
+        let lines = rest_of_input()?.into();
+        c.inputs.lock().push(Input { lines, open: c.open_in.load(Ordering::Relaxed) });
+    }
+    c.inputs.lock().last_mut()?.lines.pop_front()
+}
+
+fn ask(t: &Tty, prompt: &str) -> Option<String> {
+    t.begin_prompt(prompt, &shell::cwd());
+    loop {
+        let seen = t.seen();
+        if t.is_closed() {
+            return None;
+        }
+        match t.next_key() {
+            None => t.wait(seen, 0),
+            Some(('\n' | '\r', _)) => return Some(t.finish_line("")),
+            Some((key @ ('\u{3}' | '\u{4}'), _)) => {
+                t.finish_line(if key == '\u{3}' { "^C" } else { "" });
+                if key == '\u{3}' {
+                    *ctx().exit.lock() = Some(130);
+                    ctx().leaving.store(true, Ordering::Relaxed);
+                }
+                return None;
+            }
+            _ => {}
+        }
+    }
 }
 
 /// `pid` in front until it ends (true) or goes to the background.
 fn wait_front(c: &Ctx, t: &Arc<Tty>, pid: u64, line: &str) -> bool {
     t.set_front(pid);
-    let ended = t.wait_for(pid, c.plain.load(Ordering::Relaxed));
+    let until = c.deadline.load(Ordering::Relaxed);
+    let late = until != 0 && !ends_before(t, pid, until);
+    let ended = late || t.wait_for(pid, c.plain.load(Ordering::Relaxed));
     t.set_front(0);
     if !ended {
         let known = c.jobs.lock().iter().any(|j| j.pid == pid);
@@ -289,7 +609,7 @@ fn wait_front(c: &Ctx, t: &Arc<Tty>, pid: u64, line: &str) -> bool {
         c.status.store(0, Ordering::Relaxed);
         return false;
     }
-    let code = crate::process::exit_code(pid).unwrap_or(0);
+    let code = if late { 124 } else { crate::process::exit_code(pid).unwrap_or(0) };
     c.status.store(code, Ordering::Relaxed);
     if code != 0 && !t.stopped() && c.live.load(Ordering::Relaxed) && c.plain.load(Ordering::Relaxed) {
         let code = if code > 255 { format!("{:#x}", code) } else { code.to_string() };
@@ -359,12 +679,16 @@ fn look_after_jobs(c: &Ctx) -> Vec<String> {
     let mut jobs = c.jobs.lock();
     let mut said = Vec::new();
     for j in jobs.iter_mut().filter(|j| j.done.is_none()) {
-        if !crate::process::is_alive(j.pid) {
-            let code = crate::process::exit_code(j.pid).unwrap_or(0);
+        if !is_running(j.pid) {
+            let code = job_code(j.pid);
             j.done = Some(code);
+            if j.quiet {
+                continue;
+            }
             said.push(format!("[{}]  Selesai (kode {})   {}", j.id, code, j.line));
         }
     }
+    jobs.retain(|j| !j.quiet || j.done.is_none());
     said
 }
 
@@ -424,7 +748,7 @@ pub fn start(t: &Arc<Tty>) {
 
 fn worker() {
     let Some(t) = STARTING.lock().pop_front() else { return };
-    let c: &'static Ctx = FREE.lock().pop().unwrap_or_else(|| Box::leak(Box::new(Ctx::new())));
+    let c = a_context();
     *c.state.lock() = shell::new_state();
     *c.tty.lock() = Some(t.clone());
     c.ending.store(false, Ordering::Relaxed);
@@ -432,14 +756,27 @@ fn worker() {
     let me = crate::task::current_id();
     BOUND.lock().push((me, c));
 
-    greet(&t);
-    emit(crate::bzsh::run_profile());
-    while !c.ending.load(Ordering::Relaxed) {
-        let Some(line) = read_line(c, &t) else { break };
-        execute(c, &t, &line);
+    if let Some(script) = t.take_script() {
+        command(c, &t, &script);
+    } else {
+        greet(&t);
+        emit(crate::bzsh::run_profile());
+        while !c.ending.load(Ordering::Relaxed) {
+            let Some(line) = read_line(c, &t) else { break };
+            execute(c, &t, &line);
+        }
     }
     t.set_ended();
+    release(me, c);
+}
 
+/// A context for a new session.
+fn a_context() -> &'static Ctx {
+    FREE.lock().pop().unwrap_or_else(|| Box::leak(Box::new(Ctx::new())))
+}
+
+/// The session of task `me` is over; its context is there for the next one.
+fn release(me: u64, c: &'static Ctx) {
     BOUND.lock().retain(|b| b.0 != me);
     *c.tty.lock() = None;
     c.jobs.lock().clear();
@@ -447,6 +784,34 @@ fn worker() {
     c.locals.lock().clear();
     *c.exit.lock() = None;
     FREE.lock().push(c);
+}
+
+/// What an app runs without a screen (`tty_op::COMMAND`).
+fn command(c: &Ctx, t: &Tty, script: &str) {
+    c.background.store(false, Ordering::Relaxed);
+    c.plain.store(false, Ordering::Relaxed);
+    c.begin();
+    let mut parts = script.split('\0');
+    let text = parts.next().unwrap_or_default();
+    let frame = core::iter::once("sh").chain(parts).map(String::from).collect();
+    let (rest, effect, ok) = crate::bzsh::run_text(text, frame);
+    emit(rest);
+    let code = c.take_status().map_or(shell::last_code(), |s| s.min(u32::MAX as u64) as u32);
+    t.set_status(if ok { 0 } else { code.max(1) });
+    c.io.lock().take();
+    c.taking.lock().take();
+    c.stdin.lock().take();
+    if effect == Effect::Redraw {
+        crate::terminal::changed();
+    }
+}
+
+/// The input of a command an app runs, for a filter that names no file.
+pub fn rest_of_input() -> Option<Vec<String>> {
+    let t = tty()?;
+    let bytes = t.rest_of_input()?;
+    ctx().open_in.store(bytes.last().is_some_and(|&b| b != b'\n'), Ordering::Relaxed);
+    Some(String::from_utf8_lossy(&bytes).lines().map(String::from).collect())
 }
 
 fn greet(t: &Tty) {
@@ -470,11 +835,11 @@ fn execute(c: &Ctx, t: &Tty, line: &str) {
     }
     let background = trimmed.ends_with('&') && !trimmed.ends_with("&&");
     let cmd = if background { trimmed[..trimmed.len() - 1].trim_end() } else { trimmed };
-    c.background.store(background, Ordering::Relaxed);
+    c.background.store(false, Ordering::Relaxed);
     c.plain.store(shell::is_single(cmd), Ordering::Relaxed);
-    c.take_status();
+    c.begin();
     t.begin_command(&shown);
-    let (rest, effect) = shell::run(cmd);
+    let (rest, effect) = shell::run(trimmed);
     emit(rest);
     t.set_status(shell::last_code());
     // what a command left behind for a program that never started
@@ -605,7 +970,7 @@ fn complete(t: &Tty) {
 
 /// `$COLUMNS` and `$LINES`.
 pub fn size_var(name: &str) -> Option<String> {
-    let t = tty()?;
+    let t = tty().filter(|t| !t.is_bare())?;
     match name {
         "COLUMNS" => Some(t.cols().to_string()),
         "LINES" => Some(t.rows().to_string()),
