@@ -68,6 +68,35 @@ mod clock {
         (2026, 12, 23, 9, 0, 0)
     }
 }
+/// Pages of `/ram`, from the host's memory: their address is where they are.
+mod memory {
+    use std::alloc::{alloc_zeroed, dealloc, Layout};
+    const PAGE: Layout = match Layout::from_size_align(4096, 4096) {
+        Ok(l) => l,
+        Err(_) => panic!(),
+    };
+    pub fn phys_to_virt(at: u64) -> u64 {
+        at
+    }
+    pub fn alloc_dma_frame() -> Option<(u64, *mut u8)> {
+        let p = unsafe { alloc_zeroed(PAGE) };
+        (!p.is_null()).then_some((p as u64, p))
+    }
+    pub fn free_frame(at: u64) {
+        unsafe { dealloc(at as *mut u8, PAGE) }
+    }
+    pub fn total_usable_mib() -> u64 {
+        1024
+    }
+}
+mod arch {
+    pub mod cpu {
+        pub fn nanos() -> u64 {
+            static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+            START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as u64
+        }
+    }
+}
 mod iface {
     pub const USB_DISK: u32 = 1;
     pub fn enabled(_: u32) -> bool {
