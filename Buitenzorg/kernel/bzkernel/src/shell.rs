@@ -4317,15 +4317,16 @@ pub fn script_self_test() -> bool {
         failed += 1;
         crate::println!("[shell] self-test FAILED: open / xdg-open");
     }
-    // programs named from the folder the shell is in
+    // programs named from the folder the shell is in (files of its own: not
+    // every image has the sample programs)
     let was = cwd();
-    let _ = run("cd /disk/FONTS");
+    let _ = run("mkdir -p /ram/bzr/sub; echo x > /ram/bzr/PROG.ELF; cd /ram/bzr/sub");
     let words = |l: &str| -> Vec<String> { l.split(' ').map(String::from).collect() };
-    let here_ok = from_here(&words("run ../HELLO.ELF a.b")) == Some(words("run /disk/HELLO.ELF a.b"))
-        && from_here(&words("../HELLO.ELF")) == Some(words("/disk/HELLO.ELF"))
-        && from_here(&words("run HELLO.ELF")).is_none()
-        && from_here(&words("run /disk/HELLO.ELF")).is_none();
-    let _ = run(&format!("cd '{}'", was));
+    let here_ok = from_here(&words("run ../PROG.ELF a.b")) == Some(words("run /ram/bzr/PROG.ELF a.b"))
+        && from_here(&words("../PROG.ELF")) == Some(words("/ram/bzr/PROG.ELF"))
+        && from_here(&words("run PROG.ELF")).is_none()
+        && from_here(&words("run /ram/bzr/PROG.ELF")).is_none();
+    let _ = run(&format!("cd '{}'; rm -r /ram/bzr", was));
     if !here_ok {
         failed += 1;
         crate::println!("[shell] self-test FAILED: run with a relative path");
